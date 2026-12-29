@@ -16,8 +16,8 @@
 		</uxap:ObjectPageDynamicHeaderTitle></uxap:headerTitle>
 		<uxap:headerContent><VBox renderType="Bare" class="nxStack salHeader">
 			<FlexBox wrap="Wrap" class="nxFacts">
-				<ObjectAttribute title="{i18n>sal.owner}" text="{= ${o>/Owner/DisplayName} || '–' }"/><ObjectAttribute title="{i18n>sal.leadSource}" text="{path: 'o>/Source', formatter: '.sf.source'}"/><ObjectAttribute title="{i18n>sal.received}" text="{path: 'o>/CreatedAt', formatter: '.formatter.dateTime'}"/>
-				<ObjectAttribute title="{i18n>sal.expectedValue}" text="{path: 'o>/ExpectedValue', formatter: '.sf.money'}" visible="{= !!${o>/internal} }"/>
+				<ObjectAttribute title="{i18n>sal.owner}" text="{o>/Owner/DisplayName}" visible="{= !!${o>/Owner/DisplayName} }"/><ObjectAttribute title="{i18n>sal.leadSource}" text="{path: 'o>/Source', formatter: '.sf.source'}"/><ObjectAttribute title="{i18n>sal.received}" text="{path: 'o>/CreatedAt', formatter: '.formatter.dateTime'}"/>
+				<ObjectAttribute title="{i18n>sal.expectedValue}" text="{path: 'o>/ExpectedValue', formatter: '.sf.money'}" visible="{= !!${o>/internal} &amp;&amp; !!${o>/ExpectedValue} }"/>
 				<ObjectAttribute title="{i18n>customer}" text="{o>/Partner/Name}" visible="{= !!${o>/Partner} }" active="true" press=".onOpenPartner"/><ObjectAttribute title="{i18n>sal.opportunity}" text="{o>/Opportunity/Number}" visible="{= !!${o>/Opportunity} }" active="true" press=".onOpenOpportunity"/>
 			</FlexBox>
 			<MessageStrip type="Success" showIcon="true" text="{i18n>sal.convertedHint}" visible="{= ${o>/Status} === 'converted' }"/>

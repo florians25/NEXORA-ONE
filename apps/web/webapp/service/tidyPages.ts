@@ -17,6 +17,7 @@ const TABS: Record<string, Record<string, string[]>> = {
 	Asset: { "tab.overview": ["masterData", "internalData"], "tab.history": ["fd.history", "rep.assetSection", "pur.asset.origin"], "tab.dependencies": ["relations", "ci.map", "ciImpact", "itm.processes"], "tab.files": FILES },
 	Order: { "tab.overview": ["order.overview", "appointments", "order.checklist"], "tab.timesMaterial": ["order.times", "pur.material"], "tab.billing": ["positions", "con.coverageTitle"], "tab.files": ["reports", ...FILES] },
 	Contract: { "tab.services": ["con.accounts", "con.services"], "tab.billing": ["con.billing", "con.costs"], "tab.files": FILES },
+	SalesDocument: { "tab.files": ["sal.filesAndRevisions", ...FILES] },
 	Project: { "tab.milestonesBudget": ["prj.milestoneSection", "prj.budget"], "tab.control": ["prj.control", "prj.reports"], "tab.files": FILES }
 };
 const keyOf = (section: ObjectPageSection) => (section.getBindingInfo("title") as { parts?: { path: string }[] } | undefined)?.parts?.[0]?.path ?? "";

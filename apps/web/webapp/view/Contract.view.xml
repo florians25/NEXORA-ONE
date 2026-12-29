@@ -5,6 +5,7 @@
 			<uxap:ObjectPageDynamicHeaderTitle>
 				<uxap:breadcrumbs><Breadcrumbs><Link text="{i18n>con.nav}" press=".onNavBack"/></Breadcrumbs></uxap:breadcrumbs>
 				<uxap:heading><Title id="title" text="{c>/head/Title}" level="H1" wrapping="true"/></uxap:heading>
+				<uxap:content><HBox renderType="Bare" class="salNumber"><Text wrapping="false" text="{c>/number}"/><ObjectStatus id="status" inverted="true" text="{path: 'c>/status', formatter: '.cf.status'}" state="{path: 'c>/status', formatter: '.cf.statusState'}"/></HBox></uxap:content>
 				<uxap:actions>
 					<Button id="activate" text="{i18n>con.do.activate}" type="Emphasized" press=".onActivate" visible="{= !!${c>/mayWrite} &amp;&amp; ${c>/status} === 'draft' }"/>
 					<Button id="bill" text="{i18n>con.run.create}" press=".onRun" visible="{= !!${c>/mayBill} &amp;&amp; ${c>/live} }"/>
@@ -20,11 +21,9 @@
 		<uxap:headerContent>
 			<VBox renderType="Bare" class="nxStack">
 				<FlexBox wrap="Wrap" class="nxFacts">
-					<ObjectAttribute title="{i18n>number}" text="{c>/number}"/>
-					<ObjectStatus title="{i18n>status}" text="{path: 'c>/status', formatter: '.cf.status'}" state="{path: 'c>/status', formatter: '.cf.statusState'}"/>
 					<ObjectAttribute title="{i18n>customer}" text="{c>/head/Partner/Name}" active="{= !!${session>/can/partner_read} }" press=".onOpenPartner"/>
 					<ObjectAttribute title="{i18n>con.kind}" text="{path: 'c>/head/Kind', formatter: '.cf.kind'}"/>
-					<ObjectAttribute title="{i18n>con.owner}" text="{= ${c>/head/Owner/DisplayName} || '–' }"/>
+					<ObjectAttribute title="{i18n>con.owner}" text="{c>/head/Owner/DisplayName}" visible="{= !!${c>/head/Owner/DisplayName} }"/>
 				</FlexBox>
 				<HBox renderType="Bare" class="nxKpis">
 					<nx:Kpi label="{i18n>con.monthly}" value="{path: 'c>/monthlyValue', formatter: '.cf.money'}" hint="{path: 'c>/yearlyValue', formatter: '.cf.money'} {i18n>con.perYear}"/>
@@ -41,18 +40,18 @@
 					<MessageStrip type="Information" showIcon="true" visible="{= !!${c>/pauseText} }" text="{c>/pauseText}"/>
 					<MessageStrip id="consumer" type="Information" showIcon="true" class="conHint" visible="{= !!${c>/consumer} }" text="{c>/consumerText}"/>
 					<form:SimpleForm layout="ResponsiveGridLayout" labelSpanXL="4" labelSpanL="4" labelSpanM="4" labelSpanS="12" columnsXL="2" columnsL="2" columnsM="1">
-						<core:Title text="{i18n>con.scope}"/>
-						<Label text="{i18n>con.description}"/><Text text="{= ${c>/head/Description} || '–' }" renderWhitespace="true"/>
-						<Label text="{i18n>tko.previousNumber}" visible="{= !!${c>/head/PreviousNumber} }"/><Text text="{c>/head/PreviousNumber}" visible="{= !!${c>/head/PreviousNumber} }"/>
-						<Label text="{i18n>con.reference}"/><Text text="{= ${c>/head/CustomerReference} || '–' }"/>
-						<Label text="{i18n>slaPolicy}"/><Text text="{= ${c>/slaName} || '–' }"/>
-						<Label text="{i18n>con.internalNote}" visible="{= !!${c>/head/InternalNote} }"/><Text text="{c>/head/InternalNote}" renderWhitespace="true" visible="{= !!${c>/head/InternalNote} }"/>
 						<core:Title text="{i18n>con.terms}"/>
 						<Label text="{i18n>con.start}"/><Text text="{path: 'c>/head/StartDate', formatter: '.cf.day'}"/>
 						<Label text="{i18n>con.billingFrom}"/><Text text="{path: 'c>/head/BillingFrom', formatter: '.cf.day'}"/>
 						<Label text="{i18n>con.termRule}"/><Text text="{parts: ['c>/head/MinTermMonths', 'c>/head/RenewalMonths', 'c>/head/NoticeCount', 'c>/head/NoticeUnit', 'c>/head/NoticeTo'], formatter: '.cf.term'}"/>
 						<Label text="{i18n>con.earliestEnd}"/><Text text="{path: 'c>/term/earliestEnd', formatter: '.cf.day'}"/>
 						<Label text="{i18n>con.renewsOn}" visible="{= !!${c>/term/renewsOn} }"/><Text text="{path: 'c>/term/renewsOn', formatter: '.cf.day'}" visible="{= !!${c>/term/renewsOn} }"/>
+						<core:Title text="{i18n>con.scope}"/>
+						<Label text="{i18n>con.description}"/><Text text="{= ${c>/head/Description} || '–' }" renderWhitespace="true"/>
+						<Label text="{i18n>tko.previousNumber}" visible="{= !!${c>/head/PreviousNumber} }"/><Text text="{c>/head/PreviousNumber}" visible="{= !!${c>/head/PreviousNumber} }"/>
+						<Label text="{i18n>con.reference}"/><Text text="{= ${c>/head/CustomerReference} || '–' }"/>
+						<Label text="{i18n>slaPolicy}"/><Text text="{= ${c>/slaName} || '–' }"/>
+						<Label text="{i18n>con.internalNote}" visible="{= !!${c>/head/InternalNote} }"/><Text text="{c>/head/InternalNote}" renderWhitespace="true" visible="{= !!${c>/head/InternalNote} }"/>
 					</form:SimpleForm>
 				</VBox>
 			</uxap:blocks></uxap:ObjectPageSubSection></uxap:subSections></uxap:ObjectPageSection>

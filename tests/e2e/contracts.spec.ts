@@ -70,7 +70,7 @@ test("Vertragsseite zeigt Konten, Perioden und Kosten; eine Zahlung wirkt erst n
   await open(page, "Managed Services Bäckerei Lindental");
   await accessible(page);
   await tab(page, "Guthaben und Kontingente");
-  const card = page.locator(".nxCard").filter({ has: page.getByRole("heading", { name: "Jahresbudget Server" }) });
+  const card = page.locator(".maAccount").filter({ has: page.getByRole("heading", { name: "Jahresbudget Server" }) });
   const free = card.locator(".nxKpi").first();
   const before = await free.innerText();
   await card.getByRole("button", { name: "Aktionen" }).click();

@@ -25,6 +25,7 @@ export default {
 	day,
 	weekday: (value: string | null) => (value ? DateFormat.getDateInstance({ pattern: "EEEE, d. MMMM", UTC: true }).format(new Date(`${value}T00:00:00Z`)) : ""),
 	shortDay: (value: string | null) => (value ? DateFormat.getDateInstance({ pattern: "EEE, dd.MM.", UTC: true }).format(new Date(`${value}T00:00:00Z`)) : ""),
+	skills: (list: { Qualification?: { Name: string } }[] | null) => (list ?? []).map((q) => q.Qualification?.Name ?? "").join(", "),
 	absence: code("fs.absence."),
 	roundingMode: code("fs.mode."),
 	interval(this: Owner, count: number | null, unit: string | null) { return unit ? t(this, "fs.every", [String(count), t(this, `fs.unit.${unit}`)]) : ""; },

@@ -1,10 +1,11 @@
-<mvc:View controllerName="nexora.web.controller.Order" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:core="sap.ui.core" xmlns:form="sap.ui.layout.form" xmlns:uxap="sap.uxap" xmlns:app="http://schemas.sap.com/sapui5/extension/sap.ui.core.CustomData/1">
+<mvc:View controllerName="nexora.web.controller.Order" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:core="sap.ui.core" xmlns:form="sap.ui.layout.form" xmlns:uxap="sap.uxap" xmlns:nx="nexora.web.control" xmlns:app="http://schemas.sap.com/sapui5/extension/sap.ui.core.CustomData/1">
 	<uxap:ObjectPageLayout useIconTabBar="true" id="page" visible="{= ${o>/state} === 'ready' }" upperCaseAnchorBar="false">
 		<uxap:dependents><core:CommandExecution command="Edit" execute=".onEdit"/></uxap:dependents>
 		<uxap:headerTitle>
 			<uxap:ObjectPageDynamicHeaderTitle>
 				<uxap:breadcrumbs><Breadcrumbs><Link text="{i18n>orders}" press=".onNavBack"/></Breadcrumbs></uxap:breadcrumbs>
 				<uxap:heading><Title id="title" text="{o>/Title}" level="H1" wrapping="true"/></uxap:heading>
+				<uxap:content><HBox renderType="Bare" class="salNumber"><Text wrapping="false" text="{o>/Number}"/><ObjectStatus id="status" inverted="true" text="{path: 'o>/Status', formatter: '.of.status'}" state="{path: 'o>/Status', formatter: '.of.statusState'}"/></HBox></uxap:content>
 				<uxap:actions>
 					<Button id="track" text="{i18n>timer.startWork}" icon="sap-icon://media-play" type="Emphasized" press=".onTrack" app:kind="work" visible="{= !!${o>/mayTrack} }"/>
 					<Button id="travel" text="{i18n>timer.startTravel}" icon="sap-icon://car-rental" press=".onTrack" app:kind="travel" visible="{= !!${o>/mayTrack} &amp;&amp; ${o>/Type} !== 'remote' }"/>
@@ -21,32 +22,21 @@
 			</uxap:ObjectPageDynamicHeaderTitle>
 		</uxap:headerTitle>
 		<uxap:headerContent>
-			<FlexBox wrap="Wrap" class="nxTiles">
-				<VBox>
-					<ObjectAttribute title="{i18n>number}" text="{o>/Number}"/>
-					<ObjectStatus title="{i18n>status}" text="{path: 'o>/Status', formatter: '.of.status'}" state="{path: 'o>/Status', formatter: '.of.statusState'}"/>
-					<ObjectAttribute title="{i18n>order.type}" text="{path: 'o>/Type', formatter: '.of.type'}"/>
-				</VBox>
-				<VBox>
+			<VBox renderType="Bare" class="nxStack">
+				<FlexBox wrap="Wrap" class="nxFacts">
 					<ObjectAttribute title="{i18n>customer}" text="{o>/Partner/Name}" active="{= !!${session>/can/partner_read} }" press=".onOpenPartner"/>
 					<ObjectAttribute title="{i18n>order.ticket}" text="{o>/Ticket/Number}" visible="{= !!${o>/Ticket} }" active="true" press=".onOpenTicket"/>
-					<ObjectStatus title="{i18n>order.dueOn}" text="{path: 'o>/DueOn', formatter: '.of.day'}" state="{parts: ['o>/DueOn', 'o>/Status'], formatter: '.of.dueState'}"/>
-				</VBox>
-				<VBox visible="{= !!${o>/internal} }">
-					<ObjectStatus title="{i18n>priority}" text="{path: 'o>/Priority', formatter: '.formatter.priority'}" state="{path: 'o>/Priority', formatter: '.formatter.priorityState'}"/>
-					<ObjectAttribute title="{i18n>order.lead}" text="{= ${o>/Lead/DisplayName} || '–' }"/>
-					<ObjectAttribute title="{i18n>appt.next}" text="{parts: ['o>/next/StartsAt', 'o>/next/EndsAt'], formatter: '.of.span'}"/>
-				</VBox>
-				<VBox visible="{= !!${o>/internal} }" width="14rem">
-					<Label id="effortLabel" text="{i18n>order.effort}"/>
-					<ProgressIndicator ariaLabelledBy="effortLabel" percentValue="{= Math.min(100, 100 * ${o>/workedSeconds} / 60 / (${o>/PlannedMinutes} || 1)) }" state="{= ${o>/workedSeconds} / 60 > ${o>/PlannedMinutes} ? 'Warning' : 'Information' }"
-						displayValue="{parts: ['o>/workedSeconds'], formatter: '.of.clock'} / {parts: ['o>/PlannedMinutes'], formatter: '.of.minutes'}"/>
-				</VBox>
-				<VBox visible="{= ${o>/itemsTotal} > 0 }" width="14rem">
-					<Label id="itemsLabel" text="{i18n>order.checklist}"/>
-					<ProgressIndicator ariaLabelledBy="itemsLabel" percentValue="{= 100 * ${o>/itemsDone} / (${o>/itemsTotal} || 1) }" state="{= ${o>/itemsDone} === ${o>/itemsTotal} ? 'Success' : 'Information' }" displayValue="{o>/itemsDone} / {o>/itemsTotal}"/>
-				</VBox>
-			</FlexBox>
+					<ObjectAttribute title="{i18n>order.type}" text="{path: 'o>/Type', formatter: '.of.type'}"/>
+					<ObjectStatus title="{i18n>order.dueOn}" text="{path: 'o>/DueOn', formatter: '.of.day'}" state="{parts: ['o>/DueOn', 'o>/Status'], formatter: '.of.dueState'}" visible="{= !!${o>/DueOn} }"/>
+					<ObjectStatus title="{i18n>priority}" text="{path: 'o>/Priority', formatter: '.formatter.priority'}" state="{path: 'o>/Priority', formatter: '.formatter.priorityState'}" visible="{= !!${o>/internal} }"/>
+					<ObjectAttribute title="{i18n>order.lead}" text="{o>/Lead/DisplayName}" visible="{= !!${o>/internal} &amp;&amp; !!${o>/Lead/DisplayName} }"/>
+				</FlexBox>
+				<HBox renderType="Bare" class="nxKpis" visible="{= !!${o>/internal} || ${o>/itemsTotal} > 0 }">
+					<nx:Kpi label="{i18n>appt.next}" value="{parts: ['o>/next/StartsAt', 'o>/next/EndsAt'], formatter: '.of.span'}" visible="{= !!${o>/internal} &amp;&amp; !!${o>/next} }"/>
+					<nx:Kpi label="{i18n>order.effort}" value="{parts: ['o>/workedSeconds'], formatter: '.of.clock'}" hint="{i18n>ma.of} {parts: ['o>/PlannedMinutes'], formatter: '.of.minutes'}" state="{= ${o>/workedSeconds} / 60 > ${o>/PlannedMinutes} ? 'Warning' : 'None' }" visible="{= !!${o>/internal} }"/>
+					<nx:Kpi label="{i18n>order.checklist}" value="{o>/itemsDone} / {o>/itemsTotal}" state="{= ${o>/itemsDone} === ${o>/itemsTotal} ? 'Success' : 'None' }" visible="{= ${o>/itemsTotal} > 0 }"/>
+				</HBox>
+			</VBox>
 		</uxap:headerContent>
 		<uxap:sections>
 			<uxap:ObjectPageSection titleUppercase="false" title="{i18n>order.overview}"><uxap:subSections><uxap:ObjectPageSubSection><uxap:blocks>
@@ -59,7 +49,7 @@
 						<Label text="{i18n>order.description}"/><Text text="{= ${o>/Description} || '–' }" renderWhitespace="true"/>
 						<Label text="{i18n>order.internalNote}" visible="{= !!${o>/InternalNote} }"/><Text text="{o>/InternalNote}" renderWhitespace="true" visible="{= !!${o>/InternalNote} }"/>
 						<Label text="{i18n>order.qualifications}" visible="{= ${o>/Qualifications/length} > 0 }"/>
-						<List visible="{= ${o>/Qualifications/length} > 0 }" showSeparators="None" items="{path: 'o>/Qualifications', templateShareable: false}"><StandardListItem title="{o>Qualification/Name}"/></List>
+						<Text text="{path: 'o>/Qualifications', formatter: '.of.skills'}" visible="{= ${o>/Qualifications/length} > 0 }"/>
 						<core:Title text="{i18n>order.place}"/>
 						<Label text="{i18n>site}"/><Text text="{= ${o>/Site/Name} || '–' }"/>
 						<Label text="{i18n>address}" visible="{= !!${o>/Site} }"/><Text visible="{= !!${o>/Site} }" text="{parts: ['o>/Site/Street', 'o>/Site/PostalCode', 'o>/Site/City', 'o>/Site/Country'], formatter: '.formatter.address'}"/>
@@ -82,29 +72,31 @@
 			</uxap:blocks></uxap:ObjectPageSubSection></uxap:subSections></uxap:ObjectPageSection>
 			<uxap:ObjectPageSection id="appointmentSection" titleUppercase="false" title="{i18n>appointments}"><uxap:subSections><uxap:ObjectPageSubSection><uxap:blocks>
 				<VBox renderType="Bare" class="nxStack">
-					<Text text="{i18n>appt.none}" visible="{= !${o>/Appointments/0} }"/>
-					<VBox renderType="Bare" class="nxCards" items="{path: 'o>/Appointments', templateShareable: false}">
-						<VBox renderType="Bare" class="nxCard nxStack">
-							<Title text="{parts: ['o>StartsAt', 'o>EndsAt'], formatter: '.of.span'}" level="H3" wrapping="true"/>
-							<HBox wrap="Wrap" class="nxActions">
-								<ObjectStatus text="{path: 'o>Status', formatter: '.of.apptStatus'}" state="{= ${o>Status} === 'cancelled' ? 'Error' : 'Information' }"/>
-								<ObjectStatus visible="{= ${o>Status} === 'planned' }" text="{path: 'o>CustomerState', formatter: '.of.customerState'}" state="{path: 'o>CustomerState', formatter: '.of.customerStateState'}"/>
-							</HBox>
-							<ObjectAttribute title="{i18n>appt.technicians}" text="{o>people}"/>
-							<Text text="{o>Note}" visible="{= !!${o>Note} }" renderWhitespace="true"/>
-							<ObjectAttribute title="{i18n>appt.cancelReason}" text="{o>CancelReason}" visible="{= !!${o>CancelReason} }"/>
-							<ObjectAttribute title="{i18n>appt.overrideReason}" text="{o>OverrideReason}" visible="{= !!${o>OverrideReason} }"/>
-							<ObjectAttribute title="{i18n>appt.proposal}" text="{parts: ['o>ProposedStartsAt', 'o>ProposedEndsAt'], formatter: '.of.span'}" visible="{= !!${o>ProposedStartsAt} }"/>
-							<ObjectAttribute title="{o>CustomerName}" text="{= ${o>CustomerNote} || '–' }" visible="{= !!${o>CustomerName} }"/>
-							<HBox wrap="Wrap" class="nxActions">
+					<Text class="nxMuted" text="{i18n>appt.none}" visible="{= !${o>/Appointments/0} }"/>
+					<VBox renderType="Bare" class="maRows" items="{path: 'o>/Appointments', templateShareable: false}">
+						<HBox renderType="Bare" class="maRow">
+							<VBox renderType="Bare" class="maMain">
+								<HBox renderType="Bare" class="maLine">
+									<Title text="{parts: ['o>StartsAt', 'o>EndsAt'], formatter: '.of.span'}" level="H3" titleStyle="H6" wrapping="true"/>
+									<ObjectStatus text="{path: 'o>Status', formatter: '.of.apptStatus'}" state="{= ${o>Status} === 'cancelled' ? 'Error' : 'Information' }"/>
+									<ObjectStatus visible="{= ${o>Status} === 'planned' }" text="{path: 'o>CustomerState', formatter: '.of.customerState'}" state="{path: 'o>CustomerState', formatter: '.of.customerStateState'}"/>
+								</HBox>
+								<Text text="{o>people}"/>
+								<Text class="nxMuted" text="{o>Note}" visible="{= !!${o>Note} }" renderWhitespace="true"/>
+								<ObjectAttribute title="{i18n>appt.cancelReason}" text="{o>CancelReason}" visible="{= !!${o>CancelReason} }"/>
+								<ObjectAttribute title="{i18n>appt.overrideReason}" text="{o>OverrideReason}" visible="{= !!${o>OverrideReason} }"/>
+								<ObjectAttribute title="{i18n>appt.proposal}" text="{parts: ['o>ProposedStartsAt', 'o>ProposedEndsAt'], formatter: '.of.span'}" visible="{= !!${o>ProposedStartsAt} }"/>
+								<ObjectAttribute title="{o>CustomerName}" text="{= ${o>CustomerNote} || '–' }" visible="{= !!${o>CustomerName} }"/>
+							</VBox>
+							<HBox renderType="Bare" wrap="Wrap" class="nxActions">
 								<Button text="{i18n>appt.confirm}" type="Emphasized" press=".onConfirmAppointment" visible="{= !!${o>mayAnswer} }"/>
 								<Button text="{i18n>appt.acceptProposal}" type="Emphasized" press=".onAcceptProposal" visible="{= !!${o>mayPlan} &amp;&amp; ${o>CustomerState} === 'proposed' }"/>
-								<Button text="{i18n>appt.propose}" press=".onPropose" visible="{= !!${o>mayAnswer} }"/>
-								<Button text="{i18n>appt.move}" press=".onMove" visible="{= !!${o>mayPlan} }"/>
-								<Button text="{i18n>appt.cancel}" press=".onCancelAppointment" visible="{= !!${o>mayPlan} }"/>
-								<Button text="{i18n>appt.calendar}" type="Transparent" icon="sap-icon://calendar" press=".onCalendar"/>
+								<Button text="{i18n>appt.propose}" type="Transparent" press=".onPropose" visible="{= !!${o>mayAnswer} }"/>
+								<Button text="{i18n>appt.move}" type="Transparent" press=".onMove" visible="{= !!${o>mayPlan} }"/>
+								<Button text="{i18n>appt.cancel}" type="Transparent" press=".onCancelAppointment" visible="{= !!${o>mayPlan} }"/>
+								<Button tooltip="{i18n>appt.calendar}" type="Transparent" icon="sap-icon://calendar" press=".onCalendar"/>
 							</HBox>
-						</VBox>
+						</HBox>
 					</VBox>
 				</VBox>
 			</uxap:blocks></uxap:ObjectPageSubSection></uxap:subSections></uxap:ObjectPageSection>

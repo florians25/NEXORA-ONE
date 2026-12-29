@@ -10,13 +10,13 @@
 			</uxap:actions>
 		</uxap:ObjectPageDynamicHeaderTitle></uxap:headerTitle>
 		<uxap:headerContent><VBox renderType="Bare" class="nxStack salHeader">
+			<FlexBox wrap="Wrap" class="nxFacts"><ObjectAttribute title="{i18n>customer}" text="{o>/Partner/Name}" active="{= !!${session>/can/partner_read} }" press=".onOpenPartner"/><ObjectAttribute title="{i18n>contact}" text="{o>/contact}" visible="{= !!${o>/ContactID} }"/><ObjectAttribute title="{i18n>sal.owner}" text="{o>/Owner/DisplayName}" visible="{= !!${o>/Owner/DisplayName} }"/><ObjectAttribute title="{i18n>sal.leadSource}" text="{path: 'o>/Source', formatter: '.sf.source'}"/><ObjectAttribute title="{i18n>sal.stageSince}" text="{path: 'o>/StageSince', formatter: '.formatter.dateTime'}"/></FlexBox>
 			<HBox renderType="Bare" class="salPath" items="{path: 'o>/path', templateShareable: false}"><Text text="{o>name}"><customData><core:CustomData key="state" value="{o>state}" writeToDom="true"/></customData></Text></HBox>
 			<core:InvisibleText id="pathText" text="{o>/step}"/>
 			<FlexBox renderType="Bare" class="nxKpis salKpis">
 				<nx:Kpi visible="{= !!${o>/internal} }" label="{i18n>sal.expectedValue}" value="{path: 'o>/ExpectedValue', formatter: '.sf.money'}"/><nx:Kpi label="{i18n>sal.probability}" value="{o>/Probability} %"/>
-				<nx:Kpi label="{i18n>sal.expectedOn}" value="{path: 'o>/ExpectedOn', formatter: '.of.day'}" state="{parts: ['o>/ExpectedOn', 'o>/open'], formatter: '.sf.dayState'}"/>
+				<nx:Kpi visible="{= !!${o>/ExpectedOn} }" label="{i18n>sal.expectedOn}" value="{path: 'o>/ExpectedOn', formatter: '.of.day'}" state="{parts: ['o>/ExpectedOn', 'o>/open'], formatter: '.sf.dayState'}"/>
 			</FlexBox>
-			<FlexBox wrap="Wrap" class="nxFacts"><ObjectAttribute title="{i18n>customer}" text="{o>/Partner/Name}" active="{= !!${session>/can/partner_read} }" press=".onOpenPartner"/><ObjectAttribute title="{i18n>contact}" text="{o>/contact}"/><ObjectAttribute title="{i18n>sal.owner}" text="{= ${o>/Owner/DisplayName} || '–' }"/><ObjectAttribute title="{i18n>sal.leadSource}" text="{path: 'o>/Source', formatter: '.sf.source'}"/><ObjectAttribute title="{i18n>sal.stageSince}" text="{path: 'o>/StageSince', formatter: '.formatter.dateTime'}"/></FlexBox>
 			<MessageStrip type="Warning" showIcon="true" text="{i18n>sal.lostReason}: {path: 'o>/LostReason', formatter: '.sf.lost'} {o>/LostNote}" visible="{= !!${o>/LostReason} }"/>
 		</VBox></uxap:headerContent>
 		<uxap:sections><uxap:ObjectPageSection titleUppercase="false" title="{i18n>sal.overview}"><uxap:subSections><uxap:ObjectPageSubSection><uxap:blocks>

@@ -16,38 +16,40 @@
 		</f:title>
 		<f:header>
 			<f:DynamicPageHeader pinnable="false">
-				<VBox renderType="Bare" class="nxTotals">
+				<FlexBox wrap="Wrap" class="nxFacts">
 					<ObjectAttribute title="{i18n>appointments}" text="{d>/appointments/length}"/>
 					<ObjectAttribute title="{i18n>time.kind.work}" text="{path: 'd>/sum/work', formatter: '.of.clock'}"/>
 					<ObjectAttribute title="{i18n>time.kind.travel}" text="{path: 'd>/sum/travel', formatter: '.of.clock'}"/>
 					<ObjectAttribute title="{i18n>time.kind.break}" text="{path: 'd>/sum/break', formatter: '.of.clock'}"/>
-				</VBox>
+				</FlexBox>
 			</f:DynamicPageHeader>
 		</f:header>
 		<f:content>
 			<VBox renderType="Bare" class="nxStack" busy="{d>/loading}">
 				<Title text="{i18n>day.visits}" level="H2"/>
-				<Text text="{i18n>day.noVisits}" visible="{= !${d>/appointments/0} }"/>
-				<VBox id="visits" renderType="Bare" class="nxCards" items="{path: 'd>/appointments', templateShareable: false}">
-					<VBox renderType="Bare" class="nxCard nxStack">
-						<HBox justifyContent="SpaceBetween" alignItems="Center">
-							<Title text="{parts: ['d>startsAt', 'd>endsAt'], formatter: '.of.timeSpan'}" level="H3" titleStyle="H4"/>
+				<Text class="nxMuted" text="{i18n>day.noVisits}" visible="{= !${d>/appointments/0} }"/>
+				<VBox id="visits" renderType="Bare" class="maRows" items="{path: 'd>/appointments', templateShareable: false}">
+					<HBox renderType="Bare" class="maRow">
+						<VBox renderType="Bare" class="maTime">
+							<Title text="{parts: ['d>startsAt', 'd>endsAt'], formatter: '.of.timeSpan'}" level="H3" titleStyle="H5"/>
 							<ObjectStatus text="{= ${d>now} ? ${i18n>day.now} : ${path: 'd>orderStatus', formatter: '.of.status'} }" state="{= ${d>now} ? 'Success' : 'None' }"/>
-						</HBox>
-						<Link text="{d>title}" emphasized="true" wrapping="true" press=".onOpen"/>
-						<Text text="{d>number} · {d>partner}"/>
-						<ObjectAttribute title="{i18n>site}" text="{= [${d>site}, ${d>address}].filter(Boolean).join(', ') }" visible="{= !!${d>site} }"/>
-						<ObjectAttribute title="{i18n>accessNote}" text="{d>accessNote}" visible="{= !!${d>accessNote} }"/>
-						<ObjectAttribute title="{i18n>contact}" text="{d>contact}" visible="{= !!${d>contact} }"/>
-						<ObjectAttribute title="{i18n>appt.note}" text="{d>note}" visible="{= !!${d>note} }"/>
-						<ObjectAttribute title="{i18n>order.checklist}" text="{d>itemsDone} / {d>items}" visible="{= ${d>items} > 0 }"/>
-						<Link text="{i18n>phone}: {d>phone}" href="tel:{d>phone}" visible="{= !!${d>phone} }"/>
-						<HBox wrap="Wrap" class="nxActions">
-							<Button text="{i18n>timer.startTravel}" icon="sap-icon://car-rental" press=".onStart" app:kind="travel" visible="{= !!${d>mayTrack} &amp;&amp; ${d>type} !== 'remote' }"/>
+						</VBox>
+						<VBox renderType="Bare" class="maMain">
+							<Link text="{d>title}" emphasized="true" wrapping="true" press=".onOpen"/>
+							<Text class="nxMuted" text="{d>number} · {d>partner}"/>
+							<ObjectAttribute title="{i18n>site}" text="{= [${d>site}, ${d>address}].filter(Boolean).join(', ') }" visible="{= !!${d>site} }"/>
+							<ObjectAttribute title="{i18n>accessNote}" text="{d>accessNote}" visible="{= !!${d>accessNote} }"/>
+							<ObjectAttribute title="{i18n>contact}" text="{d>contact}" visible="{= !!${d>contact} }"/>
+							<ObjectAttribute title="{i18n>appt.note}" text="{d>note}" visible="{= !!${d>note} }"/>
+							<ObjectAttribute title="{i18n>order.checklist}" text="{d>itemsDone} / {d>items}" visible="{= ${d>items} > 0 }"/>
+							<Link text="{i18n>phone}: {d>phone}" href="tel:{d>phone}" visible="{= !!${d>phone} }"/>
+						</VBox>
+						<HBox renderType="Bare" wrap="Wrap" class="nxActions">
 							<Button text="{i18n>timer.startWork}" icon="sap-icon://media-play" type="Emphasized" press=".onStart" app:kind="work" visible="{= !!${d>mayTrack} }"/>
-							<Button text="{i18n>order.open}" press=".onOpen"/>
+							<Button text="{i18n>timer.startTravel}" icon="sap-icon://car-rental" press=".onStart" app:kind="travel" visible="{= !!${d>mayTrack} &amp;&amp; ${d>type} !== 'remote' }"/>
+							<Button text="{i18n>order.open}" type="Transparent" press=".onOpen"/>
 						</HBox>
-					</VBox>
+					</HBox>
 				</VBox>
 				<List id="entries" headerLevel="H2" headerText="{i18n>day.entries}" noDataText="{i18n>time.none}" items="{path: 'd>/entries', templateShareable: false}">
 					<StandardListItem type="Navigation" press=".onTimes" title="{parts: ['d>orderNumber', 'd>orderTitle', 'd>ticketNumber', 'd>ticketTitle', 'd>projectNumber', 'd>projectTitle', 'd>projectItemName', 'd>costCenterName'], formatter: '.of.target'}" description="{d>activity} {d>description}" wrapping="true"

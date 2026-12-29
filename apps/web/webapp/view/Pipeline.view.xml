@@ -11,8 +11,7 @@
 		<f:header><f:DynamicPageHeader pinnable="false"><VBox renderType="Bare" class="nxStack">
 			<core:InvisibleText id="modeLabel" text="{i18n>sal.display}"/>
 			<FlexBox renderType="Bare" class="nxKpis salKpis" items="{path: 'kpi>/tiles', templateShareable: false}"><nx:Kpi label="{kpi>label}" value="{kpi>value}" hint="{kpi>hint}" state="{kpi>state}" press=".onKpi"/></FlexBox>
-			<FlexBox id="period" wrap="Wrap" class="nxTiles"/>
-			<FlexBox id="bar" wrap="Wrap" alignItems="End" class="nxTiles nxFilterBar"/>
+			<FlexBox renderType="Bare" class="maFilters"><FlexBox id="bar" wrap="Wrap" alignItems="End" class="nxTiles nxFilterBar"/><FlexBox id="period" wrap="Wrap" class="nxTiles nxFilterBar"/></FlexBox>
 		</VBox></f:DynamicPageHeader></f:header>
 		<f:content><VBox renderType="Bare" class="nxStack">
 			<VBox renderType="Bare" class="nxStack" visible="{= ${filter>/mode} === 'board' }" busy="{b>/loading}" busyIndicatorDelay="400">

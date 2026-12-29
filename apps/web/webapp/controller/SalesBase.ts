@@ -91,22 +91,20 @@ export default abstract class SalesBase extends OrderBase {
 			const chance = existing?.Opportunity as Row | null | undefined;
 			if (chance && !lists.OpportunityID.some((x) => x.key === chance.ID)) lists.OpportunityID.push({ key: chance.ID, text: `${chance.Number as string} · ${chance.Title as string}` });
 			data = {
-				PartnerID: partnerId, partnerName: partner?.Name ?? "", isNew: !existing, free: !existing && !preset.OpportunityID, form: preset.Estimate ? "estimate" : "quote", Title: title, ContactID: contact, SiteID: existing?.SiteID ?? "", OpportunityID: existing?.OpportunityID ?? preset.OpportunityID ?? "",
+				PartnerID: partnerId, partnerName: partner?.Name ?? "", isNew: !existing, free: !existing && !preset.OpportunityID, form: preset.Estimate ? "estimate" : "quote", formHint: this.text("sal.formHint"), Title: title, ContactID: contact, SiteID: existing?.SiteID ?? "", OpportunityID: existing?.OpportunityID ?? preset.OpportunityID ?? "",
 				OwnerID: existing?.OwnerID ?? this.session().id, PaymentTermID: existing?.PaymentTermID ?? "", DocumentDate: existing?.DocumentDate ?? "", ValidUntil: existing?.ValidUntil ?? "", DeliveryDate: existing?.DeliveryDate ?? "",
 				CustomerReference: existing?.CustomerReference ?? "", DiscountPercent: showDecimal(existing?.DiscountPercent as string), Intro: existing?.Intro ?? "", Closing: existing?.Closing ?? "", InternalNote: existing?.InternalNote ?? ""
 			};
 		}))) return undefined;
 		const fields: Field[] = [
-			...(quote && !existing ? [{ name: "form", label: "sal.form", type: "select" as const, options: this.options("sal.form.", ["quote", "estimate"]), hint: "sal.formHint" }] : []),
-			{ name: "PartnerID", label: "customer", type: "partner", required: true, visible: "!!${r>/free}" }, { name: "Title", label: "sal.subject", required: true },
+			{ name: "Title", label: "sal.subject", required: true, group: "ma.g.what" }, { name: "PartnerID", label: "customer", type: "partner", required: true, visible: "!!${r>/free}" },
+			...(quote && !existing ? [{ name: "form", label: "sal.form", type: "select" as const, options: this.options("sal.form.", ["quote", "estimate"]) }, { name: "formHint", label: "sal.form", type: "strip" as const, hint: "info", visible: "${r>/form} === 'estimate'" }] : []),
 			{ name: "ContactID", label: "contact", type: "select", options: lists.ContactID, visible: "!!${r>/PartnerID}" }, { name: "SiteID", label: "sal.deliverySite", type: "select", options: lists.SiteID, visible: "!!${r>/PartnerID}" },
-			{ name: "OpportunityID", label: "sal.opportunity", type: "select", options: lists.OpportunityID, visible: "!!${r>/PartnerID}" }, { name: "OwnerID", label: "sal.owner", type: "select", options: lists.OwnerID },
-			...(existing ? [
-				{ name: "DocumentDate", label: "sal.documentDate", type: "date" as const, required: true }, { name: "PaymentTermID", label: "sal.paymentTerm", type: "select" as const, options: lists.PaymentTermID },
-				{ name: "DiscountPercent", label: "sal.documentDiscount", type: "number" as const }
-			] : []),
-			quote ? { name: "ValidUntil", label: "sal.validUntil", type: "date", hint: "sal.validHint" } : { name: "DeliveryDate", label: "sal.deliveryDate", type: "date" },
-			{ name: "CustomerReference", label: "sal.reference" }, { name: "Intro", label: "sal.intro", type: "area", maxLength: 5000 }, { name: "Closing", label: "sal.closing", type: "area", maxLength: 5000 },
+			...(existing ? [{ name: "DocumentDate", label: "sal.documentDate", type: "date" as const, required: true, group: "ma.g.terms" }] : []),
+			{ ...(quote ? { name: "ValidUntil", label: "sal.validUntil", hint: "ma.validHint" } : { name: "DeliveryDate", label: "sal.deliveryDate" }), type: "date", ...(existing ? {} : { group: "ma.g.terms" }) },
+			...(existing ? [{ name: "PaymentTermID", label: "sal.paymentTerm", type: "select" as const, options: lists.PaymentTermID }, { name: "DiscountPercent", label: "sal.documentDiscount", type: "number" as const }] : []),
+			{ name: "CustomerReference", label: "sal.reference" }, { name: "OwnerID", label: "sal.owner", type: "select", options: lists.OwnerID }, { name: "OpportunityID", label: "sal.opportunity", type: "select", options: lists.OpportunityID, visible: "!!${r>/PartnerID}" },
+			{ name: "Intro", label: "sal.intro", type: "area", maxLength: 5000, group: "ma.g.texts" }, { name: "Closing", label: "sal.closing", type: "area", maxLength: 5000 },
 			...(internal ? [{ name: "InternalNote", label: "sal.internalNote", type: "area" as const, maxLength: 5000, hint: "sal.internalNoteHint" }] : [])
 		];
 		const saved = await openRecord(this, {
@@ -145,11 +143,11 @@ export default abstract class SalesBase extends OrderBase {
 		const saved = await openRecord(this, {
 			title: this.text(existing ? "sal.opportunity.edit" : "sal.opportunity.create"), data, saveText: this.text(existing ? "save" : "create"),
 			fields: [
-				{ name: "PartnerID", label: "customer", type: "partner", required: true, visible: "!!${r>/isNew}" }, { name: "Title", label: "sal.subject", required: true },
-				{ name: "ContactID", label: "contact", type: "select", options: lists.ContactID, visible: "!!${r>/PartnerID}" },
+				{ name: "Title", label: "sal.subject", required: true, group: "ma.g.what" }, { name: "PartnerID", label: "customer", type: "partner", required: true, visible: "!!${r>/isNew}" },
+				{ name: "ContactID", label: "contact", type: "select", options: lists.ContactID, visible: "!!${r>/PartnerID}" }, { name: "Description", label: "description", type: "area", maxLength: 5000 },
+				...(internal ? [{ name: "ExpectedValue", label: "sal.expectedValue", type: "number" as const, group: "ma.g.value" }] : []), { name: "ExpectedOn", label: "sal.expectedOn", type: "date", ...(internal ? {} : { group: "ma.g.value" }) },
 				{ name: "StageID", label: "sal.stage", type: "select", options: lists.StageID, visible: "!!${r>/open}" }, { name: "Probability", label: "sal.probability", type: "number", visible: "!!${r>/open}" },
-				...(internal ? [{ name: "ExpectedValue", label: "sal.expectedValue", type: "number" as const }] : []), { name: "ExpectedOn", label: "sal.expectedOn", type: "date" }, { name: "OwnerID", label: "sal.owner", type: "select", options: lists.OwnerID },
-				{ name: "Source", label: "sal.leadSource", type: "select", options: this.options("sal.source.", SOURCES) }, { name: "Description", label: "description", type: "area", maxLength: 5000 }
+				{ name: "OwnerID", label: "sal.owner", type: "select", options: lists.OwnerID, group: "ma.g.who" }, { name: "Source", label: "sal.leadSource", type: "select", options: this.options("sal.source.", SOURCES) }
 			],
 			changed: async (name, model) => {
 				if (name === "StageID") model.setProperty("/Probability", String(stages.find((s) => s.ID === model.getProperty("/StageID"))?.Probability ?? 0));
@@ -195,8 +193,9 @@ export default abstract class SalesBase extends OrderBase {
 				done: !!existing?.DoneAt, Result: existing?.Result ?? ""
 			},
 			fields: [
-				...(free ? [{ name: "PartnerID", label: "customer", type: "partner" as const, required: true }] : []), { name: "Kind", label: "sal.activityKind", type: "select", options: this.options("sal.activity.", ACTIVITIES) }, { name: "Subject", label: "sal.subject", required: true },
-				{ name: "DueAt", label: "sal.dueAt", type: "datetime", visible: "${r>/Kind} !== 'note'" }, { name: "OwnerID", label: "sal.owner", type: "select", options: owners }, { name: "Body", label: "sal.notes", type: "area", maxLength: 10_000 },
+				{ name: "Subject", label: "sal.subject", required: true, group: "ma.g.what" }, { name: "Kind", label: "sal.activityKind", type: "select", options: this.options("sal.activity.", ACTIVITIES) },
+				...(free ? [{ name: "PartnerID", label: "customer", type: "partner" as const, required: true }] : []), { name: "Body", label: "sal.notes", type: "area", maxLength: 10_000 },
+				{ name: "OwnerID", label: "sal.owner", type: "select", options: owners, group: "ma.g.who" }, { name: "DueAt", label: "sal.dueAt", type: "datetime", visible: "${r>/Kind} !== 'note'" },
 				{ name: "done", label: "sal.done", type: "check", hint: "sal.doneHint", visible: "${r>/Kind} !== 'note'" }, { name: "Result", label: "sal.result", type: "area", maxLength: 5000, visible: "!!${r>/done} && ${r>/Kind} !== 'note'" }
 			],
 			save: async (v) => {
@@ -239,9 +238,10 @@ export default abstract class SalesBase extends OrderBase {
 			title: this.text(existing ? "sal.lead.edit" : "sal.lead.create"), saveText: this.text(existing ? "save" : "create"),
 			data: { ...Object.fromEntries(names.map((n) => [n, existing?.[n] ?? ""])), Source: existing?.Source ?? "phone", OwnerID: existing?.OwnerID ?? this.session().id, ExpectedValue: showDecimal(existing?.ExpectedValue as string, 2) },
 			fields: [
-				{ name: "Company", label: "sal.company" }, { name: "FirstName", label: "sal.firstName" }, { name: "LastName", label: "sal.lastName", hint: "sal.leadNameHint" }, { name: "JobTitle", label: "sal.jobTitle" }, { name: "Email", label: "email" }, { name: "Phone", label: "phone" },
-				{ name: "Website", label: "website" }, { name: "City", label: "city" }, { name: "Source", label: "sal.leadSource", type: "select", options: this.options("sal.source.", SOURCES) }, { name: "OwnerID", label: "sal.owner", type: "select", options: owners },
-				...(internal ? [{ name: "ExpectedValue", label: "sal.expectedValue", type: "number" as const }] : []), { name: "Need", label: "sal.need", type: "area", maxLength: 5000 }
+				{ name: "Company", label: "sal.company", group: "ma.g.customer" }, { name: "FirstName", label: "sal.firstName" }, { name: "LastName", label: "sal.lastName", hint: "sal.leadNameHint" }, { name: "JobTitle", label: "sal.jobTitle" }, { name: "City", label: "city" },
+				{ name: "Email", label: "email", group: "ma.g.reach" }, { name: "Phone", label: "phone" }, { name: "Website", label: "website" },
+				{ name: "Need", label: "sal.need", type: "area", maxLength: 5000, group: "sal.need" }, ...(internal ? [{ name: "ExpectedValue", label: "sal.expectedValue", type: "number" as const }] : []),
+				{ name: "Source", label: "sal.leadSource", type: "select", options: this.options("sal.source.", SOURCES) }, { name: "OwnerID", label: "sal.owner", type: "select", options: owners }
 			],
 			save: async (v) => {
 				const { ExpectedValue } = this.decimals(v, ["ExpectedValue"]);

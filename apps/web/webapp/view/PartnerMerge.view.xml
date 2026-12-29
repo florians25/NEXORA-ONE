@@ -8,7 +8,7 @@
 				<Button id="swap" text="{i18n>mrg.swap}" icon="sap-icon://journey-change" press=".onSwap" visible="{= ${m>/state} === 'ready' }"/>
 			</f:actions>
 		</f:DynamicPageTitle></f:title>
-		<f:header><f:DynamicPageHeader pinnable="false"><FlexBox wrap="Wrap" class="nxTiles">
+		<f:header><f:DynamicPageHeader pinnable="false"><FlexBox wrap="Wrap" class="maPair">
 			<VBox renderType="Bare"><Label text="{i18n>mrg.source}" labelFor="source"/><Link id="source" text="{m>/source/number} {m>/source/name}" press=".onPartner" app:side="source" wrapping="true"/></VBox>
 			<VBox renderType="Bare"><Label text="{i18n>mrg.target}" labelFor="target"/><Link id="target" text="{m>/target/number} {m>/target/name}" press=".onPartner" app:side="target" wrapping="true"/></VBox>
 		</FlexBox></f:DynamicPageHeader></f:header>

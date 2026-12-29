@@ -41,7 +41,7 @@ export default abstract class ProjectFinance extends ProjectPlanning {
 		void this.after(openRecord(this, {
 			title: `${this.text("prj.budget")}: ${row?.name || this.text("prj.budget.general")}`,
 			data: { minutes: fromMinutes(String(row?.plannedMinutes ?? 0)), labour: input(row?.planned.labour ?? "0"), material: input(row?.planned.material ?? "0"), external: input(row?.planned.external ?? "0"), revenue: input(row?.revenue ?? "0") },
-			fields: [{ name: "minutes", label: "prj.budget.hours", type: "number", hint: "prj.effortHint" }, { name: "labour", label: "prj.budget.labour", type: "number" }, { name: "material", label: "prj.costKind.material", type: "number" }, { name: "external", label: "prj.costKind.external", type: "number" }, { name: "revenue", label: "prj.budget.revenue", type: "number" }],
+			fields: [{ name: "minutes", label: "prj.budget.hours", type: "number", hint: "ma.effort" }, { name: "labour", label: "prj.budget.labour", type: "number" }, { name: "material", label: "prj.costKind.material", type: "number" }, { name: "external", label: "prj.costKind.external", type: "number" }, { name: "revenue", label: "prj.budget.revenue", type: "number" }],
 			save: (v) => {
 				const money = (name: string) => decimal(v[name]) || "0";
 				return request("PUT", `${R}/projects/${this.projectId}/budget`, { itemId: row?.phaseId ?? null, minutes: minutes(v.minutes), labour: money("labour"), material: money("material"), external: money("external"), revenue: money("revenue") }, row?.etag ? etag(row.etag) : {});
@@ -52,7 +52,7 @@ export default abstract class ProjectFinance extends ProjectPlanning {
 		void this.after(openRecord(this, {
 			title: this.text("prj.cost.add"), data: { kind: "external", name: "", amount: "", day: berlinDay(), itemId: "" },
 			fields: [
-				{ name: "kind", label: "prj.cost.kind", type: "select", options: this.options("prj.costKind.", ["material", "external"]) }, { name: "name", label: "prj.cost.name", required: true }, { name: "amount", label: "prj.cost.net", type: "number", required: true },
+				{ name: "name", label: "prj.cost.name", required: true }, { name: "amount", label: "prj.cost.net", type: "number", required: true }, { name: "kind", label: "prj.cost.kind", type: "select", options: this.options("prj.costKind.", ["material", "external"]) },
 				{ name: "day", label: "time.day", type: "date", required: true }, { name: "itemId", label: "prj.kind.phase", type: "select", options: this.phases() }
 			],
 			save: (v) => { this.require(v, "name", "amount", "day"); return request("POST", `${R}/projects/${this.projectId}/costs`, { kind: v.kind, name: v.name, amount: decimal(v.amount), day: v.day, itemId: v.itemId || null }); }
@@ -69,7 +69,7 @@ export default abstract class ProjectFinance extends ProjectPlanning {
 		void this.after(openRecord(this, {
 			title: this.text("prj.cost.assign"), data: { source: options[0].key, amount: "", itemId: "", kind: "external" },
 			fields: [
-				{ name: "source", label: "prj.cost.source", type: "select", required: true, options }, { name: "amount", label: "prj.cost.part", type: "number", hint: "prj.cost.partHint", visible: "${r>/source}.startsWith('i:')" },
+				{ name: "source", label: "prj.cost.source", type: "select", required: true, options }, { name: "amount", label: "prj.cost.part", type: "number", hint: "ma.partHint", visible: "${r>/source}.startsWith('i:')" },
 				{ name: "kind", label: "prj.cost.kind", type: "select", options: this.options("prj.costKind.", ["material", "external"]), visible: "${r>/source}.startsWith('o:')" }, { name: "itemId", label: "prj.kind.phase", type: "select", options: this.phases() }
 			],
 			save: (v) => {

@@ -1,4 +1,4 @@
-<mvc:View controllerName="nexora.web.controller.Orders" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:core="sap.ui.core" xmlns:f="sap.f" xmlns:app="http://schemas.sap.com/sapui5/extension/sap.ui.core.CustomData/1">
+<mvc:View controllerName="nexora.web.controller.Orders" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:core="sap.ui.core" xmlns:f="sap.f" xmlns:nx="nexora.web.control" xmlns:app="http://schemas.sap.com/sapui5/extension/sap.ui.core.CustomData/1">
 	<f:DynamicPage id="page">
 		<f:dependents><core:CommandExecution command="Create" execute=".onCreate"/></f:dependents>
 		<f:title>
@@ -13,12 +13,12 @@
 		<f:header>
 			<f:DynamicPageHeader pinnable="false">
 				<VBox renderType="Bare" class="nxStack">
-					<HBox wrap="Wrap" class="nxActions" visible="{= !!${session>/can/order_internal} }">
-						<GenericTile header="{i18n>order.tile.open}" press=".onTile" app:view="open" frameType="OneByHalf"><TileContent><NumericContent value="{sum>/open}" withMargin="false" truncateValueTo="8"/></TileContent></GenericTile>
-						<GenericTile header="{i18n>order.tile.unscheduled}" press=".onTile" app:view="new" frameType="OneByHalf"><TileContent><NumericContent value="{sum>/unscheduled}" withMargin="false" truncateValueTo="8"/></TileContent></GenericTile>
-						<GenericTile header="{i18n>order.tile.inProgress}" press=".onTile" app:view="in_progress" frameType="OneByHalf"><TileContent><NumericContent value="{sum>/inProgress}" withMargin="false" truncateValueTo="8"/></TileContent></GenericTile>
-						<GenericTile header="{i18n>order.tile.overdue}" press=".onTile" app:view="overdue" frameType="OneByHalf"><TileContent><NumericContent value="{sum>/overdue}" withMargin="false" truncateValueTo="8" valueColor="{= ${sum>/overdue} > 0 ? 'Error' : 'Neutral' }"/></TileContent></GenericTile>
-						<GenericTile header="{i18n>order.tile.completed}" tooltip="{i18n>order.tile.completedHint}" press=".onTile" app:view="completed" frameType="OneByHalf"><TileContent><NumericContent value="{sum>/completed}" withMargin="false" truncateValueTo="8"/></TileContent></GenericTile>
+					<HBox renderType="Bare" class="nxKpis" visible="{= !!${session>/can/order_internal} }">
+						<nx:Kpi label="{i18n>order.tile.open}" value="{sum>/open}" press=".onTile" app:view="open"/>
+						<nx:Kpi label="{i18n>order.tile.unscheduled}" value="{sum>/unscheduled}" press=".onTile" app:view="new"/>
+						<nx:Kpi label="{i18n>order.tile.inProgress}" value="{sum>/inProgress}" press=".onTile" app:view="in_progress"/>
+						<nx:Kpi label="{i18n>order.tile.overdue}" value="{sum>/overdue}" press=".onTile" app:view="overdue" state="{= ${sum>/overdue} > 0 ? 'Error' : 'None' }"/>
+						<nx:Kpi label="{i18n>order.tile.completed}" value="{sum>/completed}" press=".onTile" app:view="completed" hint="{i18n>order.tile.completedHint}"/>
 					</HBox>
 					<FlexBox id="bar" wrap="Wrap" alignItems="End" class="nxTiles nxFilterBar"/>
 					<MessageStrip type="Warning" showIcon="true" visible="{= ${sum>/proposals} > 0 }" text="{i18n>order.proposals}: {sum>/proposals}"/>

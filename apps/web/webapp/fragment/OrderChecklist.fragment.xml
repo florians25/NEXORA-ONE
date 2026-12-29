@@ -15,7 +15,7 @@
 				</ColumnListItem></items>
 			</Table>
 			<core:InvisibleText id="templateLabel" text="{i18n>order.template}"/><core:InvisibleText id="resultLabel" text="{i18n>order.item.result}"/>
-			<FlexBox wrap="Wrap" alignItems="End" class="nxTiles" visible="{= !!${o>/editable} }">
+			<FlexBox wrap="Wrap" alignItems="End" class="maAdd" visible="{= !!${o>/editable} }">
 				<VBox><Label text="{i18n>order.item.new}" labelFor="newItem"/><Input id="newItem" width="20rem" maxLength="300" value="{add>/item}" valueLiveUpdate="true" submit=".onAddItem"/></VBox>
 				<CheckBox text="{i18n>order.item.required}" selected="{add>/required}"/>
 				<Button id="addItem" text="{i18n>order.item.add}" press=".onAddItem" enabled="{= !!${add>/item} }"/>

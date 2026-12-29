@@ -4,6 +4,7 @@
 		<uxap:headerTitle><uxap:ObjectPageDynamicHeaderTitle>
 			<uxap:breadcrumbs><Breadcrumbs><Link text="{i18n>prj.nav}" press=".onNavBack"/></Breadcrumbs></uxap:breadcrumbs>
 			<uxap:heading><Title id="title" text="{p>/head/Title}" level="H1" wrapping="true"/></uxap:heading>
+			<uxap:content><HBox renderType="Bare" class="salNumber"><Text wrapping="false" text="{p>/head/Number}"/><ObjectStatus id="status" inverted="true" text="{= ${p>/template} ? ${i18n>prj.template} : ${path: 'p>/status', formatter: '.pf.status'} }" state="{path: 'p>/status', formatter: '.pf.statusState'}"/></HBox></uxap:content>
 			<uxap:actions>
 				<Button id="start" text="{i18n>prj.do.active}" type="Emphasized" press=".onStart" visible="{= !!${p>/mayWrite} &amp;&amp; ${p>/status} === 'draft' &amp;&amp; !${p>/template} }"/>
 				<Button id="useTemplate" text="{i18n>prj.template.use}" type="Emphasized" press=".onCopy" visible="{= !!${session>/can/project_write} &amp;&amp; !!${p>/template} }"/>
@@ -15,11 +16,9 @@
 		</uxap:ObjectPageDynamicHeaderTitle></uxap:headerTitle>
 		<uxap:headerContent><VBox renderType="Bare" class="nxStack">
 			<FlexBox wrap="Wrap" class="nxFacts">
-				<ObjectAttribute title="{i18n>number}" text="{p>/head/Number}"/>
-				<ObjectStatus title="{i18n>status}" text="{= ${p>/template} ? ${i18n>prj.template} : ${path: 'p>/status', formatter: '.pf.status'} }" state="{path: 'p>/status', formatter: '.pf.statusState'}"/>
 				<ObjectStatus title="{i18n>prj.health}" text="{path: 'p>/head/Health', formatter: '.pf.health'}" state="{path: 'p>/head/Health', formatter: '.pf.healthState'}" icon="{path: 'p>/head/Health', formatter: '.pf.healthIcon'}" visible="{= !${p>/template} }"/>
 				<ObjectAttribute title="{i18n>customer}" text="{= ${p>/head/Partner/Name} || ${i18n>prj.internal} }" active="{= !!${session>/can/partner_read} &amp;&amp; !!${p>/partnerId} }" press=".onOpenPartner"/>
-				<ObjectAttribute title="{i18n>prj.lead}" text="{= ${p>/head/Lead/DisplayName} || '–' }"/>
+				<ObjectAttribute title="{i18n>prj.lead}" text="{p>/head/Lead/DisplayName}" visible="{= !!${p>/head/Lead/DisplayName} }"/>
 				<ObjectAttribute title="{i18n>prj.billing}" text="{path: 'p>/billingType', formatter: '.pf.billing'}"/>
 				<ObjectAttribute title="{p>/sourceLabel}" text="{p>/sourceNumber}" active="true" press=".onOpenSource" visible="{= !!${p>/sourceNumber} }"/>
 			</FlexBox>
@@ -38,10 +37,6 @@
 				<MessageStrip type="Warning" showIcon="true" text="{p>/delayText}" visible="{= !!${p>/delayText} }"/>
 				<MessageStrip type="{= ${p>/head/Health} === 'red' ? 'Error' : 'Warning' }" showIcon="true" text="{p>/head/HealthReason}" visible="{= ${p>/head/Health} !== 'green' &amp;&amp; !!${p>/head/HealthReason} }"/>
 				<form:SimpleForm layout="ResponsiveGridLayout" labelSpanXL="4" labelSpanL="4" labelSpanM="4" labelSpanS="12" columnsXL="2" columnsL="2" columnsM="1">
-					<core:Title text="{i18n>prj.scope}"/>
-					<Label text="{i18n>prj.description}"/><Text text="{= ${p>/head/Description} || '–' }" renderWhitespace="true"/>
-					<Label text="{i18n>prj.internalNote}"/><Text text="{= ${p>/head/InternalNote} || '–' }" renderWhitespace="true"/>
-					<Label text="{i18n>prj.statusNote}" visible="{= !!${p>/head/StatusNote} }"/><Text text="{p>/head/StatusNote}" visible="{= !!${p>/head/StatusNote} }"/>
 					<core:Title text="{i18n>prj.frame}"/>
 					<Label text="{i18n>prj.start}"/><Text text="{path: 'p>/head/StartDate', formatter: '.pf.day'}"/>
 					<Label text="{i18n>prj.due}"/><Text text="{path: 'p>/head/DueDate', formatter: '.pf.day'}"/>
@@ -49,6 +44,10 @@
 					<Label text="{i18n>prj.costCenter}" visible="{= !!${p>/costCenter} }"/><Text text="{p>/costCenter}" visible="{= !!${p>/costCenter} }"/>
 					<Label text="{i18n>prj.acceptance}" visible="{= !!${p>/partnerId} }"/><Text text="{= ${p>/head/AcceptanceRequired} ? ${i18n>prj.acceptance.needed} : ${i18n>prj.acceptance.optional} }" visible="{= !!${p>/partnerId} }"/>
 					<Label text="{i18n>prj.portal}" visible="{= !!${p>/partnerId} }"/><Text text="{= ${p>/head/PortalVisible} ? ${i18n>prj.portal.on} : ${i18n>prj.portal.off} }" visible="{= !!${p>/partnerId} }"/>
+					<core:Title text="{i18n>prj.scope}"/>
+					<Label text="{i18n>prj.description}"/><Text text="{= ${p>/head/Description} || '–' }" renderWhitespace="true"/>
+					<Label text="{i18n>prj.internalNote}"/><Text text="{= ${p>/head/InternalNote} || '–' }" renderWhitespace="true"/>
+					<Label text="{i18n>prj.statusNote}" visible="{= !!${p>/head/StatusNote} }"/><Text text="{p>/head/StatusNote}" visible="{= !!${p>/head/StatusNote} }"/>
 				</form:SimpleForm>
 				<Table id="team" autoPopinMode="true" noDataText="{i18n>prj.team.none}" items="{path: 'm>/members', templateShareable: false}">
 					<headerToolbar><Toolbar><Title text="{i18n>prj.team}" level="H3"/><ToolbarSpacer/><Button id="teamLoad" text="{i18n>prj.load}" type="Transparent" press=".onWorkload"/><Button id="addMember" text="{i18n>prj.team.add}" type="Transparent" press=".onAddMember" visible="{= !!${p>/mayWrite} }"/></Toolbar></headerToolbar>

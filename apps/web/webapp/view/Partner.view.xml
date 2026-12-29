@@ -8,6 +8,7 @@
 			<uxap:ObjectPageDynamicHeaderTitle>
 				<uxap:breadcrumbs><Breadcrumbs><Link text="{i18n>partners}" press=".onNavBack"/></Breadcrumbs></uxap:breadcrumbs>
 				<uxap:heading><Title id="title" text="{Name}" level="H1" wrapping="true"/></uxap:heading>
+				<uxap:content><HBox renderType="Bare" class="salNumber"><Text wrapping="false" text="{Number}"/><ObjectStatus id="status" inverted="true" text="{path: 'Status', formatter: '.formatter.status'}" state="{path: 'Status', formatter: '.formatter.statusState'}"/></HBox></uxap:content>
 				<uxap:actions>
 					<Button id="edit" text="{i18n>edit}" type="Emphasized" press=".onEdit" visible="{= !${ui>/edit} &amp;&amp; !!${session>/can/partner_write} &amp;&amp; !${path: 'MergedIntoID', targetType: 'any'} }"/>
 					<Button id="mergeWith" text="{i18n>mrg.with}" press=".onMergeWith" visible="{= !${ui>/edit} &amp;&amp; !!${session>/can/partner_merge} &amp;&amp; !${path: 'MergedIntoID', targetType: 'any'} }"/>
@@ -18,12 +19,10 @@
 		</uxap:headerTitle>
 		<uxap:headerContent>
 			<MessageStrip id="merged" type="Warning" showIcon="true" class="sapUiSmallMarginBottom" text="{i18n>mrg.mergedInto} {MergedInto/Number} {MergedInto/Name}" visible="{= !!${path: 'MergedIntoID', targetType: 'any'} }"><link><Link text="{i18n>mrg.openTarget}" press=".onOpenMerged"/></link></MessageStrip>
-			<FlexBox wrap="Wrap" class="nxTiles">
-				<ObjectAttribute title="{i18n>number}" text="{Number}"/>
+			<FlexBox wrap="Wrap" class="nxFacts">
 				<ObjectAttribute title="{i18n>customerNumber}" text="{CustomerNumber}" visible="{= !!${path: 'CustomerNumber', targetType: 'any'} }"/>
 				<ObjectAttribute title="{i18n>supplierNumber}" text="{SupplierNumber}" visible="{= !!${path: 'SupplierNumber', targetType: 'any'} }"/>
-				<ObjectStatus title="{i18n>status}" text="{path: 'Status', formatter: '.formatter.status'}" state="{path: 'Status', formatter: '.formatter.statusState'}"/>
-				<Text text="{summary>/activity}" visible="{= !!${summary>/activity} }"/>
+				<Text class="nxMuted" text="{summary>/activity}" visible="{= !!${summary>/activity} }"/>
 			</FlexBox>
 			<FlexBox id="summary" renderType="Bare" class="nxKpis" visible="{= ${summary>/tiles}.length > 0 }" items="{path: 'summary>/tiles', templateShareable: false}"><nx:Kpi label="{summary>label}" value="{summary>value}" state="{summary>state}" press=".onSummary"/></FlexBox>
 		</uxap:headerContent>
@@ -32,20 +31,20 @@
 				<form:SimpleForm class="nxForm" editable="true" layout="ResponsiveGridLayout" labelSpanL="12" labelSpanM="12" labelSpanS="12" columnsXL="3" columnsL="3" columnsM="2" singleContainerFullSize="false">
 					<core:Title text="{i18n>general}"/>
 					<Label text="{i18n>companyName}" visible="{= ${path: 'Kind', targetType: 'any'} !== 'person' }"/><Input id="name" value="{Name}" editable="{ui>/edit}" visible="{= ${path: 'Kind', targetType: 'any'} !== 'person' }" />
-					<Label text="{i18n>nameAddition}"/><Input value="{NameAddition}" editable="{ui>/edit}" />
+					<Label text="{i18n>nameAddition}" visible="{= ${ui>/edit} || !!${path: 'NameAddition', targetType: 'any'} }"/><Input visible="{= ${ui>/edit} || !!${path: 'NameAddition', targetType: 'any'} }" value="{NameAddition}" editable="{ui>/edit}" />
 					<Label text="{i18n>legacyNumber}" visible="{= ${ui>/edit} || !!${path: 'LegacyNumber', targetType: 'any'} }"/><Input id="legacyNumber" value="{LegacyNumber}" maxLength="40" editable="{ui>/edit}" visible="{= ${ui>/edit} || !!${path: 'LegacyNumber', targetType: 'any'} }"/>
 					<Label text="{i18n>firstName}" visible="{= ${path: 'Kind', targetType: 'any'} === 'person' }"/><Input value="{FirstName}" editable="{ui>/edit}" visible="{= ${path: 'Kind', targetType: 'any'} === 'person' }" />
 					<Label text="{i18n>lastName}" visible="{= ${path: 'Kind', targetType: 'any'} === 'person' }"/><Input value="{LastName}" editable="{ui>/edit}" visible="{= ${path: 'Kind', targetType: 'any'} === 'person' }" />
-					<Label text="{i18n>role}"/>
-					<VBox><CheckBox text="{i18n>partnerRole.customer}" selected="{IsCustomer}" editable="{ui>/edit}"/><CheckBox text="{i18n>partnerRole.supplier}" selected="{IsSupplier}" editable="{ui>/edit}"/><CheckBox text="{i18n>partnerRole.prospect}" selected="{IsProspect}" editable="{ui>/edit}"/></VBox>
-					<Label text="{i18n>status}"/><Select forceSelection="false" selectedKey="{Status}" editable="{ui>/edit}"><core:Item key="active" text="{i18n>status.active}"/><core:Item key="blocked" text="{i18n>status.blocked}"/><core:Item key="archived" text="{i18n>status.archived}"/></Select>
+					<Label text="{i18n>role}" visible="{= !${ui>/edit} }"/><Text text="{parts: [{path: 'IsCustomer', targetType: 'any'}, {path: 'IsSupplier', targetType: 'any'}, {path: 'IsProspect', targetType: 'any'}], formatter: '.formatter.roles'}" visible="{= !${ui>/edit} }"/>
+					<Label text="{i18n>role}" visible="{ui>/edit}"/><VBox visible="{ui>/edit}"><CheckBox text="{i18n>partnerRole.customer}" selected="{IsCustomer}" editable="{ui>/edit}"/><CheckBox text="{i18n>partnerRole.supplier}" selected="{IsSupplier}" editable="{ui>/edit}"/><CheckBox text="{i18n>partnerRole.prospect}" selected="{IsProspect}" editable="{ui>/edit}"/></VBox>
+					<Label text="{i18n>status}" visible="{ui>/edit}"/><Select forceSelection="false" selectedKey="{Status}" editable="{ui>/edit}" visible="{ui>/edit}"><core:Item key="active" text="{i18n>status.active}"/><core:Item key="blocked" text="{i18n>status.blocked}"/><core:Item key="archived" text="{i18n>status.archived}"/></Select>
 					<core:Title text="{i18n>communication}"/>
-					<Label text="{i18n>email}"/><Input value="{Email}" editable="{ui>/edit}" id="email" type="Email"/>
-					<Label text="{i18n>phone}"/><Input value="{Phone}" editable="{ui>/edit}" id="phone" type="Tel"/>
-					<Label text="{i18n>website}"/><Input value="{Website}" editable="{ui>/edit}" type="Url" placeholder="https://"/>
+					<Label text="{i18n>email}" visible="{= ${ui>/edit} || !!${path: 'Email', targetType: 'any'} }"/><Input visible="{= ${ui>/edit} || !!${path: 'Email', targetType: 'any'} }" value="{Email}" editable="{ui>/edit}" id="email" type="Email"/>
+					<Label text="{i18n>phone}" visible="{= ${ui>/edit} || !!${path: 'Phone', targetType: 'any'} }"/><Input visible="{= ${ui>/edit} || !!${path: 'Phone', targetType: 'any'} }" value="{Phone}" editable="{ui>/edit}" id="phone" type="Tel"/>
+					<Label text="{i18n>website}" visible="{= ${ui>/edit} || !!${path: 'Website', targetType: 'any'} }"/><Input visible="{= ${ui>/edit} || !!${path: 'Website', targetType: 'any'} }" value="{Website}" editable="{ui>/edit}" type="Url" placeholder="https://"/>
 					<core:Title text="{i18n>invoicing}"/>
-					<Label text="{i18n>vatId}"/><Input value="{VatID}" editable="{ui>/edit}" />
-					<Label text="{i18n>buyerReference}"/><Input value="{BuyerReference}" editable="{ui>/edit}" />
+					<Label text="{i18n>vatId}" visible="{= ${ui>/edit} || !!${path: 'VatID', targetType: 'any'} }"/><Input visible="{= ${ui>/edit} || !!${path: 'VatID', targetType: 'any'} }" value="{VatID}" editable="{ui>/edit}" />
+					<Label text="{i18n>buyerReference}" visible="{= ${ui>/edit} || !!${path: 'BuyerReference', targetType: 'any'} }"/><Input visible="{= ${ui>/edit} || !!${path: 'BuyerReference', targetType: 'any'} }" value="{BuyerReference}" editable="{ui>/edit}" />
 				</form:SimpleForm>
 			</uxap:blocks></uxap:ObjectPageSubSection></uxap:subSections></uxap:ObjectPageSection>
 			<uxap:ObjectPageSection titleUppercase="false" title="{i18n>sites}"><uxap:subSections><uxap:ObjectPageSubSection><uxap:blocks>

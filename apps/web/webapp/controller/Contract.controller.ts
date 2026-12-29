@@ -229,12 +229,12 @@ export default class Contract extends ContractBase {
 		const k = this.data();
 		const show = (value: string | null | undefined) => (a?.unit === "time" ? fromMinutes(value) : input(value));
 		const fields: Field[] = [
-			{ name: "Name", label: "name", required: true, maxLength: 100 }, { name: "Unit", label: "con.unitKind", type: "select", options: this.options("con.unitKind.", ["money", "time"]), visible: "!!${r>/isNew}" },
-			{ name: "PlannedAmount", label: "con.planned", type: "number", hint: "con.plannedHint" }, { name: "GrantAmount", label: "con.grant", type: "number", hint: "con.grantHint" }, { name: "GrantIntervalMonths", label: "con.grantInterval", type: "number" },
-			{ name: "OverdraftRule", label: "con.overdraftRule", type: "select", options: this.options("con.overdraft.", ["bill", "allow", "block"]) }, { name: "OverdraftLimit", label: "con.overdraftLimit", type: "number", visible: "${r>/OverdraftRule} === 'allow'" },
+			{ name: "Name", label: "name", required: true, maxLength: 100, group: "ma.g.account" }, { name: "Unit", label: "con.unitKind", type: "select", options: this.options("con.unitKind.", ["money", "time"]), visible: "!!${r>/isNew}" },
+			{ name: "PlannedAmount", label: "con.planned", type: "number", hint: "ma.plannedHint" }, { name: "GrantAmount", label: "con.grant", type: "number", hint: "ma.grantHint" }, { name: "GrantIntervalMonths", label: "con.grantInterval", type: "number", hint: "ma.months" },
+			{ name: "OverdraftRule", label: "con.overdraftRule", type: "select", options: this.options("con.overdraft.", ["bill", "allow", "block"]), group: "ma.g.rules" }, { name: "OverdraftLimit", label: "con.overdraftLimit", type: "number", visible: "${r>/OverdraftRule} === 'allow'" },
 			{ name: "OveragePrice", label: "con.overagePrice", type: "number", visible: "${r>/Unit} === 'time'" }, { name: "RolloverRule", label: "con.rolloverRule", type: "select", options: this.options("con.rollover.", ["keep", "limit", "expire"]) },
 			{ name: "RolloverLimit", label: "con.rolloverLimit", type: "number", required: true, visible: "${r>/RolloverRule} === 'limit'" }, { name: "RolloverClause", label: "con.rolloverClause", required: true, maxLength: 500, hint: "con.rolloverClauseHint", visible: "${r>/RolloverRule} !== 'keep'" },
-			{ name: "LowBalance", label: "con.lowLimit", type: "number" }, { name: "ValidFrom", label: "con.validFrom", type: "date" }, { name: "ValidTo", label: "con.validTo", type: "date" }, { name: "Active", label: "con.activeFlag", type: "check" }
+			{ name: "LowBalance", label: "con.lowLimit", type: "number", group: "ma.g.validity" }, { name: "ValidFrom", label: "con.validFrom", type: "date" }, { name: "ValidTo", label: "con.validTo", type: "date" }, { name: "Active", label: "con.activeFlag", type: "check" }
 		];
 		void this.after(openRecord(this, {
 			title: this.text(a ? "con.account.edit" : "con.account.add"), fields,

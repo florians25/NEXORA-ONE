@@ -43,8 +43,8 @@ export default class Lead extends SalesObject {
 			title: this.text("sal.convert"), saveText: this.text("sal.convert"),
 			data: { hint: matches.length ? this.text("sal.convert.duplicates", [String(matches.length)]) : "", target: matches[0]?.id ?? targets[0].key, PartnerID: "", partnerName: "", createContact: true, chance: true, title: (lead.Need as string).split("\n")[0].slice(0, 200) || (lead as unknown as { name: string }).name, value: showDecimal(lead.ExpectedValue as string, 2), expectedOn: "" },
 			fields: [
-				{ name: "hint", label: "sal.state", type: "strip", visible: "!!${r>/hint}" }, { name: "target", label: "sal.convert.target", type: "select", options: targets }, { name: "PartnerID", label: "customer", type: "partner", required: true, visible: "${r>/target} === 'other'" },
-				{ name: "createContact", label: "contact", type: "check", hint: "sal.convert.contactHint", visible: "${r>/target} !== 'new'" }, { name: "chance", label: "sal.opportunity", type: "check", hint: "sal.convert.chanceHint" },
+				{ name: "hint", label: "sal.state", type: "strip", visible: "!!${r>/hint}" }, { name: "target", label: "sal.convert.target", type: "select", options: targets, group: "ma.g.customer" }, { name: "PartnerID", label: "customer", type: "partner", required: true, visible: "${r>/target} === 'other'" },
+				{ name: "createContact", label: "contact", type: "check", hint: "sal.convert.contactHint", visible: "${r>/target} !== 'new'" }, { name: "chance", label: "sal.opportunity", type: "check", hint: "sal.convert.chanceHint", group: "sal.opportunity" },
 				{ name: "title", label: "sal.subject", required: true, visible: "!!${r>/chance}" }, ...(internal ? [{ name: "value", label: "sal.expectedValue", type: "number" as const, visible: "!!${r>/chance}" }] : []), { name: "expectedOn", label: "sal.expectedOn", type: "date", visible: "!!${r>/chance}" }
 			],
 			save: async (v: Values) => {

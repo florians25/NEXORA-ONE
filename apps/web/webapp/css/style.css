@@ -518,3 +518,33 @@ button.nxKpi:focus-visible { outline: 2px solid var(--sapContent_FocusColor); ou
 .sapUxAPObjectPageSubSectionTitle.sapUxAPObjectPageSubSectionTitle { font-weight: 700; font-size: 1rem; }
 .sapUxAPObjectPageSubSection .sapUxAPObjectPageSubSectionHeaderToolbar.sapMTB.sapMTB { background: transparent; }
 .sapUxAPObjectPageLayout .sapUiFormTitle { font-weight: 700; }
+
+/* ── Geschäftspartner, Vertrieb, Verträge, Projekte, Aufträge und Zeiten ── */
+/* Einträge untereinander, nur durch Linien getrennt: links der Inhalt, rechts die Schritte */
+.maRows { border-top: 1px solid var(--sapGroup_ContentBorderColor); }
+.maRow { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 0.5rem 1.5rem; padding: 0.75rem 0.25rem; border-bottom: 1px solid var(--sapGroup_ContentBorderColor); }
+.maMain { flex: 1 1 18rem; min-width: 0; display: flex; flex-direction: column; gap: 0.25rem; }
+.maLine { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.25rem 0.75rem; }
+.maTime { flex: 0 0 9rem; display: flex; flex-direction: column; gap: 0.25rem; }
+.maRow > .nxKpis { flex: 0 1 26rem; margin: 0; }
+.maAdd > .sapMFlexItem { margin: 0 1rem 0 0; }
+/* Woche: sieben Tage als eine flache Leiste */
+.maWeek { display: grid; grid-template-columns: repeat(auto-fit, minmax(7.5rem, 1fr)); border-top: 1px solid var(--sapGroup_ContentBorderColor); border-bottom: 1px solid var(--sapGroup_ContentBorderColor); overflow: clip; }
+.maDay { padding: 0.625rem 0.75rem; margin-inline-start: -1px; border-inline-start: 1px solid var(--sapGroup_ContentBorderColor); display: flex; flex-direction: column; gap: 0.125rem; min-width: 0; }
+.maDay .nxMuted.sapMText { font-size: var(--sapFontSmallSize); }
+/* Stempeluhr */
+.maNow { display: flex; flex-direction: column; gap: 0.5rem; padding-bottom: 1rem; border-bottom: 1px solid var(--sapGroup_ContentBorderColor); }
+.maPeriod { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 2rem; }
+/* Zwei Themen nebeneinander, ohne Rahmen */
+.maPanels { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(26rem, 100%), 1fr)); gap: 1.5rem 3rem; }
+.maPanel { min-width: 0; display: flex; flex-direction: column; gap: 0.5rem; }
+.maBlock.nxStack { gap: 0.75rem; padding: 1rem 0; border-top: 1px solid var(--sapGroup_ContentBorderColor); }
+.maPair > .sapMFlexItem, .maPair > * { margin: 0 3rem 0.5rem 0; }
+.maFilters { display: flex; flex-wrap: wrap; align-items: flex-end; }
+/* Leere Tabellen und Listen: ein Satz genügt, ohne Spaltenköpfe */
+.sapMListTbl:has(> tbody > .sapMListTblRowNoData) > thead { display: none; }
+.sapMListTblCellNoData.sapMListTblCell, .sapMListNoData.sapMListNoData { text-align: start; justify-content: flex-start; color: var(--sapContent_LabelColor); }
+.sapMListTblCellNoData.sapMListTblCell { padding-inline-start: 1rem; }
+.sapMListTbl:has(> tbody > .sapMListTblRowNoData) > tbody > .sapMListTblRowNoData > td:not(.sapMListTblCellNoData) { display: none; }
+/* Überschriften ohne Angaben darunter */
+.sapUxAPObjectPageLayout .sapUiRGLContainer:has(> .sapUiFormTitle):not(:has(.sapUiFormResGridCont > div:not(.nxEmpty):not(:empty))) { display: none; }

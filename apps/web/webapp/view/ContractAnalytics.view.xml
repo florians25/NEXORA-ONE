@@ -10,13 +10,13 @@
 				<nx:Kpi label="{i18n>con.contractValue}" value="{path: 'a>/contractValue', formatter: '.cf.money'}" hint="{i18n>con.contractValueHint}"/><nx:Kpi label="{i18n>con.churn}" value="{path: 'a>/churn/percent', formatter: '.cf.percent'}" hint="{i18n>con.churnHint}"/>
 				<nx:Kpi label="{i18n>con.margin} ({i18n>con.last12})" visible="{= !!${a>/margin} }" value="{path: 'a>/margin/total/marginPercent', formatter: '.cf.percent'}" hint="{path: 'a>/margin/total/margin', formatter: '.cf.money'}"/>
 			</HBox>
-			<HBox renderType="Bare" class="nxCockpit">
-				<VBox renderType="Bare" class="nxCard"><Title text="{i18n>con.alerts}" level="H2"/>
+			<HBox renderType="Bare" class="maPanels">
+				<VBox renderType="Bare" class="maPanel"><Title text="{i18n>con.alerts}" level="H2"/>
 					<List id="alerts" noDataText="{i18n>con.alerts.none}" growing="true" growingThreshold="8" items="{path: 'a>/alerts', templateShareable: false}">
 						<CustomListItem type="Active" press=".onOpenAlert"><VBox renderType="Bare" class="nxCardBody"><ObjectStatus text="{path: 'a>kind', formatter: '.cf.alertTitle'}" state="{path: 'a>severity', formatter: '.cf.alertState'}" icon="{= ${a>severity} === 'high' ? 'sap-icon://error' : 'sap-icon://alert' }"/><Text text="{parts: ['a>kind', 'a>data'], formatter: '.cf.alertText'}"/><Text class="nxMuted" text="{a>number} · {a>partner} · {a>title}"/></VBox></CustomListItem>
 					</List>
 				</VBox>
-				<VBox renderType="Bare" class="nxCard"><Title text="{i18n>con.byKind}" level="H2"/><nx:BarList rows="{a>/kinds}" caption="{i18n>con.byKind}" rowHeader="{i18n>con.kind}" endHeader="{i18n>con.monthly}" visible="{= ${a>/kinds/length} > 0 }" class="conBars"/><Text text="{i18n>con.none}" visible="{= !${a>/kinds/length} }"/></VBox>
+				<VBox renderType="Bare" class="maPanel"><Title text="{i18n>con.byKind}" level="H2"/><nx:BarList rows="{a>/kinds}" caption="{i18n>con.byKind}" rowHeader="{i18n>con.kind}" endHeader="{i18n>con.monthly}" visible="{= ${a>/kinds/length} > 0 }" class="conBars"/><Text class="nxMuted" text="{i18n>con.none}" visible="{= !${a>/kinds/length} }"/></VBox>
 			</HBox>
 			<Table id="accounts" contextualWidth="Auto" autoPopinMode="true" noDataText="{i18n>con.account.none}" growing="true" growingThreshold="10" items="{path: 'a>/accounts', templateShareable: false}">
 				<headerToolbar><Toolbar><Title text="{i18n>con.accounts}" level="H2"/></Toolbar></headerToolbar>

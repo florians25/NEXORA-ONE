@@ -233,7 +233,7 @@ export default class Order extends OrderBase {
 			title: this.text(p ? "pos.edit" : "pos.add"),
 			data: p ? { ...p, Quantity: show(p.Quantity), Cost: show(p.Cost) } : { Kind: "mileage", Description: "", Quantity: "", Unit: "km", Cost: "", Billable: true, IncurredOn: toLocal(new Date()).slice(0, 10) },
 			fields: [
-				{ name: "Kind", label: "pos.kind", type: "select", options: this.options("pos.kind.", ["mileage", "expense", "external", "material"]) }, { name: "Description", label: "pos.description", required: true, maxLength: 500 },
+				{ name: "Description", label: "pos.description", required: true, maxLength: 500 }, { name: "Kind", label: "pos.kind", type: "select", options: this.options("pos.kind.", ["mileage", "expense", "external", "material"]) },
 				{ name: "Quantity", label: "pos.quantity", type: "number", required: true }, { name: "Unit", label: "pos.unit", required: true, maxLength: 20 }, { name: "Cost", label: "pos.cost", type: "number", hint: "pos.costHint" },
 				{ name: "IncurredOn", label: "pos.day", type: "date", required: true }, { name: "Billable", label: "pos.billable", type: "check", hint: "pos.billableHint" }
 			],
