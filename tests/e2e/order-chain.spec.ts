@@ -1,7 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
 import { randomUUID } from "node:crypto";
-import { expectClean, login, mask, openSection, popinRules, unique, watch } from "./helpers.ts";
+import { articleEntry, enterArticle, expectClean, login, mask, openSection, popinRules, unique, watch } from "./helpers.ts";
 import { Desk } from "./portal.arrange.ts";
 
 watch();
@@ -117,4 +117,80 @@ test("Storno eines Auftrags gibt zurückgelegte Ware frei", async ({ page, baseU
   expect((await desk.get<{ value: { stage: string }[] }>(`${R}/parts-flow?orderId=${order}`)).value).toEqual([]);
   expectClean(page);
   await desk.close();
+});
+
+test("Positionen über die Artikelnummer erfassen, Lieferant je Position wählen, je Lieferant eine Bestellung", async ({ page, baseURL }) => {
+  test.setTimeout(120_000);
+  const desk = await Desk.open(baseURL!), { ID: PartnerID } = await desk.send("POST", `${O}/BusinessPartners`, { Name: unique("Zwei Lieferanten"), IsCustomer: true });
+  const { ID } = await desk.send("POST", `${O}/SalesDocuments`, { Kind: "order", PartnerID, Title: "Arbeitsplatz" });
+  await login(page, "inhaber@nordlicht.example");
+  await page.goto(`/#/sales-orders/${ID}`);
+  const lines = page.locator("[id$='--lines']"), number = lines.getByRole("textbox", { name: "Artikelnummer" });
+  // Unbekannte Nummer meldet sich am Feld, bekannte holt die Artikeldaten
+  await articleEntry(page).fill("499998");
+  await articleEntry(page).press("Enter");
+  await expect(articleEntry(page)).toHaveAttribute("aria-invalid", "true");
+  await enterArticle(page, "412001");
+  await expect(lines.getByText("Notebook ProLine 14", { exact: true })).toBeVisible();
+  // Der Fokus steht auf der Menge; die Eingabetaste führt weiter zur nächsten Nummer
+  await expect(lines.getByRole("textbox", { name: "Menge" }).first()).toBeFocused();
+  await page.keyboard.type("2");
+  await page.keyboard.press("Enter");
+  await expect(articleEntry(page)).toBeFocused();
+  // Ein Suchbegriff öffnet das Suchfenster
+  await articleEntry(page).fill("Dockingstation");
+  await articleEntry(page).press("Enter");
+  const search = page.getByRole("dialog", { name: "Artikel suchen" });
+  await expect(search.getByText("Dockingstation USB-C")).toBeVisible();
+  await accessible(page);
+  await search.getByText("Dockingstation USB-C").click();
+  await expect(search).toBeHidden();
+  await expect(number).toHaveCount(3);
+  // Andere Nummer in derselben Zeile tauscht den Artikel, die Menge bleibt
+  await number.first().fill("412012");
+  await number.first().press("Enter");
+  await expect(lines.getByText(/^Monitor 27/)).toBeVisible();
+  await expect(lines.getByRole("textbox", { name: "Menge" }).first()).toHaveValue("2");
+
+  // Position öffnen: anderer Lieferant als bei der zweiten
+  const supplier = async (row: string | RegExp, name: string) => {
+    const line = page.locator("[id$='--linePage']");
+    // Trifft die Neuberechnung den Klick, zeichnet UI5 die Zeile gerade neu
+    await expect(async () => {
+      if (!(await line.isVisible())) await lines.getByText(row).first().click({ timeout: 1_000 });
+      await expect(line.getByRole("heading", { level: 1 })).toHaveText(row, { timeout: 1_500 });
+    }).toPass({ timeout: 15_000 });
+    const field = line.getByRole("combobox", { name: /^Lieferant/ });
+    await field.fill(name);
+    await field.press("Enter");
+    await line.getByRole("combobox", { name: /^Beschaffungsweg/ }).click({ force: true }); // Die Beschriftung der Auswahl liegt über dem Feld
+    await page.getByRole("option", { name: "Immer für diesen Auftrag bestellen" }).click();
+    await accessible(page);
+    await line.getByRole("button", { name: "Übernehmen", exact: true }).click();
+    await expect(line).toBeHidden();
+    await expect(lines.getByText(new RegExp(`^${name}`))).toBeVisible();
+  };
+  await supplier(/^Monitor 27/, "Alpen Distribution GmbH");
+  await supplier(/^Dockingstation/, "Serverwerk Hosting GmbH");
+  await page.getByRole("button", { name: "Positionen speichern" }).click();
+  await expect(page.getByText("Positionen nicht gespeichert")).toBeHidden();
+  // Zurück im Browser schließt nur die Position
+  await lines.getByText(/^Monitor 27/).click();
+  await expect(page.locator("[id$='--linePage']")).toBeVisible();
+  await page.goBack();
+  await expect(page.locator("[id$='--linePage']")).toBeHidden();
+  await expect(lines).toBeVisible();
+
+  // Der Bedarf geht an den Lieferanten der Position: zwei Bestellungen aus einem Auftrag
+  await next(page, "Auftrag bestätigen");
+  await mask(page, "Auftragsbestätigung").getByRole("button", { name: "Auftragsbestätigung" }).click();
+  await next(page, "Ware besorgen");
+  const buy = mask(page, "Teile bestellen");
+  await expect(buy.getByRole("combobox").filter({ hasText: "Alpen" })).toHaveCount(1);
+  await expect(buy.getByRole("combobox").filter({ hasText: "Serverwerk" })).toHaveCount(1);
+  await buy.getByRole("button", { name: "Bestellen", exact: true }).click();
+  await expect(buy).toBeHidden();
+  const { value } = await desk.get<{ value: { purchases: { supplierName: string }[] }[] }>(`${R}/parts-flow?orderId=${ID}`);
+  expect(value.flatMap((x) => x.purchases.map((o) => o.supplierName)).sort()).toEqual(["Alpen Distribution GmbH", "Serverwerk Hosting GmbH"]);
+  expectClean(page);
 });

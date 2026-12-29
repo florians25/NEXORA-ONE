@@ -239,6 +239,7 @@ button.nxKpi:focus-visible { outline: 2px solid var(--sapContent_FocusColor); ou
 .salLines .sapMListTblCell { padding-top: 0.125rem; padding-bottom: 0.125rem; vertical-align: middle; }
 .salLines .sapMInputBase { margin: 0; }
 .salRowActions { display: flex; flex-wrap: nowrap; }
+.salLinePage > * { flex: 1 1 auto; min-height: 0; }
 .salEditBar { display: flex; flex-wrap: wrap; gap: 0.25rem 0.5rem; align-items: center; }
 .salEditBar > .sapMInputBase { flex: 0 1 22rem; }
 .salEditBar > .salEnd { margin-inline-start: auto; }

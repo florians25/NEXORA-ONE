@@ -43,6 +43,8 @@ Kunden erhalten aus den Tabellen des Moduls nur freigegebene Felder an ihren eig
 - **Niemand genehmigt sich selbst:** Ausgeschlossen sind die anfragende und die anlegende Person, auch über Vertretung. Bleibt niemand übrig, meldet das die Anfrage, statt durchzuwinken.
 - **Die Eskalation** erweitert den Kreis der Entscheidenden, sie entscheidet nichts.
 - **Webhooks:** nur https an öffentliche Adressen, geprüft bei jeder Verbindung, ohne Weiterleitungen. Ausnahmen nennt der Betrieb in `OUTBOUND_PRIVATE_HOSTS`.
+- **Nummern haben kein Kürzel.** Jede Art hat ihren eigenen Bereich, die ersten beiden Stellen nennen sie: 10 Störung, 11 Anfrage, 15 Serviceauftrag, 16 Reparatur, 22 Angebot, 23 Kostenvoranschlag, 24 Kundenauftrag, 25 Lieferung, 26 Vertrag, 28 Projekt, 30 Rechnung, 34 Eingangsrechnung, 40 Bestellung, 44 Wareneingang, 50 Gerät. Den ganzen Plan enthält `number_range_plan()` in Migration `0103_plain_numbers.sql`. Belege haben sieben Stellen, Artikel sechs ab 412001, Geschäftspartner sechs ab 200001. Debitoren (10001) und Kreditoren (70001) bleiben fünfstellig.
+- **Umstellung:** Vergebene Belegnummern bleiben, neue Belege erhalten die neuen Nummern. Artikel mit automatisch vergebener Nummer wurden umnummeriert; die alte steht in `product.previous_number` und wird von Suche, Kasse, Scan und Datenübernahme gefunden. Selbst eingestellte Präfixe bleiben unberührt.
 - **Nummernkreise** lassen sich nur erhöhen. Rechnungen, Mahnungen, Buchungen, Zahl- und Abrechnungsläufe sowie Kunden und Lieferanten sind gesperrt.
 
 ## Webhook prüfen

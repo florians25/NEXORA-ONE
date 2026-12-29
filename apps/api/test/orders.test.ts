@@ -34,7 +34,7 @@ describe("Auftrag", () => {
     const link = (await nord.get(`${O}/TicketItems?$top=1`)).body.value[0];
     const o = await order({ TicketID: link.TicketID });
     expect(o).toMatchObject({ Status: "new", Priority: 3, PlannedMinutes: 60, CreatedByName: "Kim Petersen" });
-    expect(o.Number).toMatch(/^SA-\d{6}$/);
+    expect(o.Number).toMatch(/^15\d{5}$/);
     expect((await load(nord, o.ID, "?$expand=Assets")).Assets.map((a: { CiID: string }) => a.CiID)).toEqual([link.CiID]);
 
     expect((await move(tech, o.ID, { status: "completed", workSummary: "x" })).body.error.code).toBe("TRANSITION_INVALID");

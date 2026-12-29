@@ -49,7 +49,7 @@ test("Globale Suche: Tastaturkürzel, Vorschläge, Ergebnisseite mit Art, zurüc
 
 test("Technik findet Tickets, aber keine Rechnungen, und sieht keine Dublettenprüfung", async ({ page }) => {
   await login(page, "technik@nordlicht.example");
-  await page.goto("/#/search?q=RE-");
+  await page.goto("/#/search?q=3000");
   await expect(page.getByText("Nichts gefunden.").or(page.getByRole("tab", { name: /^Alle/ }))).toBeVisible();
   await expect(page.getByRole("tab", { name: /^Rechnung/ })).toHaveCount(0);
   await page.goto("/#/partners");

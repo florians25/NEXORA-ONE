@@ -43,7 +43,7 @@ test("gebuchte Zeiten des Kunden im Monat: Berliner Uhrzeit, Summen, ohne Abgele
   const after = await sheet(month), added = after.value.filter((r: { description: string }) => r.description === "Switch geprüft");
   const local = (iso: string) => new Intl.DateTimeFormat("de-DE", { timeZone: "Europe/Berlin", hour: "2-digit", minute: "2-digit" }).format(new Date(iso));
   expect(added).toMatchObject([{ id: null, day, person: "Alex Brandt", from: local(`${day}T02:00:00Z`), to: local(`${day}T03:30:00Z`), workMinutes: 90, travelMinutes: 0, reviewed: false }]);
-  expect(added[0].reference).toMatch(/^SA-/);
+  expect(added[0].reference).toMatch(/^15/);
   expect([after.value.length - before.value.length, after.totals.workMinutes - before.totals.workMinutes, after.unreviewed - before.unreviewed]).toEqual([1, 90, 1]);
   expect(JSON.stringify(after)).not.toContain("Geheimnis");
 });

@@ -63,7 +63,7 @@ describe("Vorgänge mit Vorgangs-UUID", () => {
   test("Wiederholung wirkt einmal und liefert dasselbe Ergebnis; anderer Inhalt und fremde UUID scheitern", async () => {
     const phone = await device(tech), body = { id: randomUUID(), action: "ticket.create", capturedAt: ago(90), data: { Type: "incident", PartnerID: bakery, Title: "Kasse startet nicht (offline erfasst)", Description: "Beschreibung" } };
     const first = await phone.call("POST", `${M}/operations`, body);
-    expect(first).toMatchObject({ status: 200, body: { replayed: false, etag: expect.stringMatching(/^W\/"\d+"$/), number: expect.stringMatching(/^INC/) } });
+    expect(first).toMatchObject({ status: 200, body: { replayed: false, etag: expect.stringMatching(/^W\/"\d+"$/), number: expect.stringMatching(/^10\d{5}$/) } });
     // Reihenfolge der Felder ist ohne Bedeutung
     const again = await phone.call("POST", `${M}/operations`, { ...body, data: { Description: "Beschreibung", Title: body.data.Title, PartnerID: bakery, Type: "incident" } });
     expect(again.body).toEqual({ ...first.body, replayed: true });
@@ -188,7 +188,7 @@ describe("Belege aus der App", () => {
     const send = (q: Record<string, string>, body = photo) => phone.call("POST", `${M}/receipts?${new URLSearchParams(q).toString()}`, body, { "content-type": "application/octet-stream" });
     const q = { operationId: randomUUID(), fileName: "beleg.jpg", paidWith: "private", note: "Toner für den Kunden", orderId: order.id, capturedAt: ago(5) };
     const first = await send(q);
-    expect(first).toMatchObject({ status: 201, body: { replayed: false, number: expect.stringMatching(/^BL-/) } });
+    expect(first).toMatchObject({ status: 201, body: { replayed: false, number: expect.stringMatching(/^33/) } });
     expect(await send(q)).toMatchObject({ status: 200, body: { id: first.body.id, replayed: true } });
     expect((await send({ ...q, note: "anders" })).body.error.code).toBe("OPERATION_REUSED");
     // Dieselbe Datei unter neuem Vorgang ergibt denselben Beleg
@@ -327,7 +327,7 @@ describe("Werkstatt und Lager ohne Verbindung", () => {
       return a.body as { id: string; etag: string; number: string };
     };
     const repair = await twice("repair.create", { partnerId: bakery, deviceName: "Kasse Theke", receive: true, ...intake });
-    expect(repair.number).toMatch(/^RA-/);
+    expect(repair.number).toMatch(/^16/);
     let etag = (await twice("repair.status", { status: "diagnosis" }, { target: repair.id, ifMatch: repair.etag })).etag;
     expect((await mine(phone, repair.id)).transitions.find((t: any) => t.to === "in_repair").issues).toEqual(["diagnosis"]);
     etag = (await twice("repair.update", { diagnosis: "Netzteil defekt", workSummary: "Netzteil getauscht" }, { target: repair.id, ifMatch: etag })).etag;

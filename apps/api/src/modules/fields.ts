@@ -15,10 +15,13 @@ export const defaults = (next: Row, values: Row) => { for (const [k, v] of Objec
 
 /** Vergibt transaktional die nächste Nummer; die Zeilensperre verhindert Dubletten. */
 export async function nextNumber(c: Client, object: string): Promise<string> {
-  const { rows } = await c.query(
-    "UPDATE number_range SET next_value = next_value + 1 WHERE object = $1 AND next_value <= max_value RETURNING prefix || (next_value - 1) AS number", [object]);
-  if (!rows[0]) throw new AppError(409, "NUMBER_RANGE_EXHAUSTED");
-  return rows[0].number;
+  for (;;) {
+    const { rows } = await c.query(
+      "UPDATE number_range SET next_value = next_value + 1 WHERE object = $1 AND next_value <= max_value RETURNING prefix || (next_value - 1) AS number", [object]);
+    if (!rows[0]) throw new AppError(409, "NUMBER_RANGE_EXHAUSTED");
+    // Artikel dürfen aus einem Import eine eigene Nummer mitbringen, die im Bereich liegt
+    if (object !== "product" || !(await c.query("SELECT 1 FROM product WHERE number = $1", [rows[0].number])).rowCount) return rows[0].number;
+  }
 }
 
 /** Eigene Felder als |schlüssel=wert|, nur für Filter. Tickets halten denselben Text in einer Spalte vor. */

@@ -40,7 +40,7 @@ test("Lieferant meldet eine Teillieferung über den Link, die Bestellung zeigt s
 
   const guest = await (await browser.newContext({ ...devices["iPhone 13"], baseURL: baseURL! })).newPage();
   await guest.goto(`${baseURL}/portal/${url.slice(url.indexOf("#"))}`);
-  await expect(guest.getByRole("heading", { level: 1 })).toContainText("Bestellung BE-");
+  await expect(guest.getByRole("heading", { level: 1 })).toContainText("Bestellung 40");
   expect(guest.url()).toMatch(/#\/delivery$/); // das Geheimnis steht nicht mehr in der Adresse
   await expect(guest.getByText("4,44")).toHaveCount(0);
   await accessible(guest);
@@ -54,7 +54,7 @@ test("Lieferant meldet eine Teillieferung über den Link, die Bestellung zeigt s
   await guest.getByLabel(new RegExp(item)).fill("6");
   await guest.getByLabel("Sendungsnummer").fill("JJD-1");
   await guest.getByRole("button", { name: "Lieferung melden" }).click();
-  await expect(guest.getByText("Vielen Dank. Die Lieferung ist unter AL-")).toBeVisible();
+  await expect(guest.getByText("Vielen Dank. Die Lieferung ist unter 43")).toBeVisible();
   await expect(guest.getByLabel(new RegExp(item))).toHaveValue("4");
   await expect(guest.getByText("Wird erwartet")).toBeVisible();
   await accessible(guest);
@@ -66,7 +66,7 @@ test("Lieferant meldet eine Teillieferung über den Link, die Bestellung zeigt s
   await expect(page.getByText("Vom Lieferanten gemeldet").filter({ visible: true }).first()).toBeVisible();
   await accessible(page);
   await shot(page, "bestellung");
-  await page.getByRole("link", { name: /^AL-/ }).first().click();
+  await page.getByRole("link", { name: /^43/ }).first().click();
   await expect(page.getByText("Vom Lieferanten gemeldet").filter({ visible: true }).first()).toBeVisible();
   expectClean(page);
 });

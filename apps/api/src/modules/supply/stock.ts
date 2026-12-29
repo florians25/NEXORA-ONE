@@ -426,7 +426,7 @@ export async function stockPlugin(app: FastifyInstance, { db }: { db: Database }
     const own = /#\/(?:stock\/serials|assets)\/([0-9a-f-]{36})$/.exec(raw)?.[1] ?? null, key = serialKey(raw);
     const { rows } = await db.asPrincipal(p, (c) => c.query(
       `SELECT 'serial' AS type, id, number, product_name AS name, status AS detail FROM stock_serial_list WHERE id = $1::uuid OR upper(regexp_replace(number, '\\s', '', 'g')) = $2
-       UNION ALL SELECT 'product', id, number, name, unit FROM stock_product_list WHERE upper(number) = $2 OR gtin = $2 OR (manufacturer_number <> '' AND upper(manufacturer_number) = $2)
+       UNION ALL SELECT 'product', id, number, name, unit FROM stock_product_list l WHERE upper(number) = $2 OR EXISTS (SELECT 1 FROM product a WHERE a.id = l.id AND upper(a.previous_number) = $2) OR gtin = $2 OR (manufacturer_number <> '' AND upper(manufacturer_number) = $2)
        UNION ALL SELECT 'location', id, code, name, kind FROM stock_location WHERE upper(code) = $2
        UNION ALL SELECT 'asset', id, number, name, status FROM configuration_item WHERE $3 AND (id = $1::uuid OR upper(number) = $2 OR (serial_number <> '' AND upper(serial_number) = $2) OR (inventory_number <> '' AND upper(inventory_number) = $2)) LIMIT 50`,
       [own, key, p.permissions.has("ci.read")]));

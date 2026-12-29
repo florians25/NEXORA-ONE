@@ -134,3 +134,14 @@ export const popinRules = async (page: Page) => {
   if (!(await heads.count())) await heads.first().waitFor({ state: "attached", timeout: 500 }).catch(() => undefined);
   return (await heads.count()) ? ["aria-required-children"] : [];
 };
+
+/** Seite einer Position über dem Beleg */
+export const linePage = (page: Page, name: string) => page.locator("[id$='--linePage']").filter({ has: page.getByRole("heading", { name, level: 1, exact: true }) });
+/** Letzte Artikelnummer der Positionstabelle: die leere Zeile zum Erfassen */
+export const articleEntry = (page: Page) => page.locator("[id$='--lines']").getByRole("textbox", { name: "Artikelnummer" }).last();
+export async function enterArticle(page: Page, number: string) {
+  const rows = page.locator("[id$='--lines']").getByRole("textbox", { name: "Artikelnummer" }), before = await rows.count();
+  await articleEntry(page).fill(number);
+  await articleEntry(page).press("Enter");
+  await expect(rows).toHaveCount(before + 1);
+}

@@ -44,9 +44,9 @@ export const salesModel: Model = {
   },
   Products: {
     name: "Products", type: "Product", table: "product", versioned: true, permissions: products,
-    search: ["Number", "Name", "Manufacturer", "ManufacturerNumber", "Gtin"], defaultOrder: "Name",
+    search: ["Number", "PreviousNumber", "Name", "Manufacturer", "ManufacturerNumber", "Gtin"], defaultOrder: "Name",
     properties: {
-      ...id, Number: text("number", 20, computed), Kind: text("kind", 10), MaterialType: text("material_type", 10), Name: text("name", 200), Description: text("description", 5000), InternalNote: text("internal_note", 5000, cost),
+      ...id, Number: text("number", 20, computed), PreviousNumber: text("previous_number", 50, computed), Kind: text("kind", 10), MaterialType: text("material_type", 10), Name: text("name", 200), Description: text("description", 5000), InternalNote: text("internal_note", 5000, cost),
       GroupID: guid("group_id", nullable), Unit: text("unit", 20), UnitCode: text("unit_code", 3), TaxClass: text("tax_class", 10),
       SalesPrice: decimal("sales_price", 4), PurchasePrice: decimal("purchase_price", 4, { ...nullable, ...cost }),
       Manufacturer: text("manufacturer", 100), ManufacturerNumber: text("manufacturer_number", 100), Gtin: text("gtin", 14, nullable),

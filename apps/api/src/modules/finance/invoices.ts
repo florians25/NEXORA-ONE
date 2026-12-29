@@ -150,7 +150,7 @@ async function assemble(c: Client, p: Principal, inv: InvoiceRow, mode: InvoiceD
   }));
   const doc: InvoiceDocument = {
     mode, kind: inv.kind, format: inv.format, number: at?.number ?? inv.number ?? "", date, dueOn: inv.due ?? dueOn, discountOn: inv.status === "draft" ? (positive ? discountOn : null) : inv.discount_until, discountDays: inv.discount_days, termsDiscountPercent: inv.terms_discount_percent,
-    title: inv.title, intro: inv.intro_text, closing: inv.closing_text, orderReference: inv.order_reference, orderNumber: /^[A-Z]{1,5}-?[\d-]+(?=$|\s)/.exec(inv.reference_label)?.[0] ?? "", buyerReference: inv.buyer_reference || partner.buyerReference, shipToCountry: inv.ship_to_country, seller, buyer,
+    title: inv.title, intro: inv.intro_text, closing: inv.closing_text, orderReference: inv.order_reference, orderNumber: /^(?:[A-Z]{1,5}-?[\d-]+|\d{7}(?:-\d+)?)(?=$|\s)/.exec(inv.reference_label)?.[0] ?? "", buyerReference: inv.buyer_reference || partner.buyerReference, shipToCountry: inv.ship_to_country, seller, buyer,
     preceding: [...preceding, ...advances.map((a) => ({ number: a.number, date: a.date }))], reason: inv.correction_reason, advances, payment: { method: inv.payment_method, mandateReference: mandate?.reference ?? "", debtorIban: mandate?.iban ?? "" },
     lines, discountPercent: inv.discount_percent, notes,
     totals: { lineTotal: inv.line_total, discount: inv.discount_total, net: inv.net_total, tax: inv.tax_total, gross: inv.gross_total, groups: taxes.map((t) => ({ category: t.category, rate: t.rate, lineTotal: t.line_total, discount: t.discount, base: t.base, tax: t.tax })) },

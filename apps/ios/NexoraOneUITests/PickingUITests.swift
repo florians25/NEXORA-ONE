@@ -76,7 +76,7 @@ import XCTest
     private func openDelivery(in app: XCUIApplication) {
         open(tab: "Scannen", in: app)
         press("Kommissionierung", in: app)
-        let row = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Bäckerei' AND label CONTAINS 'LS-'")).firstMatch
+        let row = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Bäckerei' AND label CONTAINS '250'")).firstMatch
         reach(row, in: app)
         row.tap()
     }

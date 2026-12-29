@@ -35,7 +35,7 @@ test("Ohne Buchführung: Anlagen lassen sich führen und abschreiben, gebucht wi
   expect(code(await accounting.get(`${L}/reports/result?${all}`))).toBe("LEDGER_OFF");
   const a = await accounting.call("POST", A, { name: "Besprechungstisch", purchasedOn: from, inServiceOn: from, cost: "600.00", method: "linear", months: 12 });
   expect(a.status, JSON.stringify(a.body)).toBe(201);
-  expect(a.body).toMatchObject({ number: "ANL-1001", bookValue: "600.00", depreciated: "0.00" });
+  expect(a.body).toMatchObject({ number: "3600001", bookValue: "600.00", depreciated: "0.00" });
   const run = await accounting.call("POST", `${A}/depreciation`, { month: addMonths(month, -5).slice(0, 7) });
   expect(run.body).toMatchObject({ count: 1, total: "100.00", entryId: null });
 });

@@ -1,6 +1,6 @@
 import { showDecimal } from "../model/salesFormatter";
 import { NONE } from "../service/SupplyDialogs";
-import LineDialog from "./LineDialog";
+import LinePage from "./LinePage";
 import { readableNumber } from "./LineEditor";
 import type PurchaseLines from "./PurchaseLines";
 import type { Offer, PurchaseRow } from "./PurchaseLines";
@@ -10,7 +10,7 @@ interface Fields { name: string; supplierNumber: string; manufacturerNumber: str
 const some = (value: string | null | undefined) => /[1-9]/.test(value ?? "");
 
 /** Details einer Bestellposition: im Entwurf zum Bearbeiten, danach mit Lieferung, Bestätigung und Berechnung */
-export default class PurchaseLineDialog extends LineDialog<PurchaseLines, PurchaseRow, Fields> {
+export default class PurchaseLinePage extends LinePage<PurchaseLines, PurchaseRow, Fields> {
 	protected readonly fragment = "PurchaseLine";
 	protected readonly controls = { name: "name", quantity: "qty", unit: "unit", unitPrice: "price", discountPercent: "discount" };
 	private centers: Option[] | undefined;
@@ -81,5 +81,5 @@ export default class PurchaseLineDialog extends LineDialog<PurchaseLines, Purcha
 		this.model.setProperty("/suggestText", "");
 		this.onChange();
 	};
-	onSalesOrder = () => { this.onCancel(); this.lines.host.go("order", this.row.salesDocumentId); };
+	onSalesOrder = () => { this.jump(() => { this.lines.host.go("order", this.row.salesDocumentId); }); };
 }

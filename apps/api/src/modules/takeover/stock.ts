@@ -18,7 +18,7 @@ export const stock: Takeover = {
     return async ([row]) => {
       const x = row!, number = x.required("Product"), place = x.required("Location").toLowerCase(), serials = x.text("Serials", 5000).split(/[,|\n]/).map((s) => s.trim()).filter(Boolean), batch = x.text("Batch", 100), expiresOn = x.date("ExpiresOn");
       const quantity = x.has("Quantity") || !serials.length ? x.quantity("Quantity", true) : String(serials.length), cost = x.amount("Cost", { scale: 4 });
-      const product = number ? (await c.query("SELECT id, name, tracking, stocked FROM product WHERE lower(number) = lower($1)", [number])).rows[0] : undefined;
+      const product = number ? (await c.query("SELECT id, name, tracking, stocked FROM product WHERE lower($1) IN (lower(number), nullif(lower(previous_number), '')) ORDER BY lower(number) = lower($1) DESC LIMIT 1", [number])).rows[0] : undefined;
       x.number = number; x.name = product?.name ?? "";
       if (number && !product) x.problem("Product", "NOT_FOUND");
       else if (product && !product.stocked) x.problem("Product", "PRODUCT_NOT_STOCKED");

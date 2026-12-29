@@ -89,7 +89,7 @@ export async function productImportPlugin(app: FastifyInstance, { db, model }: {
       const body: Row = {};
       let before: { id: string; version: number } | undefined;
       if (values.Number) {
-        before = (await c.query("SELECT id, version FROM product WHERE number = $1", [values.Number])).rows[0];
+        before = (await c.query("SELECT id, version FROM product WHERE $1 IN (number, nullif(previous_number, '')) ORDER BY number = $1 DESC LIMIT 1", [values.Number])).rows[0];
         // Eine unbekannte Nummer ist ein Fehler: Nummern vergibt der Nummernkreis
         if (!before) messages.push(problem("Number", "NOT_FOUND"));
         else if (seen.has(values.Number)) messages.push(problem("Number", "DUPLICATE"));

@@ -55,7 +55,7 @@ test("Vertrag anlegen, Position erfassen, aktivieren und abrechnen", async ({ pa
 
   await page.getByRole("button", { name: "Abrechnung vorbereiten" }).click();
   await dialog(page, "Abrechnung vorbereiten").getByRole("button", { name: "Vorschau erstellen" }).click();
-  await expect(heading(page, "Lauf AL-")).toBeVisible();
+  await expect(heading(page, "Lauf 27")).toBeVisible();
   await expect(page.getByText(/noch ist nichts gebucht/i)).toBeVisible();
   await accessible(page);
   await page.getByRole("button", { name: "Freigeben und ausführen" }).click();

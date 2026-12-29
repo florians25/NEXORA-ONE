@@ -2,7 +2,7 @@
 
 ## Umfang
 
-- **Aufträge** aus Ticket, Partner oder frei: Art, Standort, Ansprechpartner, Geräte, Qualifikationen (aus einem Wartungsplan übernommen oder von Hand), Aufgaben und Checklisten, eigener Nummernkreis `SA-`, Statusautomat, Historie.
+- **Aufträge** aus Ticket, Partner oder frei: Art, Standort, Ansprechpartner, Geräte, Qualifikationen (aus einem Wartungsplan übernommen oder von Hand), Aufgaben und Checklisten, eigener Nummernkreis, Statusautomat, Historie.
 - **Termine** mit mehreren Personen, Konfliktprüfung, begründeter Ausnahme, Absage, ICS-Download. Kunden bestätigen eigene Termine oder schlagen andere vor; das Team bekommt dazu eine Mitteilung.
 - **Kalender-Abo** der eigenen Termine (Mein Tag → „Termine im Kalender“): geheime Adresse für Outlook, Apple oder Google, die sich erneuern und abschalten lässt. Sie wird nur einmal angezeigt, gespeichert ist nur ihr Prüfwert. Wer die Adresse kennt, sieht die Termine mit Kunde und Ort; gesperrte Personen liefern nichts mehr.
 - **Dispositionstafel** für Tag und Woche mit Ziehen, gleichwertigem Dialog, Auslastung und Filtern in der URL.

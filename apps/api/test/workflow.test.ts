@@ -408,7 +408,7 @@ describe("Eigene Felder und Nummernkreise", () => {
     await ok(owner.call("PUT", `${R}/number-ranges/incident`, { prefix: "ST-", nextValue: String(BigInt(r.nextValue) + 100n) }, etag(r)));
     expect((await ticket()).Number).toBe(`ST-${BigInt(r.nextValue) + 100n}`);
     expect((await owner.call("PUT", `${R}/number-ranges/incident`, { prefix: "INC-", nextValue: r.nextValue }, etag(r))).status).toBe(412);
-    expect((await one("SELECT changes FROM audit_event WHERE entity = 'number_range' ORDER BY id DESC LIMIT 1")).changes.prefix).toEqual({ old: "INC-", new: "ST-" });
+    expect((await one("SELECT changes FROM audit_event WHERE entity = 'number_range' ORDER BY id DESC LIMIT 1")).changes.prefix).toEqual({ old: "", new: "ST-" });
   });
 });
 

@@ -1040,6 +1040,7 @@
         <Key><PropertyRef Name="ID"/></Key>
         <Property Name="ID" Type="Edm.Guid" Nullable="false"/>
         <Property Name="Number" Type="Edm.String" Nullable="false" MaxLength="20"/>
+        <Property Name="PreviousNumber" Type="Edm.String" Nullable="false" MaxLength="50"/>
         <Property Name="Kind" Type="Edm.String" Nullable="false" MaxLength="10"/>
         <Property Name="MaterialType" Type="Edm.String" Nullable="false" MaxLength="10"/>
         <Property Name="Name" Type="Edm.String" Nullable="false" MaxLength="200"/>
@@ -2696,6 +2697,7 @@
       <Annotations Target="nexora.ProductGroup/UpdatedAt"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
       <Annotations Target="nexora.Product/ID"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
       <Annotations Target="nexora.Product/Number"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
+      <Annotations Target="nexora.Product/PreviousNumber"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
       <Annotations Target="nexora.Product/CreatedAt"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
       <Annotations Target="nexora.Product/UpdatedAt"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
       <Annotations Target="nexora.ProductListItem/ID"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>

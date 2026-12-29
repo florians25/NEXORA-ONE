@@ -237,11 +237,11 @@ extension IntegrationTests {
         #expect(register.isTraining)
         let open = register.shift == nil ? try await api.openCashRegister(register.id) : register
         var cart = CashCart()
-        cart.add(try #require(try await api.cashProducts("ART-100003").first)); cart.add(try #require(try await api.cashProducts("ART-100024").first))
+        cart.add(try #require(try await api.cashProducts("412003").first)); cart.add(try #require(try await api.cashProducts("412024").first))
         try await api.startCashReceipt(cart.receipt, at: register.id)
         let groups = try await api.cashProductGroups(), accessories = try #require(groups.first { $0.name == "Netzwerk und Zubehör" })
         #expect(groups.last?.id == CashGroup.none)
-        #expect(try await api.cashProducts("", group: accessories.id).contains { $0.number == "ART-100003" })
+        #expect(try await api.cashProducts("", group: accessories.id).contains { $0.number == "412003" })
         let preview = try await api.cashPreview(try #require(cart.body))
         #expect(preview.lines.count == 2 && !preview.needsCustomer)
         let order = try #require(CashOrder.sale(cart, at: register.id, by: .cash, given: "100")), sold = try await api.send(order)

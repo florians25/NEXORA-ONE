@@ -84,10 +84,10 @@ test("Vom Anliegen im Portal bis zur bezahlten Rechnung", async ({ page, browser
         await expect(heading(office, "Rechnung (Entwurf)")).toBeVisible();
         await press(office, "Festschreiben");
         await press(office.getByRole("alertdialog"), "Festschreiben");
-        await expect(office.getByRole("heading", { name: /^Rechnung RE-\d+$/, level: 1 })).toBeVisible();
+        await expect(office.getByRole("heading", { name: /^Rechnung 30\d{5}$/, level: 1 })).toBeVisible();
       } finally { await desk.send("POST", `${R}/finance/release/revoke`, { reason: "Testende" }); }
     });
-    const invoice = /RE-\d+/.exec((await office.getByRole("heading", { name: /^Rechnung RE-\d+$/, level: 1 }).textContent())!)![0], invoiceUrl = office.url();
+    const invoice = /30\d{5}/.exec((await office.getByRole("heading", { name: /^Rechnung 30\d{5}$/, level: 1 }).textContent())!)![0], invoiceUrl = office.url();
 
     // Kunde sieht sie mit PDF und E-Rechnung
     await page.goto(`/portal/#/invoices/${invoiceUrl.split("/").pop()!}`);
@@ -108,7 +108,7 @@ test("Vom Anliegen im Portal bis zur bezahlten Rechnung", async ({ page, browser
     await office.reload();
     await openSection(office, "Belegfluss");
     const flow = office.getByRole("grid", { name: "Vorgänger und Nachfolger" });
-    for (const [kind, relation] of [["Ticket INC-", "Vorgänger"], ["Serviceauftrag SA-", "Vorgänger"], [`Rechnung ${invoice}`, "Dieser Beleg"], ["Zahlung ", "Nachfolger"]] as const)
+    for (const [kind, relation] of [["Ticket 10", "Vorgänger"], ["Serviceauftrag 15", "Vorgänger"], [`Rechnung ${invoice}`, "Dieser Beleg"], ["Zahlung ", "Nachfolger"]] as const)
       await expect(flow.getByRole("row").filter({ hasText: kind }).filter({ hasText: relation })).toHaveCount(1);
     expectClean(page);
   } finally { await Promise.all([desk.close(), tech.close(), office.context().close()]); }

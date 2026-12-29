@@ -1,12 +1,11 @@
-import type Input from "sap/m/Input";
-import type { Input$SuggestionItemSelectedEvent } from "sap/m/Input";
 import MessageToast from "sap/m/MessageToast";
 import { parseDecimal, showDecimal } from "../model/salesFormatter";
 import type { PurchaseItem } from "../model/supplyTypes";
 import { request } from "../service/Api";
+import type { Article } from "../service/articles";
 import LineEditor, { type EditorRow, type NumberField } from "./LineEditor";
 import { R } from "./OrderBase";
-import PurchaseLineDialog from "./PurchaseLineDialog";
+import PurchaseLinePage from "./PurchaseLinePage";
 import type PurchaseOrder from "./PurchaseOrder.controller";
 
 export interface PurchaseRow extends EditorRow {
@@ -29,21 +28,21 @@ const some = (value: string) => /[1-9]/.test(value);
 export default class PurchaseLines extends LineEditor<PurchaseOrder, PurchaseItem, PurchaseRow> {
 	protected productFilter = "Active eq true and Kind ne 'bundle'";
 	protected evaluateOnShow = true;
-	private readonly dialog = new PurchaseLineDialog(this);
+	private readonly dialog = new PurchaseLinePage(this);
 
 	protected describe(rows: PurchaseRow[]) {
 		const { host } = this;
 		rows.forEach((x, i) => {
 			x.no = String(i + 1);
-			x.info = [x.agreementNumber, x.productNumber, x.supplierNumber, x.manufacturerNumber && host.text("pur.mpn", [x.manufacturerNumber]), x.salesNumber, x.expectedOn && host.of.day(x.expectedOn), x.description.split("\n")[0]].filter(Boolean).join(" · ");
+			x.info = [x.agreementNumber, x.supplierNumber, x.manufacturerNumber && host.text("pur.mpn", [x.manufacturerNumber]), x.salesNumber, x.expectedOn && host.of.day(x.expectedOn), x.description.split("\n")[0]].filter(Boolean).join(" · ");
 			x.summary = `${x.qty} ${x.unit} × ${x.price} €${x.discount ? ` − ${x.discount} %` : ""}`;
 			x.hint = x.suggested ? host.text("pur.line.packHint", [showDecimal(x.suggested), x.unit]) : "";
-			x.problem = Object.entries(x.errors).filter(([field]) => window.innerWidth < 600 || !["quantity", "unitPrice", "discountPercent"].includes(field)).map(([, text]) => text).join(" ");
+			x.problem = Object.entries(x.errors).filter(([field]) => window.innerWidth < 600 || !["quantity", "unitPrice", "discountPercent", "number"].includes(field)).map(([, text]) => text).join(" ");
 		});
 	}
 	protected edit(x: PurchaseItem): PurchaseRow {
 		return {
-			id: x.id, agreementNumber: x.agreementNumber, productId: x.productId, productNumber: x.productNumber, supplierNumber: x.supplierNumber, manufacturerNumber: x.manufacturerNumber, name: x.name, description: x.description, unit: x.unit, taxClass: x.taxClass, expectedOn: x.expectedOn ?? "", costCenterId: x.costCenterId ?? "", salesItemId: x.salesItemId, salesDocumentId: x.salesDocumentId,
+			id: x.id, agreementNumber: x.agreementNumber, productId: x.productId, productNumber: x.productNumber, number: x.productNumber ?? "", supplierNumber: x.supplierNumber, manufacturerNumber: x.manufacturerNumber, name: x.name, description: x.description, unit: x.unit, taxClass: x.taxClass, expectedOn: x.expectedOn ?? "", costCenterId: x.costCenterId ?? "", salesItemId: x.salesItemId, salesDocumentId: x.salesDocumentId,
 			salesNumber: x.salesNumber, qty: showDecimal(x.quantity), price: showDecimal(x.unitPrice, 2), discount: some(x.discountPercent) ? showDecimal(x.discountPercent) : "", net: x.netAmount, errors: {}, suggested: null, hint: "", stored: x
 		};
 	}
@@ -82,18 +81,17 @@ export default class PurchaseLines extends LineEditor<PurchaseOrder, PurchaseIte
 	async offers(productIds: string[]) {
 		return (await request<{ value: Offer[] }>("POST", `${R}/purchase/offers`, { supplierId: this.host.order().supplierId, productIds: [...new Set(productIds)] })).value;
 	}
-	onProduct = async (event: Input$SuggestionItemSelectedEvent) => {
-		const input: Input = event.getSource(), context = event.getParameter("selectedItem")?.getBindingContext("l");
-		if (!context) return;
-		const { ID } = context.getObject() as { ID: string };
-		setTimeout(() => { input.setValue(""); });
-		await this.host.run(async () => {
-			const [offer] = await this.offers([ID]);
-			if (offer) this.setRows([...this.rows(), {
-				...this.fresh(), productId: ID, productNumber: offer.productNumber, name: offer.name, supplierNumber: offer.supplierNumber, manufacturerNumber: offer.manufacturerNumber, unit: offer.unit, taxClass: offer.taxClass, description: offer.purchaseText, qty: showDecimal(offer.quantity), price: offerPrice(offer, showDecimal(offer.quantity))
-			}]);
-		});
-	};
+	protected async rowsFor({ ID }: Article, quantity: string): Promise<PurchaseRow[]> {
+		let offers: Offer[] = [];
+		await this.host.run(async () => { offers = await this.offers([ID]); });
+		const [offer] = offers;
+		if (!offer) return [];
+		// Ohne eigene Angabe gilt die übliche Bestellmenge des Lieferanten
+		const amount = quantity === "1" ? offer.quantity : quantity;
+		return [{
+			...this.fresh(), productId: ID, productNumber: offer.productNumber, number: offer.productNumber, name: offer.name, supplierNumber: offer.supplierNumber, manufacturerNumber: offer.manufacturerNumber, unit: offer.unit, taxClass: offer.taxClass, description: offer.purchaseText, qty: showDecimal(amount), price: offerPrice(offer, showDecimal(amount))
+		}];
+	}
 	/** Übernimmt Preis und Artikelnummer des Lieferanten neu; Artikel ohne Konditionen, freie Positionen und Abrufe zum Rahmenpreis bleiben. */
 	onReprice = () => this.host.run(async () => {
 		const rows = this.rows().filter((x) => x.productId && !x.agreementNumber);

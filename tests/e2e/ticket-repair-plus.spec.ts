@@ -162,7 +162,7 @@ test("Wareneingang für eine Reparatur bietet gleich die Aufkleber für die Teil
   await expect(page.getByRole("button", { name: "Teile-Aufkleber drucken" })).toBeVisible();
   // Die Zeile nennt die Reparatur, das Ticket steht unter „Zusammenhang“
   await openSection(page, "Positionen");
-  await expect(page.getByRole("link", { name: /^für RA-\d+/ })).toBeVisible();
+  await expect(page.getByRole("link", { name: /^für 16\d{5}/ })).toBeVisible();
   await expect(page.getByRole("listitem").filter({ hasText: String(ticket.Number) })).toBeVisible();
   await shot(page, "receipt");
   await accessible(page);

@@ -1,17 +1,18 @@
-import type Input from "sap/m/Input";
-import type { Input$SuggestionItemSelectedEvent } from "sap/m/Input";
 import MessageToast from "sap/m/MessageToast";
 import { parseDecimal, showDecimal } from "../model/salesFormatter";
 import { request } from "../service/Api";
+import type { Article } from "../service/articles";
 import LineEditor, { type EditorRow, type NumberField } from "./LineEditor";
 import { R } from "./OrderBase";
 import { openRecord } from "./RecordDialog";
 import type SalesDocument from "./SalesDocument.controller";
-import SalesLineDialog from "./SalesLineDialog";
+import SalesLinePage from "./SalesLinePage";
 
 export interface Line {
 	id?: string; kind: "item" | "text"; productId: string | null; productNumber: string | null; stocked: boolean; name: string; description: string; quantity: string; unit: string; unitCode: string; unitPrice: string; discountPercent: string; taxClass: string;
 	unitCost?: string | null; optional: boolean; selected?: boolean; priceSource?: string; bundleName: string; netAmount?: string;
+	/** Beschaffung, nur intern */
+	costFixed?: boolean; supplierId?: string | null; supplierName?: string | null; sourcing?: "stock" | "order"; neededOn?: string | null; internalNote?: string;
 }
 export interface EditLine extends Line, EditorRow { id?: string; name: string }
 
@@ -25,15 +26,15 @@ export default class SalesLines extends LineEditor<SalesDocument, Line, EditLine
 		for (const x of rows) {
 			const item = x.kind === "item";
 			x.no = item ? String(++no) : "";
-			x.info = [x.bundleName, x.productNumber, x.priceSource && this.host.sf.priceSource.call(this.host, x.priceSource), x.description.split("\n")[0]].filter(Boolean).join(" · ");
+			x.info = [x.supplierName, x.sourcing === "order" ? this.host.text("sal.sourcing.order") : "", x.neededOn && this.host.of.day(x.neededOn), x.bundleName, x.priceSource && this.host.sf.priceSource.call(this.host, x.priceSource), x.description.split("\n")[0]].filter(Boolean).join(" · ");
 			x.summary = item ? `${x.qty} ${x.unit} × ${x.price} €${x.discount ? ` − ${x.discount} %` : ""}` : "";
 			// Auf dem Telefon fehlen die Eingabespalten, dort nennt die Zeile auch deren Fehler
-			x.problem = [x.errors.name, x.errors.description, x.errors.unitCost, x.errors.taxClass, ...(window.innerWidth < 600 ? [x.errors.quantity, x.errors.unitPrice, x.errors.discountPercent] : [])].filter(Boolean).join(" ");
+			x.problem = [x.errors.number, x.errors.supplierId, x.errors.name, x.errors.description, x.errors.unitCost, x.errors.taxClass, ...(window.innerWidth < 600 ? [x.errors.quantity, x.errors.unitPrice, x.errors.discountPercent] : [])].filter(Boolean).join(" ");
 		}
 	}
 	protected edit(x: Line): EditLine {
 		return {
-			...x, unitCost: x.unitCost ?? null, qty: x.kind === "text" ? "" : showDecimal(x.quantity), price: x.kind === "text" ? "" : showDecimal(x.unitPrice, 2), discount: /[1-9]/.test(x.discountPercent) ? showDecimal(x.discountPercent) : "", net: x.netAmount ?? "0", errors: {}
+			...x, number: x.productNumber ?? "", unitCost: x.unitCost ?? null, qty: x.kind === "text" ? "" : showDecimal(x.quantity), price: x.kind === "text" ? "" : showDecimal(x.unitPrice, 2), discount: /[1-9]/.test(x.discountPercent) ? showDecimal(x.discountPercent) : "", net: x.netAmount ?? "0", errors: {}
 		};
 	}
 	body(x: EditLine) {
@@ -41,7 +42,7 @@ export default class SalesLines extends LineEditor<SalesDocument, Line, EditLine
 			...(x.id ? { id: x.id } : {}), kind: x.kind, name: x.name, description: x.description,
 			...(x.kind === "text" ? {} : {
 				productId: x.productId, quantity: parseDecimal(x.qty) || "0", unit: x.unit, unitCode: x.unitCode, unitPrice: parseDecimal(x.price) || "0", discountPercent: parseDecimal(x.discount) || "0", taxClass: x.taxClass, optional: x.optional, bundleName: x.bundleName,
-				...(this.host.internal() ? { unitCost: x.unitCost ?? null, priceSource: x.priceSource ?? "" } : {})
+				...(this.host.internal() ? { unitCost: x.unitCost ?? null, priceSource: x.priceSource ?? "", costFixed: x.costFixed ?? false, supplierId: x.supplierId ?? null, sourcing: x.sourcing ?? "stock", neededOn: x.neededOn || null, internalNote: x.internalNote ?? "" } : {})
 			})
 		};
 	}
@@ -69,34 +70,34 @@ export default class SalesLines extends LineEditor<SalesDocument, Line, EditLine
 			kind, productId: null, productNumber: null, stocked: false, name: "", description: "", quantity: "1", unit: "Stück", unitCode: "C62", unitPrice: "0", discountPercent: "0", taxClass: "standard", unitCost: null, optional: false, priceSource: "", bundleName: ""
 		};
 	}
-	private readonly dialog = new SalesLineDialog(this);
+	private readonly dialog = new SalesLinePage(this);
 	fresh(kind: "item" | "text") { return this.edit(this.blank(kind)); }
 	onAddFree = () => this.dialog.open(this.fresh("item"), true);
 	onAddText = () => this.dialog.open(this.fresh("text"), true);
 	onDetail = (event: { getSource(): unknown }) => this.dialog.open(this.row(event), false);
 
-	onProduct = async (event: Input$SuggestionItemSelectedEvent) => {
-		const input: Input = event.getSource(), context = event.getParameter("selectedItem")?.getBindingContext("l");
-		if (!context) return;
-		const { ID, Kind, Name } = context.getObject() as { ID: string; Kind: string; Name: string };
-		setTimeout(() => { input.setValue(""); });
-		if (Kind !== "bundle") { await this.host.run(async () => this.insert(await this.fetch(ID, "1", false))); return; }
+	protected async rowsFor({ ID, Kind, Name }: Article, quantity: string): Promise<EditLine[]> {
+		let rows: EditLine[] = [];
+		if (Kind !== "bundle") {
+			await this.host.run(async () => { rows = (await this.fetch(ID, quantity, false)).lines.map((x) => this.edit(x)); });
+			return rows;
+		}
 		await openRecord(this.host, {
-			title: Name, saveText: this.host.text("sal.insert"), data: { qty: "1", resolve: true },
+			title: Name, saveText: this.host.text("sal.insert"), data: { qty: showDecimal(quantity), resolve: true },
 			fields: [{ name: "qty", label: "sal.quantity", type: "number", required: true }, { name: "resolve", label: "sal.resolve", type: "check", hint: "sal.resolveHint" }],
 			save: async (v) => {
 				this.host.require(v, ["qty"], ["qty"]);
 				const { lines, mustResolve } = await this.fetch(ID, parseDecimal(v.qty)!, v.resolve as boolean);
-				this.insert({ lines, mustResolve });
+				rows = lines.map((x) => this.edit(x));
 				if (mustResolve && !v.resolve) MessageToast.show(this.host.text("sal.mustResolve"), { duration: 6000 });
 			}
 		});
-	};
+		return rows;
+	}
 	private fetch(productId: string, quantity: string, resolve: boolean) {
 		const { partner, documentDate } = this.host.doc();
 		return request<{ lines: Line[]; mustResolve: boolean }>("GET", `${R}/sales/products/${productId}/lines?${new URLSearchParams({ partnerId: partner.id, quantity, day: documentDate, resolve: String(resolve) }).toString()}`);
 	}
-	private insert({ lines }: { lines: Line[]; mustResolve: boolean }) { this.setRows([...this.rows(), ...lines.map((x) => this.edit(x))]); }
 	/** Ermittelt Preise zur aktuellen Menge neu, z. B. für Staffeln. Aufgelöste Pakete und freie Positionen bleiben. */
 	onReprice = () => this.host.run(async () => {
 		const rows = this.rows().filter((x) => x.productId && !x.bundleName && parseDecimal(x.qty));

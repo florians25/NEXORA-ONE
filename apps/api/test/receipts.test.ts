@@ -56,7 +56,7 @@ afterAll(() => sys.stop());
 test("Foto wird gelesen, bleibt unverändert und ist im Volltext auffindbar", async () => {
   const r = await put(photo, "bon.jpg");
   expect(r).toMatchObject({ readState: "done", state: "open", amount: "93.82", receiptDate: "2026-12-18", seller: "Bürowelt Hansen GmbH", documentNo: "4711-0815", taxes: [{ rate: "19", gross: "93.82" }] });
-  expect(r.number).toMatch(/^BL-\d+$/);
+  expect(r.number).toMatch(/^33\d{5}$/);
   const file = await accounting.raw("GET", `${R}/${r.id}/content?inline=true`);
   expect(file.statusCode, file.body.slice(0, 300)).toBe(200);
   expect(file.rawPayload.equals(photo)).toBe(true);

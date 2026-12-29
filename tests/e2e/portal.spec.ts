@@ -321,7 +321,7 @@ test("Kostenvoranschlag: als Schätzung gekennzeichnet, PDF und Annahme", async 
   await pdf.close();
   await page.getByRole("button", { name: "Kostenvoranschlag annehmen" }).click();
   const form = mask(page, "Kostenvoranschlag annehmen");
-  await expect(form).toContainText("auf Grundlage des Kostenvoranschlags KV-");
+  await expect(form).toContainText("auf Grundlage des Kostenvoranschlags 23");
   await form.getByRole("button", { name: "Kostenvoranschlag annehmen" }).click();
   await expect(page.getByText(/Angenommen von/)).toBeVisible();
   await expect(page.getByRole("button", { name: "Kostenvoranschlag annehmen" })).toHaveCount(0);
@@ -400,7 +400,7 @@ test("Lieferungen: eigene mit Lieferschein, Seriennummern und noch Offenem", asy
   // Altes Lesezeichen der internen Anwendung
   await page.goto("/?alt#/my-deliveries");
   await expect(heading(page, "Ihre Lieferungen")).toBeVisible();
-  const row = page.getByRole("list", { name: "Geliefert" }).getByRole("listitem").filter({ hasText: "LS-100001" });
+  const row = page.getByRole("list", { name: "Geliefert" }).getByRole("listitem").filter({ hasText: "2500001" });
   await expect(row).toContainText("NVPL-40021");
   await expect(page.getByRole("list", { name: "Noch zu liefern" })).toContainText("Notebook ProLine 14");
   await accessible(page);
@@ -415,8 +415,8 @@ test("Lieferungen: eigene mit Lieferschein, Seriennummern und noch Offenem", asy
 
 test("Rechnungen: Stand, Filter in der Adresse, PDF und E-Rechnung", async ({ page }) => {
   await portalLogin(page, "rechnung@lindental.example");
-  await page.getByRole("list", { name: "Offene Rechnungen" }).getByRole("listitem").filter({ hasText: "RE-100005" }).click();
-  await expect(heading(page, "Rechnung RE-100005")).toBeVisible();
+  await page.getByRole("list", { name: "Offene Rechnungen" }).getByRole("listitem").filter({ hasText: "3000005" }).click();
+  await expect(heading(page, "Rechnung 3000005")).toBeVisible();
   await expect(page.getByText("DE02 1203 0000 0000 2020 51")).toBeVisible();
   await expect(page.getByText("Noch keine Zahlung verbucht.")).toBeVisible();
   await expect(page.getByRole("button", { name: "Frage zur Rechnung" })).toHaveCount(0); // ohne Recht auf Anliegen
@@ -430,9 +430,9 @@ test("Rechnungen: Stand, Filter in der Adresse, PDF und E-Rechnung", async ({ pa
   const list = page.getByRole("list", { name: "Ihre Rechnungen" });
   await page.getByRole("tab", { name: "Erledigt" }).click();
   await expect(page).toHaveURL(/show=done/);
-  await expect(list).toContainText("RE-100001");
-  await expect(list).not.toContainText("RE-100005");
-  await list.getByText("RE-100001").click();
+  await expect(list).toContainText("3000001");
+  await expect(list).not.toContainText("3000005");
+  await list.getByText("3000001").click();
   await expect(page.getByRole("list", { name: "Zahlungen" }).getByText("681,28 €")).toBeVisible();
   await expect(page.getByRole("heading", { name: "Bezahlen" })).toHaveCount(0);
   await page.goBack();
@@ -457,7 +457,7 @@ test("Verträge: Laufzeit, Guthaben mit Verlauf, Aufstockung wird zum Anliegen",
   for (const hidden of ["Marge", "Kosten", "Interne Notiz", "Deckungsbeitrag"]) await expect(page.getByText(hidden)).toHaveCount(0);
   await accessible(page);
   await page.getByRole("button", { name: "Aufstockung anfragen" }).click();
-  await expect(page.getByRole("textbox", { name: "Kurz in einem Satz" })).toHaveValue(/Aufstockung für Jahresbudget Server im Vertrag VT-/);
+  await expect(page.getByRole("textbox", { name: "Kurz in einem Satz" })).toHaveValue(/Aufstockung für Jahresbudget Server im Vertrag 26/);
   expectClean(page);
 });
 

@@ -386,7 +386,7 @@ describe("Einkauf", () => {
     await ok(inspect(items[1].id, { passed: false, note: "Display gebrochen" }), 204);
     expect(await stock(p)).toMatchObject({ available: "1.000", defective: "1.000" });
     const back = await ok(nord.call("POST", `${R}/purchase/orders/${po.id}/returns`, { operationId: randomUUID(), replacement: true, items: [{ orderItemId: line, quantity: "1", locationId: quarantine, state: "defective", serials: ["Q2"], reason: "Transportschaden" }] }));
-    expect(back.number).toMatch(/^WE-/);
+    expect(back.number).toMatch(/^44/);
     expect(await ok(nord.get(`${R}/purchase/orders/${po.id}`), 200)).toMatchObject({ status: "ordered", items: [{ received: "2.000", returned: "1.000", open: "1.000" }] });
     await ok(receive(po.id, [{ orderItemId: line, quantity: "1", serials: ["Q3"] }]));
     expect((await ok(nord.get(`${R}/purchase/orders/${po.id}`), 200)).status).toBe("completed");
@@ -395,7 +395,7 @@ describe("Einkauf", () => {
     const p = await product("serial"), s = await sale(office, [{ product: p, quantity: "1" }]);
     const po = await placeOrder([{ productId: p, quantity: "1", salesItemId: s.items[0] }], { shipPartnerId: office, salesDocumentId: s.doc });
     const r = await ok(receive(po.id, [{ orderItemId: po.items[0].id, quantity: "1", serials: ["DIREKT-1"] }]));
-    expect(r.deliveryNumber).toMatch(/^LS-/);
+    expect(r.deliveryNumber).toMatch(/^25/);
     expect((await ok(nord.get(`${R}/fulfilment/${s.doc}`), 200)).items[0]).toMatchObject({ delivered: "1.000", open: "0.000" });
     expect((await stock(p)).available).toBe("0.000");
     expect((await nord.get(`${O}/StockSerials?$filter=Number eq 'DIREKT-1'`)).body.value[0]).toMatchObject({ Status: "delivered", PartnerID: office });
@@ -906,7 +906,7 @@ describe("Lieferantenanfrage und Angebotsvergleich", () => {
   test("vergleicht Summen mit Versand, markiert den günstigsten Preis und bestellt je Lieferant", async () => {
     const a = await product(), b = await product();
     let q = await create({ items: [{ productId: a, quantity: "10" }, { productId: b, quantity: "3" }, { name: "Einweisung", quantity: "1", unit: "Pauschale" }], neededOn: "2027-02-01" });
-    expect([q.status, q.number]).toEqual(["draft", expect.stringMatching(/^AF-\d{6}$/)]);
+    expect([q.status, q.number]).toEqual(["draft", expect.stringMatching(/^41\d{5}$/)]);
     expect(await code(quote(q, supplier, ["1"]))).toEqual([409, "STATE_INVALID"]);
     q = await send(q.id);
     await ok(quote(q, supplier, ["10", "20.1234", "50"], { quoteNumber: "ANG-1", shippingCost: "9.90" }), 200);
@@ -1036,7 +1036,7 @@ describe("Rahmenvereinbarung und Abruf", () => {
   test("jeder Abruf verringert die Rahmenmenge; mehr als offen geht nicht, Storno gibt sie frei", async () => {
     const p = await product();
     const a = await active([{ productId: p, quantity: "10", unitPrice: "61.5" }, { name: "Papier", unit: "Paket", quantity: "100", unitPrice: "3.95" }], { supplierReference: "RV-77" });
-    expect([a.status, a.phase, a.callable, a.number, a.total, a.openTotal]).toEqual(["active", "active", true, expect.stringMatching(/^RV-\d{6}$/), "1010.00", "1010.00"]);
+    expect([a.status, a.phase, a.callable, a.number, a.total, a.openTotal]).toEqual(["active", "active", true, expect.stringMatching(/^42\d{5}$/), "1010.00", "1010.00"]);
     const operationId = randomUUID(), first = await ok(callOff(a, ["4", "25"], { operationId, expectedOn: until }));
     expect(await ok(callOff(a, ["4", "25"], { operationId, expectedOn: until }))).toEqual(first);
     let po = await order(first.id);

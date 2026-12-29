@@ -608,7 +608,7 @@ describe("Buchführung", () => {
     expect(lines.length).toBeGreaterThan(30);
     const zip = (await accounting.raw("GET", `${F}/exports/audit?${query}`)).rawPayload;
     expect(zip.subarray(0, 4).toString("latin1")).toBe("PK\x03\x04");
-    expect(zip.includes("belege/Rechnung RE-100001.pdf")).toBe(true);
+    expect(zip.includes("belege/Rechnung 3000001.pdf")).toBe(true);
     expect(zip.includes("pruefsummen.csv")).toBe(true);
   }, 60_000);
   test("Ist-Versteuerung: Steuer wird erst mit der Zahlung fällig", async () => {

@@ -1,0 +1,28 @@
+<core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core">
+	<Dialog id="dialog" title="{i18n>art.title}" contentWidth="62rem" contentHeight="34rem" initialFocus="search" afterClose=".onClosed">
+		<subHeader><Toolbar>
+			<SearchField id="search" value="{path: 'a>/term', mode: 'OneWay'}" placeholder="{i18n>art.placeholder}" liveChange=".onLive" search=".onSearch" ariaLabelledBy="searchLabel"/>
+			<Select id="group" selectedKey="{a>/group}" change=".onGroup" ariaLabelledBy="groupLabel" items="{path: 'a>/groups', templateShareable: false, length: 201}"><core:Item key="{a>key}" text="{a>text}"/></Select>
+		</Toolbar></subHeader>
+		<core:InvisibleText id="searchLabel" text="{i18n>art.title}"/><core:InvisibleText id="groupLabel" text="{i18n>sal.group}"/>
+		<Table id="hits" busy="{a>/busy}" busyIndicatorDelay="300" sticky="ColumnHeaders" mode="{= ${a>/multiple} ? 'MultiSelect' : 'None' }" selectionChange=".onSelection" noDataText="{i18n>art.none}" ariaLabelledBy="searchLabel" items="{path: 'a>/hits', templateShareable: false}">
+			<columns>
+				<Column width="7.5rem"><Text text="{i18n>art.number}"/></Column>
+				<Column><Text text="{i18n>art.name}"/></Column>
+				<Column width="7rem" hAlign="End" minScreenWidth="Tablet" visible="{a>/stock}"><Text text="{i18n>art.stock}"/></Column>
+				<Column width="7.5rem" hAlign="End" minScreenWidth="Tablet"><Text text="{i18n>art.price}"/></Column>
+			</columns>
+			<items><ColumnListItem type="Active" press=".onPick" vAlign="Middle">
+				<Text text="{a>Number}" wrapping="false" class="nxNumber"/>
+				<VBox renderType="Bare"><Text class="salStrong" text="{a>Name}"/><Text class="nxMuted" text="{a>details}" visible="{= !!${a>details} }"/></VBox>
+				<Text text="{a>stock}" wrapping="false"/>
+				<Text text="{a>price}" wrapping="false"/>
+			</ColumnListItem></items>
+		</Table>
+		<Text class="nxMuted sapUiSmallMargin" text="{a>/more}" visible="{= !!${a>/more} }"/>
+		<buttons>
+			<Button text="{i18n>art.take} ({a>/chosen})" type="Emphasized" press=".onTake" enabled="{= ${a>/chosen} > 0 }" visible="{a>/multiple}"/>
+			<Button text="{i18n>cancel}" press=".onCancel"/>
+		</buttons>
+	</Dialog>
+</core:FragmentDefinition>

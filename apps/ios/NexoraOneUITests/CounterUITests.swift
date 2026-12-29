@@ -92,20 +92,20 @@ import XCTest
         press("Kasse", in: app)
         XCTAssertTrue(app.navigationBars.buttons["Mehr"].waitForExistence(timeout: 20))
         if app.buttons["Kasse öffnen"].waitForExistence(timeout: 5) { app.buttons["Kasse öffnen"].firstMatch.tap() }
-        write("ART-100003\n", into: "Artikel, Barcode oder Seriennummer", in: app)
-        XCTAssertTrue(app.buttons["line.ART-100003"].waitForExistence(timeout: 20))
+        write("412003\n", into: "Artikel, Barcode oder Seriennummer", in: app)
+        XCTAssertTrue(app.buttons["line.412003"].waitForExistence(timeout: 20))
         // Der Rest geht nur mit Tasten: Warengruppe, Menge, Artikelnummer, Rabatt
         app.buttons["group.Werkstatt"].tap()
-        XCTAssertTrue(app.buttons["tile.ART-100024"].waitForExistence(timeout: 20))
+        XCTAssertTrue(app.buttons["tile.412024"].waitForExistence(timeout: 20))
         app.buttons["key.2"].tap()
         app.buttons["key.times"].tap()
-        app.buttons["tile.ART-100024"].tap()
-        XCTAssertTrue(app.buttons["line.ART-100024"].waitForExistence(timeout: 20))
+        app.buttons["tile.412024"].tap()
+        XCTAssertTrue(app.buttons["line.412024"].waitForExistence(timeout: 20))
         app.buttons["key.less"].tap()
         for key in ["1", "00", "00", "5", "number"] { app.buttons["key.\(key)"].tap() }
-        XCTAssertTrue(app.buttons["line.ART-100005"].waitForExistence(timeout: 20))
+        XCTAssertTrue(app.buttons["line.412005"].waitForExistence(timeout: 20))
         for key in ["1", "0", "discount"] { app.buttons["key.\(key)"].tap() }
-        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "identifier == 'line.ART-100005' AND label CONTAINS '10 % Rabatt'")).firstMatch.waitForExistence(timeout: 20))
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "identifier == 'line.412005' AND label CONTAINS '10 % Rabatt'")).firstMatch.waitForExistence(timeout: 20))
         app.buttons["group.Häufig verkauft"].tap()
         pause(2)
         shoot("70-kasse-verkauf")

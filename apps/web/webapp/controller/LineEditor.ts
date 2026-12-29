@@ -1,22 +1,30 @@
 import type Button from "sap/m/Button";
 import type { Button$PressEvent } from "sap/m/Button";
-import type { Input$SuggestEvent } from "sap/m/Input";
+import type InputBase from "sap/m/InputBase";
+import type { InputBase$ChangeEvent } from "sap/m/InputBase";
 import Menu from "sap/m/Menu";
 import MenuItem from "sap/m/MenuItem";
+import type ColumnListItem from "sap/m/ColumnListItem";
 import MessageToast from "sap/m/MessageToast";
+import type Table from "sap/m/Table";
 import type Control from "sap/ui/core/Control";
 import type { DropInfo$DropEvent } from "sap/ui/core/dnd/DropInfo";
 import JSONModel from "sap/ui/model/json/JSONModel";
 import { parseDecimal } from "../model/salesFormatter";
-import { ApiError, request } from "../service/Api";
+import { ApiError } from "../service/Api";
+import { articleByNumber, type Article } from "../service/articles";
+import ArticleSearch from "./ArticleSearch";
 import type OrderBase from "./OrderBase";
-import { O, type List } from "./OrderBase";
 
 /** Zeile im Editor: Zahlen in Schreibweise der Oberfläche, Fehler je Feld */
 export interface EditorRow {
 	id?: string; name: string; qty: string; price: string; discount: string; net: string; errors: Record<string, string>;
 	/** Anzeige der Zeile: laufende Nummer, Zusatz neben der Bezeichnung, Kurzfassung für das Telefon, Fehler ohne eigenes Feld */
 	no?: string; info?: string; summary?: string; problem?: string;
+	/** Artikelnummer, wie sie im Feld steht */
+	number?: string;
+	/** Leere Zeile am Ende zum Erfassen; gehört nicht zu den Positionen */
+	entry?: boolean;
 }
 /** Zahlenfeld: Name an der Schnittstelle, Eingabe, erlaubte Nachkommastellen */
 export type NumberField = [name: string, raw: string, digits: number];
@@ -28,13 +36,12 @@ interface Draft<Row> { version: number; rows: Row[] }
  * ungesicherte Zeilen bleiben beim Wechsel zu anderen Seiten erhalten. Das Modell "l" gehört der View.
  */
 export default abstract class LineEditor<Host extends OrderBase, Stored, Row extends EditorRow> {
-	readonly model = new JSONModel({ rows: [], products: [], totals: {}, editable: false, dirty: false, restored: false, term: "" });
+	readonly model = new JSONModel({ rows: [], shown: [], totals: {}, editable: false, dirty: false, restored: false, detail: false });
 	readonly host: Host;
 	protected id = "";
 	protected version = 0;
 	private readonly drafts = new Map<string, Draft<Row>>();
 	private timer: ReturnType<typeof setTimeout>;
-	private suggestTimer: ReturnType<typeof setTimeout>;
 	private turn = 0;
 
 	constructor(host: Host) {
@@ -55,14 +62,25 @@ export default abstract class LineEditor<Host extends OrderBase, Stored, Row ext
 	protected abstract reload(): Promise<unknown>;
 	protected abstract menu(row: Row): MenuEntry[];
 	protected abstract productFilter: string;
+	/** Positionen zu einem Artikel; leer nach einem Fehler oder wenn die Rückfrage dazu abgebrochen wurde */
+	protected abstract rowsFor(article: Article, quantity: string): Promise<Row[]>;
+	private entry: EditorRow = blankEntry();
+	private search: ArticleSearch | undefined;
+	/** Schließt eine offene Positionsseite */
+	leave: () => void = () => undefined;
 
 	rows() { return this.model.getProperty("/rows") as Row[]; }
 	isDirty() { return this.model.getProperty("/dirty") as boolean; }
 	isEditable() { return this.model.getProperty("/editable") as boolean; }
-	protected refresh() { this.describe(this.rows()); this.model.refresh(); }
+	protected refresh() { this.describe(this.rows()); this.spread(); this.model.refresh(); }
+	/** Tabelle: alle Positionen und beim Bearbeiten die leere Zeile. Auf dem Telefon ist dafür kein Platz, dort führt die Artikelsuche. */
+	private spread() { this.model.setProperty("/shown", [...this.rows(), ...(this.isEditable() && window.innerWidth >= 600 ? [this.entry] : [])]); }
 
 	/** Zeigt den gespeicherten Stand oder einen ungesicherten Entwurf derselben Version. */
 	show(doc: { id: string; version: number; items: Stored[]; totals: object }, editable: boolean) {
+		this.leave();
+		this.clearSelection();
+		if (doc.id !== this.id) this.entry = blankEntry();
 		this.id = doc.id;
 		this.version = doc.version;
 		clearTimeout(this.timer);
@@ -72,7 +90,8 @@ export default abstract class LineEditor<Host extends OrderBase, Stored, Row ext
 		if (draft && !keep) { this.drafts.delete(doc.id); if (editable) MessageToast.show(this.host.text("sal.draftOutdated"), { duration: 6000 }); }
 		const rows = keep ? draft.rows : doc.items.map((x) => this.edit(x));
 		this.describe(rows);
-		this.model.setData({ ...(this.model.getData() as object), rows, totals: doc.totals, editable, dirty: keep, restored: keep, products: [], term: "" });
+		this.model.setData({ ...(this.model.getData() as object), rows, totals: doc.totals, editable, dirty: keep, restored: keep });
+		this.spread();
 		if (keep || (editable && this.evaluateOnShow)) this.calculate();
 	}
 	/** Braucht die Anzeige schon beim Öffnen Hinweise vom Server? */
@@ -97,7 +116,7 @@ export default abstract class LineEditor<Host extends OrderBase, Stored, Row ext
 			const [, index, field] = /^items\/(\d+)\/(\w+)$/.exec(d.target) ?? [];
 			const row = index ? this.rows()[Number(index)] : undefined;
 			if (!row) continue;
-			row.errors[field === "productId" ? "name" : field] = d.message;
+			row.errors[field === "productId" ? "number" : field] = d.message;
 			found++;
 		}
 		this.refresh();
@@ -167,6 +186,7 @@ export default abstract class LineEditor<Host extends OrderBase, Stored, Row ext
 	onDrop = (event: DropInfo$DropEvent) => {
 		const index = (c: unknown) => this.rows().indexOf((c as Control).getBindingContext("l")!.getObject() as Row);
 		const from = index(event.getParameter("dragSession")!.getDragControl()), over = index(event.getParameter("droppedControl"));
+		if (from < 0 || over < 0) return;
 		const target = over + (event.getParameter("dropPosition") === "After" ? 1 : 0);
 		this.move(from, target > from ? target - 1 : target);
 	};
@@ -187,16 +207,67 @@ export default abstract class LineEditor<Host extends OrderBase, Stored, Row ext
 		menu.openBy(source);
 	};
 
+	private cleared = false;
+	/** Verschiebbare Zeilen behalten beim Klick die Markierung im Eingabefeld, und UI5 öffnet eine Zeile mit markiertem Text nicht. */
+	private clearSelection() {
+		if (this.cleared) return;
+		this.cleared = true;
+		(this.host.byId("lines") as Table).attachBrowserEvent("mousedown", (event: Event) => {
+			if (!(event.target instanceof HTMLInputElement)) window.getSelection()?.removeAllRanges();
+		});
+	}
 	// ── Artikel ──
-	onSuggest = (event: Input$SuggestEvent) => {
-		const term = (event.getParameter("suggestValue") ?? "").trim();
-		clearTimeout(this.suggestTimer);
-		this.suggestTimer = setTimeout(async () => {
-			const query = new URLSearchParams({ $select: "ID,Number,Name,Kind", $top: "20", $filter: this.productFilter, ...(term ? { $search: term } : {}) });
-			try { this.model.setProperty("/products", (await request<List>("GET", `${O}/Products?${query.toString()}`)).value); } catch (e) { this.host.showError(e); }
-		}, 250);
+	/** Nummer eingetragen: Artikel holen. Was keine bekannte Nummer ist, geht als Suchbegriff ins Fenster. */
+	onNumber = async (event: InputBase$ChangeEvent) => {
+		const row = this.row(event), number = (event.getParameter("value") ?? "").trim();
+		row.errors = {};
+		if (!number) { row.number = row.entry ? "" : this.edited(row); this.refresh(); return; }
+		let found: Article | "many" | null = null;
+		if (!(await this.host.run(async () => { found = await articleByNumber(number, this.productFilter); }))) return;
+		const hit = found as Article | "many" | null;
+		if (hit && hit !== "many") { await this.take(row, [hit]); return; }
+		if (!hit && /^\d{5,6}$/.test(number)) { row.errors = { number: this.host.text("art.unknown", [number]) }; this.refresh(); return; }
+		await this.find(row, number);
 	};
+	/** Artikelsuche aus einer Zeile oder über den Knopf */
+	onSearch = (event?: { getSource(): unknown }) => {
+		const row = event && (event.getSource() as Control).getBindingContext("l")?.getObject() as Row | undefined;
+		void this.find(row ?? this.entry, "");
+	};
+	private async find(row: EditorRow, term: string) {
+		const articles = await (this.search ??= new ArticleSearch(this.host, this.productFilter)).open(term, !!row.entry);
+		if (articles.length) await this.take(row, articles);
+		else { row.number = row.entry ? "" : this.edited(row); this.refresh(); }
+	}
+	/** Nummer des Artikels, der noch an der Position steht */
+	private edited(row: EditorRow) { return (row as { productNumber?: string | null }).productNumber ?? ""; }
+	private async take(row: EditorRow, articles: Article[]) {
+		const rows = this.rows(), quantity = parseDecimal(row.qty) || "1", fresh: Row[] = [];
+		for (const x of articles) fresh.push(...(await this.rowsFor(x, /[1-9]/.test(quantity) ? quantity : "1")));
+		let at = rows.length;
+		if (row.entry) { this.entry = blankEntry(); this.setRows([...rows, ...fresh]); }
+		else if (fresh.length) {
+			// Anderer Artikel in derselben Zeile: Die Position bleibt, Menge ebenso
+			at = rows.indexOf(row as Row);
+			const [first, ...rest] = fresh;
+			this.setRows([...rows.slice(0, at), { ...first, id: row.id, qty: row.qty }, ...rest, ...rows.slice(at + 1)]);
+		} else { row.number = this.edited(row); this.refresh(); return; }
+		if (fresh.length) this.focus(at, 1);
+	}
+	/** Eingabetaste in der Menge: weiter zur nächsten Artikelnummer */
+	onNext = () => { this.focus(this.rows().length, 0); };
+	/** Setzt den Fokus nach dem Zeichnen: 0 Artikelnummer, 1 Menge */
+	private focus(at: number, field: number) {
+		setTimeout(() => {
+			const item = (this.host.byId("lines") as Table).getItems().at(at) as ColumnListItem | undefined;
+			const input = item?.getCells().filter((x) => x.isA("sap.m.InputBase"))[field] as InputBase | undefined;
+			if (!input?.getDomRef()) return;
+			input.focus();
+			(input.getFocusDomRef() as HTMLInputElement).select();
+		}, 60);
+	}
 }
+const blankEntry = (): EditorRow => ({ entry: true, number: "", name: "", qty: "", price: "", discount: "", net: "", errors: {} });
 /** Nicht negativ, lesbar und mit höchstens so vielen Nachkommastellen; leer gilt als null */
 export function readableNumber(raw: string, digits: number): boolean {
 	const value = parseDecimal(raw);

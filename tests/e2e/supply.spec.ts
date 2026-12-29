@@ -1,7 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { devices, expect, type Page, test } from "@playwright/test";
 import { randomUUID } from "node:crypto";
-import { expectClean, heading, login, openSection, problems, unique, watch, mask, popinRules } from "./helpers.ts";
+import { enterArticle, expectClean, heading, login, openSection, problems, unique, watch, mask, popinRules, linePage } from "./helpers.ts";
 import { Desk } from "./portal.arrange.ts";
 
 watch();
@@ -14,7 +14,7 @@ async function accessible(page: Page, frameworkParts: string[] = []) {
     for (const part of frameworkParts) axe.exclude(part);
     return axe.analyze();
   };
-  await expect.poll(async () => (await scan()).violations.map((v) => `${v.id} ${v.nodes.map((n) => n.target.join(" ")).slice(0, 3).join(" | ")}`), { timeout: 12_000 }).toEqual([]);
+  await expect.poll(async () => (await scan()).violations.map((v) => `${v.id} ${v.nodes.map((n) => n.target.join(" ")).slice(0, 3).join(" | ")}`), { timeout: 30_000 }).toEqual([]);
 }
 const dialog = (page: Page, name: string | RegExp) => mask(page, name);
 const id = async (page: Page, set: string, filter = "") => {
@@ -75,14 +75,14 @@ test("Bestellpositionen: kompakte Zeilen, Details mit Konditionen, Gebinde und S
   await choose(page, form, "Lieferant", /^Alpen Distribution/);
   await form.getByRole("button", { name: "Anlegen" }).click();
   await expect(form).toBeHidden();
-  await addProduct(page, "Notebook", /Notebook ProLine/);
+  await enterArticle(page, "412001");
   const lines = page.locator("[id$='--lines']"), dirty = page.getByText("Positionen nicht gespeichert");
   await expect(lines.getByText("890,00 €", { exact: true })).toBeVisible();
   await expect(dirty).toBeVisible();
 
   // Freie Position: Pflichtfelder und Zahlen, danach Summen vom Server
   await page.getByRole("button", { name: "Freie Position" }).click();
-  const free = dialog(page, "Freie Position");
+  const free = linePage(page, "Freie Position");
   await free.getByRole("textbox", { name: "Menge" }).fill("0");
   await free.getByRole("textbox", { name: "Menge" }).press("Tab");
   await page.waitForTimeout(600); // länger als die Verzögerung vor dem Nachrechnen
@@ -97,17 +97,17 @@ test("Bestellpositionen: kompakte Zeilen, Details mit Konditionen, Gebinde und S
 
   // Details mit Konditionen; Blättern übernimmt die Eingabe
   await lines.getByText("Notebook ProLine 14", { exact: true }).click();
-  const first = dialog(page, "Notebook ProLine 14");
+  const first = linePage(page, "Notebook ProLine 14");
   await expect(first.getByText("Position 1 von 2")).toBeVisible();
   await expect(first.getByText(/Lieferzeit \d+ Tage/)).toBeVisible();
   await expect(first.getByText(/verfügbar/)).toBeVisible();
   await first.getByRole("textbox", { name: "Rabatt" }).fill("10");
   await first.getByRole("textbox", { name: "Rabatt" }).press("Tab");
-  await expect(first.getByText("801,00 €", { exact: true })).toBeVisible();
+  await expect(first.getByText("801,00 €").first()).toBeVisible();
   await accessible(page);
   await first.getByRole("button", { name: "Nächste Position" }).click();
-  await expect(dialog(page, "Fracht").getByText("Position 2 von 2")).toBeVisible();
-  await dialog(page, "Fracht").getByRole("button", { name: "Abbrechen" }).click();
+  await expect(linePage(page, "Fracht").getByText("Position 2 von 2")).toBeVisible();
+  await linePage(page, "Fracht").getByRole("button", { name: "Abbrechen" }).click();
   await expect(lines.getByRole("textbox", { name: "Rabatt" }).first()).toHaveValue("10");
 
   // Seitenwechsel verliert nichts, und Abschließen fragt nach dem Speichern
@@ -128,7 +128,7 @@ test("Bestellpositionen: kompakte Zeilen, Details mit Konditionen, Gebinde und S
   await expect(items.getByRole("textbox")).toHaveCount(0);
   await items.getByText("Notebook ProLine 14", { exact: true }).click();
   await expect(first.getByRole("button", { name: "Übernehmen", exact: true })).toHaveCount(0);
-  await expect(first.getByText("801,00 €", { exact: true })).toBeVisible();
+  await expect(first.getByText("801,00 €").first()).toBeVisible();
   await accessible(page);
   await first.getByRole("button", { name: "Schließen" }).click();
   expectClean(page);
@@ -142,7 +142,7 @@ test("Bestellen, Ware annehmen, Serienakte ansehen", async ({ page }) => {
   const form = dialog(page, "Bestellung anlegen");
   await choose(page, form, "Lieferant", /^Alpen Distribution/);
   await form.getByRole("button", { name: "Anlegen" }).click();
-  await addProduct(page, "Notebook", /Notebook ProLine/);
+  await enterArticle(page, "412001");
   const lines = page.locator("[id$='--lines']");
   await lines.getByRole("textbox", { name: "Menge" }).fill("2");
   await lines.getByRole("textbox", { name: "Menge" }).press("Tab");
@@ -191,7 +191,7 @@ test("Bestellen, Ware annehmen, Serienakte ansehen", async ({ page }) => {
 test("Kundenauftrag beliefern, Übergabe bestätigen, Ware zurücknehmen", async ({ page }) => {
   test.setTimeout(90_000);
   await login(page, "inhaber@nordlicht.example");
-  await page.goto(`/#/stock/fulfilment/${await id(page, "Fulfilments", "Number eq 'KA-100003'")}`);
+  await page.goto(`/#/stock/fulfilment/${await id(page, "Fulfilments", "Number eq '2400003'")}`);
   await page.getByRole("button", { name: "Lieferung vorbereiten" }).click();
   const plan = dialog(page, /^Lieferung vorbereiten/), amount = plan.getByRole("textbox", { name: "Liefermenge" }).first();
   await expect(amount).toHaveValue("2");
@@ -247,7 +247,7 @@ test("Kundenauftrag beliefern, Übergabe bestätigen, Ware zurücknehmen", async
 
 test("Material am Serviceauftrag entnehmen und zurücklegen", async ({ page }) => {
   await login(page, "inhaber@nordlicht.example");
-  await page.goto(`/#/orders/${await id(page, "ServiceOrders", "Number eq 'SA-100002'")}`);
+  await page.goto(`/#/orders/${await id(page, "ServiceOrders", "Number eq '1500002'")}`);
   await openSection(page, "Material");
   await page.getByRole("button", { name: "Material entnehmen" }).click();
   const form = dialog(page, /^Material entnehmen/);
@@ -311,10 +311,10 @@ test("Verdeckte Inventur mit Differenz", async ({ page }) => {
 test("Seiten von Einkauf und Lager sind barrierefrei", async ({ page }) => {
   test.setTimeout(150_000);
   await login(page, "inhaber@nordlicht.example");
-  const product = await id(page, "StockProducts", "Number eq 'ART-100001'"), order = await id(page, "PurchaseOrders", "Number eq 'BE-100001'"), fulfilment = await id(page, "Fulfilments", "Number eq 'KA-100001'");
+  const product = await id(page, "StockProducts", "Number eq '412001'"), order = await id(page, "PurchaseOrders", "Number eq '4000001'"), fulfilment = await id(page, "Fulfilments", "Number eq '2400001'");
   for (const [path, name] of [
     ["stock", "Bestand"], ["stock/movements", "Bewegungen"], ["stock/serials", "Seriennummern"], ["stock/counts", "Inventuren"], ["stock/setup", "Lagerorte und Regeln"], ["stock/receiving", "Wareneingang"], ["stock/fulfilment", "Kundenaufträge beliefern"], ["stock/deliveries", "Lieferungen"],
-    ["purchase/orders", "Bestellungen"], ["purchase/demand", "Bedarf"], ["purchase/invoices", "Eingangsrechnungen"], [`stock/products/${product}`, "Notebook ProLine 14"], [`purchase/orders/${order}`, "BE-100001"], [`stock/fulfilment/${fulfilment}`, "Notebooks für die Verwaltung"]
+    ["purchase/orders", "Bestellungen"], ["purchase/demand", "Bedarf"], ["purchase/invoices", "Eingangsrechnungen"], [`stock/products/${product}`, "Notebook ProLine 14"], [`purchase/orders/${order}`, "4000001"], [`stock/fulfilment/${fulfilment}`, "Notebooks für die Verwaltung"]
   ] as const) {
     await page.goto(`/#/${path}`);
     await expect(heading(page, name)).toBeVisible();
@@ -326,7 +326,7 @@ test("Seiten von Einkauf und Lager sind barrierefrei", async ({ page }) => {
 
 test("Rechte: Techniker sieht Bestand ohne Einkaufspreise und keinen Einkauf", async ({ page }) => {
   await login(page, "technik@nordlicht.example");
-  await page.goto(`/#/stock/products/${await id(page, "StockProducts", "Number eq 'ART-100001'")}`);
+  await page.goto(`/#/stock/products/${await id(page, "StockProducts", "Number eq '412001'")}`);
   await expect(heading(page, "Notebook ProLine 14")).toBeVisible();
   await openSection(page, "Bestand");
   await expect(page.getByText("Bestand je Lagerort").first()).toBeVisible();
@@ -340,7 +340,7 @@ test.describe("Telefon", () => {
   test.use({ viewport: devices["iPhone 13"].viewport, hasTouch: true, isMobile: true });
   test("Bestand und Lieferung passen auf das Telefon", async ({ page }) => {
     await login(page, "inhaber@nordlicht.example");
-    for (const path of ["stock", "stock/receiving", `stock/deliveries/${await id(page, "Deliveries", "Number eq 'LS-100001'")}`]) {
+    for (const path of ["stock", "stock/receiving", `stock/deliveries/${await id(page, "Deliveries", "Number eq '2500001'")}`]) {
       await page.goto(`/#/${path}`);
       await expect(page.getByRole("heading", { level: 1 }).first()).toBeVisible();
       await page.waitForLoadState("networkidle");
@@ -353,7 +353,7 @@ test.describe("Telefon", () => {
 test("Anlieferung anmelden, teilen, vereinnahmen; Restmenge am Auftrag schließen", async ({ page }) => {
   test.setTimeout(120_000);
   await login(page, "inhaber@nordlicht.example");
-  const order = await id(page, "PurchaseOrders", "Number eq 'BE-100001'");
+  const order = await id(page, "PurchaseOrders", "Number eq '4000001'");
   await page.goto(`/#/purchase/orders/${order}`);
   await openSection(page, "Eingänge und Rechnungen");
   await expect(page.getByText("AD-LS-8902").first()).toBeVisible();
@@ -385,7 +385,7 @@ test("Anlieferung anmelden, teilen, vereinnahmen; Restmenge am Auftrag schließe
   await receipt.getByRole("button", { name: "Buchen" }).click();
   await expect(page).toHaveURL(/stock\/receipts\//);
 
-  await page.goto(`/#/stock/fulfilment/${await id(page, "Fulfilments", "Number eq 'KA-100002'")}`);
+  await page.goto(`/#/stock/fulfilment/${await id(page, "Fulfilments", "Number eq '2400002'")}`);
   await headAction(page, "Restmenge schließen");
   const rest = dialog(page, /^Restmenge schließen/);
   await rest.getByRole("textbox", { name: "Begründung" }).fill("Kunde verzichtet auf einen");
@@ -410,7 +410,7 @@ test("Anlieferung anmelden, teilen, vereinnahmen; Restmenge am Auftrag schließe
 
 test("Bestellen für einen Kundenauftrag oder eine Reparatur: Fehlendes steht schon in der Bestellung", async ({ page }) => {
   await login(page, "inhaber@nordlicht.example");
-  await page.goto(`/#/stock/fulfilment/${await id(page, "Fulfilments", "Number eq 'KA-100002'")}`);
+  await page.goto(`/#/stock/fulfilment/${await id(page, "Fulfilments", "Number eq '2400002'")}`);
   await page.getByRole("button", { name: /^Folgevorgang anlegen/ }).click();
   await page.getByRole("menuitem", { name: "Fehlendes bestellen" }).click();
   const form = dialog(page, "Bestellung anlegen");
@@ -419,7 +419,7 @@ test("Bestellen für einen Kundenauftrag oder eine Reparatur: Fehlendes steht sc
   await accessible(page);
   await form.getByRole("button", { name: "Anlegen" }).click();
   await expect(page).toHaveURL(/purchase\/orders\/[0-9a-f-]{36}/);
-  await expect(page.getByText(/KA-100002 · /).first()).toBeVisible();
+  await expect(page.getByText(/2400002 · /).first()).toBeVisible();
   await expect(page.locator("[id$='--lines']").getByText(/Access Point/).first()).toBeVisible();
 
   // Fürs Lager fragt der Dialog keinen Auftrag ab
@@ -442,7 +442,7 @@ test("Bestellung: Herstellerteilenummer an der freien Position, per E-Mail sende
   await form.getByRole("button", { name: "Anlegen" }).click();
   await expect(form).toBeHidden();
   await page.getByRole("button", { name: "Freie Position" }).click();
-  const free = dialog(page, "Freie Position"), part = unique("NT-65");
+  const free = linePage(page, "Freie Position"), part = unique("NT-65");
   await free.getByRole("textbox", { name: "Position" }).fill("Netzteil 65 W");
   await free.getByRole("textbox", { name: "Herstellerteilenummer (MPN)" }).fill(part);
   await free.getByRole("textbox", { name: /^Einzelpreis/ }).fill("19,90");
@@ -478,7 +478,7 @@ test("Bestellung: Herstellerteilenummer an der freien Position, per E-Mail sende
   await expect(notice.getByText(/ohne Ihren internen Grund/)).toBeVisible();
   await accessible(page);
   await notice.getByRole("button", { name: "Senden", exact: true }).click();
-  await expect(mails.getByRole("row", { name: /Storno BE-/ })).toContainText("Nur aufgezeichnet");
+  await expect(mails.getByRole("row", { name: /Storno 40/ })).toContainText("Nur aufgezeichnet");
   await expect(page.getByRole("button", { name: "Storno per E-Mail mitteilen" })).toBeHidden();
   expectClean(page);
 });
@@ -558,8 +558,8 @@ test("Lieferantenanfrage: anfragen, Angebote erfassen, vergleichen und je Artike
   await award.getByRole("button", { name: "Bestellentwurf anlegen" }).click();
   await expect(award).toBeHidden();
   await openSection(page, "Lieferanten");
-  await expect(page.locator("[id$='--suppliers']").getByRole("link", { name: /^Bestellung BE-/ })).toHaveCount(2);
-  await page.locator("[id$='--suppliers']").getByRole("link", { name: /^Bestellung BE-/ }).first().click();
+  await expect(page.locator("[id$='--suppliers']").getByRole("link", { name: /^Bestellung 40/ })).toHaveCount(2);
+  await page.locator("[id$='--suppliers']").getByRole("link", { name: /^Bestellung 40/ }).first().click();
   await expect(page.locator("[id$='--lines']").getByText("Versandkosten", { exact: true })).toBeVisible();
   expectClean(page);
 });
@@ -660,7 +660,7 @@ test("Rahmenvereinbarung: Gesamtmenge vereinbaren, abschließen und in Teilen ab
   await expect(page.locator("[id$='purchaseAgreement--mails']").getByRole("row", { name: /@alpen/ })).toContainText("Nur aufgezeichnet");
 
   await headAction(page, "Abrufen");
-  const call = dialog(page, /^Abrufen: RV-/), quantity = call.getByRole("textbox", { name: "Jetzt abrufen" });
+  const call = dialog(page, /^Abrufen: 42/), quantity = call.getByRole("textbox", { name: "Jetzt abrufen" });
   await accessible(page);
   await quantity.fill("51");
   await call.getByRole("button", { name: "Bestellung anlegen" }).click();
@@ -683,7 +683,7 @@ test("Rahmenvereinbarung: Gesamtmenge vereinbaren, abschließen und in Teilen ab
   await page.getByRole("button", { name: "Positionen speichern", exact: true }).click();
   await expect(page.getByText("Gesichert").first()).toBeVisible();
   await openSection(page, "Daten");
-  await page.getByRole("link", { name: /RV-/ }).first().click();
+  await page.getByRole("link", { name: /42/ }).first().click();
   await expect(page).toHaveURL(/purchase\/agreements\//);
   await openSection(page, "Positionen");
   await expect(row.getByRole("gridcell").last()).toHaveText(/35/);

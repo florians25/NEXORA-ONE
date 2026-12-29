@@ -207,7 +207,7 @@ test("Mein Tag ist auf dem Smartphone bedienbar", async ({ page }) => {
 test("Ticket und Partner zeigen Aufträge; Vorlagen und Abwesenheiten lassen sich pflegen", async ({ page }) => {
   await login(page, "inhaber@nordlicht.example");
   await page.goto("/#/tickets");
-  await page.getByRole("gridcell", { name: /INC-100001/ }).first().click();
+  await page.getByRole("gridcell", { name: /1000001/ }).first().click();
   await openSection(page, "Aufträge und Zeiten");
   await expect(page.getByRole("gridcell", { name: /Bondrucker in der Filiale prüfen/ })).toBeVisible();
   await page.getByRole("button", { name: "Auftrag anlegen" }).first().click();

@@ -1,28 +1,40 @@
-import type Dialog from "sap/m/Dialog";
 import type Input from "sap/m/Input";
 import Fragment from "sap/ui/core/Fragment";
+import type VBox from "sap/m/VBox";
+import type DynamicPage from "sap/f/DynamicPage";
 import JSONModel from "sap/ui/model/json/JSONModel";
 import type { EditorRow } from "./LineEditor";
 import type OrderBase from "./OrderBase";
 
-/** Was der Dialog vom Positionseditor braucht */
-interface Lines<Row> { host: OrderBase; rows(): Row[]; setRows(rows: Row[]): void; touched(): void; isEditable(): boolean }
+/** Was die Seite vom Positionseditor braucht */
+interface Lines<Row> { host: OrderBase; rows(): Row[]; setRows(rows: Row[]): void; touched(): void; isEditable(): boolean; model: JSONModel; leave: () => void }
 
 /**
- * Details einer Position, mit Blättern zur vorigen und nächsten. Arbeitet auf einer Kopie im Modell "p":
- * Erst „Übernehmen“ oder Blättern ändert die Zeile, gespeichert wird mit dem Beleg.
+ * Eine Position als eigene Seite über dem Beleg, mit Blättern zur vorigen und nächsten. Arbeitet auf einer Kopie im Modell "p":
+ * Erst „Übernehmen“ oder Blättern ändert die Zeile, gespeichert wird mit dem Beleg. „Zurück“ im Browser führt zum Beleg.
  */
-export default abstract class LineDialog<Editor extends Lines<Row>, Row extends EditorRow, Fields extends object> {
+export default abstract class LinePage<Editor extends Lines<Row>, Row extends EditorRow, Fields extends object> {
 	protected readonly lines: Editor;
 	protected readonly model = new JSONModel({});
 	protected row: Row;
 	protected isNew = false;
-	private dialog: Dialog | undefined;
+	private page: DynamicPage | undefined;
 	private timer: ReturnType<typeof setTimeout>;
 	private turn = 0;
 	private before = "";
 
-	constructor(lines: Editor) { this.lines = lines; }
+	constructor(lines: Editor) {
+		this.lines = lines;
+		window.addEventListener("popstate", () => { if (this.isOpen()) this.hide(); });
+	}
+	private isOpen() { return this.lines.model.getProperty("/detail") as boolean; }
+	/** Der Beleg erscheint wieder; ungültige oder nicht übernommene Eingaben verfallen. */
+	private hide = () => {
+		if (!this.isOpen()) return;
+		clearTimeout(this.timer);
+		this.turn++;
+		this.lines.model.setProperty("/detail", false);
+	};
 
 	// ── je Belegart ──
 	protected abstract readonly fragment: string;
@@ -36,6 +48,8 @@ export default abstract class LineDialog<Editor extends Lines<Row>, Row extends 
 	protected abstract assign(row: Row, fields: Fields): void;
 	protected abstract evaluate(fields: Fields, current: () => boolean): Promise<void>;
 	protected abstract fresh(row: Row): Row;
+	/** Feld, das beim Öffnen den Fokus erhält */
+	protected readonly first: string = "qty";
 
 	/** Vor dem Öffnen nötige Listen */
 	protected prepare(): Promise<void> { return Promise.resolve(); }
@@ -44,12 +58,16 @@ export default abstract class LineDialog<Editor extends Lines<Row>, Row extends 
 		void host.run(async () => {
 			await this.prepare();
 			this.show(row, isNew);
-			if (!this.dialog) {
-				this.dialog = (await Fragment.load({ id: view.createId("line"), name: `nexora.web.fragment.${this.fragment}`, controller: this as never })) as Dialog;
-				this.dialog.setModel(this.model, "p");
-				view.addDependent(this.dialog);
+			if (!this.page) {
+				this.page = (await Fragment.load({ id: view.createId("line"), name: `nexora.web.fragment.${this.fragment}`, controller: this as never })) as DynamicPage;
+				this.page.setModel(this.model, "p");
+				(view.byId("linePage") as VBox).addItem(this.page);
 			}
-			this.dialog.open();
+			this.lines.leave = this.hide;
+			this.lines.model.setProperty("/detail", true);
+			// Eigener Schritt im Verlauf, damit „Zurück“ zum Beleg führt statt aus ihm heraus
+			window.history.pushState(null, "");
+			this.focusFirst();
 		});
 	};
 	protected show(row: Row, isNew: boolean) {
@@ -65,7 +83,12 @@ export default abstract class LineDialog<Editor extends Lines<Row>, Row extends 
 		const data = this.model.getData() as Record<string, unknown>;
 		return Object.fromEntries(Object.keys(JSON.parse(this.before) as object).map((key) => [key, data[key]])) as Fields;
 	}
-	private field(id: string) { return Fragment.byId(this.lines.host.getView()!.createId("line"), id) as Input; }
+	/** Erst nach dem Zeichnen; Textzeilen haben keine Menge */
+	private focusFirst() {
+		if (!this.lines.isEditable()) return;
+		setTimeout(() => { const input = this.isNew ? undefined : this.field(this.first); (input?.getDomRef() ? input : this.field("name")).focus(); }, 60);
+	}
+	protected field(id: string) { return Fragment.byId(this.lines.host.getView()!.createId("line"), id) as Input; }
 	/** Prüft Pflichtfelder und Zahlen; Meldungen stehen am Feld. */
 	private valid(fields: Fields): boolean {
 		const errors = this.check(fields);
@@ -98,17 +121,17 @@ export default abstract class LineDialog<Editor extends Lines<Row>, Row extends 
 	private step(by: number) {
 		if (!this.apply()) return;
 		const rows = this.lines.rows(), next = rows[rows.indexOf(this.row) + by] as Row | undefined;
-		if (next) this.show(next, false);
+		if (next) { this.show(next, false); this.focusFirst(); }
 	}
 	onPrevious = () => this.step(-1);
 	onNext = () => this.step(1);
-	onApply = () => { if (this.apply()) this.dialog!.close(); };
+	onApply = () => { if (this.apply()) window.history.back(); };
 	onApplyMore = () => {
 		if (!this.apply()) return;
 		this.show(this.fresh(this.row), true);
 		this.field("name").focus();
 	};
-	onCancel = () => { this.dialog!.close(); };
-	onEscape = (pending: { resolve(): void }) => { pending.resolve(); };
-	onClosed = () => { clearTimeout(this.timer); this.turn++; };
+	onCancel = () => { window.history.back(); };
+	/** Vor einem Sprung zu einer anderen Seite */
+	protected jump(go: () => void) { this.hide(); go(); }
 }

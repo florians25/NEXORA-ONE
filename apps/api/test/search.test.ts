@@ -34,7 +34,7 @@ test("Jede Art findet ihre Nummer genau und zuerst; andere Mandanten und Kunden 
   expect(SEARCH_TYPES.map((t) => t.key).sort()).toEqual([...Object.keys(TABLES), "contact", "site"].sort());
 
   // Kunden: nur Eigenes und nur Arten, die für sie vorgesehen sind
-  for (const q of ["Kanzlei", "Voss", "GP-", "RE-", "a "]) for (const x of (await search(mara, q)).value) expect([q, x.type, x.partnerId]).toEqual([q, x.type, own]);
+  for (const q of ["Kanzlei", "Voss", "2000", "3000", "a "]) for (const x of (await search(mara, q)).value) expect([q, x.type, x.partnerId]).toEqual([q, x.type, own]);
   expect((await search(mara, "ba")).types.sort()).toEqual(["asset", "contact", "order", "partner", "site", "ticket"]);
   // Auch wer die Funktion unmittelbar aufruft, bekommt als Kunde nichts anderes
   await sys.db.asPrincipal({ tenantId: nord, userId: "", membershipId: "", partnerId: own, permissions: new Set() }, async (c) => {

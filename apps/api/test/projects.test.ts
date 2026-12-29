@@ -335,7 +335,7 @@ test("Mandanten: fremde Projekte und ihre Teile sind unsichtbar", async () => {
   expect((await sued.call("POST", `${R}/projects`, { title: "Fremd", partnerId: partners["Kanzlei"], billingType: "fixed" })).status).toBe(422);
   expect((await sued.call("POST", `${R}/projects`, { title: "Fremd", copyFrom: p, billingType: "internal" })).status).toBe(409);
   const own = (await ok(sued.call("POST", `${R}/projects`, { title: "Eigenes", billingType: "internal" }), 201));
-  expect(own.number).toBe("PR-100001");
+  expect(own.number).toBe("2800001");
 });
 
 describe("Planstände und Plan als Datei", () => {
@@ -370,7 +370,7 @@ describe("Planstände und Plan als Datei", () => {
     const phase = await item(from, "phase", "Aufbau"), pack = await item(from, "package", "Netz", { parentId: phase }), a = await item(from, "task", "Kabel", { parentId: pack, durationDays: 3, effortMinutes: 450, assigneeId: people["Tom Berger"] ?? Object.values(people)[0] }), b = await item(from, "task", "Test", { parentId: phase }), m = await item(from, "milestone", "Fertig");
     await ok(depend(from, a, b, { type: "SS", lagDays: 1 }), 201); await ok(depend(from, b, m), 201);
     const file = await owner.get(`${R}/projects/${from}/plan.csv`);
-    expect([file.status, file.headers["content-disposition"]]).toEqual([200, expect.stringMatching(/^attachment; filename="PR-\d+-plan\.csv"$/)]);
+    expect([file.status, file.headers["content-disposition"]]).toEqual([200, expect.stringMatching(/^attachment; filename="28\d{5}-plan\.csv"$/)]);
     const text = String(file.body), load = (body: string, dry: boolean, c = owner, project = to) => c.call("POST", `${R}/projects/${project}/plan-import?dryRun=${dry}&fileName=plan.csv`, Buffer.from(body), csv);
     expect(text).toContain("3;3;Aufgabe;Kabel;;3;7,5;");
     expect(await ok(load(text, true), 200)).toMatchObject({ dryRun: true, total: 5, created: 5, errors: 0, unknownColumns: [], importedAt: null });

@@ -1,11 +1,22 @@
-<core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core" xmlns:form="sap.ui.layout.form">
-	<Dialog id="dialog" title="{p>/title}" contentWidth="52rem" class="nxForm" initialFocus="name" escapeHandler=".onEscape" afterClose=".onClosed">
-		<subHeader><Toolbar visible="{= !${p>/isNew} }">
-			<Button icon="sap-icon://navigation-left-arrow" type="Transparent" tooltip="{i18n>sal.previousLine}" enabled="{= ${p>/at} > 0 }" press=".onPrevious"/>
-			<Text text="{p>/place}"/>
-			<Button icon="sap-icon://navigation-right-arrow" type="Transparent" tooltip="{i18n>sal.nextLine}" enabled="{= ${p>/at} &lt; ${p>/last} }" press=".onNext"/>
-		</Toolbar></subHeader>
-		<form:Form id="form" editable="{p>/editable}"><form:layout><form:ResponsiveGridLayout labelSpanXL="12" labelSpanL="12" labelSpanM="12" labelSpanS="12" columnsXL="2" columnsL="2" columnsM="2"/></form:layout><form:formContainers>
+<core:FragmentDefinition xmlns="sap.m" xmlns:f="sap.f" xmlns:core="sap.ui.core" xmlns:form="sap.ui.layout.form">
+	<f:DynamicPage id="page" backgroundDesign="List" toggleHeaderOnTitleClick="false" preserveHeaderStateOnScroll="true" showFooter="{p>/editable}">
+		<f:title><f:DynamicPageTitle>
+			<f:breadcrumbs><Breadcrumbs><Link text="{d>/number}" press=".onCancel"/></Breadcrumbs></f:breadcrumbs>
+			<f:heading><Title id="heading" text="{p>/title}" level="H1" wrapping="true"/></f:heading>
+			<f:actions>
+				<Text id="place" text="{p>/place}" wrapping="false" visible="{= !${p>/isNew} }"/>
+				<Button icon="sap-icon://navigation-up-arrow" type="Transparent" tooltip="{i18n>sal.previousLine}" enabled="{= ${p>/at} > 0 }" press=".onPrevious" visible="{= !${p>/isNew} }"/>
+				<Button icon="sap-icon://navigation-down-arrow" type="Transparent" tooltip="{i18n>sal.nextLine}" enabled="{= ${p>/at} &lt; ${p>/last} }" press=".onNext" visible="{= !${p>/isNew} }"/>
+				<Button text="{i18n>close}" type="Transparent" press=".onCancel" visible="{= !${p>/editable} }"/>
+			</f:actions>
+		</f:DynamicPageTitle></f:title>
+		<f:header><f:DynamicPageHeader pinnable="false"><FlexBox wrap="Wrap" class="nxTiles nxFacts">
+			<ObjectAttribute title="{i18n>art.number}" text="{p>/productNumber}" visible="{= !!${p>/productNumber} }"/>
+			<ObjectAttribute title="{i18n>pur.supplier}" text="{d>/supplierName}"/>
+			<ObjectAttribute title="{i18n>sal.lineNet}" text="{path: 'p>/net', formatter: '.money'}"/>
+		</FlexBox></f:DynamicPageHeader></f:header>
+		<f:content><VBox renderType="Bare" class="nxStack nxForm">
+		<form:Form id="form" editable="{p>/editable}"><form:layout><form:ResponsiveGridLayout labelSpanXL="12" labelSpanL="12" labelSpanM="12" labelSpanS="12" columnsXL="3" columnsL="3" columnsM="2"/></form:layout><form:formContainers>
 			<form:FormContainer title="{i18n>pur.product}"><form:formElements>
 				<form:FormElement><form:label><Label text="{i18n>sal.item}" required="{p>/editable}" labelFor="name"/></form:label><form:fields><Input id="name" value="{p>/name}" maxLength="200" editable="{p>/editable}" valueState="{= ${p>/errors/name} ? 'Error' : 'None' }" valueStateText="{p>/errors/name}"/></form:fields></form:FormElement>
 				<form:FormElement visible="{= !!${p>/productNumber} }"><form:label><Label text="{i18n>pur.line.ownNumber}"/></form:label><form:fields><Text text="{p>/productNumber}" visible="{= !!${p>/productNumber} }"/></form:fields></form:FormElement>
@@ -18,7 +29,6 @@
 				<form:FormElement><form:label><Label text="{i18n>pur.unit}" required="{p>/editable}" labelFor="unit"/></form:label><form:fields><Input id="unit" value="{p>/unit}" maxLength="20" editable="{p>/editable}" change=".onChange" valueState="{= ${p>/errors/unit} ? 'Error' : 'None' }" valueStateText="{p>/errors/unit}"/></form:fields></form:FormElement>
 				<form:FormElement><form:label><Label text="{i18n>pur.unitPrice}" labelFor="price"/></form:label><form:fields><Input id="price" value="{p>/price}" textAlign="{= ${p>/editable} ? 'End' : 'Begin' }" editable="{p>/editable}" change=".onChange" valueState="{= ${p>/errors/unitPrice} ? 'Error' : 'None' }" valueStateText="{p>/errors/unitPrice}"/></form:fields></form:FormElement>
 				<form:FormElement visible="{= ${p>/editable} || !!${p>/discount} }"><form:label><Label text="{i18n>pur.discount}" labelFor="discount"/></form:label><form:fields><Input id="discount" value="{p>/discount}" textAlign="{= ${p>/editable} ? 'End' : 'Begin' }" editable="{p>/editable}" change=".onChange" valueState="{= ${p>/errors/discountPercent} ? 'Error' : 'None' }" valueStateText="{p>/errors/discountPercent}"/></form:fields></form:FormElement>
-				<form:FormElement><form:label><Label text="{i18n>sal.lineNet}"/></form:label><form:fields><Text class="salStrong" text="{path: 'p>/net', formatter: '.money'}"/></form:fields></form:FormElement>
 			</form:formElements></form:FormContainer>
 			<form:FormContainer title="{i18n>pur.line.assign}"><form:formElements>
 				<form:FormElement visible="{= ${p>/editable} || !!${p>/expectedOn} }"><form:label><Label text="{i18n>pur.expectedOn}" labelFor="expectedOn"/></form:label><form:fields><DatePicker id="expectedOn" value="{p>/expectedOn}" valueFormat="yyyy-MM-dd" displayFormat="medium" editable="{p>/editable}"/></form:fields></form:FormElement>
@@ -40,10 +50,12 @@
 				<form:FormElement visible="{= !!${p>/progress/closed} }"><form:label><Label text="{i18n>pur.closedRest}"/></form:label><form:fields><Text text="{p>/progress/closed}" visible="{= !!${p>/progress/closed} }"/></form:fields></form:FormElement>
 			</form:formElements></form:FormContainer>
 		</form:formContainers></form:Form>
-		<buttons>
-			<Button text="{i18n>sal.apply}" type="Emphasized" press=".onApply" visible="{p>/editable}"/>
-			<Button text="{i18n>sal.applyMore}" press=".onApplyMore" visible="{= ${p>/editable} &amp;&amp; ${p>/isNew} }"/>
-			<Button text="{= ${p>/editable} ? ${i18n>cancel} : ${i18n>close} }" press=".onCancel"/>
-		</buttons>
-	</Dialog>
+
+		</VBox></f:content>
+		<f:footer><OverflowToolbar><ToolbarSpacer/>
+			<Button text="{i18n>cancel}" press=".onCancel"/>
+			<Button text="{i18n>sal.applyMore}" press=".onApplyMore" visible="{p>/isNew}"/>
+			<Button text="{i18n>sal.apply}" type="Emphasized" press=".onApply"/>
+		</OverflowToolbar></f:footer>
+	</f:DynamicPage>
 </core:FragmentDefinition>

@@ -120,7 +120,7 @@ describe("Ausgabe und Rücknahme", () => {
 
     const issued = await hand("issue", [a, b], { siteId: otherSite, room: "Backstube" });
     expect(issued.status, JSON.stringify(issued.body)).toBe(201);
-    expect(issued.body.number).toMatch(/^UP-1000\d\d$/);
+    expect(issued.body.number).toMatch(/^52000\d\d$/);
     expect(await item(a.id)).toMatchObject({ contact_id: contact, status: "active", site_id: otherSite, room: "Backstube" });
     expect(await pdf(tech, `${I}/protocols/${issued.body.id}/pdf`)).toEqual([200, "%PDF"]);
     expect(code(await hand("issue", [await fresh(a.id)], { contactId: colleague }))).toEqual([409, "CI_HELD"]);

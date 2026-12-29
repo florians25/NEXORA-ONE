@@ -139,8 +139,8 @@ export async function cashPlugin(app: FastifyInstance, { db, config, odata }: { 
     const q = textOf(req), group = (req.query as { groupId?: string }).groupId ?? null, on = today(), small = await smallBusinessOn(c, on);
     const rows = (await c.query(
       `SELECT p.id, p.number, p.name, p.unit, p.tax_class, p.sales_price::text, p.tracking, p.stocked, p.gtin, p.group_id, CASE WHEN p.stocked THEN (SELECT available::text FROM stock_product_list s WHERE s.id = p.id) END AS available FROM product p
-       WHERE p.active AND ($1 = '' OR p.gtin = $1 OR p.number ILIKE $2 OR p.name ILIKE $2 OR p.manufacturer_number ILIKE $2) AND ($3::text IS NULL OR coalesce(p.group_id::text, 'none') = $3)
-       ORDER BY CASE WHEN $3::text IS NOT NULL THEN lower(p.name) END, p.gtin = $1 DESC, lower(p.number) = lower($1) DESC, (SELECT count(*) FROM cash_receipt_line l WHERE l.product_id = p.id AND l.created_at > now() - interval '180 days') DESC, coalesce((SELECT s.available > 0 FROM stock_product_list s WHERE s.id = p.id AND p.stocked), false) DESC, p.stocked, lower(p.name), p.id LIMIT CASE WHEN $3::text IS NULL THEN 40 ELSE 120 END`, [q, like(q), group])).rows;
+       WHERE p.active AND ($1 = '' OR p.gtin = $1 OR p.number ILIKE $2 OR lower(p.previous_number) = lower($1) OR p.name ILIKE $2 OR p.manufacturer_number ILIKE $2) AND ($3::text IS NULL OR coalesce(p.group_id::text, 'none') = $3)
+       ORDER BY CASE WHEN $3::text IS NOT NULL THEN lower(p.name) END, p.gtin = $1 DESC, lower($1) IN (lower(p.number), nullif(lower(p.previous_number), '')) DESC, (SELECT count(*) FROM cash_receipt_line l WHERE l.product_id = p.id AND l.created_at > now() - interval '180 days') DESC, coalesce((SELECT s.available > 0 FROM stock_product_list s WHERE s.id = p.id AND p.stocked), false) DESC, p.stocked, lower(p.name), p.id LIMIT CASE WHEN $3::text IS NULL THEN 40 ELSE 120 END`, [q, like(q), group])).rows;
     const value = [];
     for (const r of rows) {
       const price = await priceFor(c, { id: r.id, sales_price: r.sales_price }, null, "1", on), rate = small ? "0" : taxRateOn(r.tax_class as TaxClass, on);

@@ -108,7 +108,7 @@ test("vom gemeldeten Anliegen bis zur bezahlten Rechnung", async () => {
   expect((await books.call("POST", `${R}/invoices`, { partnerId: ticket.PartnerID, billableItemIds: items.map((i) => i.id) })).status).toBe(409);
   expect((await ok(mara.get(`${R}/portal/invoices`))).value.some((i: any) => i.id === draft.id)).toBe(false);
   const issued = await ok(books.call("POST", `${R}/invoices/${draft.id}/issue`, undefined, tag(draft)));
-  expect(issued).toMatchObject({ status: "issued", number: expect.stringMatching(/^RE-/) });
+  expect(issued).toMatchObject({ status: "issued", number: expect.stringMatching(/^30/) });
   expect(await vorrat()).toHaveLength(0);
 
   // Kunde sieht Rechnung, PDF und XML; andere nicht

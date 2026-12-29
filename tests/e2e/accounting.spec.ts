@@ -153,8 +153,8 @@ test("Konto anlegen, Vorlage buchen und Eingangsrechnung kontieren", async ({ pa
   await expect(page.getByRole("row").filter({ hasText: template })).toHaveCount(0);
 
   await page.goto("/#/finance/coding");
-  await expect(table(page, "coding").first()).toContainText("ER-");
-  const invoice = (await table(page, "coding").first().textContent())!.slice(0, 9);
+  await expect(table(page, "coding").first()).toContainText(/34\d{5}/);
+  const invoice = (await table(page, "coding").first().textContent())!.slice(0, 7);
   await table(page, "coding").first().click();
   const coding = dialog(page, `Kontierung ${invoice}`);
   const boxes = coding.locator("[id$='codingItems'] tbody").first().getByRole("combobox");

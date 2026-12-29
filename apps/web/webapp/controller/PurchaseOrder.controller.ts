@@ -61,8 +61,9 @@ export default class PurchaseOrder extends SupplyBase {
 	private act(path: string, body?: object) { const o = this.doc<Order>(); return this.post(`purchase/orders/${o.id}/${path}`, body, o.version); }
 
 	// ── Positionen: Handler löst UI5 schon beim Aufbau der View auf, der Editor entsteht erst danach ──
-	onLineSuggest(event: Parameters<PurchaseLines["onSuggest"]>[0]) { this.lines.onSuggest(event); }
-	onLineProduct(event: Parameters<PurchaseLines["onProduct"]>[0]) { void this.lines.onProduct(event); }
+	onLineNumber(event: Parameters<PurchaseLines["onNumber"]>[0]) { void this.lines.onNumber(event); }
+	onLineSearch(event: Parameters<NonNullable<PurchaseLines["onSearch"]>>[0]) { this.lines.onSearch(event); }
+	onLineNext() { this.lines.onNext(); }
 	onLineAddFree() { this.lines.onAddFree(); }
 	onLineReprice() { void this.lines.onReprice(); }
 	onLineDrop(event: Parameters<PurchaseLines["onDrop"]>[0]) { this.lines.onDrop(event); }

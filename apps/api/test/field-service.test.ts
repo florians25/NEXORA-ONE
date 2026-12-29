@@ -121,7 +121,7 @@ describe("Leistungsnachweis per E-Mail", () => {
     expect(value).toMatchObject([{ reportId: v1.id, status: "recorded", recipient: "technik@lindental.example", createdBy: "Alex Brandt" }]);
     const mail = await one("SELECT * FROM mail_outbound WHERE id = $1", [value[0].id]);
     expect(mail).toMatchObject({ template: "service_report_sent", reply_to: "technik@nordlicht.example", partner_id: bakery });
-    expect(mail.subject).toMatch(/^Leistungsnachweis SA-\d{6}-LN1: Switch tauschen$/);
+    expect(mail.subject).toMatch(/^Leistungsnachweis 15\d{5}-LN1: Switch tauschen$/);
     expect(mail.body).toContain("Bitte prüfen.");
     expect(mail.body).not.toContain("{{");
 
@@ -206,7 +206,7 @@ test("Zeiten als CSV: gleiche Filter wie die Liste, Stunden mit Komma, ohne inte
   const lines = res.body.split("\r\n");
   expect(lines[0]).toMatch(/^\uFEFFPerson;Tag;Vorgang;/);
   const mine = lines.find((l) => l.includes("Einbau"))!;
-  expect(mine).toMatch(/^Alex Brandt;01\.12\.2026;SA-\d{6};/);
+  expect(mine).toMatch(/^Alex Brandt;01\.12\.2026;15\d{5};/);
   expect(mine).toContain('"Einbau; Test";1,50;0,00;0,00;');
   expect(mine).not.toMatch(/;=/);
   expect(res.body).not.toContain("GEHEIM");

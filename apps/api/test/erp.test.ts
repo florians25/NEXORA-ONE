@@ -35,7 +35,7 @@ test("Eingangsrechnung: dieselbe Lieferantennummer nur einmal, auch in anderer S
     supplierId, supplierNumber, invoiceDate: "2026-12-01", receivedOn: "2026-12-02", netTotal: "80.00", taxTotal: "15.20", grossTotal: "95.20", channel: "manual",
     items: [{ name: "Server", quantity: "1", unitPrice: "80", netAmount: "80.00", taxRate: "19" }],
   }));
-  expect((await create("R 2026-77")).number).toMatch(/^ER-\d+$/);
+  expect((await create("R 2026-77")).number).toMatch(/^34\d{5}$/);
   await expect(create("r2026-77")).rejects.toThrow();
   await expect(sys.db.asPrincipal(owner, (c) => createSupplierInvoice(c, owner, {
     supplierId: partnerId, supplierNumber: "X", invoiceDate: "2026-12-01", receivedOn: "2026-12-02", netTotal: "0", taxTotal: "0", grossTotal: "0", channel: "manual", items: [],

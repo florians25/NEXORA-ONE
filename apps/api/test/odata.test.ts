@@ -24,7 +24,7 @@ describe("Abfragen", () => {
     ["$filter=not (IsCustomer eq true) and contains(tolower(Name),'hof')", ["Hofgut Seeblick KG"]],
     ["$filter=(Kind eq 'person' or startswith(Name,'Server')) and Status ne 'archived'", ["Serverwerk Hosting GmbH", "Tarek Yilmaz"]],
     ["$filter=VatID ne null&$orderby=Name desc", ["Bäckerei Lindental GmbH", "Alpen Distribution GmbH"]],
-    ["$filter=Number in ('GP-100001','GP-100003')", ["Bäckerei Lindental GmbH", "Tarek Yilmaz"]],
+    ["$filter=Number in ('200001','200003')", ["Bäckerei Lindental GmbH", "Tarek Yilmaz"]],
     ["$filter=Name eq 'O''Hara'", []],
     ["$filter=contains(Name,'%25')", []],
     ["$filter=CreatedAt lt 2020-01-01T00:00:00Z", []],

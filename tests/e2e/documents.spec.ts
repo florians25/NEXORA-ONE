@@ -191,7 +191,7 @@ test("Verfahrensdokumentation und Verzeichnis bearbeiten", async ({ page }) => {
   await press(dialog(page, "Betrieb und Hosting"), "Sichern");
   await expect(page.getByRole("row", { name: /Betrieb und Hosting/ }).getByText("Vollständig")).toBeVisible();
   await press(page, "PDF erzeugen");
-  await expect(page.getByRole("link", { name: /DOK-\d+, Fassung/ })).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByRole("link", { name: /60\d{5}, Fassung/ })).toBeVisible({ timeout: 30_000 });
   const name = unique("Videoüberwachung");
   await page.goto("/#/privacy?tab=processing");
   await page.getByRole("button", { name: "Anlegen", exact: true }).filter({ visible: true }).click();

@@ -158,7 +158,7 @@ export default class PartsFlow {
 		let orders: { id: string; number: string; status: string; unpriced: boolean }[] = [];
 		const saved = await openRecord(this.view, {
 			title: this.text("pf.orderTitle"), saveText: this.text("pf.do.order"), wide: true,
-			data: { place: true, newSupplier: "", items: offers.map((o) => ({ requestId: o.id, name: `${quantity(o.quantity)} ${o.unit} ${o.name}`, supplierId: o.offers.some((x) => x.supplierId === o.supplierId) || !o.offers.length ? o.supplierId ?? "" : o.offers[0].supplierId, supplierIdOptions: [...(o.supplierId || o.offers.length ? [] : [{ key: "", text: "–" }]), ...o.offers.map((x) => ({ key: x.supplierId, text: say(x) })), ...all.filter((x) => !known(o).has(x.key))] })) },
+			data: { place: true, newSupplier: "", items: offers.map((o) => ({ requestId: o.id, name: `${quantity(o.quantity)} ${o.unit} ${o.name}`, supplierId: o.supplierId ?? o.offers.at(0)?.supplierId ?? "", supplierIdOptions: [...(o.supplierId || o.offers.length ? [] : [{ key: "", text: "–" }]), ...o.offers.map((x) => ({ key: x.supplierId, text: say(x) })), ...all.filter((x) => !known(o).has(x.key))] })) },
 			fields: [{ name: "place", label: "pf.place", type: "check", hint: "pf.placeHint" }, ...(create ? [{ name: "newSupplier", label: "pf.newSupplier", hint: "pf.newSupplierHint", maxLength: 200 }] : [])],
 			extra: [linesEditor(this.view, { path: "items", title: "pf.title", heading: "{r>name}", removable: true, fields: [{ name: "supplierId", label: "pur.supplier", type: "select", required: true, wide: true }] })],
 			save: async (v, model) => {

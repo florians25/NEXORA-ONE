@@ -179,8 +179,8 @@ describe("Kostenvoranschlag", () => {
   test("eigene Nummer, eigenes PDF ohne Festpreiszusage, Form fest", async () => {
     const d = await draft([item("Umzug")], { Estimate: true });
     expect(d).toMatchObject({ estimate: true, status: "draft" });
-    expect(d.number).toMatch(/^KV-\d{6}$/);
-    expect((await draft([item("Umzug")])).number).toMatch(/^AN-/);
+    expect(d.number).toMatch(/^23\d{5}$/);
+    expect((await draft([item("Umzug")])).number).toMatch(/^22/);
     expect((await sales.call("PATCH", `${O}/SalesDocuments(${d.id})`, { Estimate: false }, tag(d))).status).toBe(400);
     await expect(sys.owner.query("UPDATE sales_document SET estimate = false WHERE id = $1", [d.id])).rejects.toMatchObject({ code: "NX101" });
     const wrong = await sales.call("POST", `${O}/SalesDocuments`, { PartnerID: bakery, Title: "X", Kind: "order", Estimate: true });
@@ -211,7 +211,7 @@ describe("Kostenvoranschlag", () => {
     expect(await view((await post(d, "copy", {})).body.id)).toMatchObject({ estimate: true });
     const fixed = await view((await post(d, "copy", { estimate: false })).body.id);
     expect(fixed).toMatchObject({ estimate: false, status: "draft", netTotal: "100.00", items: [{ name: "A" }, { name: "Wahl", optional: true }] });
-    expect(fixed.number).toMatch(/^AN-/);
+    expect(fixed.number).toMatch(/^22/);
     expect((await view(d.id)).status).toBe("sent");
     const flow = (await sales.get(`${R}/document-flow/quote/${fixed.id}`)).body;
     expect(flow.nodes).toMatchObject([{ depth: -1, number: d.number, variant: "estimate" }, { depth: 0, number: fixed.number, variant: null }]);

@@ -1,6 +1,7 @@
 import type { Button$PressEvent } from "sap/m/Button";
 import type { ListItemBase$PressEvent } from "sap/m/ListItemBase";
 import type VBox from "sap/m/VBox";
+import type DynamicPage from "sap/f/DynamicPage";
 import MessageBox from "sap/m/MessageBox";
 import MessageToast from "sap/m/MessageToast";
 import { signatureText, signByLink, signHere, withdrawLink, type Signable, type Signature } from "../service/Signing";
@@ -92,9 +93,13 @@ export default class SalesDocument extends SalesObject {
 		if (d.estimate && d.status === "sent") return this.text("sal.hint.sent_estimate");
 		return ["draft", "sent", "accepted", "superseded"].includes(d.status) ? this.text(`sal.hint.${d.status}${d.status === "accepted" && d.orders.length ? "_ordered" : ""}`) : "";
 	}
+	private shownState = "";
 	protected shown() {
 		const d = this.data<Doc & { all: Item[]; may: { edit: boolean } }>();
 		this.lines.show({ ...d, items: d.all }, d.may.edit);
+		// Nach einem Schritt steht oben, was jetzt ansteht; der Kopf ist vom Blättern oft eingeklappt
+		if (this.shownState && this.shownState !== `${d.id} ${d.status}`) (this.byId("page") as DynamicPage).setHeaderExpanded(true);
+		this.shownState = `${d.id} ${d.status}`;
 		if (d.kind === "quote") void (this.approval ??= new RecordExtras(this, "quote", "extras", () => this.load())).load(d.id); else this.approval?.hide();
 		this.json("ord").setData({});
 		if (d.kind === "order") void this.showOrder(d.id);
@@ -135,8 +140,9 @@ export default class SalesDocument extends SalesObject {
 	onOpenInvoice() { this.router().navTo("finInvoice", { id: this.json("ord").getProperty("/invoiceId") as string }); }
 
 	// ── Positionen: Handler löst UI5 schon beim Aufbau der View auf, der Editor entsteht erst danach ──
-	onLineSuggest(event: Parameters<SalesLines["onSuggest"]>[0]) { void this.lines.onSuggest(event); }
-	onLineProduct(event: Parameters<SalesLines["onProduct"]>[0]) { void this.lines.onProduct(event); }
+	onLineNumber(event: Parameters<SalesLines["onNumber"]>[0]) { void this.lines.onNumber(event); }
+	onLineSearch(event: Parameters<NonNullable<SalesLines["onSearch"]>>[0]) { this.lines.onSearch(event); }
+	onLineNext() { this.lines.onNext(); }
 	onLineAddFree() { void this.lines.onAddFree(); }
 	onLineAddText() { void this.lines.onAddText(); }
 	onLineReprice() { void this.lines.onReprice(); }

@@ -43807,6 +43807,49 @@
         }
       }
     },
+    "/api/v1/sales/products/{id}/facts": {
+      "get": {
+        "summary": "Bestand, Lieferanten und letzte Verkäufe eines Artikels für die Position eines Belegs. Einkaufspreise nur mit purchase.read",
+        "tags": [
+          "sales"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "query",
+            "name": "partnerId",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{1,10}(\\.\\d{1,6})?$"
+            },
+            "in": "query",
+            "name": "quantity",
+            "required": false,
+            "description": "Dezimalzahl als Zeichenkette"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
     "/api/v1/sales/calculate": {
       "post": {
         "summary": "Beträge und Summen für noch nicht gesicherte Positionen; speichert nichts",
@@ -43909,6 +43952,37 @@
                         "bundleName": {
                           "type": "string",
                           "maxLength": 200
+                        },
+                        "costFixed": {
+                          "type": "boolean",
+                          "description": "Einkaufspreis gilt für diese Position; sonst zählen die Konditionen des Lieferanten"
+                        },
+                        "supplierId": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "format": "uuid",
+                          "description": "Lieferant dieser Position; aus einem Auftrag entsteht je Lieferant eine Bestellung"
+                        },
+                        "sourcing": {
+                          "type": "string",
+                          "enum": [
+                            "stock",
+                            "order"
+                          ],
+                          "description": "stock: erst aus dem Bestand, order: immer bestellen"
+                        },
+                        "neededOn": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "format": "date"
+                        },
+                        "internalNote": {
+                          "type": "string",
+                          "maxLength": 2000
                         }
                       }
                     }
@@ -44082,6 +44156,37 @@
                         "bundleName": {
                           "type": "string",
                           "maxLength": 200
+                        },
+                        "costFixed": {
+                          "type": "boolean",
+                          "description": "Einkaufspreis gilt für diese Position; sonst zählen die Konditionen des Lieferanten"
+                        },
+                        "supplierId": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "format": "uuid",
+                          "description": "Lieferant dieser Position; aus einem Auftrag entsteht je Lieferant eine Bestellung"
+                        },
+                        "sourcing": {
+                          "type": "string",
+                          "enum": [
+                            "stock",
+                            "order"
+                          ],
+                          "description": "stock: erst aus dem Bestand, order: immer bestellen"
+                        },
+                        "neededOn": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "format": "date"
+                        },
+                        "internalNote": {
+                          "type": "string",
+                          "maxLength": 2000
                         }
                       }
                     }
@@ -44976,7 +45081,7 @@
                           },
                           "number": {
                             "type": "string",
-                            "description": "mit Fassung, z. B. AN-100001-F2"
+                            "description": "mit Fassung, z. B. 2200001-F2"
                           },
                           "revision": {
                             "type": "integer"
@@ -45084,7 +45189,7 @@
                     },
                     "number": {
                       "type": "string",
-                      "description": "mit Fassung, z. B. AN-100001-F2"
+                      "description": "mit Fassung, z. B. 2200001-F2"
                     },
                     "revision": {
                       "type": "integer"

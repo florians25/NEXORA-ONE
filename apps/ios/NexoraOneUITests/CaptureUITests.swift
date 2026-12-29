@@ -62,7 +62,7 @@ import XCTest
         open(tab: "Mehr", in: app)
         press("Meine Belege", in: app)
         XCTAssertTrue(text("Parken beim Kunden", in: app).waitForExistence(timeout: 20))
-        XCTAssertTrue(text("BL-", in: app).waitForExistence(timeout: 20))
+        XCTAssertTrue(text("330", in: app).waitForExistence(timeout: 20))
         // Der Server liest das Bild; auf dem Beispielfoto steht kein Betrag
         XCTAssertTrue(text("Liegt bei der Buchhaltung", in: app).waitForExistence(timeout: 90))
         shoot("89b-meine-belege")

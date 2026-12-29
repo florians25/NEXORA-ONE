@@ -72,6 +72,9 @@ const isBusy = async (c: Client, address: string) => (await c.query("SELECT coun
 /** Aus dem Mailsystem des Lieferanten kommen Auftragsbestätigungen und Abwesenheiten; Unzustellbarkeitsmeldungen und Verteiler zählen nicht als Antwort. */
 const isAutoReply = (mail: Incoming, loop: string | null) => loop === "auto_submitted" && !/^multipart\/report/i.test(header(mail, "content-type"));
 
+/** Ticketnummern im Betreff, mit Kürzel aus früherer Zeit oder siebenstellig; sie dienen nur als Vorschlag */
+const ticketNumbers = (subject: string) => [...new Set(subject.match(/\b(?:[A-Z]{2,5}-\d{6}|\d{7})\b/g) ?? [])].slice(0, 5);
+
 /**
  * Antwort eines Lieferanten auf einen versendeten Einkaufsbeleg: dieselben Regeln wie beim Ticket. Nur eine gültige Kennung und ein Absender,
  * der zum Lieferanten passt, legen sie am Beleg ab. Alles andere mit Bezug zu einem Beleg geht in die Prüfung; ein Ticket entsteht daraus nie von selbst.
@@ -88,8 +91,7 @@ async function decideSupply(c: Client, s: MailSettings, config: Config, mail: In
   if ((await c.query("SELECT 1 FROM membership m JOIN app_user u ON u.id = m.user_id WHERE m.partner_id IS NULL AND u.email = $1", [mail.from])).rowCount) return review("staff_sender");
   if (!target) {
     // Die Nummer allein beweist nichts; gibt es dazu ein Ticket, entscheidet der Weg für Tickets
-    const number = /\b[A-Z]{2,5}-\d{6}\b/.exec(mail.subject)?.[0];
-    return number && (await c.query("SELECT 1 FROM task WHERE number = $1", [number])).rowCount ? null : review("subject_only");
+    return (await c.query("SELECT 1 FROM task WHERE number = ANY($1)", [ticketNumbers(mail.subject)])).rowCount ? null : review("subject_only");
   }
   if (!(await isSupplierAddress(c, target, mail.from))) return review("sender_mismatch");
   if (s.trusted_authserv && !isAuthenticated(mail, s.trusted_authserv)) return review("not_authenticated");
@@ -122,8 +124,7 @@ async function decide(c: Client, s: MailSettings, config: Config, mail: Incoming
   const internal = (await c.query("SELECT 1 FROM membership m JOIN app_user u ON u.id = m.user_id WHERE m.partner_id IS NULL AND u.email = $1", [mail.from])).rowCount;
   // Antworten auf ein zusammengeführtes Ticket gehören zum führenden
   const task = token && token !== "invalid" ? (await c.query("SELECT id, partner_id, status FROM task WHERE id = coalesce((SELECT duplicate_of FROM task WHERE id = $1), $1)", [token])).rows[0] : null;
-  const number = /\b[A-Z]{2,5}-\d{6}\b/.exec(mail.subject)?.[0];
-  const mentioned = task ?? (number ? (await c.query("SELECT id, partner_id, status FROM task WHERE number = $1", [number])).rows[0] : null);
+  const mentioned = task ?? (await c.query("SELECT id, partner_id, status FROM task WHERE number = ANY($1) ORDER BY array_position($1, number) LIMIT 1", [ticketNumbers(mail.subject)])).rows[0] ?? null;
   const partner = partners.length === 1 ? partners[0].id as string : null;
   const review = (reason: string): Decision => ({ status: "review", reason, ...(partner ? { partnerId: partner } : {}), ...(mentioned ? { suggestedTaskId: mentioned.id } : {}) });
 

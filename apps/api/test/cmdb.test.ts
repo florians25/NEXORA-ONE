@@ -26,7 +26,7 @@ describe("Anlegen und Ändern", () => {
   test("Nummer aus dem Nummernkreis, Standardwerte, ETag-Pflicht, Audit", async () => {
     const a = await make("Alpha");
     expect(a).toMatchObject({ Status: "active", Criticality: 2, WarrantyUntil: null, Notes: "" });
-    expect(a.Number).toMatch(/^CI-1000\d\d$/);
+    expect(a.Number).toMatch(/^50000\d\d$/);
     expect((await tech.call("PATCH", `${CI}(${a.ID})`, { Name: "Beta" })).status).toBe(428);
     expect((await tech.call("PATCH", `${CI}(${a.ID})`, { Name: "Beta" }, { "if-match": a["@odata.etag"] })).status).toBe(200);
     expect((await tech.call("PATCH", `${CI}(${a.ID})`, { Name: "Gamma" }, { "if-match": a["@odata.etag"] })).status).toBe(412);

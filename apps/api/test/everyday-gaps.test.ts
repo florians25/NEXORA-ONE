@@ -76,7 +76,7 @@ test("Angebot als Datei: nur zu Lieferanten der Anfrage, in Suche und Dokument s
   const payload = Buffer.from("%PDF-1.4\n%%EOF\n");
   expect((await owner.raw("POST", `/api/v1/documents/${doc.body.id}/versions?fileName=Angebot.pdf`, { payload, headers: { "content-type": "application/octet-stream", "content-length": String(payload.length) } })).statusCode).toBeLessThan(300);
   expect((await owner.get(`/api/v1/documents?objectId=${id}`)).body.value.filter((f: any) => f.source === "document")).toMatchObject([{ partnerId: a, fileName: "Angebot.pdf", customerVisible: false }]);
-  expect((await owner.get(`/api/v1/documents/${doc.body.id}`)).body.links).toMatchObject([{ type: "supplier_inquiry", objectId: id, number: expect.stringMatching(/^AF-/) }]);
+  expect((await owner.get(`/api/v1/documents/${doc.body.id}`)).body.links).toMatchObject([{ type: "supplier_inquiry", objectId: id, number: expect.stringMatching(/^41/) }]);
   expect((await owner.get(`/api/v1/documents/objects?type=supplier_inquiry&partnerId=${a}`)).body.value.map((x: any) => x.id)).toContain(id);
   expect((await owner.get(`/api/v1/documents/objects?type=supplier_inquiry&partnerId=${b}`)).body.value.map((x: any) => x.id)).not.toContain(id);
   expect((await owner.get("/api/v1/search?q=zitronenfalter")).body.value).toMatchObject([{ type: "supplierInquiry", id }]);

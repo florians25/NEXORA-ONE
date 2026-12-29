@@ -44,7 +44,7 @@ Einstiege für Kunden: Lieferung, Seriennummer, Ticket, Liste (Suche nach Serien
 
 ## Datenmodell (Migration `0102_claims.sql`)
 
-`claim` (Nummer `REK-…`), `claim_item`, `claim_item_serial`, `claim_event` (Verlauf, unveränderlich), Sicht `claim_list`. Lieferung, Wareneingang, Restschließung und Reparatur schließen fertige Reklamationen über Trigger.
+`claim`, `claim_item`, `claim_item_serial`, `claim_event` (Verlauf, unveränderlich), Sicht `claim_list`. Lieferung, Wareneingang, Restschließung und Reparatur schließen fertige Reklamationen über Trigger.
 
 API: `/api/v1/claims`, `/api/v1/claims/sources`, OData `Claims`. Gebucht wird über Lieferung (`returnDelivery`, `completeDelivery`) und Bestellung (`returnToSupplier`).
 

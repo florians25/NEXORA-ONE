@@ -57,7 +57,7 @@ export const contracts = (service: ODataService): Takeover => ({
       if (data.error) { if (data.error.details?.length) for (const d of data.error.details) x.problem(TARGET[d.target] ?? d.target, d.code); else x.messages.push({ field: "", column: "", message: data.error.message }); return; }
       await c.query("UPDATE contract SET previous_number = $2 WHERE id = $1", [data.ID, number]);
       for (const row of rows) {
-        const product = row.has("Product") ? (await c.query("SELECT id FROM product WHERE lower(number) = lower($1)", [row.text("Product")])).rows[0] : undefined;
+        const product = row.has("Product") ? (await c.query("SELECT id FROM product WHERE lower($1) IN (lower(number), nullif(lower(previous_number), '')) ORDER BY lower(number) = lower($1) DESC LIMIT 1", [row.text("Product")])).rows[0] : undefined;
         if (row.has("Product") && !product) row.problem("Product", "NOT_FOUND");
         const quantity = row.quantity("Quantity", true), price = row.amount("Price", { scale: 4 }), discount = row.amount("Discount"), interval = row.integer("Interval", 1, 60), timing = row.word("Timing", TIMING, true), proration = row.word("Proration", PRORATION, true), tax = row.word("Tax", TAX);
         if (!row.has("Interval")) row.problem("Interval", "REQUIRED");

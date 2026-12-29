@@ -214,7 +214,7 @@ test("Mehrfachaktionen: Reparaturen, Bestellungen und Rechnungen, ohne Festschre
   const empty = await call<{ id: string }>(page, "POST", "/api/v1/purchase/orders", { supplierId: supplier });
   const numbers = await Promise.all([full.id, empty.id].map(async (id) => (await call<{ number: string }>(page, "GET", `/api/v1/purchase/orders/${id}`)).number));
   await page.goto("/#/purchase/orders");
-  for (const n of numbers) await page.getByRole("row").filter({ hasText: n }).getByRole("checkbox").click();
+  for (const n of numbers) await page.getByRole("row").filter({ hasText: n }).first().getByRole("checkbox").click();
   await button(page, "Abschließen").click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Abschließen" }).click();
   await expect(dialog(page)).toContainText("1 von 2 geändert");

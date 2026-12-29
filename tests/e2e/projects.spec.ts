@@ -332,7 +332,12 @@ test("Planstand festhalten und vergleichen, Plan herunterladen und in ein andere
   await page.goto(`/#/projects/${id}`);
   await expect(heading(page, title)).toBeVisible();
   await section(page, "Strukturplan");
-  const more = async (entry: string) => { await page.locator('[id$="--planMore"]').click(); await page.getByRole("menuitem", { name: entry }).click(); };
+  // Direkt nach dem Sichern zeichnet UI5 die Leiste neu und schließt das Menü wieder
+  const more = (entry: string) => expect(async () => {
+    const item = page.getByRole("menuitem", { name: entry });
+    if (!(await item.isVisible())) await page.locator('[id$="--planMore"]').click({ timeout: 2_000 });
+    await item.click({ timeout: 2_000 });
+  }).toPass({ timeout: 20_000 });
   await more("Planstand festhalten");
   const save = dialog(page, "Planstand festhalten");
   await fill(save, "Name", "Vor Umplanung");
@@ -358,7 +363,7 @@ test("Planstand festhalten und vergleichen, Plan herunterladen und in ein andere
   const file = page.waitForEvent("download");
   await more("Plan als Tabelle herunterladen");
   const saved = await file, path = await saved.path();
-  expect(saved.suggestedFilename()).toMatch(/^PR-\d+-plan\.csv$/);
+  expect(saved.suggestedFilename()).toMatch(/^28\d{5}-plan\.csv$/);
   await page.goto(`/#/projects/${target}`);
   await expect(heading(page, `${title} Kopie`)).toBeVisible();
   await section(page, "Strukturplan");

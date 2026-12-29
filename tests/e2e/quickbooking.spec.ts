@@ -127,7 +127,7 @@ test("Beleg: Foto ablegen, gelesene Werte prüfen, auf zwei Konten bar buchen, a
   await expect(bon.getByText("93,82")).toBeVisible({ timeout: 30_000 });
   await accessible(page);
   await press(bon, "Buchen");
-  const form = mask(page, /^Beleg BL-\d+ buchen$/);
+  const form = mask(page, /^Beleg 33\d{5} buchen$/);
   await expect(form.getByRole("textbox", { name: "Aussteller" })).toHaveValue("Bürowelt Hansen GmbH");
   await expect(form.getByRole("textbox", { name: "Belegnummer" })).toHaveValue("4711-0815");
   await expect(form.getByText("Mit Karte oder Überweisung bezahlt?")).toBeVisible();
@@ -185,7 +185,7 @@ test("Kontoumsatz ohne Beleg aufteilen; Beleg verwerfen und wieder öffnen; dies
 
   await page.goto("/#/finance/quick?tab=receipts");
   await upload(page, PHOTO);
-  await expect(page.getByText(/kassenbon\.jpg liegt bereits als Beleg BL-\d+ vor/)).toBeVisible();
+  await expect(page.getByText(/kassenbon\.jpg liegt bereits als Beleg 33\d{5} vor/)).toBeVisible();
   await press(page.getByRole("alertdialog"), "OK");
   // Leeres Bild: nichts erkannt, Betrag von Hand
   await upload(page, { name: "leer.png", mimeType: "image/png", buffer: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64") });
@@ -221,7 +221,7 @@ test("Eingereichter Beleg nennt Person, Zweck und Zahlweise und verlangt bei Aus
   const bon = row(page, note);
   await expect(bon.getByText("Betrag nicht erkannt")).toBeVisible({ timeout: 30_000 });
   await press(bon, "Buchen");
-  const form = mask(page, /^Beleg BL-\d+ buchen$/);
+  const form = mask(page, /^Beleg 33\d{5} buchen$/);
   await expect(form.getByText(new RegExp(`selbst ausgelegt · ${note}`))).toBeVisible();
   await expect(form.getByText(/^Selbst ausgelegt: Wird das Geld überwiesen/)).toBeVisible();
   await accessible(page); // vor den Feldfehlern: deren Verweis beanstandet axe bei OpenUI5 immer, siehe portal.spec.ts

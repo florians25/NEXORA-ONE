@@ -182,7 +182,7 @@ describe("Termine", () => {
     ok(await tech.call("PUT", `${R}/me/notification-preferences/visit`, { app: true, email: false }), 204);
     await put(a, slot("2027-10-25", "09:00", "10:00"), [kim, alex]);
     expect(await mails()).toEqual([]);
-    expect((await notices(tech, "visit"))[0].data).toMatchObject({ kind: "assigned", number: expect.stringMatching(/^SA-/) });
+    expect((await notices(tech, "visit"))[0].data).toMatchObject({ kind: "assigned", number: expect.stringMatching(/^15/) });
     ok(await tech.call("PUT", `${R}/me/notification-preferences/visit`, { app: true, email: true }), 204);
   });
   test("abgeschaltetes Ereignis: weder E-Mail noch Hinweis, spätere Meldungen beziehen sich auf den letzten Stand", async () => {
@@ -340,7 +340,7 @@ describe("Freigaben, Wiedervorlagen und Abläufe", () => {
     ok(await tech.call("POST", `${K}/${id}/status`, { action: "submit" }, any), 204);
     const sent = await mails(), publishers = await may("knowledge.publish");
     expect(brief(sent)).toEqual(publishers.map((m) => `staff_decision_needed ${m}`));
-    expect(sent[0].subject).toMatch(/^Artikel freigeben: KB-\d+ Freigabetest$/);
+    expect(sent[0].subject).toMatch(/^Artikel freigeben: 17\d{5} Freigabetest$/);
     expect(sent[0].body).toContain(`/#/knowledge/edit/${id}`);
     expect((await notices(nord, "decision_needed"))[0].data).toMatchObject({ type: "article", title: "Freigabetest", route: `knowledge/edit/${id}` });
     // Wer selbst freigeben darf und einreicht, bekommt keinen Hinweis an sich

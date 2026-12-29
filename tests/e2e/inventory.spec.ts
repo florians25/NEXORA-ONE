@@ -86,7 +86,7 @@ test("Gerät: Inventardaten, technische Daten, Ausgabe mit Unterschrift, gesamme
   await expect(dialog).toBeHidden();
   await expect(page.getByText("Keine Geräte zugeordnet")).toBeVisible();
   await openSection(page, "Verlauf");
-  await expect(page.getByRole("link", { name: /UP-\d+ \(PDF\)/ })).toHaveCount(2);
+  await expect(page.getByRole("link", { name: /52\d{5} \(PDF\)/ })).toHaveCount(2);
 
   await page.goto(`/#/assets/${device.ID}`);
   await expect(heading(page, "Notebook Ausgabe")).toBeVisible();
@@ -112,7 +112,7 @@ test("Inventur: scannen, unbekanntes Gerät, fehlend, Abschluss übernimmt die A
   await page.getByRole("button", { name: "Inventur starten" }).click();
   const dialog = mask(page);
   await dialog.getByRole("button", { name: "Inventur starten" }).click();
-  await expect(page.getByRole("heading", { name: /^Inventur IV-/, level: 1 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /^Inventur 51/, level: 1 })).toBeVisible();
 
   const scan = page.getByRole("searchbox", { name: "Etikett scannen" });
   await scan.fill(k.items[0]!.Number);

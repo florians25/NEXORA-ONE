@@ -19,6 +19,7 @@ import type BaseController from "../controller/BaseController";
 import type { Option, Values } from "../controller/RecordDialog";
 import ScanButton from "../control/ScanButton";
 import { request } from "./Api";
+import { takeNumber } from "./articles";
 import { scanInto } from "./camera";
 
 export interface LineField {
@@ -78,7 +79,13 @@ export default function linesEditor(owner: BaseController, options: LinesOptions
 				case "select": return new Select({ ...field, selectedKey: `{${path}}`, forceSelection: false, width: "100%", change,
 					items: { path: f.options ? `r>/options/${options.path}.${f.name}` : `r>${f.name}Options`, templateShareable: false, length: 1000, template: new Item({ key: "{r>key}", text: "{r>text}" }) } });
 				case "product": return new Input({
-					...field, selectedKey: `{r>${f.name}Id}`, value: `{${path}}`, showSuggestion: true, startSuggestion: 1, filterSuggests: false, maxLength: 200, placeholder: f.hint && text(f.hint), change,
+					...field, selectedKey: `{r>${f.name}Id}`, value: `{${path}}`, showSuggestion: true, startSuggestion: 1, filterSuggests: false, maxLength: 200, placeholder: f.hint && text(f.hint),
+					change: (event: { getSource(): Input }) => {
+						const input = event.getSource(), set = f.allProducts ? "Products" : "StockProducts", select = `ID,Number,Name,Unit,Tracking${f.allProducts ? "" : ",Available"}`;
+						clearTimeout(timer);
+						void takeNumber(input, async (id) => (await request<{ value: Product[] }>("GET", `/odata/v4/${set}?${new URLSearchParams({ $select: select, $filter: `ID eq ${id}` }).toString()}`)).value,
+							(products) => (input.getModel("r") as JSONModel).setProperty("/products", products)).catch((e: unknown) => owner.showError(e)).then(() => change(event));
+					},
 					suggest: (event: Input$SuggestEvent) => {
 						const input = event.getSource(), term = (event.getParameter("suggestValue") ?? "").trim();
 						clearTimeout(timer);

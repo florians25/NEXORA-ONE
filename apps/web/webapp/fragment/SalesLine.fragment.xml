@@ -1,11 +1,23 @@
-<core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core" xmlns:form="sap.ui.layout.form">
-	<Dialog id="dialog" title="{p>/title}" contentWidth="52rem" class="nxForm" initialFocus="name" escapeHandler=".onEscape" afterClose=".onClosed">
-		<subHeader><Toolbar visible="{= !${p>/isNew} }">
-			<Button icon="sap-icon://navigation-left-arrow" type="Transparent" tooltip="{i18n>sal.previousLine}" enabled="{= ${p>/at} > 0 }" press=".onPrevious"/>
-			<Text text="{p>/place}"/>
-			<Button icon="sap-icon://navigation-right-arrow" type="Transparent" tooltip="{i18n>sal.nextLine}" enabled="{= ${p>/at} &lt; ${p>/last} }" press=".onNext"/>
-		</Toolbar></subHeader>
-		<form:Form id="form" editable="{p>/editable}"><form:layout><form:ResponsiveGridLayout labelSpanXL="12" labelSpanL="12" labelSpanM="12" labelSpanS="12" columnsXL="2" columnsL="2" columnsM="2"/></form:layout><form:formContainers>
+<core:FragmentDefinition xmlns="sap.m" xmlns:f="sap.f" xmlns:core="sap.ui.core" xmlns:form="sap.ui.layout.form">
+	<f:DynamicPage id="page" backgroundDesign="List" toggleHeaderOnTitleClick="false" preserveHeaderStateOnScroll="true" showFooter="{p>/editable}">
+		<f:title><f:DynamicPageTitle>
+			<f:breadcrumbs><Breadcrumbs><Link text="{o>/number}" press=".onCancel"/></Breadcrumbs></f:breadcrumbs>
+			<f:heading><Title id="heading" text="{p>/title}" level="H1" wrapping="true"/></f:heading>
+			<f:actions>
+				<Text id="place" text="{p>/place}" wrapping="false" visible="{= !${p>/isNew} }"/>
+				<Button icon="sap-icon://navigation-up-arrow" type="Transparent" tooltip="{i18n>sal.previousLine}" enabled="{= ${p>/at} > 0 }" press=".onPrevious" visible="{= !${p>/isNew} }"/>
+				<Button icon="sap-icon://navigation-down-arrow" type="Transparent" tooltip="{i18n>sal.nextLine}" enabled="{= ${p>/at} &lt; ${p>/last} }" press=".onNext" visible="{= !${p>/isNew} }"/>
+				<Button text="{i18n>close}" type="Transparent" press=".onCancel" visible="{= !${p>/editable} }"/>
+			</f:actions>
+		</f:DynamicPageTitle></f:title>
+		<f:header><f:DynamicPageHeader pinnable="false"><FlexBox wrap="Wrap" class="nxTiles nxFacts">
+			<ObjectAttribute title="{i18n>art.number}" text="{p>/productNumber}" visible="{= !!${p>/productNumber} }"/>
+			<ObjectAttribute title="{i18n>sal.lineNet}" text="{path: 'p>/net', formatter: '.money'}" visible="{p>/item}"/>
+			<ObjectAttribute title="{i18n>sal.margin}" text="{p>/marginText}" visible="{= ${p>/item} &amp;&amp; ${p>/internal} }"/>
+			<ObjectAttribute title="{i18n>art.stock}" text="{p>/facts/stockText}" visible="{= !!${p>/facts/stockText} }"/>
+		</FlexBox></f:DynamicPageHeader></f:header>
+		<f:content><VBox renderType="Bare" class="nxStack nxForm">
+		<form:Form id="form" editable="{p>/editable}"><form:layout><form:ResponsiveGridLayout labelSpanXL="12" labelSpanL="12" labelSpanM="12" labelSpanS="12" columnsXL="3" columnsL="3" columnsM="2"/></form:layout><form:formContainers>
 			<form:FormContainer title="{i18n>sal.group.service}"><form:formElements>
 				<form:FormElement><form:label><Label text="{= ${p>/item} ? ${i18n>sal.item} : ${i18n>sal.textTitle} }" required="{p>/editable}" labelFor="name"/></form:label><form:fields><Input id="name" value="{p>/name}" maxLength="200" editable="{p>/editable}" valueState="{= ${p>/errors/name} ? 'Error' : 'None' }" valueStateText="{p>/errors/name}"/></form:fields></form:FormElement>
 				<form:FormElement><form:label><Label text="{i18n>description}" labelFor="description"/></form:label><form:fields><TextArea id="description" value="{p>/description}" rows="6" width="100%" maxLength="5000" editable="{p>/editable}" valueState="{= ${p>/errors/description} ? 'Error' : 'None' }" valueStateText="{p>/errors/description}"/></form:fields></form:FormElement>
@@ -15,22 +27,68 @@
 				<form:FormElement visible="{p>/item}"><form:label><Label text="{i18n>sal.unit}" labelFor="unit"/></form:label><form:fields><Select id="unit" selectedKey="{p>/unitCode}" editable="{p>/editable}" visible="{p>/item}" width="100%" forceSelection="false" items="{path: 'p>/units', templateShareable: false}"><core:Item key="{p>key}" text="{p>text}"/></Select></form:fields></form:FormElement>
 				<form:FormElement visible="{p>/item}"><form:label><Label text="{i18n>sal.unitPrice}" required="{p>/editable}" labelFor="price"/></form:label><form:fields><Input id="price" value="{p>/price}" textAlign="End" editable="{p>/editable}" visible="{p>/item}" change=".onPrice" valueState="{= ${p>/errors/unitPrice} ? 'Error' : 'None' }" valueStateText="{p>/errors/unitPrice}"/></form:fields></form:FormElement>
 				<form:FormElement visible="{p>/item}"><form:label><Label text="{i18n>sal.discount}" labelFor="discount"/></form:label><form:fields><Input id="discount" value="{p>/discount}" textAlign="End" editable="{p>/editable}" visible="{p>/item}" change=".onChange" valueState="{= ${p>/errors/discountPercent} ? 'Error' : 'None' }" valueStateText="{p>/errors/discountPercent}"/></form:fields></form:FormElement>
-				<form:FormElement visible="{p>/item}"><form:label><Label text="{i18n>sal.lineNet}"/></form:label><form:fields><Text class="salStrong" text="{path: 'p>/net', formatter: '.money'}" visible="{p>/item}"/></form:fields></form:FormElement>
 			</form:formElements></form:FormContainer>
 			<form:FormContainer title="{i18n>sal.group.more}" visible="{p>/item}"><form:formElements>
 				<form:FormElement visible="{p>/item}"><form:label><Label text="{i18n>sal.taxClass}" labelFor="tax"/></form:label><form:fields><Select id="tax" selectedKey="{p>/taxClass}" editable="{p>/editable}" visible="{p>/item}" width="100%" items="{path: 'p>/taxes', templateShareable: false}"><core:Item key="{p>key}" text="{p>text}"/></Select></form:fields></form:FormElement>
 				<form:FormElement visible="{= ${p>/item} &amp;&amp; ${p>/quote} }"><form:label><Label text="{i18n>sal.optional}"/></form:label><form:fields><CheckBox id="optional" selected="{p>/optional}" editable="{p>/editable}" text="{i18n>sal.optionalHint}" wrapping="true" visible="{= ${p>/item} &amp;&amp; ${p>/quote} }"/></form:fields></form:FormElement>
 			</form:formElements></form:FormContainer>
+			<form:FormContainer title="{i18n>sal.group.supply}" visible="{= ${p>/item} &amp;&amp; ${p>/internal} }"><form:formElements>
+				<form:FormElement visible="{= ${p>/item} &amp;&amp; ${p>/internal} }"><form:label><Label text="{i18n>pur.supplier}" labelFor="supplier"/></form:label><form:fields><ComboBox id="supplier" selectedKey="{p>/supplierId}" editable="{p>/editable}" width="100%" visible="{= ${p>/item} &amp;&amp; ${p>/internal} }" placeholder="{i18n>sal.supplierAuto}" change=".onSupplier" valueState="{= ${p>/errors/supplierId} ? 'Error' : 'None' }" valueStateText="{p>/errors/supplierId}" items="{path: 'p>/suppliers', templateShareable: false, length: 1000}"><core:Item key="{p>key}" text="{p>text}"/></ComboBox></form:fields></form:FormElement>
+				<form:FormElement visible="{= ${p>/item} &amp;&amp; ${p>/internal} }"><form:label><Label text="{i18n>sal.sourcing}" labelFor="sourcing"/></form:label><form:fields><Select id="sourcing" selectedKey="{p>/sourcing}" editable="{p>/editable}" width="100%" visible="{= ${p>/item} &amp;&amp; ${p>/internal} }" items="{path: 'p>/sourcings', templateShareable: false}"><core:Item key="{p>key}" text="{p>text}"/></Select></form:fields></form:FormElement>
+				<form:FormElement visible="{= ${p>/item} &amp;&amp; ${p>/internal} }"><form:label><Label text="{i18n>sal.neededOn}" labelFor="neededOn"/></form:label><form:fields><DatePicker id="neededOn" value="{p>/neededOn}" valueFormat="yyyy-MM-dd" displayFormat="medium" editable="{p>/editable}" visible="{= ${p>/item} &amp;&amp; ${p>/internal} }"/></form:fields></form:FormElement>
+				<form:FormElement visible="{= ${p>/item} &amp;&amp; ${p>/internal} }"><form:label><Label text="{i18n>sal.internalNote}" labelFor="internalNote"/></form:label><form:fields><TextArea id="internalNote" value="{p>/internalNote}" rows="3" width="100%" maxLength="2000" editable="{p>/editable}" visible="{= ${p>/item} &amp;&amp; ${p>/internal} }"/></form:fields></form:FormElement>
+			</form:formElements></form:FormContainer>
 			<form:FormContainer title="{i18n>sal.group.internal}" visible="{= ${p>/item} &amp;&amp; ${p>/internal} }"><form:formElements>
 				<form:FormElement visible="{= ${p>/item} &amp;&amp; ${p>/internal} }"><form:label><Label text="{i18n>sal.unitCost}" labelFor="cost"/></form:label><form:fields><Input id="cost" value="{p>/cost}" textAlign="End" editable="{p>/editable}" change=".onChange" visible="{= ${p>/item} &amp;&amp; ${p>/internal} }" valueState="{= ${p>/errors/unitCost} ? 'Error' : 'None' }" valueStateText="{p>/errors/unitCost}"/></form:fields></form:FormElement>
-				<form:FormElement visible="{= ${p>/item} &amp;&amp; ${p>/internal} }"><form:label><Label text="{i18n>sal.margin}"/></form:label><form:fields><Text text="{p>/marginText}" visible="{= ${p>/item} &amp;&amp; ${p>/internal} }"/></form:fields></form:FormElement>
+				<form:FormElement visible="{= ${p>/item} &amp;&amp; ${p>/internal} }"><form:label><Label text="{i18n>sal.costFixed}"/></form:label><form:fields><CheckBox id="costFixed" selected="{p>/costFixed}" editable="{p>/editable}" text="{i18n>sal.costFixedHint}" wrapping="true" visible="{= ${p>/item} &amp;&amp; ${p>/internal} }"/></form:fields></form:FormElement>
 				<form:FormElement visible="{= ${p>/item} &amp;&amp; !!${p>/priceFrom} }"><form:label><Label text="{i18n>sal.priceFrom}"/></form:label><form:fields><Text text="{p>/priceFrom}" visible="{= ${p>/item} &amp;&amp; !!${p>/priceFrom} }"/></form:fields></form:FormElement>
 			</form:formElements></form:FormContainer>
 		</form:formContainers></form:Form>
-		<buttons>
-			<Button text="{i18n>sal.apply}" type="Emphasized" press=".onApply" visible="{p>/editable}"/>
-			<Button text="{i18n>sal.applyMore}" press=".onApplyMore" visible="{= ${p>/editable} &amp;&amp; ${p>/isNew} }"/>
-			<Button text="{= ${p>/editable} ? ${i18n>cancel} : ${i18n>close} }" press=".onCancel"/>
-		</buttons>
-	</Dialog>
+			<VBox renderType="Bare" class="nxStack" visible="{= !!${p>/facts/suppliers/length} }">
+				<Title id="suppliersTitle" text="{i18n>sal.line.suppliers}" level="H2"/>
+				<Table id="suppliers" ariaLabelledBy="suppliersTitle" items="{path: 'p>/facts/suppliers', templateShareable: false}">
+					<columns>
+						<Column><Text text="{i18n>pur.supplier}"/></Column>
+						<Column width="9rem" minScreenWidth="Tablet"><Text text="{i18n>pur.supplierNumber}"/></Column>
+						<Column width="8rem" hAlign="End"><Text text="{i18n>sal.line.buyPrice}"/></Column>
+						<Column width="8rem" hAlign="End" minScreenWidth="Desktop"><Text text="{i18n>sal.line.minimum}"/></Column>
+						<Column width="8rem" hAlign="End" minScreenWidth="Tablet"><Text text="{i18n>sal.line.lead}"/></Column>
+						<Column width="8rem" hAlign="End"><core:InvisibleText text="{i18n>action}"/></Column>
+					</columns>
+					<items><ColumnListItem vAlign="Middle">
+						<VBox renderType="Bare"><Text class="salStrong" text="{p>name}"/><ObjectStatus text="{p>hint}" state="{p>hintState}" visible="{= !!${p>hint} }"/></VBox>
+						<Text text="{p>supplierNumber}"/><Text text="{p>priceText}" wrapping="false"/><Text text="{p>minimumText}" wrapping="false"/><Text text="{p>leadText}" wrapping="false"/>
+						<HBox renderType="Bare" justifyContent="End"><Button type="Transparent" text="{i18n>sal.line.choose}" ariaLabelledBy="suppliersTitle" press=".onChoose" visible="{= ${p>/editable} &amp;&amp; !${p>blocked} &amp;&amp; ${p>supplierId} !== ${p>/supplierId} }"/><ObjectStatus icon="sap-icon://accept" state="Success" text="{i18n>sal.line.chosen}" visible="{= ${p>supplierId} === ${p>/supplierId} }"/></HBox>
+					</ColumnListItem></items>
+				</Table>
+			</VBox>
+			<VBox renderType="Bare" class="nxStack" visible="{= !!${p>/steps/length} }">
+				<Title id="stepsTitle" text="{i18n>sal.line.priceDetails}" level="H2"/>
+				<Table id="steps" ariaLabelledBy="stepsTitle" items="{path: 'p>/steps', templateShareable: false}">
+					<columns>
+						<Column><Text text="{i18n>sal.priceFrom}"/></Column>
+						<Column width="8rem" hAlign="End" minScreenWidth="Tablet"><Text text="{i18n>sal.line.from}"/></Column>
+						<Column width="8rem" hAlign="End"><Text text="{i18n>sal.unitPrice}"/></Column>
+						<Column width="6rem" hAlign="End" minScreenWidth="Tablet"><Text text="{i18n>sal.discount}"/></Column>
+						<Column width="12rem"><Text text="{i18n>sal.line.result}"/></Column>
+					</columns>
+					<items><ColumnListItem vAlign="Middle"><Text text="{p>name}"/><Text text="{p>from}"/><Text text="{p>price}" wrapping="false"/><Text text="{p>discount}"/><ObjectStatus text="{p>resultText}" state="{= ${p>result} === 'applied' ? 'Success' : 'None' }"/></ColumnListItem></items>
+				</Table>
+			</VBox>
+			<VBox renderType="Bare" class="nxStack" visible="{= !!${p>/facts/sold/length} }">
+				<Title id="soldTitle" text="{i18n>sal.line.sold}" level="H2"/>
+				<Table id="sold" ariaLabelledBy="soldTitle" items="{path: 'p>/facts/sold', templateShareable: false}">
+					<columns>
+						<Column width="8rem"><Text text="{i18n>sal.order}"/></Column><Column><Text text="{i18n>sal.documentDate}"/></Column><Column width="8rem" hAlign="End"><Text text="{i18n>sal.quantity}"/></Column><Column width="8rem" hAlign="End"><Text text="{i18n>sal.unitPrice}"/></Column><Column width="6rem" hAlign="End" minScreenWidth="Tablet"><Text text="{i18n>sal.discount}"/></Column>
+					</columns>
+					<items><ColumnListItem vAlign="Middle"><Link text="{p>number}" press=".onSold"/><Text text="{p>onText}"/><Text text="{p>quantityText}"/><Text text="{p>priceText}" wrapping="false"/><Text text="{p>discountText}"/></ColumnListItem></items>
+				</Table>
+			</VBox>
+		</VBox></f:content>
+		<f:footer><OverflowToolbar><ToolbarSpacer/>
+			<Button text="{i18n>cancel}" press=".onCancel"/>
+			<Button text="{i18n>sal.applyMore}" press=".onApplyMore" visible="{p>/isNew}"/>
+			<Button text="{i18n>sal.apply}" type="Emphasized" press=".onApply"/>
+		</OverflowToolbar></f:footer>
+	</f:DynamicPage>
 </core:FragmentDefinition>

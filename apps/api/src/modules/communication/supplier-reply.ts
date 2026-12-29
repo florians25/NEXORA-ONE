@@ -26,7 +26,7 @@ export async function isSupplierAddress(c: Client, target: SupplyTarget, address
 
 /** Beleg zu einer Nummer im Betreff: nur ein Vorschlag für die Prüfung. Eine Anfrage ging an mehrere; hier zählt der Lieferant mit dieser Adresse. */
 export async function mentionedSupply(c: Client, subject: string, address: string): Promise<SupplyTarget | null> {
-  const numbers = [...new Set(subject.toUpperCase().match(/\b[A-Z]{1,8}-\d{4,9}\b/g) ?? [])].slice(0, 5);
+  const numbers = [...new Set(subject.toUpperCase().match(/\b(?:[A-Z]{1,8}-\d{4,9}|\d{7})\b/g) ?? [])].slice(0, 5);
   if (!numbers.length) return null;
   const found = (await c.query(
     `SELECT DISTINCT ${COLUMN} FROM supply_mail x LEFT JOIN purchase_order o ON o.id = x.order_id LEFT JOIN supplier_inquiry_supplier i ON i.id = x.invitation_id LEFT JOIN supplier_inquiry q ON q.id = i.inquiry_id

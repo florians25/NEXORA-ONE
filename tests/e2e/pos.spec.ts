@@ -32,8 +32,8 @@ test("Verkaufen wie am Tresen: scannen, bar bezahlen, Bon, Storno, Abschluss", a
   await expect(page.locator(".pos-training")).toContainText("Übungsbetrieb");
   await expectClean(page);
   // Der Scanner tippt den Code und schickt die Eingabetaste
-  for (let i = 0; i < 2; i++) { await page.locator("#find").fill("ART-100003"); await page.keyboard.press("Enter"); await expect(page.locator("#find")).toHaveValue(""); }
-  await page.locator("#find").fill("ART-100024");
+  for (let i = 0; i < 2; i++) { await page.locator("#find").fill("412003"); await page.keyboard.press("Enter"); await expect(page.locator("#find")).toHaveValue(""); }
+  await page.locator("#find").fill("412024");
   await page.keyboard.press("Enter");
   await expect(line(page, "Patchkabel")).toContainText("18,80");
   await expect(line(page, "Diagnosepauschale")).toContainText("46,41");
@@ -113,7 +113,7 @@ test("Nur mit Tasten: Warengruppe, Menge, Rabatt, Storno, Artikelnummer, bar", a
   await expect(line(page, "Patchkabel")).toContainText("10 % Rabatt");
   await expect(line(page, "Patchkabel")).toContainText("84,61");
   // Artikel über die Nummer, dann die markierte Zeile wieder entfernen
-  await type(["1", "00", "00", "5"]);
+  await type(["4", "1", "2", "00", "5"]);
   await page.locator("#keyNumber").click();
   await expect(line(page, "Wärmeleitpaste").getByRole("button")).toHaveAttribute("aria-current", "true");
   await expectClean(page);
@@ -137,7 +137,7 @@ test("Seriennummer, Kunde und klare Hinweise", async ({ page }) => {
   await signIn(page, "/kasse/");
   await openRegister(page, code());
   // Nicht vorrätig: Der Hinweis nennt den Artikel, bezahlen geht nicht
-  await page.locator("#find").fill("ART-100021");
+  await page.locator("#find").fill("412021");
   await page.keyboard.press("Enter");
   await expect(page.locator(".pos-foot")).toContainText("„Fixiereinheit MX 450“ ist nicht vorrätig");
   await expect(page.locator("#payCash")).toBeDisabled();
@@ -151,7 +151,7 @@ test("Seriennummer, Kunde und klare Hinweise", async ({ page }) => {
   await expect(page.locator(".pos-goods").getByText("Einrichtung je Arbeitsplatz")).toBeVisible();
   await expect(page.locator(".pos-goods").getByText("Patchkabel")).toHaveCount(0);
   await expect(page.locator(".pos-lines")).toContainText("Noch nichts auf dem Bon");
-  for (let i = 0; i < 2; i++) { await page.locator("#find").fill("ART-100008"); await page.keyboard.press("Enter"); await expect(page.locator("#find")).toHaveValue(""); }
+  for (let i = 0; i < 2; i++) { await page.locator("#find").fill("412008"); await page.keyboard.press("Enter"); await expect(page.locator("#find")).toHaveValue(""); }
   await expect(page.locator(".pos-foot")).toContainText("Über 250 €");
   await expect(page.locator("#payCard")).toBeDisabled();
   await page.locator("#customer").click();
@@ -184,7 +184,7 @@ test("Als eigener Dienst unter eigener Adresse", async ({ page }) => {
   test.skip(!url, "E2E_POS_URL fehlt");
   await signIn(page, `${url}/`);
   await openRegister(page, code());
-  await page.locator("#find").fill("ART-100024");
+  await page.locator("#find").fill("412024");
   await page.keyboard.press("Enter");
   await page.locator("#payCash").click();
   await page.getByRole("button", { name: "Buchen" }).click();

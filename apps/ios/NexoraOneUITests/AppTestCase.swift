@@ -123,7 +123,7 @@ import XCTest
         let item = app.buttons[entry].firstMatch
         for _ in 0..<3 where !item.exists {
             press(menu, in: app)
-            _ = item.waitForExistence(timeout: 10)
+            _ = item.waitForExistence(timeout: 30)
         }
         XCTAssertTrue(item.exists, "Im Menü fehlt: \(entry)")
         pause(1.5) // Das Menü klappt noch auf

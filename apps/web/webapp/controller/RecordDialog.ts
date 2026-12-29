@@ -21,6 +21,7 @@ import CoreTitle from "sap/ui/core/Title";
 import FormPage from "../control/FormPage";
 import ScanButton from "../control/ScanButton";
 import { request } from "../service/Api";
+import { takeNumber } from "../service/articles";
 import { scanInto } from "../service/camera";
 import type BaseController from "./BaseController";
 
@@ -113,7 +114,12 @@ export function openRecord(owner: BaseController, options: RecordOptions): Promi
 			});
 			// Name steht in productName oder nameIn; `changed` erfährt von der Wahl und übernimmt Vorschläge
 			case "product": return new Input({
-				...common, selectedKey: `{${path}}`, value: `{r>/${f.nameIn ?? "productName"}}`, showSuggestion: true, startSuggestion: 1, filterSuggests: false, placeholder: f.hint && text(f.hint), change,
+				...common, selectedKey: `{${path}}`, value: `{r>/${f.nameIn ?? "productName"}}`, showSuggestion: true, startSuggestion: 1, filterSuggests: false, placeholder: f.hint && text(f.hint),
+				change: (event: { getSource(): Input }) => {
+					const input = event.getSource();
+					clearTimeout(timer);
+					void takeNumber(input, (_id, x) => Promise.resolve([x]), (products) => model.setProperty("/products", products)).catch((e: unknown) => owner.showError(e)).then(() => change());
+				},
 				suggest: (event: Input$SuggestEvent) => {
 					const term = (event.getParameter("suggestValue") ?? "").trim();
 					clearTimeout(timer);

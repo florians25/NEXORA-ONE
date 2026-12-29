@@ -53,7 +53,7 @@ test("Defekte Ware: Kunde, Rücknahme, Lieferant, Ersatz und erledigt", async ()
   const [source] = await sources(`side=customer&deliveryId=${sold.id}`);
   expect(source).toMatchObject({ documentNumber: sold.number, free: "1.000", day: today, days: 0 });
   const made = await claimFor(sold, "1");
-  expect(made.number).toMatch(/^REK-/);
+  expect(made.number).toMatch(/^18/);
   expect(await sources(`side=customer&deliveryId=${sold.id}`)).toEqual([]); // steckt schon in einer Reklamation
   expect(await get(made.id)).toMatchObject({ status: "open", next: "arrival", side: "customer" });
 

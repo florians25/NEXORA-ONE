@@ -82,7 +82,8 @@ export const MERGE_RULES: Readonly<Record<string, MergeRule>> = {
 
   // Angebote und Aufträge: ihr Kunde steht ab dem Anlegen fest (NX101)
   sales_document: { refs: P, fixed: true, open: "x.status IN ('draft', 'sent', 'open')", portal: "x.kind = 'order' OR x.status <> 'draft'" },
-  sales_item: EVIDENCE, sales_file: EVIDENCE, sales_transfer: EVIDENCE, quote_decision: EVIDENCE,
+  // Den Lieferanten einer Position löst der Einkauf beim Bestellen auf den führenden auf
+  sales_item: { refs: ["partner_id", "supplier_id"], fixed: true }, sales_file: EVIDENCE, sales_transfer: EVIDENCE, quote_decision: EVIDENCE,
   product_price: { refs: P, unique: ["product_id", "price_list_id", "min_quantity", "valid_from"] },
   hourly_rate: { refs: P, unique: ["activity_type_id", "contract_id", "qualification_id", "valid_from"] },
   position_price: { refs: P, unique: ["kind", "contract_id", "valid_from"] },

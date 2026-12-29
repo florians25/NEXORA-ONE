@@ -14,7 +14,7 @@ import { today } from "./pricing.ts";
 const VISIBLE = ["sent", "accepted", "rejected", "expired", "superseded"];
 const str = { type: "string" } as const, nullableText = { type: ["string", "null"] } as const, amount = { type: "string", description: "Dezimalzahl als Zeichenkette" } as const;
 const summary = {
-  id: str, number: { type: "string", description: "mit Fassung, z. B. AN-100001-F2" }, revision: { type: "integer" }, estimate: { type: "boolean", description: "Kostenvoranschlag: geschätzte Kosten statt Festpreis" }, title: str, status: { type: "string", enum: VISIBLE }, documentDate: str, validUntil: str, sentAt: str, decidedAt: nullableText,
+  id: str, number: { type: "string", description: "mit Fassung, z. B. 2200001-F2" }, revision: { type: "integer" }, estimate: { type: "boolean", description: "Kostenvoranschlag: geschätzte Kosten statt Festpreis" }, title: str, status: { type: "string", enum: VISIBLE }, documentDate: str, validUntil: str, sentAt: str, decidedAt: nullableText,
   net: amount, tax: amount, gross: amount, currency: str, decidable: { type: "boolean", description: "kann jetzt angenommen oder abgelehnt werden (Status, Gültigkeit und Recht sales.accept)" }, acceptable: { type: "boolean", description: "false: Verbraucher; annehmen nur außerhalb des Portals" }, smallBusiness: { type: "boolean", description: "Aussteller weist keine Umsatzsteuer aus (§ 19 UStG)" },
 } as const;
 const listSchema = { type: "object", properties: { value: { type: "array", items: { type: "object", properties: summary } }, more: { type: "boolean" } } } as const;

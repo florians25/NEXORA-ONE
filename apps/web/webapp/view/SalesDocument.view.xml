@@ -1,5 +1,5 @@
 <mvc:View controllerName="nexora.web.controller.SalesDocument" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:f="sap.f" xmlns:core="sap.ui.core" xmlns:dnd="sap.ui.core.dnd" xmlns:form="sap.ui.layout.form" xmlns:app="http://schemas.sap.com/sapui5/extension/sap.ui.core.CustomData/1">
-	<f:DynamicPage id="page" backgroundDesign="List" preserveHeaderStateOnScroll="false" visible="{= ${o>/state} === 'ready' }" showFooter="{= !!${l>/dirty} }">
+	<f:DynamicPage id="page" backgroundDesign="List" preserveHeaderStateOnScroll="false" visible="{= ${o>/state} === 'ready' &amp;&amp; !${l>/detail} }" showFooter="{= !!${l>/dirty} }">
 		<f:dependents><core:CommandExecution command="Edit" execute=".onEditHeader"/></f:dependents>
 		<f:title><f:DynamicPageTitle>
 			<f:breadcrumbs><Breadcrumbs><Link text="{= ${o>/isQuote} ? ${i18n>sal.quotesAndEstimates} : ${i18n>sal.orders} }" press=".onNavBack"/></Breadcrumbs></f:breadcrumbs>
@@ -82,17 +82,15 @@
 								<MessageStrip type="Success" showIcon="true" visible="{= !!${o>/decision} }" text="{path: 'o>/decision', formatter: '.decisionText'}"/>
 								<Title id="linesTitle" text="{i18n>sal.items} ({= ${l>/rows/length} || 0 })" level="H2"/>
 								<FlexBox renderType="Bare" visible="{= !!${l>/editable} }" class="salEditBar">
-									<Input id="product" width="22rem" placeholder="{i18n>sal.addProduct}" ariaLabelledBy="productLabel" value="{l>/term}" showSuggestion="true" startSuggestion="0" filterSuggests="false" suggest=".onLineSuggest" suggestionItemSelected=".onLineProduct" suggestionItems="{path: 'l>/products', templateShareable: false}">
-										<suggestionItems><core:ListItem key="{l>ID}" text="{l>Name}" additionalText="{l>Number}"/></suggestionItems>
-									</Input>
-									<core:InvisibleText id="productLabel" text="{i18n>sal.addProduct}"/>
+									<Button id="articleSearch" type="Transparent" icon="sap-icon://search" text="{i18n>art.title}" press=".onLineSearch"/>
 									<Button id="addFree" type="Transparent" text="{i18n>sal.addFree}" press=".onLineAddFree" visible="{= !${o>/estimate} }"/><Button id="addText" type="Transparent" text="{i18n>sal.addText}" press=".onLineAddText"/>
 									<Button class="salEnd" text="{i18n>sal.reprice}" icon="sap-icon://refresh" type="Transparent" press=".onLineReprice" enabled="{= ${l>/rows/length} > 0 }"/>
 								</FlexBox>
-								<Table id="lines" class="nxForm salLines" noDataText="{i18n>sal.noItems}" ariaLabelledBy="linesTitle" items="{path: 'l>/rows', templateShareable: false}">
+								<Table id="lines" class="nxForm salLines" noDataText="{i18n>sal.noItems}" ariaLabelledBy="linesTitle" items="{path: 'l>/shown', templateShareable: false}">
 									<dragDropConfig><dnd:DragInfo sourceAggregation="items" enabled="{= !!${l>/editable} }" groupName="line"/><dnd:DropInfo targetAggregation="items" dropPosition="Between" groupName="line" enabled="{= !!${l>/editable} }" drop=".onLineDrop"/></dragDropConfig>
 									<columns>
 										<Column width="2.75rem" minScreenWidth="Tablet"><Text text="{i18n>sal.no}"/></Column>
+										<Column width="8.5rem" minScreenWidth="Tablet"><Text text="{i18n>art.number}"/></Column>
 										<Column><Text text="{i18n>sal.item}"/></Column>
 										<Column width="5.5rem" hAlign="End" minScreenWidth="Tablet"><Text text="{i18n>sal.quantity}"/></Column>
 										<Column width="5rem" minScreenWidth="Desktop"><Text text="{i18n>sal.unit}"/></Column>
@@ -101,26 +99,27 @@
 										<Column width="7rem" hAlign="End"><Text text="{i18n>sal.net}"/></Column>
 										<Column width="3rem" hAlign="End" visible="{= !!${l>/editable} }"><core:InvisibleText text="{i18n>action}"/></Column>
 									</columns>
-									<items><ColumnListItem vAlign="Middle" type="Navigation" press=".onLineDetail" highlight="{= ${l>problem} ? 'Error' : 'None' }">
+									<items><ColumnListItem vAlign="Middle" type="{= ${l>entry} ? 'Inactive' : 'Navigation' }" press=".onLineDetail" highlight="{= ${l>problem} ? 'Error' : 'None' }">
 										<Text class="salNo" text="{l>no}"/>
+										<Input value="{l>number}" editable="{= !!${l>/editable} }" change=".onLineNumber" showValueHelp="true" valueHelpRequest=".onLineSearch" ariaLabelledBy="labelNumber" visible="{= !!${l>entry} || ${l>kind} === 'item' }" valueState="{= ${l>errors/number} ? 'Error' : 'None' }" valueStateText="{l>errors/number}"/>
 										<VBox renderType="Bare" class="salLine">
 											<HBox renderType="Bare" class="salLineTop">
-												<Text class="salStrong" text="{l>name}" wrapping="false"/>
+												<Text class="nxMuted" text="{i18n>art.entry}" wrapping="false" visible="{= !!${l>entry} }"/><Text class="salStrong" text="{l>name}" wrapping="false" visible="{= !${l>entry} }"/>
 												<ObjectStatus text="{= ${l>selected} ? ${i18n>sal.optionalSelected} : ${i18n>sal.optional} }" state="{= ${l>selected} ? 'Success' : 'Information' }" visible="{= !!${l>optional} }"/>
 												<Text class="nxMuted" text="{l>info}" wrapping="false" visible="{= !!${l>info} }"/>
 											</HBox>
 											<Text class="nxMuted salLineSum" text="{l>summary}" visible="{= ${l>kind} === 'item' }"/>
 											<ObjectStatus state="Error" text="{l>problem}" visible="{= !!${l>problem} }"/>
 										</VBox>
-										<Input value="{l>qty}" textAlign="End" editable="{= !!${l>/editable} }" change=".onLineChange" ariaLabelledBy="labelQty" visible="{= ${l>kind} === 'item' }" valueState="{= ${l>errors/quantity} ? 'Error' : 'None' }" valueStateText="{l>errors/quantity}"/>
+										<Input value="{l>qty}" textAlign="End" submit=".onLineNext" editable="{= !!${l>/editable} }" change=".onLineChange" ariaLabelledBy="labelQty" visible="{= ${l>kind} === 'item' }" valueState="{= ${l>errors/quantity} ? 'Error' : 'None' }" valueStateText="{l>errors/quantity}"/>
 										<Text text="{= ${l>kind} === 'item' ? ${l>unit} : '' }" wrapping="false"/>
 										<Input value="{l>price}" textAlign="End" editable="{= !!${l>/editable} }" change=".onLinePrice" ariaLabelledBy="labelPrice" visible="{= ${l>kind} === 'item' }" valueState="{= ${l>errors/unitPrice} ? 'Error' : 'None' }" valueStateText="{l>errors/unitPrice}"/>
 										<Input value="{l>discount}" textAlign="End" editable="{= !!${l>/editable} }" change=".onLineChange" ariaLabelledBy="labelDiscount" visible="{= ${l>kind} === 'item' }" valueState="{= ${l>errors/discountPercent} ? 'Error' : 'None' }" valueStateText="{l>errors/discountPercent}"/>
 										<Text text="{path: 'l>net', formatter: '.sf.money'}" visible="{= ${l>kind} === 'item' }" wrapping="false" class="salStrong"/>
-										<Button icon="sap-icon://overflow" type="Transparent" tooltip="{i18n>sal.moreActions}: {l>name}" ariaHasPopup="Menu" press=".onLineMenu"/>
+										<Button icon="sap-icon://overflow" type="Transparent" tooltip="{i18n>sal.moreActions}: {l>name}" ariaHasPopup="Menu" press=".onLineMenu" visible="{= !${l>entry} }"/>
 									</ColumnListItem></items>
 								</Table>
-								<core:InvisibleText id="labelQty" text="{i18n>sal.quantity}"/><core:InvisibleText id="labelPrice" text="{i18n>sal.unitPrice}"/><core:InvisibleText id="labelDiscount" text="{i18n>sal.discount}"/>
+								<core:InvisibleText id="labelNumber" text="{i18n>art.number}"/><core:InvisibleText id="labelQty" text="{i18n>sal.quantity}"/><core:InvisibleText id="labelPrice" text="{i18n>sal.unitPrice}"/><core:InvisibleText id="labelDiscount" text="{i18n>sal.discount}"/>
 								<FlexBox renderType="Bare" class="salSummary">
 									<VBox renderType="Bare" class="salTotals" visible="{= !!${o>/internal} }">
 										<Title text="{i18n>sal.calculation}" level="H3" titleStyle="H6"/>
@@ -163,6 +162,7 @@
 			<Button id="saveLines" text="{i18n>sal.saveItems}" type="Emphasized" press=".onLineSave"/><Button text="{i18n>sal.discard}" press=".onLineDiscard"/>
 		</OverflowToolbar></f:footer>
 	</f:DynamicPage>
+	<VBox id="linePage" renderType="Bare" height="100%" class="salLinePage" visible="{= !!${l>/detail} }"/>
 	<IllustratedMessage visible="{= ${o>/state} === 'missing' }" illustrationType="sapIllus-PageNotFound" title="{i18n>notFoundTitle}" description="{i18n>notFoundText}"/>
 	<IllustratedMessage visible="{= ${o>/state} === 'failed' }" illustrationType="sapIllus-UnableToLoad" title="{i18n>sal.failed}" description="{i18n>sal.failedText}"><additionalContent><Button text="{i18n>sal.retry}" press=".onReload"/></additionalContent></IllustratedMessage>
 </mvc:View>

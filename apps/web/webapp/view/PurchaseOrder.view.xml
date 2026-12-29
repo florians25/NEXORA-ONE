@@ -1,5 +1,5 @@
 <mvc:View controllerName="nexora.web.controller.PurchaseOrder" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:core="sap.ui.core" xmlns:dnd="sap.ui.core.dnd" xmlns:form="sap.ui.layout.form" xmlns:f="sap.f" xmlns:app="http://schemas.sap.com/sapui5/extension/sap.ui.core.CustomData/1">
-	<f:DynamicPage id="page" backgroundDesign="List" preserveHeaderStateOnScroll="false" visible="{= ${d>/state} === 'ready' }" showFooter="{= !!${l>/dirty} }">
+	<f:DynamicPage id="page" backgroundDesign="List" preserveHeaderStateOnScroll="false" visible="{= ${d>/state} === 'ready' &amp;&amp; !${l>/detail} }" showFooter="{= !!${l>/dirty} }">
 		<f:title><f:DynamicPageTitle>
 			<f:breadcrumbs><Breadcrumbs><Link text="{i18n>pur.nav.orders}" press=".onNavBack"/></Breadcrumbs></f:breadcrumbs>
 			<f:heading><Title id="title" text="{d>/number}" level="H1" wrapping="true"/></f:heading>
@@ -76,17 +76,15 @@
 					<MessageStrip type="Information" showIcon="true" text="{i18n>sal.restored}" visible="{= !!${l>/restored} }"/>
 					<FlexBox renderType="Bare" class="salEditBar"><Title id="linesTitle" text="{i18n>positions} ({= ${l>/rows/length} || 0 })" level="H2" titleStyle="H4"/><Button id="closeItems" class="salEnd" text="{i18n>pur.po.closeSelected}" type="Transparent" press=".onCloseSelected" visible="{= !!${session>/can/purchase_write} &amp;&amp; (${d>/status} === 'ordered') }"/></FlexBox>
 					<FlexBox renderType="Bare" visible="{= !!${l>/editable} }" class="salEditBar">
-						<Input id="product" width="22rem" placeholder="{i18n>sal.addProduct}" ariaLabelledBy="productLabel" value="{l>/term}" showSuggestion="true" startSuggestion="0" filterSuggests="false" suggest=".onLineSuggest" suggestionItemSelected=".onLineProduct" suggestionItems="{path: 'l>/products', templateShareable: false}">
-							<suggestionItems><core:ListItem key="{l>ID}" text="{l>Name}" additionalText="{l>Number}"/></suggestionItems>
-						</Input>
-						<core:InvisibleText id="productLabel" text="{i18n>sal.addProduct}"/>
+						<Button id="articleSearch" type="Transparent" icon="sap-icon://search" text="{i18n>art.title}" press=".onLineSearch"/>
 						<Button id="addFree" type="Transparent" text="{i18n>sal.addFree}" press=".onLineAddFree"/>
 						<Button class="salEnd" text="{i18n>sal.reprice}" icon="sap-icon://refresh" type="Transparent" press=".onLineReprice" enabled="{= ${l>/rows/length} > 0 }"/>
 					</FlexBox>
-					<Table id="lines" class="nxForm salLines" visible="{= !!${l>/editable} }" noDataText="{i18n>pur.noLines}" ariaLabelledBy="linesTitle" items="{path: 'l>/rows', templateShareable: false}">
+					<Table id="lines" class="nxForm salLines" visible="{= !!${l>/editable} }" noDataText="{i18n>pur.noLines}" ariaLabelledBy="linesTitle" items="{path: 'l>/shown', templateShareable: false}">
 						<dragDropConfig><dnd:DragInfo sourceAggregation="items" groupName="line"/><dnd:DropInfo targetAggregation="items" dropPosition="Between" groupName="line" drop=".onLineDrop"/></dragDropConfig>
 						<columns>
 							<Column width="2.75rem" minScreenWidth="Tablet"><Text text="{i18n>sal.no}"/></Column>
+							<Column width="8.5rem" minScreenWidth="Tablet"><Text text="{i18n>art.number}"/></Column>
 							<Column><Text text="{i18n>pur.product}"/></Column>
 							<Column width="5.5rem" hAlign="End" minScreenWidth="Tablet"><Text text="{i18n>pur.quantity}"/></Column>
 							<Column width="5rem" minScreenWidth="Desktop"><Text text="{i18n>pur.unit}"/></Column>
@@ -95,26 +93,27 @@
 							<Column width="7rem" hAlign="End"><Text text="{i18n>pur.netAmount}"/></Column>
 							<Column width="3rem" hAlign="End"><core:InvisibleText text="{i18n>action}"/></Column>
 						</columns>
-						<items><ColumnListItem vAlign="Middle" type="Navigation" press=".onLineDetail" highlight="{= ${l>problem} ? 'Error' : ${l>hint} ? 'Warning' : 'None' }">
+						<items><ColumnListItem vAlign="Middle" type="{= ${l>entry} ? 'Inactive' : 'Navigation' }" press=".onLineDetail" highlight="{= ${l>problem} ? 'Error' : ${l>hint} ? 'Warning' : 'None' }">
 							<Text class="salNo" text="{l>no}"/>
+							<Input value="{l>number}" change=".onLineNumber" showValueHelp="true" valueHelpRequest=".onLineSearch" ariaLabelledBy="labelNumber" valueState="{= ${l>errors/number} ? 'Error' : 'None' }" valueStateText="{l>errors/number}"/>
 							<VBox renderType="Bare" class="salLine">
 								<HBox renderType="Bare" class="salLineTop">
-									<Text class="salStrong" text="{l>name}" wrapping="false"/>
+									<Text class="nxMuted" text="{i18n>art.entry}" wrapping="false" visible="{= !!${l>entry} }"/><Text class="salStrong" text="{l>name}" wrapping="false" visible="{= !${l>entry} }"/>
 									<ObjectStatus text="{l>hint}" state="Warning" visible="{= !!${l>hint} }"/>
 									<Text class="nxMuted" text="{l>info}" wrapping="false" visible="{= !!${l>info} }"/>
 								</HBox>
 								<Text class="nxMuted salLineSum" text="{l>summary}"/>
 								<ObjectStatus state="Error" text="{l>problem}" visible="{= !!${l>problem} }"/>
 							</VBox>
-							<Input value="{l>qty}" textAlign="End" change=".onLineChange" ariaLabelledBy="labelQty" valueState="{= ${l>errors/quantity} ? 'Error' : 'None' }" valueStateText="{l>errors/quantity}"/>
+							<Input value="{l>qty}" textAlign="End" submit=".onLineNext" change=".onLineChange" ariaLabelledBy="labelQty" visible="{= !${l>entry} }" valueState="{= ${l>errors/quantity} ? 'Error' : 'None' }" valueStateText="{l>errors/quantity}"/>
 							<Text text="{l>unit}" wrapping="false"/>
-							<Input value="{l>price}" textAlign="End" change=".onLineChange" ariaLabelledBy="labelPrice" valueState="{= ${l>errors/unitPrice} ? 'Error' : 'None' }" valueStateText="{l>errors/unitPrice}"/>
-							<Input value="{l>discount}" textAlign="End" change=".onLineChange" ariaLabelledBy="labelDiscount" valueState="{= ${l>errors/discountPercent} ? 'Error' : 'None' }" valueStateText="{l>errors/discountPercent}"/>
-							<Text text="{path: 'l>net', formatter: '.of.money'}" wrapping="false" class="salStrong"/>
-							<Button icon="sap-icon://overflow" type="Transparent" tooltip="{i18n>sal.moreActions}: {l>name}" ariaHasPopup="Menu" press=".onLineMenu"/>
+							<Input value="{l>price}" textAlign="End" change=".onLineChange" ariaLabelledBy="labelPrice" visible="{= !${l>entry} }" valueState="{= ${l>errors/unitPrice} ? 'Error' : 'None' }" valueStateText="{l>errors/unitPrice}"/>
+							<Input value="{l>discount}" textAlign="End" change=".onLineChange" ariaLabelledBy="labelDiscount" visible="{= !${l>entry} }" valueState="{= ${l>errors/discountPercent} ? 'Error' : 'None' }" valueStateText="{l>errors/discountPercent}"/>
+							<Text visible="{= !${l>entry} }" text="{path: 'l>net', formatter: '.of.money'}" wrapping="false" class="salStrong"/>
+							<Button icon="sap-icon://overflow" type="Transparent" tooltip="{i18n>sal.moreActions}: {l>name}" ariaHasPopup="Menu" press=".onLineMenu" visible="{= !${l>entry} }"/>
 						</ColumnListItem></items>
 					</Table>
-					<core:InvisibleText id="labelQty" text="{i18n>pur.quantity}"/><core:InvisibleText id="labelPrice" text="{i18n>pur.unitPrice}"/><core:InvisibleText id="labelDiscount" text="{i18n>sal.discount}"/>
+					<core:InvisibleText id="labelNumber" text="{i18n>art.number}"/><core:InvisibleText id="labelQty" text="{i18n>pur.quantity}"/><core:InvisibleText id="labelPrice" text="{i18n>pur.unitPrice}"/><core:InvisibleText id="labelDiscount" text="{i18n>sal.discount}"/>
 					<Table id="items" class="salLines" visible="{= !${l>/editable} }" noDataText="{i18n>pur.noLines}" ariaLabelledBy="linesTitle" mode="{= ${d>/status} === 'ordered' ? 'MultiSelect' : 'None' }" items="{path: 'd>/items', templateShareable: false}">
 						<columns>
 							<Column width="2.75rem" minScreenWidth="Tablet"><Text text="{i18n>sal.no}"/></Column>
@@ -208,6 +207,7 @@
 			<Button id="saveLines" text="{i18n>sal.saveItems}" type="Emphasized" press=".onLineSave"/><Button text="{i18n>sal.discard}" press=".onLineDiscard"/>
 		</OverflowToolbar></f:footer>
 	</f:DynamicPage>
+	<VBox id="linePage" renderType="Bare" height="100%" class="salLinePage" visible="{= !!${l>/detail} }"/>
 	<BusyIndicator visible="{= ${d>/state} === 'loading' }" class="sapUiLargeMargin"/>
 	<IllustratedMessage visible="{= ${d>/state} === 'missing' }" illustrationType="sapIllus-PageNotFound" title="{i18n>notFoundTitle}" description="{i18n>notFoundText}"/>
 </mvc:View>

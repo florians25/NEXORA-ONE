@@ -58,7 +58,7 @@ test("Artikel an der Vertragsposition: Preis als Vorschlag, bleibt änderbar", a
   await form.getByRole("button", { name: "Sichern" }).click();
   await expect(form).toBeHidden();
   await expect(page.getByText("77,70 €").filter({ visible: true }).first()).toBeVisible();
-  await expect(page.getByRole("link", { name: /^Artikel ART-/ }).filter({ visible: true }).first()).toBeVisible();
+  await expect(page.getByRole("link", { name: /^Artikel 412/ }).filter({ visible: true }).first()).toBeVisible();
   expectClean(page);
   await desk.close();
 });
@@ -150,19 +150,19 @@ test("Lieferung buchen, Gerät mit gleicher Seriennummer verbinden, vom Gerät z
   await expect(form).toBeHidden();
   await expect(page.getByRole("button", { name: "Geräte des Kunden" })).toBeHidden();
   await sound(page, "lieferung-geraet");
-  await page.locator("[id$='--items']").getByRole("link", { name: /^G|^CI|Gerät/ }).first().click();
+  await page.locator("[id$='--items']").getByRole("link", { name: /^50|Gerät/ }).first().click();
   await expect(page).toHaveURL(new RegExp(device.ID));
   await openSection(page, "Herkunft aus dem Lager");
   await expect(page.getByRole("link", { name: new RegExp(serial) })).toBeVisible();
   await sound(page, "geraet-herkunft");
-  await page.locator("[id$='--origin']").getByRole("link", { name: /LS-/ }).click();
+  await page.locator("[id$='--origin']").getByRole("link", { name: /25/ }).click();
   await expect(page).toHaveURL(new RegExp(delivery.id));
   expectClean(page);
   await desk.close();
 });
 
 test("Dokument an der Reparatur ablegen, öffnen und zur Reparatur zurück", async ({ page, baseURL }) => {
-  const desk = await Desk.open(baseURL!), repair = await id(desk, "Repairs", "Number eq 'RA-100005'"), title = unique("Kaufbeleg");
+  const desk = await Desk.open(baseURL!), repair = await id(desk, "Repairs", "Number eq '1600005'"), title = unique("Kaufbeleg");
   await login(page, OWNER);
   await page.goto(`/#/workshop/repairs/${repair}`);
   await openSection(page, "Dokumente");
@@ -177,7 +177,7 @@ test("Dokument an der Reparatur ablegen, öffnen und zur Reparatur zurück", asy
   await sound(page, "reparatur-dokumente");
   await row.getByText(title).click();
   await expect(heading(page, title)).toBeVisible();
-  await page.getByRole("link", { name: /RA-100005/ }).click();
+  await page.getByRole("link", { name: /1600005/ }).click();
   await expect(page).toHaveURL(new RegExp(`workshop/repairs/${repair}`));
   expectClean(page);
   await desk.close();

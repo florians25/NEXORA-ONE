@@ -23,9 +23,11 @@ export interface DocumentRow {
   currency: string; discount_percent: string; net_total: string; sent_at: Date | null; decided_at: Date | null; follow_up_on: string | null; created_by_name: string; created_at: Date; version: number;
   /** Nummer im Altsystem und Lauf der Datenübernahme */ previous_number: string; import_id: string | null;
 }
+/** stock: erst aus dem Bestand, den Rest bestellen; order: immer für diesen Auftrag bestellen */
+export type Sourcing = "stock" | "order";
 export interface ItemRow {
   id: string; position: number; kind: "item" | "text"; product_id: string | null; name: string; description: string; quantity: string; unit: string; unit_code: string; unit_price: string; discount_percent: string; net_amount: string; tax_class: TaxClass;
-  unit_cost: string | null; optional: boolean; selected: boolean; price_source: string; bundle_name: string; product_number: string | null; stocked: boolean;
+  unit_cost: string | null; cost_fixed: boolean; supplier_id: string | null; supplier_name: string | null; sourcing: Sourcing; needed_on: string | null; internal_note: string; optional: boolean; selected: boolean; price_source: string; bundle_name: string; product_number: string | null; stocked: boolean;
   ordered: string; scheduled: string; delivered: string; billed_quantity: string; billed_percent: string; billed_amount: string;
 }
 /** Datumsspalten und Besteuerungsform am Leistungstag */
@@ -47,7 +49,7 @@ export async function lockVersion(c: Client, id: string, ifMatch: string | undef
 export const touch = (c: Client, id: string) => c.query("UPDATE sales_document SET updated_at = now() WHERE id = $1", [id]);
 
 export const loadItems = async (c: Client, documentId: string): Promise<ItemRow[]> => (await c.query(
-  `SELECT i.*, a.number AS product_number, coalesce(a.stocked, false) AS stocked, p.ordered, p.scheduled, p.delivered, p.billed_quantity, p.billed_percent, p.billed_amount
+  `SELECT i.*, i.needed_on::text AS needed_on, (SELECT name FROM business_partner b WHERE b.id = i.supplier_id) AS supplier_name, a.number AS product_number, coalesce(a.stocked, false) AS stocked, p.ordered, p.scheduled, p.delivered, p.billed_quantity, p.billed_percent, p.billed_amount
    FROM sales_item i JOIN sales_item_progress p ON p.id = i.id LEFT JOIN product a ON a.id = i.product_id WHERE i.document_id = $1 ORDER BY i.position, i.created_at, i.id`, [documentId])).rows;
 
 export const toLine = (i: ItemRow): SalesLine => ({
@@ -95,7 +97,7 @@ export async function documentView(c: Client, p: Principal, id: string) {
       discountPercent: i.discount_percent, netAmount: i.net_amount, taxClass: i.tax_class, optional: i.optional, selected: i.selected, bundleName: i.bundle_name,
       ordered: i.ordered, scheduled: i.scheduled, delivered: i.delivered, billedQuantity: i.billed_quantity, billedPercent: i.billed_percent, billedAmount: i.billed_amount, openBilling: openBilling(i),
       openOrder: i.kind === "item" && d.kind === "quote" ? subtract(i.quantity, i.ordered) : "0", openSchedule: i.kind === "item" && d.kind === "order" && !i.stocked ? subtract(i.quantity, i.scheduled) : "0",
-      ...(internal ? { unitCost: i.unit_cost, priceSource: i.price_source } : {}),
+      ...(internal ? { unitCost: i.unit_cost, priceSource: i.price_source, costFixed: i.cost_fixed, supplierId: i.supplier_id, supplierName: i.supplier_name, sourcing: i.sourcing, neededOn: i.needed_on, internalNote: i.internal_note } : {}),
     })),
     totals: visibleTotals(d, items, internal), files,
     decision: (await list(`SELECT decision, name, note, revision, sha256, channel, net_total AS "netTotal", created_by_name AS "recordedBy", created_at AS "at" FROM quote_decision WHERE document_id = $1`, id))[0] ?? null,
@@ -118,6 +120,8 @@ export async function documentView(c: Client, p: Principal, id: string) {
 export interface ItemInput {
   id?: string; kind: "item" | "text"; productId?: string | null; name: string; description?: string; quantity?: string; unit?: string; unitCode?: string; unitPrice?: string; discountPercent?: string; taxClass?: TaxClass; unitCost?: string | null;
   optional?: boolean; priceSource?: string; bundleName?: string;
+  /** Beschaffung, nur mit sales.internal; fehlende Angaben lassen den Stand unverändert */
+  costFixed?: boolean; supplierId?: string | null; sourcing?: Sourcing; neededOn?: string | null; internalNote?: string;
 }
 /** Vollständige Zeile mit Vorgaben; Texte tragen weder Menge noch Preis. */
 export const complete = (x: ItemInput) => {
@@ -149,23 +153,36 @@ export async function saveItems(c: Client, p: Principal, d: DocumentRow, input: 
       issues.push({ field: `items/${index}/productId`, code: "BUNDLE_RESOLVE" });
     // Ohne Recht auf interne Angaben bleiben die Kosten, wie sie sind
     const cost = line.kind === "text" ? null : p.permissions.has("sales.internal") && x.unitCost !== undefined ? x.unitCost : old && old.product_id === line.productId ? old.unit_cost : product ? await unitCost(c, product) : null;
-    const values = [index + 1, line.kind, line.productId, line.name, line.description, line.quantity, line.unit.trim(), line.unitCode, line.unitPrice, line.discountPercent, lineNet(line), line.taxClass, cost, line.optional, line.priceSource, line.bundleName];
+    const own = line.kind === "item" && p.permissions.has("sales.internal"), same = old && old.product_id === line.productId;
+    const source = line.kind === "text" ? NO_SOURCING : {
+      supplierId: own && x.supplierId !== undefined ? x.supplierId : same ? old.supplier_id : null, sourcing: (own ? x.sourcing : undefined) ?? old?.sourcing ?? "stock", neededOn: own && x.neededOn !== undefined ? x.neededOn : old?.needed_on ?? null,
+      costFixed: ((own ? x.costFixed : undefined) ?? (same ? old.cost_fixed : false)) && cost !== null, internalNote: ((own ? x.internalNote : undefined) ?? old?.internal_note ?? "").trim(),
+    };
+    if (source.supplierId && source.supplierId !== old?.supplier_id && !(await c.query("SELECT 1 FROM business_partner WHERE id = $1 AND is_supplier AND status = 'active'", [source.supplierId])).rowCount) issues.push({ field: `items/${index}/supplierId`, code: "REFERENCE_INVALID" });
+    const values = [index + 1, line.kind, line.productId, line.name, line.description, line.quantity, line.unit.trim(), line.unitCode, line.unitPrice, line.discountPercent, lineNet(line), line.taxClass, cost, line.optional, line.priceSource, line.bundleName,
+      source.supplierId, source.sourcing, source.neededOn, source.costFixed, source.internalNote];
     if (old)
       await c.query(
-        `UPDATE sales_item SET position=$2, kind=$3, product_id=$4, name=$5, description=$6, quantity=$7, unit=$8, unit_code=$9, unit_price=$10, discount_percent=$11, net_amount=$12, tax_class=$13, unit_cost=$14, optional=$15, price_source=$16, bundle_name=$17
-         WHERE id = $1 AND (position, kind, product_id, name, description, quantity, unit, unit_code, unit_price, discount_percent, net_amount, tax_class, unit_cost, optional, price_source, bundle_name)
-           IS DISTINCT FROM ($2::int, $3::text, $4::uuid, $5::text, $6::text, $7::numeric, $8::text, $9::text, $10::numeric, $11::numeric, $12::numeric, $13::text, $14::numeric, $15::boolean, $16::text, $17::text)`, [old.id, ...values]);
+        `UPDATE sales_item SET position=$2, kind=$3, product_id=$4, name=$5, description=$6, quantity=$7, unit=$8, unit_code=$9, unit_price=$10, discount_percent=$11, net_amount=$12, tax_class=$13, unit_cost=$14, optional=$15, price_source=$16, bundle_name=$17, supplier_id=$18, sourcing=$19, needed_on=$20, cost_fixed=$21, internal_note=$22
+         WHERE id = $1 AND (position, kind, product_id, name, description, quantity, unit, unit_code, unit_price, discount_percent, net_amount, tax_class, unit_cost, optional, price_source, bundle_name, supplier_id, sourcing, needed_on, cost_fixed, internal_note)
+           IS DISTINCT FROM ($2::int, $3::text, $4::uuid, $5::text, $6::text, $7::numeric, $8::text, $9::text, $10::numeric, $11::numeric, $12::numeric, $13::text, $14::numeric, $15::boolean, $16::text, $17::text, $18::uuid, $19::text, $20::date, $21::boolean, $22::text)`, [old.id, ...values]);
     else await insertItem(c, d, values);
   }
   assertValid(issues);
+  // Schon gemeldeter, noch nicht bestellter Bedarf folgt der Position
+  if (d.kind === "order") await c.query(
+    `UPDATE purchase_request q SET supplier_id = coalesce(i.supplier_id, q.supplier_id), needed_on = i.needed_on FROM sales_item i
+     WHERE i.document_id = $1 AND q.sales_item_id = i.id AND q.status = 'open' AND (coalesce(i.supplier_id, q.supplier_id), i.needed_on) IS DISTINCT FROM (q.supplier_id, q.needed_on)`, [d.id]);
   await updateTotal(c, d.id);
 }
+const NO_SOURCING = { supplierId: null, sourcing: "stock" as Sourcing, neededOn: null, costFixed: false, internalNote: "" };
 const insertItem = async (c: Client, d: Pick<DocumentRow, "id" | "tenant_id" | "partner_id">, values: unknown[]): Promise<string> => (await c.query(
-  `INSERT INTO sales_item (tenant_id, partner_id, document_id, position, kind, product_id, name, description, quantity, unit, unit_code, unit_price, discount_percent, net_amount, tax_class, unit_cost, optional, price_source, bundle_name)
-   VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19) RETURNING id`, [d.tenant_id, d.partner_id, d.id, ...values])).rows[0].id;
+  `INSERT INTO sales_item (tenant_id, partner_id, document_id, position, kind, product_id, name, description, quantity, unit, unit_code, unit_price, discount_percent, net_amount, tax_class, unit_cost, optional, price_source, bundle_name, supplier_id, sourcing, needed_on, cost_fixed, internal_note)
+   VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24) RETURNING id`, [d.tenant_id, d.partner_id, d.id, ...values])).rows[0].id;
 /** Übernimmt eine vorhandene Position unverändert, nur mit anderer Menge. */
 const copyItem = (c: Client, to: Pick<DocumentRow, "id" | "tenant_id" | "partner_id">, i: ItemRow, position: number, quantity: string, optional: boolean) =>
-  insertItem(c, to, [position, i.kind, i.product_id, i.name, i.description, quantity, i.unit, i.unit_code, i.unit_price, i.discount_percent, lineNet({ ...toLine(i), quantity }), i.tax_class, i.unit_cost, optional, i.price_source, i.bundle_name]);
+  insertItem(c, to, [position, i.kind, i.product_id, i.name, i.description, quantity, i.unit, i.unit_code, i.unit_price, i.discount_percent, lineNet({ ...toLine(i), quantity }), i.tax_class, i.unit_cost, optional, i.price_source, i.bundle_name,
+    i.supplier_id, i.sourcing, i.needed_on, i.cost_fixed, i.internal_note]);
 
 const HEADER = "tenant_id, kind, estimate, partner_id, contact_id, site_id, title, intro, closing, internal_note, customer_reference, payment_term_id, owner_id, opportunity_id, currency, discount_percent";
 async function insertDocument(c: Client, from: DocumentRow, more: Record<string, unknown>): Promise<DocumentRow> {

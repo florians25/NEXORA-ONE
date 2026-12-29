@@ -77,11 +77,14 @@ export function stageOf(l: Pick<Line, "quantity" | "reserved" | "done" | "missin
 
 /** Reserviert für den Auftrag, was da ist, und meldet den Rest als Bedarf. */
 async function coverOrder(c: Client, p: Principal, orderId: string, number: string, partnerId: string, note: string) {
-  for (const s of (await c.query("SELECT id, product_id, (open - reserved - on_order - requested)::text AS open FROM sales_item_supply WHERE document_id = $1 AND open > reserved + on_order + requested ORDER BY product_id, id", [orderId])).rows) {
-    const product = await loadProduct(c, s.product_id), reserved = await reserveStock(c, p, product, s.open, { salesItemId: s.id }, partnerId, { type: "order", id: orderId, itemId: s.id }), rest = subtract(s.open, reserved);
+  for (const s of (await c.query(
+    `SELECT s.id, s.product_id, (s.open - s.reserved - s.on_order - s.requested)::text AS open, i.sourcing, i.needed_on::text AS needed_on, coalesce(b.merged_into_id, b.id) AS supplier_id
+     FROM sales_item_supply s JOIN sales_item i ON i.id = s.id LEFT JOIN business_partner b ON b.id = i.supplier_id WHERE s.document_id = $1 AND s.open > s.reserved + s.on_order + s.requested ORDER BY s.product_id, s.id`, [orderId])).rows) {
+    // „Immer bestellen“ lässt den Bestand unberührt
+    const product = await loadProduct(c, s.product_id), reserved = s.sourcing === "order" ? "0" : await reserveStock(c, p, product, s.open, { salesItemId: s.id }, partnerId, { type: "order", id: orderId, itemId: s.id }), rest = subtract(s.open, reserved);
     if (EMPTY(rest)) continue;
-    await c.query("INSERT INTO purchase_request (tenant_id, product_id, name, quantity, unit, supplier_id, source, sales_item_id, note) SELECT $1,$2,$3,$4,$5,(SELECT supplier_id FROM product_supplier WHERE product_id = $2 AND NOT blocked ORDER BY preferred DESC, created_at LIMIT 1),'sales_order',$6,$7",
-      [p.tenantId, product.id, product.name, rest, product.unit, s.id, [note, number].filter(Boolean).join(", ")]);
+    await c.query("INSERT INTO purchase_request (tenant_id, product_id, name, quantity, unit, supplier_id, source, sales_item_id, note, needed_on) SELECT $1,$2,$3,$4,$5,coalesce($8::uuid, (SELECT supplier_id FROM product_supplier WHERE product_id = $2 AND NOT blocked ORDER BY preferred DESC, created_at LIMIT 1)),'sales_order',$6,$7,$9",
+      [p.tenantId, product.id, product.name, rest, product.unit, s.id, [note, number].filter(Boolean).join(", "), s.supplier_id, s.needed_on]);
   }
 }
 

@@ -435,6 +435,13 @@ export async function collectRequests(c: Client, p: Principal, ids: string[], ch
       if (offer) i.quantity = orderQuantity(i.quantity, offer.minimum, offer.pack);
     }
     await useAgreements(c, supplierId, items);
+    // Ein an der Auftragsposition vereinbarter Einkaufspreis gilt beim Lieferanten dieser Position; ohne Konditionen dient ihr Einkaufspreis als Vorschlag
+    for (const i of items) if (i.salesItemId && !i.agreementItemId) {
+      const agreed = (await c.query(
+        `SELECT i.unit_cost::text AS price FROM sales_item i LEFT JOIN business_partner b ON b.id = i.supplier_id WHERE i.id = $1 AND i.unit_cost IS NOT NULL
+           AND (i.cost_fixed AND coalesce(b.merged_into_id, b.id) = $2 OR NOT EXISTS (SELECT 1 FROM product_supplier s WHERE s.product_id = i.product_id AND s.supplier_id = $2))`, [i.salesItemId, supplierId])).rows[0];
+      if (agreed) i.unitPrice = agreed.price;
+    }
     orders.push(await createPurchaseOrder(c, p, { supplierId, items }));
   }
   return orders;
@@ -445,7 +452,7 @@ interface Need { productId: string | null; name: string; unit: string; quantity:
 export const purchaseNeeds = async (c: Client, kind: "order" | "repair", id: string): Promise<Need[]> => (await c.query(kind === "repair"
   ? `SELECT q.product_id AS "productId", max(q.name) AS name, max(q.unit) AS unit, sum(q.quantity)::text AS quantity, '0' AS uncovered, NULL::uuid AS "salesItemId", array_agg(q.id) AS "requestIds", min(q.needed_on)::text AS "expectedOn"
      FROM purchase_request q WHERE q.repair_order_id = $1 AND q.status = 'open' AND NOT ${IN_INQUIRY} GROUP BY q.product_id ORDER BY 2`
-  : `SELECT i.product_id AS "productId", i.name, i.unit, (n.uncovered + coalesce(r.quantity, 0))::text AS quantity, n.uncovered::text, i.id AS "salesItemId", coalesce(r.ids, '{}') AS "requestIds", NULL::text AS "expectedOn"
+  : `SELECT i.product_id AS "productId", i.name, i.unit, (n.uncovered + coalesce(r.quantity, 0))::text AS quantity, n.uncovered::text, i.id AS "salesItemId", coalesce(r.ids, '{}') AS "requestIds", i.needed_on::text AS "expectedOn"
      FROM sales_item_supply s JOIN sales_item i ON i.id = s.id CROSS JOIN LATERAL (SELECT greatest(s.open - s.reserved - s.on_order - s.requested, 0) AS uncovered) n
      LEFT JOIN LATERAL (SELECT sum(q.quantity) AS quantity, array_agg(q.id) AS ids FROM purchase_request q WHERE q.sales_item_id = i.id AND q.status = 'open' AND NOT ${IN_INQUIRY}) r ON true
      WHERE s.document_id = $1 AND n.uncovered + coalesce(r.quantity, 0) > 0 ORDER BY i.position`, [id])).rows;

@@ -39,7 +39,7 @@ const documents = (service: ODataService, order: boolean): Takeover => ({
       for (const row of rows) {
         row.number = number; row.name = [title, row.text("Item") || row.text("Product")].filter(Boolean).join(" · ");
         for (const field of HEAD) if (row !== x && row.has(field) && row.text(field) !== x.text(field)) row.problem(field, "IMPORT_DOCUMENT_DIFFERS");
-        const product = row.has("Product") ? (await c.query("SELECT id, name, description, unit, unit_code FROM product WHERE lower(number) = lower($1)", [row.text("Product")])).rows[0] : undefined;
+        const product = row.has("Product") ? (await c.query("SELECT id, name, description, unit, unit_code FROM product WHERE lower($1) IN (lower(number), nullif(lower(previous_number), '')) ORDER BY lower(number) = lower($1) DESC LIMIT 1", [row.text("Product")])).rows[0] : undefined;
         if (row.has("Product") && !product) row.problem("Product", "NOT_FOUND");
         if (!row.has("Product")) row.required("Item");
         const quantity = row.quantity("Quantity", true), price = row.amount("Price", { need: true, scale: 4 }), discount = row.amount("Discount"), tax = row.word("Tax", TAX, true), unit = row.text("Unit", 20);

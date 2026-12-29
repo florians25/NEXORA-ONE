@@ -25,7 +25,7 @@ IT-Inventar der Kunden: was sie haben, wo es steht, wer es benutzt und was damit
 | `ci_protocol`, `ci_protocol_item` | Übergabeprotokolle mit PDF und Prüfsumme, unveränderlich |
 | `ci_count`, `ci_count_item` | Inventur mit eingefrorener Sollliste; nach dem Abschluss gesperrt |
 
-Nummernkreise: `UP-` für Übergaben, `IV-` für Inventuren. Alle neuen Tabellen haben Row Level Security, zusammengesetzte Fremdschlüssel und Audit. Kunden sind dort gesperrt; das Portal liest eine feste Spaltenliste.
+Übergaben und Inventuren haben eigene Nummernkreise. Alle neuen Tabellen haben Row Level Security, zusammengesetzte Fremdschlüssel und Audit. Kunden sind dort gesperrt; das Portal liest eine feste Spaltenliste.
 
 **Regel für andere Module:** Wer fragt, ob ein Gerät noch da ist, prüft `present` (OData: `Present`), nicht `status <> 'retired'`.
 
