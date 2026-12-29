@@ -100,7 +100,8 @@ main() {
   case $id in debian | ubuntu) ;; *) die "Dieses Programm unterstützt Debian und Ubuntu, nicht \"$id\". Mit vorhandenem Docker geht es von Hand: docs/installation.md" ;; esac
   case $(dpkg --print-architecture) in amd64 | arm64) ;; *) die "Nötig ist ein 64-Bit-System (amd64 oder arm64)." ;; esac
 
-  if [ -f "$dir/infra/.env" ]; then
+  # NEXORA_VERSION steht erst darin, wenn die Anwendung einmal gestartet ist. Vorher geht es mit der Installation weiter.
+  if [ -f "$dir/infra/.env" ] && grep -q '^NEXORA_VERSION=.' "$dir/infra/.env"; then
     say "Nexora One ist in $dir schon installiert. Neue Version einspielen: sudo nexora update"
     exit 0
   fi

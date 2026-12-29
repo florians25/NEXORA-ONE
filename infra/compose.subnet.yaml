@@ -1,0 +1,7 @@
+# Feste Adressbereiche für die Netze, falls Docker selbst keine mehr frei hat (viele andere Container auf demselben Server).
+# ./nexora bindet diese Datei selbst ein, sobald DOCKER_SUBNET in infra/.env gesetzt ist: die ersten drei Stellen, z. B. 10.201.0
+networks:
+  internal: { ipam: { config: [{ subnet: "${DOCKER_SUBNET}.0/26" }] } }
+  edge: { ipam: { config: [{ subnet: "${DOCKER_SUBNET}.64/26" }] } }
+  egress: { ipam: { config: [{ subnet: "${DOCKER_SUBNET}.128/26" }] } }
+  portal: { ipam: { config: [{ subnet: "${DOCKER_SUBNET}.192/26" }] } }

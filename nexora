@@ -20,7 +20,7 @@ ASSUME_YES=0
 # shellcheck disable=SC2086
 unset DOMAIN PUBLIC_URL PORTAL_URL PORTAL_DOMAIN PORTAL_PORT DB_ADMIN_PASSWORD DB_OWNER_PASSWORD DB_APP_PASSWORD APP_ENCRYPTION_KEY BACKUP_PASSPHRASE \
   NEXORA_IMAGE NEXORA_VERSION NEXORA_BUILD_VERSION NEXORA_COMMIT BACKUP_DIR HTTP_PORT HTTPS_PORT APP_PORT APP_BIND TRUST_PROXY \
-  PROXY_REPLICAS LOG_LEVEL DB_VOLUME_SUFFIX PG_MAJOR AUTOBACKUP BACKUP_MAX_AGE_HOURS OUTBOUND_PRIVATE_HOSTS \
+  PROXY_REPLICAS LOG_LEVEL DB_VOLUME_SUFFIX PG_MAJOR AUTOBACKUP BACKUP_MAX_AGE_HOURS OUTBOUND_PRIVATE_HOSTS DOCKER_SUBNET \
   ${!OFFSITE_@} ${!ALERT_@} ${!S3_@} ${!METRICS_@} ${!SLOW_@}
 
 # Meldungen gehen auch dann nicht schief, wenn die SSH-Verbindung während eines Updates abreißt
@@ -126,6 +126,7 @@ compose() {
   fi
   [ -z "$(env_get METRICS_TOKEN)" ] || args+=(-f "$ROOT/infra/compose.metrics.yaml")
   ! s3_backup || args+=(-f "$ROOT/infra/compose.s3.yaml")
+  [ -z "$(env_get DOCKER_SUBNET)" ] || args+=(-f "$ROOT/infra/compose.subnet.yaml")
   [ ! -f "$ROOT/infra/compose.override.yaml" ] || args+=(-f "$ROOT/infra/compose.override.yaml")
   if [ -n "${NEXORA_COMPOSE_EXTRA:-}" ]; then
     IFS=: read -r -a extra <<<"$NEXORA_COMPOSE_EXTRA"
@@ -311,7 +312,10 @@ start_app() { # startet die Anwendung mit dem Abbild $1, ohne zu bauen und ohne 
   ! portal_apart || wait_healthy portal 60 || return 1
   notice_clear
 }
+# shellcheck source=infra/networks.sh
+. "$ROOT/infra/networks.sh"
 start_db() {
+  networks_ready || return 1
   # Mit S3-Speicher brauchen die Sicherungsdienste ein eigenes kleines Abbild; vorhandene Schichten machen das schnell
   ! s3_backup || compose --profile tools build --quiet backup </dev/null || die "Das Abbild für die Sicherung des S3-Speichers ließ sich nicht bauen."
   compose up -d --no-build db </dev/null
@@ -1061,6 +1065,7 @@ cmd_portal() {
     if [ "$(mode)" = local ]; then env_set PORTAL_URL "http://localhost:$(env_get PORTAL_PORT)"; else env_set PORTAL_URL "https://$domain"; fi
   fi
   version=$(env_get NEXORA_VERSION)
+  start_db # das Portal hat ein eigenes Netz; dafür muss Docker noch einen Adressbereich haben
   start_app "$version" || die "Die Anwendung wird nicht gesund. Siehe: ./nexora logs app portal"
   say "Kundenportal: $(portal_url)"
   [ "$(mode)" != proxy ] || proxy_table

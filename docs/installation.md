@@ -353,6 +353,7 @@ Zuerst `./nexora doctor`, dann `./nexora status` und `./nexora logs app`.
 | Port belegt | siehe [Ports](#ports) |
 | Zertifikat wird nicht ausgestellt | DNS zeigt auf den Server? Ports 80/443 von außen offen? `./nexora logs proxy` |
 | Bauen bricht ab (Speicher) | Swap einrichten oder mehr RAM; `./nexora cleanup` entfernt alte Versionen |
+| „all predefined address pools have been fully subnetted“ | Docker hat wegen vieler anderer Netze keinen Adressbereich mehr frei. Nexora One nimmt dann selbst einen freien; bei einer Fassung vor dem 29.12.2026: `cd /opt/nexora && sudo git pull && sudo nexora install`. Eigener Bereich: `DOCKER_SUBNET=10.201.0` in `infra/.env` |
 | Der Assistent reagiert nicht auf Tasten | mit Strg + C abbrechen und direkt starten: `sudo nexora install`; als reiner Text: `sudo env NEXORA_PLAIN=1 nexora install` |
 | „Datenbank ist neuer als diese Anwendung“ | `./nexora update` oder passende Sicherung zurückspielen |
 | Zugang verloren | `./nexora admin reset-access --email chef@meinefirma.de` |

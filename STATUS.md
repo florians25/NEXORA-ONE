@@ -41,7 +41,7 @@ Stand: 28.12.2026 · Fundament, ITSM, Kundenportal, Vertrieb, Einkauf und Lager,
 - **Kommissionierung** mit mehreren Entnahmeorten, Grund bei Fehlmengen und App-Ablauf per Scan bis zur Unterschrift, auch ohne Verbindung (Kern gegen das laufende API getestet; im Simulator liefen beide Abläufe durch, mit und ohne Verbindung)
 - **Kamerascan im Browser** für Suche, Werkstatt, Lager, Inventur beim Kunden und Seriennummern; braucht HTTPS
 - **Belegfluss** über alle Belegarten als Karte mit gleichwertiger Tabelle
-- **Installation auf Debian und Ubuntu** mit einem Befehl (`install.sh`) samt Docker und Assistent, der freie Ports zeigt und für einen Proxy Manager oder mit eigenem HTTPS einrichtet (auch das getrennte Kundenportal), Update mit `nexora update`: Sicherung, Rückweg, Vorwarnung, Wartungsseite. Noch auf keinem echten Server mit eigener Domain ausprobiert → [Anleitung](docs/installation.md)
+- **Installation auf Debian und Ubuntu** mit einem Befehl (`install.sh`) samt Docker und Assistent, der freie Ports zeigt und für einen Proxy Manager oder mit eigenem HTTPS einrichtet (auch das getrennte Kundenportal), Update mit `nexora update`: Sicherung, Rückweg, Vorwarnung, Wartungsseite. Noch auf keinem echten Server mit eigener Domain ausprobiert → [Anleitung](docs/installation.md) Hat Docker wegen vieler anderer Netze keinen Adressbereich mehr frei, nimmt Nexora One einen eigenen.
 
 ## Testnachweis (29.12.2026, Entwicklungsumgebung und GitHub Actions)
 
