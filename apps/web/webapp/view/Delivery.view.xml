@@ -21,6 +21,7 @@
 				<ObjectAttribute title="{i18n>customer}" text="{d>/partnerName}" active="true" press=".onPartner"/>
 				<ObjectAttribute title="{i18n>pur.salesOrder}" text="{d>/orderNumber}" active="true" press=".onSalesOrder" visible="{= !!${d>/salesDocumentId} &amp;&amp; !${d>/orders/1} }"/>
 				<ObjectAttribute title="{i18n>pur.salesOrders}" text="{d>/orderNumber}" visible="{= !!${d>/orders/1} }"/>
+				<ObjectAttribute title="{i18n>pur.split.from}" text="{d>/splitFromNumber}" visible="{= !!${d>/splitFromId} }" active="true" press=".onOrigin"/>
 				<ObjectAttribute title="{i18n>pur.returnOf}" text="{d>/returnsNumber}" active="true" press=".onOriginal" visible="{= !!${d>/returnsId} }"/>
 				<ObjectAttribute title="{i18n>pur.plannedOn}" text="{path: 'd>/plannedOn', formatter: '.of.day'}" visible="{= !!${d>/plannedOn} &amp;&amp; !${d>/deliveredOn} }"/>
 				<ObjectAttribute title="{i18n>pur.deliveredOn}" text="{path: 'd>/deliveredOn', formatter: '.of.day'}" visible="{= !!${d>/deliveredOn} }"/>
@@ -89,7 +90,6 @@
 							<Label text="{i18n>pur.kindLabel}"/><Text text="{path: 'd>/kind', formatter: '.sf.deliveryKind'}"/>
 							<Label text="{i18n>pur.plannedOn}"/><Text text="{path: 'd>/plannedOn', formatter: '.of.day'}"/>
 							<Label text="{i18n>pur.packages}" visible="{= !!${d>/packages} }"/><Text text="{d>/packages}" visible="{= !!${d>/packages} }"/>
-							<Label text="{i18n>pur.split.from}" visible="{= !!${d>/splitFromId} }"/><Link text="{d>/splitFromNumber}" wrapping="true" press=".onOrigin" visible="{= !!${d>/splitFromId} }"/>
 							<Label text="{i18n>pur.receipt}" visible="{= !!${d>/receiptId} }"/><Link text="{d>/receiptNumber}" wrapping="true" press=".onReceipt" visible="{= !!${d>/receiptId} }"/>
 							<Label text="{i18n>pur.by}"/><Text text="{d>/createdBy}"/>
 							<Label text="{i18n>pur.noteDelivery}"/><Text text="{= ${d>/note} || '–' }" renderWhitespace="true"/>

@@ -51,15 +51,15 @@
 						<Button id="addFree" type="Transparent" text="{i18n>sal.addFree}" press=".onLineAddFree"/>
 						<Button class="salEnd" text="{i18n>sal.reprice}" icon="sap-icon://refresh" type="Transparent" press=".onLineReprice" enabled="{= ${l>/rows/length} > 0 }"/>
 					</FlexBox>
-					<Table id="lines" class="nxForm salLines" visible="{= !!${l>/editable} }" noDataText="{i18n>pur.noLines}" ariaLabelledBy="linesTitle" items="{path: 'l>/rows', templateShareable: false}">
+					<Table id="lines" contextualWidth="Auto" class="nxForm salLines" visible="{= !!${l>/editable} }" noDataText="{i18n>pur.noLines}" ariaLabelledBy="linesTitle" items="{path: 'l>/rows', templateShareable: false}">
 						<dragDropConfig><dnd:DragInfo sourceAggregation="items" groupName="line"/><dnd:DropInfo targetAggregation="items" dropPosition="Between" groupName="line" drop=".onLineDrop"/></dragDropConfig>
 						<columns>
-							<Column width="2.75rem" minScreenWidth="Tablet"><Text text="{i18n>sal.no}"/></Column>
+							<Column width="2.75rem" minScreenWidth="800px"><Text text="{i18n>sal.no}"/></Column>
 							<Column><Text text="{i18n>pur.product}"/></Column>
 							<Column width="5.5rem" hAlign="End" minScreenWidth="Tablet"><Text text="{i18n>pur.quantity}"/></Column>
-							<Column width="5rem" minScreenWidth="Desktop"><Text text="{i18n>pur.unit}"/></Column>
+							<Column width="5rem" minScreenWidth="800px"><Text text="{i18n>pur.unit}"/></Column>
 							<Column width="7rem" hAlign="End" minScreenWidth="Tablet"><Text text="{i18n>pur.unitPrice}"/></Column>
-							<Column width="5rem" hAlign="End" minScreenWidth="Tablet"><Text text="{i18n>sal.discount}"/></Column>
+							<Column width="5rem" hAlign="End" minScreenWidth="700px"><Text text="{i18n>sal.discount}"/></Column>
 							<Column width="7rem" hAlign="End"><Text text="{i18n>pur.netAmount}"/></Column>
 							<Column width="3rem" hAlign="End"><core:InvisibleText text="{i18n>action}"/></Column>
 						</columns>

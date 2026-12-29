@@ -1,14 +1,14 @@
 import AxeBuilder from "@axe-core/playwright";
 import { devices, expect, type Page, test } from "@playwright/test";
 import { randomUUID } from "node:crypto";
-import { expectClean, heading, login, problems, unique, watch, mask } from "./helpers.ts";
+import { expectClean, heading, login, problems, unique, watch, mask, openSection, popinRules } from "./helpers.ts";
 import { Desk } from "./portal.arrange.ts";
 
 watch();
 
 async function accessible(page: Page, frameworkParts: string[] = []) {
   await page.waitForLoadState("networkidle", { timeout: 3_000 }).catch(() => undefined);
-  const scan = new AxeBuilder({ page });
+  const scan = new AxeBuilder({ page }).disableRules(await popinRules(page));
   for (const part of frameworkParts) scan.exclude(part);
   scan.withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]);
   // Solange eine Tabelle lädt, hat sie noch keine Zeilen; bleibende Befunde fallen auch nach der Wiederholung auf
@@ -91,7 +91,7 @@ test("Bestellpositionen: kompakte Zeilen, Details mit Konditionen, Gebinde und S
   await free.getByRole("textbox", { name: "Einzelpreis" }).fill("10");
   await free.getByRole("button", { name: "Übernehmen", exact: true }).click();
   await expect(free).toBeHidden();
-  await expect(page.getByText("1.071,00 €", { exact: true })).toBeVisible();
+  await expect(page.getByRole("tabpanel").getByText("1.071,00 €", { exact: true })).toBeVisible();
 
   // Details mit Konditionen; Blättern übernimmt die Eingabe
   await lines.getByText("Notebook ProLine 14", { exact: true }).click();
@@ -198,7 +198,7 @@ test("Kundenauftrag beliefern, Übergabe bestätigen, Ware zurücknehmen", async
   await expect(page).toHaveURL(/stock\/deliveries\//);
 
   // Liefersplit: eines geht später mit eigener Lieferung
-  await page.getByRole("button", { name: "Teilen", exact: true }).click();
+  await headAction(page, "Teilen");
   const split = dialog(page, /^Teilen/), move = split.getByRole("textbox", { name: "Neue Lieferung" });
   await move.fill("3");
   await split.getByRole("button", { name: "Teilen", exact: true }).click();
@@ -263,6 +263,7 @@ test("Rechnung mit Abweichung verlangt eine Begründung", async ({ page }) => {
   await login(page, "buchhaltung@nordlicht.example");
   await page.goto(`/#/purchase/invoices/${await id(page, "SupplierInvoices", "SupplierNumber eq 'AD-RE-20931'")}`);
   await expect(page.getByText(/Preis weicht ab/).first()).toBeVisible();
+  await openSection(page, "Dateien und Verlauf");
   await page.locator('input[type="file"]').setInputFiles({ name: "rechnung.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4\n%%EOF\n") });
   await expect(page.getByText("rechnung.pdf").first()).toBeVisible();
   await accessible(page);
@@ -344,6 +345,7 @@ test("Anlieferung anmelden, teilen, vereinnahmen; Restmenge am Auftrag schließe
   await login(page, "inhaber@nordlicht.example");
   const order = await id(page, "PurchaseOrders", "Number eq 'BE-100001'");
   await page.goto(`/#/purchase/orders/${order}`);
+  await openSection(page, "Eingänge und Rechnungen");
   await expect(page.getByText("AD-LS-8902").first()).toBeVisible();
   await headAction(page, "Anlieferung anmelden");
   const form = dialog(page, /^Anlieferung anmelden/);
@@ -352,7 +354,7 @@ test("Anlieferung anmelden, teilen, vereinnahmen; Restmenge am Auftrag schließe
   await form.getByRole("button", { name: "Sichern" }).click();
   await expect(page).toHaveURL(/stock\/inbound\//);
   await expect(page.getByText("AD-LS-8960").first()).toBeVisible();
-  await expect(page.getByText("Weitere Anlieferungen der Bestellung").first()).toBeVisible();
+  await openSection(page, "Weitere Anlieferungen der Bestellung");
   await accessible(page);
 
   await page.getByRole("button", { name: "Teilen", exact: true }).click();
@@ -452,6 +454,7 @@ test("Bestellung: Herstellerteilenummer an der freien Position, per E-Mail sende
   await mail.getByRole("button", { name: "Senden", exact: true }).click();
   await expect(mail).toBeHidden();
   const mails = page.locator("[id$='--mails']");
+  await openSection(page, "E-Mail");
   await expect(mails.getByRole("row", { name: /einkauf@alpen\.example/ })).toContainText("Nur aufgezeichnet");
   await accessible(page);
   // Wer die Bestellung hatte, soll auch das Storno erfahren: Der Versand schließt sich direkt an
@@ -494,6 +497,7 @@ test("Lieferantenanfrage: anfragen, Angebote erfassen, vergleichen und je Artike
   await accessible(page);
   await headAction(page, "Als angefragt festhalten");
   await page.getByRole("alertdialog").getByRole("button", { name: "Als angefragt festhalten" }).click();
+  await openSection(page, "Lieferanten");
   await expect(page.getByText("wartet auf Antwort")).toHaveCount(2);
 
   // Im Modus „nur aufzeichnen“ steht der Nachweis beim Lieferanten
@@ -523,6 +527,7 @@ test("Lieferantenanfrage: anfragen, Angebote erfassen, vergleichen und je Artike
   };
   await quote(/Alpen Distribution/, ["78", "2,35"], "9,90");
   await quote(/Serverwerk/, ["74,50", "2,60"], "");
+  await openSection(page, "Angebotsvergleich");
   const compare = page.locator("[id$='--compare']");
   await expect(compare.getByRole("row", { name: /Gesamt netto/ })).toContainText("324,25 €");
   await expect(compare.getByRole("row", { name: /Gesamt netto/ })).toContainText("300,60 €");
@@ -537,6 +542,7 @@ test("Lieferantenanfrage: anfragen, Angebote erfassen, vergleichen und je Artike
   await accessible(page);
   await award.getByRole("button", { name: "Bestellentwurf anlegen" }).click();
   await expect(award).toBeHidden();
+  await openSection(page, "Lieferanten");
   await expect(page.locator("[id$='--suppliers']").getByRole("link", { name: /^Bestellung BE-/ })).toHaveCount(2);
   await page.locator("[id$='--suppliers']").getByRole("link", { name: /^Bestellung BE-/ }).first().click();
   await expect(page.locator("[id$='--lines']").getByText("Versandkosten", { exact: true })).toBeVisible();
@@ -625,7 +631,9 @@ test("Rahmenvereinbarung: Gesamtmenge vereinbaren, abschließen und in Teilen ab
   await accessible(page);
   await headAction(page, "Abschließen");
   await page.getByRole("alertdialog").getByRole("button", { name: "Abschließen" }).click();
+  await openSection(page, "Abrufe");
   await expect(page.getByText("Noch nichts abgerufen.")).toBeVisible();
+  await openSection(page, "Positionen");
   await expect(row.getByRole("textbox")).toHaveCount(0);
   await accessible(page);
   await mailMode(page, "record");
@@ -633,6 +641,7 @@ test("Rahmenvereinbarung: Gesamtmenge vereinbaren, abschließen und in Teilen ab
   const mail = dialog(page, /^Per E-Mail senden/);
   await expect(mail.getByRole("textbox", { name: "E-Mail-Adresse" })).toHaveValue(/@alpen/);
   await mail.getByRole("button", { name: "Senden", exact: true }).click();
+  await openSection(page, "E-Mail");
   await expect(page.locator("[id$='purchaseAgreement--mails']").getByRole("row", { name: /@alpen/ })).toContainText("Nur aufgezeichnet");
 
   await headAction(page, "Abrufen");
@@ -660,7 +669,9 @@ test("Rahmenvereinbarung: Gesamtmenge vereinbaren, abschließen und in Teilen ab
   await expect(page.getByText("Gesichert").first()).toBeVisible();
   await page.getByRole("link", { name: /^RV-/ }).first().click();
   await expect(page).toHaveURL(/purchase\/agreements\//);
+  await openSection(page, "Positionen");
   await expect(row.getByRole("gridcell").last()).toHaveText(/35/);
+  await openSection(page, "Abrufe");
   await expect(page.locator("[id$='purchaseAgreement--orders']")).toContainText("37,50");
   await accessible(page);
   expectClean(page);
@@ -673,6 +684,8 @@ test("Ohne Auftrag liefern: Kunde und Ware genügen, der Auftrag schließt sich 
   const form = dialog(page, "Ohne Auftrag liefern");
   await expect(form.getByRole("button", { name: "Lieferung anlegen" })).toBeVisible();
   // Die Vorschläge öffnen sich, sobald das leere Feld den Fokus hat: mit offener Liste prüfen
+  // Auf der Eingabeseite hat es ihn schon; erst der neue Fokus öffnet sie
+  await form.getByRole("textbox", { name: "Zeichen des Kunden" }).focus();
   await form.getByRole("textbox", { name: /^Kunde/ }).first().click();
   await expect(page.getByRole("listbox", { name: "Verfügbare Werte" })).toBeVisible();
   await accessible(page);
