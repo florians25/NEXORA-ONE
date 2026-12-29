@@ -41,8 +41,8 @@
 							<Button id="addBillables" text="{i18n>fin.fromBillables}" press=".onAddBillables" visible="{= !!${v>/draft} &amp;&amp; !${v>/correctsId} }"/>
 							<Button id="addItem" text="{i18n>fin.addItem}" press=".onAddItem" visible="{= !!${v>/draft} &amp;&amp; !${v>/correctsId} }"/></OverflowToolbar></headerToolbar>
 						<columns>
-							<Column width="2.5rem" minScreenWidth="760px"><Text text="{i18n>sal.no}"/></Column><Column><Text text="{i18n>fin.service}"/></Column><Column width="6rem" hAlign="End" minScreenWidth="760px"><Text text="{i18n>fin.quantity}"/></Column><Column width="6rem" hAlign="End" minScreenWidth="760px"><Text text="{i18n>fin.unitPrice}"/></Column>
-							<Column width="4rem" hAlign="End" minScreenWidth="960px"><Text text="{i18n>sal.discount}"/></Column><Column width="9rem" minScreenWidth="760px"><Text text="{i18n>fin.taxTreatment}"/></Column><Column width="6.5rem" hAlign="End"><Text text="{i18n>fin.net}"/></Column><Column width="3rem" hAlign="End"><core:InvisibleText text="{i18n>fin.actions}"/></Column>
+							<Column width="3.25rem" minScreenWidth="760px"><Text text="{i18n>sal.no}"/></Column><Column><Text text="{i18n>fin.service}"/></Column><Column width="6rem" hAlign="End" minScreenWidth="760px"><Text text="{i18n>fin.quantity}"/></Column><Column width="6rem" hAlign="End" minScreenWidth="760px"><Text text="{i18n>fin.unitPrice}"/></Column>
+							<Column width="5.5rem" hAlign="End" minScreenWidth="960px"><Text text="{i18n>sal.discount}"/></Column><Column width="9rem" minScreenWidth="760px"><Text text="{i18n>fin.taxTreatment}"/></Column><Column width="6.5rem" hAlign="End"><Text text="{i18n>fin.net}"/></Column><Column width="3rem" hAlign="End"><core:InvisibleText text="{i18n>fin.actions}"/></Column>
 						</columns>
 						<items><ColumnListItem vAlign="Middle" type="Navigation" press=".onItemDetail" highlight="{= ${v>treatment} ? 'None' : 'Error' }">
 							<Text class="salNo" text="{v>position}"/>
