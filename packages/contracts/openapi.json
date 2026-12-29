@@ -12625,11 +12625,505 @@
         }
       }
     },
+    "/api/v1/itsm/status-events/{id}/review": {
+      "put": {
+        "summary": "Nachbetrachtung einer gelösten Störung; Kunden sehen sie nur, wenn sie veröffentlicht ist. Verlangt If-Match",
+        "tags": [
+          "itsm"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "cause",
+                  "measures",
+                  "published"
+                ],
+                "properties": {
+                  "cause": {
+                    "type": "string",
+                    "maxLength": 5000
+                  },
+                  "measures": {
+                    "type": "string",
+                    "maxLength": 5000
+                  },
+                  "published": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
     "/api/v1/portal/status": {
       "get": {
         "summary": "Statusseite: nur eigene und allgemein freigegebene Dienste, Störungen und Wartungen",
         "tags": [
           "portal"
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/portal/status/components/{id}": {
+      "get": {
+        "summary": "Statusseite des Kunden: ein Dienst mit Verfügbarkeit, Antwortzeiten, Ausfällen und Meldungen der letzten 90 Tage",
+        "tags": [
+          "portal"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "description": {
+                      "type": "string"
+                    },
+                    "group": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "description": "Gruppe des Dienstes"
+                    },
+                    "uptime": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "description": "nur bei Diensten, die Nexora selbst überwacht",
+                      "properties": {
+                        "percent": {
+                          "type": [
+                            "number",
+                            "null"
+                          ],
+                          "description": "Verfügbarkeit der letzten 90 Tage in Prozent"
+                        },
+                        "percentDay": {
+                          "type": [
+                            "number",
+                            "null"
+                          ],
+                          "description": "letzte 24 Stunden"
+                        },
+                        "percentWeek": {
+                          "type": [
+                            "number",
+                            "null"
+                          ],
+                          "description": "letzte 7 Tage"
+                        },
+                        "percentMonth": {
+                          "type": [
+                            "number",
+                            "null"
+                          ],
+                          "description": "letzte 30 Tage"
+                        },
+                        "days": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "day": {
+                                "type": "string",
+                                "format": "date"
+                              },
+                              "percent": {
+                                "type": [
+                                  "number",
+                                  "null"
+                                ],
+                                "description": "null: keine Daten"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    },
+                    "response": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "description": "Antwortzeiten in Millisekunden; nur wenn der Betreiber sie zeigt",
+                      "properties": {
+                        "day": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "at": {
+                                "type": "string",
+                                "format": "date-time"
+                              },
+                              "ms": {
+                                "type": [
+                                  "integer",
+                                  "null"
+                                ]
+                              },
+                              "failed": {
+                                "type": "boolean"
+                              }
+                            }
+                          }
+                        },
+                        "week": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "at": {
+                                "type": "string",
+                                "format": "date-time"
+                              },
+                              "ms": {
+                                "type": [
+                                  "integer",
+                                  "null"
+                                ]
+                              },
+                              "failed": {
+                                "type": "boolean"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    },
+                    "outages": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "startedAt": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "endedAt": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "format": "date-time"
+                          }
+                        }
+                      }
+                    },
+                    "events": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "kind": {
+                            "type": "string",
+                            "description": "incident oder maintenance"
+                          },
+                          "title": {
+                            "type": "string"
+                          },
+                          "state": {
+                            "type": "string",
+                            "description": "investigating, identified, monitoring, resolved, scheduled, in_progress, completed oder cancelled"
+                          },
+                          "severity": {
+                            "type": "string"
+                          },
+                          "startsAt": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "endsAt": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "format": "date-time"
+                          },
+                          "final": {
+                            "type": "boolean"
+                          },
+                          "components": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string"
+                                },
+                                "name": {
+                                  "type": "string"
+                                }
+                              }
+                            }
+                          },
+                          "updates": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "state": {
+                                  "type": "string"
+                                },
+                                "body": {
+                                  "type": "string"
+                                },
+                                "at": {
+                                  "type": "string",
+                                  "format": "date-time"
+                                }
+                              }
+                            }
+                          },
+                          "review": {
+                            "type": [
+                              "object",
+                              "null"
+                            ],
+                            "description": "veröffentlichte Nachbetrachtung",
+                            "properties": {
+                              "cause": {
+                                "type": "string"
+                              },
+                              "measures": {
+                                "type": "string"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/portal/status/history": {
+      "get": {
+        "summary": "Statusseite des Kunden: abgeschlossene Meldungen nach Monaten",
+        "tags": [
+          "portal"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{4}-(0[1-9]|1[0-2])$"
+            },
+            "in": "query",
+            "name": "month",
+            "required": false,
+            "description": "ohne Angabe der jüngste Monat mit Meldungen"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "months": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "month": {
+                            "type": "string"
+                          },
+                          "incidents": {
+                            "type": "integer"
+                          },
+                          "maintenance": {
+                            "type": "integer"
+                          }
+                        }
+                      }
+                    },
+                    "month": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "events": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "kind": {
+                            "type": "string",
+                            "description": "incident oder maintenance"
+                          },
+                          "title": {
+                            "type": "string"
+                          },
+                          "state": {
+                            "type": "string",
+                            "description": "investigating, identified, monitoring, resolved, scheduled, in_progress, completed oder cancelled"
+                          },
+                          "severity": {
+                            "type": "string"
+                          },
+                          "startsAt": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "endsAt": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "format": "date-time"
+                          },
+                          "final": {
+                            "type": "boolean"
+                          },
+                          "components": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string"
+                                },
+                                "name": {
+                                  "type": "string"
+                                }
+                              }
+                            }
+                          },
+                          "updates": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "state": {
+                                  "type": "string"
+                                },
+                                "body": {
+                                  "type": "string"
+                                },
+                                "at": {
+                                  "type": "string",
+                                  "format": "date-time"
+                                }
+                              }
+                            }
+                          },
+                          "review": {
+                            "type": [
+                              "object",
+                              "null"
+                            ],
+                            "description": "veröffentlichte Nachbetrachtung",
+                            "properties": {
+                              "cause": {
+                                "type": "string"
+                              },
+                              "measures": {
+                                "type": "string"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/portal/status/calendar": {
+      "get": {
+        "summary": "Statusseite des Kunden: alle Wartungen als Kalender zum Abonnieren (iCalendar)",
+        "tags": [
+          "portal"
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/portal/status/events/{id}/calendar": {
+      "get": {
+        "summary": "Statusseite des Kunden: eine Wartung als Kalendereintrag (iCalendar)",
+        "tags": [
+          "portal"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
         ],
         "responses": {
           "200": {
@@ -12801,9 +13295,22 @@
         }
       }
     },
-    "/api/v1/public/status/{token}": {
+    "/api/v1/itsm/status-subscribers": {
       "get": {
-        "summary": "Öffentliche Statusseite als JSON, ohne Anmeldung",
+        "summary": "Bestätigte und wartende E-Mail-Adressen der öffentlichen Statusseite",
+        "tags": [
+          "itsm"
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/itsm/status-subscribers/{id}": {
+      "delete": {
+        "summary": "Adresse austragen und löschen",
         "tags": [
           "itsm"
         ],
@@ -12811,115 +13318,606 @@
           {
             "schema": {
               "type": "string",
-              "maxLength": 100
+              "format": "uuid"
             },
             "in": "path",
-            "name": "token",
+            "name": "id",
             "required": true
           }
         ],
-        "security": [],
         "responses": {
           "200": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "company": {
-                      "type": "string"
-                    },
-                    "overall": {
-                      "type": "string",
-                      "description": "operational, maintenance, degraded, partial oder major"
-                    },
-                    "checkedAt": {
-                      "type": "string",
-                      "format": "date-time"
-                    },
-                    "components": {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "properties": {
-                          "name": {
-                            "type": "string"
-                          },
-                          "description": {
-                            "type": "string"
-                          },
-                          "state": {
-                            "type": "string",
-                            "description": "wie overall"
-                          }
-                        }
-                      }
-                    },
-                    "events": {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "properties": {
-                          "kind": {
-                            "type": "string",
-                            "description": "incident oder maintenance"
-                          },
-                          "title": {
-                            "type": "string"
-                          },
-                          "state": {
-                            "type": "string",
-                            "description": "investigating, identified, monitoring, resolved, scheduled, in_progress, completed oder cancelled"
-                          },
-                          "severity": {
-                            "type": "string"
-                          },
-                          "startsAt": {
-                            "type": "string",
-                            "format": "date-time"
-                          },
-                          "endsAt": {
-                            "type": [
-                              "string",
-                              "null"
-                            ],
-                            "format": "date-time"
-                          },
-                          "final": {
-                            "type": "boolean"
-                          },
-                          "components": {
-                            "type": "array",
-                            "items": {
-                              "type": "string"
-                            }
-                          },
-                          "updates": {
-                            "type": "array",
-                            "items": {
-                              "type": "object",
-                              "properties": {
-                                "state": {
-                                  "type": "string"
-                                },
-                                "body": {
-                                  "type": "string"
-                                },
-                                "at": {
-                                  "type": "string",
-                                  "format": "date-time"
-                                }
-                              }
-                            }
-                          }
-                        }
-                      }
-                    }
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/status-mail/open": {
+      "post": {
+        "summary": "Stand eines Abonnements hinter einem Link",
+        "tags": [
+          "itsm"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "token"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "token": {
+                    "type": "string",
+                    "pattern": "^[\\w-]{43}$"
                   }
                 }
               }
             }
+          }
+        },
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/status-mail/confirm": {
+      "post": {
+        "summary": "Anmeldung bestätigen",
+        "tags": [
+          "itsm"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "token"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "token": {
+                    "type": "string",
+                    "pattern": "^[\\w-]{43}$"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/status-mail/stop": {
+      "post": {
+        "summary": "Abmelden; die Adresse wird gelöscht",
+        "tags": [
+          "itsm"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "token"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "token": {
+                    "type": "string",
+                    "pattern": "^[\\w-]{43}$"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/itsm/monitors": {
+      "get": {
+        "summary": "Überwachte Anwendungen mit Zustand und Verfügbarkeit",
+        "tags": [
+          "itsm"
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      },
+      "post": {
+        "summary": "Prüfung anlegen. Bei heartbeat enthält nur diese Antwort die Adresse für das Lebenszeichen",
+        "tags": [
+          "itsm"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "kind",
+                  "name"
+                ],
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "http",
+                      "tcp",
+                      "heartbeat"
+                    ]
+                  },
+                  "name": {
+                    "type": "string",
+                    "maxLength": 100,
+                    "minLength": 1
+                  },
+                  "target": {
+                    "type": "string",
+                    "maxLength": 1000,
+                    "description": "http: Adresse; tcp: name:port; heartbeat: leer"
+                  },
+                  "method": {
+                    "type": "string",
+                    "enum": [
+                      "GET",
+                      "HEAD"
+                    ]
+                  },
+                  "expectStatus": {
+                    "type": "string",
+                    "maxLength": 100,
+                    "description": "Codes und Bereiche, z. B. 200-299,401"
+                  },
+                  "mustContain": {
+                    "type": "string",
+                    "maxLength": 200,
+                    "description": "muss in den ersten 512 KB der Antwort vorkommen"
+                  },
+                  "mustNotContain": {
+                    "type": "string",
+                    "maxLength": 200
+                  },
+                  "timeoutSeconds": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 30
+                  },
+                  "intervalSeconds": {
+                    "type": "integer",
+                    "minimum": 60,
+                    "maximum": 2678400,
+                    "description": "http und tcp höchstens 3600; heartbeat bis 31 Tage"
+                  },
+                  "graceSeconds": {
+                    "type": "integer",
+                    "minimum": 60,
+                    "maximum": 86400,
+                    "description": "nur heartbeat: erlaubte Verspätung"
+                  },
+                  "attempts": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 10
+                  },
+                  "slowMs": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ],
+                    "minimum": 50,
+                    "maximum": 30000
+                  },
+                  "certDays": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 90
+                  },
+                  "partnerId": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uuid"
+                  },
+                  "componentId": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uuid",
+                    "description": "Dienst der Statusseite"
+                  },
+                  "openTicket": {
+                    "type": "boolean",
+                    "description": "nur mit Kunde"
+                  },
+                  "queueId": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uuid"
+                  },
+                  "publish": {
+                    "type": "boolean",
+                    "description": "Statusmeldung zum Dienst selbst veröffentlichen"
+                  },
+                  "showResponse": {
+                    "type": "boolean",
+                    "description": "Antwortzeiten des Dienstes auf der Statusseite zeigen; nicht für heartbeat"
+                  },
+                  "active": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/itsm/uptime-report.csv": {
+      "get": {
+        "summary": "Verfügbarkeit eines Monats je Kunde und Prüfung als CSV. Mit partnerId nur dieser Kunde und was für alle gilt",
+        "tags": [
+          "itsm"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{4}-(0[1-9]|1[0-2])$"
+            },
+            "in": "query",
+            "name": "month",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "query",
+            "name": "partnerId",
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/itsm/monitors/{id}": {
+      "get": {
+        "summary": "Eine Prüfung mit Antwortzeiten der letzten 24 Stunden (je Viertelstunde), Tageswerten und Ausfällen",
+        "tags": [
+          "itsm"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      },
+      "put": {
+        "summary": "Prüfung ändern, pausieren oder fortsetzen; verlangt If-Match. Die Art steht fest",
+        "tags": [
+          "itsm"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "name"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "maxLength": 100,
+                    "minLength": 1
+                  },
+                  "target": {
+                    "type": "string",
+                    "maxLength": 1000,
+                    "description": "http: Adresse; tcp: name:port; heartbeat: leer"
+                  },
+                  "method": {
+                    "type": "string",
+                    "enum": [
+                      "GET",
+                      "HEAD"
+                    ]
+                  },
+                  "expectStatus": {
+                    "type": "string",
+                    "maxLength": 100,
+                    "description": "Codes und Bereiche, z. B. 200-299,401"
+                  },
+                  "mustContain": {
+                    "type": "string",
+                    "maxLength": 200,
+                    "description": "muss in den ersten 512 KB der Antwort vorkommen"
+                  },
+                  "mustNotContain": {
+                    "type": "string",
+                    "maxLength": 200
+                  },
+                  "timeoutSeconds": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 30
+                  },
+                  "intervalSeconds": {
+                    "type": "integer",
+                    "minimum": 60,
+                    "maximum": 2678400,
+                    "description": "http und tcp höchstens 3600; heartbeat bis 31 Tage"
+                  },
+                  "graceSeconds": {
+                    "type": "integer",
+                    "minimum": 60,
+                    "maximum": 86400,
+                    "description": "nur heartbeat: erlaubte Verspätung"
+                  },
+                  "attempts": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 10
+                  },
+                  "slowMs": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ],
+                    "minimum": 50,
+                    "maximum": 30000
+                  },
+                  "certDays": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 90
+                  },
+                  "partnerId": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uuid"
+                  },
+                  "componentId": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uuid",
+                    "description": "Dienst der Statusseite"
+                  },
+                  "openTicket": {
+                    "type": "boolean",
+                    "description": "nur mit Kunde"
+                  },
+                  "queueId": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uuid"
+                  },
+                  "publish": {
+                    "type": "boolean",
+                    "description": "Statusmeldung zum Dienst selbst veröffentlichen"
+                  },
+                  "showResponse": {
+                    "type": "boolean",
+                    "description": "Antwortzeiten des Dienstes auf der Statusseite zeigen; nicht für heartbeat"
+                  },
+                  "active": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      },
+      "delete": {
+        "summary": "Prüfung samt Messwerten löschen; verlangt If-Match. Tickets und Statusmeldungen bleiben",
+        "tags": [
+          "itsm"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/itsm/monitors/{id}/token": {
+      "post": {
+        "summary": "Neue Adresse für das Lebenszeichen; die alte gilt sofort nicht mehr. Verlangt If-Match",
+        "tags": [
+          "itsm"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/itsm/monitors/{id}/check": {
+      "post": {
+        "summary": "Jetzt prüfen; zählt wie jeder andere Versuch",
+        "tags": [
+          "itsm"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/itsm/monitors/test": {
+      "post": {
+        "summary": "Ziel einmal prüfen, ohne etwas zu speichern",
+        "tags": [
+          "itsm"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "kind",
+                  "target"
+                ],
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "http",
+                      "tcp"
+                    ]
+                  },
+                  "target": {
+                    "type": "string",
+                    "maxLength": 1000,
+                    "description": "http: Adresse; tcp: name:port; heartbeat: leer"
+                  },
+                  "method": {
+                    "type": "string",
+                    "enum": [
+                      "GET",
+                      "HEAD"
+                    ]
+                  },
+                  "expectStatus": {
+                    "type": "string",
+                    "maxLength": 100,
+                    "description": "Codes und Bereiche, z. B. 200-299,401"
+                  },
+                  "mustContain": {
+                    "type": "string",
+                    "maxLength": 200,
+                    "description": "muss in den ersten 512 KB der Antwort vorkommen"
+                  },
+                  "mustNotContain": {
+                    "type": "string",
+                    "maxLength": 200
+                  },
+                  "timeoutSeconds": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 30
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Default Response"
           }
         }
       }
@@ -13616,6 +14614,859 @@
         "responses": {
           "200": {
             "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/public/status/{token}": {
+      "get": {
+        "summary": "Öffentliche Statusseite als JSON, ohne Anmeldung",
+        "tags": [
+          "itsm"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 100
+            },
+            "in": "path",
+            "name": "token",
+            "required": true
+          }
+        ],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "company": {
+                      "type": "string"
+                    },
+                    "checkedAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "subscribe": {
+                      "type": "boolean",
+                      "description": "Meldungen lassen sich per E-Mail abonnieren"
+                    },
+                    "overall": {
+                      "type": "string",
+                      "description": "operational, maintenance, degraded, partial oder major"
+                    },
+                    "components": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "description": {
+                            "type": "string"
+                          },
+                          "group": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "description": "Gruppe des Dienstes"
+                          },
+                          "uptime": {
+                            "type": [
+                              "object",
+                              "null"
+                            ],
+                            "description": "nur bei Diensten, die Nexora selbst überwacht",
+                            "properties": {
+                              "percent": {
+                                "type": [
+                                  "number",
+                                  "null"
+                                ],
+                                "description": "Verfügbarkeit der letzten 90 Tage in Prozent"
+                              },
+                              "percentDay": {
+                                "type": [
+                                  "number",
+                                  "null"
+                                ],
+                                "description": "letzte 24 Stunden"
+                              },
+                              "percentWeek": {
+                                "type": [
+                                  "number",
+                                  "null"
+                                ],
+                                "description": "letzte 7 Tage"
+                              },
+                              "percentMonth": {
+                                "type": [
+                                  "number",
+                                  "null"
+                                ],
+                                "description": "letzte 30 Tage"
+                              },
+                              "days": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "day": {
+                                      "type": "string",
+                                      "format": "date"
+                                    },
+                                    "percent": {
+                                      "type": [
+                                        "number",
+                                        "null"
+                                      ],
+                                      "description": "null: keine Daten"
+                                    }
+                                  }
+                                }
+                              }
+                            }
+                          },
+                          "state": {
+                            "type": "string",
+                            "description": "operational, maintenance, degraded, partial oder major"
+                          }
+                        }
+                      }
+                    },
+                    "events": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "kind": {
+                            "type": "string",
+                            "description": "incident oder maintenance"
+                          },
+                          "title": {
+                            "type": "string"
+                          },
+                          "state": {
+                            "type": "string",
+                            "description": "investigating, identified, monitoring, resolved, scheduled, in_progress, completed oder cancelled"
+                          },
+                          "severity": {
+                            "type": "string"
+                          },
+                          "startsAt": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "endsAt": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "format": "date-time"
+                          },
+                          "final": {
+                            "type": "boolean"
+                          },
+                          "components": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string"
+                                },
+                                "name": {
+                                  "type": "string"
+                                }
+                              }
+                            }
+                          },
+                          "updates": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "state": {
+                                  "type": "string"
+                                },
+                                "body": {
+                                  "type": "string"
+                                },
+                                "at": {
+                                  "type": "string",
+                                  "format": "date-time"
+                                }
+                              }
+                            }
+                          },
+                          "review": {
+                            "type": [
+                              "object",
+                              "null"
+                            ],
+                            "description": "veröffentlichte Nachbetrachtung",
+                            "properties": {
+                              "cause": {
+                                "type": "string"
+                              },
+                              "measures": {
+                                "type": "string"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/public/status/{token}/components/{id}": {
+      "get": {
+        "summary": "Öffentliche Statusseite: ein Dienst mit Verfügbarkeit, Antwortzeiten, Ausfällen und Meldungen der letzten 90 Tage",
+        "tags": [
+          "itsm"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 100
+            },
+            "in": "path",
+            "name": "token",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "description": {
+                      "type": "string"
+                    },
+                    "group": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "description": "Gruppe des Dienstes"
+                    },
+                    "uptime": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "description": "nur bei Diensten, die Nexora selbst überwacht",
+                      "properties": {
+                        "percent": {
+                          "type": [
+                            "number",
+                            "null"
+                          ],
+                          "description": "Verfügbarkeit der letzten 90 Tage in Prozent"
+                        },
+                        "percentDay": {
+                          "type": [
+                            "number",
+                            "null"
+                          ],
+                          "description": "letzte 24 Stunden"
+                        },
+                        "percentWeek": {
+                          "type": [
+                            "number",
+                            "null"
+                          ],
+                          "description": "letzte 7 Tage"
+                        },
+                        "percentMonth": {
+                          "type": [
+                            "number",
+                            "null"
+                          ],
+                          "description": "letzte 30 Tage"
+                        },
+                        "days": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "day": {
+                                "type": "string",
+                                "format": "date"
+                              },
+                              "percent": {
+                                "type": [
+                                  "number",
+                                  "null"
+                                ],
+                                "description": "null: keine Daten"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    },
+                    "response": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "description": "Antwortzeiten in Millisekunden; nur wenn der Betreiber sie zeigt",
+                      "properties": {
+                        "day": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "at": {
+                                "type": "string",
+                                "format": "date-time"
+                              },
+                              "ms": {
+                                "type": [
+                                  "integer",
+                                  "null"
+                                ]
+                              },
+                              "failed": {
+                                "type": "boolean"
+                              }
+                            }
+                          }
+                        },
+                        "week": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "at": {
+                                "type": "string",
+                                "format": "date-time"
+                              },
+                              "ms": {
+                                "type": [
+                                  "integer",
+                                  "null"
+                                ]
+                              },
+                              "failed": {
+                                "type": "boolean"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    },
+                    "outages": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "startedAt": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "endedAt": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "format": "date-time"
+                          }
+                        }
+                      }
+                    },
+                    "events": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "kind": {
+                            "type": "string",
+                            "description": "incident oder maintenance"
+                          },
+                          "title": {
+                            "type": "string"
+                          },
+                          "state": {
+                            "type": "string",
+                            "description": "investigating, identified, monitoring, resolved, scheduled, in_progress, completed oder cancelled"
+                          },
+                          "severity": {
+                            "type": "string"
+                          },
+                          "startsAt": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "endsAt": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "format": "date-time"
+                          },
+                          "final": {
+                            "type": "boolean"
+                          },
+                          "components": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string"
+                                },
+                                "name": {
+                                  "type": "string"
+                                }
+                              }
+                            }
+                          },
+                          "updates": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "state": {
+                                  "type": "string"
+                                },
+                                "body": {
+                                  "type": "string"
+                                },
+                                "at": {
+                                  "type": "string",
+                                  "format": "date-time"
+                                }
+                              }
+                            }
+                          },
+                          "review": {
+                            "type": [
+                              "object",
+                              "null"
+                            ],
+                            "description": "veröffentlichte Nachbetrachtung",
+                            "properties": {
+                              "cause": {
+                                "type": "string"
+                              },
+                              "measures": {
+                                "type": "string"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/public/status/{token}/history": {
+      "get": {
+        "summary": "Öffentliche Statusseite: abgeschlossene Meldungen nach Monaten",
+        "tags": [
+          "itsm"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{4}-(0[1-9]|1[0-2])$"
+            },
+            "in": "query",
+            "name": "month",
+            "required": false,
+            "description": "ohne Angabe der jüngste Monat mit Meldungen"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 100
+            },
+            "in": "path",
+            "name": "token",
+            "required": true
+          }
+        ],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "months": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "month": {
+                            "type": "string"
+                          },
+                          "incidents": {
+                            "type": "integer"
+                          },
+                          "maintenance": {
+                            "type": "integer"
+                          }
+                        }
+                      }
+                    },
+                    "month": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "events": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "kind": {
+                            "type": "string",
+                            "description": "incident oder maintenance"
+                          },
+                          "title": {
+                            "type": "string"
+                          },
+                          "state": {
+                            "type": "string",
+                            "description": "investigating, identified, monitoring, resolved, scheduled, in_progress, completed oder cancelled"
+                          },
+                          "severity": {
+                            "type": "string"
+                          },
+                          "startsAt": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "endsAt": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "format": "date-time"
+                          },
+                          "final": {
+                            "type": "boolean"
+                          },
+                          "components": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string"
+                                },
+                                "name": {
+                                  "type": "string"
+                                }
+                              }
+                            }
+                          },
+                          "updates": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "state": {
+                                  "type": "string"
+                                },
+                                "body": {
+                                  "type": "string"
+                                },
+                                "at": {
+                                  "type": "string",
+                                  "format": "date-time"
+                                }
+                              }
+                            }
+                          },
+                          "review": {
+                            "type": [
+                              "object",
+                              "null"
+                            ],
+                            "description": "veröffentlichte Nachbetrachtung",
+                            "properties": {
+                              "cause": {
+                                "type": "string"
+                              },
+                              "measures": {
+                                "type": "string"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/public/status/{token}/calendar": {
+      "get": {
+        "summary": "Öffentliche Statusseite: alle Wartungen als Kalender zum Abonnieren (iCalendar)",
+        "tags": [
+          "itsm"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 100
+            },
+            "in": "path",
+            "name": "token",
+            "required": true
+          }
+        ],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/public/status/{token}/events/{id}/calendar": {
+      "get": {
+        "summary": "Öffentliche Statusseite: eine Wartung als Kalendereintrag (iCalendar)",
+        "tags": [
+          "itsm"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 100
+            },
+            "in": "path",
+            "name": "token",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/public/status/{token}/feed": {
+      "get": {
+        "summary": "Öffentliche Statusseite: Meldungen als Atom-Feed",
+        "tags": [
+          "itsm"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 100
+            },
+            "in": "path",
+            "name": "token",
+            "required": true
+          }
+        ],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/public/status/{token}/subscription": {
+      "post": {
+        "summary": "Meldungen per E-Mail bestellen; wirksam erst nach Bestätigung aus der E-Mail",
+        "tags": [
+          "itsm"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "email",
+                  "language"
+                ],
+                "properties": {
+                  "email": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 254
+                  },
+                  "language": {
+                    "type": "string",
+                    "enum": [
+                      "de",
+                      "en"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 100
+            },
+            "in": "path",
+            "name": "token",
+            "required": true
+          }
+        ],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/public/heartbeat/{token}": {
+      "get": {
+        "summary": "Lebenszeichen einer überwachten Anwendung; ein mitgesendeter Inhalt wird verworfen",
+        "tags": [
+          "itsm"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 100
+            },
+            "in": "path",
+            "name": "token",
+            "required": true
+          }
+        ],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Lebenszeichen einer überwachten Anwendung; ein mitgesendeter Inhalt wird verworfen",
+        "tags": [
+          "itsm"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 100
+            },
+            "in": "path",
+            "name": "token",
+            "required": true
+          }
+        ],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    }
+                  }
+                }
+              }
+            }
           }
         }
       }
@@ -48643,6 +50494,8 @@
               "type": "string",
               "enum": [
                 "customer_service_status",
+                "status_confirm",
+                "status_public",
                 "customer_created",
                 "customer_reply",
                 "customer_status",
@@ -48728,6 +50581,8 @@
               "type": "string",
               "enum": [
                 "customer_service_status",
+                "status_confirm",
+                "status_public",
                 "customer_created",
                 "customer_reply",
                 "customer_status",
@@ -48840,6 +50695,8 @@
               "type": "string",
               "enum": [
                 "customer_service_status",
+                "status_confirm",
+                "status_public",
                 "customer_created",
                 "customer_reply",
                 "customer_status",
@@ -49201,6 +51058,7 @@
                 "itsm_change",
                 "itsm_major",
                 "itsm_alert",
+                "itsm_monitor",
                 "itsm_expiry",
                 "itsm_status",
                 "ticket_escalated",
@@ -49354,6 +51212,7 @@
                 "itsm_change",
                 "itsm_major",
                 "itsm_alert",
+                "itsm_monitor",
                 "itsm_expiry",
                 "itsm_status",
                 "ticket_escalated",

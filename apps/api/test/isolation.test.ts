@@ -107,7 +107,7 @@ test("CMDB: Geräte, Beziehungen und Vorgangsbezüge sind für andere Mandanten 
 });
 
 test("ITSM: Vorgänge, Vorlagen und Protokolle bleiben im Mandanten und für Kunden unerreichbar", async () => {
-  const seeded = ["TicketQueues", "TicketQueueMembers", "TicketTags", "StepTemplates", "ReplyTemplates", "TicketTemplates", "AssignmentRules", "Problems", "ChangeTemplates", "Changes", "MaintenanceWindows", "StatusComponents", "Licenses", "LicenseAssignments", "CiTemplates"];
+  const seeded = ["TicketQueues", "TicketQueueMembers", "TicketTags", "StepTemplates", "ReplyTemplates", "TicketTemplates", "AssignmentRules", "Problems", "ChangeTemplates", "Changes", "MaintenanceWindows", "StatusComponents", "StatusGroups", "StatusTemplates", "Licenses", "LicenseAssignments", "CiTemplates"];
   for (const set of seeded) {
     expect([set, (await sued.get(`${O}/${set}`)).body.value]).toEqual([set, []]);
     const [own] = (await nord.get(`${O}/${set}?$top=1`)).body.value;
@@ -126,7 +126,8 @@ test("ITSM: Vorgänge, Vorlagen und Protokolle bleiben im Mandanten und für Kun
     "supplier_inquiry", "supplier_inquiry_item", "supplier_inquiry_supplier", "supplier_inquiry_price", "supplier_inquiry_list", "supplier_inquiry_reference", "supply_mail", "supply_reply", "supply_reply_file", "supply_reply_open",
     "purchase_agreement", "purchase_agreement_item", "purchase_agreement_progress", "purchase_agreement_list",
     "product_supplier_price", "product_list", "import_run", "import_row", "import_withdrawal", "vat_check", "supplier_link", "expense_refund", "expense_refund_item",
-    "worktime_rule", "worktime_person", "worktime_shift", "worktime_stamp", "worktime_correction", "worktime_month_event", "worktime_payout", "ola_clock", "maintenance_plan_qualification", "device_source", "device_link", "due_reminder", "project_baseline", "project_plan_import", "ticket_schedule", "repair_template", "repair_template_part", "service_order_photo", "service_report_mail", "time_sheet", "time_sheet_line", "calendar_feed", "estimate_overrun", "worktime_reduction"];
+    "worktime_rule", "worktime_person", "worktime_shift", "worktime_stamp", "worktime_correction", "worktime_month_event", "worktime_payout", "ola_clock", "maintenance_plan_qualification", "device_source", "device_link", "due_reminder", "project_baseline", "project_plan_import", "ticket_schedule", "repair_template", "repair_template_part", "service_order_photo", "service_report_mail", "time_sheet", "time_sheet_line", "calendar_feed", "estimate_overrun", "worktime_reduction",
+    "monitor", "monitor_state", "monitor_outage", "monitor_sample", "monitor_day", "status_group", "status_template", "status_subscriber"];
   await sys.db.asPrincipal({ tenantId: own.tenant_id, userId: "", membershipId: "", partnerId: own.id, permissions: new Set<string>() }, async (c) => {
     for (const table of internal) expect([table, (await c.query(`SELECT 1 FROM ${table}`)).rowCount]).toEqual([table, 0]);
   });
@@ -157,8 +158,8 @@ test("Jede Tabelle mit Mandantenbezug ist geschützt: RLS, Trennung, zusammenges
      WHERE n.nspname = 'public' AND c.relkind = 'r' ORDER BY 1`)).rows as { name: string; rls: boolean; audit: boolean }[];
   expect(tables.length).toBeGreaterThan(15);
   expect(tables.filter((t) => !t.rls).map((t) => t.name)).toEqual([]);
-  // Bewusst ohne Audit: das Protokoll selbst, technische Zähler (auch der Lesestand des Postfachs), Anmeldetoken, persönliche Ansichten und Hinweise
-  const unaudited = ["audit_event", "auth_token", "mail_cursor", "notification", "number_range", "session", "task_presence", "user_shortcut"];
+  // Bewusst ohne Audit: das Protokoll selbst, technische Zähler (auch der Lesestand des Postfachs), Messwerte der Überwachung (Einrichtung und Ausfälle stehen darin), Anmeldetoken, persönliche Ansichten und Hinweise
+  const unaudited = ["audit_event", "auth_token", "mail_cursor", "monitor_day", "monitor_sample", "monitor_state", "notification", "number_range", "session", "task_presence", "user_shortcut"];
   expect(tables.filter((t) => !t.audit && !unaudited.includes(t.name)).map((t) => t.name)).toEqual([]);
 
   const tenant = (await sys.owner.query("SELECT tenant_id, user_id FROM membership m JOIN app_user u ON u.id = m.user_id WHERE u.email = 'inhaber@suedwind.example'")).rows[0];

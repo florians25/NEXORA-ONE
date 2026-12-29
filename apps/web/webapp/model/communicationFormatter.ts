@@ -21,7 +21,7 @@ const lookup = (c: Controller, prefix: string, key: string | null | undefined) =
 const NOTICE_ICONS: Record<string, string> = {
 	ticket_created: "add-document", supplier_notice: "shipping-status", supplier_reply: "email", expense_refund: "money-bills", worktime_overtime: "time-overtime", time_sheet_due: "time-entry-request", device_sync: "synchronize", ticket_reply: "discussion-2", ticket_status: "status-in-process", ticket_assigned: "employee", sla_escalation: "alert", ola_overdue: "alert", einvoice_received: "receipt", ticket_note: "notes", ticket_file: "attachment", mail_review: "email", mail_bounce: "email", mail_reauth: "locked", contract_alert: "document-text", sales_decision: "sales-quote", sales_followup: "appointment",
 	workflow_notice: "process", workflow_approval: "accept", workflow_failed: "error",
-	itsm_change: "accept", itsm_major: "alert", itsm_alert: "marketing-campaign", itsm_expiry: "date-time", follow_up_due: "outgoing-call", ticket_escalated: "alert", ticket_held: "date-time", itsm_status: "status-in-process", doc_alarm: "alert", doc_privacy: "shield", system_alert: "stethoscope",
+	itsm_change: "accept", itsm_major: "alert", itsm_alert: "marketing-campaign", itsm_monitor: "status-in-process", itsm_expiry: "date-time", follow_up_due: "outgoing-call", ticket_escalated: "alert", ticket_held: "date-time", itsm_status: "status-in-process", doc_alarm: "alert", doc_privacy: "shield", system_alert: "stethoscope",
 	project_acceptance: "accept", security: "locked", repair_decision: "wrench", maintenance_overdue: "alert", estimate_overrun: "alert", report_ready: "pdf-attachment", visit: "appointment-2", inventory_due: "date-time", decision_needed: "accept", order_ready: "cart-approval", knowledge_due: "education"
 };
 

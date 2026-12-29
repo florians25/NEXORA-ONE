@@ -702,6 +702,19 @@ button.nxKpi:focus-visible { outline: 2px solid var(--sapContent_FocusColor); ou
 /* Links in Tabellen und Angaben: mindestens 24 Pixel hoch (WCAG 2.5.8) */
 .nxWork .sapMLnk, .mcFlat .sapMListTblCell .sapMLnk { line-height: 1.5rem; }
 
+/* ── Verfügbarkeit je Tag ── */
+.nxUptime { display: flex; align-items: flex-end; gap: clamp(1px, 0.25vw, 3px); height: 2rem; }
+.nxUptime > span { flex: 1 1 0; min-width: 1px; border-radius: 1px; height: 100%; }
+.nxUptime-full { background: var(--sapPositiveElementColor); }
+.nxUptime > .nxUptime-brief { background: var(--sapCriticalElementColor); height: 65%; }
+.nxUptime > .nxUptime-long { background: var(--sapNegativeElementColor); height: 35%; }
+.nxUptime > .nxUptime-none { background: var(--sapNeutralElementColor); height: 2px; }
+.nxUptimeAxis { display: flex; justify-content: space-between; color: var(--sapContent_LabelColor); padding-top: 0.25rem; }
+.nxGood.sapMText { color: var(--sapPositiveTextColor); }
+.nxBad.sapMText { color: var(--sapNegativeTextColor); }
+.nxMono.sapMText { font-family: var(--sapFontFamily); overflow-wrap: anywhere; }
+.nxMonitorTest { padding: 0 1rem 1rem; }
+
 /* ── Reiter „Daten“ und schmale Spalte ── */
 .nxWork .nxData.nxStack.nxStack { display: block; columns: 21rem; column-gap: 2.5rem; border: 0; padding: 0; }
 .nxWork .nxData > * { break-inside: avoid; }

@@ -1,0 +1,64 @@
+<mvc:View controllerName="nexora.web.controller.ItsmMonitor" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:core="sap.ui.core" xmlns:form="sap.ui.layout.form" xmlns:f="sap.f" xmlns:nx="nexora.web.control">
+	<f:DynamicPage id="page" backgroundDesign="List" preserveHeaderStateOnScroll="false" visible="{= ${w>/state} === 'ready' }">
+		<f:dependents><core:CommandExecution command="Edit" execute=".onEdit"/></f:dependents>
+		<f:title><f:DynamicPageTitle>
+			<f:breadcrumbs><Breadcrumbs><Link text="{i18n>itm.mon.title}" press=".onNavBack"/></Breadcrumbs></f:breadcrumbs>
+			<f:heading><Title id="title" text="{w>/record/name}" level="H1" wrapping="true"/></f:heading>
+			<f:content><ObjectStatus id="state" text="{parts: [{value: 'itm.state.'}, 'w>/record/state'], formatter: '.itm.text'}" state="{path: 'w>/record/state', formatter: '.itm.state'}" showStateIcon="true"/></f:content>
+			<f:actions>
+				<Button id="check" text="{i18n>itm.mon.check}" type="Emphasized" press=".onCheck" visible="{= !!${session>/can/tenant_write} &amp;&amp; !!${w>/record/active} &amp;&amp; ${w>/record/kind} !== 'heartbeat' }"/>
+				<Button id="renew" text="{i18n>itm.mon.renew}" press=".onRenew" visible="{= !!${session>/can/tenant_write} &amp;&amp; ${w>/record/kind} === 'heartbeat' }"/>
+				<Button id="edit" text="{i18n>edit}" press=".onEdit" visible="{= !!${session>/can/tenant_write} }"/>
+				<Button id="remove" text="{i18n>delete}" type="Transparent" press=".onRemove" visible="{= !!${session>/can/tenant_write} }"/>
+			</f:actions>
+		</f:DynamicPageTitle></f:title>
+		<f:header><f:DynamicPageHeader pinnable="false"><FlexBox wrap="Wrap" class="nxTiles nxFacts">
+			<ObjectAttribute title="{i18n>itm.mon.since}" text="{path: 'w>/record/since', formatter: '.formatter.dateTime'}"/>
+			<ObjectAttribute title="{i18n>itm.mon.checked}" text="{w>/record/checked}"/>
+			<ObjectAttribute title="{i18n>itm.mon.response}" text="{w>/record/response}" visible="{= ${w>/record/kind} !== 'heartbeat' }"/>
+			<ObjectAttribute title="{i18n>itm.mon.beatAt}" text="{path: 'w>/record/beatAt', formatter: '.formatter.dateTime'}" visible="{= !!${w>/record/beatAt} }"/>
+			<ObjectStatus title="{i18n>itm.mon.cert}" text="{w>/record/cert}" state="{w>/record/certState}" visible="{= !!${w>/record/certExpiresAt} }"/>
+		</FlexBox></f:DynamicPageHeader></f:header>
+		<f:content>
+			<VBox renderType="Bare" class="nxWorkHost"><VBox renderType="Bare" class="nxWork">
+				<VBox renderType="Bare" id="main" class="nxStack nxWorkMain">
+					<MessageStrip id="problem" type="{= ${w>/record/state} === 'down' ? 'Error' : 'Warning' }" showIcon="true" visible="{= !!${w>/record/why} }" text="{w>/record/why}"/>
+					<VBox renderType="Bare" class="nxCard nxStack">
+						<HBox renderType="Bare" class="nxCardHead nxHeadWrap"><Title text="{i18n>itm.mon.uptime}" level="H2"/><Text id="uptimeText" text="{w>/uptimeText}"/></HBox>
+						<nx:UptimeBar id="uptime" days="{w>/record/days}" label="{w>/uptimeLabel}" from="{i18n>itm.mon.ago}" to="{i18n>itm.mon.today}" unmeasured="{i18n>itm.mon.unmeasured}" tableText="{i18n>itm.mon.badDays}" dayHeader="{i18n>itm.mon.dayHead}" percentHeader="{i18n>itm.mon.uptime}"/>
+					</VBox>
+					<VBox renderType="Bare" class="nxCard" visible="{= ${w>/record/kind} !== 'heartbeat' }">
+						<HBox renderType="Bare" class="nxCardHead"><Title text="{i18n>itm.mon.trend}" level="H2" wrapping="true"/></HBox>
+						<Text class="nxMuted" text="{i18n>itm.mon.noTrend}" visible="{= !${w>/hasTrend} }"/>
+						<nx:TrendLines id="trend" visible="{= !!${w>/hasTrend} }" labels="{w>/labels}" series="{w>/series}" caption="{i18n>itm.mon.trend}" rowHeader="{i18n>itm.mon.time}" tableText="{i18n>hm.asTable}"/>
+					</VBox>
+					<Table id="outages" autoPopinMode="true" contextualWidth="Auto" growing="true" growingThreshold="20" noDataText="{i18n>itm.mon.noOutages}" ariaLabelledBy="outagesTitle" items="{path: 'w>/record/outages', templateShareable: false}">
+						<headerToolbar><Toolbar><Title id="outagesTitle" text="{i18n>itm.mon.outages} ({w>/record/outages/length})" level="H2"/></Toolbar></headerToolbar>
+						<columns><Column importance="High" width="9rem"><Text text="{i18n>itm.begin}"/></Column><Column importance="Medium" width="9rem"><Text text="{i18n>itm.end}"/></Column><Column importance="High" width="7rem"><Text text="{i18n>itm.mon.length}"/></Column><Column importance="Medium" width="12rem"><Text text="{i18n>itm.mon.reason}"/></Column><Column importance="Low" width="12rem"><Text text="{i18n>itm.mon.follow}"/></Column></columns>
+						<items><ColumnListItem vAlign="Middle">
+							<Text text="{path: 'w>startedAt', formatter: '.formatter.dateTime'}"/>
+							<ObjectStatus text="{w>ended}" state="{= ${w>endedAt} ? 'None' : 'Error' }"/>
+							<Text text="{w>length}"/><Text text="{w>why}"/>
+							<VBox renderType="Bare"><Link text="{w>ticketNumber}" press=".onOpenTicket" visible="{= !!${w>ticketId} }"/><Link text="{w>eventTitle}" wrapping="true" press=".onOpenStatus" visible="{= !!${w>eventId} }"/><Text text="{w>problem}" visible="{= !!${w>problem} }"/><Text text="–" visible="{= !${w>ticketId} &amp;&amp; !${w>eventId} &amp;&amp; !${w>problem} }"/></VBox>
+						</ColumnListItem></items>
+					</Table>
+				</VBox>
+				<VBox id="side" renderType="Bare" class="nxStack nxWorkSide">
+					<VBox id="detailCard" renderType="Bare" class="nxCard"><Title text="{i18n>details}" level="H2"/>
+						<form:SimpleForm layout="ResponsiveGridLayout" labelSpanXL="5" labelSpanL="5" labelSpanM="5" labelSpanS="5" columnsXL="1" columnsL="1" columnsM="1" backgroundDesign="Transparent" ariaLabelledBy="title">
+							<Label text="{i18n>itm.mon.kind}"/><Text text="{parts: [{value: 'itm.mon.kind.'}, 'w>/record/kind'], formatter: '.itm.text'}"/>
+							<Label text="{i18n>itm.mon.target}"/><Text text="{= ${w>/record/target} || '–' }"/>
+							<Label text="{i18n>itm.mon.interval}"/><Text text="{w>/record/every}"/>
+							<Label text="{i18n>itm.mon.attempts}"/><Text text="{= ${w>/record/kind} === 'heartbeat' ? '–' : ${w>/record/attempts} }"/>
+							<Label text="{i18n>itm.mon.conditions}"/><Text text="{w>/record/conditions}" renderWhitespace="true"/>
+							<Label text="{i18n>customer}"/><Link text="{= ${w>/record/partnerName} || '–' }" press=".onOpenPartner" enabled="{= !!${w>/record/partnerId} }"/>
+							<Label text="{i18n>itm.mon.component}"/><Link text="{= ${w>/record/componentName} || '–' }" press=".onOpenStatus" enabled="{= !!${w>/record/componentId} }"/>
+							<Label text="{i18n>itm.mon.g.then}"/><Text text="{w>/record/reaction}" renderWhitespace="true"/>
+						</form:SimpleForm>
+					</VBox>
+				</VBox>
+			</VBox></VBox>
+		</f:content>
+	</f:DynamicPage>
+	<IllustratedMessage visible="{= ${w>/state} === 'missing' }" illustrationType="sapIllus-PageNotFound" title="{i18n>notFoundTitle}" description="{i18n>notFoundText}"/>
+</mvc:View>

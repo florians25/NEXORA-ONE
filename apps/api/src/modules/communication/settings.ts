@@ -1,6 +1,6 @@
 import type { FastifyInstance } from "fastify";
 import { ESCALATION_RECIPIENTS, isEmail, MAIL_TEMPLATES, NOTIFICATION_EVENTS, renderTemplate, singleLine, validateTemplate, type Issue, type MailLanguage } from "@nexora/domain";
-import type { Config } from "../../config.ts";
+import { portalUrl, type Config } from "../../config.ts";
 import { audit, type Client, type Database, type Principal } from "../../db.ts";
 import { AppError, assertValid, validationError } from "../../errors.ts";
 import { requirePrincipal } from "../auth.ts";
@@ -93,6 +93,7 @@ const SAMPLE: Record<string, [de: string, en: string]> = {
   "sender.name": ["Alex Muster", "Alex Sample"], "document.number": ["AN-100001", "AN-100001"], "document.title": ["Arbeitsplätze erneuern", "Workplace renewal"], "document.total": ["1.190,00 €", "€1,190.00"], "document.valid": ["31.12.2026", "31 Dec 2026"], "portal.url": ["https://portal.example", "https://portal.example"],
   "message.subject": ["Frist läuft ab", "Due soon"], "record.number": ["INC-100001", "INC-100001"], "record.url": ["https://nexora.example/#/tickets", "https://nexora.example/#/tickets"],
   "alert.title": ["Störung: Sicherung", "Problem: Backup"], "alert.text": ["Der letzte Lauf ist fehlgeschlagen.", "The last run failed."], "system.url": ["https://nexora.example/#/system", "https://nexora.example/#/system"],
+  "status.title": ["E-Mail verzögert", "Email delayed"], "status.state": ["Wird untersucht", "Investigating"], "status.url": ["https://portal.example/#/status", "https://portal.example/#/status"],
   "sla.target": ["Reaktionsfrist", "Response time"], "sla.state": ["bald fällig", "due soon"], "sla.due": ["23.12.2026, 14:00", "23 Dec 2026, 14:00"],
   "order.number": ["SA-100001", "SA-100001"], "order.title": ["Kasse tauschen", "Replace till"], "visit.time": ["Dienstag, 5. Oktober 2027, 09:00–10:00 Uhr", "Tuesday 5 October 2027, 09:00–10:00"],
   "visit.previous": ["Montag, 4. Oktober 2027, 09:00–10:00 Uhr", "Monday 4 October 2027, 09:00–10:00"], "visit.place": ["Musterweg 1, 10115 Berlin", "Musterweg 1, 10115 Berlin"], "visit.note": ["Bitte halten Sie den Zugang frei.", "Please keep the entrance clear."],
@@ -209,7 +210,7 @@ export function settingsRoutes(app: FastifyInstance, { db, config }: { db: Datab
     const company = (await db.asPrincipal(p, (c) => c.query("SELECT name FROM tenant"))).rows[0].name;
     const values = {
       ...Object.fromEntries(Object.entries(SAMPLE).map(([k, v]) => [k, v[language === "en" ? 1 : 0]])), "company.name": company,
-      "ticket.url": new URL("/#/tickets/beispiel", config.publicUrl).href, "account.url": new URL("/#/invite/beispiel", config.publicUrl).href,
+      "ticket.url": new URL("/#/tickets/beispiel", config.publicUrl).href, "account.url": new URL("/#/invite/beispiel", config.publicUrl).href, "confirm.url": portalUrl(config, "status-mail/beispiel"), "unsubscribe.url": portalUrl(config, "status-mail/beispiel"),
     };
     return { subject: singleLine(renderTemplate(t.subject, values)), body: renderTemplate(t.body, values) };
   });

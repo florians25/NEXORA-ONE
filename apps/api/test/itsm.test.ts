@@ -315,7 +315,7 @@ describe("Statusseite und Zufriedenheit", () => {
     const view = await get("/api/v1/portal/status", mara);
     expect(view.overall).toBe("major");
     expect(view.components.find((k: Json) => k.name === "Kassensystem Lindental").state).toBe("major");
-    expect(Object.keys(view.events[0]).sort()).toEqual(["components", "endsAt", "final", "general", "id", "kind", "severity", "startsAt", "state", "title", "updates"]);
+    expect(Object.keys(view.events[0]).sort()).toEqual(["components", "endsAt", "final", "general", "id", "kind", "review", "severity", "startsAt", "state", "title", "updates"]);
     await sys.worker.drain();
     expect((await notices("itsm_status", mara)).map((n: Json) => n.data.title).sort()).toEqual(["E-Mail verzögert", "Kasse gestört"]);
     expect((await notices("itsm_status", voss)).map((n: Json) => n.data.title).sort()).toEqual(["E-Mail verzögert", "Postfach voll"]);
@@ -543,13 +543,15 @@ describe("Öffentliche Statusseite", () => {
     expect((await tech.call("POST", `${I}/status-events/${event.body.id}/updates`, { state: "identified", body: "Ursache gefunden." })).status).toBe(201);
 
     const { url } = await get(S), res = await open(url), page = res.json();
-    expect(res.body).not.toMatch(/GEHEIM|Lindental|Voss|Alex|INC-|[0-9a-f]{8}-[0-9a-f]{4}/);
-    expect(Object.keys(page).sort()).toEqual(["checkedAt", "company", "components", "events", "overall"]);
+    expect(res.body).not.toMatch(/GEHEIM|Lindental|Voss|Alex|INC-/);
+    // Kennungen gibt es nur für das Gezeigte: Dienst und Meldung
+    expect(new Set(res.body.match(/[0-9a-f]{8}-[0-9a-f-]{27}/g))).toEqual(new Set([shown.ID, event.body.id]));
+    expect(Object.keys(page).sort()).toEqual(["checkedAt", "company", "components", "events", "overall", "subscribe"]);
     expect(page).toMatchObject({ overall: "major", components: [{ name: "Hosting offen", description: "Webserver", state: "major" }] });
     expect(page.components).toHaveLength(1);
     expect(page.events).toHaveLength(1);
-    expect(Object.keys(page.events[0]).sort()).toEqual(["components", "endsAt", "final", "kind", "severity", "startsAt", "state", "title", "updates"]);
-    expect(page.events[0]).toMatchObject({ title: "Webserver langsam", state: "identified", endsAt: null, components: ["Hosting offen"] });
+    expect(Object.keys(page.events[0]).sort()).toEqual(["components", "endsAt", "final", "id", "kind", "review", "severity", "startsAt", "state", "title", "updates"]);
+    expect(page.events[0]).toMatchObject({ title: "Webserver langsam", state: "identified", endsAt: null, components: [{ id: shown.ID, name: "Hosting offen" }] });
     expect(page.events[0].updates.map((u: Json) => Object.keys(u).sort())).toEqual([["at", "body", "state"], ["at", "body", "state"]]);
 
     // Wird aus dem Dienst einer für einen Kunden, verschwindet die Meldung ganz, auch wenn sie noch als öffentlich gilt

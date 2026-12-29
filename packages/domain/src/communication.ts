@@ -18,6 +18,7 @@ export const NOTIFICATION_EVENTS: readonly NotificationEvent[] = [
   { key: "itsm_change", external: false, app: true, email: false, mailable: false },
   { key: "itsm_major", external: false, app: true, email: false, mailable: false },
   { key: "itsm_alert", external: false, app: true, email: false, mailable: false },
+  { key: "itsm_monitor", external: false, app: true, email: false, mailable: false },
   { key: "itsm_expiry", external: false, app: true, email: true, mailable: true },
   { key: "itsm_status", external: true, app: true, email: false, mailable: true },
   { key: "ticket_escalated", external: false, app: true, email: false, mailable: false },
@@ -83,6 +84,17 @@ export const MAIL_TEMPLATES: readonly MailTemplate[] = [
     key: "customer_service_status", audience: "customer", placeholders: ["recipient.name", "company.name", "status.title", "status.state", "message.text", "status.url"], ...letter(
       { subject: "{{status.state}}: {{status.title}}", body: "zu „{{status.title}}“ gibt es Neues. Stand: {{status.state}}\n\n{{message.text}}\n\nAlle Meldungen: {{status.url}}\n\nSie erhalten diese Nachricht, weil Statusmeldungen per E-Mail für Sie eingeschaltet sind. Abschalten können Sie das im Kundenportal oder mit einer kurzen Nachricht an uns." },
       { subject: "{{status.state}}: {{status.title}}", body: "there is news about “{{status.title}}”. Status: {{status.state}}\n\n{{message.text}}\n\nAll updates: {{status.url}}\n\nYou receive this message because status updates by email are switched on for you. You can switch them off in the customer portal or by sending us a short note." }),
+  },
+  // An Außenstehende ohne Zugang: Der Name ist nicht bekannt, die Anrede entfällt
+  {
+    key: "status_confirm", audience: "customer", placeholders: ["company.name", "confirm.url"],
+    de: { subject: "Bitte bestätigen: Statusmeldungen von {{company.name}}", body: "Guten Tag,\n\nmit dieser Adresse wurden Statusmeldungen von {{company.name}} bestellt. Bitte bestätigen Sie das hier:\n{{confirm.url}}\n\nHaben Sie nichts bestellt, müssen Sie nichts tun. Ohne Bestätigung erhalten Sie keine Meldungen, und die Adresse wird nach zwei Tagen gelöscht.\n\n{{company.name}}" },
+    en: { subject: "Please confirm: status updates from {{company.name}}", body: "Hello,\n\nstatus updates from {{company.name}} were requested for this address. Please confirm here:\n{{confirm.url}}\n\nIf you did not request this, there is nothing you need to do. Without confirmation you will receive no updates and the address will be deleted after two days.\n\n{{company.name}}" },
+  },
+  {
+    key: "status_public", audience: "customer", placeholders: ["company.name", "status.title", "status.state", "message.text", "unsubscribe.url"],
+    de: { subject: "{{status.state}}: {{status.title}}", body: "Guten Tag,\n\nzu „{{status.title}}“ gibt es Neues. Stand: {{status.state}}\n\n{{message.text}}\n\n{{company.name}}\n\nKeine Statusmeldungen mehr erhalten: {{unsubscribe.url}}" },
+    en: { subject: "{{status.state}}: {{status.title}}", body: "Hello,\n\nthere is news about “{{status.title}}”. Status: {{status.state}}\n\n{{message.text}}\n\n{{company.name}}\n\nStop receiving status updates: {{unsubscribe.url}}" },
   },
   {
     key: "customer_created", audience: "customer", placeholders: [...COMMON, "ticket.description"],
@@ -355,6 +367,8 @@ export function validateTemplate(key: string, t: TemplateText): Issue[] {
   }
   // Ohne den Link wäre die Nachricht wertlos
   if ((key === "account_link" || key === "password_reset") && !issues.length && !/\{\{\s*account\.url\s*\}\}/.test(t.body)) issues.push({ field: "body", code: "PLACEHOLDER_MISSING" });
+  // Ohne diese Links ließe sich weder zustimmen noch abmelden
+  for (const [own, link] of [["status_confirm", "confirm.url"], ["status_public", "unsubscribe.url"]] as const) if (key === own && !issues.length && !new RegExp(`\\{\\{\\s*${link.replace(".", "\\.")}\\s*\\}\\}`).test(t.body)) issues.push({ field: "body", code: "PLACEHOLDER_MISSING" });
   if (key === "customer_signature" && !issues.length && !/\{\{\s*sign\.url\s*\}\}/.test(t.body)) issues.push({ field: "body", code: "PLACEHOLDER_MISSING" });
   return issues;
 }

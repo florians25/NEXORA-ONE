@@ -15,6 +15,7 @@ const STATES: Record<string, ValueState> = {
 	investigating: BAD, identified: WARN, monitoring: INFO,
 	operational: GOOD, degraded: WARN, partial: WARN, major: BAD, maintenance: INFO, scheduled: INFO, in_progress: WARN, completed: GOOD,
 	success: GOOD, failed: BAD, backed_out: WARN, open: BAD, created: GOOD, updated: INFO, ignored: NONE, unassigned: WARN,
+	up: GOOD, slow: WARN, down: BAD, paused: NONE,
 	emergency: BAD, freeze: BAD, outside_window: WARN, same_item: BAD, dependent_item: WARN
 };
 
@@ -47,13 +48,14 @@ export function itsmNotice(c: Controller, event: string, data: ItsmNotice): stri
 		const kind = lookup(c, data.kind === "license" ? "itm.license" : `ciType.${data.kind}`);
 		return text(Number(data.days) < 0 ? "comm.notice.itsm_expired" : "comm.notice.itsm_expiry", [kind, data.partner, formatter.day(data.due)]);
 	}
+	if (event === "itsm_monitor") return text(`comm.notice.itsm_monitor_${data.state}`, [data.state === "cert" ? formatter.day(data.due) : data.error ? lookup(c, `itm.mon.failure.${data.error}`) : ""]);
 	const state = data.state ? lookup(c, `itm.state.${data.state}`) : "";
 	if (event === "itsm_change" && data.state === "approval") return text("comm.notice.itsm_change_approval", [data.actor]);
 	return text(`comm.notice.${event}`, [data.actor ?? "", state]);
 }
 /** Ziel eines Hinweises: Route und Parameter */
 export function itsmTarget(data: ItsmNotice): [string, Record<string, string>] | null {
-	const routes: Record<string, string> = { change: "change", major: "major", asset: "asset", license: "license", events: "alerts", status: "status" };
+	const routes: Record<string, string> = { change: "change", major: "major", asset: "asset", license: "license", events: "alerts", status: "status", monitor: "monitor" };
 	if (data.route === "follow_ups") return ["desk", { "?query": { tab: "followUps" } } as never];
 	const route = routes[data.route];
 	return route ? [route, data.id && !["alerts", "status"].includes(route) ? { id: data.id } : {}] : null;

@@ -177,6 +177,16 @@ a.nx-row .nx-row-text { flex-basis: 0; }
 @media (max-width: 65.98rem) { .cds--side-nav:not(.cds--side-nav--expanded) { visibility: hidden; } }
 .nx-error { color: $text-error; }
 
+// ── Verfügbarkeit je Tag ──
+.nx-uptime { display: flex; flex-direction: column; inline-size: 100%; min-inline-size: 0; }
+.nx-uptime { gap: $spacing-02; details { @include type-style("label-01"); ul { padding-block-start: $spacing-02; } } summary { cursor: pointer; color: $link-primary; padding-block: $spacing-02; &:focus-visible { outline: 2px solid $focus; } } }
+.nx-uptime-bars { display: flex; align-items: flex-end; gap: $spacing-01; block-size: $spacing-07; @include breakpoint-down(md) { gap: 1px; } > span { flex: 1 1 0; min-inline-size: 1px; block-size: 100%; } }
+.nx-uptime-full { background: $support-success; }
+.nx-uptime-bars > .nx-uptime-brief { background: $support-warning; block-size: 65%; }
+.nx-uptime-bars > .nx-uptime-long { background: $support-error; block-size: 35%; }
+.nx-uptime-bars > .nx-uptime-none { background: $border-strong-01; block-size: $spacing-01; }
+.nx-uptime-axis { display: flex; justify-content: space-between; gap: $spacing-03; color: $text-secondary; @include type-style("label-01"); }
+
 // ── Startseite und Auswertung ──
 .nx-overall-line { padding: $spacing-04 $spacing-05; gap: $spacing-04; color: $text-primary; text-decoration: none; &:hover { background: $layer-hover-01; } &:focus-visible { outline: 2px solid $focus; outline-offset: -2px; } svg { flex: none; } }
 .nx-contact { display: inline-flex; align-items: center; gap: $spacing-03; align-self: flex-start; }
@@ -192,3 +202,21 @@ a.nx-row .nx-row-text { flex-basis: 0; }
 .nx-bar-label { text-align: center; color: $text-secondary; white-space: nowrap; @include type-style("label-01"); }
 .nx-figures .nx-facts-row { @include breakpoint-down(md) { grid-template-columns: 1fr 1fr; } }
 .nx-table { inline-size: 100%; max-inline-size: 30rem; border-collapse: collapse; margin-block-start: $spacing-04; th, td { padding: $spacing-03; border-block-end: 1px solid $border-subtle-01; text-align: end; font-variant-numeric: tabular-nums; } th:first-child { text-align: start; font-weight: 400; } }
+
+// ── Statusseite ──
+h5 { @include type-style("heading-compact-01"); }
+.nx-stack-small { display: flex; flex-direction: column; gap: $spacing-03; }
+.nx-fold { display: flex; flex-direction: column; gap: $spacing-03; > .nx-fold-body { padding-block: $spacing-03 $spacing-05; } .nx-card > & + & { border-block-start: 1px solid $border-subtle-01; padding-block-start: $spacing-05; } }
+.nx-fold-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: $spacing-02 $spacing-05; min-block-size: $spacing-08; > :is(h3, h4) { flex: 1 1 12rem; min-inline-size: 0; } h4 { @include type-style("heading-compact-01"); }
+  button { display: flex; align-items: center; gap: $spacing-03; inline-size: 100%; min-block-size: $spacing-08; padding: 0; border: 0; background: none; color: inherit; font: inherit; letter-spacing: inherit; text-align: start; cursor: pointer; svg { flex: none; fill: $icon-primary; transform: rotate(-90deg); &.nx-fold-open { transform: none; } } &:hover span { text-decoration: underline; } &:focus-visible { outline: 2px solid $focus; } } }
+.nx-plain { list-style: none; display: flex; flex-direction: column; gap: $spacing-02; }
+.nx-lines { gap: 0; > li { display: flex; flex-direction: column; gap: $spacing-03; padding-block: $spacing-05; border-block-start: 1px solid $border-subtle-01; &:first-child { border: 0; padding-block-start: 0; } &:last-child { padding-block-end: 0; } > .nx-split { inline-size: 100%; } } summary { cursor: pointer; color: $link-primary; &:focus-visible { outline: 2px solid $focus; } } }
+.nx-updates { list-style: none; display: flex; flex-direction: column; gap: $spacing-04; margin-block-start: $spacing-03; padding-inline-start: $spacing-05; border-inline-start: 1px solid $border-subtle-01; }
+.nx-periods { display: flex; flex-wrap: wrap; gap: $spacing-02 $spacing-06; font-variant-numeric: tabular-nums; @include type-style("body-compact-01"); > div { display: flex; gap: $spacing-03; } dt { color: $text-secondary; } @include breakpoint-down(md) { display: grid; grid-template-columns: 1fr 1fr; > div { flex-direction: column; gap: 0; } dt { @include type-style("label-01"); } } }
+.nx-trend { gap: $spacing-02; svg { display: block; inline-size: 100%; block-size: 8rem; border-block-end: 1px solid $border-subtle-01; } polyline { fill: none; stroke: $border-interactive; stroke-width: 2px; stroke-linecap: round; stroke-linejoin: round; } }
+.nx-trend-failed { fill: $support-error; opacity: .3; }
+.nx-trend-hit { fill: transparent; &:hover { fill: $text-primary; fill-opacity: .12; } }
+.nx-plan { display: grid; gap: $spacing-06; align-items: start; @include breakpoint(lg) { grid-template-columns: 18rem minmax(0, 1fr); } > * { min-inline-size: 0; } }
+.nx-month-head { display: flex; align-items: center; justify-content: space-between; max-inline-size: 20rem; }
+.nx-month { inline-size: 100%; max-inline-size: 20rem; table-layout: fixed; border-collapse: separate; border-spacing: 2px; text-align: center; font-variant-numeric: tabular-nums; th { color: $text-secondary; font-weight: 400; @include type-style("label-01"); } abbr { text-decoration: none; } td { block-size: $spacing-07; vertical-align: middle; } td[aria-current] { box-shadow: inset 0 0 0 1px $border-strong-01; } td.nx-month-planned { background: $background-brand; color: $text-on-color; font-weight: 600; } }
+.nx-icon-link { display: inline-flex; align-items: center; gap: $spacing-03; align-self: flex-start; svg { fill: currentColor; } }

@@ -1,4 +1,5 @@
 import { addDays, assessChange, localDay, startOfDay } from "@nexora/domain";
+import { newToken, sha256 } from "../crypto.ts";
 import type { Database, Principal } from "../db.ts";
 import { assessmentInput } from "../modules/itsm/impact.ts";
 
@@ -40,8 +41,11 @@ export async function seedItsm(db: Database, p: Principal, technicianId: string,
   await create(p, { PartnerID: bakery, Name: "Bürosoftware Standard", Vendor: "Nordbüro Software", Metric: "device", Quantity: 1, ExpiresOn: addDays(today, 45) }, "Licenses").then(async (LicenseID) => {
     for (const CiID of [till, server]) await create(p, { LicenseID, CiID }, "LicenseAssignments");
   });
-  const mail = await create(p, { Name: "E-Mail-Dienst", Description: "Senden, Empfangen und Kalender", Position: 10 }, "StatusComponents");
-  await create(p, { Name: "Fernwartung", Description: "Fernzugriff durch unser Team", Position: 20 }, "StatusComponents");
+  const applications = await create(p, { Name: "Anwendungen", Position: 10 }, "StatusGroups"), lines = await create(p, { Name: "Internet und Netz", Position: 20 }, "StatusGroups");
+  const mail = await create(p, { Name: "E-Mail-Dienst", Description: "Senden, Empfangen und Kalender", Position: 10, GroupID: applications }, "StatusComponents");
+  const remote = await create(p, { Name: "Fernwartung", Description: "Fernzugriff durch unser Team", Position: 20, GroupID: lines }, "StatusComponents");
+  await create(p, { Name: "E-Mail verzögert", Kind: "incident", Title: "E-Mails kommen verzögert an", Severity: "degraded", Body: "Zurzeit kommen E-Mails verspätet an. Es geht keine Nachricht verloren. Wir melden uns, sobald wir mehr wissen." }, "StatusTemplates");
+  await create(p, { Name: "Wartung am Abend", Kind: "maintenance", Title: "Wartung am Abend", Body: "Wir spielen Aktualisierungen ein. In dieser Zeit kann der Dienst kurz nicht erreichbar sein." }, "StatusTemplates");
 
   await db.asPrincipal(p, async (c) => {
     const link = (column: "problem_id" | "change_id", id: string, target: "task_id" | "ci_id" | "target_problem_id", to: string) => c.query(`INSERT INTO itsm_link (tenant_id, ${column}, ${target}) VALUES ($1,$2,$3)`, [p.tenantId, id, to]);
@@ -63,5 +67,28 @@ export async function seedItsm(db: Database, p: Principal, technicianId: string,
       [p.tenantId, at(addDays(today, 6), 20), at(addDays(today, 6), 22)])).rows[0].id;
     await c.query("INSERT INTO status_event_scope (tenant_id, event_id, component_id) VALUES ($1,$2,$3)", [p.tenantId, event, mail]);
     await c.query("INSERT INTO status_event_update (tenant_id, event_id, state, body) VALUES ($1,$2,'scheduled','Während der Wartung können E-Mails verzögert zugestellt werden. Es geht keine Nachricht verloren.')", [p.tenantId, event]);
+    // Zwei gelöste Störungen für das Archiv, eine davon mit Nachbetrachtung
+    const past = async (ago: number, minutes: number, title: string, severity: string, service: string, steps: [state: string, body: string][], review: [cause: string, measures: string] = ["", ""]) => {
+      const id = (await c.query("INSERT INTO status_event (tenant_id, kind, title, state, severity, starts_at, ends_at, published, general, cause, measures, review_published) VALUES ($1,'incident',$2,'resolved',$3,$4::timestamptz,$4::timestamptz + make_interval(mins => $5),true,true,$6,$7,$6 <> '') RETURNING id", [p.tenantId, title, severity, at(addDays(today, -ago), 9), minutes, ...review])).rows[0].id;
+      await c.query("INSERT INTO status_event_scope (tenant_id, event_id, component_id) VALUES ($1,$2,$3)", [p.tenantId, id, service]);
+      for (const [i, [state, text]] of steps.entries()) await c.query("INSERT INTO status_event_update (tenant_id, event_id, state, body, created_at) VALUES ($1,$2,$3,$4,$5::timestamptz + make_interval(mins => $6))", [p.tenantId, id, state, text, at(addDays(today, -ago), 9), i === steps.length - 1 ? minutes : i * 10]);
+    };
+    await past(47, 95, "E-Mail nicht erreichbar", "major", mail, [["investigating", "Der E-Mail-Dienst ist nicht erreichbar. Wir suchen die Ursache."], ["identified", "Ein voller Datenträger hat den Dienst angehalten. Wir schaffen Platz."], ["resolved", "Der E-Mail-Dienst läuft wieder. Verzögerte Nachrichten wurden zugestellt."]],
+      ["Ein Protokoll war unbemerkt gewachsen und hatte den Datenträger gefüllt.", "Protokolle werden jetzt täglich gekürzt. Eine Warnung meldet knappen Speicher zwei Wochen im Voraus."]);
+    await past(12, 18, "E-Mails kommen verzögert an", "degraded", mail, [["investigating", "E-Mails kommen zurzeit verspätet an."], ["resolved", "Die Verzögerung ist behoben."]]);
+
+    // Überwachung: alle pausiert, damit die Demodaten nie ein fremdes Ziel abrufen; die Tageswerte sind erfunden
+    const watch = async (values: Record<string, unknown>, days: number, bad: Record<number, number>) => {
+      const columns = Object.keys(values), id = (await c.query(`INSERT INTO monitor (tenant_id, active, ${columns.join(", ")}) VALUES ($1, false, ${columns.map((_, i) => `$${i + 2}`).join(", ")}) RETURNING id`, [p.tenantId, ...Object.values(values)])).rows[0].id as string;
+      await c.query("INSERT INTO monitor_state (tenant_id, monitor_id) VALUES ($1,$2)", [p.tenantId, id]);
+      await c.query("INSERT INTO monitor_day (tenant_id, monitor_id, day, measured_seconds, down_seconds) SELECT $1, $2, x.day, 86400, x.down FROM unnest($3::date[], $4::int[]) AS x(day, down)",
+        [p.tenantId, id, Array.from({ length: days }, (_, i) => addDays(today, -i - 1)), Array.from({ length: days }, (_, i) => (bad[i + 1] ?? 0) * 60)]);
+      for (const [ago, minutes] of Object.entries(bad)) await c.query("INSERT INTO monitor_outage (tenant_id, monitor_id, started_at, ended_at, error) VALUES ($1,$2,$3::timestamptz,$3::timestamptz + make_interval(mins => $4),$5)",
+        [p.tenantId, id, at(addDays(today, -Number(ago)), 9), minutes, values.kind === "heartbeat" ? "missed" : "timeout"]);
+    };
+    await watch({ name: "Webmail", kind: "http", target: "https://webmail.nordlicht.example/", component_id: mail, slow_ms: 2000, show_response: true }, 90, { 12: 18, 47: 95 });
+    await watch({ name: "Fernwartung", kind: "tcp", target: "fernwartung.nordlicht.example:443", component_id: remote }, 60, { 30: 7 });
+    // Ohne gültiges Geheimnis: Zum Verwenden wird eine neue Adresse erzeugt
+    await watch({ name: "Nächtliche Datensicherung", kind: "heartbeat", target: "", token_hash: sha256(newToken()), interval_seconds: 86_400, grace_seconds: 7200, partner_id: bakery }, 90, { 21: 340 });
   });
 }

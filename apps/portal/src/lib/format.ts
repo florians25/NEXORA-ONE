@@ -47,6 +47,12 @@ export function hours(value: Text): string {
   return t("por.hours", [`${minutes < 0 ? "-" : ""}${Math.floor(abs / 60)}:${String(abs % 60).padStart(2, "0")}`]);
 }
 
+/** Dauer mit höchstens zwei Einheiten: „1 Std. 35 Min.“, mindestens eine Minute */
+export function lasting(minutes: number): string {
+  const all = Math.max(1, Math.round(minutes)), parts = [[Math.floor(all / 1440), "day"], [Math.floor(all / 60) % 24, "hour"], [all % 60, "minute"]] as const;
+  return parts.filter(([n]) => n > 0).slice(0, 2).map(([n, unit]) => intl(Intl.NumberFormat, { style: "unit", unit, unitDisplay: "short" }).format(n)).join(" ");
+}
+
 // ── Zahlen ──
 const zero = (value: Text) => !value || /^-?0*(\.0*)?$/.test(value);
 /** Beträge bleiben von der Datenbank bis zur Ausgabe Zeichenketten: Intl stellt die Zeichenkette dar, ohne sie in eine Gleitkommazahl zu wandeln. */

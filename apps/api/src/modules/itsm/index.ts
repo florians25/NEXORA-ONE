@@ -5,19 +5,23 @@ import type { Model } from "../../odata/edm.ts";
 import { assetRoutes } from "./assets.ts";
 import { deviceSyncRoutes } from "./device-sync.ts";
 import { eventRoutes } from "./events.ts";
+import { monitorRoutes } from "./monitor-routes.ts";
 import { olaRoutes } from "./ola.ts";
 import { processRoutes } from "./processes.ts";
 import { publicStatusRoutes } from "./public-status.ts";
+import { statusMailRoutes } from "./status-mail.ts";
 import { qualityRoutes } from "./quality.ts";
 import { statusRoutes } from "./status.ts";
 import { ticketRoutes } from "./tickets.ts";
 
-/** ITSM-Ausbau: Ticket-Organisation, Problem, Change, Major Incident, Statusseite, Qualität, Lizenzen und Ereigniseingang. */
+/** ITSM-Ausbau: Ticket-Organisation, Problem, Change, Major Incident, Statusseite, Überwachung, Qualität, Lizenzen und Ereigniseingang. */
 export async function itsmPlugin(app: FastifyInstance, options: { db: Database; config: Config; model: Model }) {
   ticketRoutes(app, options);
   processRoutes(app, options);
   statusRoutes(app, options);
   publicStatusRoutes(app, options);
+  statusMailRoutes(app, options);
+  monitorRoutes(app, options);
   qualityRoutes(app, options);
   olaRoutes(app, options);
   assetRoutes(app, options);
