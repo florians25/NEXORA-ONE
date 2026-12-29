@@ -609,3 +609,4 @@ button.nxKpi:focus-visible { outline: 2px solid var(--sapContent_FocusColor); ou
 .nxWorkSide .nxKpis { gap: 0.25rem; }
 .nxWorkSide .nxKpiValue { font-size: 1rem; }
 .nxWorkSide .sapMListTbl, .nxWorkSide .sapMListNoData { text-align: start; padding-inline-start: 0; }
+.nxWorkSide .sapMPanelContent > .sapMLnk { min-height: 1.5rem; line-height: 1.5rem; }

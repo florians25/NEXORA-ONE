@@ -224,6 +224,22 @@ describe("Reparatur mit Voranschlag, Freigabe, Teilen, Qualitätsprüfung und Ab
     expect(await code(tech.call("POST", `${R}/repairs`, { partnerId: bakery, ...intake, billing: "goodwill" }))).toEqual([422, "VALIDATION"]);
   });
 
+  test("Rechnung aus der Reparatur: Entwurf aus offenen Positionen, beide zeigen aufeinander", async () => {
+    const id = await diagnosed({ billing: "flat", flatPrice: "120.00", budgetLimit: "500" });
+    await ok(status(id, "in_repair"), 200);
+    await ok(patch(id, { workSummary: "Lüfter getauscht" }), 200);
+    await ok(status(id, "quality"), 200);
+    await quality(id);
+    await ok(status(id, "ready"), 200);
+    const o = await load(id, nord), open = o.billables.filter((b: Json) => b.status === "open");
+    expect(open.map((b: Json) => [b.net, b.invoiceId])).toEqual([["120.00", null]]);
+    expect((await load(id)).billables?.[0] ?? {}).not.toHaveProperty("invoiceId"); // Technik sieht keine Rechnungen
+    const invoice = await ok(nord.call("POST", `${R}/invoices`, { partnerId: o.partnerId, billableItemIds: open.map((b: Json) => b.id), title: "Reparatur", reference: { type: "repair", id, label: o.number } }));
+    expect((await load(id, nord)).billables).toMatchObject([{ status: "drafted", invoiceId: invoice.id, invoiceNumber: null }]);
+    const flow = (await nord.get(`${R}/document-flow/repair/${id}`)).body;
+    expect(flow.nodes.filter((n: Json) => n.type === "invoice").map((n: Json) => [n.id, n.status])).toEqual([[invoice.id, "draft"]]);
+    expect(flow.edges).toHaveLength(1);
+  });
   test("Zeiten aus der Zeiterfassung werden nicht doppelt berechnet", async () => {
     const order = await one("SELECT id, partner_id FROM service_order WHERE title LIKE 'Bondrucker%'"), type = await one("SELECT id FROM activity_type WHERE tenant_id = $1 AND billable LIMIT 1", [tenant]);
     const entry = await one("INSERT INTO time_entry (tenant_id, user_id, partner_id, order_id, activity_type_id, billable, status, source, day, work_seconds, billable_minutes) VALUES ($1,$2,$3,$4,$5,true,'released','manual',(now() AT TIME ZONE 'Europe/Berlin')::date,3600,60) RETURNING id", [tenant, alex, order.partner_id, order.id, type.id]);
