@@ -753,3 +753,10 @@ button.nxKpi:focus-visible { outline: 2px solid var(--sapContent_FocusColor); ou
 .nxFlowSteps > .sapMText[data-state="done"] { border-color: var(--sapPositiveElementColor); }
 .nxFlowSteps > .sapMText[data-state="current"] { border-color: var(--sapInformativeElementColor); color: var(--sapTextColor); font-weight: 600; }
 .nxFlowOrder { gap: 0 0.5rem; margin-top: 0.125rem; }
+
+/* Fakturavorrat: Vorgang als Zeile, seine Leistungen eingerückt darunter */
+.nxBillRow { display: flex; gap: 0.75rem; align-items: flex-start; min-width: 0; }
+.nxBillRow > .sapUiIcon { flex: none; margin-top: 0.125rem; color: var(--sapContent_IconColor); cursor: pointer; }
+[data-row="item"] .nxBillRow { padding-inline-start: 1.75rem; }
+[data-row="group"] .nxBillMain { font-weight: 600; }
+.nxBillables .sapMListTblCell { padding-top: 0.375rem; padding-bottom: 0.375rem; }

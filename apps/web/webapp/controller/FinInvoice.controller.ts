@@ -3,6 +3,7 @@ import type { Button$PressEvent } from "sap/m/Button";
 import type Dialog from "sap/m/Dialog";
 import type { ListItemBase$PressEvent } from "sap/m/ListItemBase";
 import Menu from "sap/m/Menu";
+import MessageBox from "sap/m/MessageBox";
 import MenuItem from "sap/m/MenuItem";
 import type SelectDialog from "sap/m/SelectDialog";
 import type { SelectDialog$ConfirmEvent } from "sap/m/SelectDialog";
@@ -11,13 +12,15 @@ import Filter from "sap/ui/model/Filter";
 import FilterOperator from "sap/ui/model/FilterOperator";
 import type Context from "sap/ui/model/Context";
 import type ListBinding from "sap/ui/model/ListBinding";
+import HashChanger from "sap/ui/core/routing/HashChanger";
 import { ApiError, request } from "../service/Api";
 import { sendAnyway } from "../service/undeliverable";
-import FinanceBase, { F, I, decimal, input, match, type List, type OpenItem } from "./FinanceBase";
+import AccountingBase from "./AccountingBase";
+import { F, I, decimal, input, match, type List, type OpenItem } from "./FinanceBase";
 import type VBox from "sap/m/VBox";
 import type DynamicPage from "sap/f/DynamicPage";
 import type Control from "sap/ui/core/Control";
-import { addFlowSection, loadDocumentFlow } from "../service/documentFlow";
+import { addFlowSection, flowTexts, loadDocumentFlow } from "../service/documentFlow";
 import { addDocumentSection, loadDocumentSection } from "../service/documents";
 import { foldCard } from "../service/foldCard";
 import { addRelated } from "../service/related";
@@ -32,10 +35,12 @@ interface Item {
 interface Invoice {
 	id: string; version: number; number: string | null; kind: string; status: "draft" | "issued" | "test"; partnerId: string; partnerName: string; title: string; date: string | null; dueOn: string; discountOn: string | null; orderReference: string; buyerReference: string; format: string; shipToCountry: string | null;
 	netDays: number; discountDays: number; termsDiscountPercent: string; discountPercent: string; paymentMethod: string; bankAccountId: string | null; mandateId: string | null; intro: string; closing: string; internalNote: string; correctsId: string | null; correctionReason: string;
-	items: Item[]; notes: string[]; issues: object[]; released: boolean; totals: { gross: string }; openItem: { id: string; open: string; dueOn: string } | null; hasXml: boolean;
+	items: Item[]; notes: string[]; issues: object[]; released: boolean; totals: { gross: string }; openItem: { id: string; amount: string; open: string; dueOn: string } | null; hasXml: boolean; buyer: { email?: string };
+	sources: Source[]; entries: { id: string }[]; ledger: boolean;
 	related: { id: string; number: string | null; kind: string; status: string; gross: string; date: string | null }[];
 	payments: { kind: string; paidOn: string; reference: string; amount: string; discount: string; writeOff: string; note: string }[]; mails: { recipient: string; status: string; detail: string; bounce: string; bounceCode: string; createdAt: string }[];
 }
+interface Source { type: string; id: string; label: string; route: string | null; name?: string }
 interface PickRow { id: string; title: string; text: string; info: string }
 const UNITS = ["HUR", "C62", "LS", "DAY", "MON", "MTR", "KGM"];
 const TREATMENTS = ["standard", "reduced", "small_business", "reverse_charge_domestic", "eu_service", "eu_supply", "third_country_service", "export", "exempt", "not_taxable"];
@@ -43,7 +48,7 @@ const TREATMENTS = ["standard", "reduced", "small_business", "reverse_charge_dom
 /**
  * @namespace nexora.web.controller
  */
-export default class FinInvoice extends FinanceBase {
+export default class FinInvoice extends AccountingBase {
 	private id = "";
 	private picked: ((ids: string[]) => Promise<unknown>) | undefined;
 
@@ -52,13 +57,14 @@ export default class FinInvoice extends FinanceBase {
 		this.setJson("t", {});
 		this.setJson("p", { rows: [] });
 		const sections = (async () => { await addDocumentSection(this); await addFlowSection(this); })();
-		addRelated(this, 0, [{ id: "openDunning", text: this.text("mc.inv.dunning"), model: "v", path: "/mayDun", press: () => { this.router().navTo("finDunning", {}); } }]);
+		addRelated(this, 0);
 		for (const id of ["addressCard", "termsCard", "textsCard"]) foldCard(this, `invoice-${id}`, this.byId(id) as VBox, true);
 		this.onRoute("finInvoice", (args) => {
 			this.id = args.id;
 			void sections.then(() => this.load());
 		});
 	}
+	protected reload() { void this.load(); }
 	private inv() { return this.json("v").getData() as Invoice; }
 	private async load() {
 		try {
@@ -68,18 +74,36 @@ export default class FinInvoice extends FinanceBase {
 		}
 		catch (e) { if ((e as ApiError).status === 404 || (e as ApiError).status === 400) this.json("v").setProperty("/state", "missing"); else this.showError(e); }
 	}
-	/** Entwurf, festgeschrieben, versendet, bezahlt; Testbelege und Korrekturen haben keinen eigenen Weg */
+	private cancelled(inv: Invoice) { return inv.related.some((r) => r.kind === "cancellation" && r.status === "issued") && inv.kind !== "cancellation"; }
+	/** Entwurf, festgeschrieben, versendet, bezahlt, mit Buchführung auch gebucht; Testbelege und Korrekturen haben keinen eigenen Weg */
 	private steps(inv: Invoice) {
 		if (inv.status === "test" || inv.correctsId) return [];
-		const names = ["draft", "issued", "sent", "paid"], sent = inv.mails.length > 0, paid = inv.openItem?.open === "0.00";
-		if (inv.related.some((r) => r.kind === "cancellation" && r.status === "issued")) return pathSteps(this, "mc.step.", ["draft", "issued", "cancelled"], 2, [], "ended");
-		return pathSteps(this, "mc.step.", names, inv.status === "draft" ? 0 : paid ? 3 : sent ? 2 : 1, sent ? [] : ["sent"], paid ? "done" : "current");
+		const sent = this.sent(inv), paid = inv.openItem?.open === "0.00";
+		if (this.cancelled(inv)) return pathSteps(this, "mc.step.", ["draft", "issued", "cancelled"], 2, [], "ended");
+		// Gebucht wird beim Festschreiben und bei jeder Zahlung; vollständig ist es mit dem Ausgleich
+		const names = ["draft", "issued", "sent", "paid", ...(inv.ledger && (inv.status === "draft" || inv.entries.length) ? ["posted"] : [])];
+		return pathSteps(this, "mc.step.", names, inv.status === "draft" ? 0 : paid ? names.length - 1 : sent ? 2 : 1, sent ? [] : ["sent"], paid ? "done" : "current");
+	}
+	/** Wirklich hinausgegangen: nur aufgezeichnete, fehlgeschlagene und zurückgekommene E-Mails zählen nicht */
+	private sent(inv: Invoice) { return inv.mails.some((m) => ["queued", "sending", "sent"].includes(m.status) && (!m.bounce || m.bounce === "delayed")); }
+	/** Stand in einem Wort, so wie man ihn am Telefon nennen würde */
+	private stand(inv: Invoice, late: boolean): [string, string] {
+		const item = inv.openItem;
+		if (inv.status !== "issued") return [`fin.status.${inv.status}`, inv.status === "test" ? "Warning" : "Information"];
+		if (this.cancelled(inv)) return ["mc.step.cancelled", "Error"];
+		if (!item || inv.correctsId) return ["fin.status.issued", "Success"];
+		if (item.open === "0.00") return ["fin.state.paid", "Success"];
+		return late ? ["fin.state.overdue", "Error"] : [item.open === item.amount ? "fin.state.open" : "fin.state.partial", "Information"];
 	}
 	private show(inv: Invoice) {
 		const t = (key: string, args?: string[]) => this.text(key, args), kind = t(`fin.kind.${inv.kind}`), draft = inv.status === "draft" && this.may("invoice.write");
 		const open = inv.openItem?.open, late = !!open && open !== "0.00" && inv.openItem!.dueOn < this.today();
+		const [stateKey, stateColor] = this.stand(inv, late), owed = !!open && open !== "0.00", tried = inv.mails.some((m) => ["recorded", "suppressed"].includes(m.status));
+		const sources = inv.sources.map((s) => ({ ...s, name: this.sourceName(s) }));
 		this.json("v").setData({
-			...inv, state: "ready", tab: shownTab(this, "v", inv.id, inv.status === "draft" ? "items" : undefined), steps: this.steps(inv), heading: inv.number ? `${kind} ${inv.number}` : `${kind} (${t("fin.status.draft")})`, draft, mayIssue: draft && this.may("invoice.issue"), late, mayDun: late && this.may("finance.read"),
+			...inv, stateText: t(stateKey), stateColor, sent: this.sent(inv), next: !owed ? "" : open!.startsWith("-") || late || open !== inv.openItem!.amount || this.sent(inv) || tried ? "pay" : "send",
+			sources, sourceText: sources.length > 1 ? t("fin.sources", [sources[0].name, String(sources.length - 1)]) : sources[0]?.name ?? "", sourceOpen: sources.some((s) => s.route), titleShown: !!inv.title && !inv.sources.some((s) => s.label === inv.title),
+			state: "ready", tab: shownTab(this, "v", inv.id, inv.status === "draft" ? "items" : undefined), steps: this.steps(inv), heading: inv.number ? `${kind} ${inv.number}` : `${kind} (${t("fin.status.draft")})`, draft, mayIssue: draft && inv.released && this.may("invoice.issue"), late, mayDun: late && !open.startsWith("-") && this.may("finance.read"),
 			mayPay: !!open && open !== "0.00" && this.may("finance.write"), mayCorrect: inv.status === "issued" && !inv.correctsId && this.may("invoice.issue"),
 			formatText: t(`fin.format.${inv.format}`), methodText: t(`fin.method.${inv.paymentMethod}`), discountText: inv.discountDays ? t("fin.cashDiscountText", [this.ff.percent(inv.termsDiscountPercent), String(inv.discountDays)]) : "–", noteRows: inv.notes.map((text) => ({ text })),
 			items: inv.items.map((x) => ({ ...x, info: [x.kind !== "deduction" && this.ff.period(x.serviceFrom, x.serviceTo), x.discountPercent !== "0.00" && `${t("fin.discountLine")} ${this.ff.percent(x.discountPercent)}`, x.description.split("\n")[0]].filter(Boolean).join(" · ") })),
@@ -97,6 +121,17 @@ export default class FinInvoice extends FinanceBase {
 		});
 	}
 
+	private sourceName(s: Source) { const { typeText } = flowTexts(this, { type: s.type, variant: null, status: "" }); return !s.label ? typeText : s.label.startsWith(typeText) ? s.label : `${typeText} ${s.label}`; }
+	/** Ein Vorgang öffnet sich direkt, mehrere stehen zur Auswahl */
+	onSource(event: { getSource(): Control }) {
+		const open = (s: Source) => HashChanger.getInstance().setHash(s.route!), list = (this.json("v").getProperty("/sources") as Source[]).filter((s) => s.route);
+		if (list.length === 1) { open(list[0]); return; }
+		const source = event.getSource(), menu = new Menu({ items: list.map((s) => new MenuItem({ text: s.name, press: () => open(s) })), closed: () => setTimeout(() => menu.destroy()) });
+		source.addDependent(menu);
+		menu.openBy(source);
+	}
+	onEntry(event: { getSource(): Control }) { void this.showEntry(this.row<{ id: string }>(event, "v").id); }
+	onRemind() { this.router().navTo("finDunning", {}); }
 	onList() { this.router().navTo("finInvoices"); }
 	onPartner() { this.router().navTo("partner", { id: this.inv().partnerId }); }
 	onPdf() { this.view(`${I}/${this.id}/pdf`); }
@@ -242,6 +277,27 @@ export default class FinInvoice extends FinanceBase {
 		if (!(await this.confirm(this.text("fin.issueConfirm", [this.ff.money(inv.totals.gross), inv.partnerName]), this.text("fin.issue")))) return;
 		if (await this.act(() => this.change("POST", "/issue"))) this.toast("fin.issuedToast");
 	}
+	/** Ein Schritt: festschreiben, dann senden. Scheitert nur der Versand, ist die Rechnung trotzdem gültig und lässt sich erneut senden. */
+	onIssueSend() {
+		const inv = this.inv();
+		let result = { status: "", recipient: "" }, failed: Error | undefined;
+		void this.ask({
+			title: this.text("fin.issueSend"), saveText: this.text("fin.issueSend"), data: { hint: this.text("fin.issueSendConfirm", [this.ff.money(inv.totals.gross), inv.partnerName]), recipient: inv.buyer.email ?? "" },
+			fields: [{ name: "hint", label: "fin.important", type: "strip" }, { name: "recipient", label: "fin.recipient", required: true, maxLength: 254 }],
+			save: async (v) => {
+				const recipient = (v.recipient as string).trim();
+				// Vor dem Festschreiben prüfen: danach gibt es kein Zurück
+				if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(recipient)) throw new ApiError(422, "VALIDATION", this.text("fin.emailInvalid"), [{ code: "INVALID_EMAIL", message: this.text("fin.emailInvalid"), target: "recipient" }]);
+				await this.change("POST", "/issue");
+				try { result = await sendAnyway(this, (confirm) => request<typeof result>("POST", `${I}/${inv.id}/send`, { recipient, ...confirm })); } catch (e) { failed = e as Error; }
+			}
+		}).then((ok) => {
+			void this.load();
+			if (!ok) return;
+			if (failed) MessageBox.warning(this.text("fin.issuedNotSent", [failed.message]));
+			else this.toast(result.status === "recorded" ? "fin.issuedRecorded" : "fin.issuedSent");
+		});
+	}
 	onTestDocument() {
 		void this.act(async () => {
 			const { id } = await request<{ id: string }>("POST", `${I}/${this.id}/test-document`, undefined, match(this.inv()));
@@ -263,7 +319,7 @@ export default class FinInvoice extends FinanceBase {
 		const inv = this.inv();
 		let result = { status: "", recipient: "" };
 		void this.ask({
-			title: this.text("fin.send"), saveText: this.text("fin.send"), data: { hint: this.text("fin.sendHint"), recipient: "" }, fields: [{ name: "hint", label: "fin.important", type: "strip" }, { name: "recipient", label: "fin.recipient", hint: "fin.recipientHint" }],
+			title: this.text("fin.send"), saveText: this.text("fin.send"), data: { hint: this.text("fin.sendHint"), recipient: inv.buyer.email ?? "" }, fields: [{ name: "hint", label: "fin.important", type: "strip", hint: "info" }, { name: "recipient", label: "fin.recipient", required: true, maxLength: 254 }],
 			save: async (v) => { result = await sendAnyway(this, (confirm) => request<typeof result>("POST", `${I}/${inv.id}/send`, { ...(v.recipient ? { recipient: v.recipient } : {}), ...confirm })); }
 		}).then((ok) => { if (ok) { this.toast(result.status === "recorded" ? "fin.mailRecorded" : "fin.mailQueued"); void this.load(); } });
 	}
@@ -273,7 +329,12 @@ export default class FinInvoice extends FinanceBase {
 			let accounts: Option[] = [];
 			if (!(await this.run(async () => { accounts = await this.bankAccounts(); }))) return;
 			const item = { id: inv.openItem!.id, side: "receivable", number: inv.number, partnerId: inv.partnerId, open: inv.openItem!.open } as OpenItem;
-			if (await this.recordPayment(item, accounts)) { this.toast(); void this.load(); }
+			if (await this.recordPayment(item, accounts)) {
+				await this.load();
+				// Zahlung und Buchung stehen im selben Reiter
+				this.json("v").setProperty("/tab", "payments");
+				this.toast(this.inv().openItem?.open === "0.00" ? "fin.paidToast" : "fin.partPaidToast");
+			}
 		})();
 	}
 	/** Abgezogene Abschlagsrechnung öffnen */

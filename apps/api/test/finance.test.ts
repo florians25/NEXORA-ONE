@@ -188,6 +188,29 @@ describe("Rechnungen", () => {
     expect((await accounting.call("POST", `/api/v1/invoices/${again.id}/cancel`, { reason: "Testfall" }, etag(again))).status).toBe(201);
     expect((await accounting.get(`${F}/seals`)).body.ok).toBe(true);
   });
+  test("Herkunft mit Adresse und Stand in der Liste: offen, teilweise, überfällig, bezahlt, storniert", async () => {
+    const order = (await sys.owner.query("SELECT id, number FROM service_order WHERE tenant_id = $1 LIMIT 1", [p.tenantId])).rows[0];
+    const reference = { type: "service_order", id: order.id as string, label: order.number as string }, item = await billable(office, { reference } as never);
+    const group = (await accounting.get(`${F}/billables?referenceId=${order.id}`)).body.value.find((g: { items: { id: string }[] }) => g.items.some((i) => i.id === item));
+    expect(group.route).toBe(`orders/${order.id}`);
+    // Der Bezug kommt aus der Leistung, auch ohne Angabe am Kopf
+    const inv = await draft(office, [item]);
+    expect(inv.sources).toEqual([{ ...reference, route: `orders/${order.id}` }]);
+    const state = async (id: string) => (await accounting.get(`/odata/v4/Invoices(${id})?$select=State`)).body.State;
+    expect(await state(inv.id)).toBe("draft");
+    const done = (await issue(inv)).body, pay = (amount: string) => accounting.call("POST", `${F}/payments`, { partnerId: office, paidOn: today, amount, allocations: [{ openItemId: done.openItem.id, amount }] });
+    expect(await state(inv.id)).toBe("open");
+    expect((await pay("19.00")).status).toBe(201);
+    expect(await state(inv.id)).toBe("partial");
+    await sys.owner.query("UPDATE open_item SET due_on = $2 WHERE id = $1", [done.openItem.id, ago(1)]);
+    expect(await state(inv.id)).toBe("overdue");
+    const listed = await accounting.get(`/odata/v4/Invoices?$select=ID&$filter=${encodeURIComponent("State eq 'overdue' and Status eq 'issued'")}`);
+    expect(listed.body.value.map((x: { ID: string }) => x.ID)).toContain(inv.id);
+    expect((await pay("100.00")).status).toBe(201);
+    expect(await state(inv.id)).toBe("paid");
+    const gone = await issued(office, ["10"]), cancelled = await accounting.call("POST", `/api/v1/invoices/${gone.id}/cancel`, { reason: "Testfall" }, etag(gone));
+    expect([await state(gone.id), await state(cancelled.body.id)]).toEqual(["cancelled", "issued"]);
+  });
   test("Rechnungskorrektur: Teilbetrag, danach höchstens der Rest", async () => {
     const inv = await issued(office, ["100", "40"]);
     let c = (await accounting.call("POST", `/api/v1/invoices/${inv.id}/correction`, { reason: "Position zu viel" })).body;
@@ -559,6 +582,8 @@ describe("Buchführung", () => {
     const change = (k: string) => (Number(b[k] ?? 0) - Number(before[k] ?? 0)).toFixed(2);
     expect([change("1200"), change("1400"), change("8736"), change("1776")]).toEqual(["116.62", "-119.00", "2.00", "0.38"]);
     expect(b["1400"]).toBe(await open("receivable"));
+    // Die Rechnung nennt ihre Buchung und die ihrer Zahlung
+    expect(await invoiceOf(inv.id)).toMatchObject({ ledger: true, entries: [{ source: "invoice", total: "119.00" }, { source: "payment" }] });
 
     const settings = (await accounting.get(`${F}/settings`)).body, bank = settings.accounts.find((a: { role: string }) => a.role === "bank"), fee = settings.accounts.find((a: { role: string }) => a.role === "bank_fee");
     const manual = (debit: string, credit: string, postedOn = today) => accounting.call("POST", `${F}/ledger/journal`, { postedOn, text: "Kontoführung", lines: [{ accountId: fee.id, debit, credit: "0" }, { accountId: bank.id, debit: "0", credit }] });

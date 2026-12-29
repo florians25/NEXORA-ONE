@@ -17,6 +17,7 @@ Migrationen `0021_controlling.sql`, `0037_controlling_plus.sql`, `0059_controlli
 - **ABC-Analyse** für Kunden und Artikel mit einstellbaren Grenzen und Konzentrationsrisiko.
 - **Stundensatz-Kalkulation** mit gespeicherten Schemata, Rechenweg und Vergleich zum internen Satz.
 - **Planung** je Monat, Kennzahl und Kostenstelle in Fassungen.
+- **Startseite** beantwortet vier Fragen mit je einem Betrag und dem Weg zu den Einzelheiten: verdient (Deckungsbeitrag im Zeitraum), nicht berechnet (Fakturavorrat und fällige Vertragsperioden), nicht bezahlt (offene Forderungen, brutto) und was kommt (Eingänge laut Cashflow-Vorschau).
 - **Berichte** auf festem Feldkatalog, gespeichert, geteilt, als CSV, XLSX und PDF, mit Zeitplan; Monatsübersicht als PDF.
 - **Abgleich** mit den Fachmodulen in der Oberfläche.
 

@@ -2,7 +2,7 @@ import type { CheckBox$SelectEvent } from "sap/m/CheckBox";
 import type { ListItemBase$PressEvent } from "sap/m/ListItemBase";
 import type Event from "sap/ui/base/Event";
 import { request } from "../service/Api";
-import FinanceBase, { F, match, type List, type Versioned } from "./FinanceBase";
+import FinanceBase, { F, match, total, type List, type OpenItem, type Versioned } from "./FinanceBase";
 
 interface Run extends Versioned { status: string; notices: (Versioned & { selected: boolean })[] }
 
@@ -13,13 +13,13 @@ export default class FinDunning extends FinanceBase {
 	private id = "";
 
 	onInit() {
-		this.setJson("d", { runs: [], run: null, open: false, selected: 0, loading: true });
+		this.setJson("d", { runs: [], overdue: [], overdueTotal: "0.00", run: null, open: false, selected: 0, loading: true });
 		this.onRoute("finDunning", (_a, q) => { this.id = q.id ?? ""; void this.load(); });
 	}
 	private async load() {
 		await this.run(async () => {
-			const [list, run] = await Promise.all([request<List<object>>("GET", `${F}/dunning-runs`), this.id ? request<Run>("GET", `${F}/dunning-runs/${this.id}`) : null]);
-			this.patch(this.json("d"), { runs: list.value, run, open: run?.status === "proposed" && this.may("finance.write"), selected: run?.notices.filter((n) => n.selected).length ?? 0 });
+			const [list, run, items] = await Promise.all([request<List<object>>("GET", `${F}/dunning-runs`), this.id ? request<Run>("GET", `${F}/dunning-runs/${this.id}`) : null, request<List<OpenItem>>("GET", `${F}/open-items?side=receivable`)]), overdue = items.value.filter((o) => o.daysOverdue > 0);
+			this.patch(this.json("d"), { overdue, overdueTotal: total(overdue.map((o) => o.open)), runs: list.value, run, open: run?.status === "proposed" && this.may("finance.write"), selected: run?.notices.filter((n) => n.selected).length ?? 0 });
 		});
 		this.json("d").setProperty("/loading", false);
 	}

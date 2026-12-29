@@ -11,14 +11,21 @@
 				</f:actions>
 			</f:DynamicPageTitle>
 		</f:title>
+		<f:header><f:DynamicPageHeader pinnable="false"><FlexBox id="facts" wrap="Wrap" class="nxTiles nxFacts">
+			<ObjectStatus title="{i18n>fin.receivables}" text="{path: 'd>/receivable/open', formatter: '.ff.money'}" active="true" press=".onReceivables"/>
+			<ObjectStatus title="{i18n>fin.payables}" text="{path: 'd>/payable/open', formatter: '.ff.money'}" active="true" press=".onPayables"/>
+			<ObjectStatus title="{i18n>fin.kpi.bank}" text="{d>/bankText}" active="true" press=".onBank"/>
+		</FlexBox></f:DynamicPageHeader></f:header>
 		<f:content>
 			<VBox renderType="Bare" class="nxStack" busy="{d>/loading}" busyIndicatorDelay="400">
 				<MessageStrip type="Warning" showIcon="true" visible="{= ${d>/counts/released} === false }" text="{i18n>fin.locked}"><link><Link text="{i18n>fin.openRelease}" press=".onFinanceNavLink" app:to="finSettings"/></link></MessageStrip>
 				<MessageStrip type="Warning" showIcon="true" visible="{= ${d>/counts/taxOpen} > 0 }" text="{i18n>fin.taxOpen}: {d>/counts/taxOpen}"/>
 				<MessageStrip type="Information" showIcon="true" visible="{= !!${d>/smallBusiness} }" text="{d>/smallText}"/>
-				<FlexBox id="kpis" class="nxKpis" renderType="Bare" items="{path: 'd>/kpis', templateShareable: false}">
-					<nx:Kpi label="{d>label}" value="{d>value}" hint="{d>hint}" state="{d>state}" press=".onKpi"/>
-				</FlexBox>
+				<Table id="todo" contextualWidth="Auto" noDataText="{i18n>fin.nothingToDo}" ariaLabelledBy="todoTitle" items="{path: 'd>/todo', templateShareable: false}">
+					<headerToolbar><Toolbar><Title id="todoTitle" text="{i18n>fin.todo}" level="H2"/></Toolbar></headerToolbar>
+					<columns><Column><Text text="{i18n>fin.task}"/></Column><Column width="8rem" hAlign="End"><Text text="{i18n>fin.amount}"/></Column></columns>
+					<items><ColumnListItem type="Navigation" press=".onTodo"><VBox><Text text="{d>title} ({d>count})" class="salStrong"/><Text text="{d>step}" class="nxMuted"/></VBox><ObjectNumber number="{path: 'd>amount', formatter: '.ff.moneyOrEmpty'}" state="{d>state}" emphasized="false"/></ColumnListItem></items>
+				</Table>
 				<VBox renderType="Bare" class="nxCockpit mcHalf">
 					<VBox renderType="Bare" class="nxCard">
 						<HBox renderType="Bare" class="nxCardHead"><Title text="{i18n>fin.liquidity}" level="H2"/></HBox>

@@ -19,7 +19,9 @@ export const FLOW_ICONS: Record<string, string> = {
 /** Bezeichnung von Art und Status eines Vorgangs */
 export function flowTexts(owner: BaseController, n: { type: string; variant: string | null; status: string }) {
 	const bundle = (owner.getOwnerComponent()!.getModel("i18n") as ResourceModel).getResourceBundle() as ResourceBundle, text = (key: string, fallback: string) => (bundle.hasText(key) ? bundle.getText(key)! : fallback);
-	return { typeText: text(`flow.${n.variant ?? n.type}`, n.type), statusText: n.status ? text(`${STATUS[n.type] ?? ""}${n.status}`, n.status) : "" };
+	const typeText = text(`flow.${n.variant ?? n.type}`, n.type), statusText = n.status ? text(`${STATUS[n.type] ?? ""}${n.status}`, n.status) : "";
+	// Bei Zahlungen heißt der Stand wie die Art: einmal genügt
+	return { typeText, statusText: statusText === typeText ? "" : statusText };
 }
 export function registerFlowType(type: string, statusPrefix: string) { STATUS[type] = statusPrefix; }
 

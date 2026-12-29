@@ -4,6 +4,10 @@
 		<f:title>
 			<f:DynamicPageTitle>
 				<f:heading><Title text="{i18n>fin.invoices}" level="H1"/></f:heading>
+				<f:expandedContent><FlexBox wrap="Wrap" class="nxTiles nxFacts" visible="{= !!${sum>/shown} }">
+					<ObjectStatus title="{i18n>fin.receivables}" text="{path: 'sum>/open', formatter: '.ff.money'}"/>
+					<ObjectStatus title="{i18n>fin.ofWhichOverdue}" text="{path: 'sum>/overdue', formatter: '.ff.money'}" state="{= ${sum>/overdue} === '0.00' ? 'None' : 'Error' }" active="{= ${sum>/overdue} !== '0.00' }" press=".onOverdue"/>
+				</FlexBox></f:expandedContent>
 				<f:actions>
 					<Button id="create" text="{i18n>fin.invoice.create}" type="Emphasized" press=".onCreate" visible="{= !!${session>/can/invoice_write} }"/>
 					<Button text="{i18n>fin.billables}" icon="sap-icon://sales-order-item" press=".onFinanceNav" app:to="finBillables"/>
@@ -19,7 +23,7 @@
 					<Column importance="High" width="8rem"><Text text="{i18n>number}"/></Column>
 					<Column importance="High" app:key="partner"><Text text="{i18n>customer}"/></Column>
 					<Column importance="Low" app:key="title" visible="false"><Text text="{i18n>fin.subject}"/></Column>
-					<Column importance="High" width="7.75rem" app:key="status"><Text text="{i18n>status}"/></Column>
+					<Column importance="High" width="8.5rem" app:key="status"><Text text="{i18n>status}"/></Column>
 					<Column importance="Medium" width="6.5rem" app:key="date"><Text text="{i18n>fin.day}"/></Column>
 					<Column importance="Medium" width="6.5rem" app:key="due"><Text text="{i18n>fin.due}"/></Column>
 					<Column importance="High" width="7rem" hAlign="End" app:key="gross"><Text text="{i18n>fin.gross}"/></Column>
@@ -32,7 +36,7 @@
 						<ObjectIdentifier title="{= ${Number} || ${i18n>fin.noNumber} }" text="{path: 'Kind', formatter: '.ff.kind'}"/>
 						<ObjectIdentifier title="{Partner/Name}" text="{Title}"/>
 						<Text text="{Title}"/>
-						<ObjectStatus text="{path: 'Status', formatter: '.ff.status'}" state="{path: 'Status', formatter: '.ff.statusState'}"/>
+						<ObjectStatus text="{parts: ['State', 'Status'], formatter: '.ff.state'}" state="{path: 'State', formatter: '.ff.stateColor'}"/>
 						<Text text="{path: 'InvoiceDate', targetType: 'any', formatter: '.ff.day'}"/>
 						<ObjectStatus text="{path: 'DueOn', targetType: 'any', formatter: '.ff.day'}" state="{parts: [{path: 'OpenItem/DueOn', targetType: 'any'}, {path: 'OpenItem/OpenAmount', targetType: 'any'}], formatter: '.dueState'}"/>
 						<Text text="{path: 'GrossTotal', targetType: 'any', formatter: '.ff.money'}" wrapping="false"/>

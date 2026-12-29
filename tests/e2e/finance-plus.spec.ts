@@ -38,6 +38,7 @@ test("Fakturavorrat: Teilmenge abtrennen und wieder zusammenführen; Kontoauszug
   await login(page, "inhaber@nordlicht.example");
   const [item] = (await api(page, "GET", "/api/v1/finance/billables")).body.value as unknown as { partnerId: string }[];
   await page.goto("/#/finance/billables");
+  await page.getByRole("button", { name: "Alle aufklappen" }).filter({ visible: true }).click();
   const menu = async (action: string) => {
     // Seltene Aktionen einer Zeile stehen im Menü; nur teilbare und geteilte Zeilen bieten die gesuchte an
     const buttons = page.getByRole("button", { name: /^Aktionen: / }).filter({ visible: true });
@@ -70,6 +71,8 @@ test("Fakturavorrat: Teilmenge abtrennen und wieder zusammenführen; Kontoauszug
   await form.getByRole("button", { name: "Teilen" }).click();
   await expect(form).toBeHidden();
   await expect(async () => { expect(await menu("Zusammenführen")).toBe(2); }).toPass();
+  // Ganze Liste zeigen: Beim Blättern halb verdeckte Zeilen wertet axe als zu kleines Ziel
+  await page.setViewportSize({ width: 1280, height: 3600 });
   await accessible(page);
   await pick("Zusammenführen");
   await expect(async () => { expect(await menu("Zusammenführen")).toBe(0); }).toPass();

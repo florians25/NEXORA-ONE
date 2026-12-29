@@ -9,8 +9,10 @@
 		</f:title>
 		<f:header><f:DynamicPageHeader pinnable="false"><VBox renderType="Bare" class="nxStack">
 			<FlexBox wrap="Wrap" class="nxTiles nxFacts">
-				<ObjectAttribute title="{i18n>fin.vatId}" text="{= ${p>/vatId} || '–' }"/>
-				<ObjectStatus title="{i18n>fin.vatCheck}" text="{p>/vatText}" state="{p>/vatState}"/>
+				<ObjectStatus title="{i18n>fin.receivables}" text="{path: 'p>/openSum', formatter: '.ff.money'}"/>
+				<ObjectStatus title="{i18n>fin.ofWhichOverdue}" text="{path: 'p>/overdueSum', formatter: '.ff.money'}" state="Error" visible="{= !!${p>/overdueSum} &amp;&amp; ${p>/overdueSum} !== '0.00' }"/>
+				<ObjectAttribute title="{i18n>fin.vatId}" text="{p>/vatId}" visible="{= !!${p>/vatId} }"/>
+				<ObjectStatus title="{i18n>fin.vatCheck}" text="{p>/vatText}" state="{p>/vatState}" visible="{= !!${p>/vatId} &amp;&amp; ${p>/vatStatus} !== 'unchecked' }"/>
 				<ObjectAttribute title="{i18n>fin.format}" text="{p>/formatText}"/>
 				<ObjectStatus title="{i18n>fin.dunning}" text="{= ${p>/dunningBlocked} ? ${i18n>fin.dunningBlocked} : ${i18n>fin.dunningAllowed} }" state="{= ${p>/dunningBlocked} ? 'Warning' : 'None' }"/>
 			</FlexBox>
@@ -18,6 +20,11 @@
 		<f:content>
 			<VBox renderType="Bare" class="nxWorkHost"><VBox renderType="Bare" class="nxWork">
 				<VBox id="main" renderType="Bare" class="nxStack nxWorkMain">
+					<Table id="openItems" contextualWidth="Auto" autoPopinMode="true" noDataText="{i18n>fin.noOpenItems}" ariaLabelledBy="openItemsTitle" items="{path: 'p>/openItems', templateShareable: false}">
+					<headerToolbar><OverflowToolbar><Title id="openItemsTitle" text="{i18n>fin.openItems}" level="H2"/></OverflowToolbar></headerToolbar>
+					<columns><Column importance="High"><Text text="{i18n>number}"/></Column><Column importance="High"><Text text="{i18n>fin.due}"/></Column><Column importance="Medium"><Text text="{i18n>fin.side}"/></Column><Column importance="High" hAlign="End"><Text text="{i18n>fin.openAmount}"/></Column></columns>
+					<items><ColumnListItem><Link text="{p>number}" press=".onDocument" enabled="{p>linked}"/><VBox><Text text="{path: 'p>dueOn', formatter: '.ff.day'}"/><ObjectStatus state="Error" text="{path: 'p>daysOverdue', formatter: '.ff.overdue'}" visible="{= ${p>daysOverdue} > 0 }"/></VBox><Text text="{= ${p>side} === 'receivable' ? ${i18n>fin.receivable} : ${i18n>fin.payable} }"/><Text text="{path: 'p>open', formatter: '.ff.money'}" wrapping="false"/></ColumnListItem></items>
+				</Table>
 					<Table id="accounts" autoPopinMode="true" noDataText="{i18n>fin.noPartnerAccounts}" ariaLabelledBy="accountsTitle" items="{path: 'p>/accounts', templateShareable: false}">
 					<headerToolbar><OverflowToolbar><Title id="accountsTitle" text="{i18n>fin.partnerAccounts}" level="H2"/><ToolbarSpacer/><Button text="{i18n>fin.addAccount}" press=".onAddAccount" visible="{= !!${session>/can/finance_write} }"/></OverflowToolbar></headerToolbar>
 					<columns><Column importance="High"><Text text="{i18n>fin.holder}"/></Column><Column importance="High"><Text text="{i18n>fin.iban}"/></Column><Column importance="Medium"><Text text="{i18n>fin.verifiedNote}"/></Column><Column importance="High" width="8rem"><Text text="{i18n>fin.active}"/></Column></columns>
@@ -50,7 +57,7 @@
 							<Label text="{i18n>fin.recipientType}"/><Text text="{p>/businessText}"/>
 							<Label text="{i18n>fin.vatNote}"/><Text text="{= ${p>/vatNote} || '–' }"/>
 							<Label text="{i18n>fin.evidence}"/><Text text="{= ${p>/evidence} || '–' }" renderWhitespace="true"/>
-							<Label text="{i18n>fin.important}"/><Text class="nxMuted" text="{i18n>fin.vatHint}"/>
+							<Label text="{i18n>fin.important}" visible="{= !!${p>/vatId} }"/><Text class="nxMuted" text="{i18n>fin.vatHint}" visible="{= !!${p>/vatId} }"/>
 						</form:SimpleForm>
 					</VBox>
 				</VBox>

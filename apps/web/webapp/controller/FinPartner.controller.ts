@@ -4,7 +4,7 @@ import type Control from "sap/ui/core/Control";
 import { request } from "../service/Api";
 import type VBox from "sap/m/VBox";
 import { foldCard } from "../service/foldCard";
-import FinanceBase, { F, match, type Versioned } from "./FinanceBase";
+import FinanceBase, { F, match, total, type List, type OpenItem, type Versioned } from "./FinanceBase";
 
 interface VatCheck { result: "valid" | "differs" | "invalid" | "refused" | "unavailable"; nameMatch: string; streetMatch: string; postalCodeMatch: string; cityMatch: string; createdAt: string; createdBy: string; vatId: string; statusCode: string; requestId: string }
 interface FinPartnerData extends Versioned {
@@ -25,9 +25,10 @@ export default class FinPartner extends FinanceBase {
 	private data() { return this.json("p").getData() as FinPartnerData; }
 	private load() {
 		return this.run(async () => {
-			const p = await request<FinPartnerData>("GET", `${F}/partners/${this.id}`), outdated = p.vatStatus !== "unchecked" && !p.vatCurrent;
+			const [p, { value }] = await Promise.all([request<FinPartnerData>("GET", `${F}/partners/${this.id}`), request<List<OpenItem & { supplierInvoiceId: string | null }>>("GET", `${F}/open-items?partnerId=${this.id}`)]), outdated = p.vatStatus !== "unchecked" && !p.vatCurrent;
 			this.json("p").setData({
-				...p, vatChecks: p.vatChecks.map((x) => ({ ...x, resultText: this.vatResult(x), resultState: { valid: "Success", invalid: "Error" }[x.result as string] ?? "Warning" })), businessText: this.text(p.business === null ? (p.kind === "person" ? "fin.consumerAuto" : "fin.businessAuto") : p.business ? "fin.business" : "fin.consumer"), formatText: p.invoiceFormat ? this.text(`fin.format.${p.invoiceFormat}`) : this.text("fin.standard"),
+				...p, openItems: value.map((o) => ({ ...o, linked: !!o.invoiceId || (!!o.supplierInvoiceId && this.may("purchase.read")) })), openSum: total(value.filter((o) => o.side === "receivable").map((o) => o.open)),
+				overdueSum: total(value.filter((o) => o.side === "receivable" && o.daysOverdue > 0).map((o) => o.open)), vatChecks: p.vatChecks.map((x) => ({ ...x, resultText: this.vatResult(x), resultState: { valid: "Success", invalid: "Error" }[x.result as string] ?? "Warning" })), businessText: this.text(p.business === null ? (p.kind === "person" ? "fin.consumerAuto" : "fin.businessAuto") : p.business ? "fin.business" : "fin.consumer"), formatText: p.invoiceFormat ? this.text(`fin.format.${p.invoiceFormat}`) : this.text("fin.standard"),
 				vatText: outdated ? this.text("fin.vatOutdated", [p.vatCheckedId]) : [this.text(`fin.vat.${p.vatStatus}`), p.vatCheckedOn && this.ff.day(p.vatCheckedOn)].filter(Boolean).join(", "), vatState: outdated || p.vatStatus === "invalid" ? "Error" : p.vatStatus === "confirmed" ? "Success" : "None"
 			});
 		});
@@ -42,6 +43,7 @@ export default class FinPartner extends FinanceBase {
 	private after(saved: Promise<boolean>) { void saved.then((ok) => { if (ok) this.toast(); void this.load(); }); }
 	onStatement() { void this.openFile(`${F}/partners/${this.json("p").getProperty("/id") as string}/statement`); }
 	onOverview() { this.router().navTo("finOverview"); }
+	onDocument(event: { getSource(): Control }) { const o = this.row<OpenItem & { supplierInvoiceId: string | null }>(event, "p"); this.router().navTo(o.invoiceId ? "finInvoice" : "supplierInvoice", { id: (o.invoiceId ?? o.supplierInvoiceId)! }); }
 	onOpenItems() { this.router().navTo("finOpenItems", { "?query": { q: this.data().name } }); }
 	onPartner() { this.router().navTo("partner", { id: this.id }); }
 	onEdit() {

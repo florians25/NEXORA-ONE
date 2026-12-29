@@ -12,42 +12,48 @@
 			<FlexBox wrap="Wrap" alignItems="End" class="nxTiles">
 				<VBox><Label text="{i18n>search}" labelFor="search"/><SearchField id="search" width="18rem" value="{b>/q}" liveChange=".onSearch"/></VBox>
 				<VBox><Label text="{i18n>status}" labelFor="state"/><Select id="state" selectedKey="{b>/state}" change=".onSearch"><core:Item key="open" text="{i18n>fin.billable.open}"/><core:Item key="blocked" text="{i18n>fin.billable.blocked}"/><core:Item key="drafted" text="{i18n>fin.billable.drafted}"/><core:Item key="" text="{i18n>view.all}"/></Select></VBox>
-				<ObjectAttribute title="{i18n>fin.billable.sum}" text="{path: 'b>/openNet', formatter: '.ff.money'}"/>
 			</FlexBox>
 		</f:DynamicPageHeader></f:header>
 		<f:content>
-			<VBox renderType="Bare" class="nxStack" busy="{b>/loading}" busyIndicatorDelay="400">
-				<MessageStrip type="Information" showIcon="true" visible="{= !${b>/loading} &amp;&amp; ${b>/shown} === 0 }" text="{i18n>fin.noBillables}"/>
-				<VBox id="groups" renderType="Bare" class="nxStack" items="{path: 'b>/groups', templateShareable: false}">
-					<VBox renderType="Bare" class="nxCard" visible="{= ${b>items/length} > 0 }">
-						<Table mode="{= !!${session>/can/invoice_write} ? 'MultiSelect' : 'None' }" autoPopinMode="true" selectionChange=".onSelect" includeItemInSelection="true" ariaLabelledBy="billableTable" items="{path: 'b>items', templateShareable: false}">
-							<headerToolbar><OverflowToolbar style="Clear"><Title text="{b>title}" level="H2"/><ToolbarSpacer/><Text text="{i18n>fin.openNet} {path: 'b>openNet', formatter: '.ff.money'}"/><Button text="{i18n>fin.finances}" type="Transparent" press=".onOpenFinPartner" app:id="{b>partnerId}" visible="{= !!${session>/can/finance_read} }"/></OverflowToolbar></headerToolbar>
-							<columns><Column importance="High"><Text text="{i18n>fin.service}"/></Column><Column importance="Medium" width="13rem"><Text text="{i18n>fin.servicePeriod}"/></Column><Column importance="Medium" width="8rem" hAlign="End"><Text text="{i18n>fin.quantity}"/></Column><Column importance="Low" width="8rem" hAlign="End"><Text text="{i18n>fin.unitPrice}"/></Column><Column importance="High" width="8rem" hAlign="End"><Text text="{i18n>fin.net}"/></Column><Column importance="High" width="9rem"><Text text="{i18n>status}"/></Column><Column importance="High" width="5rem" popinDisplay="WithoutHeader"><HBox renderType="Bare"><core:InvisibleText text="{i18n>fin.actions}"/></HBox></Column></columns>
-							<items><ColumnListItem selected="{b>selected}" type="Inactive">
-								<ObjectIdentifier title="{b>name}" text="{b>description}"/>
-								<Text text="{parts: ['b>serviceFrom', 'b>serviceTo'], formatter: '.ff.period'}"/>
-								<Text text="{path: 'b>quantity', formatter: '.ff.quantity'} {b>unit}" wrapping="false"/>
-								<Text text="{path: 'b>unitPrice', formatter: '.ff.price'}" wrapping="false"/>
-								<Text text="{path: 'b>netAmount', formatter: '.ff.money'}" wrapping="false"/>
-								<VBox>
-									<ObjectStatus text="{b>stateText}" state="{= ${b>status} === 'blocked' ? 'Warning' : ${b>status} === 'drafted' ? 'Information' : 'None' }"/>
-									<Text class="nxMuted" text="{b>blockReason}" visible="{= !!${b>blockReason} }"/>
-									<Link text="{i18n>fin.openDraft}" visible="{= !!${b>invoiceId} }" press=".onOpenInvoice" app:id="{b>invoiceId}"/>
-								</VBox>
-								<MenuButton icon="sap-icon://overflow" type="Transparent" tooltip="{i18n>fin.actions}: {b>name}" visible="{= ${b>status} !== 'drafted' &amp;&amp; !!${session>/can/invoice_write} }"><menu><Menu><items>
-									<MenuItem text="{i18n>fin.split}" visible="{= ${b>status} === 'open' &amp;&amp; !${b>negative} }" press=".onSplit"/>
-									<MenuItem text="{i18n>fin.join}" visible="{= ${b>parts} > 1 }" press=".onJoin"/>
-									<MenuItem text="{= ${b>status} === 'blocked' ? ${i18n>fin.unblock} : ${i18n>fin.block} }" press=".onBlock"/>
-								</items></Menu></menu></MenuButton>
-							</ColumnListItem></items>
-						</Table>
-					</VBox>
-				</VBox>
-				<core:InvisibleText id="billableTable" text="{i18n>fin.billables}"/>
-			</VBox>
+			<Table id="table" class="salLines nxBillables" mode="{= !!${session>/can/invoice_write} &amp;&amp; ${b>/selectable} ? 'MultiSelect' : 'None' }" busy="{b>/loading}" busyIndicatorDelay="400" sticky="ColumnHeaders" noDataText="{i18n>fin.noBillables}" selectionChange=".onSelect" ariaLabelledBy="tableTitle" items="{path: 'b>/rows', templateShareable: false}">
+				<headerToolbar><OverflowToolbar><Title id="tableTitle" text="{i18n>fin.billable.sum} {path: 'b>/net', formatter: '.ff.money'}" level="H2"/><ToolbarSpacer/>
+					<Button text="{= ${b>/allOpen} ? ${i18n>fin.billable.collapseAll} : ${i18n>fin.billable.expandAll} }" type="Transparent" press=".onExpandAll" visible="{= ${b>/rows/length} > 0 }"/></OverflowToolbar></headerToolbar>
+				<columns>
+					<Column><Text text="{i18n>fin.billable.what}"/></Column>
+					<Column width="13rem" minScreenWidth="1000px"><Text text="{i18n>fin.servicePeriod}"/></Column>
+					<Column width="12rem" minScreenWidth="760px" hAlign="End"><Text text="{i18n>fin.billable.volume}"/></Column>
+					<Column width="7rem" hAlign="End"><Text text="{i18n>fin.net}"/></Column>
+					<Column width="11.5rem" hAlign="End" minScreenWidth="700px" demandPopin="true" popinDisplay="WithoutHeader"><HBox renderType="Bare"><core:InvisibleText text="{i18n>fin.actions}"/></HBox></Column>
+				</columns>
+				<items><ColumnListItem vAlign="Middle" selected="{b>selected}" type="{= ${b>group} ? 'Active' : 'Inactive' }" press=".onToggle"><customData><core:CustomData key="row" value="{= ${b>group} ? 'group' : 'item' }" writeToDom="true"/></customData><cells>
+					<HBox renderType="Bare" class="nxBillRow">
+						<core:Icon src="{= ${b>expanded} ? 'sap-icon://navigation-down-arrow' : 'sap-icon://navigation-right-arrow' }" visible="{b>group}" decorative="false" alt="{= ${b>expanded} ? ${i18n>fin.billable.collapse} : ${i18n>fin.billable.expand} }" useIconTooltip="false" noTabStop="true" press=".onToggle"/>
+						<VBox renderType="Bare" class="salLine">
+							<Text text="{b>title}" class="nxBillMain"/>
+							<Link text="{b>sourceText}" visible="{= !!${b>group} &amp;&amp; !!${b>route} }" press=".onOpenSource" wrapping="true"/>
+							<Text class="nxMuted" text="{b>sourceText}" visible="{= !!${b>group} &amp;&amp; !${b>route} &amp;&amp; !!${b>sourceText} }"/>
+							<Text class="nxMuted" text="{b>description}" visible="{= !${b>group} &amp;&amp; !!${b>description} }"/>
+							<Text class="nxMuted salLineSum" text="{b>volume}"/>
+							<HBox renderType="Bare" wrap="Wrap" class="mcInline" visible="{= !${b>group} &amp;&amp; ${b>status} !== 'open' }"><ObjectStatus text="{b>stateText}" state="{= ${b>status} === 'blocked' ? 'Warning' : 'Information' }"/><Link text="{i18n>fin.openDraft}" visible="{= !!${b>invoiceId} }" press=".onOpenInvoice" app:id="{b>invoiceId}"/></HBox>
+						</VBox>
+					</HBox>
+					<Text text="{parts: ['b>from', 'b>to'], formatter: '.ff.period'}" wrapping="false"/>
+					<Text text="{b>volume}" wrapping="false"/>
+					<Text text="{path: 'b>net', formatter: '.ff.money'}" wrapping="false" class="nxBillMain"/>
+					<HBox renderType="Bare">
+						<Button text="{i18n>fin.bill}" press=".onBill" visible="{= !!${b>group} &amp;&amp; !!${b>billable} &amp;&amp; !!${session>/can/invoice_write} }"/>
+						<MenuButton icon="sap-icon://overflow" type="Transparent" tooltip="{i18n>fin.actions}: {b>title}" visible="{= !${b>group} &amp;&amp; ${b>status} !== 'drafted' &amp;&amp; !!${session>/can/invoice_write} }"><menu><Menu><items>
+							<MenuItem text="{i18n>fin.split}" visible="{= ${b>status} === 'open' &amp;&amp; !${b>negative} }" press=".onSplit"/>
+							<MenuItem text="{i18n>fin.join}" visible="{= ${b>parts} > 1 }" press=".onJoin"/>
+							<MenuItem text="{= ${b>status} === 'blocked' ? ${i18n>fin.unblock} : ${i18n>fin.block} }" press=".onBlock"/>
+						</items></Menu></menu></MenuButton>
+					</HBox>
+				</cells></ColumnListItem></items>
+			</Table>
 		</f:content>
 		<f:footer><OverflowToolbar>
-			<Title text="{= ${b>/count} } {i18n>fin.selected} · {path: 'b>/selectedNet', formatter: '.ff.money'}" level="H2" titleStyle="H5"/><ToolbarSpacer/>
+			<Title text="{b>/countText} · {path: 'b>/selectedNet', formatter: '.ff.money'}" level="H2" titleStyle="H5"/>
+			<Button text="{b>/allOfText}" type="Transparent" press=".onAllOf" visible="{= !!${b>/allOfText} }"/><ToolbarSpacer/>
 			<Text text="{i18n>fin.onePartner}" visible="{= ${b>/partners} > 1 }"/>
 			<Button text="{i18n>fin.preview}" press=".onPreview" enabled="{= ${b>/partners} === 1 }"/>
 			<Button text="{i18n>fin.createFromBillables}" type="Emphasized" press=".onCreate" enabled="{= ${b>/partners} === 1 }"/>

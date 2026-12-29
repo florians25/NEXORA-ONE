@@ -257,7 +257,11 @@ export const LISTS: Record<string, ListRules> = {
 	invoices: {
 		label: "fin.invoices", route: "finInvoices", set: "Invoices", permission: "invoice.internal",
 		fields: (owner) => [
-			SEARCH, PARTNER, { key: "status", label: "status", kind: "select", initial: "all", path: "Status", options: [any(owner), ...options(owner, "fin.status.", ["draft", "issued", "test"])] },
+			SEARCH, PARTNER, {
+				key: "status", label: "status", kind: "select", initial: "active",
+				options: [...options(owner, "fin.view.", ["active", "open"]), ...options(owner, "fin.state.", ["overdue", "draft", "paid"]), { key: "issued", text: owner.text("fin.view.issued") }, ...options(owner, "fin.state.", ["cancelled", "test"]), any(owner)],
+				filter: ([v]) => (v === "all" ? undefined : v === "active" ? either("State", ["draft", "open", "partial", "overdue"]) : v === "open" ? either("State", ["open", "partial", "overdue"]) : v === "issued" ? eq("Status", v) : eq("State", v))
+			},
 			{ key: "kind", label: "fin.kind", kind: "multi", path: "Kind", options: options(owner, "fin.kind.", ["invoice", "advance", "partial", "final", "correction", "cancellation"]) },
 			{ key: "period", label: "fin.date", kind: "period", filter: days("InvoiceDate") }
 		],

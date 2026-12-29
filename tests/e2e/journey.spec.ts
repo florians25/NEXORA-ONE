@@ -80,8 +80,7 @@ test("Vom Anliegen im Portal bis zur bezahlten Rechnung", async ({ page, browser
         // Aus dem Fakturavorrat wird die Rechnung
         const number = (await desk.get(`${O}/ServiceOrders(${orderId})`)).Number as string;
         await office.goto("/#/finance/billables");
-        await office.getByRole("row", { name: new RegExp(number) }).first().getByRole("checkbox").click();
-        await press(office, "Rechnung vorbereiten");
+        await office.getByRole("row", { name: new RegExp(number) }).first().getByRole("button", { name: "Rechnung erstellen" }).click();
         await expect(heading(office, "Rechnung (Entwurf)")).toBeVisible();
         await press(office, "Festschreiben");
         await press(office.getByRole("alertdialog"), "Festschreiben");

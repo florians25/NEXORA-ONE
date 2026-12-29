@@ -6,7 +6,7 @@ import { addDays } from "../service/dates";
 import FinanceBase, { F, match, total, type List, type OpenItem } from "./FinanceBase";
 import type { Option } from "./RecordDialog";
 
-type Row = OpenItem & { credit: boolean; kindText: string; supplierNumber: string | null };
+type Row = OpenItem & { credit: boolean; kindText: string; supplierNumber: string | null; supplierInvoiceId: string | null; linked: boolean };
 
 /**
  * @namespace nexora.web.controller
@@ -16,7 +16,7 @@ export default class FinOpenItems extends FinanceBase {
 	private accounts: Option[] = [];
 
 	onInit() {
-		this.setJson("o", { side: "receivable", q: "", due: "", rows: [], count: 0, total: "0.00", selectedTotal: "0.00", loading: true });
+		this.setJson("o", { side: "receivable", q: "", due: "", rows: [], count: 0, total: "0.00", overdue: "0.00", selectedTotal: "0.00", loading: true });
 		this.setJson("i", {});
 		this.onRoute("finOpenItems", (_a, q) => { this.patch(this.json("o"), { side: q.side === "payable" ? "payable" : "receivable", due: ["overdue", "week"].includes(q.due) ? q.due : "", q: q.q ?? "" }); void this.load(); });
 	}
@@ -26,7 +26,7 @@ export default class FinOpenItems extends FinanceBase {
 		this.json("o").setProperty("/loading", true);
 		await this.run(async () => {
 			const [{ value }, accounts] = await Promise.all([request<List<Row>>("GET", `${F}/open-items?side=${this.state().side}`), this.bankAccounts()]);
-			this.all = value.map((r) => ({ ...r, credit: r.open.startsWith("-"), kindText: r.kind === "on_account" ? this.text("fin.onAccount") : r.imported ? this.text("tko.imported") : "" }));
+			this.all = value.map((r) => ({ ...r, credit: r.open.startsWith("-"), linked: !!r.invoiceId || (!!r.supplierInvoiceId && this.may("purchase.read")), kindText: r.kind === "on_account" ? this.text("fin.onAccount") : r.imported ? this.text("tko.imported") : "" }));
 			this.accounts = accounts;
 			this.onSearch();
 		});
@@ -36,13 +36,14 @@ export default class FinOpenItems extends FinanceBase {
 		const { q, due } = this.state(), term = q.trim().toLowerCase(), limit = addDays(this.today(), 7);
 		const rows = this.all.filter((r) => (due !== "overdue" || r.daysOverdue > 0) && (due !== "week" || r.dueOn <= limit) && (!term || `${r.number} ${r.supplierNumber ?? ""} ${r.partnerName}`.toLowerCase().includes(term)));
 		(this.byId("table") as Table).removeSelections(true);
-		this.patch(this.json("o"), { rows, total: total(rows.map((r) => r.open)), count: 0 });
+		this.patch(this.json("o"), { rows, total: total(rows.map((r) => r.open)), overdue: total(rows.filter((r) => r.daysOverdue > 0).map((r) => r.open)), count: 0 });
 	}
 	private selection() { return (this.byId("table") as Table).getSelectedContexts().map((c) => c.getObject() as Row); }
 	onSelect() { const chosen = this.selection(); this.patch(this.json("o"), { count: chosen.length, selectedTotal: total(chosen.map((r) => r.open)) }); }
 	private after(saved: Promise<boolean>) { void saved.then((ok) => { if (ok) { this.toast(); void this.load(); } }); }
 	private of(event: Event<object, Control>) { return this.row<Row>(event, "o"); }
 
+	onDocument(event: Event<object, Control>) { const item = this.of(event); this.router().navTo(item.invoiceId ? "finInvoice" : "supplierInvoice", { id: (item.invoiceId ?? item.supplierInvoiceId)! }); }
 	onPay(event: Event<object, Control>) { this.after(this.recordPayment(this.of(event), this.accounts)); }
 	onClear(event: Event<object, Control>) {
 		const item = this.of(event), credits = this.all.filter((r) => r.partnerId === item.partnerId && r.credit);

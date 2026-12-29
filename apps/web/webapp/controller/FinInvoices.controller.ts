@@ -6,7 +6,7 @@ import { berlinDay } from "../service/dates";
 import { invoiceActions } from "../service/listBulk";
 import { LISTS } from "../service/listFields";
 import ListSupport from "../service/ListSupport";
-import FinanceBase, { I } from "./FinanceBase";
+import FinanceBase, { F, I, total, type List, type OpenItem } from "./FinanceBase";
 
 /**
  * @namespace nexora.web.controller
@@ -16,19 +16,30 @@ export default class FinInvoices extends FinanceBase {
 
 	onInit() {
 		const partnerName = (r: { getProperty(path: string): unknown }) => r.getProperty("Partner/Name") as string;
+		this.setJson("sum", { shown: false });
 		this.list = new ListSupport(this, {
 			list: "invoices", route: "finInvoices", bar: "bar", table: "table", toolbar: "toolbar",
 			fields: LISTS.invoices.fields(this, {}), sorts: LISTS.invoices.sorts(this),
-			groups: [{ key: "status", label: "status", path: "Status", text: (r) => this.ff.status.call(this, r.getProperty("Status") as string) }, { key: "partner", label: "customer", path: "Partner/Name", text: partnerName }]
+			groups: [{ key: "status", label: "status", path: "State", text: (r) => this.ff.state.call(this, r.getProperty("State") as string) }, { key: "partner", label: "customer", path: "Partner/Name", text: partnerName }]
 		});
 		invoiceActions(this, this.list);
 		this.onRoute("finInvoices", (_args, query) => {
+			void this.sums();
 			if (!query.newFor) return;
 			// Parameter verbrauchen, damit Neuladen und Zurück den Dialog nicht erneut öffnen
 			this.router().navTo("finInvoices", {}, true);
 			this.onCreate();
 		});
 	}
+	/** Summen aus den offenen Posten der Kunden, unabhängig vom Filter der Liste */
+	private async sums() {
+		if (!this.may("finance.read")) return;
+		await this.run(async () => {
+			const { value } = await request<List<OpenItem>>("GET", `${F}/open-items?side=receivable`);
+			this.json("sum").setData({ shown: true, open: total(value.map((o) => o.open)), overdue: total(value.filter((o) => o.daysOverdue > 0).map((o) => o.open)) });
+		});
+	}
+	onOverdue() { this.router().navTo("finInvoices", { "?query": { status: "overdue" } }); }
 	dueState = (due: string | null, open: string | number | null) => (due && due < berlinDay() && Number(open) > 0 ? ValueState.Error : ValueState.None);
 	onDataReceived(event: ODataListBinding$DataReceivedEvent) {
 		const error = event.getParameter("error");
