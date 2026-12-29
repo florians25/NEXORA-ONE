@@ -129,6 +129,8 @@ test("Ohne Recht kein Zugang; das Menü der Anwendung führt zur Kasse", async (
   await signIn(page, "/kasse/", "technik@nordlicht.example");
   await expect(page.getByText("darf die Kasse nicht bedienen")).toBeVisible();
   await page.getByRole("button", { name: "Abmelden" }).click();
+  // Erst wenn der Server abgemeldet hat: Ein früheres Neuladen bräche die Anfrage ab
+  await expect(page.getByRole("textbox", { name: "E-Mail" })).toBeVisible();
   await signIn(page, "/kasse/", "vertrieb@nordlicht.example");
   await expect(page.getByRole("link", { name: "Kassentag" })).toBeVisible();
   // Einrichten darf nur, wer Kassen verwaltet
