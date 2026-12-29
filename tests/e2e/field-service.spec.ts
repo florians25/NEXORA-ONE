@@ -33,6 +33,7 @@ test("Fotos vorher und nachher, Leistungsnachweis erstellen und per E-Mail sende
   await expect(page.getByText("Keine Fotos.")).toBeVisible();
   // Eingeklappter Seitenkopf: Der Knopf zum Aufklappen darf die Aktionen nicht verdecken
   const edge = async (selector: string) => (await page.locator(selector).filter({ visible: true }).first().boundingBox())!;
+  await page.getByRole("button", { name: "Kopfbereich komprimieren" }).filter({ visible: true }).click();
   await expect(async () => {
     const toggle = await edge("[id$=expandBtn] .sapMBtnInner"), action = await edge(".sapFDynamicPageTitleMainActions .sapMBtnInner");
     expect(toggle.y).toBeGreaterThan(action.y + action.height);

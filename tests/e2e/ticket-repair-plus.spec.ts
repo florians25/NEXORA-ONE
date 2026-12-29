@@ -157,7 +157,9 @@ test("Wareneingang für eine Reparatur bietet gleich die Aufkleber für die Teil
   await shot(page, "receipt-labels");
   await print.getByRole("button", { name: "Abbrechen" }).click();
   await expect(page.getByRole("button", { name: "Teile-Aufkleber drucken" })).toBeVisible();
-  await expect(page.getByText(new RegExp(`für RA-\\d+ · ${ticket.Number}`))).toBeVisible();
+  // Die Zeile nennt die Reparatur, das Ticket steht unter „Zusammenhang“
+  await expect(page.getByRole("link", { name: /^für RA-\d+/ })).toBeVisible();
+  await expect(page.getByRole("listitem").filter({ hasText: String(ticket.Number) })).toBeVisible();
   await shot(page, "receipt");
   await accessible(page);
   const pdf = await page.request.get(`/api/v1/labels/receipts?ids=${page.url().split("/").pop()!}&format=70x24`);

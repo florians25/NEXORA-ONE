@@ -2,9 +2,10 @@ import type { FastifyInstance } from "fastify";
 import type { Client, Database, Principal } from "../../db.ts";
 import { AppError } from "../../errors.ts";
 import { requirePrincipal } from "../auth.ts";
-import type { Job, JobHandler } from "../communication/jobs.ts";
+import { systemPrincipal, type Job, type JobHandler } from "../communication/jobs.ts";
 import { holders, notify } from "../itsm/processes.ts";
 import { assertVersion, idOf, idParams, instant, uuid } from "../rest.ts";
+import { changeTicketStatus } from "../service-desk.ts";
 import { invalid } from "../supply/core.ts";
 
 export const nullableId = { type: ["string", "null"], format: "uuid" } as const;
@@ -12,7 +13,7 @@ const line = (max: number) => ({ type: "string", maxLength: max }) as const;
 export const FOLLOW_UP_BODY = {
   subject: { type: "string", minLength: 1, maxLength: 200 }, phone: line(50), person: line(200), dueAt: instant, assigneeId: nullableId,
 } as const;
-export interface FollowUpInput { kind: "callback" | "reminder"; subject: string; phone?: string; person?: string; dueAt: string; assigneeId?: string | null; partnerId?: string | null; contactId?: string | null; taskId?: string | null }
+export interface FollowUpInput { kind: "callback" | "reminder"; subject: string; phone?: string; person?: string; dueAt: string; assigneeId?: string | null; partnerId?: string | null; contactId?: string | null; taskId?: string | null; /** Bei Fälligkeit läuft das wartende Ticket von selbst weiter */ resumes?: boolean }
 
 /** Weist nur Personen mit Zugang zum Service Desk etwas zu. */
 async function assertAgent(c: Client, id: string | null | undefined) {
@@ -23,8 +24,8 @@ export async function addFollowUp(c: Client, p: Principal, f: FollowUpInput): Pr
   if (f.kind === "callback" && !/\d/.test(f.phone ?? "")) throw invalid("phone", "REQUIRED");
   await assertAgent(c, f.assigneeId);
   return (await c.query(
-    `INSERT INTO follow_up (tenant_id, kind, partner_id, contact_id, task_id, assignee_id, subject, phone, person, due_at) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING id`,
-    [p.tenantId, f.kind, f.partnerId ?? null, f.contactId ?? null, f.taskId ?? null, f.assigneeId ?? null, f.subject.trim(), f.phone?.trim() ?? "", f.person?.trim() ?? "", f.dueAt])).rows[0].id;
+    `INSERT INTO follow_up (tenant_id, kind, partner_id, contact_id, task_id, assignee_id, subject, phone, person, due_at, resumes) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING id`,
+    [p.tenantId, f.kind, f.partnerId ?? null, f.contactId ?? null, f.taskId ?? null, f.assigneeId ?? null, f.subject.trim(), f.phone?.trim() ?? "", f.person?.trim() ?? "", f.dueAt, f.resumes ?? false])).rows[0].id;
 }
 export const FOLLOW_UPS = `SELECT f.id, f.version, f.kind, f.subject, f.phone, f.person, f.due_at AS "dueAt", f.status, f.attempts, f.result, f.closed_at AS "closedAt", f.closed_by_name AS "closedByName", f.created_by_name AS "createdByName", f.created_at AS "createdAt",
     f.assignee_id AS "assigneeId", a.display_name AS "assigneeName", f.partner_id AS "partnerId", b.name AS "partnerName", f.contact_id AS "contactId", f.task_id AS "taskId", t.number AS "taskNumber", t.title AS "taskTitle", f.status = 'open' AND f.due_at < now() AS overdue
@@ -32,12 +33,20 @@ export const FOLLOW_UPS = `SELECT f.id, f.version, f.kind, f.subject, f.phone, f
 
 /** Meldet Fälliges einmal: der zuständigen Person, sonst allen, die Tickets bearbeiten. */
 async function runDue(c: Client, job: Job) {
-  const { rows } = await c.query("SELECT f.id, f.kind, f.subject, f.assignee_id, f.due_at, b.name AS partner FROM follow_up f LEFT JOIN business_partner b ON b.id = f.partner_id WHERE f.status = 'open' AND f.notified_at IS NULL AND f.due_at <= now() ORDER BY f.due_at LIMIT 500 FOR UPDATE OF f SKIP LOCKED");
+  const { rows } = await c.query("SELECT f.id, f.kind, f.subject, f.assignee_id, f.due_at, f.resumes, f.task_id, b.name AS partner FROM follow_up f LEFT JOIN business_partner b ON b.id = f.partner_id WHERE f.status = 'open' AND f.notified_at IS NULL AND f.due_at <= now() ORDER BY f.due_at LIMIT 500 FOR UPDATE OF f SKIP LOCKED");
   let team: string[] | undefined;
   for (const f of rows) {
+    if (f.resumes) {
+      const system: Principal = { ...systemPrincipal(job.tenant_id), permissions: new Set(["ticket.write"]) };
+      const waits = (await c.query("SELECT 1 FROM task WHERE id = $1 AND status = 'waiting'", [f.task_id])).rowCount;
+      // Läuft das Ticket längst wieder, ist auch nichts zu melden
+      if (waits) await changeTicketStatus(c, system, f.task_id as string, "*", { status: "in_progress" });
+      await c.query("UPDATE follow_up SET status = 'done', closed_at = now(), notified_at = now() WHERE id = $1", [f.id]);
+      if (!waits) continue;
+    }
     const users = f.assignee_id ? [f.assignee_id as string] : (team ??= await holders(c, "ticket.write"));
     await notify(c, job.tenant_id, "follow_up_due", `follow_up:${f.id}:${(f.due_at as Date).toISOString()}`, users, { route: "follow_ups", id: f.id, title: f.subject, kind: f.kind, partner: f.partner ?? "" });
-    await c.query("UPDATE follow_up SET notified_at = now() WHERE id = $1", [f.id]);
+    if (!f.resumes) await c.query("UPDATE follow_up SET notified_at = now() WHERE id = $1", [f.id]);
   }
 }
 export const deskJobs: Record<string, JobHandler> = { "desk.follow_up": { tx: runDue } };

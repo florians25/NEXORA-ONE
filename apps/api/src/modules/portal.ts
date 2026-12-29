@@ -8,8 +8,10 @@ import { ODataService } from "../odata/service.ts";
 import { requirePrincipal } from "./auth.ts";
 import { queueAccountLink } from "./communication/mail.ts";
 import { customerOpenItems } from "./finance/portal.ts";
+import { OPEN_APPROVALS } from "./desk/ticket-team.ts";
 import { model } from "./model.ts";
 import { addMembership, issueInvite } from "./provisioning.ts";
+import { homeExtras, portalOverviewRoutes } from "./portal-overview.ts";
 import { waitingRepairs } from "./repair/portal.ts";
 import { assertVersion, idOf, idParams, uuid } from "./rest.ts";
 
@@ -37,6 +39,7 @@ export function requireCustomer(req: FastifyRequest): Customer {
  */
 export const WAITING: { kind: string; permission: string; sql: string; locked?: true }[] = [
   { kind: "answer", permission: "ticket.create", sql: `SELECT t.id, t.number, t.title, t.updated_at AS at FROM task t WHERE t.wait_reason = 'customer' ORDER BY t.updated_at DESC` },
+  { kind: "ticket_approval", permission: "ticket.approve", locked: true, sql: OPEN_APPROVALS },
   { kind: "approval", permission: "ticket.approve", sql: `SELECT t.id, t.number, t.title, t.updated_at AS at FROM task t WHERE t.status = 'approval' ORDER BY t.updated_at DESC` },
   { kind: "confirm", permission: "ticket.create", sql: `SELECT t.id, t.number, t.title, t.resolved_at AS at FROM task t WHERE t.status = 'resolved' ORDER BY t.resolved_at DESC` },
   { kind: "appointment", permission: "order.confirm", sql: `SELECT o.id, o.number, o.title, a.updated_at AS at, a.starts_at AS "startsAt" FROM appointment a JOIN service_order o ON o.id = a.order_id
@@ -86,13 +89,16 @@ export async function portalPlugin(app: FastifyInstance, { db, config }: { db: D
     const may = (x: string) => p.permissions.has(x);
     return db.asPrincipal(p, async (c) => {
       const rows = async (sql: string) => (await c.query(sql)).rows;
-      const waiting: object[] = [];
+      const waiting: { kind: string; id?: string }[] = [], repairs: object[] = [];
       for (const w of WAITING.filter((x) => may(x.permission))) {
         const sql = `${w.sql} LIMIT ${PER_KIND}`;
         const found = w.locked ? await elevated(c, p, async () => (await c.query(sql, [p.partnerId])).rows) : await rows(sql);
         waiting.push(...found.map((r) => ({ kind: w.kind, ...r })));
       }
-      if (may("repair.read")) waiting.push(...await waitingRepairs(c, p, PER_KIND));
+      // Dieselbe Sache nur einmal: Die Bitte um Freigabe sagt mehr als „Wir brauchen Ihre Antwort“
+      const asked = new Set(waiting.filter((w) => w.kind === "ticket_approval").map((w) => w.id));
+      waiting.splice(0, waiting.length, ...waiting.filter((w) => w.kind !== "answer" || !asked.has(w.id)));
+      if (may("repair.read")) repairs.push(...await waitingRepairs(c, p, PER_KIND));
       const tickets = may("ticket.read") ? {
         openTickets: (await rows(`SELECT count(*)::int AS n FROM task t WHERE ${OPEN}`))[0].n as number,
         tickets: await rows(`SELECT t.id, t.number, t.title, t.type, t.status, t.wait_reason AS "waitReason", t.updated_at AS "updatedAt" FROM task t WHERE ${OPEN} ORDER BY t.updated_at DESC LIMIT 5`),
@@ -104,9 +110,11 @@ export async function portalPlugin(app: FastifyInstance, { db, config }: { db: D
       } : {};
       const devices = may("ci.read") ? { devices: (await rows("SELECT count(*)::int AS n FROM configuration_item WHERE present"))[0].n as number } : {};
       const invoices = may("invoice.read") ? { invoices: await elevated(c, p, () => customerOpenItems(c, p.partnerId, 5)) } : {};
-      return { waiting, ...tickets, ...appointments, ...devices, ...invoices };
+      return { waiting: [...waiting, ...repairs], ...tickets, ...appointments, ...devices, ...invoices, ...await homeExtras(c, p) };
     });
   });
+
+  portalOverviewRoutes(app, db);
 
   // ── Melden ──
   const tickets = new ODataService(model, db);

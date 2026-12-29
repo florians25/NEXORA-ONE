@@ -15409,6 +15409,368 @@
         }
       }
     },
+    "/api/v1/tickets/{id}/presence": {
+      "post": {
+        "summary": "Meldet, dass das Ticket offen ist oder jemand schreibt, und liefert, wer es gerade noch offen hat",
+        "tags": [
+          "tickets"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [],
+                "properties": {
+                  "writing": {
+                    "type": "boolean"
+                  },
+                  "leaving": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/tickets/{id}/approvals": {
+      "get": {
+        "summary": "Freigaben, um die der Kunde zu diesem Ticket gebeten wurde",
+        "tags": [
+          "tickets"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      },
+      "post": {
+        "summary": "Den Kunden um eine Freigabe bitten; das Ticket wartet dann auf ihn. Mit contactId entscheidet diese Person, sonst wer beim Kunden genehmigen darf",
+        "tags": [
+          "tickets"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "question"
+                ],
+                "properties": {
+                  "question": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 2000
+                  },
+                  "contactId": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uuid"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/ticket-approvals/{id}/record": {
+      "post": {
+        "summary": "Mündlich oder per E-Mail erhaltene Entscheidung eintragen oder die Bitte zurückziehen; verlangt If-Match",
+        "tags": [
+          "tickets"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "decision"
+                ],
+                "properties": {
+                  "decision": {
+                    "type": "string",
+                    "enum": [
+                      "approved",
+                      "declined",
+                      "withdrawn"
+                    ]
+                  },
+                  "name": {
+                    "type": "string",
+                    "maxLength": 200
+                  },
+                  "channel": {
+                    "type": "string",
+                    "enum": [
+                      "phone",
+                      "mail"
+                    ]
+                  },
+                  "note": {
+                    "type": "string",
+                    "maxLength": 2000
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/portal/tickets/{id}/approvals": {
+      "get": {
+        "summary": "Offene und entschiedene Freigaben zu einem eigenen Anliegen",
+        "tags": [
+          "portal"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/portal/tickets/{id}/approvals/{approvalId}/decision": {
+      "post": {
+        "summary": "Freigabe erteilen oder ablehnen, einmal",
+        "tags": [
+          "portal"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "approved"
+                ],
+                "properties": {
+                  "approved": {
+                    "type": "boolean"
+                  },
+                  "note": {
+                    "type": "string",
+                    "maxLength": 2000
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "approvalId",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/tickets/{id}/external": {
+      "get": {
+        "summary": "Wen wir außerhalb des Kunden zu diesem Ticket gefragt haben, mit Stand",
+        "tags": [
+          "tickets"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      },
+      "post": {
+        "summary": "Rückfrage per E-Mail an Dritte. Der Kunde sieht sie nicht; die Antwort landet als interne Notiz am Ticket",
+        "tags": [
+          "tickets"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "name",
+                  "email",
+                  "subject",
+                  "body"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  "email": {
+                    "type": "string",
+                    "maxLength": 254
+                  },
+                  "subject": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  "body": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 10000
+                  },
+                  "wait": {
+                    "type": "boolean",
+                    "description": "Ticket wartet danach auf den Lieferanten"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/tickets/next": {
+      "post": {
+        "summary": "Übernimmt das dringendste freie Ticket der eigenen Warteschlangen: zuerst nach Lösungsfrist, dann Priorität und Alter. Ohne freies Ticket ist id null",
+        "tags": [
+          "tickets"
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
     "/api/v1/tickets/{id}/reply": {
       "post": {
         "summary": "Antworten und dabei auf Wunsch den Status wechseln und Arbeitszeit buchen; verlangt If-Match. Beim Lösen wird der Text zur Lösung",
@@ -15453,6 +15815,21 @@
                       "supplier",
                       "appointment"
                     ]
+                  },
+                  "until": {
+                    "type": "string",
+                    "format": "date-time",
+                    "description": "nur beim Warten: ab dann läuft das Ticket von selbst weiter"
+                  },
+                  "informUserIds": {
+                    "type": "array",
+                    "maxItems": 20,
+                    "uniqueItems": true,
+                    "items": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "description": "nur bei interner Notiz: diese Personen werden Beobachter und erhalten den Hinweis"
                   },
                   "minutes": {
                     "type": "integer",
@@ -48024,6 +48401,7 @@
                 "customer_reply",
                 "customer_status",
                 "customer_resolved",
+                "external_question",
                 "staff_created",
                 "staff_reply",
                 "staff_status",
@@ -48108,6 +48486,7 @@
                 "customer_reply",
                 "customer_status",
                 "customer_resolved",
+                "external_question",
                 "staff_created",
                 "staff_reply",
                 "staff_status",
@@ -48219,6 +48598,7 @@
                 "customer_reply",
                 "customer_status",
                 "customer_resolved",
+                "external_question",
                 "staff_created",
                 "staff_reply",
                 "staff_status",
@@ -49086,6 +49466,59 @@
         "summary": "Startseite des Kundenportals: was wartet, nächste Termine, laufende Anliegen",
         "tags": [
           "portal"
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/portal/search": {
+      "get": {
+        "summary": "Suche im eigenen Bestand: Anliegen, Geräte, Termine, Reparaturen, Angebote, Rechnungen, Verträge, Projekte; je Art nur mit Leserecht",
+        "tags": [
+          "portal"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 2,
+              "maxLength": 100
+            },
+            "in": "query",
+            "name": "q",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/portal/report": {
+      "get": {
+        "summary": "Auswertung des eigenen Service über volle Monate: Anliegen, eingehaltene Zusagen, Bewertung, Einsätze, Reparaturen",
+        "tags": [
+          "portal"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "3",
+                "6",
+                "12"
+              ]
+            },
+            "in": "query",
+            "name": "months",
+            "required": false
+          }
         ],
         "responses": {
           "200": {

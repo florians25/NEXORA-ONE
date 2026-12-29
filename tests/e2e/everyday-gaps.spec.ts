@@ -61,7 +61,7 @@ test("Lieferantenangebot als Datei an der Anfrage; die Suche findet die Anfrage"
   await expect(page.getByText("Lieferantenanfrage", { exact: true }).first()).toBeVisible();
   await page.getByText("Alpen Distribution").filter({ visible: true }).first().click();
   await expect(page).toHaveURL(new RegExp(`purchase/inquiries/${id}`));
-  const row = page.locator("[id$='--suppliers']").getByRole("row", { name: /Alpen Distribution/ });
+  const row = page.locator("[id$='--suppliers']"); // schmal stehen die Aktionen in einer eigenen Zeile darunter
   await openSection(page, "Lieferanten");
   const [chooser] = await Promise.all([page.waitForEvent("filechooser"), row.getByRole("button", { name: "Angebot als Datei ablegen" }).click()]);
   await chooser.setFiles({ name: "Angebot Alpen.png", mimeType: "image/png", buffer: PNG });

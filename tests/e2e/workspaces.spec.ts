@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
-import { expectClean, heading, login, unique, watch, mask, popinRules } from "./helpers.ts";
+import { expectClean, heading, login, unique, watch, mask, popinRules, headerAction, openSection } from "./helpers.ts";
 
 watch();
 const call = (page: Page, method: string, url: string, body?: object, headers: Record<string, string> = {}) => page.evaluate(async ([method, url, body, headers]) => {
@@ -139,7 +139,7 @@ test("Ticket als Arbeitsplatz: zuweisen, Entwurf behalten, Gerät verknüpfen, V
   await page.goto(`/#/tickets?q=${encodeURIComponent(label)}`);
   await page.getByRole("row", { name: new RegExp(label) }).click();
   await expect(page.getByRole("progressbar", { name: /^Lösung/ })).toBeVisible();
-  await page.getByRole("button", { name: "Mir zuweisen" }).click();
+  await headerAction(page, "Mir zuweisen");
   await expect(page.getByText(/Zuständig: Alex Brandt \(/)).toBeVisible();
   await expect(page.getByRole("button", { name: "Mir zuweisen" })).toHaveCount(0);
 
@@ -168,6 +168,7 @@ test("Kundenakte und Service-Map: Kennzahlen, Geräte, Karte mit gleichwertiger 
   await expect(heading(page, "Inventar")).toBeVisible();
   await page.getByRole("row", { name: /Kassen-VM/ }).click();
   await expect(heading(page, "Kassen-VM")).toBeVisible();
+  await openSection(page, "Abhängigkeiten");
   await page.getByRole("tab", { name: "Service-Map" }).click();
   await expect(page.getByRole("link", { name: /^Warenwirtschaftsserver/ })).toBeVisible();
   await page.getByRole("option", { name: "Liste" }).click();

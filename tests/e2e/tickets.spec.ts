@@ -32,7 +32,7 @@ test("Portal bis Lösung: Kunde meldet, Technik antwortet und löst, Kunde best�
   await expect(tech.getByText("Grafiktreiber verdächtig")).toBeVisible();
   await tech.getByRole("option", { name: "Antwort an Kunden" }).click();
   await tech.getByRole("textbox", { name: "Nachricht" }).fill("Wir schalten uns auf.");
-  await tech.getByRole("button", { name: "Senden" }).click();
+  await tech.getByRole("button", { name: "Senden", exact: true }).click();
   await expect(tech.getByText("Wir schalten uns auf.")).toBeVisible();
   await tech.getByRole("button", { name: "Lösen", exact: true }).click();
   await mask(tech).getByRole("textbox", { name: "Lösung" }).fill("Treiber zurückgesetzt");

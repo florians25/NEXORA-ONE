@@ -5,7 +5,7 @@ export interface Route { name: string; id: string; query: Record<string, string>
 const ROUTES: Record<string, [string, string?]> = {
   "": ["home"], tickets: ["tickets", "ticket"], catalog: ["catalog", "service"], knowledge: ["knowledge", "article"], devices: ["devices", "device"], company: ["company"], repairs: ["repairs", "repair"],
   projects: ["projects", "project"], visits: ["visits", "visit"], account: ["profile"], users: ["users"], notifications: ["notifications"], quotes: ["quotes", "quote"], documents: ["documents"],
-  status: ["status"], deliveries: ["deliveries"], invoices: ["invoices", "invoice"], contracts: ["contracts", "contract"],
+  status: ["status"], search: ["search"], report: ["report"], deliveries: ["deliveries"], invoices: ["invoices", "invoice"], contracts: ["contracts", "contract"],
 };
 export function parse(hash: string): Route {
   const [path = "", search = ""] = hash.replace(/^#\/?/, "").split("?", 2) as [string?, string?];

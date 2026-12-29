@@ -121,10 +121,11 @@ export const itsm: Model = {
       return [];
     },
   }),
-  ReplyTemplates: setting("ReplyTemplates", "ReplyTemplate", "reply_template", { Name: text("name", 100), Body: text("body", 10_000), CategoryID: ref("category_id", nullable), Active: flag("active") }, {
+  ReplyTemplates: setting("ReplyTemplates", "ReplyTemplate", "reply_template", { Name: text("name", 100), Body: text("body", 10_000), CategoryID: ref("category_id", nullable), NextStatus: text("next_status", 20, nullable), Active: flag("active") }, {
     permissions: editable, navigations: { Category: to("TicketCategories", "CategoryID") },
     prepare(_c, _p, next) {
       defaults(next, { Active: true });
+      if (next.NextStatus && !["waiting", "resolved"].includes(next.NextStatus as string)) return [{ field: "NextStatus", code: "INVALID_VALUE" }];
       const unknown = [...String(next.Body ?? "").matchAll(/\{\{\s*([\w.]+)\s*\}\}/g)].some((m) => !REPLY_PLACEHOLDERS.includes(m[1]!));
       return [...required(next, "Name", "Body"), ...(unknown ? [{ field: "Body", code: "PLACEHOLDER_UNKNOWN" }] : [])];
     },

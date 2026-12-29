@@ -1,3 +1,4 @@
+import MessageToast from "sap/m/MessageToast";
 import type { Button$PressEvent } from "sap/m/Button";
 import Column from "sap/m/Column";
 import type ColumnListItem from "sap/m/ColumnListItem";
@@ -39,6 +40,12 @@ export default class Tickets extends TicketActions {
 	private myQueues: string[] | null = null;
 	private priorities: number[] = [];
 
+	/** Übernimmt das dringendste freie Ticket und öffnet es */
+	async onNextTicket() {
+		let id: string | null = null;
+		if (!(await this.run(async () => { ({ id } = await request<{ id: string | null }>("POST", "/api/v1/tickets/next")); }))) return;
+		if (id) { MessageToast.show(this.text("tk.assignedMe")); this.openTicket(id); } else MessageToast.show(this.text("tt.nextNone"));
+	}
 	onDesk() { this.router().navTo("desk"); }
 	onInit() {
 		this.internal = this.may("ticket.internal");

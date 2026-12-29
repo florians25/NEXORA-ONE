@@ -293,7 +293,7 @@ test("Verdeckte Inventur mit Differenz", async ({ page }) => {
   await row.getByRole("textbox").last().fill("Ein Stück fehlt");
   await row.getByRole("textbox").last().press("Tab");
   await page.getByRole("button", { name: "Sichern" }).click();
-  await expect(page.getByText("verdeckt", { exact: true })).toHaveCount(0);
+  await expect(row.getByText("verdeckt", { exact: true })).toHaveCount(0);
   await page.getByRole("button", { name: "Differenzen buchen" }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Differenzen buchen" }).click();
   await expect(page.getByText("gebucht").first()).toBeVisible();

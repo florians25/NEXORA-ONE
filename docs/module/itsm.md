@@ -9,6 +9,13 @@ Warteschlangen, Regeln, Major Incidents, Probleme, Changes, Statusseite, Service
 | Tickets | Warteschlangen mit Mitgliedern und Standard je Kategorie, Tags, Checklisten mit Vorlagen, Unter-Tickets, verwandte Tickets, Zusammenführen als Duplikat, Antwortvorlagen, einstellbare Prioritätsmatrix, automatisches Schließen gelöster Tickets, Kopieren, Beobachter mit eigenen Hinweisen. |
 | Antworten mit Folge | Eine Antwort setzt das Ticket auf Wunsch gleich auf „Wartet auf Kunden“ oder löst es, und die Arbeitszeit wird mitgebucht. Alles in einer Transaktion mit Fassungsprüfung; beim Lösen wird der Text zur Lösung. |
 | Weitere Personen | Betroffene und Personen in Kopie neben dem Ansprechpartner. Wer in Kopie steht, erhält dieselben E-Mails; Zugriff im Kundenportal entsteht daraus nicht. |
+| Mitlesen | Wer dasselbe Ticket offen hat oder gerade schreibt, steht oben auf der Seite. Die Angabe verfällt nach 45 Sekunden und wird nicht protokolliert. |
+| Freigabe durch den Kunden | Eine Frage mit Ja oder Nein, im Kundenportal zu entscheiden, wahlweise von einer bestimmten Person. Ablehnen verlangt einen Grund. Telefonische Antworten trägt das Team mit Name ein. Das Ticket wartet so lange und läuft mit der Entscheidung weiter; eine getroffene Entscheidung ist unveränderlich. Kein Ersatz für Angebot oder Auftrag. |
+| Rückfrage an Dritte | E-Mail an Hersteller oder Dienstleister aus dem Ticket. Der Kunde sieht sie nicht. Die Antwort wird zur internen Notiz, wenn Absender und Kennung in der Antwortadresse stimmen, sonst kommt sie in die Prüfung. Braucht eingerichteten E-Mail-Versand und Abruf mit Antwortadresse. |
+| Zurückstellen | „Senden und zurückstellen bis …“: Das Ticket wartet und läuft zum Termin von selbst weiter, mit Hinweis an die zuständige Person. |
+| Kolleg:innen informieren | Aus einer internen Notiz heraus; die Personen werden Beobachter. |
+| Nächstes Ticket | Übernimmt das dringendste freie Ticket der eigenen Warteschlangen und aus keiner Warteschlange: zuerst nach Frist, dann Priorität und Alter. Zwei Personen erhalten nie dasselbe. |
+| Antwortvorlagen mit Folge | Eine Vorlage kann „Auf Kunden warten“ oder „Ticket lösen“ vorschlagen; die Folge steht vor dem Senden auf dem Knopf. |
 | Schon einmal gelöst | Gelöste Tickets mit ähnlichem Betreff (eigene des Kunden zuerst) und frühere Anliegen der Person; die Lösung wandert mit einem Klick in die Antwort. Nur für das Team. |
 | Angebot aus dem Ticket | Legt einen Angebotsentwurf für den Kunden an und verknüpft beide. |
 | Vorlagen für häufige Anliegen | Beim Anlegen und in der Telefonannahme wählbar: Betreff, Leitfragen, Einordnung, Checkliste. Zwölf übliche (Passwort, Eintritt, Austritt, Phishing …) lassen sich unter Service Management → Einstellungen übernehmen und danach frei ändern. |
@@ -36,7 +43,7 @@ Warteschlangen, Regeln, Major Incidents, Probleme, Changes, Statusseite, Service
 
 ## Datenmodell
 
-`ticket_schedule` (Migration `0070_ticket_repair_plus.sql`) · `service_call` · `follow_up` · `task_watcher` · `task_contact` (Migration `0092_ticket_people.sql`) · `ticket_template` · `itsm_settings` · `ticket_queue` · `ticket_queue_member` · `ola_clock` · `ticket_tag` · `task_tag` · `task_relation` · `task_step` · `step_template` · `reply_template` · `assignment_rule` · `assignment_log` · `problem` · `change_template` · `change_request` · `maintenance_window` · `major_incident` · `itsm_link` · `itsm_journal` · `status_component` · `status_event` · `status_event_scope` · `status_event_update` · `status_subscription` · `monitor` · `monitor_state` · `monitor_outage` · `monitor_sample` · `monitor_day` (Migration `0093_monitoring.sql`) · `ticket_rating` · `license` · `license_assignment` · `ci_template` · `event_source` · `event_alert` · `event_delivery` · `telephony_source` · `telephony_extension` · `live_call`.
+`ticket_schedule` (Migration `0070_ticket_repair_plus.sql`) · `service_call` · `follow_up` · `task_watcher` · `task_contact` (Migration `0092_ticket_people.sql`) · `task_presence` · `task_approval` · `task_external` (Migration `0094_ticket_teamwork.sql`) · `ticket_template` · `itsm_settings` · `ticket_queue` · `ticket_queue_member` · `ola_clock` · `ticket_tag` · `task_tag` · `task_relation` · `task_step` · `step_template` · `reply_template` · `assignment_rule` · `assignment_log` · `problem` · `change_template` · `change_request` · `maintenance_window` · `major_incident` · `itsm_link` · `itsm_journal` · `status_component` · `status_event` · `status_event_scope` · `status_event_update` · `status_subscription` · `monitor` · `monitor_state` · `monitor_outage` · `monitor_sample` · `monitor_day` (Migration `0093_monitoring.sql`) · `ticket_rating` · `license` · `license_assignment` · `ci_template` · `event_source` · `event_alert` · `event_delivery` · `telephony_source` · `telephony_extension` · `live_call`.
 
 `task` erhält Warteschlange, übergeordnetes Ticket, führendes Ticket, Tags, Zähler für Wiedereröffnung und Weitergabe sowie das Ergebnis der beiden Fristen bei der Lösung.
 
@@ -46,6 +53,8 @@ Warteschlangen, Regeln, Major Incidents, Probleme, Changes, Statusseite, Service
 | --- | --- |
 | Warteschlange, Tags, Checkliste, Verknüpfungen, Major Incident, Statusmeldungen | `ticket.write` |
 | Antworten mit Folge, weitere Personen, frühere Lösung übernehmen | `ticket.write`; Zeit mitbuchen zusätzlich `time.track`, neue Person `partner.write` |
+| Kunden um Freigabe bitten, Entscheidung eintragen, Dritte fragen, zurückstellen, nächstes Ticket | `ticket.write` |
+| Freigabe im Portal entscheiden | die gefragte Person, sonst `ticket.approve` |
 | Angebot aus dem Ticket | `sales.write` |
 | Problem lesen / schreiben | `problem.read` / `problem.write` |
 | Change lesen / schreiben / genehmigen, Change-Vorlagen | `change.read` / `change.write` / `change.approve` |

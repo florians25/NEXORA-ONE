@@ -215,8 +215,8 @@ export function ticketRoutes(app: FastifyInstance, { db, model }: { db: Database
          FROM task t JOIN business_partner b ON b.id = t.partner_id JOIN tenant n ON n.id = t.tenant_id LEFT JOIN contact k ON k.id = t.contact_id WHERE t.id = $1`, [idOf(req), p.userId])).rows[0];
       if (!v) throw new AppError(404, "NOT_FOUND");
       const values: Record<string, string> = { "contact.name": v.contact || v.customer, "customer.name": v.customer, "ticket.number": v.number, "ticket.title": v.title, "agent.name": v.agent, "company.name": v.company };
-      const { rows } = await c.query("SELECT id, name, body, category_id FROM reply_template WHERE active AND (category_id IS NULL OR category_id = $1) ORDER BY category_id NULLS LAST, lower(name)", [v.category_id]);
-      return { value: rows.map((r) => ({ id: r.id, name: r.name, body: r.body.replace(/\{\{\s*([\w.]+)\s*\}\}/g, (all: string, key: string) => values[key] ?? all) })) };
+      const { rows } = await c.query("SELECT id, name, body, category_id, next_status FROM reply_template WHERE active AND (category_id IS NULL OR category_id = $1) ORDER BY category_id NULLS LAST, lower(name)", [v.category_id]);
+      return { value: rows.map((r) => ({ id: r.id, name: r.name, nextStatus: r.next_status, body: r.body.replace(/\{\{\s*([\w.]+)\s*\}\}/g, (all: string, key: string) => values[key] ?? all) })) };
     });
   });
 

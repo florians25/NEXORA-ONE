@@ -664,6 +664,7 @@
         <Property Name="Name" Type="Edm.String" Nullable="false" MaxLength="100"/>
         <Property Name="Body" Type="Edm.String" Nullable="false" MaxLength="10000"/>
         <Property Name="CategoryID" Type="Edm.Guid"/>
+        <Property Name="NextStatus" Type="Edm.String" MaxLength="20"/>
         <Property Name="Active" Type="Edm.Boolean" Nullable="false"/>
         <Property Name="CreatedAt" Type="Edm.DateTimeOffset" Nullable="false" Precision="3"/>
         <Property Name="UpdatedAt" Type="Edm.DateTimeOffset" Nullable="false" Precision="3"/>

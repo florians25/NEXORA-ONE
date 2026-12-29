@@ -104,6 +104,11 @@ export const MAIL_TEMPLATES: readonly MailTemplate[] = [
     en: { subject: "Resolved: {{ticket.number}} {{ticket.title}}", body: "Hello {{recipient.name}},\n\nyour ticket {{ticket.number}} “{{ticket.title}}” has been resolved:\n\n{{ticket.resolution}}\n\nPlease confirm the solution or let us know if the problem persists: {{ticket.url}}\n\n{{company.name}}" },
   },
   {
+    key: "external_question", audience: "staff", placeholders: ["recipient.name", "company.name", "ticket.number", "message.subject", "message.text", "sender.name"],
+    de: { subject: "{{message.subject}} ({{ticket.number}})", body: "Guten Tag {{recipient.name}},\n\n{{message.text}}\n\nBitte antworten Sie direkt auf diese E-Mail.\n\n{{sender.name}}\n{{company.name}}" },
+    en: { subject: "{{message.subject}} ({{ticket.number}})", body: "Hello {{recipient.name}},\n\n{{message.text}}\n\nPlease reply directly to this email.\n\n{{sender.name}}\n{{company.name}}" },
+  },
+  {
     key: "staff_created", audience: "staff", placeholders: [...COMMON, "ticket.description", "customer.name"],
     de: { subject: "Neu: {{ticket.number}} {{ticket.title}} ({{customer.name}})", body: "Neues Ticket von {{customer.name}}, Priorität {{ticket.priority}}:\n\n{{ticket.title}}\n{{ticket.description}}\n\n{{ticket.url}}" },
     en: { subject: "New: {{ticket.number}} {{ticket.title}} ({{customer.name}})", body: "New ticket from {{customer.name}}, priority {{ticket.priority}}:\n\n{{ticket.title}}\n{{ticket.description}}\n\n{{ticket.url}}" },

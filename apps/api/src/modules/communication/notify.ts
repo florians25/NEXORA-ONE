@@ -52,7 +52,7 @@ export async function customers(c: Client, t: Ticket): Promise<Person[]> {
     `${PEOPLE} AND m.partner_id = $1 AND (u.id = $2 OR EXISTS (SELECT 1 FROM task_message x WHERE x.task_id = $3 AND x.author_id = u.id AND x.visibility = 'public'))`,
     [t.partner_id, t.created_by, t.id])).rows;
   // Wer per E-Mail beteiligt ist, wurde beim Übernehmen dem Kunden zugeordnet
-  for (const sender of (await c.query("SELECT DISTINCT ON (from_address) from_address, from_name FROM mail_inbound WHERE task_id = $1 AND status = 'accepted'", [t.id])).rows)
+  for (const sender of (await c.query("SELECT DISTINCT ON (from_address) from_address, from_name FROM mail_inbound WHERE task_id = $1 AND status = 'accepted' AND NOT EXISTS (SELECT 1 FROM task_external x WHERE x.task_id = $1 AND x.email = lower(from_address))", [t.id])).rows)
     if (!users.some((u) => u.email === sender.from_address)) {
       const known: Person | undefined = (await c.query(`${PEOPLE} AND m.partner_id = $1 AND u.email = $2`, [t.partner_id, sender.from_address])).rows[0];
       users.push(known ?? { userId: null, email: sender.from_address, name: sender.from_name || sender.from_address, language: null });
@@ -141,7 +141,7 @@ export async function onTicketMessage(c: Client, job: Job, { config }: JobContex
   const key = `message:${message.id}`;
   if (message.visibility !== "public") {
     // Interne Notiz: ausschließlich die zuständige Person und nur in der Anwendung, ohne Text
-    await deliver(c, { event: "ticket_note", key, ticket, settings, config, people: without(await withWatchers(c, ticket, await user(c, ticket.assignee_id)), e.actor), data: { actor: message.author_name } });
+    await deliver(c, { event: "ticket_note", key, ticket, settings, config, people: without(await withWatchers(c, ticket, await (e.sender ? responsible(c, ticket) : user(c, ticket.assignee_id))), e.actor), data: { actor: message.author_name } });
     return;
   }
   const toStaff = message.from_customer as boolean;

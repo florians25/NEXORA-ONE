@@ -123,7 +123,7 @@ export default class TicketItsm {
 		const groups = await fragment("TicketItsmSide") as VBox;
 		groups.getItems().forEach((card, i) => foldCard(this.view, `itm${i}`, card as VBox, i < 2));
 		side.insertItem(groups, side.indexOfItem(this.view.byId("detailCard") as Control));
-		if (this.can("ticket.write")) (this.view.byId("send")!.getParent() as HBox).insertItem(new Button(view.createId("itmReply"), { text: this.text("itm.replyTemplates"), icon: "sap-icon://text-align-justified", type: "Transparent", ariaHasPopup: "Menu", press: (event) => void this.onReplyTemplates(event.getSource()) }), 1);
+		if (this.can("ticket.write")) (this.view.byId("send")!.getParent()!.getParent() as HBox).insertItem(new Button(view.createId("itmReply"), { text: this.text("itm.replyTemplates"), icon: "sap-icon://text-align-justified", type: "Transparent", ariaHasPopup: "Menu", press: (event) => void this.onReplyTemplates(event.getSource()) }), 1);
 	}
 
 	/** Führt aus, meldet und lädt neu; `whole` lädt auch die Ticketseite, wenn sich dort etwas ändert. */
@@ -209,8 +209,12 @@ export default class TicketItsm {
 	}
 	private async onReplyTemplates(source: Control) {
 		await this.view.run(async () => {
-			const { value } = await request<{ value: { id: string; name: string; body: string }[] }>("GET", `/api/v1/tickets/${this.ticketId}/reply-templates`);
-			if (value.length) this.menu(source, value.map((x) => ({ text: x.name, press: () => this.insertReply(x.body) })));
+			const { value } = await request<{ value: { id: string; name: string; body: string; nextStatus: string | null }[] }>("GET", `/api/v1/tickets/${this.ticketId}/reply-templates`);
+			if (value.length) this.menu(source, value.map((x) => ({ text: x.name, press: () => {
+				this.insertReply(x.body);
+				// Die Vorlage schlägt die Folge vor; sie steht auf dem Knopf zum Senden
+				if (x.nextStatus && this.view.json("t").getProperty("/canFollow") && this.view.json("reply").getProperty("/Visibility") !== "internal") this.view.json("spent").setProperty("/next", x.nextStatus);
+			} })));
 			else MessageToast.show(this.text("itm.noTemplates"));
 		});
 	}
