@@ -33,7 +33,7 @@ beforeAll(async () => {
 afterAll(() => sys.stop());
 
 test("Reparatur: Bedarf, Bestellung, Wareneingang und Entnahme in einer Liste", async () => {
-  const { id } = await ok(owner, "POST", "/api/v1/repairs", { partnerId: bakery, deviceName: "Kasse", serialNumber: "PF-1", symptom: "Lüfter laut", accessories: "Netzteil", condition: "Gut", backupDuty: "customer", accessDuty: "customer_present", billing: "goodwill", billingReason: "Kulanz", receive: true });
+  const { id } = await ok(owner, "POST", "/api/v1/repairs", { partnerId: bakery, deviceName: "Kasse", serialNumber: "PF-1", symptom: "Lüfter laut", accessories: "Netzteil", condition: "Gut", backupDuty: "customer", accessDuty: "customer_present", billing: "goodwill", billingReason: "Kulanz", receive: true, assigneeId: (await one("SELECT id FROM app_user WHERE email = 'technik@nordlicht.example'")).id });
   await ok(owner, "POST", `/api/v1/repairs/${id}/status`, { status: "diagnosis" }, { "if-match": "*" });
   await ok(owner, "POST", `/api/v1/repairs/${id}/parts`, { productId: fan, quantity: "2" });
   await ok(owner, "POST", `/api/v1/repairs/${id}/parts`, { productId: board, quantity: "1" });
@@ -56,6 +56,9 @@ test("Reparatur: Bedarf, Bestellung, Wareneingang und Entnahme in einer Liste", 
   await ok(owner, "POST", `/api/v1/purchase/orders/${placed.orders[0].id}/receipts`, op({ deliveredOn: (await one("SELECT (now() AT TIME ZONE 'Europe/Berlin')::date::text AS d")).d,
     items: receivable.items.map((i: any) => ({ orderItemId: i.id, quantity: i.open, condition: "ok", locationId: location, ...(i.tracking === "serial" ? { serials: ["PF-SN-1"] } : {}) })) }));
   expect((await flow(`repairId=${id}`)).map((l) => l.stage)).toEqual(["ready", "ready"]);
+  // Wer an der Reparatur arbeitet, erfährt es; Teilmengen melden sich nicht
+  await sys.worker.drain();
+  expect((await one("SELECT data->>'route' AS route FROM notification n JOIN repair_order o ON o.assignee_id = n.user_id WHERE n.event = 'parts_ready' AND o.id = $1", id)).route).toBe(`workshop/repairs/${id}`);
   const issue = op(), done = await ok(owner, "POST", `/api/v1/repairs/${id}/parts/issue-ready`, issue);
   expect(done.issued).toBe(2);
   expect((await ok(owner, "POST", `/api/v1/repairs/${id}/parts/issue-ready`, issue)).issued).toBe(2);
@@ -64,7 +67,8 @@ test("Reparatur: Bedarf, Bestellung, Wareneingang und Entnahme in einer Liste", 
 });
 
 test("Ticket ohne Gerät: Material beschaffen, bestellen, vereinnahmen und übergeben", async () => {
-  const t = await ticket();
+  const t = await ticket(), notices = async () => (await sys.worker.drain(), await one("SELECT count(*)::int AS n FROM notification WHERE event = 'parts_ready' AND data->>'route' = $1", `tickets/${t.ID}`)).n as number;
+  await sys.owner.query("UPDATE task SET assignee_id = (SELECT id FROM app_user WHERE email = 'technik@nordlicht.example') WHERE id = $1", [t.ID]);
   expect(await flow(`ticketId=${t.ID}`)).toEqual([]);
   const wish = op({ items: [{ productId: fan, quantity: "3" }] }), order = await ok(owner, "POST", `/api/v1/tickets/${t.ID}/parts`, wish);
   expect((await ok(owner, "POST", `/api/v1/tickets/${t.ID}/parts`, wish)).id).toBe(order.id);
@@ -78,10 +82,11 @@ test("Ticket ohne Gerät: Material beschaffen, bestellen, vereinnahmen und über
   const { items } = await ok(owner, "GET", `/api/v1/purchase/receivable/${orders[0].id}`);
   await receive(orders[0].id, { quantity: "1" });
   [line] = await flow(`ticketId=${t.ID}`);
-  expect([line.stage, line.reserved, line.missing, items.length]).toEqual(["ordered", "1.000", "2.000", 1]);
+  expect([line.stage, line.reserved, line.missing, items.length, await notices()]).toEqual(["ordered", "1.000", "2.000", 1, 0]);
   const handed = await ok(owner, "POST", "/api/v1/parts-flow/hand-over", op({ salesDocumentId: order.id }));
   expect(handed.number).toBeTruthy();
   await receive(orders[0].id);
+  expect(await notices()).toBe(1);
   await ok(owner, "POST", "/api/v1/parts-flow/hand-over", op({ salesDocumentId: order.id }));
   expect((await flow(`ticketId=${t.ID}`)).map((l) => [l.stage, l.done])).toEqual([["done", "3.000"]]);
   expect((await one("SELECT sum(quantity)::text AS n FROM billable_item WHERE reference_type = 'order' AND reference_id = $1 AND status <> 'cancelled'", order.id)).n).toMatch(/^3/);

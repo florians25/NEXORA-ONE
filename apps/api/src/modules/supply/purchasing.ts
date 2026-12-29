@@ -16,6 +16,7 @@ import {
   actorName, at, batchId, batchSchema, book, day, findSerials, guid, int, invalid, listSet, loadProduct, locationOfKind, money, newSerials, noteSchema, nullableDay, nullableUuid, once, openReservations, percentSchema, priceSchema, qty,
   quantitySchema, releaseReservation, reserveStock, reverseMovement, serialsSchema, str, today, type BatchInput, type Booking, type StockProduct,
 } from "./core.ts";
+import { announceArrival } from "./arrival.ts";
 import { agreementItems, checkCalled, useAgreements } from "./calloffs.ts";
 import { completeDelivery } from "./deliveries.ts";
 import { dropAnnounced, expectedInbound, ORDER_INBOUND, reopenInbound, settleInbound } from "./inbound.ts";
@@ -309,6 +310,7 @@ export async function receive(c: Client, p: Principal, orderId: string, b: Recei
     else if (!quarantined) await reserveForDemand(c, p, product, item, subtract(item.received, item.replaced), x.quantity, locationId, { serials, batch });
   }
   await refreshOrder(c, orderId);
+  await announceArrival(c, p, receipt);
   // Direktlieferung: mit dem Eingang gilt die Ware als an den Kunden geliefert
   const delivery = shipped.length ? await completeDelivery(c, p, {
     partnerId: order.ship_partner_id!, siteId: order.ship_site_id, salesDocumentId: order.sales_document_id!, receiptId: receipt, deliveredOn: receivedOn, shipping: "direct", items: shipped,
