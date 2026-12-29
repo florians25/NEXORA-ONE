@@ -22,6 +22,19 @@
 		</VBox></f:DynamicPageHeader></f:header>
 		<f:content><VBox renderType="Bare" class="nxWorkHost"><VBox renderType="Bare" class="nxWork">
 				<VBox id="main" renderType="Bare" class="nxStack nxWorkMain"><IconTabBar id="tabs" headerMode="Inline" expandable="false" backgroundDesign="Transparent" class="nxTabs"><items>
+<IconTabFilter key="data" text="{i18n>tab.data}"><VBox id="side" renderType="Bare" class="nxStack nxWorkSide nxData">
+					<VBox id="productCard" renderType="Bare" class="nxCard"><Title text="{i18n>pur.product}" level="H2"/>
+						<Link text="{d>/name}" emphasized="true" wrapping="true" press=".onProduct"/>
+						<form:SimpleForm layout="ResponsiveGridLayout" labelSpanXL="6" labelSpanL="6" labelSpanM="6" labelSpanS="6" columnsXL="1" columnsL="1" columnsM="1" backgroundDesign="Transparent" ariaLabelledBy="title">
+							<Label text="{i18n>number}"/><Text text="{d>/number}"/>
+							<Label text="{i18n>manufacturer}"/><Text text="{= ${d>/manufacturer} || '–' }"/>
+							<Label text="{i18n>pur.manufacturerNumber}"/><Text text="{= ${d>/manufacturerNumber} || '–' }"/>
+							<Label text="{i18n>pur.gtin}" visible="{= !!${d>/gtin} }"/><Text text="{d>/gtin}" visible="{= !!${d>/gtin} }"/>
+							<Label text="{i18n>pur.trackingLabel}"/><Text text="{path: 'd>/tracking', formatter: '.sf.tracking'}"/>
+						</form:SimpleForm>
+					</VBox>
+				</VBox></IconTabFilter>
+
 						<IconTabFilter key="goods" text="{i18n>pur.nav.stock}"><VBox id="goodsHost" renderType="Bare" class="nxStack"/></IconTabFilter>
 						<IconTabFilter key="commitments" text="{i18n>pur.commitments}" count="{= ( ${d>/reservations/length} + ${d>/purchases/length} ) || '' }"><VBox renderType="Bare" class="nxStack" id="tab-commitments">
 <Text class="nxMuted" text="{i18n>mb.sp.nothing}" visible="{= !${d>/reservations/0} &amp;&amp; !${d>/purchases/0} }"/>				<VBox renderType="Bare" class="nxStack"><Table id="reservations" visible="{= !!${d>/reservations/0} }" autoPopinMode="true" contextualWidth="Auto" items="{path: 'd>/reservations', templateShareable: false}">
@@ -65,18 +78,7 @@
 						</VBox></IconTabFilter>
 						<IconTabFilter key="files" text="{i18n>tab.files}"><VBox id="filesHost" renderType="Bare" class="nxStack"/></IconTabFilter>
 				</items></IconTabBar></VBox>
-				<VBox id="side" renderType="Bare" class="nxStack nxWorkSide">
-					<VBox id="productCard" renderType="Bare" class="nxCard"><Title text="{i18n>pur.product}" level="H2"/>
-						<Link text="{d>/name}" emphasized="true" wrapping="true" press=".onProduct"/>
-						<form:SimpleForm layout="ResponsiveGridLayout" labelSpanXL="6" labelSpanL="6" labelSpanM="6" labelSpanS="6" columnsXL="1" columnsL="1" columnsM="1" backgroundDesign="Transparent" ariaLabelledBy="title">
-							<Label text="{i18n>number}"/><Text text="{d>/number}"/>
-							<Label text="{i18n>manufacturer}"/><Text text="{= ${d>/manufacturer} || '–' }"/>
-							<Label text="{i18n>pur.manufacturerNumber}"/><Text text="{= ${d>/manufacturerNumber} || '–' }"/>
-							<Label text="{i18n>pur.gtin}" visible="{= !!${d>/gtin} }"/><Text text="{d>/gtin}" visible="{= !!${d>/gtin} }"/>
-							<Label text="{i18n>pur.trackingLabel}"/><Text text="{path: 'd>/tracking', formatter: '.sf.tracking'}"/>
-						</form:SimpleForm>
-					</VBox>
-				</VBox>
+				<VBox id="rail" renderType="Bare" class="nxStack nxWorkSide nxRail"></VBox>
 		</VBox></VBox></f:content>
 	</f:DynamicPage>
 	<BusyIndicator visible="{= ${d>/state} === 'loading' }" class="sapUiLargeMargin"/>

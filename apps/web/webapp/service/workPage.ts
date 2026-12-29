@@ -1,11 +1,10 @@
-import type IconTabBar from "sap/m/IconTabBar";
-import type IconTabFilter from "sap/m/IconTabFilter";
 import type VBox from "sap/m/VBox";
 import type DynamicPage from "sap/f/DynamicPage";
 import type Control from "sap/ui/core/Control";
 import type BaseController from "../controller/BaseController";
 import { foldCard } from "./foldCard";
 import { addRelated, type NextStep } from "./related";
+import { startTab } from "./shownTab";
 import { calmActions } from "./tidyPages";
 
 /** Zustand eines Schritts in der Leiste „Weg des Belegs“ */
@@ -17,7 +16,7 @@ export function pathOf(names: string[], at: number, last: "current" | "done" | "
 
 /**
  * Detailseite mit Reitern in der Mitte und einklappbaren Gruppen rechts. Die Ansicht braucht `page`, `tabs`, `side` und je Fragment einen Platz.
- * Beim Neuladen bleibt der gewählte Reiter, ein anderer Datensatz beginnt vorn.
+ * Beim Neuladen bleibt der gewählte Reiter, ein anderer Datensatz beginnt mit dem zuletzt gewählten, sonst mit „Daten“.
  */
 export class WorkPage {
 	private readonly owner: BaseController;
@@ -25,14 +24,13 @@ export class WorkPage {
 
 	constructor(owner: BaseController, name: string, cards: string[], steps?: NextStep[]) {
 		this.owner = owner;
-		owner.setJson("tab", { key: this.first() });
+		owner.setJson("tab", { key: startTab(this.owner) });
 		if (steps) { owner.setJson("flow", { rows: [], related: [], nodes: [], edges: [], empty: true }); addRelated(owner, 0, steps); }
 		for (const card of cards) foldCard(owner, `${name}-${card}`, owner.byId(card) as VBox, true);
 		const title = this.title();
 		title.addEventDelegate({ onBeforeRendering: () => calmActions(title.getActions()) });
 	}
 	private title() { return (this.owner.byId("page") as DynamicPage).getTitle() as unknown as Control & { getActions(): Control[] }; }
-	private first() { return ((this.owner.byId("tabs") as IconTabBar).getItems()[0] as IconTabFilter).getKey(); }
 	/** Lädt Fragmente nach Recht in ihren Platz; mehrere Rechte mit `|` bedeuten „eines davon“. */
 	async fill(parts: [permission: string, fragment: string, host: string][]) {
 		const mine = this.owner.session().permissions;
@@ -42,8 +40,8 @@ export class WorkPage {
 		}
 	}
 	/** Nach dem Laden der Daten */
-	show(id: string) {
-		if (id !== this.id) this.open(this.first());
+	show(id: string, draft?: string) {
+		if (id !== this.id) this.open(startTab(this.owner, draft));
 		this.id = id;
 		calmActions(this.title().getActions());
 	}

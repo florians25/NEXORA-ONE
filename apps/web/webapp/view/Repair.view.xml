@@ -37,7 +37,7 @@
 			<VBox renderType="Bare" class="nxWorkHost"><VBox renderType="Bare" class="nxWork">
 				<VBox id="main" renderType="Bare" class="nxStack nxWorkMain">
 					<IconTabBar id="tabs" headerMode="Inline" expandable="false" backgroundDesign="Transparent" class="nxTabs" selectedKey="{d>/tab}"><items>
-						<IconTabFilter key="overview" text="{i18n>tab.overview}"><VBox id="overview" renderType="Bare" class="nxStack nxRead">
+						<IconTabFilter key="overview" text="{i18n>tab.data}"><VBox renderType="Bare" class="nxStack"><VBox id="overview" renderType="Bare" class="nxStack nxRead">
 							<Title text="{i18n>rep.symptom}" level="H2"/>
 							<Text text="{= ${d>/symptom} || '–' }" renderWhitespace="true"/>
 							<HBox renderType="Bare" justifyContent="SpaceBetween" alignItems="Center" class="nxRow"><Title text="{i18n>rep.findings}" level="H2"/><Button id="findings" text="{= ${d>/diagnosis} ? ${i18n>rep.findingsEdit} : ${i18n>rep.findingsAdd} }" press=".onFindings" visible="{= !!${d>/write} &amp;&amp; ${d>/status} !== 'registered' &amp;&amp; !${d>/settled} }"/></HBox>
@@ -47,20 +47,8 @@
 							<HBox renderType="Bare" justifyContent="SpaceBetween" alignItems="Center" class="nxRow"><Title text="{i18n>rep.workSummary}" level="H2"/><Button id="workDone" text="{= ${d>/workSummary} ? ${i18n>mb.work.edit} : ${i18n>mb.work.add} }" press=".onWorkDone" visible="{= !!${d>/write} &amp;&amp; ${d>/status} !== 'registered' &amp;&amp; !${d>/settled} }"/></HBox>
 							<Text id="workText" text="{d>/workSummary}" renderWhitespace="true" visible="{= !!${d>/workSummary} }"/>
 							<Text class="nxMuted" text="{i18n>mb.work.none}" visible="{= !${d>/workSummary} }"/>
-							<core:Fragment fragmentName="nexora.web.fragment.RepairChecks" type="XML"/>
-						</VBox></IconTabFilter>
-						<IconTabFilter key="estimates" text="{i18n>rep.estimates}" count="{= ${d>/estimates/length} || '' }"><core:Fragment fragmentName="nexora.web.fragment.RepairEstimates" type="XML"/></IconTabFilter>
-						<IconTabFilter key="work" text="{i18n>tab.partsWork}" count="{= ( ${d>/parts/length} + ${d>/labor/length} + ${d>/charges/length} ) || '' }"><VBox renderType="Bare" class="nxStack"><core:Fragment fragmentName="nexora.web.fragment.RepairParts" type="XML"/><core:Fragment fragmentName="nexora.web.fragment.RepairWork" type="XML"/></VBox></IconTabFilter>
-						<IconTabFilter key="invoice" text="{i18n>rep.invoiceTab}"><core:Fragment fragmentName="nexora.web.fragment.RepairInvoice" type="XML"/></IconTabFilter>
-						<IconTabFilter key="maker" text="{i18n>tab.makerReturn}" count="{= ( ${d>/rmas/length} + ${d>/loans/length} + ${d>/oldParts/length} + ${d>/erasures/length} ) || '' }"><VBox renderType="Bare" class="nxStack">
-							<HBox renderType="Bare" wrap="Wrap" class="nxRow"><Button id="addRma" text="{i18n>rep.addRma}" type="Default" press=".onAddRma" visible="{= !!${d>/partsEditable} }"/><Button id="addLoan" text="{i18n>rep.addLoan}" type="Default" press=".onAddLoan" visible="{= !!${d>/partsEditable} }"/><Button id="addOldPart" text="{i18n>rep.addOldPart}" type="Default" press=".onAddOldPart" visible="{= !!${d>/partsEditable} }"/><Button id="addErasure" text="{i18n>rep.addErasure}" type="Default" press=".onAddErasure" visible="{= !!${d>/write} &amp;&amp; ${d>/status} !== 'registered' &amp;&amp; ${d>/status} !== 'closed' &amp;&amp; ${d>/status} !== 'cancelled' }"/><Button id="exchange" text="{i18n>rep.exchangeDo}" type="Default" press=".onExchange" visible="{= !!${d>/mayExchange} }"/></HBox>
-							<Text class="nxMuted" text="{i18n>rep.makerNone}" visible="{= !${d>/handover} &amp;&amp; !${d>/exchange} &amp;&amp; !( ${d>/rmas/length} + ${d>/loans/length} + ${d>/oldParts/length} + ${d>/erasures/length} ) }"/>
-							<core:Fragment fragmentName="nexora.web.fragment.RepairOutside" type="XML"/><core:Fragment fragmentName="nexora.web.fragment.RepairReturn" type="XML"/>
-						</VBox></IconTabFilter>
-						<IconTabFilter key="files" text="{i18n>tab.files}"><VBox id="filesHost" renderType="Bare" class="nxStack"><core:Fragment fragmentName="nexora.web.fragment.RepairFiles" type="XML"/><core:Fragment fragmentName="nexora.web.fragment.RepairHistory" type="XML"/></VBox></IconTabFilter>
-					</items></IconTabBar>
-				</VBox>
-				<VBox id="side" renderType="Bare" class="nxStack nxWorkSide">
+							</VBox>
+<VBox id="side" renderType="Bare" class="nxStack nxWorkSide nxData">
 					<VBox id="deviceCard" renderType="Bare" class="nxCard"><Title text="{i18n>rep.customerDevice}" level="H2"/>
 						<Link text="{d>/partnerName}" emphasized="true" press=".onOpenPartner"/>
 						<Text text="{d>/contactName}" visible="{= !!${d>/contactName} }"/><Text class="nxMuted" text="{d>/siteName}" visible="{= !!${d>/siteName} }"/>
@@ -90,6 +78,19 @@
 						</form:SimpleForm>
 					</VBox>
 				</VBox>
+<core:Fragment fragmentName="nexora.web.fragment.RepairChecks" type="XML"/></VBox></IconTabFilter>
+						<IconTabFilter key="estimates" text="{i18n>rep.estimates}" count="{= ${d>/estimates/length} || '' }"><core:Fragment fragmentName="nexora.web.fragment.RepairEstimates" type="XML"/></IconTabFilter>
+						<IconTabFilter key="work" text="{i18n>tab.partsWork}" count="{= ( ${d>/parts/length} + ${d>/labor/length} + ${d>/charges/length} ) || '' }"><VBox renderType="Bare" class="nxStack"><core:Fragment fragmentName="nexora.web.fragment.RepairParts" type="XML"/><core:Fragment fragmentName="nexora.web.fragment.RepairWork" type="XML"/></VBox></IconTabFilter>
+						<IconTabFilter key="invoice" text="{i18n>rep.invoiceTab}"><core:Fragment fragmentName="nexora.web.fragment.RepairInvoice" type="XML"/></IconTabFilter>
+						<IconTabFilter key="maker" text="{i18n>tab.makerReturn}" count="{= ( ${d>/rmas/length} + ${d>/loans/length} + ${d>/oldParts/length} + ${d>/erasures/length} ) || '' }"><VBox renderType="Bare" class="nxStack">
+							<HBox renderType="Bare" wrap="Wrap" class="nxRow"><Button id="addRma" text="{i18n>rep.addRma}" type="Default" press=".onAddRma" visible="{= !!${d>/partsEditable} }"/><Button id="addLoan" text="{i18n>rep.addLoan}" type="Default" press=".onAddLoan" visible="{= !!${d>/partsEditable} }"/><Button id="addOldPart" text="{i18n>rep.addOldPart}" type="Default" press=".onAddOldPart" visible="{= !!${d>/partsEditable} }"/><Button id="addErasure" text="{i18n>rep.addErasure}" type="Default" press=".onAddErasure" visible="{= !!${d>/write} &amp;&amp; ${d>/status} !== 'registered' &amp;&amp; ${d>/status} !== 'closed' &amp;&amp; ${d>/status} !== 'cancelled' }"/><Button id="exchange" text="{i18n>rep.exchangeDo}" type="Default" press=".onExchange" visible="{= !!${d>/mayExchange} }"/></HBox>
+							<Text class="nxMuted" text="{i18n>rep.makerNone}" visible="{= !${d>/handover} &amp;&amp; !${d>/exchange} &amp;&amp; !( ${d>/rmas/length} + ${d>/loans/length} + ${d>/oldParts/length} + ${d>/erasures/length} ) }"/>
+							<core:Fragment fragmentName="nexora.web.fragment.RepairOutside" type="XML"/><core:Fragment fragmentName="nexora.web.fragment.RepairReturn" type="XML"/>
+						</VBox></IconTabFilter>
+						<IconTabFilter key="files" text="{i18n>tab.files}"><VBox id="filesHost" renderType="Bare" class="nxStack"><core:Fragment fragmentName="nexora.web.fragment.RepairFiles" type="XML"/><core:Fragment fragmentName="nexora.web.fragment.RepairHistory" type="XML"/></VBox></IconTabFilter>
+					</items></IconTabBar>
+				</VBox>
+				<VBox id="rail" renderType="Bare" class="nxStack nxWorkSide nxRail"></VBox>
 			</VBox></VBox>
 		</f:content>
 	</f:DynamicPage>

@@ -1,3 +1,4 @@
+import type List from "sap/m/List";
 import type Button from "sap/m/Button";
 import type Dialog from "sap/m/Dialog";
 import type { ListItemBase$PressEvent } from "sap/m/ListItemBase";
@@ -31,6 +32,7 @@ import { RecordExtras } from "../service/recordExtras";
 import { addDocumentSection, loadDocumentSection } from "../service/documents";
 import { FLOW_ICONS, flowTexts } from "../service/documentFlow";
 import { WorkPage } from "../service/workPage";
+import { relatedRow } from "../service/related";
 
 const EDIT_GROUP = "partnerEdit";
 const PER_TYPE = 3;
@@ -67,7 +69,8 @@ export default class Partner extends BaseController {
 		if (this.may("partner.internal")) request<object>("GET", "/api/v1/sla-policies").then((r) => this.json("sla").setData(r), (e) => this.showError(e));
 		if (this.may("sales.read")) this.sales = new PartnerSales(this);
 		if (this.may("time.read")) this.times = new PartnerTimes(this);
-		this.work = new WorkPage(this, "partner", ["openCard", "reachCard"]);
+		this.work = new WorkPage(this, "partner", []);
+		(this.byId("openProcesses") as List).bindItems({ path: "open>/value", templateShareable: false, template: relatedRow("open", (event) => this.onOpenProcess(event as never)) });
 		const sections = this.addParts();
 		this.router().getRoute("partner")!.attachPatternMatched(async (event: Route$PatternMatchedEvent) => {
 			const { id } = event.getParameter("arguments") as { id: string };
@@ -212,7 +215,7 @@ export default class Partner extends BaseController {
 	onEdit() {
 		if (this.context()?.getProperty("MergedIntoID")) return;
 		if (!this.json("ui").getProperty("/found") || !this.may("partner.write")) return;
-		this.work.open("master");
+		this.work.open("overview");
 		this.json("ui").setProperty("/edit", true);
 		const field = (this.byId("name") as Control).getVisible() ? "name" : "email";
 		setTimeout(() => (this.byId(field) as Control).focus());

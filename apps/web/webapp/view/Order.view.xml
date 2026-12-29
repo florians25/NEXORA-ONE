@@ -37,14 +37,41 @@
 			<VBox renderType="Bare" class="nxWorkHost"><VBox renderType="Bare" class="nxWork">
 				<VBox id="main" renderType="Bare" class="nxStack nxWorkMain">
 					<IconTabBar id="tabs" headerMode="Inline" expandable="false" backgroundDesign="Transparent" class="nxTabs" selectedKey="{tab>/key}"><items>
-						<IconTabFilter key="overview" text="{i18n>tab.overview}">
+						<IconTabFilter key="overview" text="{i18n>tab.data}">
 							<VBox renderType="Bare" class="nxStack">
 								<VBox id="overview" renderType="Bare" class="nxStack nxRead">
 									<Title text="{i18n>order.description}" level="H2"/>
 									<Text text="{o>/Description}" renderWhitespace="true" visible="{= !!${o>/Description} }"/><Text class="nxMuted" text="{i18n>ma.noDescription}" visible="{= !${o>/Description} }"/>
 									<Title text="{i18n>order.internalNote}" level="H2" visible="{= !!${o>/InternalNote} }"/><Text text="{o>/InternalNote}" renderWhitespace="true" visible="{= !!${o>/InternalNote} }"/>
 								</VBox>
-								<VBox id="appointmentSection" renderType="Bare" class="nxStack">
+								<VBox id="side" renderType="Bare" class="nxStack nxWorkSide nxData">
+					<VBox id="placeCard" renderType="Bare" class="nxCard"><Title text="{i18n>order.place}" level="H2"/>
+						<Link text="{o>/Partner/Name}" emphasized="true" press=".onOpenPartner" enabled="{= !!${session>/can/partner_read} }"/>
+						<Text text="{o>/Site/Name}" visible="{= !!${o>/Site/Name} }"/>
+						<Text visible="{= !!${o>/Site} }" text="{parts: ['o>/Site/Street', 'o>/Site/PostalCode', 'o>/Site/City', 'o>/Site/Country'], formatter: '.formatter.address'}"/>
+						<Text class="nxMuted" text="{i18n>accessNote}: {o>/Site/AccessNote}" visible="{= !!${o>/Site/AccessNote} }"/>
+						<Text text="{parts: ['o>/Contact/FirstName', 'o>/Contact/LastName'], formatter: '.formatter.contactLine'}" visible="{= !!${o>/Contact} }"/>
+						<Link text="{= ${o>/Contact/Mobile} || ${o>/Contact/Phone} || ${o>/Partner/Phone} }" href="tel:{= ${o>/Contact/Mobile} || ${o>/Contact/Phone} || ${o>/Partner/Phone} }" visible="{= !!(${o>/Contact/Mobile} || ${o>/Contact/Phone} || ${o>/Partner/Phone}) }"/>
+					</VBox>
+					<VBox id="effortCard" renderType="Bare" class="nxCard" visible="{= !!${o>/internal} }"><Title text="{i18n>ma.effortTitle}" level="H2"/>
+						<form:SimpleForm layout="ResponsiveGridLayout" labelSpanXL="5" labelSpanL="5" labelSpanM="5" labelSpanS="5" columnsXL="1" columnsL="1" columnsM="1" backgroundDesign="Transparent" ariaLabelledBy="title">
+							<Label text="{i18n>ma.timeUsed}"/><ObjectStatus id="effort" text="{parts: ['o>/workedSeconds'], formatter: '.of.clock'} {i18n>ma.of} {parts: ['o>/PlannedMinutes'], formatter: '.of.minutes'}" state="{= ${o>/workedSeconds} / 60 > ${o>/PlannedMinutes} ? 'Warning' : 'None' }"/>
+							<Label text="{i18n>ma.tasksDone}"/><Text text="{= ${o>/itemsTotal} > 0 ? ${o>/itemsDone} + ' / ' + ${o>/itemsTotal} : '–' }"/>
+							<Label text="{i18n>order.qualifications}"/><Text text="{path: 'o>/Qualifications', formatter: '.of.skills'}"/>
+						</form:SimpleForm>
+					</VBox>
+					<VBox id="assetCard" renderType="Bare" class="nxCard" visible="{= !!${o>/Assets} }"><Title id="assetsTitle" text="{i18n>assets}" level="H2"/>
+						<List id="assets" noDataText="{i18n>order.noAssets}" ariaLabelledBy="assetsTitle" items="{path: 'o>/Assets', templateShareable: false}">
+							<CustomListItem type="Active" press=".onOpenAsset"><HBox alignItems="Center" justifyContent="SpaceBetween" class="sapUiSmallMargin"><ObjectIdentifier title="{o>Ci/Name}" text="{o>Ci/Number}"/>
+								<Button icon="sap-icon://decline" type="Transparent" tooltip="{i18n>order.removeAsset}" press=".onRemoveAsset" visible="{= !!${o>/editable} }"/></HBox></CustomListItem>
+						</List>
+						<HBox renderType="Bare" wrap="Wrap" class="nxRow" visible="{= !!${o>/editable} &amp;&amp; ${add>/assets/length} > 0 }"><Select id="asset" forceSelection="false" selectedKey="{add>/asset}" ariaLabelledBy="assetLabel" items="{path: 'add>/assets', templateShareable: false}"><core:Item key="{add>key}" text="{add>text}"/></Select>
+							<Button text="{i18n>order.addAsset}" press=".onAddAsset" enabled="{= !!${add>/asset} }"/></HBox>
+						<core:InvisibleText id="assetLabel" text="{i18n>order.addAsset}"/>
+					</VBox>
+					<VBox id="extras" renderType="Bare"/>
+				</VBox>
+<VBox id="appointmentSection" renderType="Bare" class="nxStack">
 									<Title text="{i18n>appointments}" level="H2"/>
 									<Text class="nxMuted" text="{i18n>appt.none}" visible="{= !${o>/Appointments/0} }"/>
 									<VBox renderType="Bare" class="maRows" items="{path: 'o>/Appointments', templateShareable: false}">
@@ -73,8 +100,7 @@
 										</HBox>
 									</VBox>
 								</VBox>
-								<VBox id="checklistHost" renderType="Bare" class="nxStack"/>
-							</VBox>
+								<VBox id="checklistHost" renderType="Bare" class="nxStack"/></VBox>
 						</IconTabFilter>
 						<IconTabFilter key="times" text="{i18n>tab.timesMaterial}" count="{= ( ${times>/value/length} + ( ${mat>/movements/length} || 0 ) ) || '' }" visible="{= !!${session>/can/order_internal} || !!${session>/can/stock_read} }"><VBox id="timesHost" renderType="Bare" class="nxStack"/></IconTabFilter>
 						<IconTabFilter key="billing" text="{i18n>tab.billing}" count="{= ${o>/Positions/length} || '' }" visible="{= !!${session>/can/order_internal} || !!${session>/can/contract_read} }"><VBox id="billingHost" renderType="Bare" class="nxStack"/></IconTabFilter>
@@ -82,33 +108,7 @@
 						<IconTabFilter key="files" text="{i18n>tab.files}"><VBox id="filesHost" renderType="Bare" class="nxStack"/></IconTabFilter>
 					</items></IconTabBar>
 				</VBox>
-				<VBox id="side" renderType="Bare" class="nxStack nxWorkSide">
-					<VBox id="placeCard" renderType="Bare" class="nxCard"><Title text="{i18n>order.place}" level="H2"/>
-						<Link text="{o>/Partner/Name}" emphasized="true" press=".onOpenPartner" enabled="{= !!${session>/can/partner_read} }"/>
-						<Text text="{o>/Site/Name}" visible="{= !!${o>/Site/Name} }"/>
-						<Text visible="{= !!${o>/Site} }" text="{parts: ['o>/Site/Street', 'o>/Site/PostalCode', 'o>/Site/City', 'o>/Site/Country'], formatter: '.formatter.address'}"/>
-						<Text class="nxMuted" text="{i18n>accessNote}: {o>/Site/AccessNote}" visible="{= !!${o>/Site/AccessNote} }"/>
-						<Text text="{parts: ['o>/Contact/FirstName', 'o>/Contact/LastName'], formatter: '.formatter.contactLine'}" visible="{= !!${o>/Contact} }"/>
-						<Link text="{= ${o>/Contact/Mobile} || ${o>/Contact/Phone} || ${o>/Partner/Phone} }" href="tel:{= ${o>/Contact/Mobile} || ${o>/Contact/Phone} || ${o>/Partner/Phone} }" visible="{= !!(${o>/Contact/Mobile} || ${o>/Contact/Phone} || ${o>/Partner/Phone}) }"/>
-					</VBox>
-					<VBox id="effortCard" renderType="Bare" class="nxCard" visible="{= !!${o>/internal} }"><Title text="{i18n>ma.effortTitle}" level="H2"/>
-						<form:SimpleForm layout="ResponsiveGridLayout" labelSpanXL="5" labelSpanL="5" labelSpanM="5" labelSpanS="5" columnsXL="1" columnsL="1" columnsM="1" backgroundDesign="Transparent" ariaLabelledBy="title">
-							<Label text="{i18n>ma.timeUsed}"/><ObjectStatus id="effort" text="{parts: ['o>/workedSeconds'], formatter: '.of.clock'} {i18n>ma.of} {parts: ['o>/PlannedMinutes'], formatter: '.of.minutes'}" state="{= ${o>/workedSeconds} / 60 > ${o>/PlannedMinutes} ? 'Warning' : 'None' }"/>
-							<Label text="{i18n>ma.tasksDone}"/><Text text="{= ${o>/itemsTotal} > 0 ? ${o>/itemsDone} + ' / ' + ${o>/itemsTotal} : '–' }"/>
-							<Label text="{i18n>order.qualifications}"/><Text text="{path: 'o>/Qualifications', formatter: '.of.skills'}"/>
-						</form:SimpleForm>
-					</VBox>
-					<VBox id="assetCard" renderType="Bare" class="nxCard" visible="{= !!${o>/Assets} }"><Title id="assetsTitle" text="{i18n>assets}" level="H2"/>
-						<List id="assets" noDataText="{i18n>order.noAssets}" ariaLabelledBy="assetsTitle" items="{path: 'o>/Assets', templateShareable: false}">
-							<CustomListItem type="Active" press=".onOpenAsset"><HBox alignItems="Center" justifyContent="SpaceBetween" class="sapUiSmallMargin"><ObjectIdentifier title="{o>Ci/Name}" text="{o>Ci/Number}"/>
-								<Button icon="sap-icon://decline" type="Transparent" tooltip="{i18n>order.removeAsset}" press=".onRemoveAsset" visible="{= !!${o>/editable} }"/></HBox></CustomListItem>
-						</List>
-						<HBox renderType="Bare" wrap="Wrap" class="nxRow" visible="{= !!${o>/editable} &amp;&amp; ${add>/assets/length} > 0 }"><Select id="asset" forceSelection="false" selectedKey="{add>/asset}" ariaLabelledBy="assetLabel" items="{path: 'add>/assets', templateShareable: false}"><core:Item key="{add>key}" text="{add>text}"/></Select>
-							<Button text="{i18n>order.addAsset}" press=".onAddAsset" enabled="{= !!${add>/asset} }"/></HBox>
-						<core:InvisibleText id="assetLabel" text="{i18n>order.addAsset}"/>
-					</VBox>
-					<VBox id="extras" renderType="Bare"/>
-				</VBox>
+				<VBox id="rail" renderType="Bare" class="nxStack nxWorkSide nxRail"></VBox>
 			</VBox></VBox>
 		</f:content>
 	</f:DynamicPage>

@@ -44,15 +44,15 @@ export default abstract class TicketActions extends TicketFormController {
 			else go();
 			return;
 		}
-		this.setJson("change", { status: to, title, waitReason: "customer", note: "", resolution, cause: "", incident: ticket.Type === "incident" && this.may("ticket.internal"), noteRequired: to !== "waiting" });
+		this.setJson("change", { status: to, title, waitReason: "customer", note: "", resolution, cause: "", outcome: "", internal: this.may("ticket.internal"), incident: ticket.Type === "incident" && this.may("ticket.internal"), noteRequired: to !== "waiting" });
 		void this.openDialog("TicketStatus");
 	}
 	async onSaveStatus() {
-		const { status, waitReason, note, resolution, cause, incident } = this.json("change").getData() as Record<string, string>;
+		const { status, waitReason, note, resolution, cause, outcome, incident } = this.json("change").getData() as Record<string, string>;
 		const dialog = this.byId("ticketStatus") as Dialog;
 		const body = {
 			status, ...(status === "waiting" ? { waitReason } : {}),
-			...(status === "resolved" ? { resolution, ...(incident && cause.trim() ? { cause } : {}) } : note.trim() ? { note } : {})
+			...(status === "resolved" ? { resolution, ...(outcome ? { outcome } : {}), ...(incident && cause.trim() ? { cause } : {}) } : note.trim() ? { note } : {})
 		};
 		if (await this.sendStatus(body, dialog)) dialog.close();
 	}

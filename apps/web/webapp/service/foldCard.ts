@@ -9,14 +9,17 @@ import type BaseController from "../controller/BaseController";
 const KEY = "nexora.folds";
 const read = (): Record<string, boolean> => { try { return JSON.parse(localStorage.getItem(KEY) ?? "{}") as Record<string, boolean>; } catch { return {}; } };
 
-/** Macht einen Bereich mit Überschrift (erstes Element, auch als Zeile mit Knöpfen) auf- und zuklappbar; der Stand bleibt auf diesem Gerät. */
+/**
+ * Auf Seiten mit dem Reiter „Daten“ stehen die Bereiche nebeneinander und immer offen, nur auf Seiten ohne Reiter klappen sie.
+ * Macht einen Bereich mit Überschrift (erstes Element, auch als Zeile mit Knöpfen) auf- und zuklappbar; der Stand bleibt auf diesem Gerät.
+ */
 export function foldCard(owner: BaseController, key: string, card: VBox, open: boolean): Panel {
 	const [head, ...content] = card.removeAllItems() as unknown as Control[];
 	const parts = head.isA("sap.m.HBox") ? (head as HBox).removeAllItems() as unknown as Control[] : [head];
 	const [title, ...buttons] = parts;
 	if (head !== title) head.destroy();
 	const panel = new Panel(owner.createId(`${key}-fold`), {
-		expandable: true, expanded: read()[key] ?? open, backgroundDesign: "Transparent", content,
+		expandable: !owner.byId("rail"), expanded: !!owner.byId("rail") || (read()[key] ?? open), backgroundDesign: "Transparent", content,
 		headerToolbar: new OverflowToolbar({ design: "Transparent", content: [title, new ToolbarSpacer(), ...buttons] }),
 		expand: (event) => { if (!event.getParameter("triggeredByInteraction")) return; try { localStorage.setItem(KEY, JSON.stringify({ ...read(), [key]: event.getParameter("expand") })); } catch { /* gesperrter Speicher: gilt nur jetzt */ } }
 	});
@@ -24,4 +27,4 @@ export function foldCard(owner: BaseController, key: string, card: VBox, open: b
 	return panel;
 }
 /** Öffnet oder schließt nach Inhalt, solange niemand den Bereich selbst auf- oder zugeklappt hat. */
-export function foldByContent(panel: Panel, key: string, open: boolean) { if (read()[key] === undefined) panel.setExpanded(open); }
+export function foldByContent(panel: Panel, key: string, open: boolean) { if (panel.getExpandable() && read()[key] === undefined) panel.setExpanded(open); }

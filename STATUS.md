@@ -40,7 +40,8 @@ Stand: 29.12.2026 · Fundament, ITSM, Kundenportal, Vertrieb, Einkauf und Lager,
 - **Wartungs- und Fehleranzeigen** in Anwendung und Kundenportal: gelbe Warnleiste, Wartefenster mit erhaltenen Eingaben, Seiten für Störung, internen Fehler und falsche Links → [Anleitung](docs/installation.md#was-benutzer-während-wartung-und-störung-sehen)
 - **Kommissionierung** mit mehreren Entnahmeorten, Grund bei Fehlmengen und App-Ablauf per Scan bis zur Unterschrift, auch ohne Verbindung (Kern gegen das laufende API getestet; im Simulator liefen beide Abläufe durch, mit und ohne Verbindung)
 - **Kamerascan im Browser** für Suche, Werkstatt, Lager, Inventur beim Kunden und Seriennummern; braucht HTTPS
-- **Detailseiten** nach einem Muster (Kopf mit Stand und Eckwerten, Reiter, rechts verbundene Vorgänge), Anlegen auf ganzen Seiten → [Oberfläche](docs/module/oberflaeche.md)
+- **Detailseiten** nach einem Muster (Kopf mit Stand und Eckwerten, erster Reiter „Daten“, rechts nur eine kurze Spalte mit verbundenen Vorgängen), Anlegen auf ganzen Seiten → [Oberfläche](docs/module/oberflaeche.md)
+- **Kundenportal** zusätzlich mit Suche über alles Eigene, Auswertung des Service, Stand der Dienste, freien Guthaben und Kontakt auf der Startseite → [Kundenportal](docs/module/kundenportal.md)
 - **Belegfluss** über alle Belegarten als Karte mit gleichwertiger Tabelle, auch für Geräte, Seriennummern und Artikel; Lizenzen fehlen darin noch
 - **Installation auf Debian und Ubuntu** mit einem Befehl (`install.sh`) samt Docker und Assistent, der freie Ports zeigt und für einen Proxy Manager oder mit eigenem HTTPS einrichtet (auch das getrennte Kundenportal), Update mit `nexora update`: Sicherung, Rückweg, Vorwarnung, Wartungsseite. Noch auf keinem echten Server mit eigener Domain ausprobiert → [Anleitung](docs/installation.md) Hat Docker wegen vieler anderer Netze keinen Adressbereich mehr frei, nimmt Nexora One einen eigenen.
 

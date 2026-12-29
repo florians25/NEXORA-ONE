@@ -1,5 +1,5 @@
 import type { FastifyInstance } from "fastify";
-import { addBusinessTime, allowedTransitions, isValidWeeklyHours, TICKET_STATUSES, validateStatusChange, WAIT_REASONS, type Issue, type StatusChange } from "@nexora/domain";
+import { addBusinessTime, allowedTransitions, isValidWeeklyHours, TICKET_OUTCOMES, TICKET_STATUSES, type TicketOutcome, validateStatusChange, WAIT_REASONS, type Issue, type StatusChange } from "@nexora/domain";
 import { elevated, type Client, type Database, type Principal } from "../db.ts";
 import { AppError, assertValid } from "../errors.ts";
 import { requirePrincipal } from "./auth.ts";
@@ -44,25 +44,27 @@ function hoursFeasible(b: PolicyBody): boolean {
 }
 
 /** Einziger Weg für Statuswechsel: Einzelbefehl, gesammelte Lösung, Zusammenführen und automatisches Schließen. */
-export async function changeTicketStatus(c: Client, p: Principal, id: string, ifMatch: string | undefined, change: StatusChange & { cause?: string | undefined }) {
+export async function changeTicketStatus(c: Client, p: Principal, id: string, ifMatch: string | undefined, change: StatusChange & { cause?: string | undefined; outcome?: TicketOutcome | undefined }) {
   if (!(await c.query("SELECT 1 FROM task WHERE id = $1", [id])).rowCount) throw new AppError(404, "NOT_FOUND");
   await elevated(c, p, async () => {
     const task = (await c.query("SELECT * FROM task WHERE id = $1 FOR UPDATE", [id])).rows[0];
     assertVersion(ifMatch, task.version);
     if (!allowedTransitions(task.type, task.status, actor(p)).includes(change.status)) throw new AppError(409, "TRANSITION_INVALID");
-    if (p.partnerId && change.cause !== undefined) throw new AppError(403, "FORBIDDEN");
+    if (p.partnerId && (change.cause !== undefined || change.outcome)) throw new AppError(403, "FORBIDDEN");
+    if (change.outcome && change.status !== "resolved") assertValid([{ field: "outcome", code: "INVALID_VALUE" }]);
     assertValid(validateStatusChange(task.status, change));
     if (change.status === "resolved" && (await c.query("SELECT 1 FROM task WHERE parent_id = $1 AND status NOT IN ('resolved', 'closed', 'rejected', 'cancelled') LIMIT 1", [id])).rowCount) throw new AppError(409, "CHILDREN_OPEN");
     await c.query(
       `UPDATE task SET status = $2, wait_reason = $3, unanswered = $6 AND $2 = 'in_progress',
               assignee_id = coalesce(assignee_id, $4),
               resolution = CASE WHEN $2 = 'resolved' THEN $5 ELSE resolution END,
+              outcome = CASE WHEN $2 = 'resolved' THEN $7 ELSE outcome END,
               resolved_at = CASE WHEN $2 = 'resolved' THEN now() WHEN $2 = 'closed' THEN resolved_at END,
               closed_at = CASE WHEN $2 IN ('closed', 'rejected', 'cancelled') THEN now() END
        WHERE id = $1`,
       // Wer beginnt, ist zuständig, solange niemand anderes eingetragen ist
       [id, change.status, change.status === "waiting" ? change.waitReason : null, !p.partnerId && change.status === "in_progress" ? p.userId || null : null,
-        change.resolution?.trim() ?? "", p.partnerId !== null || (task.unanswered && change.status === "in_progress")]);
+        change.resolution?.trim() ?? "", p.partnerId !== null || (task.unanswered && change.status === "in_progress"), change.outcome ?? null]);
     if (task.type === "request" && change.status === "approval")
       await c.query("UPDATE service_request SET approval = 'pending', approval_by = NULL, approval_by_name = '', approval_at = NULL WHERE id = $1", [id]);
     if (task.status === "approval" && change.status !== "cancelled")
@@ -116,13 +118,14 @@ export async function serviceDeskPlugin(app: FastifyInstance, { db }: { db: Data
           note: { type: "string", maxLength: 10_000, description: "Begründung; wird als öffentliche Nachricht festgehalten" },
           resolution: { type: "string", maxLength: 10_000, description: "für den Kunden sichtbar" },
           cause: { type: "string", maxLength: 10_000, description: "interne Ursache, nur Incident" },
+          outcome: { type: "string", enum: TICKET_OUTCOMES, description: "Abschlussart beim Lösen, nur intern" },
         },
       },
     },
   }, async (req, reply) => {
     const p = requirePrincipal(req);
     const { id } = req.params as { id: string };
-    const change = req.body as StatusChange & { cause?: string };
+    const change = req.body as StatusChange & { cause?: string; outcome?: TicketOutcome };
     await db.asPrincipal(p, (c) => changeTicketStatus(c, p, id, req.headers["if-match"], change));
     return reply.code(204).send();
   });

@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
-import { expectClean, login, portalLogin, unique, watch, mask, popinRules } from "./helpers.ts";
+import { expectClean, login, portalLogin, unique, watch, mask, popinRules, headerAction } from "./helpers.ts";
 
 watch();
 test.slow();
@@ -157,7 +157,7 @@ test("Wartungsplan: Qualifikation in der Planliste, am erzeugten Auftrag und als
   await expect.poll(order).toBeTruthy();
   await page.goto(`/#/orders/${await order()}`);
   await expect(page.getByText(skill).filter({ visible: true }).first()).toBeVisible();
-  await page.getByRole("button", { name: "Termin planen" }).click();
+  await headerAction(page, "Termin planen");
   const plan = dialog(page);
   await plan.getByRole("combobox", { name: "Einsatzteam" }).fill("Alex");
   await page.getByRole("option", { name: /Alex/ }).click();

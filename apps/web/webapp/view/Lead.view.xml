@@ -30,16 +30,9 @@
 			<VBox renderType="Bare" class="nxWorkHost"><VBox renderType="Bare" class="nxWork">
 				<VBox id="main" renderType="Bare" class="nxStack nxWorkMain">
 					<IconTabBar id="tabs" headerMode="Inline" expandable="false" backgroundDesign="Transparent" class="nxTabs" selectedKey="{tab>/key}"><items>
-						<IconTabFilter key="overview" text="{i18n>tab.overview}">
-							<VBox renderType="Bare" class="nxStack nxRead">
-								<Title text="{i18n>sal.need}" level="H2"/><Text text="{o>/Need}" renderWhitespace="true" visible="{= !!${o>/Need} }"/><Text class="nxMuted" text="{i18n>ma.noDescription}" visible="{= !${o>/Need} }"/>
-							</VBox>
-						</IconTabFilter>
-						<IconTabFilter key="activities" text="{i18n>sal.activities}" count="{= ${o>/activities/length} || '' }"><VBox id="activityHost" renderType="Bare" class="nxStack"/></IconTabFilter>
-						<IconTabFilter key="files" text="{i18n>tab.files}"><VBox id="filesHost" renderType="Bare" class="nxStack"/></IconTabFilter>
-					</items></IconTabBar>
-				</VBox>
-				<VBox id="side" renderType="Bare" class="nxStack nxWorkSide">
+						<IconTabFilter key="overview" text="{i18n>tab.data}">
+							<VBox renderType="Bare" class="nxStack"><VBox renderType="Bare" class="nxStack nxRead">
+								<Title text="{i18n>sal.need}" level="H2"/><Text text="{o>/Need}" renderWhitespace="true" visible="{= !!${o>/Need} }"/><Text class="nxMuted" text="{i18n>ma.noDescription}" visible="{= !${o>/Need} }"/></VBox><VBox id="side" renderType="Bare" class="nxStack nxWorkSide nxData">
 					<VBox id="contactCard" renderType="Bare" class="nxCard"><Title text="{i18n>contact}" level="H2"/>
 						<Text text="{o>/Company}" class="salStrong" visible="{= !!${o>/Company} }"/>
 						<Text text="{o>/person}" visible="{= !!${o>/person} }"/><Text class="nxMuted" text="{o>/JobTitle}" visible="{= !!${o>/JobTitle} }"/>
@@ -48,7 +41,13 @@
 						<Link text="{o>/Website}" href="{o>/Website}" target="_blank" visible="{= !!${o>/Website} &amp;&amp; ${o>/Website}.indexOf('http') === 0 }"/>
 						<Text text="{o>/City}" visible="{= !!${o>/City} }"/>
 					</VBox>
+				</VBox></VBox>
+						</IconTabFilter>
+						<IconTabFilter key="activities" text="{i18n>sal.activities}" count="{= ${o>/activities/length} || '' }"><VBox id="activityHost" renderType="Bare" class="nxStack"/></IconTabFilter>
+						<IconTabFilter key="files" text="{i18n>tab.files}"><VBox id="filesHost" renderType="Bare" class="nxStack"/></IconTabFilter>
+					</items></IconTabBar>
 				</VBox>
+				<VBox id="rail" renderType="Bare" class="nxStack nxWorkSide nxRail"></VBox>
 			</VBox></VBox>
 		</f:content>
 	</f:DynamicPage>

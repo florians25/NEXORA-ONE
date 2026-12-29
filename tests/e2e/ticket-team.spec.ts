@@ -22,9 +22,11 @@ test("Freigabe: im Ticket erbeten, im Portal entschieden; Kolleg:innen sehen, we
   const owner = await second(browser), tech = await second(browser);
   await login(owner, "inhaber@nordlicht.example");
   await owner.goto(`/#/tickets/${id}`);
+  await openSection(owner, "Verlauf");
   await expect(heading(owner, title)).toBeVisible();
   await login(tech, "technik@nordlicht.example");
   await tech.goto(`/#/tickets/${id}`);
+  await openSection(tech, "Verlauf");
   // Mitlesen: Das zweite Fenster sieht das erste sofort, das erste mit dem nächsten Takt
   await expect(tech.getByText(/hat dieses Ticket gerade offen/)).toBeVisible();
   await tech.getByRole("option", { name: "Interne Notiz" }).click();

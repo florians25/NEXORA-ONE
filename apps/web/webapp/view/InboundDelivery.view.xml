@@ -24,6 +24,24 @@
 		</VBox></f:DynamicPageHeader></f:header>
 		<f:content><VBox renderType="Bare" class="nxWorkHost"><VBox renderType="Bare" class="nxWork">
 				<VBox id="main" renderType="Bare" class="nxStack nxWorkMain"><IconTabBar id="tabs" headerMode="Inline" expandable="false" backgroundDesign="Transparent" class="nxTabs"><items>
+<IconTabFilter key="data" text="{i18n>tab.data}"><VBox id="side" renderType="Bare" class="nxStack nxWorkSide nxData">
+					<VBox id="supplierCard" renderType="Bare" class="nxCard"><Title text="{i18n>pur.supplier}" level="H2"/>
+						<Link text="{d>/supplierName}" emphasized="true" press=".onSupplier"/>
+						<form:SimpleForm layout="ResponsiveGridLayout" labelSpanXL="6" labelSpanL="6" labelSpanM="6" labelSpanS="6" columnsXL="1" columnsL="1" columnsM="1" backgroundDesign="Transparent" ariaLabelledBy="title">
+							<Label text="{i18n>pur.supplierNote}"/><Text text="{= ${d>/supplierNote} || '–' }"/>
+							<Label text="{i18n>pur.notice.origin}" visible="{= !!${d>/reported} }"/><Text text="{i18n>pur.notice.reported}" visible="{= !!${d>/reported} }"/>
+						</form:SimpleForm>
+					</VBox>
+					<VBox id="infoCard" renderType="Bare" class="nxCard"><Title text="{i18n>mb.info}" level="H2"/>
+						<form:SimpleForm layout="ResponsiveGridLayout" labelSpanXL="6" labelSpanL="6" labelSpanM="6" labelSpanS="6" columnsXL="1" columnsL="1" columnsM="1" backgroundDesign="Transparent" ariaLabelledBy="title">
+							<Label text="{i18n>pur.expectedOn}"/><Text text="{path: 'd>/expectedOn', formatter: '.of.day'}"/>
+							<Label text="{i18n>pur.packages}" visible="{= !!${d>/packages} }"/><Text text="{d>/packages}" visible="{= !!${d>/packages} }"/>
+							<Label text="{i18n>pur.by}"/><Text text="{d>/createdBy}, {path: 'd>/createdAt', formatter: '.formatter.dateTime'}"/>
+							<Label text="{i18n>pur.remark}"/><Text text="{= ${d>/note} || '–' }" renderWhitespace="true"/>
+						</form:SimpleForm>
+					</VBox>
+				</VBox></IconTabFilter>
+
 						<IconTabFilter key="items" text="{i18n>positions}" count="{= ${d>/items/length} || '' }"><VBox renderType="Bare" class="nxStack" id="tab-items">
 				<VBox renderType="Bare" class="nxStack"><Table id="items" autoPopinMode="true" contextualWidth="Auto" noDataText="{i18n>pur.noLines}" items="{path: 'd>/items', templateShareable: false}">
 					<headerToolbar><OverflowToolbar><Title text="{i18n>positions}" level="H2"/><ToolbarSpacer/></OverflowToolbar></headerToolbar>
@@ -54,23 +72,7 @@
 						</VBox></IconTabFilter>
 						<IconTabFilter key="files" text="{i18n>tab.files}"><VBox id="filesHost" renderType="Bare" class="nxStack"/></IconTabFilter>
 				</items></IconTabBar></VBox>
-				<VBox id="side" renderType="Bare" class="nxStack nxWorkSide">
-					<VBox id="supplierCard" renderType="Bare" class="nxCard"><Title text="{i18n>pur.supplier}" level="H2"/>
-						<Link text="{d>/supplierName}" emphasized="true" press=".onSupplier"/>
-						<form:SimpleForm layout="ResponsiveGridLayout" labelSpanXL="6" labelSpanL="6" labelSpanM="6" labelSpanS="6" columnsXL="1" columnsL="1" columnsM="1" backgroundDesign="Transparent" ariaLabelledBy="title">
-							<Label text="{i18n>pur.supplierNote}"/><Text text="{= ${d>/supplierNote} || '–' }"/>
-							<Label text="{i18n>pur.notice.origin}" visible="{= !!${d>/reported} }"/><Text text="{i18n>pur.notice.reported}" visible="{= !!${d>/reported} }"/>
-						</form:SimpleForm>
-					</VBox>
-					<VBox id="infoCard" renderType="Bare" class="nxCard"><Title text="{i18n>mb.info}" level="H2"/>
-						<form:SimpleForm layout="ResponsiveGridLayout" labelSpanXL="6" labelSpanL="6" labelSpanM="6" labelSpanS="6" columnsXL="1" columnsL="1" columnsM="1" backgroundDesign="Transparent" ariaLabelledBy="title">
-							<Label text="{i18n>pur.expectedOn}"/><Text text="{path: 'd>/expectedOn', formatter: '.of.day'}"/>
-							<Label text="{i18n>pur.packages}" visible="{= !!${d>/packages} }"/><Text text="{d>/packages}" visible="{= !!${d>/packages} }"/>
-							<Label text="{i18n>pur.by}"/><Text text="{d>/createdBy}, {path: 'd>/createdAt', formatter: '.formatter.dateTime'}"/>
-							<Label text="{i18n>pur.remark}"/><Text text="{= ${d>/note} || '–' }" renderWhitespace="true"/>
-						</form:SimpleForm>
-					</VBox>
-				</VBox>
+				<VBox id="rail" renderType="Bare" class="nxStack nxWorkSide nxRail"></VBox>
 		</VBox></VBox></f:content>
 	</f:DynamicPage>
 	<BusyIndicator visible="{= ${d>/state} === 'loading' }" class="sapUiLargeMargin"/>

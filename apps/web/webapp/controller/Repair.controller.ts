@@ -1,3 +1,4 @@
+import { shownTab } from "../service/shownTab";
 import { printLabels } from "../service/labels";
 import type { Button$PressEvent } from "sap/m/Button";
 import Menu from "sap/m/Menu";
@@ -49,7 +50,7 @@ export default class Repair extends RepairService {
 			const next = o.transitions.find((t) => t.to === this.following(o));
 			const settled = SETTLED.includes(o.status), write = this.may("repair.write");
 			return {
-				...overrunTexts(this, o.overrun), ...billing(this, o, settled), tab: this.shownTab(o.id), steps: this.steps(o),
+				...overrunTexts(this, o.overrun), ...billing(this, o, settled), tab: shownTab(this, "d", o.id), steps: this.steps(o),
 				estimates: o.estimates.map((e) => ({ ...e, signatureText: signatureText(this, e.signature) })), parts: o.parts.map((x) => ({ ...x, ...this.partStanding(x) })), mayBuy: write && !settled && this.may("purchase.write") && o.parts.some((x) => Number(x.missing) > 0 && Number(x.requested) > 0 && !x.orders.length), settled, write, editable: write && !settled, partsEditable: write && !settled && o.status !== "registered", next: write && next ? next.to : "", nextOpen: !!next && (!next.issues.length || next.to === "waiting_approval" || asksWork(next)), nextText: next ? this.text(`rep.do.${next.to}`) : "", moreSteps: write && o.transitions.length > 1,
 				missing: next?.issues.length && !asksWork(next) ? this.text("rep.missingFor", [this.rf.status.call(this, next.to), next.issues.map((i) => this.text(`rep.issue.${i}`)).join(" · ")]) : "",
 				pickup: o.status === "ready" ? [this.rf.readySince.call(this, o.finishedAt), o.pickupReminders ? this.text("rep.remindedTimes", [String(o.pickupReminders), this.formatter.dateTime(o.pickupRemindedAt!)]) : ""].filter(Boolean).join(", ") : "",
@@ -78,9 +79,6 @@ export default class Repair extends RepairService {
 		if (["diagnosis", "waiting_approval"].includes(o.status)) return o.approval.authorised && !o.approval.overBudget ? (short ? "parts" : "in_repair") : o.status === "diagnosis" ? "waiting_approval" : "in_repair";
 		return ({ registered: "received", received: "diagnosis", parts: "in_repair", in_repair: "quality", external: "in_repair", quality: "ready", ready: "handed_over", handed_over: "closed" } as Record<string, string | undefined>)[o.status];
 	}
-	private tabOf = "";
-	/** Beim Neuladen bleibt der Reiter, eine andere Reparatur beginnt im Überblick */
-	private shownTab(id: string) { const same = this.tabOf === id; this.tabOf = id; return same ? (this.json("d").getProperty("/tab") as string | undefined) ?? "overview" : "overview"; }
 	private async addSections() {
 		await addDocumentSection(this);
 		// Kosten und Ergebnis nur mit Recht laden und binden

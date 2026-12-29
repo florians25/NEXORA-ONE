@@ -22,12 +22,7 @@
 		</VBox></f:DynamicPageHeader></f:header>
 		<f:content><VBox renderType="Bare" class="nxWorkHost"><VBox renderType="Bare" class="nxWork">
 				<VBox id="main" renderType="Bare" class="nxStack nxWorkMain"><IconTabBar id="tabs" headerMode="Inline" expandable="false" backgroundDesign="Transparent" class="nxTabs"><items>
-						<IconTabFilter key="life" text="{i18n>pur.life}"><VBox renderType="Bare" class="nxStack" id="tab-life">
-				<VBox renderType="Bare" class="nxStack"><Text class="nxMuted" text="{i18n>pur.lifeHint}"/><List id="life" noDataText="{i18n>pur.noMovements}" ariaLabelledBy="title" items="{path: 'd>/life', templateShareable: false}"><CustomListItem class="nxTimeline"><HBox class="nxRow sapUiSmallMargin" wrap="Wrap" alignItems="Start"><core:Icon src="{d>icon}" decorative="true"/><VBox class="nxGrow"><Title text="{d>title}" level="H3" titleStyle="H6" wrapping="true"/><Text text="{d>text}" visible="{= !!${d>text} }"/><Text class="nxMuted" text="{path: 'd>at', formatter: '.formatter.dateTime'} {d>by}"/></VBox><Link text="{d>number}" press=".onLink" visible="{= !!${d>number} }" app:type="{d>type}" app:id="{d>id}"/></HBox></CustomListItem></List></VBox>
-						</VBox></IconTabFilter>
-						<IconTabFilter key="files" text="{i18n>tab.files}"><VBox id="filesHost" renderType="Bare" class="nxStack"/></IconTabFilter>
-				</items></IconTabBar></VBox>
-				<VBox id="side" renderType="Bare" class="nxStack nxWorkSide">
+<IconTabFilter key="data" text="{i18n>tab.data}"><VBox id="side" renderType="Bare" class="nxStack nxWorkSide nxData">
 					<VBox id="infoCard" renderType="Bare" class="nxCard"><Title text="{i18n>mb.info}" level="H2"/>
 						<form:SimpleForm layout="ResponsiveGridLayout" labelSpanXL="6" labelSpanL="6" labelSpanM="6" labelSpanS="6" columnsXL="1" columnsL="1" columnsM="1" backgroundDesign="Transparent" ariaLabelledBy="title">
 							<Label text="{i18n>pur.product}"/><Link text="{d>/productName}" wrapping="true" press=".onProduct"/>
@@ -37,7 +32,14 @@
 							<Label text="{i18n>pur.unitCost}" visible="{= !!${session>/can/purchase_read} }"/><Text text="{path: 'd>/unitCost', formatter: '.sf.price'}" visible="{= !!${session>/can/purchase_read} }"/>
 						</form:SimpleForm>
 					</VBox>
-				</VBox>
+				</VBox></IconTabFilter>
+
+						<IconTabFilter key="life" text="{i18n>pur.life}"><VBox renderType="Bare" class="nxStack" id="tab-life">
+				<VBox renderType="Bare" class="nxStack"><Text class="nxMuted" text="{i18n>pur.lifeHint}"/><List id="life" noDataText="{i18n>pur.noMovements}" ariaLabelledBy="title" items="{path: 'd>/life', templateShareable: false}"><CustomListItem class="nxTimeline"><HBox class="nxRow sapUiSmallMargin" wrap="Wrap" alignItems="Start"><core:Icon src="{d>icon}" decorative="true"/><VBox class="nxGrow"><Title text="{d>title}" level="H3" titleStyle="H6" wrapping="true"/><Text text="{d>text}" visible="{= !!${d>text} }"/><Text class="nxMuted" text="{path: 'd>at', formatter: '.formatter.dateTime'} {d>by}"/></VBox><Link text="{d>number}" press=".onLink" visible="{= !!${d>number} }" app:type="{d>type}" app:id="{d>id}"/></HBox></CustomListItem></List></VBox>
+						</VBox></IconTabFilter>
+						<IconTabFilter key="files" text="{i18n>tab.files}"><VBox id="filesHost" renderType="Bare" class="nxStack"/></IconTabFilter>
+				</items></IconTabBar></VBox>
+				<VBox id="rail" renderType="Bare" class="nxStack nxWorkSide nxRail"></VBox>
 		</VBox></VBox></f:content>
 	</f:DynamicPage>
 	<BusyIndicator visible="{= ${d>/state} === 'loading' }" class="sapUiLargeMargin"/>

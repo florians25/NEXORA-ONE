@@ -51,7 +51,7 @@ export default abstract class SalesObject extends SalesBase {
 			const data = await this.fetch(id);
 			if (id !== this.id) return;
 			this.json("o").setData({ ...data, state: "ready" });
-			this.workPage?.show(id);
+			this.workPage?.show(id, (data as { Status?: string }).Status === "draft" ? "items" : undefined);
 			this.shown();
 		} catch (e) {
 			if (id !== this.id) return;

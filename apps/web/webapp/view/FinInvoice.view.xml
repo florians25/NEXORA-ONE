@@ -31,6 +31,34 @@
 			<VBox renderType="Bare" class="nxWorkHost"><VBox renderType="Bare" class="nxWork">
 				<VBox id="main" renderType="Bare" class="nxStack nxWorkMain">
 					<IconTabBar id="tabs" headerMode="Inline" expandable="false" backgroundDesign="Transparent" class="nxTabs" selectedKey="{v>/tab}"><items>
+<IconTabFilter key="data" text="{i18n>tab.data}"><VBox id="side" renderType="Bare" class="nxStack nxWorkSide nxData">
+					<VBox id="addressCard" renderType="Bare" class="nxCard"><HBox renderType="Bare"><Title text="{i18n>fin.addressee}" level="H2"/><Button id="editHead" text="{i18n>fin.editHead}" type="Transparent" press=".onEditHead" visible="{= !!${v>/draft} }"/></HBox>
+						<Link text="{v>/buyer/name}" emphasized="true" press=".onPartner" enabled="{= !!${session>/can/partner_read} }"/>
+						<Text text="{parts: ['v>/buyer/street', 'v>/buyer/postalCode', 'v>/buyer/city', 'v>/buyer/country'], formatter: '.formatter.address'}"/>
+						<form:SimpleForm labelSpanXL="5" labelSpanL="5" labelSpanM="5" labelSpanS="5" columnsXL="1" columnsL="1" columnsM="1" layout="ResponsiveGridLayout" backgroundDesign="Transparent" ariaLabelledBy="title">
+							<Label text="{i18n>fin.vatId}"/><Text text="{= ${v>/buyer/vatId} || '–' }"/>
+							<Label text="{i18n>fin.orderReference}"/><Text text="{= ${v>/orderReference} || '–' }"/>
+							<Label text="{i18n>fin.buyerReference}"/><Text text="{= ${v>/buyerReference} || '–' }"/>
+							<Label text="{i18n>mc.inv.format}"/><Text text="{v>/formatText}"/>
+						</form:SimpleForm>
+						<Link text="{i18n>fin.finances}" press=".onOpenFinPartner" app:id="{v>/partnerId}" visible="{= !!${session>/can/finance_read} }"/>
+					</VBox>
+					<VBox id="termsCard" renderType="Bare" class="nxCard"><HBox renderType="Bare"><Title text="{i18n>fin.terms}" level="H2"/><Button id="editTerms" text="{i18n>fin.editTerms}" type="Transparent" press=".onEditTerms" visible="{= !!${v>/draft} }"/></HBox>
+						<form:SimpleForm labelSpanXL="5" labelSpanL="5" labelSpanM="5" labelSpanS="5" columnsXL="1" columnsL="1" columnsM="1" layout="ResponsiveGridLayout" backgroundDesign="Transparent" ariaLabelledBy="title">
+							<Label text="{i18n>fin.paymentMethod}"/><Text text="{v>/methodText}"/>
+							<Label text="{i18n>fin.netDays}"/><Text text="{v>/netDays}"/>
+							<Label text="{i18n>fin.cashDiscount}"/><Text text="{v>/discountText}"/>
+							<Label text="{i18n>fin.discountPercent}" visible="{= ${v>/discountPercent} !== '0.00' }"/><Text text="{path: 'v>/discountPercent', formatter: '.ff.percent'}" visible="{= ${v>/discountPercent} !== '0.00' }"/>
+						</form:SimpleForm>
+					</VBox>
+					<VBox id="textsCard" renderType="Bare" class="nxCard" visible="{= !!${v>/draft} || !!${v>/intro} || !!${v>/closing} || !!${v>/internalNote} }"><HBox renderType="Bare"><Title text="{i18n>mc.g.texts}" level="H2"/><Button id="editTexts" text="{i18n>fin.editTexts}" type="Transparent" press=".onEditTexts" visible="{= !!${v>/draft} }"/></HBox>
+						<Text class="nxMuted" text="{i18n>mc.inv.noTexts}" visible="{= !${v>/intro} &amp;&amp; !${v>/closing} &amp;&amp; !${v>/internalNote} }"/>
+						<Label text="{i18n>fin.intro}" visible="{= !!${v>/intro} }"/><Text text="{v>/intro}" renderWhitespace="true" visible="{= !!${v>/intro} }"/>
+						<Label text="{i18n>fin.closing}" visible="{= !!${v>/closing} }"/><Text text="{v>/closing}" renderWhitespace="true" visible="{= !!${v>/closing} }"/>
+						<Label text="{i18n>fin.internalNote}" visible="{= !!${v>/internalNote} }"/><Text text="{v>/internalNote}" renderWhitespace="true" visible="{= !!${v>/internalNote} }"/>
+					</VBox>
+				</VBox></IconTabFilter>
+
 						<IconTabFilter key="items" text="{i18n>fin.items}" count="{= ${v>/items/length} || '' }"><VBox renderType="Bare" class="nxStack">
 					<MessageStrip type="Warning" showIcon="true" visible="{= !!${v>/draft} &amp;&amp; !${v>/released} }" text="{i18n>fin.lockedInvoice}"><link><Link text="{i18n>mc.inv.release}" press=".onRelease" visible="{= !!${session>/can/finance_read} }"/></link></MessageStrip>
 					<MessageStrip type="Warning" showIcon="true" visible="{= ${v>/status} === 'test' }" text="{i18n>fin.testHint}"/>
@@ -96,33 +124,7 @@
 						<IconTabFilter key="files" text="{i18n>tab.files}"><VBox id="filesHost" renderType="Bare" class="nxStack"/></IconTabFilter>
 					</items></IconTabBar>
 				</VBox>
-				<VBox id="side" renderType="Bare" class="nxStack nxWorkSide">
-					<VBox id="addressCard" renderType="Bare" class="nxCard"><HBox renderType="Bare"><Title text="{i18n>fin.addressee}" level="H2"/><Button id="editHead" text="{i18n>fin.editHead}" type="Transparent" press=".onEditHead" visible="{= !!${v>/draft} }"/></HBox>
-						<Link text="{v>/buyer/name}" emphasized="true" press=".onPartner" enabled="{= !!${session>/can/partner_read} }"/>
-						<Text text="{parts: ['v>/buyer/street', 'v>/buyer/postalCode', 'v>/buyer/city', 'v>/buyer/country'], formatter: '.formatter.address'}"/>
-						<form:SimpleForm labelSpanXL="5" labelSpanL="5" labelSpanM="5" labelSpanS="5" columnsXL="1" columnsL="1" columnsM="1" layout="ResponsiveGridLayout" backgroundDesign="Transparent" ariaLabelledBy="title">
-							<Label text="{i18n>fin.vatId}"/><Text text="{= ${v>/buyer/vatId} || '–' }"/>
-							<Label text="{i18n>fin.orderReference}"/><Text text="{= ${v>/orderReference} || '–' }"/>
-							<Label text="{i18n>fin.buyerReference}"/><Text text="{= ${v>/buyerReference} || '–' }"/>
-							<Label text="{i18n>mc.inv.format}"/><Text text="{v>/formatText}"/>
-						</form:SimpleForm>
-						<Link text="{i18n>fin.finances}" press=".onOpenFinPartner" app:id="{v>/partnerId}" visible="{= !!${session>/can/finance_read} }"/>
-					</VBox>
-					<VBox id="termsCard" renderType="Bare" class="nxCard"><HBox renderType="Bare"><Title text="{i18n>fin.terms}" level="H2"/><Button id="editTerms" text="{i18n>fin.editTerms}" type="Transparent" press=".onEditTerms" visible="{= !!${v>/draft} }"/></HBox>
-						<form:SimpleForm labelSpanXL="5" labelSpanL="5" labelSpanM="5" labelSpanS="5" columnsXL="1" columnsL="1" columnsM="1" layout="ResponsiveGridLayout" backgroundDesign="Transparent" ariaLabelledBy="title">
-							<Label text="{i18n>fin.paymentMethod}"/><Text text="{v>/methodText}"/>
-							<Label text="{i18n>fin.netDays}"/><Text text="{v>/netDays}"/>
-							<Label text="{i18n>fin.cashDiscount}"/><Text text="{v>/discountText}"/>
-							<Label text="{i18n>fin.discountPercent}" visible="{= ${v>/discountPercent} !== '0.00' }"/><Text text="{path: 'v>/discountPercent', formatter: '.ff.percent'}" visible="{= ${v>/discountPercent} !== '0.00' }"/>
-						</form:SimpleForm>
-					</VBox>
-					<VBox id="textsCard" renderType="Bare" class="nxCard" visible="{= !!${v>/draft} || !!${v>/intro} || !!${v>/closing} || !!${v>/internalNote} }"><HBox renderType="Bare"><Title text="{i18n>mc.g.texts}" level="H2"/><Button id="editTexts" text="{i18n>fin.editTexts}" type="Transparent" press=".onEditTexts" visible="{= !!${v>/draft} }"/></HBox>
-						<Text class="nxMuted" text="{i18n>mc.inv.noTexts}" visible="{= !${v>/intro} &amp;&amp; !${v>/closing} &amp;&amp; !${v>/internalNote} }"/>
-						<Label text="{i18n>fin.intro}" visible="{= !!${v>/intro} }"/><Text text="{v>/intro}" renderWhitespace="true" visible="{= !!${v>/intro} }"/>
-						<Label text="{i18n>fin.closing}" visible="{= !!${v>/closing} }"/><Text text="{v>/closing}" renderWhitespace="true" visible="{= !!${v>/closing} }"/>
-						<Label text="{i18n>fin.internalNote}" visible="{= !!${v>/internalNote} }"/><Text text="{v>/internalNote}" renderWhitespace="true" visible="{= !!${v>/internalNote} }"/>
-					</VBox>
-				</VBox>
+				<VBox id="rail" renderType="Bare" class="nxStack nxWorkSide nxRail"></VBox>
 			</VBox></VBox>
 		</f:content>
 	</f:DynamicPage>

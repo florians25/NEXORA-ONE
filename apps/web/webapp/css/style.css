@@ -121,6 +121,10 @@ button.nxKpi:focus-visible { outline: 2px solid var(--sapContent_FocusColor); ou
 .nxWorkHost { container-type: inline-size; }
 .nxWork { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; align-items: start; }
 @container (min-width: 56rem) { .nxWork:not(:has(.salLines)) { grid-template-columns: minmax(0, 1fr) 21rem; } }
+/* Schmale Spalte mit Zusammenhang; ohne Inhalt gehört der ganze Platz dem Vorgang */
+@container (min-width: 56rem) { .nxWork.nxWork:has(> .nxRail):not(:has(.salLines)) { grid-template-columns: minmax(0, 1fr) 18rem; } }
+@container (min-width: 70rem) { .nxWork.nxWork:has(> .nxRail):has(.salLines) { grid-template-columns: minmax(0, 1fr) 18rem; } }
+@container (min-width: 1px) { .nxWork.nxWork.nxWork:has(> .nxRail):not(:has(> .nxRail > .nxCard)) { grid-template-columns: minmax(0, 1fr); } .nxWork > .nxRail:not(:has(> .nxCard)) { display: none; } }
 /* Positionstabellen brauchen Breite: Die Angaben rücken erst daneben, wenn genug Platz ist, sonst stehen sie zweispaltig darunter */
 @container (min-width: 70rem) { .nxWork:has(.salLines) { grid-template-columns: minmax(0, 1fr) 21rem; } }
 .nxNote { border-color: var(--sapCriticalBorderColor); background: var(--sapWarningBackground); }
@@ -697,3 +701,32 @@ button.nxKpi:focus-visible { outline: 2px solid var(--sapContent_FocusColor); ou
 @container (max-width: 69.99rem) { .nxWork:has(.salLines) > .nxWorkSide.nxStack { border-inline-start: none; padding-inline-start: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(20rem, 100%), 1fr)); gap: 0 2rem; align-items: start; } }
 /* Links in Tabellen und Angaben: mindestens 24 Pixel hoch (WCAG 2.5.8) */
 .nxWork .sapMLnk, .mcFlat .sapMListTblCell .sapMLnk { line-height: 1.5rem; }
+
+/* ── Reiter „Daten“ und schmale Spalte ── */
+.nxWork .nxData.nxStack.nxStack { display: block; columns: 21rem; column-gap: 2.5rem; border: 0; padding: 0; }
+.nxWork .nxData > * { break-inside: avoid; }
+.nxWork .nxData .nxCard, .nxWork .nxData .nxStack .nxCard { border: 0; padding: 0 0 1.5rem; break-inside: avoid; }
+.nxWork .nxData .nxCard.nxFold { padding: 0 0 1.25rem; }
+.nxWork .nxData .nxFold > .sapMPanel > .sapMPanelContent { padding: 0.5rem 0 0; border-top: 1px solid var(--sapGroup_TitleBorderColor, #a8b2bd); gap: 0.25rem; }
+.nxWork .nxData .nxFold > .sapMPanel .sapMPanelWrappingDivTb, .nxWork .nxData .nxFold > .sapMPanel > .sapMTB { padding-inline: 0; }
+.nxWork .nxRail.nxStack { gap: 1.25rem; }
+.nxWork .nxRail > .nxCard { border: 0; padding: 0; display: flex; flex-direction: column; gap: 0.375rem; }
+.nxRail > .nxCard > .sapMTitle { color: var(--sapContent_LabelColor); font-size: 0.8125rem; font-weight: 600; }
+.nxRel { gap: 0.75rem; align-items: center; width: 100%; }
+.nxRel > .nxRelIcon { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 2.25rem; height: 2.25rem; border-radius: 0.5rem; font-size: 1rem; color: var(--sapLinkColor); background: var(--sapInfobar_NonInteractive_Background, var(--sapNeutralBackground)); background: color-mix(in srgb, var(--sapLinkColor) 10%, transparent); }
+.nxRelText { flex: 1 1 auto; min-width: 0; }
+.nxRelTop { justify-content: space-between; gap: 0.5rem; }
+.nxRelTop > .sapMText { font-size: 0.75rem; line-height: 1.125rem; color: var(--sapContent_LabelColor); }
+.nxRelTop > .nxRelState { flex: none; max-width: 60%; }
+.nxRelName.sapMText { font-size: 0.875rem; line-height: 1.1875rem; font-weight: 600; }
+.nxWork .sapMCLI:has(> .sapMLIBContent > .nxRel) { padding: 0.4375rem 0.5rem; margin-inline: -0.5rem; border-radius: 0.5rem; border: 0; min-height: 0; background: transparent; }
+.nxWork .sapMCLI:has(> .sapMLIBContent > .nxRel).sapMLIBActionable:hover { background: var(--sapList_Hover_Background); }
+.nxWork .nxData .sapUiForm, .nxWork .nxData .sapUiFormResGrid, .nxWork .nxData .sapUiFormResGridCont { padding: 0; }
+.nxWork.nxWork.nxWork .nxData.nxData .sapUiFormElementLbl > .sapMLabel, .nxWork.nxWork.nxWork .nxData.nxData .sapUiFormElementLbl .sapMLabelInner { text-align: start !important; justify-content: flex-start !important; padding-inline: 0; }
+.nxWork .nxData .sapUiFormElementLbl .sapMLabelColonAndRequired { display: none; }
+.nxWork .nxData .sapMListHdr, .nxWork .nxData .sapMListHdrText { font-size: 0.8125rem; height: auto; line-height: 1.5rem; padding-inline: 0.25rem; margin-top: 0.5rem; color: var(--sapContent_LabelColor); border-bottom: 0; }
+.nxWork .nxData .sapMListTblHeader, .nxWork .nxData .sapMListNoData { padding-inline: 0.25rem; }
+.nxWork .sapMCLI .sapMVBox > .sapMBtn { align-self: flex-start; }
+.nxWork .nxRail .sapMCLI > .sapMLIBContent > .sapMVBox { gap: 0.25rem; }
+.nxReported > .sapMText { font-size: 0.9375rem; line-height: 1.375rem; }
+.nxRelStep { align-self: flex-start; margin-top: 0.25rem; }

@@ -29,6 +29,16 @@ export async function lockOpen(c: Client, id: string) {
   return task;
 }
 
+/** Setzt Kunde, Ticket und die antwortende Person in Vorlagen ein; Unbekanntes bleibt stehen. */
+export async function replyValues(c: Client, p: Principal, id: string) {
+  const v = (await c.query(
+    `SELECT t.number, t.title, t.category_id, b.name AS customer, n.name AS company, trim(k.first_name || ' ' || k.last_name) AS contact, (SELECT display_name FROM app_user WHERE id = $2) AS agent
+     FROM task t JOIN business_partner b ON b.id = t.partner_id JOIN tenant n ON n.id = t.tenant_id LEFT JOIN contact k ON k.id = t.contact_id WHERE t.id = $1`, [id, p.userId])).rows[0];
+  if (!v) throw new AppError(404, "NOT_FOUND");
+  const values: Record<string, string> = { "contact.name": v.contact || v.customer, "customer.name": v.customer, "ticket.number": v.number, "ticket.title": v.title, "agent.name": v.agent, "company.name": v.company };
+  return { categoryId: v.category_id as string | null, fill: (text: string) => text.replace(/\{\{\s*([\w.]+)\s*\}\}/g, (all: string, key: string) => values[key] ?? all) };
+}
+
 /** Bekannte Fehler zum Text; gelöste Probleme mit Lösung zählen mit. Jedes Wort darf treffen, die besten zuerst. */
 export async function knownErrors(c: Client, text: string, limit: number) {
   const words = [...new Set(text.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter((w) => w.length > 2))].slice(0, 30);
@@ -210,13 +220,9 @@ export function ticketRoutes(app: FastifyInstance, { db, model }: { db: Database
   app.get("/api/v1/tickets/:id/reply-templates", { config: write, schema: { tags, summary: "Antwortvorlagen, für dieses Ticket ausgefüllt; passende Kategorie zuerst", params: idParams } }, async (req) => {
     const p = requirePrincipal(req);
     return db.asPrincipal(p, async (c) => {
-      const v = (await c.query(
-        `SELECT t.number, t.title, t.category_id, b.name AS customer, n.name AS company, trim(k.first_name || ' ' || k.last_name) AS contact, (SELECT display_name FROM app_user WHERE id = $2) AS agent
-         FROM task t JOIN business_partner b ON b.id = t.partner_id JOIN tenant n ON n.id = t.tenant_id LEFT JOIN contact k ON k.id = t.contact_id WHERE t.id = $1`, [idOf(req), p.userId])).rows[0];
-      if (!v) throw new AppError(404, "NOT_FOUND");
-      const values: Record<string, string> = { "contact.name": v.contact || v.customer, "customer.name": v.customer, "ticket.number": v.number, "ticket.title": v.title, "agent.name": v.agent, "company.name": v.company };
-      const { rows } = await c.query("SELECT id, name, body, category_id, next_status FROM reply_template WHERE active AND (category_id IS NULL OR category_id = $1) ORDER BY category_id NULLS LAST, lower(name)", [v.category_id]);
-      return { value: rows.map((r) => ({ id: r.id, name: r.name, nextStatus: r.next_status, body: r.body.replace(/\{\{\s*([\w.]+)\s*\}\}/g, (all: string, key: string) => values[key] ?? all) })) };
+      const { fill, categoryId } = await replyValues(c, p, idOf(req));
+      const { rows } = await c.query("SELECT id, name, body, category_id, next_status FROM reply_template WHERE active AND (category_id IS NULL OR category_id = $1) ORDER BY category_id NULLS LAST, lower(name)", [categoryId]);
+      return { value: rows.map((r) => ({ id: r.id, name: r.name, nextStatus: r.next_status, body: fill(r.body) })) };
     });
   });
 

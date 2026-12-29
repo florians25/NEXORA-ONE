@@ -10,7 +10,6 @@ import Title from "sap/m/Title";
 import VBox from "sap/m/VBox";
 import formatter from "../model/formatter";
 import { request } from "../service/Api";
-import { foldCard } from "../service/foldCard";
 import type BaseController from "./BaseController";
 import { openRecord } from "./RecordDialog";
 
@@ -48,9 +47,7 @@ export default class TicketTeam {
 		this.externalTitle = new Title(view.createId("externalTitle"), { text: view.text("tt.externals"), level: "H3" });
 		this.externals = new List(view.createId("externals"), { showSeparators: "Inner", ariaLabelledBy: [this.externalTitle] });
 		this.card = new VBox({ renderType: "Bare", visible: false, items: [this.approvalTitle, this.approvals, this.externalTitle, this.externals] }).addStyleClass("nxCard");
-		const side = view.byId("side") as VBox;
-		side.insertItem(this.card, 0);
-		foldCard(view, "teamCard", this.card, true);
+		(view.byId("rail") as VBox).insertItem(this.card, 0);
 		document.addEventListener("visibilitychange", () => { if (!document.hidden && this.ticket.id) void this.beat(); });
 		window.addEventListener("pagehide", () => this.leave());
 	}

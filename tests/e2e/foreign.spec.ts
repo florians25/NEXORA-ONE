@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
-import { choose, expectClean, login, problems, unique, watch, mask, popinRules, headerAction } from "./helpers.ts";
+import { choose, expectClean, login, problems, unique, watch, mask, popinRules, headerAction, openSection } from "./helpers.ts";
 
 watch();
 const dialog = (page: Page, name: string | RegExp) => mask(page, name);
@@ -86,6 +86,7 @@ test("Fremdgerät: annehmen, reparieren, Ticket lösen und beim zweiten Mal wied
   // Geräteseite mit ganzem Verlauf; das Inventar zählt das Gerät erst nach der Übernahme
   await page.goto(`/#/assets/${repair.ciId}`);
   await expect(page.getByText("zählt aber nicht zum Inventar des Kunden")).toBeVisible();
+  await openSection(page, "Verlauf");
   await expect(page.getByRole("row", { name: /Reparatur.*Bildschirm bleibt schwarz/ })).toBeVisible();
   await expect(page.getByRole("row", { name: /Ticket.*Reparatur: Laptop privat/ })).toBeVisible();
   await accessible(page);

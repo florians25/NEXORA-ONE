@@ -21,8 +21,11 @@
 					<Button id="ownState" text="{i18n>tk.ownState}" press=".onOwnState" ariaHasPopup="Dialog" visible="{= !!${t>/ownStates} }"/>
 					<Button id="assignMe" text="{i18n>tk.assignMe}" press=".onAssignMe" visible="{= !!${t>/assignable} }"/>
 					<Button id="edit" text="{i18n>edit}" press=".onEdit" visible="{= !!${t>/editable} }"/>
+					<Button id="macros" text="{i18n>tf.macros}" icon="sap-icon://media-play" type="Transparent" press=".onMacros" ariaHasPopup="Menu" visible="{= !!${t>/editable} &amp;&amp; !!${t>/internal} }"/>
+					<Button id="escalate" text="{= ${t>/EscalatedAt} ? ${i18n>tf.endEscalation} : ${i18n>tf.escalate} }" type="Transparent" press=".onEscalate" ariaHasPopup="Dialog" visible="{= !!${t>/editable} &amp;&amp; !!${t>/internal} &amp;&amp; ${t>/Status} !== 'resolved' }"/>
 					<Button id="askApproval" text="{i18n>tt.ask}" type="Transparent" press=".onAskApproval" ariaHasPopup="Dialog" visible="{= !!${t>/canFollow} }"/>
 					<Button id="askExternal" text="{i18n>tt.external}" type="Transparent" press=".onAskExternal" ariaHasPopup="Dialog" visible="{= !!${t>/editable} }"/>
+					<Button id="ticketReport" text="{i18n>tf.report}" type="Transparent" press=".onReport" ariaHasPopup="Menu" visible="{= !!${t>/internal} }"/>
 					<Button id="copyTicket" text="{i18n>dsk.copy}" type="Transparent" press=".onCopy" visible="{= !!${t>/internal} &amp;&amp; !!${session>/can/ticket_create} }"/>
 					<Button id="toCancelled" text="{t>/labels/cancelled}" type="Transparent" press=".onStatus" app:to="cancelled" visible="{= !!${t>/can/cancelled} }"/>
 				</f:actions>
@@ -57,63 +60,9 @@
 					<MessageStrip id="mailProblems" type="Warning" showIcon="true" visible="{= !!${t>/mailProblem} }" text="{t>/mailProblem}"/>
 					<IconTabBar id="tabs" headerMode="Inline" expandable="false" backgroundDesign="Transparent" class="nxTabs" selectedKey="{t>/tab}">
 						<items>
-							<IconTabFilter key="talk" text="{i18n>conversation}" count="{t>/messageCount}"><VBox id="talk" renderType="Bare" class="nxStack">
-								<VBox visible="{= !!${t>/canReply} }" renderType="Bare" class="nxComposer" id="composer">
-									<core:InvisibleText id="visibilityLabel" text="{i18n>col.visibility}"/>
-									<SegmentedButton id="visibility" ariaLabelledBy="visibilityLabel" visible="{= !!${t>/internal} }" selectedKey="{reply>/Visibility}" selectionChange=".onDraft"><items><SegmentedButtonItem key="public" text="{i18n>replyPublic}" icon="sap-icon://email"/><SegmentedButtonItem key="internal" text="{i18n>replyInternal}" icon="sap-icon://locked"/></items></SegmentedButton>
-									<core:InvisibleText id="replyLabel" text="{= ${reply>/Visibility} === 'internal' ? ${i18n>replyInternal} : ${i18n>message} }"/>
-									<TextArea id="reply" ariaLabelledBy="replyLabel" value="{reply>/Body}" valueLiveUpdate="true" liveChange=".onDraft" rows="3" growing="true" growingMaxLines="16" width="100%" maxLength="10000" placeholder="{= ${reply>/Visibility} === 'internal' ? ${i18n>replyInternalHint} : ${i18n>replyPublicHint} }"/>
-									<HBox renderType="Bare" alignItems="Center" wrap="Wrap" class="nxRow nxComposerBar">
-										<core:Fragment fragmentName="nexora.ui.fragment.AttachmentComposer" type="XML"/>
-										<HBox id="spent" renderType="Bare" alignItems="Center" class="nxRow" visible="{= ${spent>/activities/length} > 0 &amp;&amp; !!${t>/canFollow} &amp;&amp; ${reply>/Body}.trim().length > 0 }">
-											<core:Icon src="sap-icon://history" decorative="true"/>
-											<Input id="spentMinutes" width="5.5rem" type="Number" value="{spent>/minutes}" valueLiveUpdate="true" placeholder="{i18n>tw.minutes}" description="" ariaLabelledBy="spentLabel" maxLength="3"/>
-											<Select id="spentActivity" width="11rem" selectedKey="{spent>/activityId}" ariaLabelledBy="activityLabel" items="{path: 'spent>/activities', templateShareable: false}"><core:Item key="{spent>ID}" text="{spent>Name}"/></Select>
-											<core:InvisibleText id="spentLabel" text="{i18n>tw.spent}"/><core:InvisibleText id="activityLabel" text="{i18n>tw.activity}"/>
-										</HBox>
-										<MultiComboBox id="inform" width="16rem" placeholder="{i18n>tt.inform}" ariaLabelledBy="informLabel" selectedKeys="{spent>/inform}" visible="{= ${reply>/Visibility} === 'internal' &amp;&amp; ${spent>/agents/length} > 0 }" items="{path: 'spent>/agents', templateShareable: false}"><core:Item key="{spent>ID}" text="{spent>DisplayName}"/></MultiComboBox>
-										<core:InvisibleText id="informLabel" text="{i18n>tt.inform}"/>
-										<Text id="draftHint" class="nxMuted nxGrow" text="{i18n>tk.draftHint}" visible="{= ${reply>/Body}.trim().length > 0 }"/>
-										<Button id="discard" text="{i18n>tk.discardDraft}" type="Transparent" visible="{= ${reply>/Body}.trim().length > 0 }" press=".onDiscardDraft"/>
-										<HBox renderType="Bare" alignItems="Center" class="nxRow nxSend">
-											<MenuButton id="sendMore" text="{i18n>tw.sendMore}" visible="{= !!${t>/canFollow} }" enabled="{= ${reply>/Body}.trim().length > 0 }"><menu><Menu>
-												<MenuItem text="{= ${reply>/Visibility} === 'internal' ? ${i18n>tw.noteWait} : ${i18n>tw.sendWait} }" icon="sap-icon://pending" press=".onSendWait"/>
-												<MenuItem text="{i18n>tt.later}" icon="sap-icon://date-time" press=".onSendLater"/>
-												<MenuItem text="{i18n>tw.sendResolve}" icon="sap-icon://accept" press=".onSendResolve" enabled="{= ${reply>/Visibility} !== 'internal' }"/>
-											</Menu></menu></MenuButton>
-											<Button id="send" text="{= ${reply>/Visibility} === 'internal' ? ${i18n>saveNote} : ${spent>/next} === 'waiting' ? ${i18n>tw.sendWait} : ${spent>/next} === 'resolved' ? ${i18n>tw.sendResolve} : ${i18n>send} }" type="Emphasized" enabled="{= ${reply>/Body}.trim().length > 0 }" press=".onSend"/>
-										</HBox>
-									</HBox>
-								</VBox>
-								<HBox renderType="Bare" justifyContent="End">
-									<core:InvisibleText id="historyLabel" text="{i18n>tk.show}"/>
-									<SegmentedButton id="historyFilter" ariaLabelledBy="historyLabel" selectedKey="{t>/show}" selectionChange=".onShow"><items><SegmentedButtonItem key="all" text="{i18n>view.all}"/><SegmentedButtonItem key="messages" text="{i18n>tk.showMessages}"/><SegmentedButtonItem key="notes" text="{i18n>tk.showNotes}" visible="{= !!${t>/internal} }"/></items></SegmentedButton>
-								</HBox>
-								<List id="messages" class="nxTimeline" showSeparators="None" noDataText="{i18n>tk.noNotes}" ariaLabelledBy="title" items="{path: 't>/events', factory: '.timelineItem', templateShareable: false}"/>
-							</VBox></IconTabFilter>
-							<IconTabFilter key="steps" id="stepsTab" text="{i18n>itm.checklist}" count="{t>/stepCount}" visible="false"><VBox id="steps" renderType="Bare" class="nxStack"/></IconTabFilter>
-							<IconTabFilter key="files" text="{i18n>comm.files}" count="{= ${files>/value/length} || '' }"><core:Fragment fragmentName="nexora.web.fragment.Attachments" type="XML"/></IconTabFilter>
-							<IconTabFilter key="work" id="workTab" text="{i18n>tk.workTab}" visible="false"><VBox id="workHost" renderType="Bare" class="nxStack"/></IconTabFilter>
-						</items>
-					</IconTabBar>
-				</VBox>
-				<VBox id="side" renderType="Bare" class="nxStack nxWorkSide">
-					<VBox id="customerCard" renderType="Bare" class="nxCard">
-						<Title text="{i18n>customer}" level="H2"/>
-						<Link text="{t>/Partner/Name}" press=".onOpenPartner" emphasized="true"/>
-						<Text visible="{= !!${t>/Site} }" text="{t>/Site/Name}"/>
-						<Text class="nxMuted" visible="{= !!${t>/Site} }" text="{parts: ['t>/Site/Street', 't>/Site/PostalCode', 't>/Site/City', 't>/Site/Country'], formatter: '.siteAddress'}"/>
-						<VBox renderType="Bare" class="nxContact" visible="{= !!${t>/Contact} }">
-							<Text text="{parts: ['t>/Contact/FirstName', 't>/Contact/LastName'], formatter: '.formatter.fullName'}"/>
-							<Text class="nxMuted" text="{t>/Contact/JobTitle}" visible="{= !!${t>/Contact/JobTitle} }"/>
-							<Link text="{t>/Contact/Phone}" href="{path: 't>/Contact/Phone', formatter: '.tel'}" visible="{= !!${t>/Contact/Phone} }" ariaLabelledBy="callLabel"/>
-							<Link text="{t>/Contact/Mobile}" href="{path: 't>/Contact/Mobile', formatter: '.tel'}" visible="{= !!${t>/Contact/Mobile} }" ariaLabelledBy="callLabel"/>
-							<Link text="{t>/Contact/Email}" href="{parts: ['t>/Contact/Email', 't>/Number', 't>/Title'], formatter: '.mail'}" visible="{= !!${t>/Contact/Email} }" ariaLabelledBy="mailLabel"/>
-							<ObjectStatus text="{i18n>mbx.undeliverable}" state="Error" icon="sap-icon://email" visible="{= !!${t>/contactUndeliverable} }"/>
-						</VBox>
-						<core:InvisibleText id="callLabel" text="{i18n>tk.call}"/><core:InvisibleText id="mailLabel" text="{i18n>tk.mail}"/>
-						<Text class="nxMuted" text="{i18n>tk.noContact}" visible="{= !!${t>/internal} &amp;&amp; !${t>/Contact} }"/>
-					</VBox>
+<IconTabFilter key="data" text="{i18n>tab.data}"><VBox renderType="Bare" class="nxStack">
+					<VBox id="reported" renderType="Bare" class="nxStack nxRead nxReported"><Title text="{i18n>originalReport}" level="H2"/><Text text="{t>/Description}" renderWhitespace="true" maxLines="12" visible="{= !!${t>/Description} }"/><Text class="nxMuted" text="{i18n>ma.noDescription}" visible="{= !${t>/Description} }"/></VBox>
+					<VBox id="side" renderType="Bare" class="nxStack nxWorkSide nxData">
 					<VBox id="detailCard" renderType="Bare" class="nxCard">
 						<Title text="{i18n>details}" level="H2"/>
 						<form:SimpleForm layout="ResponsiveGridLayout" labelSpanXL="5" labelSpanL="5" labelSpanM="5" labelSpanS="5" columnsXL="1" columnsL="1" columnsM="1" backgroundDesign="Transparent" ariaLabelledBy="title">
@@ -122,6 +71,7 @@
 							<Label text="{i18n>urgency}"/><Text text="{path: 't>/Urgency', formatter: '.formatter.urgency'}"/>
 							<Label text="{i18n>category}" visible="{= !!${t>/internal} }"/><Text visible="{= !!${t>/internal} }" text="{= ${t>/Category/Name} || '–' }"/>
 							<Label text="{i18n>approval}" visible="{= ${t>/Type} === 'request' }"/><Text visible="{= ${t>/Type} === 'request' }" text="{parts: ['t>/Request/Approval', 't>/Request/ApprovalByName', 't>/Request/ApprovalAt'], formatter: '.formatter.approval'}"/>
+							<Label text="{i18n>tf.outcome}" visible="{= !!${t>/Outcome} }"/><Text text="{t>/outcomeText}" visible="{= !!${t>/Outcome} }"/>
 							<Label text="{i18n>cause}" visible="{= !!${t>/Incident/Cause} }"/><Text text="{t>/Incident/Cause}" visible="{= !!${t>/Incident/Cause} }" renderWhitespace="true"/>
 						</form:SimpleForm>
 					</VBox>
@@ -145,7 +95,66 @@
 							<StandardListItem title="{t>Title}" description="{t>Number}" info="{parts: ['t>Status', 't>WaitReason'], formatter: '.formatter.ticketStatus'}" infoState="{path: 't>Status', formatter: '.formatter.ticketStatusState'}" type="Navigation" press=".onOpenOther" wrapping="true"/>
 						</List>
 					</VBox>
+				</VBox></VBox></IconTabFilter>
+
+							<IconTabFilter key="talk" text="{i18n>conversation}" count="{t>/messageCount}"><VBox id="talk" renderType="Bare" class="nxStack">
+								<VBox visible="{= !!${t>/canReply} }" renderType="Bare" class="nxComposer" id="composer">
+									<core:InvisibleText id="visibilityLabel" text="{i18n>col.visibility}"/>
+									<SegmentedButton id="visibility" ariaLabelledBy="visibilityLabel" visible="{= !!${t>/internal} }" selectedKey="{reply>/Visibility}" selectionChange=".onDraft"><items><SegmentedButtonItem key="public" text="{i18n>replyPublic}" icon="sap-icon://email"/><SegmentedButtonItem key="internal" text="{i18n>replyInternal}" icon="sap-icon://locked"/></items></SegmentedButton>
+									<core:InvisibleText id="replyLabel" text="{= ${reply>/Visibility} === 'internal' ? ${i18n>replyInternal} : ${i18n>message} }"/>
+									<TextArea id="reply" ariaLabelledBy="replyLabel" value="{reply>/Body}" valueLiveUpdate="true" liveChange=".onDraft" rows="3" growing="true" growingMaxLines="16" width="100%" maxLength="10000" placeholder="{= ${reply>/Visibility} === 'internal' ? ${i18n>replyInternalHint} : ${i18n>replyPublicHint} }"/>
+									<HBox renderType="Bare" alignItems="Center" wrap="Wrap" class="nxRow nxComposerBar">
+										<core:Fragment fragmentName="nexora.ui.fragment.AttachmentComposer" type="XML"/>
+										<HBox id="spent" renderType="Bare" alignItems="Center" class="nxRow" visible="{= ${spent>/activities/length} > 0 &amp;&amp; !!${t>/canFollow} &amp;&amp; ${reply>/Body}.trim().length > 0 }">
+											<core:Icon src="sap-icon://history" decorative="true"/>
+											<Input id="spentMinutes" width="5.5rem" type="Number" value="{spent>/minutes}" valueLiveUpdate="true" placeholder="{i18n>tw.minutes}" description="" ariaLabelledBy="spentLabel" maxLength="3"/>
+											<Select id="spentActivity" width="11rem" selectedKey="{spent>/activityId}" ariaLabelledBy="activityLabel" items="{path: 'spent>/activities', templateShareable: false}"><core:Item key="{spent>ID}" text="{spent>Name}"/></Select>
+											<core:InvisibleText id="spentLabel" text="{i18n>tw.spent}"/><core:InvisibleText id="activityLabel" text="{i18n>tw.activity}"/>
+										</HBox>
+										<MultiComboBox id="inform" width="16rem" placeholder="{i18n>tt.inform}" ariaLabelledBy="informLabel" selectedKeys="{spent>/inform}" visible="{= ${reply>/Visibility} === 'internal' &amp;&amp; ${spent>/agents/length} > 0 }" items="{path: 'spent>/agents', templateShareable: false}"><core:Item key="{spent>ID}" text="{spent>DisplayName}"/></MultiComboBox>
+										<core:InvisibleText id="informLabel" text="{i18n>tt.inform}"/>
+										<Text id="draftHint" class="nxMuted nxGrow" text="{i18n>tk.draftHint}" visible="{= ${reply>/Body}.trim().length > 0 }"/>
+										<Button id="discard" text="{i18n>tk.discardDraft}" type="Transparent" visible="{= ${reply>/Body}.trim().length > 0 }" press=".onDiscardDraft"/>
+										<HBox renderType="Bare" alignItems="Center" class="nxRow nxSend">
+											<MenuButton id="sendMore" text="{i18n>tw.sendMore}" visible="{= !!${t>/canFollow} }" enabled="{= ${reply>/Body}.trim().length > 0 }"><menu><Menu>
+												<MenuItem text="{= ${reply>/Visibility} === 'internal' ? ${i18n>tw.noteWait} : ${i18n>tw.sendWait} }" icon="sap-icon://pending" press=".onSendWait"/>
+												<MenuItem text="{i18n>tt.later}" icon="sap-icon://date-time" press=".onSendLater"/>
+												<MenuItem text="{i18n>tf.sendAt}" icon="sap-icon://appointment-2" press=".onSchedule" enabled="{= ${reply>/Visibility} !== 'internal' }"/>
+												<MenuItem text="{i18n>tw.sendResolve}" icon="sap-icon://accept" press=".onSendResolve" enabled="{= ${reply>/Visibility} !== 'internal' }"/>
+											</Menu></menu></MenuButton>
+											<Button id="send" text="{= ${reply>/Visibility} === 'internal' ? ${i18n>saveNote} : ${spent>/next} === 'waiting' ? ${i18n>tw.sendWait} : ${spent>/next} === 'resolved' ? ${i18n>tw.sendResolve} : ${i18n>send} }" type="Emphasized" enabled="{= ${reply>/Body}.trim().length > 0 }" press=".onSend"/>
+										</HBox>
+									</HBox>
+								</VBox>
+								<HBox renderType="Bare" justifyContent="SpaceBetween" alignItems="Center" wrap="Wrap" class="nxRow">
+									<SearchField id="historySearch" width="16rem" placeholder="{i18n>tf.searchTalk}" value="{t>/find}" liveChange=".onFind"/>
+									<core:InvisibleText id="historyLabel" text="{i18n>tk.show}"/>
+									<SegmentedButton id="historyFilter" ariaLabelledBy="historyLabel" selectedKey="{t>/show}" selectionChange=".onShow"><items><SegmentedButtonItem key="all" text="{i18n>view.all}"/><SegmentedButtonItem key="messages" text="{i18n>tk.showMessages}"/><SegmentedButtonItem key="notes" text="{i18n>tk.showNotes}" visible="{= !!${t>/internal} }"/></items></SegmentedButton>
+								</HBox>
+								<List id="messages" class="nxTimeline" showSeparators="None" noDataText="{i18n>tk.noNotes}" ariaLabelledBy="title" items="{path: 't>/events', factory: '.timelineItem', templateShareable: false}"/>
+							</VBox></IconTabFilter>
+							<IconTabFilter key="steps" id="stepsTab" text="{i18n>itm.checklist}" count="{t>/stepCount}" visible="false"><VBox id="steps" renderType="Bare" class="nxStack"/></IconTabFilter>
+							<IconTabFilter key="files" text="{i18n>comm.files}" count="{= ${files>/value/length} || '' }"><core:Fragment fragmentName="nexora.web.fragment.Attachments" type="XML"/></IconTabFilter>
+							<IconTabFilter key="work" id="workTab" text="{i18n>tk.workTab}" visible="false"><VBox id="workHost" renderType="Bare" class="nxStack"/></IconTabFilter>
+						</items>
+					</IconTabBar>
 				</VBox>
+				<VBox id="rail" renderType="Bare" class="nxStack nxWorkSide nxRail"><VBox id="customerCard" renderType="Bare" class="nxCard">
+						<Title text="{i18n>customer}" level="H2"/>
+						<Link text="{t>/Partner/Name}" press=".onOpenPartner" emphasized="true"/>
+						<Text visible="{= !!${t>/Site} }" text="{t>/Site/Name}"/>
+						<Text class="nxMuted" visible="{= !!${t>/Site} }" text="{parts: ['t>/Site/Street', 't>/Site/PostalCode', 't>/Site/City', 't>/Site/Country'], formatter: '.siteAddress'}"/>
+						<VBox renderType="Bare" class="nxContact" visible="{= !!${t>/Contact} }">
+							<Text text="{parts: ['t>/Contact/FirstName', 't>/Contact/LastName'], formatter: '.formatter.fullName'}"/>
+							<Text class="nxMuted" text="{t>/Contact/JobTitle}" visible="{= !!${t>/Contact/JobTitle} }"/>
+							<Link text="{t>/Contact/Phone}" href="{path: 't>/Contact/Phone', formatter: '.tel'}" visible="{= !!${t>/Contact/Phone} }" ariaLabelledBy="callLabel"/>
+							<Link text="{t>/Contact/Mobile}" href="{path: 't>/Contact/Mobile', formatter: '.tel'}" visible="{= !!${t>/Contact/Mobile} }" ariaLabelledBy="callLabel"/>
+							<Link text="{t>/Contact/Email}" href="{parts: ['t>/Contact/Email', 't>/Number', 't>/Title'], formatter: '.mail'}" visible="{= !!${t>/Contact/Email} }" ariaLabelledBy="mailLabel"/>
+							<ObjectStatus text="{i18n>mbx.undeliverable}" state="Error" icon="sap-icon://email" visible="{= !!${t>/contactUndeliverable} }"/>
+						</VBox>
+						<core:InvisibleText id="callLabel" text="{i18n>tk.call}"/><core:InvisibleText id="mailLabel" text="{i18n>tk.mail}"/>
+						<Text class="nxMuted" text="{i18n>tk.noContact}" visible="{= !!${t>/internal} &amp;&amp; !${t>/Contact} }"/>
+					</VBox></VBox>
 			</VBox></VBox>
 		</f:content>
 	</f:DynamicPage>

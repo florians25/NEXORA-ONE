@@ -47,6 +47,32 @@
 			<VBox renderType="Bare" class="nxWorkHost maWide"><VBox renderType="Bare" class="nxWork">
 				<VBox id="main" renderType="Bare" class="nxStack nxWorkMain">
 					<IconTabBar id="tabs" headerMode="Inline" expandable="false" backgroundDesign="Transparent" class="nxTabs" selectedKey="{tab>/key}"><items>
+<IconTabFilter key="data" text="{i18n>tab.data}"><VBox id="side" renderType="Bare" class="nxStack nxWorkSide nxData">
+					<VBox id="customerCard" renderType="Bare" class="nxCard"><Title text="{i18n>customer}" level="H2"/>
+						<Link text="{o>/partner/name}" emphasized="true" press=".onOpenPartner" enabled="{= !!${session>/can/partner_read} }"/>
+						<Text text="{o>/contact/name}" visible="{= !!${o>/contact/name} }"/>
+						<Link text="{o>/contact/email}" href="mailto:{o>/contact/email}" visible="{= !!${o>/contact/email} }"/>
+						<Text class="nxMuted" text="{i18n>sal.deliverySite}: {o>/site/name}" visible="{= !!${o>/site/name} }"/>
+					</VBox>
+					<VBox id="moneyCard" renderType="Bare" class="nxCard"><Title text="{i18n>mb.sums}" level="H2"/>
+						<form:SimpleForm layout="ResponsiveGridLayout" labelSpanXL="5" labelSpanL="5" labelSpanM="5" labelSpanS="5" columnsXL="1" columnsL="1" columnsM="1" backgroundDesign="Transparent" ariaLabelledBy="title">
+							<Label text="{i18n>sal.net}"/><ObjectNumber number="{path: 'l>/totals/net', formatter: '.sf.money'}"/>
+							<Label text="{i18n>sal.gross}"/><Text text="{path: 'l>/totals/gross', formatter: '.sf.money'}"/>
+							<Label text="{i18n>sal.margin}" visible="{= !!${o>/internal} }"/><ObjectStatus visible="{= !!${o>/internal} }" text="{path: 'l>/totals/margin', formatter: '.sf.money'} ({path: 'l>/totals/marginPercent', formatter: '.sf.percent'})" state="{path: 'l>/totals/margin', formatter: '.sf.marginState'}"/>
+						</form:SimpleForm>
+						<Text class="nxMuted" text="{i18n>sal.marginIncomplete}" visible="{= !!${o>/internal} &amp;&amp; ${l>/totals/withoutCost} > 0 }"/>
+					</VBox>
+					<VBox id="detailCard" renderType="Bare" class="nxCard"><Title text="{i18n>sal.header}" level="H2"/>
+						<form:SimpleForm layout="ResponsiveGridLayout" labelSpanXL="5" labelSpanL="5" labelSpanM="5" labelSpanS="5" columnsXL="1" columnsL="1" columnsM="1" backgroundDesign="Transparent" ariaLabelledBy="title">
+							<Label text="{i18n>sal.documentDate}"/><Text text="{path: 'o>/documentDate', formatter: '.of.day'}"/>
+							<Label text="{i18n>sal.reference}"/><Text text="{= ${o>/customerReference} || '–' }"/>
+							<Label text="{i18n>sal.paymentTerm}"/><Text text="{= ${o>/paymentTerm/name} || '–' }"/>
+							<Label text="{i18n>sal.createdBy}"/><Text text="{parts: ['o>/createdBy', {path: 'o>/createdAt', formatter: '.formatter.dateTime'}], formatter: '.sf.facts'}"/>
+						</form:SimpleForm>
+					</VBox>
+					<VBox id="extras" renderType="Bare"/>
+				</VBox></IconTabFilter>
+
 						<IconTabFilter key="items" text="{i18n>sal.items}" count="{= ${l>/rows/length} || '' }">
 							<VBox renderType="Bare" class="nxStack">
 								<MessageStrip type="Information" showIcon="true" text="{i18n>sal.restored}" visible="{= !!${l>/restored} }"/>
@@ -125,31 +151,7 @@
 						<IconTabFilter key="files" text="{i18n>tab.files}"><VBox id="filesHost" renderType="Bare" class="nxStack"/></IconTabFilter>
 					</items></IconTabBar>
 				</VBox>
-				<VBox id="side" renderType="Bare" class="nxStack nxWorkSide">
-					<VBox id="customerCard" renderType="Bare" class="nxCard"><Title text="{i18n>customer}" level="H2"/>
-						<Link text="{o>/partner/name}" emphasized="true" press=".onOpenPartner" enabled="{= !!${session>/can/partner_read} }"/>
-						<Text text="{o>/contact/name}" visible="{= !!${o>/contact/name} }"/>
-						<Link text="{o>/contact/email}" href="mailto:{o>/contact/email}" visible="{= !!${o>/contact/email} }"/>
-						<Text class="nxMuted" text="{i18n>sal.deliverySite}: {o>/site/name}" visible="{= !!${o>/site/name} }"/>
-					</VBox>
-					<VBox id="moneyCard" renderType="Bare" class="nxCard"><Title text="{i18n>mb.sums}" level="H2"/>
-						<form:SimpleForm layout="ResponsiveGridLayout" labelSpanXL="5" labelSpanL="5" labelSpanM="5" labelSpanS="5" columnsXL="1" columnsL="1" columnsM="1" backgroundDesign="Transparent" ariaLabelledBy="title">
-							<Label text="{i18n>sal.net}"/><ObjectNumber number="{path: 'l>/totals/net', formatter: '.sf.money'}"/>
-							<Label text="{i18n>sal.gross}"/><Text text="{path: 'l>/totals/gross', formatter: '.sf.money'}"/>
-							<Label text="{i18n>sal.margin}" visible="{= !!${o>/internal} }"/><ObjectStatus visible="{= !!${o>/internal} }" text="{path: 'l>/totals/margin', formatter: '.sf.money'} ({path: 'l>/totals/marginPercent', formatter: '.sf.percent'})" state="{path: 'l>/totals/margin', formatter: '.sf.marginState'}"/>
-						</form:SimpleForm>
-						<Text class="nxMuted" text="{i18n>sal.marginIncomplete}" visible="{= !!${o>/internal} &amp;&amp; ${l>/totals/withoutCost} > 0 }"/>
-					</VBox>
-					<VBox id="detailCard" renderType="Bare" class="nxCard"><Title text="{i18n>sal.header}" level="H2"/>
-						<form:SimpleForm layout="ResponsiveGridLayout" labelSpanXL="5" labelSpanL="5" labelSpanM="5" labelSpanS="5" columnsXL="1" columnsL="1" columnsM="1" backgroundDesign="Transparent" ariaLabelledBy="title">
-							<Label text="{i18n>sal.documentDate}"/><Text text="{path: 'o>/documentDate', formatter: '.of.day'}"/>
-							<Label text="{i18n>sal.reference}"/><Text text="{= ${o>/customerReference} || '–' }"/>
-							<Label text="{i18n>sal.paymentTerm}"/><Text text="{= ${o>/paymentTerm/name} || '–' }"/>
-							<Label text="{i18n>sal.createdBy}"/><Text text="{parts: ['o>/createdBy', {path: 'o>/createdAt', formatter: '.formatter.dateTime'}], formatter: '.sf.facts'}"/>
-						</form:SimpleForm>
-					</VBox>
-					<VBox id="extras" renderType="Bare"/>
-				</VBox>
+				<VBox id="rail" renderType="Bare" class="nxStack nxWorkSide nxRail"></VBox>
 			</VBox></VBox>
 		</f:content>
 		<f:footer><OverflowToolbar>

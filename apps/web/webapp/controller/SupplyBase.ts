@@ -50,7 +50,7 @@ export default abstract class SupplyBase extends OrderBase {
 				const more = await extend(data as never);
 				if (id !== this.key) return;
 				this.json("d").setData({ ...data, ...more, state: "ready" });
-				this.work?.settle(id);
+				this.work?.settle(id, (data as { status?: string }).status === "draft" ? "items" : undefined);
 				if (!flow) return;
 				await section;
 				const items = (data as { items?: { id: string; name: string }[] }).items ?? [];

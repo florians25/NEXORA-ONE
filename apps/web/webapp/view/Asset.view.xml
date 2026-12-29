@@ -22,6 +22,29 @@
 		</VBox></f:DynamicPageHeader></f:header>
 		<f:content><VBox renderType="Bare" class="nxWorkHost"><VBox renderType="Bare" class="nxWork">
 				<VBox id="main" renderType="Bare" class="nxStack nxWorkMain"><IconTabBar id="tabs" headerMode="Inline" expandable="false" backgroundDesign="Transparent" class="nxTabs"><items>
+<IconTabFilter key="data" text="{i18n>tab.data}"><VBox id="side" renderType="Bare" class="nxStack nxWorkSide nxData">
+					<VBox id="deviceCard" renderType="Bare" class="nxCard"><Title text="{i18n>mb.asset.device}" level="H2"/>
+						<form:SimpleForm layout="ResponsiveGridLayout" labelSpanXL="6" labelSpanL="6" labelSpanM="6" labelSpanS="6" columnsXL="1" columnsL="1" columnsM="1" backgroundDesign="Transparent" ariaLabelledBy="title">
+							<Label text="{i18n>number}"/><Text text="{Number}"/>
+							<Label text="{i18n>assetType}"/><Text text="{path: 'Type', formatter: '.formatter.ciType'}"/>
+							<Label text="{i18n>criticality}"/><Text text="{path: 'Criticality', targetType: 'any', formatter: '.formatter.criticality'}"/>
+							<Label text="{i18n>manufacturer}"/><Text text="{= %{Manufacturer} || '–' }"/>
+							<Label text="{i18n>assetModel}"/><Text text="{= %{Model} || '–' }"/>
+							<Label text="{i18n>inventoryNumber}"/><Text text="{= %{InventoryNumber} || '–' }"/>
+							<Label text="{i18n>site}" visible="{= %{PartnerID} !== null }"/><Text text="{= %{Site/Name} || '–' }" visible="{= %{PartnerID} !== null }"/>
+						</form:SimpleForm>
+					</VBox>
+					<VBox id="termsCard" renderType="Bare" class="nxCard"><Title text="{i18n>validity}" level="H2"/>
+						<form:SimpleForm layout="ResponsiveGridLayout" labelSpanXL="6" labelSpanL="6" labelSpanM="6" labelSpanS="6" columnsXL="1" columnsL="1" columnsM="1" backgroundDesign="Transparent" ariaLabelledBy="title">
+							<Label text="{i18n>inv.ownership}"/><Text text="{parts: [{path: 'Ownership'}, {path: 'OwnershipUntil', targetType: 'any'}], formatter: '.owned'}"/>
+							<Label text="{i18n>inv.purchasedOn}"/><Text text="{path: 'PurchasedOn', targetType: 'any', formatter: '.formatter.day'}"/>
+							<Label text="{i18n>inv.replaceOn}"/><Text text="{path: 'ReplaceOn', targetType: 'any', formatter: '.formatter.day'}"/>
+							<Label text="{i18n>warrantyUntil}"/><Text text="{path: 'WarrantyUntil', targetType: 'any', formatter: '.formatter.day'}"/>
+							<Label text="{i18n>expiresOn}"/><Text text="{path: 'ExpiresOn', targetType: 'any', formatter: '.formatter.day'}"/>
+						</form:SimpleForm>
+					</VBox>
+				</VBox></IconTabFilter>
+
 						<IconTabFilter key="history" text="{i18n>fd.history}" count="{= ${hist>/entries/length} || '' }" visible="{= !!${ui>/history} }"><VBox id="historyHost" renderType="Bare" class="nxStack"/></IconTabFilter>
 						<IconTabFilter key="service" text="{i18n>rep.assetSection}" visible="{= !!${session>/can/repair_read} }"><VBox id="serviceHost" renderType="Bare" class="nxStack"/></IconTabFilter>
 						<IconTabFilter key="usage" text="{i18n>mb.asset.usage}" visible="{= !!${session>/can/ci_internal} }"><VBox id="usageHost" renderType="Bare" class="nxStack"/></IconTabFilter>
@@ -64,28 +87,7 @@
 						</VBox></IconTabFilter>
 						<IconTabFilter key="files" text="{i18n>tab.files}"><VBox id="filesHost" renderType="Bare" class="nxStack"/></IconTabFilter>
 				</items></IconTabBar></VBox>
-				<VBox id="side" renderType="Bare" class="nxStack nxWorkSide">
-					<VBox id="deviceCard" renderType="Bare" class="nxCard"><Title text="{i18n>mb.asset.device}" level="H2"/>
-						<form:SimpleForm layout="ResponsiveGridLayout" labelSpanXL="6" labelSpanL="6" labelSpanM="6" labelSpanS="6" columnsXL="1" columnsL="1" columnsM="1" backgroundDesign="Transparent" ariaLabelledBy="title">
-							<Label text="{i18n>number}"/><Text text="{Number}"/>
-							<Label text="{i18n>assetType}"/><Text text="{path: 'Type', formatter: '.formatter.ciType'}"/>
-							<Label text="{i18n>criticality}"/><Text text="{path: 'Criticality', targetType: 'any', formatter: '.formatter.criticality'}"/>
-							<Label text="{i18n>manufacturer}"/><Text text="{= %{Manufacturer} || '–' }"/>
-							<Label text="{i18n>assetModel}"/><Text text="{= %{Model} || '–' }"/>
-							<Label text="{i18n>inventoryNumber}"/><Text text="{= %{InventoryNumber} || '–' }"/>
-							<Label text="{i18n>site}" visible="{= %{PartnerID} !== null }"/><Text text="{= %{Site/Name} || '–' }" visible="{= %{PartnerID} !== null }"/>
-						</form:SimpleForm>
-					</VBox>
-					<VBox id="termsCard" renderType="Bare" class="nxCard"><Title text="{i18n>validity}" level="H2"/>
-						<form:SimpleForm layout="ResponsiveGridLayout" labelSpanXL="6" labelSpanL="6" labelSpanM="6" labelSpanS="6" columnsXL="1" columnsL="1" columnsM="1" backgroundDesign="Transparent" ariaLabelledBy="title">
-							<Label text="{i18n>inv.ownership}"/><Text text="{parts: [{path: 'Ownership'}, {path: 'OwnershipUntil', targetType: 'any'}], formatter: '.owned'}"/>
-							<Label text="{i18n>inv.purchasedOn}"/><Text text="{path: 'PurchasedOn', targetType: 'any', formatter: '.formatter.day'}"/>
-							<Label text="{i18n>inv.replaceOn}"/><Text text="{path: 'ReplaceOn', targetType: 'any', formatter: '.formatter.day'}"/>
-							<Label text="{i18n>warrantyUntil}"/><Text text="{path: 'WarrantyUntil', targetType: 'any', formatter: '.formatter.day'}"/>
-							<Label text="{i18n>expiresOn}"/><Text text="{path: 'ExpiresOn', targetType: 'any', formatter: '.formatter.day'}"/>
-						</form:SimpleForm>
-					</VBox>
-				</VBox>
+				<VBox id="rail" renderType="Bare" class="nxStack nxWorkSide nxRail"></VBox>
 		</VBox></VBox></f:content>
 	</f:DynamicPage>
 	<IllustratedMessage visible="{= !${ui>/found} }" illustrationType="sapIllus-PageNotFound" title="{i18n>notFoundTitle}" description="{i18n>notFoundText}"/>

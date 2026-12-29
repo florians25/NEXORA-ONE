@@ -61,8 +61,8 @@ export const mask = (page: Page, name?: string | RegExp) => name === undefined
   : page.getByRole("dialog", { name }).or(page.locator(".nxMask").filter({ has: page.getByRole("heading", { level: 1, name }) }));
 /** Reiter, unter denen ein Abschnitt stehen kann (siehe service/tidyPages.ts und die Ansichten mit `tabs`) */
 const TABS: [string, string[]][] = [
-  ["Stammdaten", ["Interne Angaben"]], ["Leistungsnachweise", []],
-  ["Überblick", ["Annahme und Befund", "Prüfungen", "Stammdaten", "Ansprechpartner", "Standorte", "Interne Angaben", "Übersicht", "Termine", "Aufgaben und Checkliste"]],
+  ["Leistungsnachweise", []],
+  ["Daten", ["Überblick", "Gerät", "Laufzeiten", "Einzelheiten", "Zusammenfassung", "Annahme und Befund", "Prüfungen", "Stammdaten", "Ansprechpartner", "Standorte", "Interne Angaben", "Übersicht", "Termine", "Aufgaben und Checkliste"]],
   ["Teile und Arbeit", ["Ausgeführte Arbeiten", "Teile", "Arbeit und Kosten"]], ["Technik und Benutzer", ["Herkunft aus dem Lager"]], ["Hersteller und Rückgabe", ["Hersteller und Austausch", "Altteile und Rückgabe"]],
   ["Service", ["Tickets", "Aufträge", "Projekte", "Arbeitszeitblatt"]], ["Vertrieb und Verträge", ["Vertrieb", "Verträge"]], ["Inventar", ["Geräte"]],
   ["Verlauf und Reparaturen", ["Verlauf", "Reparatur und Wartung"]], ["Abhängigkeiten", ["Beziehungen", "Service-Map", "Auswirkung bei Ausfall", "Service Management"]],

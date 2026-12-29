@@ -69,7 +69,7 @@ export default class ItsmRecord extends ItsmBase {
 			const open = !FINAL.includes(detail.status);
 			const end = record.ResolvedAt ? Date.parse(record.ResolvedAt) : Date.now();
 			this.json("p").setData({
-				affected: [], conflicts: [], partners: [], statusEvents: [], problems: [], changes: [], majors: [], ...detail, kind, record, state: "ready", tab: shownTab(this, "p", id, "overview"), steps: this.steps(detail.status),
+				affected: [], conflicts: [], partners: [], statusEvents: [], problems: [], changes: [], majors: [], ...detail, kind, record, state: "ready", tab: shownTab(this, "p", id), steps: this.steps(detail.status),
 				linkCount: [detail.tickets, detail.items, detail.problems, detail.changes, detail.majors].reduce((n, l) => n + (l?.length ?? 0), 0), listTitle: this.text(`itm.${SETS[kind].list}`),
 				approvalText: record.Approval && [this.text(`itm.approval.${record.Approval}`), record.ApprovalByName, record.ApprovalAt && this.formatter.dateTime(record.ApprovalAt)].filter(Boolean).join(", "),
 				duration: record.StartedAt ? this.formatter.duration(Math.max(1, Math.round((end - Date.parse(record.StartedAt)) / 60_000))) : "",

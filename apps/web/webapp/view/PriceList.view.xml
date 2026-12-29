@@ -21,6 +21,16 @@
 			<VBox renderType="Bare" class="nxWorkHost"><VBox renderType="Bare" class="nxWork">
 				<VBox id="main" renderType="Bare" class="nxStack nxWorkMain">
 					<IconTabBar id="tabs" headerMode="Inline" expandable="false" backgroundDesign="Transparent" class="nxTabs" selectedKey="{tab>/key}"><items>
+<IconTabFilter key="data" text="{i18n>tab.data}"><VBox id="side" renderType="Bare" class="nxStack nxWorkSide nxData">
+					<VBox id="detailCard" renderType="Bare" class="nxCard"><Title text="{i18n>details}" level="H2"/>
+						<form:SimpleForm layout="ResponsiveGridLayout" labelSpanXL="5" labelSpanL="5" labelSpanM="5" labelSpanS="5" columnsXL="1" columnsL="1" columnsM="1" backgroundDesign="Transparent" ariaLabelledBy="title">
+							<Label text="{i18n>status}"/><Text text="{= ${o>/Active} ? ${i18n>sal.active} : ${i18n>sal.inactive} }"/>
+							<Label text="{i18n>sal.validity}"/><Text text="{parts: ['o>/ValidFrom', 'o>/ValidTo'], formatter: '.sf.range'}"/>
+							<Label text="{i18n>sal.note}"/><Text text="{= ${o>/Note} || '–' }" renderWhitespace="true"/>
+						</form:SimpleForm>
+					</VBox>
+				</VBox></IconTabFilter>
+
 						<IconTabFilter key="prices" text="{i18n>sal.prices}" count="{= ${o>/prices/length} || '' }">
 							<VBox renderType="Bare" class="nxStack"><Table id="entries" noDataText="{i18n>sal.noPrices}" autoPopinMode="true" growing="true" growingThreshold="50" ariaLabelledBy="entriesTitle" items="{path: 'o>/prices', templateShareable: false}">
 								<headerToolbar><OverflowToolbar><Title id="entriesTitle" text="{i18n>sal.prices}" level="H2"/><ToolbarSpacer/><SearchField width="14rem" liveChange=".onSearch" ariaLabelledBy="searchPrices"/><Button id="addPrice" text="{i18n>sal.price.create}" press=".onAddPrice" visible="{= !!${o>/editable} }"/></OverflowToolbar></headerToolbar>
@@ -35,15 +45,7 @@
 						<IconTabFilter key="files" text="{i18n>history}" visible="{= !!${session>/can/audit_read} }"><VBox id="filesHost" renderType="Bare" class="nxStack"/></IconTabFilter>
 					</items></IconTabBar>
 				</VBox>
-				<VBox id="side" renderType="Bare" class="nxStack nxWorkSide">
-					<VBox id="detailCard" renderType="Bare" class="nxCard"><Title text="{i18n>details}" level="H2"/>
-						<form:SimpleForm layout="ResponsiveGridLayout" labelSpanXL="5" labelSpanL="5" labelSpanM="5" labelSpanS="5" columnsXL="1" columnsL="1" columnsM="1" backgroundDesign="Transparent" ariaLabelledBy="title">
-							<Label text="{i18n>status}"/><Text text="{= ${o>/Active} ? ${i18n>sal.active} : ${i18n>sal.inactive} }"/>
-							<Label text="{i18n>sal.validity}"/><Text text="{parts: ['o>/ValidFrom', 'o>/ValidTo'], formatter: '.sf.range'}"/>
-							<Label text="{i18n>sal.note}"/><Text text="{= ${o>/Note} || '–' }" renderWhitespace="true"/>
-						</form:SimpleForm>
-					</VBox>
-				</VBox>
+				<VBox id="rail" renderType="Bare" class="nxStack nxWorkSide nxRail"></VBox>
 			</VBox></VBox>
 		</f:content>
 	</f:DynamicPage>

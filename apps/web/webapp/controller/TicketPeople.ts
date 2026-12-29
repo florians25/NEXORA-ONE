@@ -48,9 +48,9 @@ export default class TicketPeople {
 		this.pastTitle = new Title({ text: text("tw.past"), level: "H3" });
 		this.past = new List(view.createId("past"), { showSeparators: "Inner", ariaLabelledBy: [this.pastTitle] });
 		this.solvedCard = new VBox({ renderType: "Bare", visible: false, items: [solvedTitle, this.solved, this.pastTitle, this.past] }).addStyleClass("nxCard");
-		const after = host.indexOfItem(view.byId("customerCard") as VBox) + 1;
-		host.insertItem(this.solvedCard, after);
-		host.insertItem(card, after + 1);
+		const after = host.indexOfItem(view.byId("deviceCard") as VBox) + 1;
+		host.insertItem(card, after);
+		host.insertItem(this.solvedCard, after + 1);
 		this.solvedFold = foldCard(view, "solvedCard", this.solvedCard, true);
 		foldCard(view, "peopleCard", card, true);
 	}

@@ -55,6 +55,8 @@ export const serviceDesk: Model = {
       HandoffCount: prop("handoff_count", "Edm.Int32", { ...computed, ...internal }),
       ResponseMet: prop("response_met", "Edm.Boolean", { nullable: true, ...computed, ...internal }),
       ResolutionMet: prop("resolution_met", "Edm.Boolean", { nullable: true, ...computed, ...internal }),
+      Outcome: text("outcome", 20, { nullable: true, ...computed, ...internal }),
+      EscalatedAt: prop("escalated_at", "Edm.DateTimeOffset", { nullable: true, ...computed, ...internal }),
       Source: text("source", 10, { ...computed, ...internal }),
       CreatedByName: text("created_by_name", 200, computed),
       ...stamps,

@@ -21,6 +21,8 @@ import { decisionJobs } from "./decisions.ts";
 import { scanArticleFile } from "../knowledge-files.ts";
 import { documentJobs } from "../documents/jobs.ts";
 import { deskJobs } from "../desk/follow-ups.ts";
+import { ODataService } from "../../odata/service.ts";
+import { outboxJobs } from "../desk/ticket-functions.ts";
 import { deviceJobs } from "../itsm/device-sync.ts";
 import { itsmJobs, recurringJobs } from "../itsm/jobs.ts";
 import { mobileJobs } from "../mobile/push.ts";
@@ -48,7 +50,7 @@ export function createWorker(db: Database, base: Config, model: Model, log: Pick
     "contract.billing": billingJob, "contract.watch": { tx: watchContracts },
     "attachment.scan": { run: scanAttachment }, "file.remove": { run: removeFile }, ...financeHandlers,
     ...repairHandlers,
-    "supplier_file.scan": { run: scanInvoiceFile }, "supply_reply.scan": { run: scanReplyFile }, ...itsmJobs, ...deviceJobs, ...recurringJobs(model), ...deskJobs, ...documentJobs, ...mobileJobs, ...workflowJobs(model), ...retentionJobs,
+    "supplier_file.scan": { run: scanInvoiceFile }, "supply_reply.scan": { run: scanReplyFile }, ...itsmJobs, ...deviceJobs, ...recurringJobs(model), ...deskJobs, ...outboxJobs(new ODataService(model, db)), ...documentJobs, ...mobileJobs, ...workflowJobs(model), ...retentionJobs,
     "controlling.report": { tx: runScheduledReport }, ...noticeJobs, ...decisionJobs, ...worktimeJobs, ...timeSheetJobs, "kb_file.scan": { run: scanArticleFile },
   };
   return new Worker({ db, config, stores: new Stores(storage) }, handlers, log);

@@ -38,6 +38,38 @@
 		</VBox></f:DynamicPageHeader></f:header>
 		<f:content><VBox renderType="Bare" class="nxWorkHost"><VBox renderType="Bare" class="nxWork">
 				<VBox id="main" renderType="Bare" class="nxStack nxWorkMain"><IconTabBar id="tabs" headerMode="Inline" expandable="false" backgroundDesign="Transparent" class="nxTabs"><items>
+<IconTabFilter key="data" text="{i18n>tab.data}"><VBox id="side" renderType="Bare" class="nxStack nxWorkSide nxData">
+					<VBox id="supplierCard" renderType="Bare" class="nxCard"><Title text="{i18n>pur.supplier}" level="H2"/>
+						<Link text="{d>/supplierName}" emphasized="true" press=".onSupplier"/>
+						<form:SimpleForm layout="ResponsiveGridLayout" labelSpanXL="6" labelSpanL="6" labelSpanM="6" labelSpanS="6" columnsXL="1" columnsL="1" columnsM="1" backgroundDesign="Transparent" ariaLabelledBy="title">
+							<Label text="{i18n>contact}"/><Text text="{= ${d>/contactName} || '–' }"/>
+							<Label text="{i18n>paymentTerm}"/><Text text="{= ${d>/paymentTerm} || '–' }"/>
+							<Label text="{i18n>pur.rv.from}" visible="{= !!${d>/agreementNumbers} }"/><Link text="{d>/agreementNumbers}" wrapping="true" press=".onAgreement" visible="{= !!${d>/agreementNumbers} }"/>
+							<Label text="{i18n>pur.confirmationNumber}"/><Text text="{= ${d>/confirmationNumber} || '–' }"/>
+						</form:SimpleForm>
+					</VBox>
+					<VBox id="moneyCard" renderType="Bare" class="nxCard"><Title text="{i18n>mb.amounts}" level="H2"/>
+						<form:SimpleForm layout="ResponsiveGridLayout" labelSpanXL="6" labelSpanL="6" labelSpanM="6" labelSpanS="6" columnsXL="1" columnsL="1" columnsM="1" backgroundDesign="Transparent" ariaLabelledBy="title">
+							<Label text="{i18n>pur.netTotal}"/><Text text="{path: 'd>/netTotal', formatter: '.of.money'}"/>
+							<Label text="{i18n>pur.grossTotal}"/><Text text="{path: 'l>/totals/gross', formatter: '.of.money'}"/>
+							<Label text="{i18n>mb.po.limit}" visible="{= ${d>/approvalLimit} !== null }"/><Text text="{path: 'd>/approvalLimit', formatter: '.of.money'}" visible="{= ${d>/approvalLimit} !== null }"/>
+							<Label text="{i18n>pur.approvedBy}" visible="{= !!${d>/approvedBy} }"/><Text text="{d>/approvedBy} ({path: 'd>/approvalKind', formatter: '.sf.approval'})" visible="{= !!${d>/approvedBy} }"/>
+						</form:SimpleForm>
+					</VBox>
+					<VBox id="infoCard" renderType="Bare" class="nxCard"><Title text="{i18n>mb.info}" level="H2"/>
+						<form:SimpleForm layout="ResponsiveGridLayout" labelSpanXL="6" labelSpanL="6" labelSpanM="6" labelSpanS="6" columnsXL="1" columnsL="1" columnsM="1" backgroundDesign="Transparent" ariaLabelledBy="title">
+							<Label text="{i18n>pur.orderDate}"/><Text text="{path: 'd>/orderDate', formatter: '.of.day'}"/>
+							<Label text="{i18n>pur.expectedOn}"/><Text text="{path: 'd>/expectedOn', formatter: '.of.day'}"/>
+							<Label text="{i18n>pur.confirmedOn}"/><Text text="{path: 'd>/confirmedOn', formatter: '.of.day'}"/>
+							<Label text="{i18n>pur.announcedOn}"/><Text text="{path: 'd>/announcedOn', formatter: '.of.day'}"/>
+							<Label text="{i18n>pur.revision}" visible="{= ${d>/revision} > 1 }"/><Text text="{d>/revision}" visible="{= ${d>/revision} > 1 }"/>
+							<Label text="{i18n>pur.by}"/><Text text="{d>/createdBy}"/>
+							<Label text="{i18n>pur.noteSupplier}"/><Text text="{= ${d>/note} || '–' }" renderWhitespace="true"/>
+							<Label text="{i18n>pur.internalNote}"/><Text text="{= ${d>/internalNote} || '–' }" renderWhitespace="true"/>
+						</form:SimpleForm>
+					</VBox>
+				</VBox></IconTabFilter>
+
 						<IconTabFilter key="items" text="{i18n>positions}" count="{= ${l>/rows/length} || '' }"><VBox renderType="Bare" class="nxStack" id="tab-items">
 				<VBox renderType="Bare" class="nxStack">
 					<MessageStrip id="agreementOffer" type="Information" showIcon="true" text="{parts: ['i18n>pur.rv.offer', 'd>/agreementOffers/0/number'], formatter: '.sf.filled'}" visible="{= !!${d>/agreementOffers/0} }"><link><Link text="{i18n>pur.rv.offerOpen}" press=".onOffer"/></link></MessageStrip>
@@ -168,37 +200,7 @@
 						</VBox></IconTabFilter>
 						<IconTabFilter key="files" text="{i18n>tab.files}"><VBox id="filesHost" renderType="Bare" class="nxStack"/></IconTabFilter>
 				</items></IconTabBar></VBox>
-				<VBox id="side" renderType="Bare" class="nxStack nxWorkSide">
-					<VBox id="supplierCard" renderType="Bare" class="nxCard"><Title text="{i18n>pur.supplier}" level="H2"/>
-						<Link text="{d>/supplierName}" emphasized="true" press=".onSupplier"/>
-						<form:SimpleForm layout="ResponsiveGridLayout" labelSpanXL="6" labelSpanL="6" labelSpanM="6" labelSpanS="6" columnsXL="1" columnsL="1" columnsM="1" backgroundDesign="Transparent" ariaLabelledBy="title">
-							<Label text="{i18n>contact}"/><Text text="{= ${d>/contactName} || '–' }"/>
-							<Label text="{i18n>paymentTerm}"/><Text text="{= ${d>/paymentTerm} || '–' }"/>
-							<Label text="{i18n>pur.rv.from}" visible="{= !!${d>/agreementNumbers} }"/><Link text="{d>/agreementNumbers}" wrapping="true" press=".onAgreement" visible="{= !!${d>/agreementNumbers} }"/>
-							<Label text="{i18n>pur.confirmationNumber}"/><Text text="{= ${d>/confirmationNumber} || '–' }"/>
-						</form:SimpleForm>
-					</VBox>
-					<VBox id="moneyCard" renderType="Bare" class="nxCard"><Title text="{i18n>mb.amounts}" level="H2"/>
-						<form:SimpleForm layout="ResponsiveGridLayout" labelSpanXL="6" labelSpanL="6" labelSpanM="6" labelSpanS="6" columnsXL="1" columnsL="1" columnsM="1" backgroundDesign="Transparent" ariaLabelledBy="title">
-							<Label text="{i18n>pur.netTotal}"/><Text text="{path: 'd>/netTotal', formatter: '.of.money'}"/>
-							<Label text="{i18n>pur.grossTotal}"/><Text text="{path: 'l>/totals/gross', formatter: '.of.money'}"/>
-							<Label text="{i18n>mb.po.limit}" visible="{= ${d>/approvalLimit} !== null }"/><Text text="{path: 'd>/approvalLimit', formatter: '.of.money'}" visible="{= ${d>/approvalLimit} !== null }"/>
-							<Label text="{i18n>pur.approvedBy}" visible="{= !!${d>/approvedBy} }"/><Text text="{d>/approvedBy} ({path: 'd>/approvalKind', formatter: '.sf.approval'})" visible="{= !!${d>/approvedBy} }"/>
-						</form:SimpleForm>
-					</VBox>
-					<VBox id="infoCard" renderType="Bare" class="nxCard"><Title text="{i18n>mb.info}" level="H2"/>
-						<form:SimpleForm layout="ResponsiveGridLayout" labelSpanXL="6" labelSpanL="6" labelSpanM="6" labelSpanS="6" columnsXL="1" columnsL="1" columnsM="1" backgroundDesign="Transparent" ariaLabelledBy="title">
-							<Label text="{i18n>pur.orderDate}"/><Text text="{path: 'd>/orderDate', formatter: '.of.day'}"/>
-							<Label text="{i18n>pur.expectedOn}"/><Text text="{path: 'd>/expectedOn', formatter: '.of.day'}"/>
-							<Label text="{i18n>pur.confirmedOn}"/><Text text="{path: 'd>/confirmedOn', formatter: '.of.day'}"/>
-							<Label text="{i18n>pur.announcedOn}"/><Text text="{path: 'd>/announcedOn', formatter: '.of.day'}"/>
-							<Label text="{i18n>pur.revision}" visible="{= ${d>/revision} > 1 }"/><Text text="{d>/revision}" visible="{= ${d>/revision} > 1 }"/>
-							<Label text="{i18n>pur.by}"/><Text text="{d>/createdBy}"/>
-							<Label text="{i18n>pur.noteSupplier}"/><Text text="{= ${d>/note} || '–' }" renderWhitespace="true"/>
-							<Label text="{i18n>pur.internalNote}"/><Text text="{= ${d>/internalNote} || '–' }" renderWhitespace="true"/>
-						</form:SimpleForm>
-					</VBox>
-				</VBox>
+				<VBox id="rail" renderType="Bare" class="nxStack nxWorkSide nxRail"></VBox>
 		</VBox></VBox></f:content>
 		<f:footer><OverflowToolbar>
 			<ObjectStatus icon="sap-icon://edit" text="{i18n>sal.unsaved}" state="Warning"/><ToolbarSpacer/>

@@ -106,7 +106,8 @@ export default class Tickets extends TicketActions {
 		const at = table.getColumns().findIndex((c) => c.data("key") === "status");
 		item.removeCell(at)?.destroy();
 		item.insertCell(new ObjectStatus({
-			text: { parts: ["Status", "WaitReason", "StateName"], formatter: this.formatter.ownStatus.bind(this) }, state: { path: "Status", formatter: this.formatter.ticketStatusState }
+			text: { parts: [raw("Status"), raw("WaitReason"), raw("StateName"), raw("EscalatedAt")], formatter: (status: string, wait: string | null, own: string, at: string | null) => [this.formatter.ownStatus.call(this, status, wait, own), at && this.text("tf.escalated")].filter(Boolean).join(" · ") },
+			state: { parts: [raw("Status"), raw("EscalatedAt")], formatter: (status: string, at: string | null) => (at ? "Error" : this.formatter.ticketStatusState(status)) }
 		}), at);
 		add("due", "dueAt", "8.5rem", new ObjectStatus({
 			text: { parts: [raw("DueAt"), raw("Status")], formatter: this.formatter.due.bind(this) },

@@ -20,7 +20,7 @@
 
   Tickets, Inventar, Artikel, Wiedervorlagen, Projekte und Verträge haben ihre bisherigen Aktionen.
 - **Tickets** als Tabelle, Board nach Status oder Liste mit Ticket daneben. Mehrfachaktionen für Zuständigkeit, Kategorie und Priorität mit Ergebnis je Ticket.
-- **Ticketseite** mit Statusweg und laufenden Fristen im Kopf, Verlauf als Gespräch (Kunde links, Team rechts, interne Notizen farbig), Reitern für Checkliste, Dateien, Aufträge und Zeiten sowie einklappbaren Themen rechts; dazu „Mir zuweisen“, Tastenkürzel und lokaler Entwurf.
+- **Ticketseite** mit Statusweg und laufenden Fristen im Kopf, Verlauf als Gespräch (Kunde links, Team rechts, interne Notizen farbig), Reitern für Daten, Checkliste, Dateien, Aufträge und Zeiten sowie einer kurzen Spalte mit Freigaben, Zusammenhang und Kunde; dazu „Mir zuweisen“, Tastenkürzel und lokaler Entwurf.
 - **Kundenakte** mit Kennzahlen im Kopf und Geräteliste, **Gerät** mit Service-Map und gleichwertiger Liste.
 - **Listenbaustein** für Filterleiste, gespeicherte Ansichten, Spalten, Sortierung und Gruppierung; genutzt von allen großen Listen. Eigene Felder des Mandanten erscheinen dort als Filter, sobald es welche gibt (`customFields(this, "partner")`).
 - **Favoriten und Verlauf:** Der Stern steht im Kopf jeder Detailseite, deren Art die globale Suche kennt. `service/Favorites.ts` setzt ihn an einer Stelle für alle Seiten und vermerkt das Öffnen; die Startseite zeigt Favoriten (bis 100) und die zehn zuletzt geöffneten Datensätze.
@@ -34,8 +34,9 @@
 ## Aufbau der Detailseiten
 
 - **Kopf:** Nummer und Name, Status, höchstens drei sichtbare Aktionen (`calmActions`), der Weg des Belegs als Leiste (`nxPath`) und eine Zeile Fakten.
-- **Mitte:** wenige Reiter; der erste zeigt, womit man arbeitet. Leere Nebentabellen erscheinen nicht, nur der Knopf zum Anlegen.
-- **Rechts** (Platz `side`): einklappbare Themen (`foldCard`, der Stand bleibt auf dem Gerät), zuoberst **Zusammenhang** (`addRelated`): alle verbundenen Vorgänge aus dem Belegfluss als Links und die nächsten sinnvollen Schritte. Rechnungsentwürfe erscheinen dort schon vor dem Festschreiben.
+- **Mitte:** wenige Reiter. Der erste heißt überall **„Daten“** (Platz `side`, Klasse `nxData`): alle Angaben des Datensatzes, zweispaltig und offen, davor die Beschreibung. Beim Öffnen erscheint der auf dieser Seitenart zuletzt gewählte Reiter (`startTab`, je Gerät), sonst „Daten“. Leere Nebentabellen erscheinen nicht, nur der Knopf zum Anlegen.
+- **Rechts** (Platz `rail`): eine kurze, schmale Spalte, höchstens zwei oder drei Themen. Meist nur **Zusammenhang** (`addRelated`): bis zu fünf verbundene Vorgänge mit Art, Stand und Betreff, weitere auf Klick, darunter „Folgevorgang anlegen“ als ein Menü. Beim Ticket kommen offene Freigaben und der Kunde dazu. Ohne Inhalt entfällt die Spalte. Rechnungsentwürfe erscheinen dort schon vor dem Festschreiben.
+- **Seiten ohne Reiter** (zum Beispiel Abrechnungslauf, Archivbeleg) behalten rechts einklappbare Themen (`foldCard`).
 - **Dateien und Belegfluss** kommen in den Platz `filesHost`; ältere Objektseiten erhalten sie als Abschnitt.
 - **Anlegen** geschieht auf einer eigenen Eingabeseite (`FormPage`), kurze Rückfragen bleiben Fenster.
 - **Filterleiste:** Die ersten fünf Filter stehen immer da, die übrigen hinter „Weitere Filter“. Ein gesetzter Filter bleibt sichtbar.

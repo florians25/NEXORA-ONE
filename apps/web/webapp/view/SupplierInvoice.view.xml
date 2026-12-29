@@ -27,6 +27,34 @@
 		</VBox></f:DynamicPageHeader></f:header>
 		<f:content><VBox renderType="Bare" class="nxWorkHost"><VBox renderType="Bare" class="nxWork">
 				<VBox id="main" renderType="Bare" class="nxStack nxWorkMain"><IconTabBar id="tabs" headerMode="Inline" expandable="false" backgroundDesign="Transparent" class="nxTabs"><items>
+<IconTabFilter key="data" text="{i18n>tab.data}"><VBox id="side" renderType="Bare" class="nxStack nxWorkSide nxData">
+					<VBox id="supplierCard" renderType="Bare" class="nxCard"><Title text="{i18n>pur.supplier}" level="H2"/>
+						<Link text="{d>/supplierName}" emphasized="true" press=".onSupplier"/>
+						<form:SimpleForm layout="ResponsiveGridLayout" labelSpanXL="6" labelSpanL="6" labelSpanM="6" labelSpanS="6" columnsXL="1" columnsL="1" columnsM="1" backgroundDesign="Transparent" ariaLabelledBy="title">
+							<Label text="{i18n>pur.supplierInvoiceNumber}"/><Text text="{d>/supplierNumber}"/>
+							<Label text="{i18n>pur.invoiceKind}"/><Text text="{path: 'd>/kind', formatter: '.sf.invoiceKind'}"/>
+						</form:SimpleForm>
+					</VBox>
+					<VBox id="moneyCard" renderType="Bare" class="nxCard"><Title text="{i18n>mb.amounts}" level="H2"/>
+						<form:SimpleForm layout="ResponsiveGridLayout" labelSpanXL="6" labelSpanL="6" labelSpanM="6" labelSpanS="6" columnsXL="1" columnsL="1" columnsM="1" backgroundDesign="Transparent" ariaLabelledBy="title">
+							<Label text="{i18n>pur.netTotal}"/><Text text="{path: 'd>/netTotal', formatter: '.of.money'}"/>
+							<Label text="{i18n>pur.tax}"/><Text text="{path: 'd>/taxTotal', formatter: '.of.money'}"/>
+							<Label text="{i18n>pur.grossTotal}"/><Text text="{path: 'd>/grossTotal', formatter: '.of.money'}"/>
+							<Label text="{i18n>mb.si.open}" visible="{= ${d>/openAmount} !== null }"/><Text text="{path: 'd>/openAmount', formatter: '.of.money'}" visible="{= ${d>/openAmount} !== null }"/>
+							<Label text="{i18n>acc.recipientTax}"/><Text text="{= ${d>/recipientTaxText} || '–' }"/>
+						</form:SimpleForm>
+					</VBox>
+					<VBox id="infoCard" renderType="Bare" class="nxCard"><Title text="{i18n>mb.info}" level="H2"/>
+						<form:SimpleForm layout="ResponsiveGridLayout" labelSpanXL="6" labelSpanL="6" labelSpanM="6" labelSpanS="6" columnsXL="1" columnsL="1" columnsM="1" backgroundDesign="Transparent" ariaLabelledBy="title">
+							<Label text="{i18n>pur.invoiceDate}"/><Text text="{path: 'd>/invoiceDate', formatter: '.of.day'}"/>
+							<Label text="{i18n>pur.receivedOn}"/><Text text="{path: 'd>/receivedOn', formatter: '.of.day'}"/>
+							<Label text="{i18n>pur.dueOn}"/><Text text="{path: 'd>/dueOn', formatter: '.of.day'}"/>
+							<Label text="{i18n>pur.decidedBy}" visible="{= !!${d>/approvedAt} }"/><Text text="{d>/approvedBy}, {path: 'd>/approvedAt', formatter: '.formatter.dateTime'}{= ${d>/approvalKind} ? ' (' + ${path: 'd>/approvalKind', formatter: '.sf.approval'} + ')' : '' }" visible="{= !!${d>/approvedAt} }"/>
+							<Label text="{i18n>pur.by}"/><Text text="{d>/createdBy}"/>
+						</form:SimpleForm>
+					</VBox>
+				</VBox></IconTabFilter>
+
 						<IconTabFilter key="items" text="{i18n>pur.match}" count="{= ${d>/items/length} || '' }"><VBox renderType="Bare" class="nxStack" id="tab-items">
 				<VBox renderType="Bare" class="nxStack"><List id="deviations" headerLevel="H3" headerText="{i18n>pur.deviationsTitle}" visible="{= ${d>/deviations/length} > 0 }" items="{path: 'd>/deviations', templateShareable: false}"><StandardListItem icon="sap-icon://alert" title="{parts: ['d>code', 'd>position'], formatter: '.sf.deviation'}" wrapping="true"/></List><Table id="items" autoPopinMode="true" contextualWidth="Auto" noDataText="{i18n>pur.noLines}" items="{path: 'd>/items', templateShareable: false}">
 					<headerToolbar><OverflowToolbar><Title text="{i18n>pur.matchTable}" level="H3"/><ToolbarSpacer/></OverflowToolbar></headerToolbar>
@@ -80,33 +108,7 @@
 							<VBox id="filesHost" renderType="Bare" class="nxStack"/>
 						</VBox></IconTabFilter>
 				</items></IconTabBar></VBox>
-				<VBox id="side" renderType="Bare" class="nxStack nxWorkSide">
-					<VBox id="supplierCard" renderType="Bare" class="nxCard"><Title text="{i18n>pur.supplier}" level="H2"/>
-						<Link text="{d>/supplierName}" emphasized="true" press=".onSupplier"/>
-						<form:SimpleForm layout="ResponsiveGridLayout" labelSpanXL="6" labelSpanL="6" labelSpanM="6" labelSpanS="6" columnsXL="1" columnsL="1" columnsM="1" backgroundDesign="Transparent" ariaLabelledBy="title">
-							<Label text="{i18n>pur.supplierInvoiceNumber}"/><Text text="{d>/supplierNumber}"/>
-							<Label text="{i18n>pur.invoiceKind}"/><Text text="{path: 'd>/kind', formatter: '.sf.invoiceKind'}"/>
-						</form:SimpleForm>
-					</VBox>
-					<VBox id="moneyCard" renderType="Bare" class="nxCard"><Title text="{i18n>mb.amounts}" level="H2"/>
-						<form:SimpleForm layout="ResponsiveGridLayout" labelSpanXL="6" labelSpanL="6" labelSpanM="6" labelSpanS="6" columnsXL="1" columnsL="1" columnsM="1" backgroundDesign="Transparent" ariaLabelledBy="title">
-							<Label text="{i18n>pur.netTotal}"/><Text text="{path: 'd>/netTotal', formatter: '.of.money'}"/>
-							<Label text="{i18n>pur.tax}"/><Text text="{path: 'd>/taxTotal', formatter: '.of.money'}"/>
-							<Label text="{i18n>pur.grossTotal}"/><Text text="{path: 'd>/grossTotal', formatter: '.of.money'}"/>
-							<Label text="{i18n>mb.si.open}" visible="{= ${d>/openAmount} !== null }"/><Text text="{path: 'd>/openAmount', formatter: '.of.money'}" visible="{= ${d>/openAmount} !== null }"/>
-							<Label text="{i18n>acc.recipientTax}"/><Text text="{= ${d>/recipientTaxText} || '–' }"/>
-						</form:SimpleForm>
-					</VBox>
-					<VBox id="infoCard" renderType="Bare" class="nxCard"><Title text="{i18n>mb.info}" level="H2"/>
-						<form:SimpleForm layout="ResponsiveGridLayout" labelSpanXL="6" labelSpanL="6" labelSpanM="6" labelSpanS="6" columnsXL="1" columnsL="1" columnsM="1" backgroundDesign="Transparent" ariaLabelledBy="title">
-							<Label text="{i18n>pur.invoiceDate}"/><Text text="{path: 'd>/invoiceDate', formatter: '.of.day'}"/>
-							<Label text="{i18n>pur.receivedOn}"/><Text text="{path: 'd>/receivedOn', formatter: '.of.day'}"/>
-							<Label text="{i18n>pur.dueOn}"/><Text text="{path: 'd>/dueOn', formatter: '.of.day'}"/>
-							<Label text="{i18n>pur.decidedBy}" visible="{= !!${d>/approvedAt} }"/><Text text="{d>/approvedBy}, {path: 'd>/approvedAt', formatter: '.formatter.dateTime'}{= ${d>/approvalKind} ? ' (' + ${path: 'd>/approvalKind', formatter: '.sf.approval'} + ')' : '' }" visible="{= !!${d>/approvedAt} }"/>
-							<Label text="{i18n>pur.by}"/><Text text="{d>/createdBy}"/>
-						</form:SimpleForm>
-					</VBox>
-				</VBox>
+				<VBox id="rail" renderType="Bare" class="nxStack nxWorkSide nxRail"></VBox>
 		</VBox></VBox></f:content>
 	</f:DynamicPage>
 	<BusyIndicator visible="{= ${d>/state} === 'loading' }" class="sapUiLargeMargin"/>
