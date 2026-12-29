@@ -19,7 +19,9 @@ afterAll(() => sys?.stop());
 const any = { "if-match": "*" };
 const newOrder = async () => (await nord.call("POST", `${O}/ServiceOrders`, { PartnerID: bakery, Title: "Zeitauftrag" })).body.ID as string;
 const op = (who: TestClient, action: string, more: object = {}) => who.call("POST", `${R}/time/operations`, { id: randomUUID(), action, ...more });
-const ago = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString();
+// Fester Bezug: Zwischen zwei Aufrufen vergeht sonst unter Last eine Sekunde
+const START = Date.now();
+const ago = (minutes: number) => new Date(START - minutes * 60_000).toISOString();
 const entries = async (who: TestClient, query: string) => (await who.get(`${R}/time-entries?${query}`)).body;
 const manual = (who: TestClient, startedAt: string, endedAt: string, more: object = {}) =>
   who.call("POST", `${R}/time-entries`, { id: randomUUID(), activityTypeId: inside, segments: [{ kind: "work", startedAt, endedAt }], ...more });
