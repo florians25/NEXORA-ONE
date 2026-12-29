@@ -7,8 +7,6 @@ import MenuItem from "sap/m/MenuItem";
 import MessageBox from "sap/m/MessageBox";
 import type Control from "sap/ui/core/Control";
 import type { Route$PatternMatchedEvent } from "sap/ui/core/routing/Route";
-import type ObjectPageLayout from "sap/uxap/ObjectPageLayout";
-import type ObjectPageSection from "sap/uxap/ObjectPageSection";
 import type { PeriodCell } from "../control/ContractPeriods";
 import type { Booking, ContractAccount, ContractHead, ContractItem, ContractLine, ContractOverview, Coverage, Entry, Schedule, TopUp } from "../model/contractTypes";
 import { ApiError, request } from "../service/Api";
@@ -16,16 +14,22 @@ import { berlinDay } from "../service/dates";
 import ContractBase, { decimal, etag, fromMinutes, input, NONE, O, R, toMinutes, read, type List } from "./ContractBase";
 import { addFlowSection, loadDocumentFlow } from "../service/documentFlow";
 import { openRecord, type Field } from "./RecordDialog";
+import { InvoiceFrom } from "../service/invoiceFrom";
+import { pathOf, WorkPage } from "../service/workPage";
 import { RecordExtras } from "../service/recordExtras";
 import { addDocumentSection, loadDocumentSection } from "../service/documents";
 
 const REVERSIBLE = ["opening", "payment", "refund", "correction", "expiry", "settlement"];
 const monthIndex = (day: string) => Number(day.slice(0, 4)) * 12 + Number(day.slice(5, 7)) - 1;
 
+/** Weg über die Zustände; Pausen gehören zum laufenden Schritt */
+const PATH = ["draft", "active", "terminated", "ended"];
 /**
  * @namespace nexora.web.controller
  */
 export default class Contract extends ContractBase {
+	private work: WorkPage;
+	private readonly invoice = new InvoiceFrom(this);
 	private custom: RecordExtras | undefined;
 	private contractId = "";
 	private sections: Promise<void>;
@@ -45,11 +49,14 @@ export default class Contract extends ContractBase {
 		});
 	}
 	private async addSections() {
-		const page = this.byId("page") as ObjectPageLayout;
-		for (const [permission, name] of [["contract.read", "ContractItems"], ["contract.read", "ContractAccounts"], ["contract.read", "ContractBilling"], ["contract.read", "ContractService"], ["contract.internal", "ContractCosts"], ["contract.read", "ContractHistory"]])
-			if (this.may(permission)) page.addSection(await this.loadFragment({ name: `nexora.web.fragment.${name}`, addToDependents: false }) as ObjectPageSection);
+		this.work = new WorkPage(this, "contract", ["termCard", "moneyCard", "detailCard"], [this.invoice.step()]);
+		await this.work.fill([
+			["contract.read", "ContractItems", "itemHost"], ["contract.read", "ContractBilling", "billingHost"], ["contract.internal", "ContractCosts", "billingHost"],
+			["contract.read", "ContractAccounts", "serviceHost"], ["contract.read", "ContractService", "serviceHost"]
+		]);
 		await addDocumentSection(this);
 		await addFlowSection(this);
+		await this.work.fill([["contract.read", "ContractHistory", "filesHost"]]);
 	}
 
 	private async load() {
@@ -66,7 +73,7 @@ export default class Contract extends ContractBase {
 			const today = k.today, openPause = k.pauses.find((p) => !p.to || p.to >= today) ?? null;
 			const time = (kind: string) => (kind === "grant" || kind === "expiry" ? "time" : "money");
 			this.json("c").setData({
-				...k, head, state: "ready", live, openPause, mayWrite: this.may("contract.write") && (live || k.status === "draft"), mayBill: this.may("billing.run"), mayProduct: this.may("product.read"), mayInvoice: this.may("invoice.internal"), endsOn: k.termination?.endsOn ?? head.EndDate ?? k.term.termEnd,
+				...k, head, state: "ready", path: k.status === "cancelled" ? null : pathOf(PATH.map((s) => this.text(`con.status.${s}`)), PATH.indexOf(k.status === "paused" ? "active" : k.status), k.status === "ended" ? "done" : "current"), live, openPause, mayWrite: this.may("contract.write") && (live || k.status === "draft"), mayBill: this.may("billing.run"), mayProduct: this.may("product.read"), mayInvoice: this.may("invoice.internal"), endsOn: k.termination?.endsOn ?? head.EndDate ?? k.term.termEnd,
 				slaName: sla.value.find((p) => p.id === head.SlaPolicyID)?.name ?? "", dueCount: String(live ? open.value.length : 0), preview: live ? open.value.map((l) => ({ ...l, unit: time(l.kind) })) : [],
 				terminationText: k.termination ? this.text("con.terminationText", [this.cf.day(k.termination.receivedOn), this.text(`con.by.${k.termination.by}`), this.cf.day(k.termination.endsOn), k.termination.reason]) : "",
 				pauseText: openPause ? this.text("con.pauseText", [this.cf.range(openPause.from, openPause.to), openPause.reason]) : "",
@@ -78,8 +85,10 @@ export default class Contract extends ContractBase {
 				})),
 				costs: k.costs && { ...k.costs, planned: (k.costs.planned as { actual: string; difference: string }[]).map((p) => ({ ...p, actualText: this.cf.money(p.actual), differenceText: this.cf.money(p.difference) })) }
 			});
+			this.work.show(id);
+			void this.invoice.load(id);
 			await this.loadJournal();
-			void (this.custom ??= new RecordExtras(this, "contract", "page", () => this.load())).load(id);
+			void (this.custom ??= new RecordExtras(this, "contract", "extras", () => this.load())).load(id);
 		} catch (e) {
 			if (e instanceof ApiError && e.status === 404) this.json("c").setData({ state: "missing" });
 			else this.showError(e);

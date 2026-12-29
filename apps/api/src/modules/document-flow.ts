@@ -34,6 +34,9 @@ registerDocumentType({ ...sales, type: "order", number: "t.number", where: "t.ki
 registerDocumentType({ type: "service_order", table: "service_order", permission: "order.read", number: "t.number", title: "t.title", status: "t.status", date: "(t.created_at AT TIME ZONE 'Europe/Berlin')::date", route: "orders/{id}" });
 registerDocumentType({ type: "ticket", table: "task", permission: "ticket.read", number: "t.number", title: "t.title", status: "t.status", date: "(t.created_at AT TIME ZONE 'Europe/Berlin')::date", route: "tickets/{id}" });
 registerDocumentType({ type: "repair", table: "repair_order", permission: "repair.read", number: "t.number", title: "t.device_name", status: "t.status", date: "(t.created_at AT TIME ZONE 'Europe/Berlin')::date", route: "workshop/repairs/{id}" });
+registerDocumentType({ type: "lead", table: "sales_lead", permission: "sales.read", number: "t.number", title: "coalesce(nullif(t.company, ''), concat_ws(' ', nullif(t.first_name, ''), t.last_name))", status: "t.status", date: "(t.created_at AT TIME ZONE 'Europe/Berlin')::date", route: "leads/{id}" });
+// Die Phasen einer Verkaufschance sind frei benannt; der Status nennt deshalb nur offen, gewonnen oder verloren
+registerDocumentType({ type: "opportunity", table: "opportunity", permission: "sales.read", number: "t.number", title: "t.title", status: "(SELECT s.kind FROM pipeline_stage s WHERE s.id = t.stage_id)", date: "(t.created_at AT TIME ZONE 'Europe/Berlin')::date", route: "opportunities/{id}" });
 const erp = { title: "''", status: "t.status" };
 registerDocumentType({ ...erp, type: "delivery", table: "delivery", permission: "stock.read", number: "t.number", date: "t.delivered_on", route: "stock/deliveries/{id}" });
 registerDocumentType({ ...erp, type: "inbound_delivery", table: "inbound_delivery", permission: "stock.read", number: "t.number", date: "t.expected_on", route: "stock/inbound/{id}" });
@@ -51,10 +54,16 @@ registerDocumentType({ ...erp, type: "payment", table: "payment", permission: "f
 
 /**
  * Alle Verknüpfungen. Was die Fachtabelle selbst festhält, wird dort gelesen statt ein zweites Mal gespeichert:
- * das Ticket am Serviceauftrag, die Vorlage eines Angebots und die Zuordnung von Zahlungen. Verrechnungen zweier Belege bewegen kein Geld und sind keine Zahlung.
+ * das Ticket am Serviceauftrag, die Chance eines Leads und eines Angebots, der Vertrag einer Reparatur, die Vorgänge und Bestellungen eines Projekts, die Vorlage eines Angebots und die Zuordnung von Zahlungen. Verrechnungen zweier Belege bewegen kein Geld und sind keine Zahlung.
  */
 const LINKS = `(SELECT from_type, from_id, from_item_id, to_type, to_id, to_item_id, quantity, created_at, id FROM document_flow
   UNION ALL SELECT 'ticket', task_id, NULL, 'service_order', id, NULL, NULL, created_at, id FROM service_order WHERE task_id IS NOT NULL
+  UNION ALL SELECT 'lead', id, NULL, 'opportunity', opportunity_id, NULL, NULL, converted_at, id FROM sales_lead WHERE opportunity_id IS NOT NULL
+  UNION ALL SELECT 'opportunity', opportunity_id, NULL, kind, id, NULL, NULL, created_at, id FROM sales_document d WHERE opportunity_id IS NOT NULL AND source_id IS NULL
+    AND NOT EXISTS (SELECT 1 FROM document_flow x WHERE x.from_type = 'quote' AND x.to_type = 'order' AND x.to_id = d.id)
+  UNION ALL SELECT 'project', project_id, NULL, CASE WHEN order_id IS NULL THEN 'ticket' ELSE 'service_order' END, coalesce(order_id, task_id), NULL, NULL, created_at, id FROM project_link
+  UNION ALL SELECT 'project', m.project_id, NULL, 'purchase_order', i.order_id, NULL, NULL, m.created_at, m.id FROM project_commitment m JOIN purchase_order_item i ON i.id = m.order_item_id
+  UNION ALL SELECT 'contract', contract_id, NULL, 'repair', id, NULL, NULL, created_at, id FROM repair_order WHERE contract_id IS NOT NULL
   UNION ALL SELECT 'quote', source_id, NULL, 'quote', id, NULL, NULL, created_at, id FROM sales_document WHERE source_id IS NOT NULL
   UNION ALL SELECT reference_type, reference_id, NULL, 'invoice', id, NULL, NULL, created_at, id FROM invoice WHERE status = 'draft' AND reference_id IS NOT NULL AND reference_type <> ''
   UNION ALL SELECT 'invoice', o.invoice_id, NULL, 'payment', a.payment_id, NULL, NULL, a.created_at, a.id FROM payment_allocation a JOIN open_item o ON o.id = a.open_item_id JOIN payment p ON p.id = a.payment_id
@@ -118,8 +127,53 @@ export async function documentFlow(c: Client, p: Principal, type: string, id: st
   return { nodes, edges: [...edges.values()], truncated };
 }
 
+/** Wann ein Vorgang eines Geschäftspartners offen ist; Reihenfolge wie in der Oberfläche */
+const OPEN: Record<string, string> = {
+  ticket: "t.status NOT IN ('resolved', 'closed', 'rejected', 'cancelled')",
+  repair: "t.status NOT IN ('handed_over', 'closed', 'cancelled')",
+  service_order: "t.status NOT IN ('closed', 'cancelled')",
+  opportunity: "t.closed_at IS NULL",
+  quote: "t.status IN ('draft', 'sent')",
+  order: "t.status = 'open'",
+  project: "t.status NOT IN ('completed', 'cancelled')",
+  invoice: "(t.status = 'draft' OR EXISTS (SELECT 1 FROM open_item o WHERE o.invoice_id = t.id AND o.open_amount <> 0))",
+};
+const PER_TYPE = 10;
+export interface OpenProcess { type: string; variant: string | null; id: string; number: string; title: string; status: string; date: string | null; route: string }
+/** Offene Vorgänge eines Geschäftspartners, je Art die neuesten; Arten ohne Leserecht fehlen ganz. */
+export async function openProcesses(c: Client, p: Principal, partnerId: string): Promise<{ value: OpenProcess[]; counts: Record<string, number> }> {
+  const value: OpenProcess[] = [], counts: Record<string, number> = {};
+  for (const [type, open] of Object.entries(OPEN)) {
+    const t = types.get(type)!;
+    if (!p.permissions.has(t.permission)) continue;
+    const { rows } = await c.query(
+      `SELECT t.id, ${t.number} AS number, ${t.title} AS title, ${t.status} AS status, ${t.variant ?? "NULL"} AS variant, (${t.date})::text AS date, count(*) OVER ()::int AS total
+       FROM ${t.table} t WHERE t.partner_id = $1 AND ${t.where ?? "true"} AND ${open} ORDER BY t.created_at DESC, t.id LIMIT ${PER_TYPE}`, [partnerId]);
+    if (rows.length) counts[type] = rows[0].total;
+    for (const { total: _total, ...row } of rows) value.push({ ...row, type, route: t.route!.replace("{id}", row.id) });
+  }
+  return { value, counts };
+}
+
 const nullableText = { type: ["string", "null"] } as const, str = { type: "string" } as const;
 export async function documentFlowPlugin(app: FastifyInstance, { db }: { db: Database }) {
+  app.get("/api/v1/partners/:id/open-processes", {
+    config: { permission: "partner.read" },
+    schema: {
+      tags: ["document-flow"], summary: `Offene Vorgänge eines Geschäftspartners, je Art die neuesten ${PER_TYPE}; das Leserecht gilt je Belegtyp`, params: { type: "object", required: ["id"], properties: { id: uuid } },
+      response: { 200: { type: "object", properties: {
+        value: { type: "array", items: { type: "object", properties: { type: str, variant: nullableText, id: str, number: str, title: str, status: str, date: nullableText, route: str } } },
+        counts: { type: "object", additionalProperties: { type: "integer" }, description: "Anzahl aller offenen Vorgänge je Art" },
+      } } },
+    },
+  }, async (req) => {
+    const p = requirePrincipal(req), { id } = req.params as { id: string };
+    if (p.partnerId) throw new AppError(403, "FORBIDDEN");
+    return db.asPrincipal(p, async (c) => {
+      if (!(await c.query("SELECT 1 FROM business_partner WHERE id = $1", [id])).rowCount) throw new AppError(404, "NOT_FOUND");
+      return openProcesses(c, p, id);
+    });
+  });
   app.get("/api/v1/document-flow/:type/:id", {
     schema: {
       tags: ["document-flow"], summary: "Vorgänger und Nachfolger eines Belegs; das Leserecht gilt je Belegtyp",

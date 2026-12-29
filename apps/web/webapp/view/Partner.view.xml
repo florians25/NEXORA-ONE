@@ -1,75 +1,99 @@
-<mvc:View controllerName="nexora.web.controller.Partner" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:core="sap.ui.core" xmlns:form="sap.ui.layout.form" xmlns:uxap="sap.uxap" xmlns:nx="nexora.web.control">
-	<uxap:ObjectPageLayout useIconTabBar="true" id="page" visible="{ui>/found}" upperCaseAnchorBar="false">
-		<uxap:dependents>
-			<core:CommandExecution command="Save" execute=".onSave"/>
-			<core:CommandExecution command="Edit" execute=".onEdit"/>
-		</uxap:dependents>
-		<uxap:headerTitle>
-			<uxap:ObjectPageDynamicHeaderTitle>
-				<uxap:breadcrumbs><Breadcrumbs><Link text="{i18n>partners}" press=".onNavBack"/></Breadcrumbs></uxap:breadcrumbs>
-				<uxap:heading><Title id="title" text="{Name}" level="H1" wrapping="true"/></uxap:heading>
-				<uxap:content><HBox renderType="Bare" class="salNumber"><Text wrapping="false" text="{Number}"/><ObjectStatus id="status" inverted="true" text="{path: 'Status', formatter: '.formatter.status'}" state="{path: 'Status', formatter: '.formatter.statusState'}"/></HBox></uxap:content>
-				<uxap:actions>
-					<Button id="edit" text="{i18n>edit}" type="Emphasized" press=".onEdit" visible="{= !${ui>/edit} &amp;&amp; !!${session>/can/partner_write} &amp;&amp; !${path: 'MergedIntoID', targetType: 'any'} }"/>
-					<Button id="mergeWith" text="{i18n>mrg.with}" press=".onMergeWith" visible="{= !${ui>/edit} &amp;&amp; !!${session>/can/partner_merge} &amp;&amp; !${path: 'MergedIntoID', targetType: 'any'} }"/>
-					<Button id="save" text="{i18n>save}" type="Emphasized" press=".onSave" visible="{ui>/edit}"/>
-					<Button id="cancel" text="{i18n>cancel}" press=".onCancel" visible="{ui>/edit}"/>
-				</uxap:actions>
-			</uxap:ObjectPageDynamicHeaderTitle>
-		</uxap:headerTitle>
-		<uxap:headerContent>
-			<MessageStrip id="merged" type="Warning" showIcon="true" class="sapUiSmallMarginBottom" text="{i18n>mrg.mergedInto} {MergedInto/Number} {MergedInto/Name}" visible="{= !!${path: 'MergedIntoID', targetType: 'any'} }"><link><Link text="{i18n>mrg.openTarget}" press=".onOpenMerged"/></link></MessageStrip>
-			<FlexBox wrap="Wrap" class="nxFacts">
-				<ObjectAttribute title="{i18n>customerNumber}" text="{CustomerNumber}" visible="{= !!${path: 'CustomerNumber', targetType: 'any'} }"/>
-				<ObjectAttribute title="{i18n>supplierNumber}" text="{SupplierNumber}" visible="{= !!${path: 'SupplierNumber', targetType: 'any'} }"/>
-				<Text class="nxMuted" text="{summary>/activity}" visible="{= !!${summary>/activity} }"/>
-			</FlexBox>
-			<FlexBox id="summary" renderType="Bare" class="nxKpis" visible="{= ${summary>/tiles}.length > 0 }" items="{path: 'summary>/tiles', templateShareable: false}"><nx:Kpi label="{summary>label}" value="{summary>value}" state="{summary>state}" press=".onSummary"/></FlexBox>
-		</uxap:headerContent>
-		<uxap:sections>
-			<uxap:ObjectPageSection titleUppercase="false" title="{i18n>masterData}"><uxap:subSections><uxap:ObjectPageSubSection><uxap:blocks>
-				<form:SimpleForm class="nxForm" editable="true" layout="ResponsiveGridLayout" labelSpanL="12" labelSpanM="12" labelSpanS="12" columnsXL="3" columnsL="3" columnsM="2" singleContainerFullSize="false">
-					<core:Title text="{i18n>general}"/>
-					<Label text="{i18n>companyName}" visible="{= ${path: 'Kind', targetType: 'any'} !== 'person' }"/><Input id="name" value="{Name}" editable="{ui>/edit}" visible="{= ${path: 'Kind', targetType: 'any'} !== 'person' }" />
-					<Label text="{i18n>nameAddition}" visible="{= ${ui>/edit} || !!${path: 'NameAddition', targetType: 'any'} }"/><Input visible="{= ${ui>/edit} || !!${path: 'NameAddition', targetType: 'any'} }" value="{NameAddition}" editable="{ui>/edit}" />
-					<Label text="{i18n>legacyNumber}" visible="{= ${ui>/edit} || !!${path: 'LegacyNumber', targetType: 'any'} }"/><Input id="legacyNumber" value="{LegacyNumber}" maxLength="40" editable="{ui>/edit}" visible="{= ${ui>/edit} || !!${path: 'LegacyNumber', targetType: 'any'} }"/>
-					<Label text="{i18n>firstName}" visible="{= ${path: 'Kind', targetType: 'any'} === 'person' }"/><Input value="{FirstName}" editable="{ui>/edit}" visible="{= ${path: 'Kind', targetType: 'any'} === 'person' }" />
-					<Label text="{i18n>lastName}" visible="{= ${path: 'Kind', targetType: 'any'} === 'person' }"/><Input value="{LastName}" editable="{ui>/edit}" visible="{= ${path: 'Kind', targetType: 'any'} === 'person' }" />
-					<Label text="{i18n>role}" visible="{= !${ui>/edit} }"/><Text text="{parts: [{path: 'IsCustomer', targetType: 'any'}, {path: 'IsSupplier', targetType: 'any'}, {path: 'IsProspect', targetType: 'any'}], formatter: '.formatter.roles'}" visible="{= !${ui>/edit} }"/>
-					<Label text="{i18n>role}" visible="{ui>/edit}"/><VBox visible="{ui>/edit}"><CheckBox text="{i18n>partnerRole.customer}" selected="{IsCustomer}" editable="{ui>/edit}"/><CheckBox text="{i18n>partnerRole.supplier}" selected="{IsSupplier}" editable="{ui>/edit}"/><CheckBox text="{i18n>partnerRole.prospect}" selected="{IsProspect}" editable="{ui>/edit}"/></VBox>
-					<Label text="{i18n>status}" visible="{ui>/edit}"/><Select forceSelection="false" selectedKey="{Status}" editable="{ui>/edit}" visible="{ui>/edit}"><core:Item key="active" text="{i18n>status.active}"/><core:Item key="blocked" text="{i18n>status.blocked}"/><core:Item key="archived" text="{i18n>status.archived}"/></Select>
-					<core:Title text="{i18n>communication}"/>
-					<Label text="{i18n>email}" visible="{= ${ui>/edit} || !!${path: 'Email', targetType: 'any'} }"/><Input visible="{= ${ui>/edit} || !!${path: 'Email', targetType: 'any'} }" value="{Email}" editable="{ui>/edit}" id="email" type="Email"/>
-					<Label text="{i18n>phone}" visible="{= ${ui>/edit} || !!${path: 'Phone', targetType: 'any'} }"/><Input visible="{= ${ui>/edit} || !!${path: 'Phone', targetType: 'any'} }" value="{Phone}" editable="{ui>/edit}" id="phone" type="Tel"/>
-					<Label text="{i18n>website}" visible="{= ${ui>/edit} || !!${path: 'Website', targetType: 'any'} }"/><Input visible="{= ${ui>/edit} || !!${path: 'Website', targetType: 'any'} }" value="{Website}" editable="{ui>/edit}" type="Url" placeholder="https://"/>
-					<core:Title text="{i18n>invoicing}"/>
-					<Label text="{i18n>vatId}" visible="{= ${ui>/edit} || !!${path: 'VatID', targetType: 'any'} }"/><Input visible="{= ${ui>/edit} || !!${path: 'VatID', targetType: 'any'} }" value="{VatID}" editable="{ui>/edit}" />
-					<Label text="{i18n>buyerReference}" visible="{= ${ui>/edit} || !!${path: 'BuyerReference', targetType: 'any'} }"/><Input visible="{= ${ui>/edit} || !!${path: 'BuyerReference', targetType: 'any'} }" value="{BuyerReference}" editable="{ui>/edit}" />
-				</form:SimpleForm>
-			</uxap:blocks></uxap:ObjectPageSubSection></uxap:subSections></uxap:ObjectPageSection>
-			<uxap:ObjectPageSection titleUppercase="false" title="{i18n>sites}"><uxap:subSections><uxap:ObjectPageSubSection><uxap:blocks>
-				<Table id="sites" autoPopinMode="true" noDataText="{i18n>noSites}" updateFinished=".onSiteCount" growing="true" items="{path: 'Sites', parameters: {$count: true, $$ownRequest: true}, templateShareable: false}">
-					<headerToolbar><Toolbar><Title text="{i18n>sites} ({ui>/siteCount})" level="H3"/><ToolbarSpacer/><Button id="addSite" text="{i18n>addSite}" type="Transparent" press=".onAddSite" visible="{= !!${session>/can/partner_write} }"/></Toolbar></headerToolbar>
-					<columns><Column importance="High"><Text text="{i18n>name}"/></Column><Column importance="High"><Text text="{i18n>address}"/></Column><Column importance="Low"><Text text="{i18n>phone}"/></Column><Column importance="Medium"><Text text="{i18n>usage}"/></Column></columns>
-					<items><ColumnListItem type="Navigation" press=".onOpenSite">
-						<ObjectIdentifier title="{Name}"/>
-						<Text text="{parts: ['Street', 'PostalCode', 'City', 'Country'], formatter: '.formatter.address'}"/>
-						<Text text="{Phone}"/>
-						<Text text="{parts: [{path: 'IsPrimary', targetType: 'any'}, {path: 'IsBilling', targetType: 'any'}, {path: 'IsDelivery', targetType: 'any'}], formatter: '.formatter.siteUse'}"/>
-					</ColumnListItem></items>
-				</Table>
-			</uxap:blocks></uxap:ObjectPageSubSection></uxap:subSections></uxap:ObjectPageSection>
-			<uxap:ObjectPageSection titleUppercase="false" title="{i18n>contacts}"><uxap:subSections><uxap:ObjectPageSubSection><uxap:blocks>
-				<Table id="contacts" autoPopinMode="true" noDataText="{i18n>noContacts}" updateFinished=".onContactCount" growing="true" items="{path: 'Contacts', parameters: {$count: true, $$ownRequest: true}, templateShareable: false}">
-					<headerToolbar><Toolbar><Title text="{i18n>contacts} ({ui>/contactCount})" level="H3"/><ToolbarSpacer/><Button id="addContact" text="{i18n>addContact}" type="Transparent" press=".onAddContact" visible="{= !!${session>/can/partner_write} }"/></Toolbar></headerToolbar>
-					<columns><Column importance="High"><Text text="{i18n>name}"/></Column><Column importance="High"><Text text="{i18n>email}"/></Column><Column importance="Medium"><Text text="{i18n>phone}"/></Column><Column importance="Medium"><Text text="{i18n>mobile}"/></Column><Column importance="Low"><Text text="{i18n>site}"/></Column><Column importance="Medium" width="8rem" visible="{= !!${session>/can/ci_internal} }"><Text text="{i18n>inv.nav}"/></Column></columns>
-					<items><ColumnListItem type="Navigation" press=".onOpenContact">
-						<ObjectIdentifier title="{parts: ['FirstName', 'LastName'], formatter: '.formatter.fullName'}" text="{JobTitle}"/>
-						<VBox renderType="Bare"><Text text="{Email}"/><ObjectStatus text="{i18n>mbx.undeliverable}" state="Error" visible="{parts: [{path: 'Email', targetType: 'any'}, 'undeliverable>/byAddress'], formatter: '.isUndeliverable'}"/></VBox><Text text="{Phone}"/><Text text="{Mobile}"/><Text text="{Site/Name}"/><Link text="{i18n>inv.personLink}" press=".onPersonInventory"/>
-					</ColumnListItem></items>
-				</Table>
-			</uxap:blocks></uxap:ObjectPageSubSection></uxap:subSections></uxap:ObjectPageSection>
-		</uxap:sections>
-	</uxap:ObjectPageLayout>
+<mvc:View controllerName="nexora.web.controller.Partner" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:f="sap.f" xmlns:core="sap.ui.core" xmlns:form="sap.ui.layout.form" xmlns:nx="nexora.web.control">
+	<f:DynamicPage id="page" backgroundDesign="List" preserveHeaderStateOnScroll="false" visible="{ui>/found}">
+		<f:dependents><core:CommandExecution command="Save" execute=".onSave"/><core:CommandExecution command="Edit" execute=".onEdit"/></f:dependents>
+		<f:title><f:DynamicPageTitle>
+			<f:breadcrumbs><Breadcrumbs><Link text="{i18n>partners}" press=".onNavBack"/></Breadcrumbs></f:breadcrumbs>
+			<f:heading><Title id="title" text="{Name}" level="H1" wrapping="true"/></f:heading>
+			<f:content><HBox renderType="Bare" class="salNumber"><Text wrapping="false" text="{Number}"/><ObjectStatus id="status" inverted="true" text="{path: 'Status', formatter: '.formatter.status'}" state="{path: 'Status', formatter: '.formatter.statusState'}"/></HBox></f:content>
+			<f:actions>
+				<Button id="newProcess" text="{i18n>ma.newProcess}" type="Emphasized" icon="sap-icon://slim-arrow-down" iconFirst="false" ariaHasPopup="Menu" press=".onNewProcess" visible="{= !${ui>/edit} &amp;&amp; !!${ui>/mayCreate} &amp;&amp; !${path: 'MergedIntoID', targetType: 'any'} }"/>
+				<Button id="edit" text="{i18n>edit}" press=".onEdit" visible="{= !${ui>/edit} &amp;&amp; !!${session>/can/partner_write} &amp;&amp; !${path: 'MergedIntoID', targetType: 'any'} }"/>
+				<Button id="mergeWith" text="{i18n>mrg.with}" press=".onMergeWith" visible="{= !${ui>/edit} &amp;&amp; !!${session>/can/partner_merge} &amp;&amp; !${path: 'MergedIntoID', targetType: 'any'} }"/>
+				<Button id="save" text="{i18n>save}" type="Emphasized" press=".onSave" visible="{ui>/edit}"/>
+				<Button id="cancel" text="{i18n>cancel}" press=".onCancel" visible="{ui>/edit}"/>
+			</f:actions>
+		</f:DynamicPageTitle></f:title>
+		<f:header><f:DynamicPageHeader pinnable="false"><VBox renderType="Bare" class="nxStack">
+				<MessageStrip id="merged" type="Warning" showIcon="true" class="sapUiSmallMarginBottom" text="{i18n>mrg.mergedInto} {MergedInto/Number} {MergedInto/Name}" visible="{= !!${path: 'MergedIntoID', targetType: 'any'} }"><link><Link text="{i18n>mrg.openTarget}" press=".onOpenMerged"/></link></MessageStrip>
+				<FlexBox wrap="Wrap" class="nxTiles nxFacts">
+					<ObjectAttribute title="{i18n>role}" text="{parts: [{path: 'IsCustomer', targetType: 'any'}, {path: 'IsSupplier', targetType: 'any'}, {path: 'IsProspect', targetType: 'any'}], formatter: '.formatter.roles'}"/>
+					<ObjectAttribute title="{i18n>customerNumber}" text="{CustomerNumber}" visible="{= !!${path: 'CustomerNumber', targetType: 'any'} }"/>
+					<ObjectAttribute title="{i18n>supplierNumber}" text="{SupplierNumber}" visible="{= !!${path: 'SupplierNumber', targetType: 'any'} }"/>
+					<Text text="{summary>/activity}" visible="{= !!${summary>/activity} }"/>
+				</FlexBox>
+				<FlexBox id="summary" renderType="Bare" class="nxKpis" visible="{= ${summary>/tiles}.length > 0 }" items="{path: 'summary>/tiles', templateShareable: false}"><nx:Kpi label="{summary>label}" value="{summary>value}" state="{summary>state}" press=".onSummary"/></FlexBox>
+		</VBox></f:DynamicPageHeader></f:header>
+		<f:content>
+			<VBox renderType="Bare" class="nxWorkHost"><VBox renderType="Bare" class="nxWork">
+				<VBox id="main" renderType="Bare" class="nxStack nxWorkMain">
+					<IconTabBar id="tabs" headerMode="Inline" expandable="false" backgroundDesign="Transparent" class="nxTabs" selectedKey="{tab>/key}"><items>
+						<IconTabFilter key="overview" text="{i18n>tab.overview}">
+							<VBox renderType="Bare" class="nxStack">
+								<Table id="contacts" autoPopinMode="true" noDataText="{i18n>noContacts}" updateFinished=".onContactCount" growing="true" items="{path: 'Contacts', parameters: {$count: true, $$ownRequest: true}, templateShareable: false}">
+									<headerToolbar><Toolbar><Title text="{i18n>contacts} ({ui>/contactCount})" level="H2"/><ToolbarSpacer/><Button id="addContact" text="{i18n>addContact}" type="Transparent" press=".onAddContact" visible="{= !!${session>/can/partner_write} }"/></Toolbar></headerToolbar>
+									<columns><Column importance="High"><Text text="{i18n>name}"/></Column><Column importance="High"><Text text="{i18n>email}"/></Column><Column importance="Medium"><Text text="{i18n>phone}"/></Column><Column importance="Medium"><Text text="{i18n>mobile}"/></Column><Column importance="Low"><Text text="{i18n>site}"/></Column><Column importance="Medium" width="8rem" visible="{= !!${session>/can/ci_internal} }"><Text text="{i18n>inv.nav}"/></Column></columns>
+									<items><ColumnListItem type="Navigation" press=".onOpenContact">
+										<ObjectIdentifier title="{parts: ['FirstName', 'LastName'], formatter: '.formatter.fullName'}" text="{JobTitle}"/>
+										<VBox renderType="Bare"><Text text="{Email}"/><ObjectStatus text="{i18n>mbx.undeliverable}" state="Error" visible="{parts: [{path: 'Email', targetType: 'any'}, 'undeliverable>/byAddress'], formatter: '.isUndeliverable'}"/></VBox><Text text="{Phone}"/><Text text="{Mobile}"/><Text text="{Site/Name}"/><Link text="{i18n>inv.personLink}" press=".onPersonInventory"/>
+									</ColumnListItem></items>
+								</Table>
+								<Table id="sites" autoPopinMode="true" noDataText="{i18n>noSites}" updateFinished=".onSiteCount" growing="true" items="{path: 'Sites', parameters: {$count: true, $$ownRequest: true}, templateShareable: false}">
+									<headerToolbar><Toolbar><Title text="{i18n>sites} ({ui>/siteCount})" level="H2"/><ToolbarSpacer/><Button id="addSite" text="{i18n>addSite}" type="Transparent" press=".onAddSite" visible="{= !!${session>/can/partner_write} }"/></Toolbar></headerToolbar>
+									<columns><Column importance="High"><Text text="{i18n>name}"/></Column><Column importance="High"><Text text="{i18n>address}"/></Column><Column importance="Low"><Text text="{i18n>phone}"/></Column><Column importance="Medium"><Text text="{i18n>usage}"/></Column></columns>
+									<items><ColumnListItem type="Navigation" press=".onOpenSite">
+										<ObjectIdentifier title="{Name}"/>
+										<Text text="{parts: ['Street', 'PostalCode', 'City', 'Country'], formatter: '.formatter.address'}"/>
+										<Text text="{Phone}"/>
+										<Text text="{parts: [{path: 'IsPrimary', targetType: 'any'}, {path: 'IsBilling', targetType: 'any'}, {path: 'IsDelivery', targetType: 'any'}], formatter: '.formatter.siteUse'}"/>
+									</ColumnListItem></items>
+								</Table>
+							</VBox>
+						</IconTabFilter>
+						<IconTabFilter key="service" text="{i18n>tab.service}" visible="{= !!${session>/can/ticket_read} || !!${session>/can/order_read} || !!${session>/can/project_read} || !!${session>/can/time_read} }"><VBox id="serviceHost" renderType="Bare" class="nxStack"/></IconTabFilter>
+						<IconTabFilter key="sales" text="{i18n>tab.salesContracts}" visible="{= !!${session>/can/sales_read} || !!${session>/can/contract_read} }"><VBox id="salesHost" renderType="Bare" class="nxStack"/></IconTabFilter>
+						<IconTabFilter key="assets" text="{i18n>inv.nav}" visible="{= !!${session>/can/ci_read} }"><VBox id="assetHost" renderType="Bare" class="nxStack"/></IconTabFilter>
+						<IconTabFilter key="master" text="{i18n>masterData}">
+							<VBox id="masterHost" renderType="Bare" class="nxStack"><Title text="{i18n>masterData}" level="H2"/>
+								<form:SimpleForm class="nxForm" editable="true" layout="ResponsiveGridLayout" labelSpanL="12" labelSpanM="12" labelSpanS="12" columnsXL="3" columnsL="3" columnsM="2" singleContainerFullSize="false">
+									<core:Title text="{i18n>general}"/>
+									<Label text="{i18n>companyName}" visible="{= ${path: 'Kind', targetType: 'any'} !== 'person' }"/><Input id="name" value="{Name}" editable="{ui>/edit}" visible="{= ${path: 'Kind', targetType: 'any'} !== 'person' }" />
+									<Label text="{i18n>nameAddition}" visible="{= ${ui>/edit} || !!${path: 'NameAddition', targetType: 'any'} }"/><Input visible="{= ${ui>/edit} || !!${path: 'NameAddition', targetType: 'any'} }" value="{NameAddition}" editable="{ui>/edit}" />
+									<Label text="{i18n>legacyNumber}" visible="{= ${ui>/edit} || !!${path: 'LegacyNumber', targetType: 'any'} }"/><Input id="legacyNumber" value="{LegacyNumber}" maxLength="40" editable="{ui>/edit}" visible="{= ${ui>/edit} || !!${path: 'LegacyNumber', targetType: 'any'} }"/>
+									<Label text="{i18n>firstName}" visible="{= ${path: 'Kind', targetType: 'any'} === 'person' }"/><Input value="{FirstName}" editable="{ui>/edit}" visible="{= ${path: 'Kind', targetType: 'any'} === 'person' }" />
+									<Label text="{i18n>lastName}" visible="{= ${path: 'Kind', targetType: 'any'} === 'person' }"/><Input value="{LastName}" editable="{ui>/edit}" visible="{= ${path: 'Kind', targetType: 'any'} === 'person' }" />
+									<Label text="{i18n>role}" visible="{= !${ui>/edit} }"/><Text text="{parts: [{path: 'IsCustomer', targetType: 'any'}, {path: 'IsSupplier', targetType: 'any'}, {path: 'IsProspect', targetType: 'any'}], formatter: '.formatter.roles'}" visible="{= !${ui>/edit} }"/>
+									<Label text="{i18n>role}" visible="{ui>/edit}"/><VBox visible="{ui>/edit}"><CheckBox text="{i18n>partnerRole.customer}" selected="{IsCustomer}" editable="{ui>/edit}"/><CheckBox text="{i18n>partnerRole.supplier}" selected="{IsSupplier}" editable="{ui>/edit}"/><CheckBox text="{i18n>partnerRole.prospect}" selected="{IsProspect}" editable="{ui>/edit}"/></VBox>
+									<Label text="{i18n>status}" visible="{ui>/edit}"/><Select forceSelection="false" selectedKey="{Status}" editable="{ui>/edit}" visible="{ui>/edit}"><core:Item key="active" text="{i18n>status.active}"/><core:Item key="blocked" text="{i18n>status.blocked}"/><core:Item key="archived" text="{i18n>status.archived}"/></Select>
+									<core:Title text="{i18n>communication}"/>
+									<Label text="{i18n>email}" visible="{= ${ui>/edit} || !!${path: 'Email', targetType: 'any'} }"/><Input visible="{= ${ui>/edit} || !!${path: 'Email', targetType: 'any'} }" value="{Email}" editable="{ui>/edit}" id="email" type="Email"/>
+									<Label text="{i18n>phone}" visible="{= ${ui>/edit} || !!${path: 'Phone', targetType: 'any'} }"/><Input visible="{= ${ui>/edit} || !!${path: 'Phone', targetType: 'any'} }" value="{Phone}" editable="{ui>/edit}" id="phone" type="Tel"/>
+									<Label text="{i18n>website}" visible="{= ${ui>/edit} || !!${path: 'Website', targetType: 'any'} }"/><Input visible="{= ${ui>/edit} || !!${path: 'Website', targetType: 'any'} }" value="{Website}" editable="{ui>/edit}" type="Url" placeholder="https://"/>
+									<core:Title text="{i18n>invoicing}"/>
+									<Label text="{i18n>vatId}" visible="{= ${ui>/edit} || !!${path: 'VatID', targetType: 'any'} }"/><Input visible="{= ${ui>/edit} || !!${path: 'VatID', targetType: 'any'} }" value="{VatID}" editable="{ui>/edit}" />
+									<Label text="{i18n>buyerReference}" visible="{= ${ui>/edit} || !!${path: 'BuyerReference', targetType: 'any'} }"/><Input visible="{= ${ui>/edit} || !!${path: 'BuyerReference', targetType: 'any'} }" value="{BuyerReference}" editable="{ui>/edit}" />
+								</form:SimpleForm>
+							</VBox>
+							<VBox id="extras" renderType="Bare" class="nxStack"/>
+						</IconTabFilter>
+						<IconTabFilter key="files" text="{i18n>tab.files}"><VBox id="filesHost" renderType="Bare" class="nxStack"/></IconTabFilter>
+					</items></IconTabBar>
+				</VBox>
+				<VBox id="side" renderType="Bare" class="nxStack nxWorkSide">
+					<VBox id="openCard" renderType="Bare" class="nxCard"><Title text="{i18n>ma.openProcesses}" level="H2"/>
+						<List id="openProcesses" showSeparators="None" noDataText="{i18n>ma.openNone}" items="{path: 'open>/value', templateShareable: false}">
+							<StandardListItem title="{open>heading}" description="{open>typeText}" info="{open>statusText}" icon="{open>icon}" wrapping="true" type="Navigation" press=".onOpenProcess"/>
+						</List>
+						<Text class="nxMuted" text="{open>/more}" visible="{= !!${open>/more} }"/>
+					</VBox>
+					<VBox id="reachCard" renderType="Bare" class="nxCard"><Title text="{i18n>communication}" level="H2"/>
+						<Link text="{Phone}" href="tel:{Phone}" visible="{= !!${path: 'Phone', targetType: 'any'} }"/>
+						<Link text="{Email}" href="mailto:{Email}" visible="{= !!${path: 'Email', targetType: 'any'} }"/>
+						<Link text="{Website}" href="{Website}" target="_blank" visible="{= ('' + (${path: 'Website', targetType: 'any'} || '')).indexOf('http') === 0 }"/>
+						<Text class="nxMuted" text="{i18n>ma.reachNone}" visible="{= !${path: 'Phone', targetType: 'any'} &amp;&amp; !${path: 'Email', targetType: 'any'} &amp;&amp; !${path: 'Website', targetType: 'any'} }"/>
+					</VBox>
+				</VBox>
+			</VBox></VBox>
+		</f:content>
+	</f:DynamicPage>
 	<IllustratedMessage visible="{= !${ui>/found} }" illustrationType="sapIllus-PageNotFound" title="{i18n>notFoundTitle}" description="{i18n>notFoundText}"/>
 </mvc:View>

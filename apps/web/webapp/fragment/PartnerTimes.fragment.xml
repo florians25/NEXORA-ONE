@@ -1,6 +1,7 @@
-<core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core" xmlns:uxap="sap.uxap">
-	<uxap:ObjectPageSection id="partnerTimes" titleUppercase="false" title="{i18n>ts.title}"><uxap:subSections><uxap:ObjectPageSubSection><uxap:blocks>
+<core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core">
+	<VBox id="partnerTimes" renderType="Bare" class="nxStack">
 		<VBox renderType="Bare" class="nxStack">
+			<Title text="{i18n>ts.title}" level="H2"/>
 			<OverflowToolbar>
 				<Button icon="sap-icon://navigation-left-arrow" type="Transparent" tooltip="{i18n>wt.previous}" press=".times.onPrevious"/>
 				<DatePicker id="sheetMonth" width="9rem" value="{ts>/month}" valueFormat="yyyy-MM" displayFormat="MM.yyyy" change=".times.onMonth" ariaLabelledBy="sheetMonthLabel"/>
@@ -15,7 +16,7 @@
 			<MessageStrip id="sheetDue" type="Information" showIcon="true" text="{ts>/dueText}" visible="{= !!${ts>/dueText} }"><link><Link text="{i18n>ts.dueShow}" press=".times.onDue" visible="{= ${ts>/due} !== ${ts>/month} }"/></link></MessageStrip>
 			<MessageStrip id="sheetHint" type="Warning" showIcon="true" text="{ts>/hint}" visible="{= !!${ts>/hint} }"/>
 			<Table id="sheetRows" contextualWidth="Auto" autoPopinMode="true" noDataText="{i18n>ts.none}" growing="true" growingThreshold="50" ariaLabelledBy="sheetRowsTitle" items="{path: 'ts>/value', templateShareable: false}">
-				<headerToolbar><Toolbar><Title id="sheetRowsTitle" text="{ts>/total}" level="H3"/></Toolbar></headerToolbar>
+				<headerToolbar><Toolbar><Title id="sheetRowsTitle" text="{ts>/total}" level="H2"/></Toolbar></headerToolbar>
 				<columns><Column importance="High" width="7.5rem"><Text text="{i18n>time.day}"/></Column><Column importance="Medium" width="10rem"><Text text="{i18n>ts.person}"/></Column><Column importance="Low" width="8.5rem"><Text text="{i18n>ts.span}"/></Column><Column importance="High"><Text text="{i18n>ts.what}"/></Column><Column importance="High" width="5.5rem" hAlign="End"><Text text="{i18n>ts.work}"/></Column><Column importance="Medium" width="5.5rem" hAlign="End"><Text text="{i18n>ts.travel}"/></Column><Column importance="High" width="3.5rem"><core:InvisibleText text="{i18n>ts.edit}"/></Column></columns>
 				<items><ColumnListItem>
 					<Text text="{path: 'ts>day', formatter: '.pf.day'}"/><Text text="{ts>person}"/><Text text="{parts: ['ts>from', 'ts>to'], formatter: '.times.span'}"/>
@@ -28,5 +29,5 @@
 				<CustomListItem><HBox renderType="Bare" class="sapUiTinyMargin" alignItems="Center" wrap="Wrap"><Link text="{ts>number}" press=".times.onSentPdf" class="sapUiSmallMarginEnd"/><Text text="{ts>line}" class="sapUiSmallMarginEnd"/><ObjectStatus text="{ts>text}" state="{ts>state}"/></HBox></CustomListItem>
 			</List>
 		</VBox>
-	</uxap:blocks></uxap:ObjectPageSubSection></uxap:subSections></uxap:ObjectPageSection>
+	</VBox>
 </core:FragmentDefinition>

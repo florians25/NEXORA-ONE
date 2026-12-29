@@ -1,5 +1,7 @@
 import type { Button$PressEvent } from "sap/m/Button";
 import { showDecimal } from "../model/salesFormatter";
+import { loadDocumentFlow } from "../service/documentFlow";
+import { pathOf } from "../service/workPage";
 import { request } from "../service/Api";
 import { R } from "./OrderBase";
 import { openRecord, type Option, type Values } from "./RecordDialog";
@@ -10,14 +12,16 @@ import SalesObject from "./SalesObject";
  * @namespace nexora.web.controller
  */
 export default class Lead extends SalesObject {
-	onInit() { this.start(["lead"], [["sales.read", "SalesActivities"], ["audit.read", "OrderHistory"]]); }
+	onInit() { this.startWork(["lead"], ["contactCard"], [["sales.read", "SalesActivities", "activityHost"]], []); }
+	protected shown() { void this.run(() => loadDocumentFlow(this, "lead", this.id)); }
 	protected activityOf() { return { LeadID: this.id }; }
 	protected async fetch(id: string) {
 		const [lead, activities, history] = await Promise.all([
 			this.read(`Leads(${id})?$expand=Owner($select=DisplayName),Opportunity($select=ID,Number,Title)${this.may("partner.read") ? ",Partner($select=ID,Name,Number)" : ""}`), this.activities("LeadID", id), this.history(id)
 		]);
 		const open = !["converted", "lost"].includes(lead.Status as string), write = this.may("sales.write");
-		return { ...lead, activities, history, name: lead.Company || [lead.FirstName, lead.LastName].filter(Boolean).join(" "), person: [lead.FirstName, lead.LastName].filter(Boolean).join(" "), internal: this.may("sales.internal"), editable: open && write, reopen: lead.Status === "lost" && write };
+		const ended = lead.Status === "lost", steps = ended ? ["new", "lost"] : ["new", "contacted", "qualified", "converted"], at = steps.indexOf(lead.Status as string);
+		return { ...lead, activities, history, path: pathOf(steps.map((s) => this.sf.leadStatus.call(this, s)), at, ended ? "ended" : at === 3 ? "done" : "current"), name: lead.Company || [lead.FirstName, lead.LastName].filter(Boolean).join(" "), person: [lead.FirstName, lead.LastName].filter(Boolean).join(" "), internal: this.may("sales.internal"), editable: open && write, reopen: lead.Status === "lost" && write };
 	}
 	onNavBack() { this.router().navTo("leads"); }
 	onEdit() { if (this.json("o").getProperty("/editable")) void this.after(this.editLead(this.data())); }
@@ -60,5 +64,4 @@ export default class Lead extends SalesObject {
 		if (result.opportunityId) this.router().navTo("opportunity", { id: result.opportunityId }); else await this.load();
 	}
 	onOpenPartner() { this.router().navTo("partner", { id: this.data().PartnerID as string }); }
-	onOpenOpportunity() { this.router().navTo("opportunity", { id: this.data().OpportunityID as string }); }
 }

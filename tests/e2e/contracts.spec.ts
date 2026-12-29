@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Locator, type Page, test } from "@playwright/test";
-import { expectClean, heading, login, portalLogin, unique, watch, mask } from "./helpers.ts";
+import { expectClean, heading, login, openSection, portalLogin, unique, watch, mask } from "./helpers.ts";
 
 test.use({ viewport: { width: 1440, height: 1000 } });
 watch();
@@ -16,7 +16,7 @@ const choose = async (page: Page, scope: Locator, label: string, option: string)
   await scope.getByRole("combobox", { name: new RegExp(`^${label}`) }).first().press("Alt+ArrowDown");
   await page.getByRole("option", { name: option, exact: true }).click();
 };
-const tab = (page: Page, name: string) => page.getByRole("tab", { name, exact: true }).click();
+const tab = openSection;
 const open = async (page: Page, title: string) => {
   await page.goto("/#/contracts");
   await page.getByRole("row", { name: new RegExp(title) }).getByText(title).click();

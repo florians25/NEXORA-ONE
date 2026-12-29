@@ -15,7 +15,7 @@ import SalesObject from "./SalesObject";
  * @namespace nexora.web.controller
  */
 export default class PriceList extends SalesObject {
-	onInit() { this.start(["priceList"], [["audit.read", "OrderHistory"]]); }
+	onInit() { this.startWork(["priceList"], ["detailCard"], []); }
 	protected async fetch(id: string) {
 		const [list, prices, history] = await Promise.all([
 			this.read(`PriceLists(${id})?$expand=Customers($expand=Partner($select=ID,Name,Number))`), this.rows(`ProductPrices?$filter=PriceListID eq ${id}&$expand=Product($select=ID,Number,Name,Unit,SalesPrice)&$top=1000`), this.history(id)

@@ -421,14 +421,14 @@ export function invoiceRoutes(app: FastifyInstance, { db, config }: { db: Databa
     return viewInvoice(c, p, id);
   });
 
-  app.get("/api/v1/finance/billables", { config: read, schema: { tags, summary: "Offener Fakturavorrat, nach Kunde und Bezug gebündelt" } }, async (req) => db.asPrincipal(requirePrincipal(req), async (c) => ({
+  app.get("/api/v1/finance/billables", { config: read, schema: { tags, summary: "Offener Fakturavorrat, nach Kunde und Bezug gebündelt", querystring: { type: "object", additionalProperties: false, properties: { referenceId: { ...uuid, description: "Nur Leistungen zu diesem Vorgang" } } } } }, async (req) => db.asPrincipal(requirePrincipal(req), async (c) => ({
     value: (await c.query(
       `SELECT b.partner_id AS "partnerId", p.name AS "partnerName", b.reference_type AS "referenceType", b.reference_id AS "referenceId", b.reference_label AS "referenceLabel", count(*) FILTER (WHERE b.status = 'open')::int AS "openCount",
               count(*) FILTER (WHERE b.status = 'blocked')::int AS "blockedCount", count(*) FILTER (WHERE b.status = 'drafted')::int AS "draftedCount", coalesce(sum(b.net_amount) FILTER (WHERE b.status = 'open'), 0)::text AS "openNet", min(b.service_from)::text AS "from", max(b.service_to)::text AS "to",
               json_agg(json_build_object('id', b.id, 'name', b.name, 'description', b.description, 'serviceFrom', b.service_from, 'serviceTo', b.service_to, 'quantity', b.quantity::text, 'unit', b.unit, 'unitPrice', b.unit_price::text, 'discountPercent', b.discount_percent::text,
                 'netAmount', b.net_amount::text, 'taxClass', b.tax_class, 'status', b.status, 'blockReason', b.block_reason, 'version', b.version, 'parts', (SELECT count(*) FROM billable_item y WHERE y.status = 'open' AND b.status = 'open' AND coalesce(y.split_from, y.id) = coalesce(b.split_from, b.id)), 'invoiceId', (SELECT x.invoice_id FROM invoice_item x WHERE x.billable_item_id = b.id)) ORDER BY b.service_from, b.created_at) AS items
-       FROM billable_item b JOIN business_partner p ON p.id = b.partner_id WHERE b.status IN ('open', 'blocked', 'drafted')
-       GROUP BY b.partner_id, p.name, b.reference_type, b.reference_id, b.reference_label ORDER BY lower(p.name), min(b.service_from) LIMIT 500`)).rows,
+       FROM billable_item b JOIN business_partner p ON p.id = b.partner_id WHERE b.status IN ('open', 'blocked', 'drafted') AND ($1::uuid IS NULL OR b.reference_id = $1)
+       GROUP BY b.partner_id, p.name, b.reference_type, b.reference_id, b.reference_label ORDER BY lower(p.name), min(b.service_from) LIMIT 500`, [(req.query as { referenceId?: string }).referenceId ?? null])).rows,
   })));
   app.post("/api/v1/finance/billables/:id/block", {
     config: write, schema: { tags, summary: "Leistung sperren (mit Begründung) oder freigeben; verlangt If-Match", params: idParams, body: { type: "object", additionalProperties: false, required: ["reason"], properties: { reason: { ...string(500), description: "leer = freigeben" } } } },

@@ -58,7 +58,7 @@ export default abstract class ContractBase extends OrderBase {
 	}
 
 	/** Vertrag anlegen oder Kopfdaten ändern; liefert die ID */
-	protected async editContract(k?: ContractHead, partner?: string): Promise<string | undefined> {
+	protected async editContract(k?: ContractHead, partner?: string, preset: Values = {}): Promise<string | undefined> {
 		let id = k?.ID, data: Values = {}, owners: Option[] = [NONE], policies: Option[] = [NONE];
 		const draft = !k || k.Status === "draft";
 		if (!(await this.run(async () => {
@@ -71,7 +71,7 @@ export default abstract class ContractBase extends OrderBase {
 			data = {
 				isNew: !k, draft, PartnerID: k?.PartnerID ?? partner ?? "", partnerName: name.Name, Kind: k?.Kind ?? "managed_services", Title: k?.Title ?? "", Description: k?.Description ?? "", InternalNote: k?.InternalNote ?? "", CustomerReference: k?.CustomerReference ?? "",
 				StartDate: k?.StartDate ?? berlinDay(), EndDate: k?.EndDate ?? "", BillingFrom: k?.BillingFrom ?? "", MinTermMonths: String(k?.MinTermMonths ?? 12), RenewalMonths: String(k?.RenewalMonths ?? 12), NoticeCount: String(k?.NoticeCount ?? 3), NoticeUnit: k?.NoticeUnit ?? "month",
-				NoticeTo: k?.NoticeTo ?? "term_end", SlaPolicyID: k?.SlaPolicyID ?? "", OwnerID: k ? k.OwnerID ?? "" : this.session().id, DevicesOnly: k?.DevicesOnly ?? false
+				NoticeTo: k?.NoticeTo ?? "term_end", SlaPolicyID: k?.SlaPolicyID ?? "", OwnerID: k ? k.OwnerID ?? "" : this.session().id, DevicesOnly: k?.DevicesOnly ?? false, ...preset
 			};
 		}))) return undefined;
 		const saved = await openRecord(this, {

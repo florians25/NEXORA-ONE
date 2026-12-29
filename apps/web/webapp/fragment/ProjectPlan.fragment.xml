@@ -1,8 +1,8 @@
-<core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core" xmlns:uxap="sap.uxap" xmlns:nx="nexora.web.control">
-	<uxap:ObjectPageSection id="planSection" titleUppercase="false" title="{i18n>prj.plan}" showTitle="false"><uxap:subSections><uxap:ObjectPageSubSection><uxap:blocks>
+<core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core" xmlns:nx="nexora.web.control">
+	<VBox id="planSection" renderType="Bare" class="nxStack">
 		<VBox renderType="Bare" class="nxStack">
 			<OverflowToolbar id="planBar" design="Transparent">
-				<Title text="{i18n>prj.plan}" level="H3"/>
+				<Title text="{i18n>prj.plan}" level="H2"/>
 				<SegmentedButton id="planView" ariaLabelledBy="planViewLabel" selectedKey="{l>/view}" selectionChange=".onPlanView"><items><SegmentedButtonItem key="gantt" width="6rem" text="{i18n>prj.viewMode.gantt}"/><SegmentedButtonItem key="table" width="6rem" text="{i18n>prj.viewMode.table}"/><SegmentedButtonItem key="board" width="6rem" text="{i18n>prj.viewMode.board}"/></items></SegmentedButton>
 				<ToolbarSpacer/>
 				<Label text="{i18n>prj.base.compare}" labelFor="compare" visible="{= ${l>/baselines/length} > 1 &amp;&amp; ${l>/view} !== 'board' }"/>
@@ -37,5 +37,5 @@
 			</Table>
 			<HBox id="planBoard" renderType="Bare" class="nxBoard" visible="{= ${l>/view} === 'board' &amp;&amp; ${l>/rows/length} > 0 }"/>
 		</VBox>
-	</uxap:blocks></uxap:ObjectPageSubSection></uxap:subSections></uxap:ObjectPageSection>
+	</VBox>
 </core:FragmentDefinition>

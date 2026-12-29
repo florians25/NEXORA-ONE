@@ -435,6 +435,28 @@ describe("Kundenauftrag", () => {
 });
 
 describe("Belegfluss", () => {
+  test("Lead, Chance und Angebot hängen zusammen, ohne dass etwas doppelt gespeichert ist", async () => {
+    const lead = (await sales.call("POST", `${O}/Leads`, { Company: "Kette GmbH", Need: "Neue Telefonanlage" })).body;
+    const done = (await sales.call("POST", `${R}/sales/leads/${lead.ID}/convert`, { partnerId: bakery, opportunity: { title: "Telefonanlage" } }, { "if-match": lead["@odata.etag"] })).body;
+    const d = await draft([item("Anlage")], { OpportunityID: done.opportunityId });
+    const nodes = async (type: string, id: string) => (await sales.get(`${R}/document-flow/${type}/${id}`)).body.nodes.map((n: { type: string; depth: number; route: string }) => [n.type, n.depth, n.route]);
+    const chain = [["lead", `leads/${lead.ID}`], ["opportunity", `opportunities/${done.opportunityId}`], ["quote", `quotes/${d.id}`]];
+    expect(await nodes("lead", lead.ID)).toEqual(chain.map(([type, route], i) => [type, i, route]));
+    expect(await nodes("quote", d.id)).toEqual(chain.map(([type, route], i) => [type, i - 2, route]));
+    expect((await technician.get(`${R}/document-flow/opportunity/${done.opportunityId}`)).status).toBe(403);
+  });
+  test("Offene Vorgänge eines Kunden: je Art nach Leserecht, Erledigtes fehlt", async () => {
+    const mine = await draft([item("Offen")]), gone = await draft([item("Weg")]);
+    expect((await sales.call("DELETE", `${R}/sales/documents/${gone.id}`, undefined, tag(gone))).status).toBe(204);
+    const all = (await owner.get(`${R}/partners/${bakery}/open-processes`)).body as { value: { type: string; id: string; route: string }[]; counts: Record<string, number> };
+    expect(all.value.find((x) => x.id === mine.id)).toMatchObject({ type: "quote", route: `quotes/${mine.id}` });
+    expect(all.value.some((x) => x.id === gone.id)).toBe(false);
+    for (const [type, n] of Object.entries(all.counts)) expect(all.value.filter((x) => x.type === type)).toHaveLength(Math.min(n, 10));
+    const seen = (await technician.get(`${R}/partners/${bakery}/open-processes`)).body;
+    expect(Object.keys(seen.counts).filter((x) => ["quote", "order", "opportunity", "invoice"].includes(x))).toEqual([]);
+    expect((await mara.get(`${R}/partners/${bakery}/open-processes`)).status).toBe(403);
+    expect((await sued.get(`${R}/partners/${bakery}/open-processes`)).status).toBe(404);
+  });
   test("Vorgänger und Nachfolger mit Mengen; ohne Leserecht bleibt nur die Art", async () => {
     const seeded = (await owner.get(`${O}/SalesDocuments?$filter=Kind eq 'order' and startswith(Title,'Wartung')`)).body.value[0];
     const flow = (await owner.get(`${R}/document-flow/order/${seeded.ID}`)).body;

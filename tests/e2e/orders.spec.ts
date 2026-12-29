@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { devices, expect, type Locator, type Page, test } from "@playwright/test";
-import { expectClean, field, heading, login, problems, unique, watch, mask } from "./helpers.ts";
+import { expectClean, field, heading, login, openSection, problems, unique, watch, mask } from "./helpers.ts";
 
 watch();
 
@@ -78,7 +78,7 @@ test("Auftrag anlegen, planen, abarbeiten und Leistungsnachweis bestätigen", as
   }
   await expect(page.getByRole("heading", { name: "(2/4)" })).toBeVisible();
 
-  await page.getByRole("tab", { name: "Positionen" }).click();
+  await openSection(page, "Positionen");
   await page.getByRole("button", { name: "Position hinzufügen" }).click();
   const position = dialog(page, "Position hinzufügen");
   await fill(position, "Bezeichnung", "Anfahrt Hamburg");

@@ -1,37 +1,57 @@
-<mvc:View controllerName="nexora.web.controller.Lead" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:core="sap.ui.core" xmlns:form="sap.ui.layout.form" xmlns:uxap="sap.uxap" xmlns:nx="nexora.web.control" xmlns:app="http://schemas.sap.com/sapui5/extension/sap.ui.core.CustomData/1">
-	<uxap:ObjectPageLayout useIconTabBar="true" id="page" visible="{= ${o>/state} === 'ready' }" upperCaseAnchorBar="false">
-		<uxap:dependents><core:CommandExecution command="Edit" execute=".onEdit"/></uxap:dependents>
-		<uxap:headerTitle><uxap:ObjectPageDynamicHeaderTitle>
-			<uxap:breadcrumbs><Breadcrumbs><Link text="{i18n>sal.leads}" press=".onNavBack"/></Breadcrumbs></uxap:breadcrumbs>
-			<uxap:heading><Title id="title" text="{o>/name}" level="H1" wrapping="true"/></uxap:heading>
-			<uxap:content><HBox renderType="Bare" class="salNumber"><Text wrapping="false" text="{o>/Number}"/><ObjectStatus id="status" inverted="true" text="{path: 'o>/Status', formatter: '.sf.leadStatus'}" state="{path: 'o>/Status', formatter: '.sf.statusState'}"/></HBox></uxap:content>
-			<uxap:actions>
+<mvc:View controllerName="nexora.web.controller.Lead" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:f="sap.f" xmlns:core="sap.ui.core" xmlns:form="sap.ui.layout.form" xmlns:app="http://schemas.sap.com/sapui5/extension/sap.ui.core.CustomData/1">
+	<f:DynamicPage id="page" backgroundDesign="List" preserveHeaderStateOnScroll="false" visible="{= ${o>/state} === 'ready' }">
+		<f:dependents><core:CommandExecution command="Edit" execute=".onEdit"/></f:dependents>
+		<f:title><f:DynamicPageTitle>
+			<f:breadcrumbs><Breadcrumbs><Link text="{i18n>sal.leads}" press=".onNavBack"/></Breadcrumbs></f:breadcrumbs>
+			<f:heading><Title id="title" text="{o>/name}" level="H1" wrapping="true"/></f:heading>
+			<f:content><HBox renderType="Bare" class="salNumber"><Text wrapping="false" text="{o>/Number}"/><ObjectStatus id="status" inverted="true" text="{path: 'o>/Status', formatter: '.sf.leadStatus'}" state="{path: 'o>/Status', formatter: '.sf.statusState'}"/></HBox></f:content>
+			<f:actions>
 				<Button id="convert" text="{i18n>sal.convert}" type="Emphasized" press=".onConvert" visible="{= !!${o>/editable} }"/>
 				<Button text="{i18n>sal.lead.toContacted}" press=".onStatus" app:to="contacted" visible="{= !!${o>/editable} &amp;&amp; ${o>/Status} === 'new' }"/>
 				<Button text="{i18n>sal.lead.toQualified}" press=".onStatus" app:to="qualified" visible="{= !!${o>/editable} &amp;&amp; ${o>/Status} !== 'qualified' }"/>
 				<Button id="edit" text="{i18n>edit}" press=".onEdit" visible="{= !!${o>/editable} }"/>
 				<Button text="{i18n>sal.markLost}" type="Transparent" press=".onStatus" app:to="lost" visible="{= !!${o>/editable} }"/>
 				<Button text="{i18n>sal.lead.reopen}" press=".onStatus" app:to="contacted" visible="{= !!${o>/reopen} }"/>
-			</uxap:actions>
-		</uxap:ObjectPageDynamicHeaderTitle></uxap:headerTitle>
-		<uxap:headerContent><VBox renderType="Bare" class="nxStack salHeader">
-			<FlexBox wrap="Wrap" class="nxFacts">
-				<ObjectAttribute title="{i18n>sal.owner}" text="{o>/Owner/DisplayName}" visible="{= !!${o>/Owner/DisplayName} }"/><ObjectAttribute title="{i18n>sal.leadSource}" text="{path: 'o>/Source', formatter: '.sf.source'}"/><ObjectAttribute title="{i18n>sal.received}" text="{path: 'o>/CreatedAt', formatter: '.formatter.dateTime'}"/>
-				<ObjectAttribute title="{i18n>sal.expectedValue}" text="{path: 'o>/ExpectedValue', formatter: '.sf.money'}" visible="{= !!${o>/internal} &amp;&amp; !!${o>/ExpectedValue} }"/>
-				<ObjectAttribute title="{i18n>customer}" text="{o>/Partner/Name}" visible="{= !!${o>/Partner} }" active="true" press=".onOpenPartner"/><ObjectAttribute title="{i18n>sal.opportunity}" text="{o>/Opportunity/Number}" visible="{= !!${o>/Opportunity} }" active="true" press=".onOpenOpportunity"/>
-			</FlexBox>
-			<MessageStrip type="Success" showIcon="true" text="{i18n>sal.convertedHint}" visible="{= ${o>/Status} === 'converted' }"/>
-			<MessageStrip type="Warning" showIcon="true" text="{i18n>sal.lostReason}: {path: 'o>/LostReason', formatter: '.sf.lost'}" visible="{= ${o>/Status} === 'lost' }"/>
-		</VBox></uxap:headerContent>
-		<uxap:sections><uxap:ObjectPageSection titleUppercase="false" title="{i18n>sal.overview}"><uxap:subSections><uxap:ObjectPageSubSection><uxap:blocks>
-			<form:SimpleForm layout="ResponsiveGridLayout" labelSpanL="4" labelSpanM="4" labelSpanS="12" columnsXL="2" columnsL="2" columnsM="1">
-				<core:Title text="{i18n>contact}"/>
-				<Label text="{i18n>sal.company}"/><Text text="{= ${o>/Company} || '–' }"/><Label text="{i18n>name}"/><Text text="{= ${o>/person} || '–' }"/><Label text="{i18n>sal.jobTitle}"/><Text text="{= ${o>/JobTitle} || '–' }"/>
-				<Label text="{i18n>email}"/><Link text="{= ${o>/Email} || '–' }" href="mailto:{o>/Email}" enabled="{= !!${o>/Email} }"/><Label text="{i18n>phone}"/><Link text="{= ${o>/Phone} || '–' }" href="tel:{o>/Phone}" enabled="{= !!${o>/Phone} }"/><Label text="{i18n>city}"/><Text text="{= ${o>/City} || '–' }"/>
-				<core:Title text="{i18n>sal.need}"/><Label text="{i18n>sal.need}"/><Text text="{= ${o>/Need} || '–' }" renderWhitespace="true"/>
-			</form:SimpleForm>
-		</uxap:blocks></uxap:ObjectPageSubSection></uxap:subSections></uxap:ObjectPageSection></uxap:sections>
-	</uxap:ObjectPageLayout>
+			</f:actions>
+		</f:DynamicPageTitle></f:title>
+		<f:header><f:DynamicPageHeader pinnable="false"><VBox renderType="Bare" class="nxStack">
+				<HBox renderType="Bare" class="nxPath" items="{path: 'o>/path', templateShareable: false}"><Text text="{o>name}"><customData><core:CustomData key="state" value="{o>state}" writeToDom="true"/></customData></Text></HBox>
+				<FlexBox wrap="Wrap" class="nxTiles nxFacts">
+					<ObjectAttribute title="{i18n>sal.leadSource}" text="{path: 'o>/Source', formatter: '.sf.source'}"/>
+					<ObjectAttribute title="{i18n>sal.received}" text="{path: 'o>/CreatedAt', formatter: '.formatter.dateTime'}"/>
+					<ObjectAttribute title="{i18n>sal.expectedValue}" text="{path: 'o>/ExpectedValue', formatter: '.sf.money'}" visible="{= !!${o>/internal} &amp;&amp; !!${o>/ExpectedValue} }"/>
+					<ObjectAttribute title="{i18n>sal.owner}" text="{o>/Owner/DisplayName}" visible="{= !!${o>/Owner/DisplayName} }"/>
+					<ObjectAttribute title="{i18n>customer}" text="{o>/Partner/Name}" visible="{= !!${o>/Partner} }" active="true" press=".onOpenPartner"/>
+				</FlexBox>
+				<MessageStrip type="Success" showIcon="true" text="{i18n>sal.convertedHint}" visible="{= ${o>/Status} === 'converted' }"/>
+				<MessageStrip type="Warning" showIcon="true" text="{i18n>sal.lostReason}: {path: 'o>/LostReason', formatter: '.sf.lost'}" visible="{= ${o>/Status} === 'lost' }"/>
+		</VBox></f:DynamicPageHeader></f:header>
+		<f:content>
+			<VBox renderType="Bare" class="nxWorkHost"><VBox renderType="Bare" class="nxWork">
+				<VBox id="main" renderType="Bare" class="nxStack nxWorkMain">
+					<IconTabBar id="tabs" headerMode="Inline" expandable="false" backgroundDesign="Transparent" class="nxTabs" selectedKey="{tab>/key}"><items>
+						<IconTabFilter key="overview" text="{i18n>tab.overview}">
+							<VBox renderType="Bare" class="nxStack nxRead">
+								<Title text="{i18n>sal.need}" level="H2"/><Text text="{o>/Need}" renderWhitespace="true" visible="{= !!${o>/Need} }"/><Text class="nxMuted" text="{i18n>ma.noDescription}" visible="{= !${o>/Need} }"/>
+							</VBox>
+						</IconTabFilter>
+						<IconTabFilter key="activities" text="{i18n>sal.activities}" count="{= ${o>/activities/length} || '' }"><VBox id="activityHost" renderType="Bare" class="nxStack"/></IconTabFilter>
+						<IconTabFilter key="files" text="{i18n>tab.files}"><VBox id="filesHost" renderType="Bare" class="nxStack"/></IconTabFilter>
+					</items></IconTabBar>
+				</VBox>
+				<VBox id="side" renderType="Bare" class="nxStack nxWorkSide">
+					<VBox id="contactCard" renderType="Bare" class="nxCard"><Title text="{i18n>contact}" level="H2"/>
+						<Text text="{o>/Company}" class="salStrong" visible="{= !!${o>/Company} }"/>
+						<Text text="{o>/person}" visible="{= !!${o>/person} }"/><Text class="nxMuted" text="{o>/JobTitle}" visible="{= !!${o>/JobTitle} }"/>
+						<Link text="{o>/Email}" href="mailto:{o>/Email}" visible="{= !!${o>/Email} }"/>
+						<Link text="{o>/Phone}" href="tel:{o>/Phone}" visible="{= !!${o>/Phone} }"/>
+						<Link text="{o>/Website}" href="{o>/Website}" target="_blank" visible="{= !!${o>/Website} &amp;&amp; ${o>/Website}.indexOf('http') === 0 }"/>
+						<Text text="{o>/City}" visible="{= !!${o>/City} }"/>
+					</VBox>
+				</VBox>
+			</VBox></VBox>
+		</f:content>
+	</f:DynamicPage>
 	<IllustratedMessage visible="{= ${o>/state} === 'missing' }" illustrationType="sapIllus-PageNotFound" title="{i18n>notFoundTitle}" description="{i18n>notFoundText}"/>
 	<IllustratedMessage visible="{= ${o>/state} === 'failed' }" illustrationType="sapIllus-UnableToLoad" title="{i18n>sal.failed}" description="{i18n>sal.failedText}"><additionalContent><Button text="{i18n>sal.retry}" press=".onReload"/></additionalContent></IllustratedMessage>
 </mvc:View>

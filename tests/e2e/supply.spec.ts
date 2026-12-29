@@ -1,7 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { devices, expect, type Page, test } from "@playwright/test";
 import { randomUUID } from "node:crypto";
-import { expectClean, heading, login, problems, unique, watch, mask } from "./helpers.ts";
+import { expectClean, heading, login, openSection, problems, unique, watch, mask } from "./helpers.ts";
 import { Desk } from "./portal.arrange.ts";
 
 watch();
@@ -241,7 +241,7 @@ test("Kundenauftrag beliefern, Übergabe bestätigen, Ware zurücknehmen", async
 test("Material am Serviceauftrag entnehmen und zurücklegen", async ({ page }) => {
   await login(page, "inhaber@nordlicht.example");
   await page.goto(`/#/orders/${await id(page, "ServiceOrders", "Number eq 'SA-100002'")}`);
-  await page.getByRole("tab", { name: "Material" }).click();
+  await openSection(page, "Material");
   await page.getByRole("button", { name: "Material entnehmen" }).click();
   const form = dialog(page, /^Material entnehmen/);
   await choose(page, form, "Von Lagerort", /Hauptlager/);

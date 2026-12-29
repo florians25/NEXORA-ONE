@@ -1,14 +1,14 @@
-<core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core" xmlns:uxap="sap.uxap">
-	<uxap:ObjectPageSection titleUppercase="false" title="{i18n>reports}"><uxap:subSections><uxap:ObjectPageSubSection><uxap:blocks>
+<core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core">
+	<VBox renderType="Bare" class="nxStack">
 		<VBox renderType="Bare" class="nxStack">
-			<OverflowToolbar visible="{= !!${session>/can/order_write} }"><Title text="{i18n>reports}" level="H3"/><ToolbarSpacer/>
+			<OverflowToolbar visible="{= !!${session>/can/order_write} }"><Title text="{i18n>reports}" level="H2"/><ToolbarSpacer/>
 				<Button id="preview" text="{i18n>report.preview}" press=".onPreview"/><Button id="newReport" text="{i18n>report.newVersion}" press=".onCreateReport" visible="{= !!${o>/mayReport} &amp;&amp; !!${o>/Reports/0} }"/></OverflowToolbar>
 			<Text class="nxMuted" text="{i18n>report.none}" visible="{= !${o>/Reports/0} }"/>
 			<VBox renderType="Bare" class="maRows" items="{path: 'o>/Reports', templateShareable: false}">
 				<HBox renderType="Bare" class="maRow">
 					<VBox renderType="Bare" class="maMain">
 						<HBox renderType="Bare" class="maLine">
-							<Title text="{o>Number}" level="H3" titleStyle="H6"/>
+							<Title text="{o>Number}" level="H2" titleStyle="H6"/>
 							<Text class="nxMuted" text="{i18n>report.version} {o>ReportVersion}"/>
 							<ObjectStatus text="{= ${o>Confirmation} ? ${i18n>report.confirmed} : ${o>outdated} ? ${i18n>report.outdated} : ${i18n>report.open} }" state="{= ${o>Confirmation} ? 'Success' : ${o>outdated} ? 'None' : 'Warning' }"/>
 						</HBox>
@@ -23,5 +23,5 @@
 			</VBox>
 			<Text class="nxMuted" text="{i18n>report.legal}" visible="{= !!${o>/Reports/0} }"/>
 		</VBox>
-	</uxap:blocks></uxap:ObjectPageSubSection></uxap:subSections></uxap:ObjectPageSection>
+	</VBox>
 </core:FragmentDefinition>

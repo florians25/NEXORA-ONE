@@ -4,8 +4,6 @@ import type { InputBase$ChangeEvent } from "sap/m/InputBase";
 import type { ListItemBase$PressEvent } from "sap/m/ListItemBase";
 import type Control from "sap/ui/core/Control";
 import type { Route$PatternMatchedEvent } from "sap/ui/core/routing/Route";
-import type ObjectPageLayout from "sap/uxap/ObjectPageLayout";
-import type ObjectPageSection from "sap/uxap/ObjectPageSection";
 import Button from "sap/m/Button";
 import Label from "sap/m/Label";
 import SignaturePad from "../control/SignaturePad";
@@ -22,8 +20,11 @@ import { addDocumentSection, loadDocumentSection } from "../service/documents";
 import { reachText } from "../service/undeliverable";
 import { loadPhotos } from "../service/OrderPhotos";
 import { mailReport, type ReportMails } from "../service/ReportMail";
+import { InvoiceFrom } from "../service/invoiceFrom";
+import { pathOf, WorkPage } from "../service/workPage";
 import { mailState } from "../service/SupplyMail";
 
+const STEPS = ["new", "scheduled", "in_progress", "completed", "closed"];
 const SETTLED = ["completed", "closed", "cancelled"];
 const decimal = (v: unknown) => String(v ?? "").trim().replace(",", ".");
 
@@ -34,6 +35,8 @@ export default class Order extends OrderBase {
 	private custom: RecordExtras | undefined;
 	material = new OrderMaterial(this);
 	private orderId = "";
+	private work: WorkPage;
+	private readonly invoice = new InvoiceFrom(this);
 	private coverage = new CoverageCard(this, "coverageHost");
 
 	onInit() {
@@ -56,12 +59,14 @@ export default class Order extends OrderBase {
 	}
 	private showDocuments(id: string) { void loadDocumentSection(this, "service_order", id, () => (this.json("o").getProperty("/PartnerID") as string | undefined) ?? null); }
 	private async addPermittedSections() {
-		const page = this.byId("page") as ObjectPageLayout;
-		// Reihenfolge der Seite: Übersicht, Termine, dann nach Recht
-		for (const [permission, name] of [["order.internal", "OrderChecklist"], ["order.internal", "OrderTimes"], ["order.internal", "OrderPositions"], ["contract.read", "OrderCoverage"], ["stock.read", "OrderMaterial"], ["document.read", "OrderPhotos"], ["order.read", "OrderReports"], ["audit.read", "OrderHistory"]])
-			if (this.may(permission)) page.addSection(await this.loadFragment({ name: `nexora.web.fragment.${name}`, addToDependents: false }) as ObjectPageSection);
+		this.work = new WorkPage(this, "order", ["placeCard", "effortCard", "assetCard"], [this.invoice.step()]);
+		await this.work.fill([
+			["order.internal", "OrderChecklist", "checklistHost"], ["order.internal", "OrderTimes", "timesHost"], ["stock.read", "OrderMaterial", "timesHost"], ["order.internal", "OrderPositions", "billingHost"], ["contract.read", "OrderCoverage", "billingHost"],
+			["order.read", "OrderReports", "reportsHost"], ["document.read", "OrderPhotos", "filesHost"]
+		]);
 		await addDocumentSection(this);
 		await addFlowSection(this);
+		await this.work.fill([["audit.read", "OrderHistory", "filesHost"]]);
 	}
 
 	/** Lädt über JSON statt Bindung: welche Verknüpfungen erlaubt sind, hängt von den Rechten ab. */
@@ -84,9 +89,10 @@ export default class Order extends OrderBase {
 			const items = order.Items ?? [];
 			const planned = (order.Appointments ?? []).filter((a) => a.Status === "planned");
 			const latest = order.Reports?.[0]?.ID;
+			const at = STEPS.indexOf(order.Status === "on_hold" ? "in_progress" : order.Status);
 			this.json("times").setData(times ?? { value: [], totals: {} });
 			this.json("o").setData({
-				...order, state: "ready", internal, settled, editable, history: history?.value ?? [],
+				...order, state: "ready", path: pathOf(STEPS.map((s) => this.text(`order.status.${s}`)), at, order.Status === "closed" ? "done" : "current"), internal, settled, editable, history: history?.value ?? [],
 				can: Object.fromEntries(transitions.value.map((s) => [s, true])), reopen: order.Status === "completed",
 				mayTrack: !settled && this.may("time.track"), mayAddTime: this.may("time.track") && !["closed", "cancelled"].includes(order.Status), mayPlan: !settled && this.may("schedule.write"), mayReport: this.may("order.write") && ["completed", "closed"].includes(order.Status),
 				itemsDone: items.filter((i) => i.State !== "open").length, itemsTotal: items.length, next: planned.find((a) => new Date(a.EndsAt) > new Date()) ?? null,
@@ -98,11 +104,13 @@ export default class Order extends OrderBase {
 				Reports: (order.Reports ?? []).map((r) => ({ ...r, outdated: r.ID !== latest, mayConfirm: r.ID === latest && !r.Confirmation && this.may("order.write"), maySend: r.ID === latest && internal && this.may("order.write"),
 					mails: (mails?.value ?? []).filter((m) => m.reportId === r.ID).map((m) => ({ ...mailState(this, m), to: this.text("report.mailedTo", [m.recipient, this.formatter.dateTime(m.createdAt), m.createdBy]) })) })), mailTo: mails?.recipient ?? ""
 			});
+			this.work.show(id);
+			void this.invoice.load(id);
 			if (internal && !settled) void reachText(this, "orderId", id).then((text) => { if (id === this.orderId) this.json("o").setProperty("/reach", text); });
 			if (editable) void this.loadPickers(order);
 			void this.run(() => loadPhotos(this, id, { mark: this.may("order.write"), open: !["closed", "cancelled"].includes(order.Status) }, () => { void this.load(); this.showDocuments(id); }));
 			void this.coverage.load("orderId", id);
-			void (this.custom ??= new RecordExtras(this, "order", "page", () => this.load())).load(id);
+			void (this.custom ??= new RecordExtras(this, "order", "extras", () => this.load())).load(id);
 			if (this.may("stock.read")) void this.material.show(id, order.Title).catch((e: unknown) => this.showError(e));
 		} catch (e) {
 			if (e instanceof ApiError && e.status === 404) this.json("o").setData({ state: "missing" });
@@ -126,7 +134,6 @@ export default class Order extends OrderBase {
 
 	onNavBack() { this.router().navTo("orders"); }
 	onOpenPartner() { this.router().navTo("partner", { id: this.order().PartnerID }); }
-	onOpenTicket() { this.router().navTo("ticket", { id: this.order().TicketID! }); }
 	onEdit() { if (this.json("o").getProperty("/editable")) void this.editOrder(this.order()).then((id) => { if (id) void this.load(); }); }
 	onTrack(event: Button$PressEvent) { void this.track({ orderId: this.orderId, kind: event.getSource().data("kind") as "work" | "travel" }); }
 

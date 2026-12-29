@@ -95,7 +95,7 @@ test("Vom Angebot über Annahme und Auftrag bis zur Abrechnung", async ({ page }
   await expect(page.getByText("690,00 €").filter({ visible: true }).first()).toBeVisible();
 
   // Anteil und Rest an die Abrechnung geben
-  await page.getByRole("tab", { name: "Abwicklung" }).click();
+  await openSection(page, "Abwicklung");
   await page.getByRole("row").filter({ hasText: "Einweisung" }).getByRole("button", { name: "In Prozent" }).click();
   const share = dialog(page, /^Nach Prozent abrechnen/);
   await fill(share, "Anteil jetzt", "40");
