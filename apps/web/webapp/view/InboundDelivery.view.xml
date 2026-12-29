@@ -18,6 +18,7 @@
 				<ObjectAttribute title="{i18n>pur.supplier}" text="{d>/supplierName}" active="true" press=".onSupplier"/>
 				<ObjectStatus title="{i18n>pur.expectedOn}" text="{path: 'd>/expectedOn', formatter: '.of.day'}" state="{= ${d>/overdue} ? 'Error' : 'None' }"/>
 				<ObjectAttribute title="{i18n>pur.trackingNumber}" text="{d>/carrier} {d>/trackingNumber}" visible="{= !!(${d>/carrier} || ${d>/trackingNumber}) }"/>
+				<ObjectAttribute title="{i18n>pur.split.from}" text="{d>/splitFromNumber}" visible="{= !!${d>/splitFromId} }" active="true" press=".onOrigin"/>
 				<ObjectAttribute title="{i18n>pur.receipt}" text="{d>/receiptNumber}" active="true" press=".onReceipt" visible="{= !!${d>/receiptId} }"/>
 			</FlexBox>
 		</VBox></f:DynamicPageHeader></f:header>
@@ -65,7 +66,6 @@
 						<form:SimpleForm layout="ResponsiveGridLayout" labelSpanXL="6" labelSpanL="6" labelSpanM="6" labelSpanS="6" columnsXL="1" columnsL="1" columnsM="1" backgroundDesign="Transparent" ariaLabelledBy="title">
 							<Label text="{i18n>pur.expectedOn}"/><Text text="{path: 'd>/expectedOn', formatter: '.of.day'}"/>
 							<Label text="{i18n>pur.packages}" visible="{= !!${d>/packages} }"/><Text text="{d>/packages}" visible="{= !!${d>/packages} }"/>
-							<Label text="{i18n>pur.split.from}" visible="{= !!${d>/splitFromId} }"/><Link text="{d>/splitFromNumber}" wrapping="true" press=".onOrigin" visible="{= !!${d>/splitFromId} }"/>
 							<Label text="{i18n>pur.by}"/><Text text="{d>/createdBy}, {path: 'd>/createdAt', formatter: '.formatter.dateTime'}"/>
 							<Label text="{i18n>pur.remark}"/><Text text="{= ${d>/note} || '–' }" renderWhitespace="true"/>
 						</form:SimpleForm>
