@@ -1,6 +1,6 @@
 import { AxeBuilder } from "@axe-core/playwright";
 import { expect, type Locator, type Page, test } from "@playwright/test";
-import { expectClean, heading, login, openSection, portalLogin, problems, unique, watch, mask, popinRules } from "./helpers.ts";
+import { expectClean, heading, login, openSection, portalLogin, problems, unique, watch, mask, popinRules, headerAction } from "./helpers.ts";
 
 watch();
 
@@ -17,14 +17,6 @@ async function fill(form: Locator, label: string, value: string) {
   await form.getByRole("textbox", { name: new RegExp(`^${label}`) }).fill(value);
 }
 const press = (scope: Page | Locator, name: string) => scope.getByRole("button", { name, exact: true }).click();
-/** Kopfaktionen liegen bei wenig Platz im Überlaufmenü. */
-async function action(page: Page, name: string) {
-  const button = page.getByRole("button", { name, exact: true }).filter({ visible: true }).first();
-  const more = page.locator(".sapFDynamicPageTitle").filter({ visible: true }).getByRole("button", { name: "Zusätzliche Optionen" });
-  await expect(button.or(more).first()).toBeVisible();
-  if (!(await button.isVisible())) await more.click();
-  await button.click();
-}
 async function partner(page: Page, form: Locator, name: string) {
   await fill(form, "Kunde", name);
   await page.getByRole("option", { name: new RegExp(name) }).click();
@@ -69,7 +61,7 @@ test("Vom Angebot über Annahme und Auftrag bis zur Abrechnung", async ({ page }
   await expect(page.getByText("1.368,50 €").filter({ visible: true }).first()).toBeVisible();
   await accessible(page);
 
-  await action(page, "Versenden");
+  await headerAction(page, "Versenden");
   const send = dialog(page, "Versenden");
   const byMail = send.getByRole("checkbox");
   if (await byMail.isChecked()) await byMail.click();
@@ -78,7 +70,7 @@ test("Vom Angebot über Annahme und Auftrag bis zur Abrechnung", async ({ page }
   await expect(page.getByRole("textbox", { name: "Artikel hinzufügen" })).toBeHidden();
 
   // Annahme mit der optionalen Position
-  await action(page, "Antwort erfassen");
+  await headerAction(page, "Antwort erfassen");
   const reply = dialog(page, "Antwort erfassen");
   await fill(reply, "Erklärt durch", "Helena Voss");
   await reply.getByRole("checkbox", { name: "Einweisung" }).click();
@@ -87,7 +79,7 @@ test("Vom Angebot über Annahme und Auftrag bis zur Abrechnung", async ({ page }
   await expect(page.getByText(/Angenommen von Helena Voss/).filter({ visible: true })).toBeVisible();
 
   // Teilmenge beauftragen
-  await action(page, "Auftrag anlegen");
+  await headerAction(page, "Auftrag anlegen");
   const order = dialog(page, "Auftrag anlegen");
   await order.getByRole("textbox", { name: "Menge: IT-Beratung" }).fill("6");
   await press(order, "Auftrag anlegen");
@@ -102,14 +94,14 @@ test("Vom Angebot über Annahme und Auftrag bis zur Abrechnung", async ({ page }
   await press(share, "Übergeben");
   await expect(share).toBeHidden();
   await expect(page.getByText("40 %").filter({ visible: true }).first()).toBeVisible();
-  await action(page, "Rest abrechnen");
+  await headerAction(page, "Rest abrechnen");
   await press(dialog(page, "Rest abrechnen"), "Rest abrechnen");
   // Der Kopf kann eingeklappt sein, der Wert ist trotzdem aktuell
   await expect(page.getByText("0 von 2 Positionen")).toBeAttached();
   await accessible(page);
 
   // Serviceauftrag und Belegfluss
-  await action(page, "Serviceauftrag anlegen");
+  await headerAction(page, "Serviceauftrag anlegen");
   await press(dialog(page, "Serviceauftrag anlegen"), "Serviceauftrag anlegen");
   await expect(page.getByText(/SA-\d+/).filter({ visible: true }).first()).toBeVisible();
   await page.goBack();
@@ -125,7 +117,7 @@ test("Kostenvoranschlag: anlegen, PDF-Vorschau, versenden und als Angebot übern
   test.setTimeout(90_000);
   await login(page, "vertrieb@nordlicht.example");
   await page.goto("/#/quotes");
-  await action(page, "Kostenvoranschlag anlegen");
+  await headerAction(page, "Kostenvoranschlag anlegen");
   const form = dialog(page, "Kostenvoranschlag anlegen"), title = unique("Umzug");
   await expect(form.getByRole("combobox", { name: "Art" })).toContainText("Kostenvoranschlag");
   await partner(page, form, "Kanzlei Voss");
@@ -139,15 +131,15 @@ test("Kostenvoranschlag: anlegen, PDF-Vorschau, versenden und als Angebot übern
   await page.getByRole("option", { name: /IT-Beratung/ }).click();
   await press(page, "Positionen speichern");
   await expect(page.getByText("Positionen nicht gespeichert")).toBeHidden();
-  const [preview] = await Promise.all([page.waitForEvent("popup"), action(page, "PDF-Vorschau")]);
+  const [preview] = await Promise.all([page.waitForEvent("popup"), headerAction(page, "PDF-Vorschau")]);
   await preview.close();
-  await action(page, "Versenden");
+  await headerAction(page, "Versenden");
   const send = dialog(page, "Versenden"), byMail = send.getByRole("checkbox");
   if (await byMail.isChecked()) await byMail.click();
   await press(send, "Versenden");
   await expect(page.getByText("Der Kostenvoranschlag wartet auf die Antwort des Kunden.")).toBeVisible();
   await accessible(page);
-  await action(page, "Als Angebot übernehmen");
+  await headerAction(page, "Als Angebot übernehmen");
   await press(page.getByRole("alertdialog").or(mask(page)).filter({ hasText: "Die Preise gelten darin als fest" }), "Als Angebot übernehmen");
   await expect(page.getByText(/^AN-\d+/).filter({ visible: true }).first()).toBeVisible();
   await openSection(page, "Belegfluss");
@@ -172,11 +164,11 @@ test("Neue Fassung löst die versendete ab, ungespeicherte Positionen bleiben er
   await expect(page.getByText("Ihre nicht gespeicherten Änderungen wurden wiederhergestellt.")).toBeVisible();
   await press(page, "Positionen speichern");
   await expect(page.getByText("Positionen nicht gespeichert")).toBeHidden();
-  await action(page, "Versenden");
+  await headerAction(page, "Versenden");
   const send = dialog(page, "Versenden");
   if (await send.getByRole("checkbox").isChecked()) await send.getByRole("checkbox").click();
   await press(send, "Versenden");
-  await action(page, "Neue Fassung");
+  await headerAction(page, "Neue Fassung");
   await press(page.getByRole("alertdialog"), "Neue Fassung");
   await expect(page.getByText(/^AN-\d+-F2$/).filter({ visible: true }).first()).toBeVisible();
   expectClean(page);
@@ -237,7 +229,7 @@ test("Lead umwandeln, Chance auf dem Board verschieben und verlieren", async ({ 
   await fill(form, "Bedarf", `Telefonanlage ${company}`);
   await press(form, "Anlegen");
   await expect(heading(page, company)).toBeVisible();
-  await action(page, "Umwandeln");
+  await headerAction(page, "Umwandeln");
   await press(dialog(page, "Umwandeln"), "Umwandeln");
   const title = `Telefonanlage ${company}`;
   await expect(heading(page, title)).toBeVisible();
@@ -373,6 +365,7 @@ test("Materialpflege: Ersatzteil mit Lieferant, Staffelpreis und passendem Gerä
   await expect(suppliers).toContainText("Hauptlieferant");
   await expect(page.getByText("50 %", { exact: true }).first()).toBeAttached();
 
+  await openSection(page, "Passende Geräte");
   await press(page, "Geräte und Alternativen bearbeiten");
   const fits = mask(page).last();
   await fits.getByRole("textbox", { name: "Hersteller" }).fill("Testmarke");

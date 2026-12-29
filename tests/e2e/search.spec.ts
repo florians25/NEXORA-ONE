@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
-import { expectClean, heading, login, problems, unique, watch, mask, popinRules } from "./helpers.ts";
+import { expectClean, heading, login, problems, unique, watch, mask, popinRules, openSection } from "./helpers.ts";
 
 watch();
 
@@ -78,6 +78,7 @@ test("Dublette: Begründung, Vergleich, Zusammenführen und Verweis auf das Ziel
   await page.getByRole("button", { name: "Zusammenführen", exact: true }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Zusammenführen" }).click();
   await expect(heading(page, `${name} GmbH`)).toBeVisible();
+  await openSection(page, "Stammdaten");
   await expect(page.getByRole("textbox", { name: "E-Mail" }).first()).toHaveValue(`${name.split(" ")[2]}@zwilling.example`);
   await page.goto(`/#/tickets/${ticket.ID}`);
   await expect(page.getByText(`${name} GmbH`).filter({ visible: true }).first()).toBeVisible();

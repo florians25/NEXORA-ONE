@@ -93,8 +93,11 @@ export async function headerAction(page: Page, name: string | RegExp) {
   const button = page.getByRole("button", { name, exact: typeof name === "string" }).filter({ visible: true }).first();
   const more = page.locator(".sapFDynamicPageTitle").filter({ visible: true }).getByRole("button", { name: "Zusätzliche Optionen" });
   await expect(button.or(more).first()).toBeVisible();
-  if (!(await button.isVisible())) await more.first().click();
-  await button.click();
+  // Lädt die Seite gerade neu, schließt sich das Menü wieder: dann noch einmal öffnen
+  await expect(async () => {
+    if (!(await button.isVisible())) await more.first().click({ timeout: 3_000 });
+    await button.click({ timeout: 3_000 });
+  }).toPass({ timeout: 30_000 });
 }
 
 /** Wählt in einem Listenfeld; der Klick wird wiederholt, bis die Liste wirklich offen ist. */
