@@ -71,7 +71,7 @@ struct OrderView: View {
                 } else { Label(contact.name, systemImage: "person") }
             }
             if let ticket = order.ticketId, model.workspace?.ticket(ticket) != nil {
-                NavigationLink(value: Route.ticket(ticket)) { Label(order.ticketNumber ?? L("ticket.title"), systemImage: "tray.full") }
+                RouteLink(.ticket(ticket)) { Label(order.ticketNumber ?? L("ticket.title"), systemImage: "tray.full") }
             }
         }
     }

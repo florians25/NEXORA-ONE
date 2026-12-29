@@ -18,7 +18,7 @@ struct MoreView: View {
                 }
             }
             if model.workspace?.snapshot.may("receipt.submit") == true {
-                Section { NavigationLink(value: Route.receipts) { Label(L("receipt.mine"), systemImage: "doc.text.viewfinder") } }
+                Section { RouteLink(.receipts) { Label(L("receipt.mine"), systemImage: "doc.text.viewfinder") } }
             }
             Section {
                 Toggle(L("settings.lock"), isOn: Binding(get: { lock.isEnabled }, set: { value in Task { await lock.setEnabled(value) } }))

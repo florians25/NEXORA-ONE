@@ -5,7 +5,7 @@ import UIKit
 /// Laden in voller Breite: links finden und handeln, rechts der gewählte Vorgang
 struct CounterWorkspace: View {
     @State private var selection: Route?
-    /// Jede Wahl links beginnt rechts von vorn. Ein gebundener Pfad ginge nicht: Nach einem geöffneten Beleg nimmt er keine weiteren Schritte an.
+    /// Jede Wahl links beginnt rechts von vorn.
     @State private var visit = 0
 
     var body: some View {
@@ -22,7 +22,6 @@ struct CounterWorkspace: View {
                     if let selection { RouteView(route: selection) }
                     else { ContentUnavailableView(L("counter.empty"), systemImage: "storefront", description: Text(L("counter.hint"))) }
                 }
-                .destinations()
                 .noticeBanner()
             }
             .id(visit)
@@ -39,12 +38,13 @@ struct CounterView: View {
     }
 }
 
-/// Die vier Handgriffe am Tresen
+/// Die Handgriffe am Tresen
 enum CounterAction: String, Identifiable, CaseIterable {
-    case takeIn, handOver, sell, concern
+    case register, takeIn, handOver, sell, concern
     var id: Self { self }
     var symbol: String {
         switch self {
+        case .register: "eurosign.square"
         case .takeIn: "tray.and.arrow.down"
         case .handOver: "tray.and.arrow.up"
         case .sell: "cart"
@@ -53,6 +53,7 @@ enum CounterAction: String, Identifiable, CaseIterable {
     }
     var permission: String {
         switch self {
+        case .register: "cash.sell"
         case .takeIn, .handOver: "repair.write"
         case .sell: "invoice.write"
         case .concern: "ticket.create"
@@ -63,14 +64,9 @@ enum CounterAction: String, Identifiable, CaseIterable {
 private struct CounterActions: View {
     @Environment(AppModel.self) private var model
     @Binding var action: CounterAction?
-    @State private var isAtRegister = false
     var body: some View {
         let may = { (p: String) in model.workspace?.snapshot.may(p) == true }
         Section {
-            if may("cash.sell") {
-                Button { isAtRegister = true } label: { Label(L("cash.title"), systemImage: "eurosign.square").font(.title3).padding(.vertical, 6) }
-                    .fullScreenCover(isPresented: $isAtRegister) { RegisterView() }
-            }
             ForEach(CounterAction.allCases.filter { may($0.permission) }) { item in
                 Button { action = item } label: { Label(L("counter.action.\(item.rawValue)"), systemImage: item.symbol).font(.title3).padding(.vertical, 6) }
             }
@@ -80,9 +76,12 @@ private struct CounterActions: View {
 
 extension View {
     fileprivate func counterSheets(_ action: Binding<CounterAction?>, customer: Partner? = nil, open: @escaping @MainActor (Route) -> Void) -> some View {
-        sheet(item: action) { item in
+        // Die Kasse hängt an der ganzen Liste: An einer Zeile verschwände sie samt offenem Bon, sobald iOS die Zeile abbaut.
+        fullScreenCover(isPresented: Binding { action.wrappedValue == .register } set: { if !$0, action.wrappedValue == .register { action.wrappedValue = nil } }) { RegisterView() }
+        .sheet(item: Binding { action.wrappedValue == .register ? nil : action.wrappedValue } set: { new in if action.wrappedValue != .register { action.wrappedValue = new } }) { item in
             Group {
                 switch item {
+                case .register: EmptyView()
                 case .takeIn: RepairIntakeView(customer: customer) { open(.received($0)) }
                 case .handOver: CollectView(customer: customer?.id) { open(.repair($0)) }
                 case .sell: CounterSaleView(customer: customer) { open(.sold($0)) }
@@ -270,7 +269,7 @@ struct CounterCustomerView: View {
                     Section(L("counter.openRepairs")) {
                         if repairs.isEmpty { Text(L("counter.none")).foregroundStyle(Color.secondary) }
                         ForEach(repairs) { r in
-                            NavigationLink(value: Route.repair(r.id)) {
+                            RouteLink(.repair(r.id)) {
                                 VStack(alignment: .leading, spacing: 4) {
                                     Text(r.deviceName).font(.headline)
                                     Text([r.number, r.promisedOn.map { "\(L("repair.promisedOn")) \(Format.day(iso: $0))" } ?? ""].filter { !$0.isEmpty }.joined(separator: " · ")).font(.subheadline).foregroundStyle(Color.secondary)
@@ -284,7 +283,7 @@ struct CounterCustomerView: View {
                 Section(L("counter.openTickets")) {
                     if desk.open.isEmpty { Text(L("counter.none")).foregroundStyle(Color.secondary) }
                     ForEach(desk.open) { ticket in
-                        NavigationLink(value: Route.ticket(ticket.id)) {
+                        RouteLink(.ticket(ticket.id)) {
                             VStack(alignment: .leading, spacing: 4) {
                                 Text(ticket.title).font(.headline)
                                 Text([ticket.number, L("ticket.status.\(ticket.status)")].filter { !$0.isEmpty }.joined(separator: " · ")).font(.subheadline).foregroundStyle(Color.secondary)
@@ -337,7 +336,7 @@ struct ReceivedView: View {
                         NavigationLink { DocumentView(title: L("repair.label")) { try await model.api.repairLabel(r.id) } } label: { Label(L("repair.label"), systemImage: "tag") }
                     } header: { Text(L("repair.papers")) } footer: { Text(L("counter.printHint")) }
                 }
-                Section { NavigationLink(value: Route.repair(r.id)) { Label(L("counter.toRepair"), systemImage: "stethoscope") } }
+                Section { RouteLink(.repair(r.id)) { Label(L("counter.toRepair"), systemImage: "stethoscope") } }
             }
         }
         .navigationTitle(L("shop.takeInTitle"))

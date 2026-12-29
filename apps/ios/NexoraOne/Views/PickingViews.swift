@@ -51,7 +51,7 @@ struct PickingsView: View {
         if !rows.isEmpty {
             Section(L(title)) {
                 ForEach(rows) { row in
-                    NavigationLink(value: Route.picking(row.id)) {
+                    RouteLink(.picking(row.id)) {
                         VStack(alignment: .leading, spacing: 4) {
                             Text(row.partnerName).font(.headline)
                             Text([row.number, row.orderNumber ?? ""].filter { !$0.isEmpty }.joined(separator: " · ")).font(.subheadline).foregroundStyle(Color.secondary)

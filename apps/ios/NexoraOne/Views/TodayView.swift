@@ -77,7 +77,7 @@ struct AppointmentRow: View {
 
     var body: some View {
         let order = model.workspace?.order(appointment.orderId)
-        NavigationLink(value: Route.order(appointment.orderId)) {
+        RouteLink(.order(appointment.orderId)) {
             VStack(alignment: .leading, spacing: 4) {
                 Text("\(Format.time(appointment.startsAt)) – \(Format.time(appointment.endsAt))").font(.subheadline.monospacedDigit().weight(.semibold)).foregroundStyle(Theme.accent)
                 Text(order?.title ?? L("order.unknown")).font(.headline)
@@ -94,7 +94,7 @@ struct OrderRow: View {
     @Environment(AppModel.self) private var model
     let order: Order
     var body: some View {
-        NavigationLink(value: Route.order(order.id)) {
+        RouteLink(.order(order.id)) {
             VStack(alignment: .leading, spacing: 4) {
                 Text(order.title).font(.headline)
                 Text([order.number, model.workspace?.partner(order.partnerId)?.name].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")).font(.subheadline).foregroundStyle(.secondary)

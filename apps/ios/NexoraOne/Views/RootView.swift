@@ -15,7 +15,6 @@ struct RootView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.horizontalSizeClass) private var width
     @State private var tab = Tab.today
-    // Kein gebundener Pfad: Nach einem Ziel ohne Route, etwa einem Beleg, nähme er keine weiteren Schritte an.
     @State private var ticket: Route?
     @State private var ticketVisit = 0
     @State private var scanned: Route?
@@ -53,11 +52,16 @@ struct RootView: View {
 
 private struct Stack<Content: View>: View {
     @ViewBuilder let content: Content
-    var body: some View { NavigationStack { content.destinations().noticeBanner() } }
+    var body: some View { NavigationStack { content.noticeBanner() } }
 }
 
-extension View {
-    func destinations() -> some View { navigationDestination(for: Route.self) { RouteView(route: $0) } }
+/// Verweis auf eine Seite. Bewusst ohne `NavigationLink(value:)`: Auf einer Seite, die über `navigationDestination(item:)` geöffnet wurde
+/// (nach Scan oder Annahme), öffnet der nichts.
+struct RouteLink<Label: View>: View {
+    private let route: Route
+    private let label: Label
+    init(_ route: Route, @ViewBuilder label: () -> Label) { (self.route, self.label) = (route, label()) }
+    var body: some View { NavigationLink { RouteView(route: route) } label: { label } }
 }
 
 struct RouteView: View {

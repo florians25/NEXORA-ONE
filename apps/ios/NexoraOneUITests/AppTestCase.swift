@@ -176,7 +176,7 @@ import XCTest
         if element.exists, isBehindTabs(element, in: app) { app.swipeUp(velocity: .slow); pause(0.6) }
         let isFree = element.exists && element.isHittable && !isBehindFloatingAction(element, in: app)
         // Asynchrone Tests laufen nach einem Fehlschlag weiter; das Bild vom Ende zeigt dann schon etwas anderes
-        if !isFree { shoot("98-nicht-erreichbar") }
+        if !isFree { shoot("98-nicht-erreichbar-" + name.filter { $0.isLetter || $0.isNumber }) }
         XCTAssertTrue(isFree, "Nicht erreichbar: \(element)")
     }
     /// Gleiches gilt für den schwebenden Scan-Knopf: Der Tipper würde das Scan-Blatt öffnen statt die Zeile darunter.
@@ -199,8 +199,11 @@ import XCTest
 
     func write(_ text: String, into label: String, in app: XCUIApplication) {
         let field = app.descendants(matching: .any).matching(NSPredicate(format: "(elementType == %d OR elementType == %d) AND (label == %@ OR placeholderValue == %@)", XCUIElement.ElementType.textField.rawValue, XCUIElement.ElementType.textView.rawValue, label, label)).firstMatch
-        reach(field, in: app) // Felder unterhalb des Bildschirms entstehen erst beim Blättern
-        focus(field)
+        // Steht die Einfügemarke schon dort, wäre Blättern schädlich: Es schließt Tastatur oder Blatt
+        if !(field.waitForExistence(timeout: 2) && NSPredicate(format: "hasKeyboardFocus == true").evaluate(with: field)) {
+            reach(field, in: app) // Felder unterhalb des Bildschirms entstehen erst beim Blättern
+            focus(field)
+        }
         field.typeText(text)
     }
 

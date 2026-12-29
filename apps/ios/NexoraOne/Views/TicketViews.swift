@@ -5,7 +5,7 @@ struct TicketRow: View {
     @Environment(AppModel.self) private var model
     let ticket: Ticket
     var body: some View {
-        NavigationLink(value: Route.ticket(ticket.id)) {
+        RouteLink(.ticket(ticket.id)) {
             VStack(alignment: .leading, spacing: 4) {
                 Text(ticket.title).font(.headline)
                 Text([ticket.number, model.workspace?.partner(ticket.partnerId)?.name].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")).font(.subheadline).foregroundStyle(.secondary)

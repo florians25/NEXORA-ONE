@@ -23,9 +23,9 @@ private struct HistorySections: View {
             if history.entries.isEmpty { Text(L("device.noHistory")).foregroundStyle(Color.secondary) }
             ForEach(history.entries.prefix(50)) { entry in
                 switch entry.kind {
-                case "repair": NavigationLink(value: Route.repair(entry.id)) { row(entry) }
+                case "repair": RouteLink(.repair(entry.id)) { row(entry) }
                 // Fremde und geschlossene Tickets liegen nicht im Arbeitsstand
-                case "ticket" where model.workspace?.ticket(entry.id) != nil: NavigationLink(value: Route.ticket(entry.id)) { row(entry) }
+                case "ticket" where model.workspace?.ticket(entry.id) != nil: RouteLink(.ticket(entry.id)) { row(entry) }
                 default: row(entry)
                 }
             }
@@ -34,7 +34,7 @@ private struct HistorySections: View {
             Section {
                 ForEach(history.elsewhere) { other in
                     if let route = other.ciId.map(Route.device) ?? other.repairId.map(Route.repair) {
-                        NavigationLink(value: route) { VStack(alignment: .leading) { Text(other.name); Text("\(other.partnerName) · \(other.number)").font(.caption).foregroundStyle(Color.secondary) } }
+                        RouteLink(route) { VStack(alignment: .leading) { Text(other.name); Text("\(other.partnerName) · \(other.number)").font(.caption).foregroundStyle(Color.secondary) } }
                     }
                 }
             } header: { Text(L("device.elsewhere")) }

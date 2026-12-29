@@ -50,21 +50,21 @@ struct ScanHubView: View {
             if hits.count > 1 { Section(L("scan.hits")) { rows(hits) } }
             if may("repair.read") {
                 // In voller Breite hat der Laden einen eigenen Reiter
-                if width != .regular { Section { NavigationLink(value: Route.counter) { Label(L("counter.title"), systemImage: "storefront") } } footer: { Text(L("counter.hint")) } }
+                if width != .regular { Section { RouteLink(.counter) { Label(L("counter.title"), systemImage: "storefront") } } footer: { Text(L("counter.hint")) } }
                 Section(L("shop.title")) {
-                    NavigationLink(value: Route.repairs) { Label(L("shop.repairs"), systemImage: "stethoscope") }
+                    RouteLink(.repairs) { Label(L("shop.repairs"), systemImage: "stethoscope") }
                     if may("repair.write") {
                         Button(L("shop.takeIn"), systemImage: "tray.and.arrow.down") { isTakingIn = true }
-                        NavigationLink(value: Route.batch) { Label(L("shop.batch"), systemImage: "barcode.viewfinder") }
+                        RouteLink(.batch) { Label(L("shop.batch"), systemImage: "barcode.viewfinder") }
                     }
                 }
             }
-            if may("ci.internal") { Section(L("inventory.title")) { NavigationLink(value: Route.counts) { Label(L("inventory.counts"), systemImage: "checklist") } } }
+            if may("ci.internal") { Section(L("inventory.title")) { RouteLink(.counts) { Label(L("inventory.counts"), systemImage: "checklist") } } }
             if may("stock.read") {
                 Section(L("stock.title")) {
-                    NavigationLink(value: Route.stock) { Label(L("stock.search"), systemImage: "shippingbox") }
-                    if may("stock.write") { NavigationLink(value: Route.pickings) { Label(L("pick.title"), systemImage: "cart") } }
-                    NavigationLink(value: Route.stockCounts(nil)) { Label(L("stock.counts"), systemImage: "list.number") }
+                    RouteLink(.stock) { Label(L("stock.search"), systemImage: "shippingbox") }
+                    if may("stock.write") { RouteLink(.pickings) { Label(L("pick.title"), systemImage: "cart") } }
+                    RouteLink(.stockCounts(nil)) { Label(L("stock.counts"), systemImage: "list.number") }
                 }
             }
             if !recent.isEmpty { Section(L("scan.recent")) { rows(recent) } }
@@ -77,7 +77,7 @@ struct ScanHubView: View {
 
     private func rows(_ hits: [ScanHit]) -> some View {
         ForEach(hits) { hit in
-            NavigationLink(value: hit.route) {
+            RouteLink(hit.route) {
                 Label { VStack(alignment: .leading) { Text(hit.name.isEmpty ? L("hit.\(hit.kind.rawValue)") : hit.name); Text([L("hit.\(hit.kind.rawValue)"), hit.number].filter { !$0.isEmpty }.joined(separator: " · ")).font(.caption).foregroundStyle(.secondary) } } icon: { Image(systemName: hit.symbol) }
             }
         }

@@ -22,7 +22,7 @@ struct CountsView: View {
         .sheet(isPresented: $isStarting) { StartCountView { opened = .count($0) } }
     }
     private func row(_ count: InventoryCountRow) -> some View {
-        NavigationLink(value: Route.count(count.id)) {
+        RouteLink(.count(count.id)) {
             VStack(alignment: .leading, spacing: 4) {
                 Text(count.partnerName).font(.headline)
                 Text([count.number, count.siteName, count.createdAt.formatted(date: .numeric, time: .omitted)].filter { !$0.isEmpty }.joined(separator: " · ")).font(.subheadline).foregroundStyle(Color.secondary)

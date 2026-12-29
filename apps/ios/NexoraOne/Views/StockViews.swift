@@ -115,8 +115,8 @@ struct SerialView: View {
                     if let day = s.warrantyUntil { LabeledContent(L("device.warranty"), value: Format.day(iso: day)) }
                 }
                 Section {
-                    NavigationLink(value: Route.product(s.productId)) { Label(L("material.product"), systemImage: "shippingbox") }
-                    if let ci = s.ciId { NavigationLink(value: Route.device(ci)) { Label(L("hit.asset"), systemImage: "desktopcomputer") } }
+                    RouteLink(.product(s.productId)) { Label(L("material.product"), systemImage: "shippingbox") }
+                    if let ci = s.ciId { RouteLink(.device(ci)) { Label(L("hit.asset"), systemImage: "desktopcomputer") } }
                 }
                 if !s.movements.isEmpty {
                     Section(L("repair.history")) {
@@ -161,7 +161,7 @@ struct StockCountsView: View {
         do { return try await model.api.stockCounts() } catch ClientError.offline where !model.savedStockCounts.isEmpty { return model.savedStockCounts }
     }
     private func row(_ count: StockCountRow) -> some View {
-        NavigationLink(value: Route.stockCount(count.id)) {
+        RouteLink(.stockCount(count.id)) {
             VStack(alignment: .leading, spacing: 4) {
                 Text("\(count.locationCode) \(count.locationName)").font(.headline)
                 Text("\(count.number) · \(Format.day(iso: count.countDay))").font(.subheadline).foregroundStyle(Color.secondary)

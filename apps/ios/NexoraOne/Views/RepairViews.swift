@@ -37,7 +37,7 @@ struct RepairsView: View {
         .navigationTitle(L("shop.repairs"))
     }
     private func row(_ r: Repair) -> some View {
-        NavigationLink(value: Route.repair(r.id)) {
+        RouteLink(.repair(r.id)) {
             VStack(alignment: .leading, spacing: 4) {
                 Text(r.deviceName).font(.headline)
                 Text([r.number, r.partnerName].filter { !$0.isEmpty }.joined(separator: " · ")).font(.subheadline).foregroundStyle(Color.secondary)
@@ -116,7 +116,7 @@ struct RepairView: View {
             if !r.storagePlace.isEmpty { LabeledContent(L("repair.storagePlace"), value: r.storagePlace) }
             if let day = r.promisedOn { LabeledContent(L("repair.promisedOn"), value: Format.day(iso: day)) }
             if let number = r.taskNumber { LabeledContent(L("ticket.title"), value: number) }
-            if let ci = r.ciId { NavigationLink(value: Route.device(ci)) { Label(L("repair.device"), systemImage: "desktopcomputer") } }
+            if let ci = r.ciId { RouteLink(.device(ci)) { Label(L("repair.device"), systemImage: "desktopcomputer") } }
             if !r.isSettled, !["registered", "received"].contains(r.status) {
                 if r.approval.authorised { StatusLabel(L("repair.authorised"), symbol: "checkmark.seal", color: Theme.good) }
                 else { StatusLabel(L(r.approval.overBudget ? "repair.issue.REPAIR_BUDGET" : r.open.estimate ? "repair.estimateOpen" : "repair.notAuthorised"), symbol: "hourglass", color: Theme.wait) }
