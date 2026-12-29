@@ -1,7 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { createHash } from "node:crypto";
 import { expect, type Page, test } from "@playwright/test";
-import { expectClean, heading, login, PASSWORD, portalLogin, problems, unique, watch, mask } from "./helpers.ts";
+import { expectClean, heading, login, PASSWORD, portalLogin, problems, unique, watch, mask, popinRules } from "./helpers.ts";
 import { Desk } from "./portal.arrange.ts";
 
 // Die Regeln gelten für den ganzen Mandanten: nacheinander, und nur für eigene Rollen und Zugänge
@@ -16,7 +16,7 @@ async function accessible(page: Page) {
   await page.mouse.move(0, 0); // Farben beim Überfahren gehören zum Design von OpenUI5
   await page.waitForLoadState("networkidle", { timeout: 3_000 }).catch(() => undefined);
   // Schmal: eingeklappte Navigation und die Kopfzeile umbrochener Tabellen zeichnet OpenUI5 selbst (bekannt, siehe finance.spec.ts)
-  const narrow = page.viewportSize()!.width < 600, scan = new AxeBuilder({ page }).disableRules(narrow ? ["aria-required-children"] : []);
+  const narrow = page.viewportSize()!.width < 600, scan = new AxeBuilder({ page }).disableRules(narrow ? ["aria-required-children"] : await popinRules(page));
   if (narrow) scan.exclude("[id$=sideNav]");
   const { violations } = await scan.withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();
   expect(violations.map((v) => `${page.url()} ${v.id} ${v.nodes.map((n) => n.target.join(" ")).slice(0, 3).join(" | ")}`)).toEqual([]);

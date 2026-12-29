@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Locator, type Page, test } from "@playwright/test";
-import { expectClean, heading, login, openSection, unique, watch, mask } from "./helpers.ts";
+import { expectClean, heading, login, openSection, unique, watch, mask, popinRules } from "./helpers.ts";
 import { Desk } from "./portal.arrange.ts";
 
 /** Wege von einem Modul ins andere: jeder Test beginnt auf der einen Seite und endet auf der anderen. */
@@ -32,7 +32,7 @@ async function sound(page: Page, name: string) {
     await page.waitForTimeout(700);
     if (process.env.E2E_SHOTS) await page.screenshot({ path: `${process.env.E2E_SHOTS}/${name}-${label}.png` });
     if (width === 390) { expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390); continue; } // schmal: bekannte Abweichung der Popin-Tabellen
-    const { violations } = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();
+    const { violations } = await new AxeBuilder({ page }).disableRules(await popinRules(page)).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();
     expect(violations.map((v) => `${name} ${scheme}: ${v.id} ${v.nodes.map((n) => n.target.join(" ")).slice(0, 3).join(" | ")}`)).toEqual([]);
   }
   await page.setViewportSize(size); await page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });

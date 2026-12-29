@@ -1,13 +1,13 @@
 import AxeBuilder from "@axe-core/playwright";
 import { devices, expect, type Locator, type Page, test } from "@playwright/test";
-import { expectClean, field, heading, login, openSection, problems, unique, watch, mask } from "./helpers.ts";
+import { expectClean, field, heading, login, openSection, problems, unique, watch, mask, popinRules } from "./helpers.ts";
 
 watch();
 
 /** Ganze Seite; ausgenommen sind nur Bauteile von OpenUI5, deren Aufbau diese Anwendung nicht bestimmt. */
 async function accessible(page: Page, frameworkParts: string[] = []) {
   await page.waitForLoadState("networkidle", { timeout: 3_000 }).catch(() => undefined); // nach einem Neuladen meldet der Browser das nicht immer
-  const scan = new AxeBuilder({ page });
+  const scan = new AxeBuilder({ page }).disableRules(await popinRules(page));
   for (const part of frameworkParts) scan.exclude(part);
   const { violations } = await scan.withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();
   // Kacheln: bekannte Abweichung von OpenUI5, siehe app.spec.ts

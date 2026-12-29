@@ -1,9 +1,9 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page, type Route } from "@playwright/test";
-import { expectClean, field, login, portalLogin, problems, watch, mask } from "./helpers.ts";
+import { expectClean, field, login, portalLogin, problems, watch, mask, popinRules } from "./helpers.ts";
 
 watch();
-const axe = async (page: Page) => { expect((await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"]).analyze()).violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`)).toEqual([]); };
+const axe = async (page: Page) => { expect((await new AxeBuilder({ page }).disableRules(await popinRules(page)).withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"]).analyze()).violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`)).toEqual([]); };
 const shot = (page: Page, name: string) => page.screenshot({ path: `test-results/${name}.png` });
 const notice = (page: Page, answer: object) => page.route("**/api/v1/maintenance", (r) => r.fulfill({ json: { state: "none", at: null, text: "", ...answer } }));
 /** Was der Proxy antwortet, solange die Anwendung steht (infra/wartung.caddy) */

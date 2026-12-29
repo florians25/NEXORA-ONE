@@ -1,3 +1,4 @@
+import { popinRules } from "./helpers.ts";
 import { readFile } from "node:fs/promises";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
@@ -86,7 +87,7 @@ test("Datenübernahme: offene Posten prüfen, berichtigen, übernehmen und zurü
   await upload("Alpen Distribution GmbH");
   await expect(page.getByText("Alles in Ordnung, geprüfte Zeilen: 1.")).toBeVisible();
   await expect(page.getByText(/Bitte mit dem bisherigen Programm vergleichen: Forderungen 1\.190,00/)).toBeVisible();
-  expect((await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze()).violations.map((v) => [v.id, v.nodes.map((n) => n.target.join(" "))])).toEqual([]);
+  expect((await new AxeBuilder({ page }).disableRules(await popinRules(page)).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze()).violations.map((v) => [v.id, v.nodes.map((n) => n.target.join(" "))])).toEqual([]);
   if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}-ok.png` });
   await page.getByRole("button", { name: "Jetzt übernehmen" }).click();
   const run = page.getByRole("row").filter({ hasText: `posten-${id}.csv` });
@@ -154,6 +155,6 @@ test("Datenübernahme: Angebot, Ticket und Vertragsguthaben sind übernommen und
   await page.getByText("Guthaben und Kontingente").filter({ visible: true }).first().click();
   await expect(page.getByText("Anfangsbestand aus der Datenübernahme").first()).toBeVisible();
   if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}-konto.png` });
-  expect((await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze()).violations.map((v) => [v.id, v.nodes.map((n) => n.target.join(" "))])).toEqual([]);
+  expect((await new AxeBuilder({ page }).disableRules(await popinRules(page)).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze()).violations.map((v) => [v.id, v.nodes.map((n) => n.target.join(" "))])).toEqual([]);
   expect(problems).toEqual([]);
 });

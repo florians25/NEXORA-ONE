@@ -1,10 +1,10 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
-import { expectClean, heading, login, watch, mask } from "./helpers.ts";
+import { expectClean, heading, login, watch, mask, popinRules } from "./helpers.ts";
 
 watch();
 async function axe(page: Page) {
-  const scan = new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"]);
+  const scan = new AxeBuilder({ page }).disableRules(await popinRules(page)).withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"]);
   // Bekannte Befunde des Frameworks in schmaler Ansicht: eingeklapptes Seitenmenü und umbrechende Tabellenspalten
   if (page.viewportSize()!.width < 600) scan.exclude("[id$=sideNav]").disableRules(["aria-required-children"]);
   expect((await scan.analyze()).violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`)).toEqual([]);

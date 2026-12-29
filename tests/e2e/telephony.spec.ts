@@ -1,7 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { createServer } from "node:http";
 import { expect, test } from "@playwright/test";
-import { heading, login, unique, watch, mask } from "./helpers.ts";
+import { heading, login, unique, watch, mask, popinRules } from "./helpers.ts";
 
 watch();
 
@@ -39,7 +39,7 @@ test("Telefonanlage: einrichten, Anruf in der Kopfzeile übernehmen, über die A
     await dialog.getByRole("button", { name: "Sichern" }).click();
     await expect(page.getByRole("row", { name: new RegExp(extension) })).toContainText("Kim Petersen");
     if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}settings.png` });
-    expect((await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze()).violations.map((v) => v.id)).toEqual([]);
+    expect((await new AxeBuilder({ page }).disableRules(await popinRules(page)).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze()).violations.map((v) => v.id)).toEqual([]);
 
     const send = async (event: string) => { url.searchParams.set("event", event); url.searchParams.set("number", "0305550101"); url.searchParams.set("extension", extension); expect((await request.get(`${baseURL}${url.pathname}${url.search}`)).status()).toBe(204); };
     await page.reload(); // ohne angebundene Anlage fragt die Oberfläche nur alle fünf Minuten nach

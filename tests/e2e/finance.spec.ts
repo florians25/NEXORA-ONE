@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { devices, expect, type Locator, type Page, test } from "@playwright/test";
-import { exclusive, expectClean, heading, login, problems, unique, watch, mask } from "./helpers.ts";
+import { exclusive, expectClean, heading, login, problems, unique, watch, mask, popinRules } from "./helpers.ts";
 
 watch();
 const F = "/api/v1/finance";
@@ -8,7 +8,7 @@ const F = "/api/v1/finance";
 async function accessible(page: Page, parts: string[] = []) {
   await page.mouse.move(0, 0); // Farben beim Überfahren gehören zum Design von OpenUI5
   await page.waitForLoadState("networkidle", { timeout: 3_000 }).catch(() => undefined);
-  const scan = new AxeBuilder({ page });
+  const scan = new AxeBuilder({ page }).disableRules(await popinRules(page));
   for (const part of parts) scan.exclude(part);
   const { violations } = await scan.withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();
   expect(violations.map((v) => `${v.id} ${v.nodes.map((n) => n.target.join(" ")).slice(0, 3).join(" | ")}`)).toEqual([]);

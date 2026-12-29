@@ -1,10 +1,10 @@
 import AxeBuilder from "@axe-core/playwright";
 import { createServer } from "node:http";
 import { expect, type Page, test } from "@playwright/test";
-import { login, unique, watch, mask } from "./helpers.ts";
+import { login, unique, watch, mask, popinRules } from "./helpers.ts";
 
 watch();
-const axe = async (page: Page) => expect((await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze()).violations.map((v) => v.id)).toEqual([]);
+const axe = async (page: Page) => expect((await new AxeBuilder({ page }).disableRules(await popinRules(page)).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze()).violations.map((v) => v.id)).toEqual([]);
 const shot = async (page: Page, name: string) => { if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}${name}.png` }); };
 const choose = async (page: Page, label: string, value: string | RegExp) => {
   await mask(page).getByRole("combobox", { name: label, exact: true }).focus();

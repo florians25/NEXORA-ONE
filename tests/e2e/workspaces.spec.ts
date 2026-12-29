@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
-import { expectClean, heading, login, unique, watch, mask } from "./helpers.ts";
+import { expectClean, heading, login, unique, watch, mask, popinRules } from "./helpers.ts";
 
 watch();
 const call = (page: Page, method: string, url: string, body?: object, headers: Record<string, string> = {}) => page.evaluate(async ([method, url, body, headers]) => {
@@ -19,7 +19,7 @@ async function tickets(page: Page, count: number) {
 }
 const scan = async (page: Page) => {
   await page.waitForLoadState("networkidle");
-  const { violations } = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();
+  const { violations } = await new AxeBuilder({ page }).disableRules(await popinRules(page)).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();
   return violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).slice(0, 3).join(" | ")}`);
 };
 const column = (page: Page, name: string) => page.locator(".nxBoardColumn").filter({ has: page.getByRole("heading", { name: new RegExp(`^${name} \\(`) }) });

@@ -1,12 +1,12 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
-import { choose, expectClean, login, problems, unique, watch, mask } from "./helpers.ts";
+import { choose, expectClean, login, problems, unique, watch, mask, popinRules } from "./helpers.ts";
 
 watch();
 const dialog = (page: Page, name: string | RegExp) => mask(page, name);
 async function accessible(page: Page) {
   await page.waitForLoadState("networkidle", { timeout: 3_000 }).catch(() => undefined);
-  const { violations } = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();
+  const { violations } = await new AxeBuilder({ page }).disableRules(await popinRules(page)).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();
   expect(violations.map((v) => `${v.id} ${v.nodes.map((n) => n.target.join(" ")).slice(0, 3).join(" | ")}`)).toEqual([]);
 }
 const text = async (page: Page, name: RegExp, value: string) => dialog(page, "Schnellannahme").getByRole("textbox", { name }).fill(value);

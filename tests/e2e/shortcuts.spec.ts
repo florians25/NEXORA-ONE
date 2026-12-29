@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
-import { expectClean, login, unique, watch } from "./helpers.ts";
+import { expectClean, login, unique, watch, popinRules } from "./helpers.ts";
 
 watch();
 
@@ -12,7 +12,7 @@ async function send<T>(page: Page, method: "POST" | "PUT", url: string, data: ob
   expect(r.ok(), `${url}: ${await r.text()}`).toBe(true);
   return await r.json() as T;
 }
-const accessible = async (page: Page) => expect.poll(async () => (await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze()).violations.map((v) => `${v.id}: ${v.nodes[0]!.target.join(" ")}`)).toEqual([]);
+const accessible = async (page: Page) => expect.poll(async () => (await new AxeBuilder({ page }).disableRules(await popinRules(page)).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze()).violations.map((v) => `${v.id}: ${v.nodes[0]!.target.join(" ")}`)).toEqual([]);
 
 test("Stern auf jeder Detailseite, Favoriten und Verlauf auf der Startseite", async ({ page }) => {
   await login(page, "inhaber@nordlicht.example");

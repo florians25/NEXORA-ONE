@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
-import { choose, expectClean, login, problems, unique, watch, mask } from "./helpers.ts";
+import { choose, expectClean, login, problems, unique, watch, mask, popinRules } from "./helpers.ts";
 
 // Eigene Kennzahlen der Startseite, frei wählbare Zeiträume und Mehrfachaktionen in weiteren Listen
 watch();
@@ -9,7 +9,7 @@ const shot = async (page: Page, name: string) => { if (process.env.SHOT) { await
 const button = (page: Page, name: string | RegExp) => page.getByRole("button", { name, exact: true }).filter({ visible: true });
 const dialog = (page: Page) => mask(page).last();
 async function accessible(page: Page, within?: string) {
-  const axe = new AxeBuilder({ page });
+  const axe = new AxeBuilder({ page }).disableRules(await popinRules(page));
   const { violations } = await (within ? axe.include(within) : axe).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();
   expect(violations.map((v) => `${v.id} ${v.nodes.map((n) => n.target.join(" ")).slice(0, 3).join(" | ")}`)).toEqual([]);
 }

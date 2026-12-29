@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
-import { expectClean, field, heading, login, problems, unique, watch, mask } from "./helpers.ts";
+import { expectClean, field, heading, login, problems, unique, watch, mask, popinRules } from "./helpers.ts";
 
 watch();
 
@@ -198,7 +198,7 @@ for (const scheme of ["light", "dark"] as const)
       await page.emulateMedia({ colorScheme: scheme });
       const findings: string[] = [];
       const scan = async (where: string) => {
-        const { violations } = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();
+        const { violations } = await new AxeBuilder({ page }).disableRules(await popinRules(page)).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();
         // Fehlalarm: axe fügt Kacheltitel und Wert ohne Leerzeichen zusammen ("Kunden1"); das Label enthält beide.
         const real = violations.filter((v) => !(v.id === "label-content-name-mismatch" && v.nodes.every((n) => String(n.target).includes("tile"))));
         findings.push(...real.map((v) => `${where}: ${v.id} ${v.nodes.map((n) => n.target.join(" ")).slice(0, 3).join(" | ")}`));

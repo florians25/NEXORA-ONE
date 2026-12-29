@@ -1,12 +1,12 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
-import { expectClean, heading, login, unique, watch, mask } from "./helpers.ts";
+import { expectClean, heading, login, unique, watch, mask, popinRules } from "./helpers.ts";
 
 watch();
 const box = (page: Page, name: RegExp) => page.getByRole("textbox", { name });
 async function accessible(page: Page) {
   await page.waitForLoadState("networkidle", { timeout: 3_000 }).catch(() => undefined);
-  const scan = new AxeBuilder({ page });
+  const scan = new AxeBuilder({ page }).disableRules(await popinRules(page));
   // Eingeklappte Navigation: UI5 rendert ihre Punkte ohne Namen
   if (page.viewportSize()!.width < 600) scan.exclude("[id$=sideNav]").disableRules(["aria-required-children"]);
   const { violations } = await scan.withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();

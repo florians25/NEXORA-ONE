@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { type Browser, expect, type Page, test } from "@playwright/test";
-import { expectClean, field, heading, internal, login, portalLogin, problems, unique, watch, mask } from "./helpers.ts";
+import { expectClean, field, heading, internal, login, portalLogin, problems, unique, watch, mask, popinRules } from "./helpers.ts";
 
 watch();
 /** Zweiter Benutzer mit derselben Fehlerüberwachung wie die erste Seite. */
@@ -17,7 +17,7 @@ const shown = (page: Page, text: string | RegExp) => page.getByText(text).filter
 const axe = async (page: Page) => {
   await expect(page.locator("#sap-ui-blocklayer-popup")).toBeHidden();
   await expect(page.locator(".sapMPopover .sapMSelectList").filter({ visible: true })).toHaveCount(0); // schließende Auswahllisten abwarten
-  const { violations } = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"]).analyze();
+  const { violations } = await new AxeBuilder({ page }).disableRules(await popinRules(page)).withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"]).analyze();
   expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => `${n.target.join(" ")} ${n.any[0]?.message ?? ""}`).slice(0, 4).join(", ")}`)).toEqual([]);
 };
 

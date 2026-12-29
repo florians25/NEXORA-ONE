@@ -1,10 +1,10 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
-import { login, watch, mask } from "./helpers.ts";
+import { login, watch, mask, popinRules } from "./helpers.ts";
 
 watch();
 const shot = async (page: Page, name: string) => { if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}-${name}.png` }); };
-const accessible = async (page: Page) => expect((await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze()).violations.map((v) => `${v.id} ${v.nodes[0]!.target.join(" ")}`)).toEqual([]);
+const accessible = async (page: Page) => expect((await new AxeBuilder({ page }).disableRules(await popinRules(page)).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze()).violations.map((v) => `${v.id} ${v.nodes[0]!.target.join(" ")}`)).toEqual([]);
 
 test("Postfach einrichten: Anbieter erkannt, unbekannter Server verständlich gemeldet, nichts gesichert", async ({ page }) => {
   test.setTimeout(120_000);

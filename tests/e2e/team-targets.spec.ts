@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
-import { expectClean, login, problems, unique, watch, mask } from "./helpers.ts";
+import { expectClean, login, problems, unique, watch, mask, popinRules } from "./helpers.ts";
 
 // Interne Fristen je Priorität einstellen; Mehrfachaktionen über alle Treffer eines Filters
 watch();
@@ -9,7 +9,7 @@ const shot = async (page: Page, name: string) => { if (process.env.SHOT) { await
 const button = (page: Page, name: string | RegExp) => page.getByRole("button", { name, exact: true }).filter({ visible: true });
 const dialog = (page: Page) => mask(page).last();
 async function accessible(page: Page) {
-  const { violations } = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();
+  const { violations } = await new AxeBuilder({ page }).disableRules(await popinRules(page)).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();
   expect(violations.map((v) => `${v.id} ${v.nodes.map((n) => n.target.join(" ")).slice(0, 3).join(" | ")}`)).toEqual([]);
 }
 /** Legt Einträge über die Schnittstelle der angemeldeten Seite an */

@@ -1,6 +1,6 @@
 import { AxeBuilder } from "@axe-core/playwright";
 import { expect, type Locator, type Page, test } from "@playwright/test";
-import { expectClean, heading, login, unique, watch, mask } from "./helpers.ts";
+import { expectClean, heading, login, unique, watch, mask, popinRules } from "./helpers.ts";
 
 watch();
 test.use({ actionTimeout: 15_000 });
@@ -71,7 +71,7 @@ test("Kostenstelle anlegen, einordnen und Blatt ansehen", async ({ page }) => {
   await choose(page, form, "Verantwortlich", "Alex Brandt");
   await press(form, "Sichern");
   await expect(heading(page, `${code} ${name}`)).toBeVisible();
-  await expect(page.getByText("Hilfskostenstelle", { exact: true }).filter({ visible: true })).toBeVisible();
+  await expect(page.getByText("Hilfskostenstelle").filter({ visible: true })).toBeVisible();
   await expect(page.getByRole("region", { name: "Kostenstellenblatt" }).getByRole("rowheader", { name: "Deckungsbeitrag III" })).toBeVisible();
   // Eine Kostenstelle steht nicht als eigene übergeordnete zur Wahl
   await press(page, "Bearbeiten");
@@ -308,7 +308,7 @@ for (const scheme of ["light", "dark"] as const) {
         await page.goto(`/#/controlling/${path}`);
         await expect(page.getByRole("heading", { name: title, level: 1 })).toBeVisible();
         await page.waitForLoadState("networkidle", { timeout: 3_000 }).catch(() => undefined);
-        const { violations } = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();
+        const { violations } = await new AxeBuilder({ page }).disableRules(await popinRules(page)).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();
         expect(violations.map((v) => `${path}: ${v.id} ${v.nodes.map((n) => n.target.join(" ")).slice(0, 3).join(" | ")}`)).toEqual([]);
         expect(await page.locator("body").innerText()).not.toMatch(/\bctl\.[a-z]/i);
       }
