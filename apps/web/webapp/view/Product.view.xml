@@ -1,51 +1,25 @@
-<mvc:View controllerName="nexora.web.controller.Product" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:core="sap.ui.core" xmlns:form="sap.ui.layout.form" xmlns:uxap="sap.uxap" xmlns:nx="nexora.web.control">
-	<uxap:ObjectPageLayout useIconTabBar="true" id="page" visible="{= ${o>/state} === 'ready' }" upperCaseAnchorBar="false">
-		<uxap:dependents><core:CommandExecution command="Edit" execute=".onEdit"/></uxap:dependents>
-		<uxap:headerTitle><uxap:ObjectPageDynamicHeaderTitle>
-			<uxap:breadcrumbs><Breadcrumbs><Link text="{i18n>sal.products}" press=".onNavBack"/></Breadcrumbs></uxap:breadcrumbs>
-			<uxap:heading><Title id="title" text="{o>/Name}" level="H1" wrapping="true"/></uxap:heading>
-			<uxap:content><HBox renderType="Bare" class="salNumber"><Text wrapping="false" text="{o>/Number}"/><ObjectStatus text="{= ${o>/Active} ? ${i18n>sal.active} : ${i18n>sal.inactive} }" state="{= ${o>/Active} ? 'Success' : 'None' }"/></HBox></uxap:content>
-			<uxap:actions><Button id="edit" text="{i18n>edit}" type="Emphasized" press=".onEdit" visible="{= !!${o>/editable} }"/><Button id="moreData" text="{i18n>sal.moreData}" press=".onMoreData" visible="{= !!${o>/editable} }"><layoutData><OverflowToolbarLayoutData priority="AlwaysOverflow"/></layoutData></Button><Button id="copy" text="{i18n>sal.product.copy}" press=".onCopy" visible="{= !!${o>/editable} }"><layoutData><OverflowToolbarLayoutData priority="AlwaysOverflow"/></layoutData></Button></uxap:actions>
-		</uxap:ObjectPageDynamicHeaderTitle></uxap:headerTitle>
-		<uxap:headerContent><VBox renderType="Bare" class="nxStack salHeader">
-			<FlexBox renderType="Bare" class="nxKpis salKpis">
-				<nx:Kpi label="{i18n>sal.salesPrice}" value="{path: 'o>/SalesPrice', formatter: '.sf.price'}" hint="{i18n>sal.per} {o>/Unit}"/>
-				<nx:Kpi visible="{= !!${o>/costs} }" label="{i18n>sal.purchasePrice}" value="{path: 'o>/PurchasePrice', formatter: '.sf.price'}" hint="{i18n>sal.internalOnly}"/>
-				<nx:Kpi visible="{= ${o>/margin} !== null }" label="{i18n>sal.marginRate}" value="{path: 'o>/margin', formatter: '.sf.percent'}" hint="{i18n>sal.internalOnly}"/>
-				<nx:Kpi visible="{= !!${o>/hourly} }" label="{i18n>sal.hourly}" value="{path: 'o>/hourly', formatter: '.sf.price'}" hint="{i18n>sal.hourlyHint}"/>
-				<nx:Kpi visible="{= !!${o>/bundle} }" label="{i18n>sal.components}" value="{= '' + (${o>/Components/length} || 0) }"/>
-				<nx:Kpi visible="{= !!${o>/internal} }" label="{i18n>sal.specialPrices}" value="{= '' + (${o>/prices/length} || 0) }"/>
+<mvc:View controllerName="nexora.web.controller.Product" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:core="sap.ui.core" xmlns:form="sap.ui.layout.form" xmlns:f="sap.f">
+	<f:DynamicPage id="page" backgroundDesign="List" preserveHeaderStateOnScroll="false" visible="{= ${o>/state} === 'ready' }">
+		<f:dependents><core:CommandExecution command="Edit" execute=".onEdit"/></f:dependents>
+		<f:title><f:DynamicPageTitle>
+			<f:breadcrumbs><Breadcrumbs><Link text="{i18n>sal.products}" press=".onNavBack"/></Breadcrumbs></f:breadcrumbs>
+			<f:heading><Title id="title" text="{o>/Name}" level="H1" wrapping="true"/></f:heading>
+			<f:content><ObjectStatus text="{= ${o>/Active} ? ${i18n>sal.active} : ${i18n>sal.inactive} }" state="{= ${o>/Active} ? 'Success' : 'None' }"/></f:content>
+			<f:actions><Button id="edit" text="{i18n>edit}" type="Emphasized" press=".onEdit" visible="{= !!${o>/editable} }"/><Button id="moreData" text="{i18n>sal.moreData}" press=".onMoreData" visible="{= !!${o>/editable} }"><layoutData><OverflowToolbarLayoutData priority="AlwaysOverflow"/></layoutData></Button><Button id="copy" text="{i18n>sal.product.copy}" press=".onCopy" visible="{= !!${o>/editable} }"><layoutData><OverflowToolbarLayoutData priority="AlwaysOverflow"/></layoutData></Button></f:actions>
+		</f:DynamicPageTitle></f:title>
+		<f:header><f:DynamicPageHeader pinnable="false"><VBox renderType="Bare" class="nxStack">
+			<FlexBox wrap="Wrap" class="nxTiles nxFacts">
+				<ObjectAttribute title="{i18n>sal.productKind}" text="{path: 'o>/type', formatter: '.sf.kind'}"/>
+				<ObjectAttribute title="{i18n>sal.salesPrice}" text="{path: 'o>/SalesPrice', formatter: '.sf.price'} {i18n>sal.per} {o>/Unit}"/>
+				<ObjectAttribute title="{i18n>sal.purchasePrice}" text="{path: 'o>/PurchasePrice', formatter: '.sf.price'}" visible="{= !!${o>/costs} }"/>
+				<ObjectAttribute title="{i18n>sal.marginRate}" text="{path: 'o>/margin', formatter: '.sf.percent'}" visible="{= ${o>/margin} !== null }"/>
+				<ObjectAttribute title="{i18n>sal.hourly}" text="{path: 'o>/hourly', formatter: '.sf.price'}" visible="{= !!${o>/hourly} }"/>
+				<ObjectStatus title="{i18n>pur.available}" text="{parts: ['goods>/available', 'goods>/unit'], formatter: '.goods.sf.amount'}" state="{= ${goods>/shortage} ? 'Warning' : 'None' }" visible="{= !!${goods>/hasStock} }"/>
 			</FlexBox>
-		</VBox></uxap:headerContent>
-		<uxap:sections>
-			<uxap:ObjectPageSection titleUppercase="false" title="{i18n>sal.overview}"><uxap:subSections><uxap:ObjectPageSubSection><uxap:blocks>
-				<form:SimpleForm class="nxForm" layout="ResponsiveGridLayout" labelSpanL="12" labelSpanM="12" labelSpanS="12" columnsXL="2" columnsL="2" columnsM="2" singleContainerFullSize="false">
-					<core:Title text="{i18n>sal.masterData}"/>
-					<Label text="{i18n>description}"/><Text text="{= ${o>/Description} || '–' }" renderWhitespace="true"/>
-					<Label text="{i18n>sal.productKind}"/><Text text="{path: 'o>/type', formatter: '.sf.kind'}"/>
-					<Label text="{i18n>sal.group}"/><Text text="{= ${o>/Group/Name} || '–' }"/>
-					<Label text="{i18n>sal.unit}"/><Text text="{o>/Unit}"/>
-					<Label text="{i18n>sal.taxClass}"/><Text text="{path: 'o>/TaxClass', formatter: '.sf.tax'}"/>
-					<Label text="{i18n>sal.reverseCharge}" visible="{= !!${o>/ReverseChargeGoods} }"/><Text text="{i18n>bool.true}" visible="{= !!${o>/ReverseChargeGoods} }"/>
-					<Label text="{i18n>sal.construction}" visible="{= ${o>/Kind} === 'service' || ${o>/Kind} === 'flat' }"/><Text text="{= ${o>/Construction} ? ${i18n>bool.true} : ${i18n>bool.false} }" visible="{= ${o>/Kind} === 'service' || ${o>/Kind} === 'flat' }"/>
-					<Label text="{i18n>sal.plannedMinutes}" visible="{= !!${o>/PlannedMinutes} }"/><Text text="{o>/PlannedMinutes} {i18n>sal.minutes}" visible="{= !!${o>/PlannedMinutes} }"/>
-					<Label text="{i18n>sal.successor}" visible="{= !!${o>/SuccessorID} }"/><Link text="{o>/Successor/Name} ({o>/Successor/Number})" press=".onSuccessor" visible="{= !!${o>/SuccessorID} }"/>
-					<core:Title text="{= ${o>/goods} ? ${i18n>sal.logistics} : ${i18n>sal.furtherData} }"/>
-					<Label text="{i18n>sal.stocked}" visible="{= !!${o>/goods} }"/><Text text="{= ${o>/Stocked} ? ${i18n>bool.true} : ${i18n>bool.false} }" visible="{= !!${o>/goods} }"/>
-					<Label text="{i18n>sal.trackingLabel}" visible="{= !!${o>/Stocked} }"/><Text text="{path: 'o>/Tracking', formatter: '.sf.tracking'}" visible="{= !!${o>/Stocked} }"/>
-					<Label text="{i18n>sal.manufacturer}" visible="{= !!${o>/goods} || !!${o>/Manufacturer} }"/><Text text="{= ${o>/Manufacturer} || '–' }" visible="{= !!${o>/goods} || !!${o>/Manufacturer} }"/>
-					<Label text="{i18n>sal.manufacturerNumber}" visible="{= !!${o>/goods} || !!${o>/ManufacturerNumber} }"/><Text text="{= ${o>/ManufacturerNumber} || '–' }" visible="{= !!${o>/goods} || !!${o>/ManufacturerNumber} }"/>
-					<Label text="{i18n>sal.gtin}" visible="{= !!${o>/goods} }"/><Text text="{= ${o>/Gtin} || '–' }" visible="{= !!${o>/goods} }"/>
-					<Label text="{i18n>sal.warrantyMonths}" visible="{= !!${o>/WarrantyMonths} }"/><Text text="{o>/WarrantyMonths} {i18n>sal.months}" visible="{= !!${o>/WarrantyMonths} }"/>
-					<Label text="{i18n>sal.netWeight}" visible="{= !!${o>/NetWeight} }"/><Text text="{path: 'o>/NetWeight', formatter: '.sf.quantity'} kg" visible="{= !!${o>/NetWeight} }"/>
-					<Label text="{i18n>sal.originCountry}" visible="{= !!${o>/OriginCountry} }"/><Text text="{o>/OriginCountry}" visible="{= !!${o>/OriginCountry} }"/>
-					<Label text="{i18n>sal.customsNumber}" visible="{= !!${o>/CustomsNumber} }"/><Text text="{o>/CustomsNumber}" visible="{= !!${o>/CustomsNumber} }"/>
-					<Label text="{i18n>sal.website}" visible="{= !!${o>/Website} }"/><Link text="{o>/Website}" href="{o>/Website}" target="_blank" wrapping="true" visible="{= !!${o>/Website} }"/>
-					<Label text="{i18n>sal.purchaseText}" visible="{= !!${o>/PurchaseText} }"/><Text text="{o>/PurchaseText}" visible="{= !!${o>/PurchaseText} }"/>
-					<Label text="{i18n>sal.internalNote}" visible="{= !!${o>/InternalNote} }"/><Text renderWhitespace="true" text="{o>/InternalNote}" visible="{= !!${o>/InternalNote} }"/>
-				</form:SimpleForm>
-			</uxap:blocks></uxap:ObjectPageSubSection></uxap:subSections></uxap:ObjectPageSection>
-			<uxap:ObjectPageSection titleUppercase="false" title="{i18n>sal.componentList}" visible="{= !!${o>/bundle} }"><uxap:subSections><uxap:ObjectPageSubSection><uxap:blocks>
+		</VBox></f:DynamicPageHeader></f:header>
+		<f:content><VBox renderType="Bare" class="nxWorkHost"><VBox renderType="Bare" class="nxWork">
+				<VBox id="main" renderType="Bare" class="nxStack nxWorkMain"><IconTabBar id="tabs" headerMode="Inline" expandable="false" backgroundDesign="Transparent" class="nxTabs"><items>
+						<IconTabFilter key="components" text="{i18n>sal.componentList}" count="{= ${o>/Components/length} || '' }" visible="{= !!${o>/bundle} }"><VBox renderType="Bare" class="nxStack" id="tab-components">
 				<Table id="components" noDataText="{i18n>sal.noComponents}" autoPopinMode="true" ariaLabelledBy="componentsTitle" items="{path: 'o>/Components', templateShareable: false}">
 					<headerToolbar><OverflowToolbar><Title id="componentsTitle" text="{i18n>sal.componentList}" level="H3"/><ToolbarSpacer/><Button id="addComponent" text="{i18n>sal.addComponent}" press=".onAddComponent" visible="{= !!${o>/editable} }"/></OverflowToolbar></headerToolbar>
 					<infoToolbar><OverflowToolbar design="Info"><Text text="{i18n>sal.componentHint}"/></OverflowToolbar></infoToolbar>
@@ -53,9 +27,46 @@
 					<items><ColumnListItem type="Navigation" press=".onOpenComponent" vAlign="Middle"><ObjectIdentifier title="{o>Product/Name}" text="{o>Product/Number}"/><Text text="{parts: ['o>Quantity', 'o>Product/Unit'], formatter: '.sf.amount'}"/><Text text="{path: 'o>Product/SalesPrice', formatter: '.sf.price'}"/><Text text="{= ${o>Product/Stocked} ? ${i18n>bool.true} : ${i18n>bool.false} }"/>
 						<Button icon="sap-icon://edit" type="Transparent" tooltip="{i18n>edit}: {o>Product/Name}" press=".onEditComponent" visible="{= !!${o>/editable} }"/></ColumnListItem></items>
 				</Table>
-			</uxap:blocks></uxap:ObjectPageSubSection></uxap:subSections></uxap:ObjectPageSection>
-		</uxap:sections>
-	</uxap:ObjectPageLayout>
+						</VBox></IconTabFilter>
+						<IconTabFilter key="goods" text="{goods>/title}" visible="{= !!${goods>/id} }"><VBox id="goodsHost" renderType="Bare" class="nxStack"/></IconTabFilter>
+						<IconTabFilter key="prices" text="{i18n>sal.prices}" count="{= ${o>/prices/length} || '' }" visible="{= !!${o>/internal} }"><VBox id="pricesHost" renderType="Bare" class="nxStack"/></IconTabFilter>
+						<IconTabFilter key="spare" text="{i18n>rep.fits}" count="{= ${o>/spare/models/length} || '' }" visible="{= !!${o>/mayRepair} &amp;&amp; (!!${o>/spare} || ${o>/type} === 'spare') }"><VBox id="spareHost" renderType="Bare" class="nxStack"/></IconTabFilter>
+						<IconTabFilter key="usage" text="{i18n>sal.usage}" count="{= ( ${o>/usage/length} + ${o>/Bundles/length} ) || '' }" visible="{= !!${o>/maySales} }"><VBox id="usageHost" renderType="Bare" class="nxStack"/></IconTabFilter>
+						<IconTabFilter key="files" text="{i18n>tab.files}"><VBox id="filesHost" renderType="Bare" class="nxStack"/></IconTabFilter>
+				</items></IconTabBar></VBox>
+				<VBox id="side" renderType="Bare" class="nxStack nxWorkSide">
+					<VBox id="dataCard" renderType="Bare" class="nxCard"><Title text="{i18n>sal.masterData}" level="H2"/>
+						<Text id="description" text="{o>/Description}" renderWhitespace="true" visible="{= !!${o>/Description} }"/>
+						<form:SimpleForm layout="ResponsiveGridLayout" labelSpanXL="5" labelSpanL="5" labelSpanM="5" labelSpanS="5" columnsXL="1" columnsL="1" columnsM="1" backgroundDesign="Transparent" ariaLabelledBy="title">
+							<Label text="{i18n>number}"/><Text text="{o>/Number}"/>
+							<Label text="{i18n>sal.group}"/><Text text="{= ${o>/Group/Name} || '–' }"/>
+							<Label text="{i18n>sal.unit}"/><Text text="{o>/Unit}"/>
+							<Label text="{i18n>sal.taxClass}"/><Text text="{path: 'o>/TaxClass', formatter: '.sf.tax'}"/>
+							<Label text="{i18n>sal.reverseCharge}" visible="{= !!${o>/ReverseChargeGoods} }"/><Text text="{i18n>bool.true}" visible="{= !!${o>/ReverseChargeGoods} }"/>
+							<Label text="{i18n>sal.construction}" visible="{= ${o>/Kind} === 'service' || ${o>/Kind} === 'flat' }"/><Text text="{= ${o>/Construction} ? ${i18n>bool.true} : ${i18n>bool.false} }" visible="{= ${o>/Kind} === 'service' || ${o>/Kind} === 'flat' }"/>
+							<Label text="{i18n>sal.plannedMinutes}" visible="{= !!${o>/PlannedMinutes} }"/><Text text="{o>/PlannedMinutes} {i18n>sal.minutes}" visible="{= !!${o>/PlannedMinutes} }"/>
+							<Label text="{i18n>sal.successor}" visible="{= !!${o>/SuccessorID} }"/><Link text="{o>/Successor/Name} ({o>/Successor/Number})" wrapping="true" press=".onSuccessor" visible="{= !!${o>/SuccessorID} }"/>
+						</form:SimpleForm>
+					</VBox>
+					<VBox id="makerCard" renderType="Bare" class="nxCard"><Title text="{= ${o>/goods} ? ${i18n>sal.logistics} : ${i18n>sal.furtherData} }" level="H2"/>
+						<form:SimpleForm layout="ResponsiveGridLayout" labelSpanXL="5" labelSpanL="5" labelSpanM="5" labelSpanS="5" columnsXL="1" columnsL="1" columnsM="1" backgroundDesign="Transparent" ariaLabelledBy="title">
+							<Label text="{i18n>sal.stocked}" visible="{= !!${o>/goods} }"/><Text text="{= ${o>/Stocked} ? ${i18n>bool.true} : ${i18n>bool.false} }" visible="{= !!${o>/goods} }"/>
+							<Label text="{i18n>sal.trackingLabel}" visible="{= !!${o>/Stocked} }"/><Text text="{path: 'o>/Tracking', formatter: '.sf.tracking'}" visible="{= !!${o>/Stocked} }"/>
+							<Label text="{i18n>sal.manufacturer}"/><Text text="{= ${o>/Manufacturer} || '–' }" renderWhitespace="true"/>
+							<Label text="{i18n>sal.manufacturerNumber}"/><Text text="{= ${o>/ManufacturerNumber} || '–' }" renderWhitespace="true"/>
+							<Label text="{i18n>sal.gtin}"/><Text text="{= ${o>/Gtin} || '–' }" renderWhitespace="true"/>
+							<Label text="{i18n>sal.warrantyMonths}" visible="{= !!${o>/WarrantyMonths} }"/><Text text="{o>/WarrantyMonths} {i18n>sal.months}" visible="{= !!${o>/WarrantyMonths} }"/>
+							<Label text="{i18n>sal.netWeight}" visible="{= !!${o>/NetWeight} }"/><Text text="{path: 'o>/NetWeight', formatter: '.sf.quantity'} kg" visible="{= !!${o>/NetWeight} }"/>
+							<Label text="{i18n>sal.originCountry}"/><Text text="{= ${o>/OriginCountry} || '–' }" renderWhitespace="true"/>
+							<Label text="{i18n>sal.customsNumber}"/><Text text="{= ${o>/CustomsNumber} || '–' }" renderWhitespace="true"/>
+							<Label text="{i18n>sal.purchaseText}"/><Text text="{= ${o>/PurchaseText} || '–' }" renderWhitespace="true"/>
+							<Label text="{i18n>sal.internalNote}"/><Text text="{= ${o>/InternalNote} || '–' }" renderWhitespace="true"/>
+							<Label text="{i18n>sal.website}" visible="{= !!${o>/Website} }"/><Link text="{o>/Website}" href="{o>/Website}" target="_blank" wrapping="true" visible="{= !!${o>/Website} }"/>
+						</form:SimpleForm>
+					</VBox>
+				</VBox>
+		</VBox></VBox></f:content>
+	</f:DynamicPage>
 	<IllustratedMessage visible="{= ${o>/state} === 'missing' }" illustrationType="sapIllus-PageNotFound" title="{i18n>notFoundTitle}" description="{i18n>notFoundText}"/>
 	<IllustratedMessage visible="{= ${o>/state} === 'failed' }" illustrationType="sapIllus-UnableToLoad" title="{i18n>sal.failed}" description="{i18n>sal.failedText}"><additionalContent><Button text="{i18n>sal.retry}" press=".onReload"/></additionalContent></IllustratedMessage>
 </mvc:View>

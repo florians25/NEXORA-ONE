@@ -166,6 +166,8 @@ export async function supplierInvoicesPlugin(app: FastifyInstance, { db, stores,
       id: v.id, number: v.number, version: v.version, kind: v.kind, status: v.status, statusNote: v.status_note, channel: v.channel, supplierId: v.supplier_id, supplierName: v.supplier, supplierNumber: v.supplier_number, invoiceDate: v.invoiceDate, receivedOn: v.receivedOn, dueOn: v.dueOn,
       serviceFrom: v.serviceFrom, serviceTo: v.serviceTo, currency: v.currency, netTotal: v.net_total, taxTotal: v.tax_total, grossTotal: v.gross_total, recipientTax: v.recipient_tax, correctsId: v.corrects_id, correctsNumber: v.corrects, createdBy: v.created_by_name, createdAt: v.created_at,
       approvedBy: v.approved_by_name, approvedAt: v.approved_at, approvalKind: v.approval_kind, items: m.items,
+      // Was noch zu zahlen ist; vor der Freigabe gibt es keinen offenen Posten
+      openAmount: requirePrincipal(req).permissions.has("finance.read") ? (await c.query("SELECT open_amount::text AS open FROM open_item WHERE supplier_invoice_id = $1 AND kind = 'document'", [v.id])).rows[0]?.open ?? null : null,
       costs: ["rejected", "cancelled"].includes(v.status) ? [] : await invoiceCosts(c, v.id),
       // Nach der Entscheidung gilt der Stand, der ihr zugrunde lag
       deviations: decided ? v.deviations : allDeviations(m),

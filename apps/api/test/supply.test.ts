@@ -148,6 +148,15 @@ describe("Abnahmefall 13.3: fünf Geräte mit Seriennummer", () => {
     expect((await ok(nord.get(`${R}/stock/assets/${known}/origin`), 200)).value).toMatchObject([{ id: first.id, number: "VB-1", documentType: "delivery", documentId: d.id, documentNumber: view.number, endedAt: null }]);
     expect((await mara.get(`${R}/stock/assets/${known}/origin`)).status).toBe(403);
     expect((await ok(sued.get(`${R}/stock/assets/${known}/origin`), 200)).value).toEqual([]);
+    // Zusammenhang am Stammsatz: nur direkt verbundene Vorgänge; das Gerät selbst taucht im Belegfluss der Lieferung nicht auf
+    const flow = async (who: TestClient, type: string, id: string) => (await ok(who.get(`${R}/document-flow/${type}/${id}`), 200)).nodes.map((n: any) => [n.depth, n.type, n.number]);
+    const ticket = await ok(nord.call("POST", `${O}/Tickets`, { PartnerID: bakery, Type: "incident", Title: "Kasse druckt nicht", Description: "Test" }));
+    await ok(nord.call("POST", `${O}/TicketItems`, { TicketID: ticket.ID, CiID: known }));
+    expect(await flow(nord, "asset", known)).toEqual([[-1, "delivery", view.number], [-1, "serial", "VB-1"], [0, "asset", expect.any(String)], [1, "ticket", ticket.Number]]);
+    expect(await flow(nord, "serial", first.id)).toEqual(expect.arrayContaining([[0, "serial", "VB-1"], [1, "delivery", view.number], [1, "asset", expect.any(String)]]));
+    expect((await flow(nord, "delivery", d.id)).map((n: unknown[]) => n[1])).not.toContain("asset");
+    expect((await sued.get(`${R}/document-flow/asset/${known}`)).status).toBe(404);
+    expect((await mara.get(`${R}/document-flow/asset/${known}`)).status).toBe(403);
   });
   test("Seriennummern sind je Artikel eindeutig und nicht änderbar", async () => {
     const again = await placeOrder([{ productId: item, quantity: "2" }]);

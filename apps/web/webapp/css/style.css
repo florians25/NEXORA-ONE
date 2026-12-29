@@ -597,8 +597,9 @@ button.nxKpi:focus-visible { outline: 2px solid var(--sapContent_FocusColor); ou
 .mbFind > .purFind { flex: 0 1 20rem; margin-bottom: 0.5rem; }
 .mbFind > .nxFilterBar { flex: 1 1 40rem; min-width: 0; }
 /* Leere Tabelle: eine Zeile Text statt Spaltenköpfen ohne Inhalt */
-.sapUxAPObjectPageLayout .sapMListTbl:has(> tbody > .sapMListTblNoData, > tbody > .sapMListNoData, .sapMListTblNoData) > thead { display: none; }
-.sapUxAPObjectPageLayout .sapMListTblCellNoData { text-align: left; color: var(--sapContent_LabelColor); }
+.nxTabs .sapMListTbl:has(.sapMListTblNoData, .sapMListTblCellNoData) > thead, .sapUxAPObjectPageLayout .sapMListTbl:has(> tbody > .sapMListTblNoData, > tbody > .sapMListNoData, .sapMListTblNoData) > thead { display: none; }
+.nxTabs .sapMListTblCellNoData, .sapUxAPObjectPageLayout .sapMListTblCellNoData { text-align: left; color: var(--sapContent_LabelColor); }
+.nxWorkSide > .nxCard:has(.sapUiFormElementLbl.nxEmpty):not(:has(.sapUiFormElementLbl:not(.nxEmpty), .sapMLnk, .sapMList, .sapMBtn:not(.sapMPanelExpandableIcon))) { display: none; }
 /* Abschnitt mit Angaben, von denen keine ausgefüllt ist: ohne Überschrift ins Leere */
 .sapUxAPObjectPageSubSection:has(.sapUiFormElementLbl.nxEmpty):not(:has(.sapUiFormElementLbl:not(.nxEmpty), .sapMListTbl, .sapMList, .sapMBtn:not(.sapUxAPSubSectionSeeMoreContainer .sapMBtn, .sapMTBHiddenElement))) { display: none; }
 

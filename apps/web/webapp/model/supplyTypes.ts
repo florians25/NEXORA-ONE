@@ -25,7 +25,7 @@ export interface Replies { replies: SupplierReply[]; pendingReplies: PendingRepl
 export interface PurchaseOrder extends Replies {
 	mails: SupplierMail[]; supplierEmail: string;
 	id: string; number: string; revision: number; version: number; status: string; supplierId: string; supplierName: string; contactId: string | null; expectedOn: string | null; paymentTermId: string | null; note: string; internalNote: string; netTotal: string; orderDate: string; totals: { net: string; taxes: { rate: string; net: string; tax: string }[]; gross: string };
-	shipPartnerId: string | null; shipPartnerName: string | null; shipSiteId: string | null; salesDocumentId: string | null; salesNumber: string | null; confirmationNumber: string; confirmedOn: string | null; announcedOn: string | null; createdBy: string;
+	shipPartnerId: string | null; shipPartnerName: string | null; shipSiteId: string | null; salesDocumentId: string | null; salesNumber: string | null; confirmationNumber: string; confirmedOn: string | null; announcedOn: string | null; createdBy: string; approvedBy: string | null;
 	receivedPercent: number; openItems: number; items: PurchaseItem[]; references: Reference[]; inbound: { id: string; status: string }[]; receipts: { id: string }[]; invoices: { id: string }[];
 }
 export interface Receivable {

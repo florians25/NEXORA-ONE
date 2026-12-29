@@ -8,6 +8,7 @@ import { etag, splitSerials } from "../service/SupplyDialogs";
 import { showUrl } from "../service/Signing";
 import { isOut, mailOrder, mailRows, owesCancellation } from "../service/SupplyMail";
 import { newId } from "../service/Timer";
+import { path } from "../service/workPage";
 import { R } from "./OrderBase";
 import PurchaseLines from "./PurchaseLines";
 import { openRecord, type Option } from "./RecordDialog";
@@ -24,9 +25,13 @@ export default class PurchaseOrder extends SupplyBase {
 	private approval: RecordExtras | undefined;
 	lines: PurchaseLines;
 	onInit() {
+		this.workPage("purchase", ["supplierCard", "moneyCard", "infoCard"], [
+			{ id: "announce", text: this.text("pur.inbound.create"), model: "d", path: "/mayAnnounce", press: () => void this.onAnnounce() },
+			{ id: "invoice", text: this.text("pur.invoice.create"), model: "d", path: "/mayInvoice", press: () => void this.onInvoice() }
+		]);
 		this.lines = new PurchaseLines(this);
 		this.page("purchaseOrder", "purchase/orders", (o: Order) => ({
-			...this.messages(o), mailed: o.mails.some((m) => m.revision === o.revision && isOut(m)),
+			...this.messages(o), steps: o.status === "cancelled" ? null : this.steps(o), mayAnnounce: this.may("stock.write") && o.status === "ordered", mayInvoice: this.may("purchase.write") && ["ordered", "completed"].includes(o.status), mailed: o.mails.some((m) => m.revision === o.revision && isOut(m)),
 			mailRows: mailRows(this, o.number, o.mails), cancelMail: this.may("purchase.write") && owesCancellation(o.status, o.mails),
 			agreementOffers: o.status === "draft" ? [...new Map(o.items.flatMap((i) => (i.agreementOffer ? [[i.agreementOffer.id, i.agreementOffer] as const] : []))).values()] : [],
 			agreementId: o.items.find((i) => i.agreementId)?.agreementId, agreementNumbers: [...new Set(o.items.flatMap((i) => i.agreementNumber ?? []))].join(", "),
@@ -43,8 +48,13 @@ export default class PurchaseOrder extends SupplyBase {
 			if (this.json("d").getProperty("/state") !== "ready") return;
 			const o = this.order();
 			this.lines.show(o, o.status === "draft" && this.may("purchase.write"));
-			void (this.approval ??= new RecordExtras(this, "purchase_order", "page", () => this.reload())).load(this.key);
+			void (this.approval ??= new RecordExtras(this, "purchase_order", "side", () => this.reload())).load(this.key);
 		};
+	}
+	private steps(o: Order & { approvedBy: string | null }) {
+		const names = ["draft", "approval", "place", "supply", "bill"].map((x) => this.text(`mb.po.step.${x}`)), billed = o.items.length > 0 && o.items.every((i) => Number(i.invoiced) >= Number(i.received) && Number(i.received) > 0);
+		const at = { draft: 0, approval: 1, approved: 2, ordered: o.receivedPercent === 100 ? 4 : 3 }[o.status] ?? (billed ? 5 : 4);
+		return path(names, at, at > 1 && !o.approvedBy ? [1] : []);
 	}
 	order() { return this.doc<Order>(); }
 	refreshOrder() { return this.reload(); }

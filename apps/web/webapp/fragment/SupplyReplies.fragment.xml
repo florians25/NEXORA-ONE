@@ -1,6 +1,5 @@
-<core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core" xmlns:uxap="sap.uxap">
-	<uxap:ObjectPageSection id="messages" titleUppercase="false" showTitle="false" title="{i18n>pur.reply.title}" visible="{= !!${d>/messages/0} }"><uxap:subSections><uxap:ObjectPageSubSection><uxap:blocks>
-		<List id="replies" items="{path: 'd>/messages', templateShareable: false}">
+<VBox xmlns="sap.m" renderType="Bare" class="nxStack" visible="{= !!${d>/messages/0} }">
+	<List id="replies" items="{path: 'd>/messages', templateShareable: false}">
 			<headerToolbar><OverflowToolbar><Title text="{i18n>pur.reply.title}" level="H2"/></OverflowToolbar></headerToolbar>
 			<items><CustomListItem>
 				<VBox renderType="Bare" class="nxStack sapUiSmallMargin">
@@ -31,5 +30,4 @@
 				</VBox>
 			</CustomListItem></items>
 		</List>
-	</uxap:blocks></uxap:ObjectPageSubSection></uxap:subSections></uxap:ObjectPageSection>
-</core:FragmentDefinition>
+</VBox>

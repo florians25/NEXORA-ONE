@@ -1,4 +1,5 @@
-<uxap:ObjectPageSection xmlns="sap.m" xmlns:core="sap.ui.core" xmlns:uxap="sap.uxap" id="inventorySection" titleUppercase="false" title="{i18n>inv.usage}"><uxap:subSections><uxap:ObjectPageSubSection><uxap:blocks>
+<VBox xmlns="sap.m" renderType="Bare" class="nxStack">
+	<!-- Nur mit dem Recht ci.internal laden; Daten aus /api/v1/inventory/items -->
 	<!-- Nur mit dem Recht ci.internal laden; Daten aus /api/v1/inventory/items -->
 	<VBox renderType="Bare" class="nxStack">
 		<VBox renderType="Bare">
@@ -19,4 +20,4 @@
 				<Text text="{path: 'inv>at', formatter: '.formatter.dateTime'}"/><Text text="{inv>by}"/></ColumnListItem></items>
 		</Table>
 	</VBox>
-</uxap:blocks></uxap:ObjectPageSubSection></uxap:subSections></uxap:ObjectPageSection>
+</VBox>

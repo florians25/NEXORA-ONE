@@ -17,7 +17,7 @@ export interface NextStep { id: string; text: string; model: string; path: strin
  */
 export function addRelated(owner: BaseController, at: number, steps: NextStep[] = []) {
 	const card = new VBox(owner.createId("relatedCard"), { renderType: "Bare" }).addStyleClass("nxCard");
-	const list = new List(owner.createId("related"), { showSeparators: "None", noDataText: owner.text("rel.none"), ariaLabelledBy: [owner.createId("relatedTitle")!] });
+	const list = new List(owner.createId("related"), { showSeparators: "None", growing: true, growingThreshold: 8, noDataText: owner.text("rel.none"), ariaLabelledBy: [owner.createId("relatedTitle")!] });
 	list.bindItems({
 		path: "flow>/related", templateShareable: false,
 		template: new StandardListItem({

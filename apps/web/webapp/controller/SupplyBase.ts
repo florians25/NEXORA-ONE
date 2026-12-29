@@ -1,5 +1,4 @@
 import type { ListItemBase$PressEvent } from "sap/m/ListItemBase";
-import type ObjectPageLayout from "sap/uxap/ObjectPageLayout";
 import type Control from "sap/ui/core/Control";
 import type { Route$PatternMatchedEvent } from "sap/ui/core/routing/Route";
 import fileFormatter from "nexora/ui/model/fileFormatter";
@@ -9,6 +8,8 @@ import type { PendingReply, Replies, ReplyFile } from "../model/supplyTypes";
 import { ApiError, request } from "../service/Api";
 import { addFlowSection, loadDocumentFlow } from "../service/documentFlow";
 import { download, preview } from "../service/documents";
+import { addRelated, type NextStep } from "../service/related";
+import { WorkPage } from "../service/workPage";
 import SupplyDialogs, { etag } from "../service/SupplyDialogs";
 import OrderBase, { R } from "./OrderBase";
 import { openRecord } from "./RecordDialog";
@@ -30,6 +31,12 @@ export default abstract class SupplyBase extends OrderBase {
 	supply = new SupplyDialogs(this);
 	protected key = "";
 
+	protected work: WorkPage | undefined;
+	/** Rechte Spalte und Reiter der Seite; `related` nur bei Belegen mit Belegfluss, davor steht der Aufruf vor `page` */
+	protected workPage(name: string, cards: string[], steps: NextStep[] = [], related = true) {
+		this.work = new WorkPage(this, name, cards);
+		if (related) addRelated(this, 0, steps);
+	}
 	/** Lädt den Beleg der Route in das Modell "d"; `flow` nennt seinen Typ im Belegfluss. */
 	protected page(route: string, path: string, extend: (data: never) => object | Promise<object> = () => ({}), flow?: string) {
 		const section = flow ? addFlowSection(this) : undefined;
@@ -42,6 +49,7 @@ export default abstract class SupplyBase extends OrderBase {
 				const more = await extend(data as never);
 				if (id !== this.key) return;
 				this.json("d").setData({ ...data, ...more, state: "ready" });
+				this.work?.settle(id);
 				if (!flow) return;
 				await section;
 				const items = (data as { items?: { id: string; name: string }[] }).items ?? [];
@@ -92,7 +100,7 @@ export default abstract class SupplyBase extends OrderBase {
 			]
 		};
 	}
-	onShowMessages() { (this.byId("page") as ObjectPageLayout).scrollToSection(this.byId("messages")!.getId()); }
+	onShowMessages() { this.work!.show("messages"); }
 	onReplyFile(event: { getSource(): Control }) {
 		const f = this.row<ReplyFile>(event.getSource()), url = `${R}/purchase/replies/files/${f.id}/content`;
 		if (docFormatter.previewable(f.mimeType, f.scanStatus)) preview(this, { ...f, title: f.fileName }, url); else download(url);
