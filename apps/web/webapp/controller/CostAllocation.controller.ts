@@ -153,10 +153,11 @@ export default class CostAllocation extends ContractBase {
 		void this.withReason("con.cost.reverse", (reason) => this.post(a, "reverse", { reason }), "con.cost.reverse").then((ok) => { if (ok) void this.load(); });
 	}
 	onOpenLine(event: ListItemBase$PressEvent) {
-		const l = this.row<{ contractId: string | null; orderId: string | null; projectId: string | null }>(event.getSource(), "x");
+		const l = this.row<{ contractId: string | null; orderId: string | null; projectId: string | null; ciId: string | null }>(event.getSource(), "x");
 		if (l.contractId) { if (this.may("contract.read")) this.router().navTo("contract", { id: l.contractId }); }
 		else if (l.orderId) { if (this.may("order.read")) this.router().navTo("order", { id: l.orderId }); }
-		else if (l.projectId && this.may("project.read")) this.router().navTo("project", { id: l.projectId });
+		else if (l.projectId) { if (this.may("project.read")) this.router().navTo("project", { id: l.projectId }); }
+		else if (l.ciId && this.may("ci.read")) this.router().navTo("asset", { id: l.ciId });
 	}
 	onOpenInvoice() { this.router().navTo("supplierInvoice", { id: this.data().invoiceId }); }
 	onOpenSupplier() { this.router().navTo("partner", { id: this.data().supplierId }); }

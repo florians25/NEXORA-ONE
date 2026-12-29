@@ -1,4 +1,5 @@
 import type { Versioned } from "./FinanceBase";
+import { pathSteps } from "../service/shownTab";
 import PrivacyCase from "./PrivacyCase";
 import { toInstant, toLocal } from "./RecordDialog";
 
@@ -14,10 +15,12 @@ interface Incident extends Versioned {
 export default class PrivacyIncident extends PrivacyCase<Incident> {
 	protected path = "incidents" as const;
 
-	onInit() { this.start("privacyIncident"); }
+	onInit() { this.start("privacyIncident", ["incidentCard", "assessmentCard"]); }
 	protected extend(x: Incident) {
 		const open = x.status === "open", decided = x.decision !== "open" && x.notifySubjects !== "open";
+		const reported = !!x.reportedAt, silent = x.decision === "no_report";
 		return Promise.resolve({
+			steps: pathSteps(this, "mc.incident.", ["known", "assessed", "decided", "reported", "closed"], !open ? 4 : reported ? 3 : x.decision !== "open" ? 2 : x.risk !== "unknown" ? 1 : 0, silent ? ["reported"] : [], open ? "current" : "done"),
 			mayDecide: open && x.risk !== "unknown", needsRisk: open && x.risk === "unknown", mayReport: open && x.decision === "report" && !x.reportedAt, mayNotify: open && x.notifySubjects === "yes" && !x.subjectsNotifiedAt,
 			mayClose: open && decided && (x.decision === "no_report" || !!x.reportedAt) && (x.notifySubjects === "no" || !!x.subjectsNotifiedAt),
 			// Die Uhr hält mit der Meldung oder der Entscheidung gegen eine Meldung an

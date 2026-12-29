@@ -5,6 +5,8 @@ import type Switch from "sap/m/Switch";
 import type Event from "sap/ui/base/Event";
 import type Control from "sap/ui/core/Control";
 import { request } from "../service/Api";
+import type VBox from "sap/m/VBox";
+import { foldCard } from "../service/foldCard";
 import FinanceBase, { F, match, type Versioned } from "./FinanceBase";
 
 interface VatCheck { result: "valid" | "differs" | "invalid" | "refused" | "unavailable"; nameMatch: string; streetMatch: string; postalCodeMatch: string; cityMatch: string; createdAt: string; createdBy: string; vatId: string; statusCode: string; requestId: string }
@@ -20,6 +22,7 @@ export default class FinPartner extends FinanceBase {
 
 	onInit() {
 		this.setJson("p", { accounts: [], mandates: [] });
+		for (const id of ["relatedLinks", "invoicingCard", "taxCard"]) foldCard(this, `fin-partner-${id}`, this.byId(id) as VBox, true);
 		this.onRoute("finPartner", (args) => { this.id = args.id; void this.load(); });
 	}
 	private data() { return this.json("p").getData() as FinPartnerData; }
@@ -53,6 +56,8 @@ export default class FinPartner extends FinanceBase {
 	}
 	private after(saved: Promise<boolean>) { void saved.then((ok) => { if (ok) this.toast(); void this.load(); }); }
 	onStatement() { void this.openFile(`${F}/partners/${this.json("p").getProperty("/id") as string}/statement`); }
+	onOverview() { this.router().navTo("finOverview"); }
+	onOpenItems() { this.router().navTo("finOpenItems", { "?query": { q: this.data().name } }); }
 	onPartner() { this.router().navTo("partner", { id: this.id }); }
 	onEdit() {
 		const p = this.data();

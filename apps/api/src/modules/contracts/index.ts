@@ -421,7 +421,7 @@ export async function contractsPlugin(app: FastifyInstance, { db }: { db: Databa
                 r.message, r.created_by_name AS "createdByName", r.created_at AS "createdAt", r.version, b.name AS "partnerName", k.number AS "contractNumber" FROM billing_run r LEFT JOIN business_partner b ON b.id = r.partner_id LEFT JOIN contract k ON k.id = r.contract_id WHERE r.id = $1`, [idOf(req)])).rows[0];
       if (!run) throw new AppError(404, "NOT_FOUND");
       const lines = (await c.query(
-        `SELECT l.id, l.contract_id AS "contractId", k.number AS "contractNumber", b.name AS "partnerName", l.kind, l.period_key::text AS "periodKey", l.revision, l.section_from::text AS "from", l.section_to::text AS "to", l.name, l.description, l.quantity, l.unit_price AS "unitPrice",
+        `SELECT l.id, l.contract_id AS "contractId", l.partner_id AS "partnerId", k.number AS "contractNumber", b.name AS "partnerName", l.kind, l.period_key::text AS "periodKey", l.revision, l.section_from::text AS "from", l.section_to::text AS "to", l.name, l.description, l.quantity, l.unit_price AS "unitPrice",
                 l.discount_percent AS "discountPercent", l.amount, l.excess_amount AS "excessAmount", l.settlement, l.status, l.message, l.withdrawn_at AS "withdrawnAt", l.withdrawn_reason AS "withdrawnReason", billable_state(f.id) AS "billableStatus", coalesce(a.unit, 'money') AS unit
          FROM billing_run_line l JOIN contract k ON k.id = l.contract_id JOIN business_partner b ON b.id = l.partner_id LEFT JOIN billable_item f ON f.id = l.billable_id LEFT JOIN contract_account a ON a.id = l.account_id
          WHERE l.run_id = $1 ORDER BY lower(b.name), k.number, l.section_from, l.name, l.revision`, [run.id])).rows;

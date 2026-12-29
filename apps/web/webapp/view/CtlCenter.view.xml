@@ -2,7 +2,7 @@
 	<f:DynamicPage id="page">
 		<f:title><f:DynamicPageTitle><f:breadcrumbs><Breadcrumbs><Link text="{i18n>ctl.title}" press=".onCockpit"/><Link text="{i18n>ctl.centers}" press=".onList"/></Breadcrumbs></f:breadcrumbs><f:heading><Title text="{d>/title}" level="H1" wrapping="true"/></f:heading><f:content><ObjectStatus text="{d>/statusText}" state="{d>/statusState}"/></f:content><f:actions><Button id="edit" text="{i18n>edit}" type="Emphasized" press=".onEdit" enabled="{= !!${d>/center} }" visible="{= !!${session>/can/controlling_write} }"/></f:actions></f:DynamicPageTitle></f:title>
 		<f:header><f:DynamicPageHeader pinnable="false">
-			<FlexBox wrap="Wrap" class="nxFacts">
+			<FlexBox wrap="Wrap" class="nxTiles nxFacts">
 				<ObjectAttribute title="{i18n>ctl.center.kind}" text="{d>/kindText}"/>
 				<ObjectAttribute title="{i18n>ctl.center.parent}" text="{d>/parent/code} {d>/parent/name}" active="true" press=".onParent" visible="{= !!${d>/parent} }"/>
 				<ObjectAttribute title="{i18n>ctl.center.responsible}" text="{= ${d>/center/responsible} || ${i18n>ctl.nobody} }"/>
@@ -22,7 +22,8 @@
 				<nx:Matrix id="matrix" columns="{d>/columns}" rows="{d>/rows}" caption="{i18n>ctl.center.sheet}" rowHeader="{i18n>ctl.position}" noDataText="{i18n>ctl.noData}" cellPress=".onCell"/>
 				<Text class="nxMuted" text="{i18n>ctl.netHint}"/><Text class="nxMuted" text="{i18n>ctl.center.linesHint}" visible="{= !!${d>/hasBelow} &amp;&amp; !!${q>/children} }"/>
 			</VBox>
-			<VBox renderType="Bare" class="nxCard"><Table id="allocations" contextualWidth="Auto" autoPopinMode="true" popinLayout="GridSmall" noDataText="{i18n>ctl.center.noAllocations}" ariaLabelledBy="allocationsTitle" items="{path: 'd>/allocations', templateShareable: false}">
+			<HBox renderType="Bare" wrap="Wrap" class="nxRow" visible="{= !${d>/allocations/length} }"><Text class="nxMuted" text="{i18n>ctl.center.noAllocations}"/><Link text="{i18n>ctl.toAllocations}" press=".onAllocations"/></HBox>
+			<VBox renderType="Bare" class="nxCard" visible="{= ${d>/allocations/length} > 0 }"><Table id="allocations" contextualWidth="Auto" autoPopinMode="true" popinLayout="GridSmall" noDataText="{i18n>ctl.center.noAllocations}" ariaLabelledBy="allocationsTitle" items="{path: 'd>/allocations', templateShareable: false}">
 				<headerToolbar><Toolbar><Title id="allocationsTitle" text="{i18n>ctl.center.allocations}" level="H2" wrapping="true"/><ToolbarSpacer/><Button text="{i18n>ctl.toAllocations}" press=".onAllocations"/></Toolbar></headerToolbar>
 				<columns><Column importance="High"><Text text="{i18n>ctl.cycle}"/></Column><Column importance="Medium"><Text text="{i18n>ctl.key}"/></Column><Column importance="Medium"><Text text="{i18n>ctl.sender}"/></Column><Column importance="Medium"><Text text="{i18n>ctl.receiver}"/></Column><Column importance="High" hAlign="End"><Text text="{i18n>ctl.amount}"/></Column></columns>
 				<items><ColumnListItem><Text text="{d>cycle}"/><Text text="{path: 'd>basis', formatter: '.cf.key'}"/><Text text="{d>sender}"/><Text text="{d>receiver}"/><ObjectNumber number="{path: 'd>amount', formatter: '.ff.money'}"/></ColumnListItem></items>

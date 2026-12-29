@@ -1,6 +1,10 @@
 import type Control from "sap/ui/core/Control";
 import { request } from "../service/Api";
 import { documentBody, documentFields, download, newVersion, openObject, type FileRow } from "../service/documents";
+import type VBox from "sap/m/VBox";
+import type DynamicPage from "sap/f/DynamicPage";
+import { foldCard } from "../service/foldCard";
+import { calmActions } from "../service/tidyPages";
 import DocBase, { D } from "./DocBase";
 import { match, type List, type Versioned } from "./FinanceBase";
 import type { Option } from "./RecordDialog";
@@ -22,6 +26,7 @@ export default class Document extends DocBase {
 
 	onInit() {
 		this.setJson("d", { state: "loading" });
+		for (const id of ["linkCard", "detailCard", "retentionCard"]) foldCard(this, `document-${id}`, this.byId(id) as VBox, true);
 		this.onRoute("document", ({ id }) => { if (id !== this.id) this.json("d").setData({ state: "loading" }); this.id = id; void this.load(); });
 	}
 	private doc() { return this.json("d").getProperty("/x") as Doc; }
@@ -32,6 +37,7 @@ export default class Document extends DocBase {
 			try {
 				const x = await request<Doc>("GET", `${D}/${id}`);
 				if (id === this.id) this.json("d").setData({ state: "ready", x, current: x.versions[0] ?? null });
+				calmActions((this.byId("page") as DynamicPage).getTitle().getActions() as Control[]);
 			} catch (e) {
 				if ((e as { status?: number }).status !== 404) throw e;
 				this.json("d").setData({ state: "missing" });
@@ -86,5 +92,6 @@ export default class Document extends DocBase {
 		const x = this.doc();
 		this.after(this.reason(this.text("doc.setHold"), (reason) => request("POST", `${D}/holds`, { kind: "legal_hold", scope: "document", targetId: x.id, reason })));
 	}
+	onList() { this.router().navTo("documents", {}); }
 	onEvidence() { this.router().navTo("docEvidence", { "?query": { tab: "holds" } }); }
 }

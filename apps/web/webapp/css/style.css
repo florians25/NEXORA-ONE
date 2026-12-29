@@ -551,6 +551,8 @@ button.nxKpi:focus-visible { outline: 2px solid var(--sapContent_FocusColor); ou
 .mcFlat .sapMITH .sapMITBFilter:first-child { margin-inline-start: 0; }
 /* Leere Tabelle: nur der Hinweis, keine Spaltenköpfe ohne Inhalt */
 .mcFlat .sapMListTbl:has(> tbody > .sapMListTblNoData, > tbody > tr[id$="-nodata"]) > thead { display: none; }
+.nxWorkMain .sapMListTbl:has(> tbody > .sapMListTblNoData, > tbody > tr[id$="-nodata"]) > thead { display: none; }
+.nxWorkSide .sapUiFormElementLbl .sapMLabel, .nxWorkSide .sapUiFormElementLbl .sapMLabel bdi { hyphens: auto; overflow-wrap: normal; word-break: normal; }
 /* ── Ticketseite ── */
 .nxPath { display: flex; margin: 0 0 0.75rem; max-width: 60rem; }
 .nxPath > .sapMText { flex: 1 1 0; min-width: 0; text-align: center; padding: 0.4375rem 0.75rem 0.4375rem 1.25rem; font-size: 0.875rem; line-height: 1.25; background: var(--sapNeutralBackground); color: var(--sapContent_LabelColor); clip-path: polygon(0 0, calc(100% - 0.625rem) 0, 100% 50%, calc(100% - 0.625rem) 100%, 0 100%, 0.625rem 50%); margin-inline-end: -0.375rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

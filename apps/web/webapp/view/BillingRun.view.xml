@@ -1,9 +1,9 @@
-<mvc:View controllerName="nexora.web.controller.BillingRun" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:core="sap.ui.core" xmlns:f="sap.f" xmlns:nx="nexora.web.control">
-	<f:DynamicPage id="page" visible="{= ${run>/state} === 'ready' }">
+<mvc:View controllerName="nexora.web.controller.BillingRun" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:core="sap.ui.core" xmlns:f="sap.f" xmlns:form="sap.ui.layout.form">
+	<f:DynamicPage id="page" backgroundDesign="List" preserveHeaderStateOnScroll="false" visible="{= ${run>/state} === 'ready' }">
 		<f:title><f:DynamicPageTitle>
 			<f:breadcrumbs><Breadcrumbs><Link text="{i18n>con.runs}" press=".onNavBack"/></Breadcrumbs></f:breadcrumbs>
 			<f:heading><Title id="title" text="{i18n>con.run} {run>/number}" level="H1"/></f:heading>
-			<f:snappedContent><ObjectStatus text="{path: 'run>/status', formatter: '.cf.runStatus'}" state="{path: 'run>/status', formatter: '.cf.runState'}"/></f:snappedContent>
+			<f:content><ObjectStatus text="{path: 'run>/status', formatter: '.cf.runStatus'}" state="{path: 'run>/status', formatter: '.cf.runState'}"/></f:content>
 			<f:actions>
 				<Button id="approve" text="{i18n>con.run.approve}" type="Emphasized" press=".onApprove" visible="{= !!${session>/can/billing_run} &amp;&amp; ${run>/status} === 'preview' &amp;&amp; ${run>/lineCount} > 0 }"/>
 				<Button id="retry" text="{i18n>con.run.retry}" type="Emphasized" press=".onRetry" visible="{= !!${session>/can/billing_run} &amp;&amp; ${run>/status} === 'failed' }"/>
@@ -12,19 +12,21 @@
 			</f:actions>
 		</f:DynamicPageTitle></f:title>
 		<f:header><f:DynamicPageHeader pinnable="false"><VBox renderType="Bare" class="nxStack">
-			<HBox renderType="Bare" class="nxKpis">
-				<nx:Kpi label="{i18n>status}" value="{path: 'run>/status', formatter: '.cf.runStatus'}" hint="{i18n>con.run.asOf}: {path: 'run>/asOf', formatter: '.cf.day'}" state="{= ${run>/status} === 'failed' ? 'Error' : ${run>/status} === 'done' ? 'Success' : 'None' }"/>
-				<nx:Kpi label="{i18n>con.run.invoice}" value="{path: 'run>/invoiceTotal', formatter: '.cf.money'}" hint="{i18n>con.run.invoiceHint}"/>
-				<nx:Kpi label="{i18n>con.run.account}" value="{path: 'run>/accountTotal', formatter: '.cf.money'}" hint="{i18n>con.run.accountHint}"/>
-				<nx:Kpi label="{i18n>con.run.progress}" value="{run>/settledCount} / {run>/lineCount}" hint="{run>/skippedText}"/>
-			</HBox>
-			<MessageStrip type="Information" showIcon="true" text="{i18n>con.run.previewText}" visible="{= ${run>/status} === 'preview' &amp;&amp; ${run>/lineCount} > 0 }"/>
-			<MessageStrip type="Information" showIcon="true" text="{i18n>con.run.workingText}" visible="{= ${run>/status} === 'approved' || ${run>/status} === 'running' }"/>
-			<MessageStrip type="Error" showIcon="true" text="{run>/message}" visible="{= !!${run>/message} }"/>
-			<Text class="nxMuted" text="{run>/protocol}" renderWhitespace="true"/>
+			<HBox id="steps" renderType="Bare" class="nxPath" items="{path: 'run>/steps', templateShareable: false}"><Text text="{run>name}"><customData><core:CustomData key="state" value="{run>state}" writeToDom="true"/></customData></Text></HBox>
+			<FlexBox wrap="Wrap" class="nxTiles nxFacts">
+				<ObjectAttribute title="{i18n>con.run.asOf}" text="{path: 'run>/asOf', formatter: '.cf.day'}"/>
+				<ObjectNumber number="{path: 'run>/invoiceTotal', formatter: '.cf.money'}" unit="{i18n>con.run.invoice}"/>
+				<ObjectNumber number="{path: 'run>/accountTotal', formatter: '.cf.money'}" unit="{i18n>con.run.account}"/>
+				<ObjectAttribute title="{i18n>con.run.progress}" text="{run>/settledCount} / {run>/lineCount} {run>/skippedText}"/>
+			</FlexBox>
 		</VBox></f:DynamicPageHeader></f:header>
 		<f:content>
-			<Table id="lines" growing="true" growingThreshold="50" sticky="ColumnHeaders" contextualWidth="Auto" autoPopinMode="true" noDataText="{i18n>con.run.empty}" items="{path: 'run>/shown', templateShareable: false}">
+			<VBox renderType="Bare" class="nxWorkHost"><VBox renderType="Bare" class="nxWork">
+				<VBox id="main" renderType="Bare" class="nxStack nxWorkMain">
+					<MessageStrip type="Information" showIcon="true" text="{i18n>con.run.previewText}" visible="{= ${run>/status} === 'preview' &amp;&amp; ${run>/lineCount} > 0 }"/>
+					<MessageStrip type="Information" showIcon="true" text="{i18n>con.run.workingText}" visible="{= ${run>/status} === 'approved' || ${run>/status} === 'running' }"/>
+					<MessageStrip type="Error" showIcon="true" text="{run>/message}" visible="{= !!${run>/message} }"/>
+					<Table id="lines" growing="true" growingThreshold="50" sticky="ColumnHeaders" contextualWidth="Auto" autoPopinMode="true" noDataText="{i18n>con.run.empty}" items="{path: 'run>/shown', templateShareable: false}">
 				<headerToolbar><OverflowToolbar>
 					<Title text="{i18n>con.lines} ({run>/shown/length})" level="H2"/><ToolbarSpacer/>
 					<SearchField id="search" width="14rem" value="{run>/q}" liveChange=".onFilter" ariaLabelledBy="searchLabel"/><core:InvisibleText id="searchLabel" text="{i18n>search}"/>
@@ -36,7 +38,7 @@
 					<Column importance="High" width="8.5rem" hAlign="End"><Text text="{i18n>con.amount}"/></Column><Column popinDisplay="WithoutHeader" importance="Low" width="3.5rem" visible="{= !!${session>/can/billing_run} }"><core:InvisibleText text="{i18n>con.actions}"/></Column>
 				</columns>
 				<items><ColumnListItem vAlign="Middle">
-					<VBox renderType="Bare"><Text text="{run>partnerName}"/><Link text="{run>contractNumber}" press=".onOpenContract"/></VBox>
+					<VBox renderType="Bare"><Link text="{run>partnerName}" press=".onOpenPartner" enabled="{= !!${session>/can/partner_read} }"/><Link text="{run>contractNumber}" press=".onOpenContract"/></VBox>
 					<ObjectIdentifier title="{run>name}" text="{run>description}"/>
 					<VBox renderType="Bare"><Text text="{parts: ['run>from', 'run>to'], formatter: '.cf.range'}"/><Text class="nxMuted" text="{path: 'run>kind', formatter: '.cf.lineKind'} · {path: 'run>settlement', formatter: '.cf.settlement'}"/></VBox>
 					<VBox renderType="Bare"><ObjectStatus text="{parts: ['run>status', 'run>withdrawnAt'], formatter: '.cf.lineStatus'}" state="{parts: ['run>status', 'run>withdrawnAt'], formatter: '.cf.lineState'}"/><Text class="nxMuted" text="{= ${run>withdrawnReason} || ${run>note} }" visible="{= !!${run>withdrawnReason} || !!${run>note} }"/></VBox>
@@ -44,6 +46,19 @@
 					<Button icon="sap-icon://undo" type="Transparent" tooltip="{i18n>con.line.withdraw}" press=".onWithdraw" visible="{run>mayWithdraw}"/>
 				</ColumnListItem></items>
 			</Table>
+				</VBox>
+				<VBox id="side" renderType="Bare" class="nxStack nxWorkSide">
+					<VBox id="runCard" renderType="Bare" class="nxCard"><Title id="runCardTitle" text="{i18n>details}" level="H2"/>
+						<form:SimpleForm layout="ResponsiveGridLayout" labelSpanXL="5" labelSpanL="5" labelSpanM="5" labelSpanS="5" columnsXL="1" columnsL="1" columnsM="1" backgroundDesign="Transparent" ariaLabelledBy="runCardTitle">
+							<Label text="{i18n>customer}" visible="{= !!${run>/partnerName} }"/><Text text="{run>/partnerName}" visible="{= !!${run>/partnerName} }"/>
+							<Label text="{i18n>con.run.created}" visible="{= !!${run>/createdAt} }"/><Text text="{path: 'run>/createdAt', formatter: '.formatter.dateTime'}, {run>/createdByName}" visible="{= !!${run>/createdAt} }"/>
+							<Label text="{i18n>con.run.approvedAt}" visible="{= !!${run>/approvedAt} }"/><Text text="{path: 'run>/approvedAt', formatter: '.formatter.dateTime'}, {run>/approvedByName}" visible="{= !!${run>/approvedAt} }"/>
+							<Label text="{i18n>con.run.started}" visible="{= !!${run>/startedAt} }"/><Text text="{path: 'run>/startedAt', formatter: '.formatter.dateTime'}" visible="{= !!${run>/startedAt} }"/>
+							<Label text="{i18n>con.run.finished}" visible="{= !!${run>/finishedAt} }"/><Text text="{path: 'run>/finishedAt', formatter: '.formatter.dateTime'}" visible="{= !!${run>/finishedAt} }"/>
+						</form:SimpleForm>
+					</VBox>
+				</VBox>
+			</VBox></VBox>
 		</f:content>
 	</f:DynamicPage>
 	<IllustratedMessage visible="{= ${run>/state} === 'missing' }" illustrationType="sapIllus-PageNotFound" title="{i18n>notFoundTitle}" description="{i18n>notFoundText}"/>

@@ -1,7 +1,7 @@
-<mvc:View controllerName="nexora.web.controller.KnowledgeArticle" class="mcFlat" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:f="sap.f" xmlns:l="sap.ui.layout" xmlns:nx="nexora.web.control">
+<mvc:View controllerName="nexora.web.controller.KnowledgeArticle" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:f="sap.f" xmlns:nx="nexora.web.control">
 	<VBox renderType="Bare" height="100%">
 		<IllustratedMessage visible="{= ${m>/state} === 'missing' }" illustrationType="sapIllus-PageNotFound" title="{i18n>notFoundTitle}" description="{i18n>notFoundText}"/>
-		<f:DynamicPage id="page" visible="{= ${m>/state} === 'ready' }">
+		<f:DynamicPage id="page" backgroundDesign="List" preserveHeaderStateOnScroll="false" visible="{= ${m>/state} === 'ready' }">
 			<f:title>
 				<f:DynamicPageTitle>
 					<f:breadcrumbs><Breadcrumbs><Link text="{i18n>kb.title}" press=".onBack"/><Link text="{m>/category}" press=".onCategory" visible="{= !!${m>/category} }"/></Breadcrumbs></f:breadcrumbs>
@@ -11,7 +11,7 @@
 			</f:title>
 			<f:header>
 				<f:DynamicPageHeader pinnable="false">
-					<HBox wrap="Wrap" class="nxFacts">
+					<HBox wrap="Wrap" class="nxTiles nxFacts">
 						<ObjectAttribute title="{i18n>number}" text="{m>/number}"/>
 						<ObjectAttribute title="{i18n>kb.version}" text="{path: 'm>/versionNo', formatter: '.kb.version'}"/>
 						<ObjectAttribute title="{i18n>kb.publishedAt}" text="{path: 'm>/publishedAt', formatter: '.formatter.dateTime'}"/>
@@ -21,8 +21,8 @@
 				</f:DynamicPageHeader>
 			</f:header>
 			<f:content>
-				<l:Grid defaultSpan="XL9 L9 M12 S12" hSpacing="1" vSpacing="1">
-					<VBox renderType="Bare" class="nxStack">
+			<VBox renderType="Bare" class="nxWorkHost"><VBox renderType="Bare" class="nxWork">
+				<VBox id="main" renderType="Bare" class="nxStack nxWorkMain">
 						<Text text="{m>/summary}" visible="{= !!${m>/summary} }" class="nxLead"/>
 						<nx:ArticleText id="body" html="{m>/html}"/>
 						<Panel headerText="{i18n>kb.feedback}" accessibleRole="Region">
@@ -36,23 +36,14 @@
 								<Text visible="{= !!${m>/votes} }" text="{i18n>kb.votes}: {m>/votes/yes} / {m>/votes/no}"/>
 							</VBox>
 						</Panel>
-					</VBox>
-					<VBox renderType="Bare" class="nxStack">
-						<layoutData><l:GridData span="XL3 L3 M12 S12"/></layoutData>
-						<List visible="{= ${m>/headings}.length > 0 }" items="{path: 'm>/headings', templateShareable: false}"><headerToolbar><Toolbar><Title text="{i18n>kb.toc}" level="H3"/></Toolbar></headerToolbar>
-							<items><StandardListItem title="{m>text}" type="Active" press=".onHeading" wrapping="true"/></items>
-						</List>
-						<List id="articleFiles" visible="{= ${m>/files}.length > 0 }" items="{path: 'm>/files', templateShareable: false}"><headerToolbar><Toolbar><Title text="{i18n>kb.files}" level="H3"/></Toolbar></headerToolbar>
-							<items><StandardListItem title="{m>fileName}" description="{path: 'm>size', formatter: '.file.size'}" icon="sap-icon://attachment" type="Active" press=".onFile" wrapping="true"/></items>
-						</List>
-						<List visible="{= ${m>/related}.length > 0 }" items="{path: 'm>/related', templateShareable: false}"><headerToolbar><Toolbar><Title text="{i18n>kb.related}" level="H3"/></Toolbar></headerToolbar>
-							<items><StandardListItem title="{m>title}" type="Navigation" press=".onOpen" wrapping="true"/></items>
-						</List>
-						<List visible="{= ${m>/tickets}.length > 0 }" items="{path: 'm>/tickets', templateShareable: false}"><headerToolbar><Toolbar><Title text="{i18n>kb.tickets}" level="H3"/></Toolbar></headerToolbar>
-							<items><StandardListItem title="{m>title}" description="{m>number}" type="Navigation" press=".onTicket" wrapping="true"/></items>
-						</List>
-					</VBox>
-				</l:Grid>
+				</VBox>
+				<VBox id="side" renderType="Bare" class="nxStack nxWorkSide">
+					<VBox id="tocCard" renderType="Bare" class="nxCard" visible="{= ${m>/headings}.length > 0 }"><Title id="tocCardTitle" text="{i18n>kb.toc}" level="H2"/><List showSeparators="None" ariaLabelledBy="tocCardTitle" items="{path: 'm>/headings', templateShareable: false}"><items><StandardListItem title="{m>text}" type="Active" press=".onHeading" wrapping="true"/></items></List></VBox>
+					<VBox id="fileCard" renderType="Bare" class="nxCard" visible="{= ${m>/files}.length > 0 }"><Title id="fileCardTitle" text="{i18n>kb.files}" level="H2"/><List showSeparators="None" ariaLabelledBy="fileCardTitle" id="articleFiles" items="{path: 'm>/files', templateShareable: false}"><items><StandardListItem title="{m>fileName}" description="{path: 'm>size', formatter: '.file.size'}" icon="sap-icon://attachment" type="Active" press=".onFile" wrapping="true"/></items></List></VBox>
+					<VBox id="relatedCard" renderType="Bare" class="nxCard" visible="{= ${m>/related}.length > 0 }"><Title id="relatedCardTitle" text="{i18n>kb.related}" level="H2"/><List showSeparators="None" ariaLabelledBy="relatedCardTitle" items="{path: 'm>/related', templateShareable: false}"><items><StandardListItem title="{m>title}" type="Navigation" press=".onOpen" wrapping="true"/></items></List></VBox>
+					<VBox id="ticketCard" renderType="Bare" class="nxCard" visible="{= ${m>/tickets}.length > 0 }"><Title id="ticketCardTitle" text="{i18n>kb.tickets}" level="H2"/><List showSeparators="None" ariaLabelledBy="ticketCardTitle" items="{path: 'm>/tickets', templateShareable: false}"><items><StandardListItem title="{m>title}" description="{m>number}" type="Navigation" press=".onTicket" wrapping="true"/></items></List></VBox>
+				</VBox>
+			</VBox></VBox>
 			</f:content>
 		</f:DynamicPage>
 	</VBox>
