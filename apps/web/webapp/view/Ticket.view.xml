@@ -63,8 +63,18 @@
 									<TextArea id="reply" ariaLabelledBy="replyLabel" value="{reply>/Body}" valueLiveUpdate="true" liveChange=".onDraft" rows="3" growing="true" growingMaxLines="16" width="100%" maxLength="10000" placeholder="{= ${reply>/Visibility} === 'internal' ? ${i18n>replyInternalHint} : ${i18n>replyPublicHint} }"/>
 									<HBox renderType="Bare" alignItems="Center" wrap="Wrap" class="nxRow nxComposerBar">
 										<core:Fragment fragmentName="nexora.ui.fragment.AttachmentComposer" type="XML"/>
+										<HBox id="spent" renderType="Bare" alignItems="Center" class="nxRow" visible="{= ${spent>/activities/length} > 0 &amp;&amp; !!${t>/canFollow} &amp;&amp; ${reply>/Body}.trim().length > 0 }">
+											<core:Icon src="sap-icon://history" decorative="true"/>
+											<Input id="spentMinutes" width="5.5rem" type="Number" value="{spent>/minutes}" valueLiveUpdate="true" placeholder="{i18n>tw.minutes}" description="" ariaLabelledBy="spentLabel" maxLength="3"/>
+											<Select id="spentActivity" width="11rem" selectedKey="{spent>/activityId}" ariaLabelledBy="activityLabel" items="{path: 'spent>/activities', templateShareable: false}"><core:Item key="{spent>ID}" text="{spent>Name}"/></Select>
+											<core:InvisibleText id="spentLabel" text="{i18n>tw.spent}"/><core:InvisibleText id="activityLabel" text="{i18n>tw.activity}"/>
+										</HBox>
 										<Text id="draftHint" class="nxMuted nxGrow" text="{i18n>tk.draftHint}" visible="{= ${reply>/Body}.trim().length > 0 }"/>
 										<Button id="discard" text="{i18n>tk.discardDraft}" type="Transparent" visible="{= ${reply>/Body}.trim().length > 0 }" press=".onDiscardDraft"/>
+										<MenuButton id="sendMore" text="{i18n>tw.sendMore}" visible="{= !!${t>/canFollow} }" enabled="{= ${reply>/Body}.trim().length > 0 }"><menu><Menu>
+											<MenuItem text="{= ${reply>/Visibility} === 'internal' ? ${i18n>tw.noteWait} : ${i18n>tw.sendWait} }" icon="sap-icon://pending" press=".onSendWait"/>
+											<MenuItem text="{i18n>tw.sendResolve}" icon="sap-icon://accept" press=".onSendResolve" enabled="{= ${reply>/Visibility} !== 'internal' }"/>
+										</Menu></menu></MenuButton>
 										<Button id="send" text="{= ${reply>/Visibility} === 'internal' ? ${i18n>saveNote} : ${i18n>send} }" type="Emphasized" enabled="{= ${reply>/Body}.trim().length > 0 }" press=".onSend"/>
 									</HBox>
 								</VBox>

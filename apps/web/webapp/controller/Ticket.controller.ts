@@ -3,7 +3,7 @@ import ExpandableText from "sap/m/ExpandableText";
 import type IconTabFilter from "sap/m/IconTabFilter";
 import { loadDocumentFlow } from "../service/documentFlow";
 import { addRelated } from "../service/related";
-import { foldCard } from "../service/foldCard";
+import { foldByContent, foldCard } from "../service/foldCard";
 import { calmActions } from "../service/tidyPages";
 import Button from "sap/m/Button";
 import type { Button$PressEvent } from "sap/m/Button";
@@ -13,6 +13,7 @@ import type { ListBase$DeleteEvent } from "sap/m/ListBase";
 import type { ListItemBase$PressEvent } from "sap/m/ListItemBase";
 import Link from "sap/m/Link";
 import MessageToast from "sap/m/MessageToast";
+import type Panel from "sap/m/Panel";
 import type Popover from "sap/m/Popover";
 import type SelectDialog from "sap/m/SelectDialog";
 import type { SelectDialog$ConfirmEvent, SelectDialog$SearchEvent } from "sap/m/SelectDialog";
@@ -35,6 +36,7 @@ import { openRecord } from "./RecordDialog";
 import TicketActions from "./TicketActions";
 import TicketAttachments, { type Attachment } from "./TicketAttachments";
 import CoverageCard from "./CoverageCard";
+import TicketPeople from "./TicketPeople";
 import TicketExtras from "./TicketExtras";
 import TicketItsm from "./TicketItsm";
 import TicketWork from "./TicketWork.controller";
@@ -42,6 +44,7 @@ import { RecordExtras, TicketAssistant } from "../service/recordExtras";
 
 const O = "/odata/v4";
 const FINAL = ["closed", "rejected", "cancelled"];
+const ACTIVITY = "nexora.ticketActivity";
 const EMPTY = (): Draft => ({ Body: "", Visibility: "public" });
 
 interface Change<T> { old: T; new: T }
@@ -83,10 +86,16 @@ export default class Ticket extends TicketActions {
 		(this.byId("workTab") as IconTabFilter).setVisible(["order.read", "order.internal"].some((x) => this.may(x)));
 		this.setJson("flow", { rows: [], related: [], nodes: [], edges: [], empty: true });
 		if (this.may("ticket.internal")) addRelated(this, 0, [
+			{ id: "toQuote", text: this.text("rel.quote"), model: "t", path: "/toQuote", press: () => void this.onQuote() },
 			{ id: "toRepair", text: this.text("rel.repair"), model: "t", path: "/toRepair", press: () => this.router().navTo("repairs", { "?query": { newForTicket: this.ticketId } }) },
 			{ id: "toOrder", text: this.text("rel.order"), model: "t", path: "/toOrder", press: () => this.router().navTo("orders", { "?query": { newForTicket: this.ticketId } }) }
 		]);
-		for (const [id, open] of [["customerCard", true], ["detailCard", true], ["deviceCard", true], ["otherCard", false]] as const) foldCard(this, id, this.byId(id) as VBox, open);
+		for (const [id, open] of [["customerCard", true], ["detailCard", true], ["deviceCard", false], ["otherCard", false]] as const) { const panel = foldCard(this, id, this.byId(id) as VBox, open); if (id === "deviceCard") this.deviceFold = panel; }
+		if (this.may("ticket.internal")) this.people = new TicketPeople(this, this.byId("side") as VBox, (text) => {
+			const old = (this.json("reply").getData() as Draft).Body.trim();
+			this.setReply({ Body: old ? `${old}\n\n${text}` : text, Visibility: "public" }); this.onDraft(); this.onFocusReply();
+		});
+		void this.loadActivities();
 		for (const route of ["ticket", "ticketSplit"])
 			this.router().getRoute(route)!.attachPatternMatched((event: Route$PatternMatchedEvent) => {
 				const { id } = event.getParameter("arguments") as { id: string };
@@ -101,6 +110,8 @@ export default class Ticket extends TicketActions {
 	}
 
 	private desk: TicketDesk | undefined;
+	private people: TicketPeople | undefined;
+	private deviceFold: Panel;
 
 	/** Lädt über JSON statt Bindung: welche Verknüpfungen erlaubt sind, hängt von den Rechten ab. */
 	private async load() {
@@ -130,8 +141,9 @@ export default class Ticket extends TicketActions {
 				...ticket, path: this.path(ticket), messageCount: String(all.filter((e) => e.kind !== "event").length), tab: (this.json("t").getProperty("/tab") as string | undefined) ?? "talk", stepCount: this.json("t").getProperty("/stepCount") as string | undefined, ownStates: editable && ["new", "in_progress", "waiting"].includes(ticket.Status) && states.value.length ? states.value : null, state: "ready", internal, canReply: !final && this.may("ticket.create"), editable, assignable: editable && internal && ticket.AssigneeID !== this.session().id,
 				can: Object.fromEntries(transitions.value.map((s) => [s, true])),
 				labels: Object.fromEntries(transitions.value.map((s) => [s, this.actionLabel(ticket.Status, s)])),
-				toRepair: editable && this.may("repair.write"), toOrder: editable && this.may("order.write"), devices: devices.value.map((x) => ({ ...x, text: (x as { Ci: { Number: string } }).Ci.Number })), others: others.value, all, events: [], show
+				toQuote: editable && this.may("sales.write"), canFollow: editable && ["new", "in_progress", "waiting"].includes(ticket.Status), toRepair: editable && this.may("repair.write"), toOrder: editable && this.may("order.write"), devices: devices.value.map((x) => ({ ...x, text: (x as { Ci: { Number: string } }).Ci.Number })), others: others.value, all, events: [], show
 			});
+			foldByContent(this.deviceFold, "deviceCard", devices.value.length > 0);
 			this.onShow();
 			calmActions((this.byId("page") as DynamicPage).getTitle().getActions() as Control[]);
 			void this.extras.load(id);
@@ -141,6 +153,7 @@ export default class Ticket extends TicketActions {
 				const k = (ticket as { Contact?: { FirstName: string; LastName: string; Phone: string; Mobile: string } | null }).Contact;
 				void (this.desk ??= new TicketDesk(this, this.byId("side") as VBox)).load({ id, partnerId: ticket.PartnerID, phone: k?.Phone || k?.Mobile || "", person: k ? [k.FirstName, k.LastName].filter(Boolean).join(" ") : "", contactId: ticket.ContactID ?? null });
 			}
+			void this.people?.load({ id, partnerId: ticket.PartnerID, contactId: ticket.ContactID ?? null, open: editable });
 			if (internal) void this.loadMailProblems(id, (ticket as { Contact?: { Email: string } | null }).Contact?.Email);
 			void this.coverage.load("ticketId", id);
 			void this.itsm.load(id);
@@ -300,17 +313,57 @@ export default class Ticket extends TicketActions {
 		writeDraft(this.session().id, this.ticketId, draft);
 	}
 	onDiscardDraft() { this.setReply({ Body: "", Visibility: (this.json("reply").getData() as Draft).Visibility }); this.onDraft(); this.onFocusReply(); }
+	/** Tätigkeiten für die Zeit an der Antwort; die zuletzt gewählte bleibt auf diesem Gerät */
+	private async loadActivities() {
+		this.setJson("spent", { minutes: "", activityId: "", activities: [] });
+		if (!this.may("time.track") || !this.may("ticket.write")) return;
+		try {
+			const { value } = await request<{ value: { ID: string; Name: string }[] }>("GET", `${O}/ActivityTypes?$select=ID,Name&$filter=Active eq true&$orderby=Name`);
+			let last = "";
+			try { last = localStorage.getItem(ACTIVITY) ?? ""; } catch { /* gesperrter Speicher */ }
+			this.json("spent").setData({ minutes: "", activities: value, activityId: value.some((x) => x.ID === last) ? last : value[0]?.ID ?? "" });
+		} catch (e) { this.showError(e); }
+	}
+	private resetReply(id: string) {
+		writeDraft(this.session().id, id, EMPTY());
+		if (id !== this.ticketId) return;
+		this.json("reply").setProperty("/Body", "");
+		this.json("spent").setProperty("/minutes", "");
+	}
+	onSendWait() { void this.sendWith("waiting"); }
+	onSendResolve() { void this.sendWith("resolved"); }
+	/** Antwort, Status und Zeit in einem Schritt; ändert sich das Ticket inzwischen, bleibt der Entwurf stehen */
+	private async sendWith(status?: string) {
+		const id = this.ticketId, { "@odata.etag": etag } = this.ticket(), reply = { ...(this.json("reply").getData() as Draft) };
+		const { minutes, activityId } = this.json("spent").getData() as { minutes: string; activityId: string }, spent = Number(minutes || 0);
+		if (!Number.isInteger(spent) || spent < 0 || spent > 720) { MessageToast.show(this.text("tw.minutesInvalid")); return; }
+		const visibility = status === "resolved" ? "public" : reply.Visibility;
+		if (!(await this.act(id, async () => {
+			const { messageId } = await request<{ messageId: string | null }>("POST", `/api/v1/tickets/${id}/reply`, {
+				body: reply.Body, visibility, ...(status ? { status } : {}), ...(spent ? { minutes: spent, activityTypeId: activityId } : {})
+			}, { "If-Match": etag! });
+			if (id === this.ticketId) this.files.sendPending(messageId ?? "", visibility);
+		}))) return;
+		if (spent) try { localStorage.setItem(ACTIVITY, activityId); } catch { /* gesperrter Speicher */ }
+		this.resetReply(id);
+		MessageToast.show(this.text(status === "resolved" ? "tw.sentResolved" : status === "waiting" ? "tw.sentWaiting" : "saved"));
+		await this.ticketChanged();
+	}
 	async onSend() {
 		const id = this.ticketId;
 		const reply = { ...(this.json("reply").getData() as Draft) };
 		if (!reply.Body.trim() || !this.json("t").getProperty("/canReply")) return;
+		if (Number(this.json("spent").getProperty("/minutes") || 0)) { await this.sendWith(); return; }
 		if (!(await this.act(id, async () => {
 			const { ID } = await request<{ ID: string }>("POST", `${O}/Tickets(${id})/Messages`, reply);
 			if (id === this.ticketId) this.files.sendPending(ID, reply.Visibility);
 		}))) return;
-		writeDraft(this.session().id, id, EMPTY());
-		if (id === this.ticketId) this.json("reply").setProperty("/Body", "");
+		this.resetReply(id);
 		await this.ticketChanged();
+	}
+	async onQuote() {
+		let made = "";
+		if (await this.run(async () => { made = (await request<{ id: string }>("POST", `/api/v1/tickets/${this.ticketId}/quote`, {})).id; })) this.router().navTo("quote", { id: made });
 	}
 
 	// ── Geräte ──

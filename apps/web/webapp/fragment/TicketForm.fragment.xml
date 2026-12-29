@@ -3,6 +3,8 @@
 		<nx:content>
 			<form:SimpleForm editable="true" layout="ResponsiveGridLayout" labelSpanL="12" labelSpanM="12" labelSpanS="12" columnsXL="2" columnsL="2" columnsM="2" singleContainerFullSize="false">
 				<core:Title text="{i18n>mask.request}"/>
+				<Label text="{i18n>tw.template}" visible="{= ${form>/templates}.length > 0 }"/>
+				<ComboBox id="ticketTemplate" visible="{= ${form>/templates}.length > 0 }" selectedKey="{form>/TemplateID}" change=".onTemplate" placeholder="{i18n>tw.templateHint}" items="{path: 'form>/templates', length: 200, templateShareable: false}"><core:Item key="{form>ID}" text="{form>Name}"/></ComboBox>
 				<Label text="{i18n>ticketType}" visible="{= !${form>/ID} }"/>
 				<SegmentedButton selectedKey="{form>/Type}" visible="{= !${form>/ID} }"><items><SegmentedButtonItem key="incident" text="{i18n>ticketTypeLong.incident}"/><SegmentedButtonItem key="request" text="{i18n>ticketTypeLong.request}"/></items></SegmentedButton>
 				<Label text="{i18n>customer}" required="true" visible="{= !${form>/ID} }"/>

@@ -518,6 +518,7 @@ const MESSAGES: Record<string, [de: string, en: string]> = {
   REPAIR_BUDGET: ["Die Kosten liegen über dem freigegebenen Betrag. Bitte senden Sie einen neuen Voranschlag.", "The cost exceeds the approved amount. Please send a new estimate."],
   REPAIR_ESTIMATE_MISSING: ["Es gibt keinen offenen Voranschlag.", "There is no pending estimate."],
   REPAIR_ESTIMATE_EMPTY: ["Der Voranschlag enthält keine Positionen.", "The estimate has no items."],
+  CONTACT_NO_EMAIL: ["Zu dieser Person ist keine E-Mail-Adresse hinterlegt.", "This person has no email address."],
   ESTIMATE_PRODUCT_REQUIRED: ["Bitte wählen Sie einen angelegten Artikel aus der Liste. Freier Text ist hier nicht möglich.", "Please choose an existing item from the list. Free text is not possible here."],
   ESTIMATE_PRODUCT_INACTIVE: ["Dieser Artikel ist nicht mehr aktiv. Bitte wählen Sie einen anderen.", "This item is no longer active. Please choose another one."],
   REPAIR_LABOR_PRODUCT: ["Bitte wählen Sie eine aktive Dienstleistung, die nach Stunden abgerechnet wird.", "Please choose an active service that is billed by the hour."],

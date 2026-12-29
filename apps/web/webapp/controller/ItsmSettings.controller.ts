@@ -292,6 +292,7 @@ export default class ItsmSettings extends ItsmBase {
 		});
 		setup("templates", {
 			id: "ticketTemplateTable", set: "TicketTemplates", title: "dsk.templates", hint: "dsk.templatesHint", add: "dsk.addTemplate", active: true, remove: true,
+			buttons: () => [new Button({ text: this.text("tw.starter"), icon: "sap-icon://download-from-cloud", type: "Transparent", press: () => void this.starterTemplates() })],
 			columns: [{ label: "name", text: (r) => r.Name as string, sub: (r) => r.Title as string }, { label: "ticketType", width: "8rem", text: (r) => this.text(`ticketType.${r.Type as string}`) }, { label: "dsk.questions", text: (r) => (r.Questions as string).slice(0, 200) }],
 			empty: { Name: "", Type: "incident", Title: "", Questions: "", Solution: "", Impact: "3", Urgency: "3", CategoryID: "", QueueID: "", StepTemplateID: "" },
 			fields: async (row) => [
@@ -460,6 +461,14 @@ export default class ItsmSettings extends ItsmBase {
 				];
 			},
 			body: (d, isNew) => ({ ...(isNew ? { SourceID: orNull(d.SourceID) } : {}), Extension: (d.Extension as string).trim(), UserID: orNull(d.UserID) })
+		});
+	}
+	/** Fertige Vorlagen für häufige Anliegen; eigene gleichen Namens bleiben, wie sie sind */
+	private async starterTemplates() {
+		await this.run(async () => {
+			const { created, skipped } = await request<{ created: number; skipped: number }>("POST", "/api/v1/itsm/ticket-templates/starter");
+			await Promise.all(this.tables.templates.map((t) => t.load()));
+			MessageToast.show(this.text("tw.starterDone", [String(created), String(skipped)]));
 		});
 	}
 	private async loadDeliveries() {

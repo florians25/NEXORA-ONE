@@ -46,7 +46,7 @@ async function withWatchers(c: Client, t: Ticket, people: Person[]): Promise<Per
   return [...people, ...more.filter((w) => !people.some((x) => x.userId === w.userId))];
 }
 
-/** Kundenseite: Ansprechpartner des Tickets, Ersteller und alle Kundenbenutzer, die dort öffentlich geschrieben haben. */
+/** Kundenseite: Ansprechpartner des Tickets, Personen in Kopie, Ersteller und alle Kundenbenutzer, die dort öffentlich geschrieben haben. */
 export async function customers(c: Client, t: Ticket): Promise<Person[]> {
   const users: Person[] = (await c.query(
     `${PEOPLE} AND m.partner_id = $1 AND (u.id = $2 OR EXISTS (SELECT 1 FROM task_message x WHERE x.task_id = $3 AND x.author_id = u.id AND x.visibility = 'public'))`,
@@ -57,8 +57,13 @@ export async function customers(c: Client, t: Ticket): Promise<Person[]> {
       const known: Person | undefined = (await c.query(`${PEOPLE} AND m.partner_id = $1 AND u.email = $2`, [t.partner_id, sender.from_address])).rows[0];
       users.push(known ?? { userId: null, email: sender.from_address, name: sender.from_name || sender.from_address, language: null });
     }
-  const contact = t.contact_id && await contactPerson(c, t.partner_id, t.contact_id);
-  return !contact || users.some((u) => u.email === contact.email.toLowerCase()) ? users : [...users, contact];
+  // Ansprechpartner und wer am Ticket in Kopie eingetragen ist
+  const copies = (await c.query("SELECT contact_id FROM task_contact WHERE task_id = $1 AND in_copy ORDER BY created_at, id", [t.id])).rows.map((r) => r.contact_id as string);
+  for (const id of new Set([...(t.contact_id ? [t.contact_id] : []), ...copies])) {
+    const person = await contactPerson(c, t.partner_id, id);
+    if (person && !users.some((u) => u.email.toLowerCase() === person.email.toLowerCase())) users.push(person);
+  }
+  return users;
 }
 /** Ansprechpartner mit E-Mail-Adresse. Hat er einen Zugang, gelten dessen Einstellungen. */
 export async function contactPerson(c: Client, partnerId: string, contactId: string): Promise<Person | undefined> {

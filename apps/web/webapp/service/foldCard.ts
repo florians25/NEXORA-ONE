@@ -18,8 +18,10 @@ export function foldCard(owner: BaseController, key: string, card: VBox, open: b
 	const panel = new Panel(owner.createId(`${key}-fold`), {
 		expandable: true, expanded: read()[key] ?? open, backgroundDesign: "Transparent", content,
 		headerToolbar: new OverflowToolbar({ design: "Transparent", content: [title, new ToolbarSpacer(), ...buttons] }),
-		expand: (event) => { try { localStorage.setItem(KEY, JSON.stringify({ ...read(), [key]: event.getParameter("expand") })); } catch { /* gesperrter Speicher: gilt nur jetzt */ } }
+		expand: (event) => { if (!event.getParameter("triggeredByInteraction")) return; try { localStorage.setItem(KEY, JSON.stringify({ ...read(), [key]: event.getParameter("expand") })); } catch { /* gesperrter Speicher: gilt nur jetzt */ } }
 	});
 	card.addItem(panel).addStyleClass("nxFold");
 	return panel;
 }
+/** Öffnet oder schließt nach Inhalt, solange niemand den Bereich selbst auf- oder zugeklappt hat. */
+export function foldByContent(panel: Panel, key: string, open: boolean) { if (read()[key] === undefined) panel.setExpanded(open); }
