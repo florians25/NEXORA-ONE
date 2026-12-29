@@ -29,7 +29,7 @@ Warteschlangen, Regeln, Major Incidents, Probleme, Changes, Statusseite, Service
 | Major Incident | Ausrufen, Verantwortlicher, Tickets, Geräte und Kunden, Verlauf, Kunden-Update in alle verknüpften Tickets, gesammelt lösen, Zusammenfassung vor dem Abschluss. |
 | Problem | Ursache, Workaround, bekannter Fehler; am Ticket erscheinen passende bekannte Fehler. Verknüpft mit Tickets, Geräten, Changes und Major Incidents. |
 | Change | Standard, Normal, Notfall; Risikomatrix mit Begründung aus der CMDB, Genehmigung, Pläne, Wartungsfenster und Sperrzeiten, Kalender mit Konflikthinweis, Durchführung, Prüfung. |
-| Statusseite | Dienste, Störungen, geplante Wartungen, Updates, Abonnement in der Anwendung und auf Wunsch per E-Mail; auf Wunsch zusätzlich öffentlich ohne Anmeldung, siehe unten. |
+| Statusseite | Dienste in Gruppen, Störungen mit Vorlagen und Nachbetrachtung, geplante Wartungen mit Kalender, Archiv nach Monaten, Updates, Abonnement in der Anwendung und auf Wunsch per E-Mail; auf Wunsch zusätzlich öffentlich ohne Anmeldung, siehe unten. |
 | Überwachung | Webseiten, Ports und Lebenszeichen fremder Anwendungen selbst prüfen; Verfügbarkeit, Ausfälle, auf Wunsch Ticket und Statusmeldung, siehe unten. |
 | Interne Fristen (OLA) | Ziel je Warteschlange für Übernahme und Abschluss, auf Wunsch je Priorität und mit eigener Geschäftszeit, Stand am Ticket, Hinweis bei Überschreitung in der Anwendung und per E-Mail (je Person abschaltbar), Auswertung je Team; siehe unten. |
 | Qualität | Fristerfüllung, Erstlösung, Wiedereröffnung, Rückstand und Bewertung nach Monat, Kunde oder Kategorie; Absprung in die Ticketliste, CSV. |
@@ -43,7 +43,7 @@ Warteschlangen, Regeln, Major Incidents, Probleme, Changes, Statusseite, Service
 
 ## Datenmodell
 
-`ticket_schedule` (Migration `0070_ticket_repair_plus.sql`) · `service_call` · `follow_up` · `task_watcher` · `task_contact` (Migration `0092_ticket_people.sql`) · `task_presence` · `task_approval` · `task_external` (Migration `0094_ticket_teamwork.sql`) · `ticket_template` · `itsm_settings` · `ticket_queue` · `ticket_queue_member` · `ola_clock` · `ticket_tag` · `task_tag` · `task_relation` · `task_step` · `step_template` · `reply_template` · `assignment_rule` · `assignment_log` · `problem` · `change_template` · `change_request` · `maintenance_window` · `major_incident` · `itsm_link` · `itsm_journal` · `status_component` · `status_event` · `status_event_scope` · `status_event_update` · `status_subscription` · `monitor` · `monitor_state` · `monitor_outage` · `monitor_sample` · `monitor_day` (Migration `0093_monitoring.sql`) · `ticket_rating` · `license` · `license_assignment` · `ci_template` · `event_source` · `event_alert` · `event_delivery` · `telephony_source` · `telephony_extension` · `live_call`.
+`ticket_schedule` (Migration `0070_ticket_repair_plus.sql`) · `service_call` · `follow_up` · `task_watcher` · `task_contact` (Migration `0092_ticket_people.sql`) · `task_presence` · `task_approval` · `task_external` (Migration `0094_ticket_teamwork.sql`) · `ticket_template` · `itsm_settings` · `ticket_queue` · `ticket_queue_member` · `ola_clock` · `ticket_tag` · `task_tag` · `task_relation` · `task_step` · `step_template` · `reply_template` · `assignment_rule` · `assignment_log` · `problem` · `change_template` · `change_request` · `maintenance_window` · `major_incident` · `itsm_link` · `itsm_journal` · `status_component` · `status_event` · `status_event_scope` · `status_event_update` · `status_subscription` · `status_group` · `status_template` · `status_subscriber` (Migration `0095_status_page_plus.sql`) · `monitor` · `monitor_state` · `monitor_outage` · `monitor_sample` · `monitor_day` (Migration `0093_monitoring.sql`) · `ticket_rating` · `license` · `license_assignment` · `ci_template` · `event_source` · `event_alert` · `event_delivery` · `telephony_source` · `telephony_extension` · `live_call`.
 
 `task` erhält Warteschlange, übergeordnetes Ticket, führendes Ticket, Tags, Zähler für Wiedereröffnung und Weitergabe sowie das Ergebnis der beiden Fristen bei der Lösung.
 
@@ -61,6 +61,8 @@ Warteschlangen, Regeln, Major Incidents, Probleme, Changes, Statusseite, Service
 | Lizenzen, Geräteimport / Ablaufliste, Export | `ci.write` / `ci.internal` |
 | Warteschlangen, Tags, Regeln, wiederkehrende Tickets, Nachfragen, Vorlagen, Matrix, Dienste, Ereignisquellen verwalten | `tenant.write` |
 | Öffentliche Statusseite schalten, Adresse erneuern / Adresse sehen | `tenant.write` / `ticket.internal` |
+| Gruppen und Vorlagen der Statusseite pflegen, E-Mail-Abonnenten sehen und austragen | `tenant.write` |
+| Nachbetrachtung schreiben / Monatsbericht Verfügbarkeit | `ticket.write` / `ticket.internal` |
 | Überwachung einrichten, sofort prüfen / sehen | `tenant.write` / `ticket.internal`; Kunden sehen nur die Verfügbarkeit ihrer Dienste |
 | Interne Fristen festlegen / sehen und auswerten | `tenant.write` / `ticket.internal`; Kunden nie |
 | Statusseite, Abonnement | `partner.read`; Kunden sehen allgemein freigegebene und eigene Einträge |
@@ -82,13 +84,28 @@ Die Datenbank gibt externen Benutzern aus den internen Tabellen keine Zeile hera
 - **Erstlösung** heißt: gelöst ohne Weitergabe und ohne Wiedereröffnung. Duplikate zählen im Bericht nicht.
 - **Ablaufwarnungen** gehen je Stufe genau einmal an alle mit `ci.write`, in der Anwendung und auf Wunsch per E-Mail. Was sich selbst verlängert, warnt nicht.
 
+## Aufbau der Statusseite
+
+Kundenportal und öffentliche Seite zeigen dasselbe Gerüst aus `status-view.ts`; der Unterschied liegt allein darin, welche Dienste und Meldungen jemand sehen darf.
+
+- **Gruppen:** Unter *Statusseite → Einrichtung* anlegen; Reihenfolge der Gruppen und der Dienste darin ist frei. Leser klappen Gruppen zu, eine Gruppe mit Störung bleibt offen. Wird eine Gruppe gelöscht, stehen ihre Dienste ohne Gruppe da.
+- **Dienst im Einzelnen:** Verfügbarkeit für 24 Stunden, 7, 30 und 90 Tage; ein Klick zeigt Ausfälle und Meldungen der letzten 90 Tage. Antwortzeiten erscheinen nur bei Prüfungen mit dem Haken „Antwortzeiten auf der Statusseite zeigen“, höchstens 7 Tage zurück. Zeit ohne Messung heißt „keine Daten“.
+- **Archiv:** alle abgeschlossenen Meldungen nach Monaten in Europe/Berlin mit Dauer.
+- **Wartungskalender:** geplante Wartungen als Monatsblatt, jede einzeln als .ics.
+- **Vorlagen:** füllen Titel, Schwere und Text einer neuen Statusmeldung vor.
+- **Nachbetrachtung:** Ursache und Maßnahmen zu einer gelösten Störung. Ohne den Haken „Veröffentlichen“ bleibt sie intern; mit ihm sehen sie alle, die die Meldung sehen.
+- **Monatsbericht:** *Überwachung → Monatsbericht* liefert Verfügbarkeit, Ausfallzeit und Ausfälle je Prüfung als CSV, für alle oder einen Kunden. Er enthält nur Prüfungen, die es noch gibt.
+- **Aufrufe:** `components/<ID>`, `history?month=JJJJ-MM`, `calendar`, `events/<ID>/calendar` unter `/api/v1/portal/status` und `/api/v1/public/status/<Schlüssel>`.
+
 ## Öffentliche Statusseite
 
 Ab Werk aus. Unter „Statusseite“ einschalten; die Adresse erscheint dort und lässt sich kopieren und erneuern. Beim Erneuern gilt die alte Adresse sofort nicht mehr, beim Ausschalten bleibt sie für später erhalten.
 
-- **Inhalt:** nur Dienste und Meldungen mit dem Haken für die öffentliche Statusseite, Abgeschlossenes 30 Tage lang. Entwürfe, Meldungen für einzelne Kunden und Dienste eines Kunden lassen sich nicht öffentlich machen; die Datenbank und die Abfrage prüfen das zusätzlich. Freitext prüft niemand: Mit einer Meldung werden alle ihre Texte öffentlich, auch frühere Updates.
+- **Inhalt:** nur Dienste und Meldungen mit dem Haken für die öffentliche Statusseite; Abgeschlossenes steht im Archiv. Entwürfe, Meldungen für einzelne Kunden und Dienste eines Kunden lassen sich nicht öffentlich machen; die Datenbank und die Abfrage prüfen das zusätzlich. Freitext prüft niemand: Mit einer Meldung werden alle ihre Texte öffentlich, auch frühere Updates.
 - **Adresse:** `https://<Adresse>/portal/#/status-page/<Schlüssel>`. Der Schlüssel hat 43 Zeichen und ist aus dem Serverschlüssel abgeleitet; gespeichert ist nur seine Prüfsumme. Ein neuer `APP_ENCRYPTION_KEY` macht die Adresse ungültig; dann einmal erneuern.
 - **Als Daten:** `GET /api/v1/public/status/<Schlüssel>` liefert dasselbe als JSON, höchstens 120 Abrufe je Minute und Absenderadresse. Zustände: `operational`, `maintenance`, `degraded`, `partial`, `major`.
+- **Atom-Feed und Wartungskalender:** `…/feed` und `…/calendar` (.ics) unter derselben Adresse; das Programm des Lesers fragt sie selbst ab.
+- **Per E-Mail:** Besucher tragen Adresse und Sprache ein und bestätigen über einen Link; jede Meldung hat einen Abmeldelink. Beides verlangt einen Klick auf der Seite, damit kein Virenscanner bestätigt oder abmeldet. Die Schaltfläche erscheint nur, wenn E-Mails wirklich versendet werden und nicht auf bestimmte Empfänger beschränkt sind. Die Antwort ist immer dieselbe und verrät nicht, ob eine Adresse bekannt ist. Grenzen: 5 Anfragen in 10 Minuten je Absenderadresse, eine Mail in 30 Minuten je Adresse, 100 je Stunde und 5000 Abonnenten je Mandant. Unbestätigtes wird nach zwei Tagen gelöscht, Abgemeldetes sofort. Links sind aus dem Serverschlüssel abgeleitet, gespeichert ist die Prüfsumme. Code: `status-mail.ts`.
 - **Suchmaschinen** werden per Kopfzeile und Meta-Angabe gebeten, die Seite nicht aufzunehmen. Das ist eine Bitte, kein Schutz.
 - Die Seite läuft auf demselben Server wie die Anwendung. Fällt er aus, ist auch sie nicht erreichbar.
 
@@ -198,7 +215,8 @@ Quellen im eigenen Format unterschreiben wie oben, die übrigen senden nur den S
 
 ## Was fehlt
 
-- Öffentliche Statusseite auf einem eigenen Server und Anmeldung zu Statusmeldungen für Außenstehende.
+- Öffentliche Statusseite auf einem eigenen Server.
+- Abonnenten der öffentlichen Seite bekommen alle öffentlichen Meldungen; eine Auswahl einzelner Dienste gibt es nur mit Zugang.
 - Benutzerdefinierte Felder und mehrstufige Genehmigungen.
 - Zabbix, Checkmk und andere Systeme mit eigenem Aufbau; sie brauchen ein Skript für das eigene Format.
 - Automatische Inventarisierung (kein Durchsuchen von Netzen) und Abgleich von Lizenzen mit Herstellern.

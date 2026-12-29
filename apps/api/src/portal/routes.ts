@@ -12,7 +12,7 @@ const RULES: [methods: string[], path: string][] = [
   [ANY, `/api/v1/notifications(/${NAME}){0,2}`],
   [READ, "/api/v1/(maintenance|version)"],
   // Eigens für Kunden gebaut: Jede dieser Routen prüft den Partner
-  [ANY, `/api/v1/portal(/${NAME}){1,4}`],
+  [ANY, `/api/v1/portal(/${NAME}){1,5}`],
   // Persönliche Links ohne Anmeldung
   [ANY, `/api/v1/(sign|supplier-notice|status-mail)(/${NAME}){0,2}`],
   [READ, `/api/v1/public/status/${TOKEN}(/(history|calendar|feed|components/${ID}|events/${ID}/calendar))?`], [["POST"], `/api/v1/public/status/${TOKEN}/subscription`],

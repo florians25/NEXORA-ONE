@@ -5,6 +5,7 @@
 				<f:heading><Title text="{i18n>itm.statusPage}" level="H1"/></f:heading>
 				<f:actions>
 					<Button id="createEvent" text="{i18n>itm.sp.create}" type="Emphasized" press=".onCreateEvent" visible="{= !!${session>/can/ticket_write} }"/>
+					<Button id="fromTemplate" text="{i18n>itm.sp.fromTemplate}" press=".onFromTemplate" visible="{= !!${session>/can/ticket_write} &amp;&amp; !!${s>/hasTemplates} }"/>
 					<Button id="subscribe" text="{= ${s>/subscribed} ? ${i18n>itm.sp.subscribed} : ${i18n>itm.sp.subscribe} }" icon="sap-icon://bell" press=".onSubscribe" enabled="{= ${s>/state} === 'ready' }"/>
 				</f:actions>
 			</f:DynamicPageTitle>
@@ -15,10 +16,11 @@
 					<core:Icon src="{= ${s>/overall} === 'operational' ? 'sap-icon://sys-enter-2' : ${s>/overall} === 'maintenance' ? 'sap-icon://wrench' : 'sap-icon://alert' }" color="{= ${s>/overall} === 'operational' ? 'Positive' : ${s>/overall} === 'major' ? 'Negative' : ${s>/overall} === 'maintenance' ? 'Neutral' : 'Critical' }" size="1.75rem" decorative="true"/>
 					<Title id="overall" level="H2" wrapping="true" text="{parts: [{value: 'itm.overall.'}, 's>/overall'], formatter: '.itm.text'}"/>
 				</HBox>
-				<List id="components" noDataText="{i18n>itm.sp.noComponents}" ariaLabelledBy="componentsTitle" items="{path: 's>/components', templateShareable: false}">
-					<headerToolbar><Toolbar><Title id="componentsTitle" text="{i18n>itm.sp.components}" level="H2"/></Toolbar></headerToolbar>
-					<CustomListItem><VBox renderType="Bare" class="sapUiSmallMargin"><HBox renderType="Bare" justifyContent="SpaceBetween" alignItems="Center" class="nxRow"><ObjectIdentifier title="{s>name}" text="{s>description}"/><ObjectStatus text="{parts: [{value: 'itm.state.'}, 's>state'], formatter: '.itm.text'}" state="{path: 's>state', formatter: '.itm.state'}" showStateIcon="true"/></HBox><nx:UptimeBar visible="{= !!${s>uptime} }" class="sapUiSmallMarginTop" days="{s>uptime/days}" label="{s>uptimeLabel}" middle="{s>uptimeText}" from="{i18n>itm.mon.ago}" to="{i18n>itm.mon.today}" unmeasured="{i18n>itm.mon.unmeasured}" tableText="{i18n>itm.mon.badDays}" dayHeader="{i18n>itm.mon.dayHead}" percentHeader="{i18n>itm.mon.uptime}"/></VBox></CustomListItem>
-				</List>
+				<VBox id="components" renderType="Bare" class="nxStack" items="{path: 's>/serviceGroups', templateShareable: false}">
+					<VBox renderType="Bare"><Title text="{s>title}" level="H2" class="sapUiTinyMarginBottom"/><List noDataText="{i18n>itm.sp.noComponents}" items="{path: 's>services', templateShareable: false}">
+						<CustomListItem><VBox renderType="Bare" class="sapUiSmallMargin"><HBox renderType="Bare" justifyContent="SpaceBetween" alignItems="Center" class="nxRow"><ObjectIdentifier title="{s>name}" text="{s>description}"/><ObjectStatus text="{parts: [{value: 'itm.state.'}, 's>state'], formatter: '.itm.text'}" state="{path: 's>state', formatter: '.itm.state'}" showStateIcon="true"/></HBox><nx:UptimeBar visible="{= !!${s>uptime} }" class="sapUiSmallMarginTop" days="{s>uptime/days}" label="{s>uptimeLabel}" from="{i18n>itm.mon.ago}" to="{i18n>itm.mon.today}" unmeasured="{i18n>itm.mon.unmeasured}" tableText="{i18n>itm.mon.badDays}" dayHeader="{i18n>itm.mon.dayHead}" percentHeader="{i18n>itm.mon.uptime}"/><Text class="nxMuted" text="{s>periods}" visible="{= !!${s>uptime} }"/></VBox></CustomListItem>
+					</List></VBox>
+				</VBox>
 				<VBox renderType="Bare" class="nxStack" items="{path: 's>/groups', templateShareable: false}">
 					<VBox renderType="Bare" class="nxStack">
 						<Title text="{s>title}" level="H2"/>
@@ -29,6 +31,7 @@
 								<HBox renderType="Bare" wrap="Wrap" class="nxRow"><ObjectStatus text="{parts: [{value: 'itm.state.'}, 's>state'], formatter: '.itm.text'}" state="{path: 's>state', formatter: '.itm.state'}"/><ObjectStatus visible="{= ${s>kind} === 'incident' &amp;&amp; !${s>final} }" text="{parts: [{value: 'itm.sev.'}, 's>severity'], formatter: '.itm.text'}" state="{path: 's>severity', formatter: '.itm.state'}"/></HBox>
 								<Text class="nxMuted" text="{parts: ['s>startsAt', 's>endsAt'], formatter: '.itm.span'}"/>
 								<Text class="nxMuted" text="{i18n>itm.sp.components}: {s>names}" visible="{= !!${s>names} }"/>
+								<Text text="{s>reviewText}" renderWhitespace="true" visible="{= !!${s>reviewText} }"/>
 								<List showSeparators="Inner" ariaLabelledBy="overall" items="{path: 's>updates', templateShareable: false}"><CustomListItem><VBox renderType="Bare" class="sapUiTinyMarginTopBottom"><Label text="{parts: [{value: 'itm.state.'}, 's>state'], formatter: '.itm.text'} · {path: 's>at', formatter: '.formatter.dateTime'}" wrapping="true"/><Text text="{s>body}" renderWhitespace="true"/></VBox></CustomListItem></List>
 							</VBox>
 						</VBox>

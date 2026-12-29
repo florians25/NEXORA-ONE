@@ -550,8 +550,8 @@ describe("Öffentliche Statusseite", () => {
     expect(page).toMatchObject({ overall: "major", components: [{ name: "Hosting offen", description: "Webserver", state: "major" }] });
     expect(page.components).toHaveLength(1);
     expect(page.events).toHaveLength(1);
-    expect(Object.keys(page.events[0]).sort()).toEqual(["components", "endsAt", "final", "kind", "severity", "startsAt", "state", "title", "updates"]);
-    expect(page.events[0]).toMatchObject({ title: "Webserver langsam", state: "identified", endsAt: null, components: ["Hosting offen"] });
+    expect(Object.keys(page.events[0]).sort()).toEqual(["components", "endsAt", "final", "id", "kind", "review", "severity", "startsAt", "state", "title", "updates"]);
+    expect(page.events[0]).toMatchObject({ title: "Webserver langsam", state: "identified", endsAt: null, components: [{ id: shown.ID, name: "Hosting offen" }] });
     expect(page.events[0].updates.map((u: Json) => Object.keys(u).sort())).toEqual([["at", "body", "state"], ["at", "body", "state"]]);
 
     // Wird aus dem Dienst einer für einen Kunden, verschwindet die Meldung ganz, auch wenn sie noch als öffentlich gilt

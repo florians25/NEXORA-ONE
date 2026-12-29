@@ -16,7 +16,7 @@ const dialog = (page: Page) => mask(page).last();
 test("Öffentliche Statusseite: einschalten, veröffentlichen, ohne Anmeldung lesen, Adresse erneuern", async ({ page, browser }) => {
   const service = unique("Hosting"), title = unique("Webserver langsam"), hidden = unique("Nur für Kunden");
   await login(page, "inhaber@nordlicht.example");
-  await page.goto("/#/status");
+  await page.goto("/#/status?tab=setup");
   await expect(page.getByRole("heading", { name: "Öffentliche Statusseite" })).toBeVisible();
   await expect(button(page, "Einschalten").or(button(page, "Ausschalten"))).toBeVisible();
   if (await button(page, "Einschalten").isVisible()) await button(page, "Einschalten").click();
@@ -31,6 +31,7 @@ test("Öffentliche Statusseite: einschalten, veröffentlichen, ohne Anmeldung le
   await button(page, "Sichern").click();
   await expect(page.getByRole("row", { name: new RegExp(service) }).getByText("Öffentlich")).toBeVisible();
 
+  await page.getByRole("tab", { name: "Übersicht" }).click();
   for (const [name, open] of [[title, true], [hidden, false]] as const) {
     await button(page, "Statusmeldung anlegen").click();
     await dialog(page).getByRole("textbox", { name: "Titel" }).fill(name);
@@ -64,6 +65,7 @@ test("Öffentliche Statusseite: einschalten, veröffentlichen, ohne Anmeldung le
   expect(json.headers()["x-robots-tag"]).toBe("noindex, nofollow");
   expect((await json.json() as { events: { title: string }[] }).events.map((e) => e.title)).toContain(title);
 
+  await page.getByRole("tab", { name: "Einrichtung" }).click();
   await button(page, "Adresse erneuern").click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Adresse erneuern" }).click();
   await expect(link).not.toHaveAttribute("href", new RegExp(address.replace(/[/#]/g, "\\$&")));

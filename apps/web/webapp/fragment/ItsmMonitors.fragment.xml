@@ -1,7 +1,7 @@
 <core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core">
 	<!-- Überwachte Anwendungen; nur mit ticket.internal laden -->
 	<Table id="monitors" autoPopinMode="true" contextualWidth="Auto" hiddenInPopin="Low" growing="true" growingThreshold="50" busyIndicatorDelay="300" noDataText="{i18n>itm.mon.none}" ariaLabelledBy="monitorsTitle" items="{path: 'w>/value', templateShareable: false}">
-		<headerToolbar><OverflowToolbar><Title id="monitorsTitle" text="{i18n>itm.mon.title} ({w>/value/length})" level="H2"/><ToolbarSpacer/><Button id="monitorAdd" text="{i18n>itm.mon.add}" type="Transparent" press=".onAddMonitor" visible="{= !!${session>/can/tenant_write} }"/></OverflowToolbar></headerToolbar>
+		<headerToolbar><OverflowToolbar><Title id="monitorsTitle" text="{i18n>itm.mon.title} ({w>/value/length})" level="H2"/><ToolbarSpacer/><Button id="monitorReport" text="{i18n>itm.mon.report}" type="Transparent" press=".onReport"/><Button id="monitorAdd" text="{i18n>itm.mon.add}" type="Transparent" press=".onAddMonitor" visible="{= !!${session>/can/tenant_write} }"/></OverflowToolbar></headerToolbar>
 		<columns>
 			<Column importance="High" width="15rem"><Text text="{i18n>name}"/></Column>
 			<Column importance="High" width="13rem"><Text text="{i18n>status}"/></Column>

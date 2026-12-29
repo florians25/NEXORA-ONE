@@ -83,11 +83,11 @@ export async function editMonitor(owner: BaseController, partners: () => Promise
 			{ name: "expectStatus", label: "itm.mon.expect", maxLength: 100, visible: http }, { name: "mustContain", label: "itm.mon.must", maxLength: 200, visible: http }, { name: "mustNotContain", label: "itm.mon.mustNot", maxLength: 200, visible: http },
 			{ name: "method", label: "itm.mon.method", type: "select", options: enumOptions(owner, "itm.mon.method.", ["GET", "HEAD"]), visible: http }, { name: "certDays", label: "itm.mon.certDays", type: "number", visible: http },
 			{ name: "partnerId", group: "itm.mon.g.then", label: "customer", type: "select", options: [{ key: "", text: "–" }, ...customers] }, { name: "openTicket", label: "ticket", type: "check", hint: "itm.mon.openTicket", visible: "!!${r>/partnerId}" }, { name: "queueId", label: "itm.queue", type: "select", options: queues, visible: "!!${r>/partnerId} && ${r>/openTicket}" },
-			{ name: "componentId", label: "itm.mon.component", type: "select", options: services }, { name: "publish", label: "itm.statusPage", type: "check", hint: "itm.mon.publish", visible: "!!${r>/componentId}" }
+			{ name: "componentId", label: "itm.mon.component", type: "select", options: services }, { name: "publish", label: "itm.statusPage", type: "check", hint: "itm.mon.publish", visible: "!!${r>/componentId}" }, { name: "showResponse", label: "itm.mon.response", type: "check", hint: "itm.mon.showResponse", visible: "!!${r>/componentId} && ${r>/kind} !== 'heartbeat'" }
 		];
 	}))) return undefined;
 	let saved: MonitorRow | undefined;
-	const start: Values = { name: "", kind: "http", target: "", active: true, attempts: 2, timeoutSeconds: 10, slowMs: null, expectStatus: "200-399", mustContain: "", mustNotContain: "", method: "GET", certDays: 14, partnerId: "", openTicket: false, queueId: "", componentId: "", publish: false, graceSeconds: 300, ...row };
+	const start: Values = { name: "", kind: "http", target: "", active: true, attempts: 2, timeoutSeconds: 10, slowMs: null, expectStatus: "200-399", mustContain: "", mustNotContain: "", method: "GET", certDays: 14, partnerId: "", openTicket: false, queueId: "", componentId: "", publish: false, showResponse: false, graceSeconds: 300, ...row };
 	const data = Object.fromEntries(Object.entries(start).map(([k, v]) => [k, v === null ? "" : typeof v === "number" ? String(v) : v]));
 	return await openRecord(owner, {
 		title: row?.name ?? owner.text("itm.mon.add"), page: true, fields, extra: [testButton(owner)],
@@ -95,7 +95,7 @@ export async function editMonitor(owner: BaseController, partners: () => Promise
 		save: async (d) => {
 			const beats = d.kind === "heartbeat", web = d.kind === "http";
 			const body = {
-				name: d.name, ...(row ? {} : { kind: d.kind }), active: !!d.active, intervalSeconds: Number(beats ? d.beat : d.interval), partnerId: orNull(d.partnerId), componentId: orNull(d.componentId), openTicket: !!d.partnerId && !!d.openTicket, queueId: d.partnerId && d.openTicket ? orNull(d.queueId) : null, publish: !!d.componentId && !!d.publish,
+				name: d.name, ...(row ? {} : { kind: d.kind }), active: !!d.active, intervalSeconds: Number(beats ? d.beat : d.interval), partnerId: orNull(d.partnerId), componentId: orNull(d.componentId), openTicket: !!d.partnerId && !!d.openTicket, queueId: d.partnerId && d.openTicket ? orNull(d.queueId) : null, publish: !!d.componentId && !!d.publish, showResponse: !beats && !!d.componentId && !!d.showResponse,
 				...(beats ? { graceSeconds: Number(d.graceSeconds) } : { target: d.target, attempts: number(d.attempts) ?? 2, timeoutSeconds: number(d.timeoutSeconds) ?? 10, slowMs: number(d.slowMs) }),
 				...(web ? { expectStatus: d.expectStatus, mustContain: d.mustContain, mustNotContain: d.mustNotContain, method: d.method, certDays: number(d.certDays) ?? 14 } : {})
 			};

@@ -1,0 +1,24 @@
+<core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core">
+	<!-- Einrichtung der Statusseite; nur mit ticket.internal laden. Dienste, Gruppen und Vorlagen ergänzt der Controller -->
+	<VBox renderType="Bare" class="nxStack">
+		<VBox id="publicPage" renderType="Bare" class="nxCard nxStack">
+			<HBox renderType="Bare" class="nxRow" justifyContent="SpaceBetween" alignItems="Center" wrap="Wrap">
+				<Title id="publicTitle" text="{i18n>itm.pub.title}" level="H2"/>
+				<ObjectStatus text="{= ${s>/page/enabled} ? ${i18n>itm.pub.on} : ${i18n>itm.pub.off} }" state="{= ${s>/page/enabled} ? 'Success' : 'None' }"/>
+			</HBox>
+			<Text class="nxMuted" text="{i18n>itm.pub.lead}"/>
+			<Link id="publicUrl" text="{s>/page/url}" href="{s>/page/url}" target="_blank" wrapping="true" visible="{= !!${s>/page/enabled} }"/>
+			<HBox renderType="Bare" class="nxRow" wrap="Wrap">
+				<Button id="publicCopy" text="{i18n>itm.pub.copy}" press=".onCopyPublic" visible="{= !!${s>/page/enabled} }"/>
+				<Button id="publicRenew" text="{i18n>itm.pub.renew}" type="Transparent" press=".onRenewPublic" visible="{= !!${s>/page/enabled} &amp;&amp; !!${session>/can/tenant_write} }"/>
+				<Button id="publicSwitch" text="{= ${s>/page/enabled} ? ${i18n>itm.pub.switchOff} : ${i18n>itm.pub.switchOn} }" type="{= ${s>/page/enabled} ? 'Transparent' : 'Default' }" press=".onSwitchPublic" visible="{= !!${session>/can/tenant_write} }"/>
+			</HBox>
+		</VBox>
+		<Table id="subscribers" autoPopinMode="true" growing="true" growingThreshold="20" noDataText="{i18n>itm.sub.none}" ariaLabelledBy="subscribersTitle" visible="{= !!${session>/can/tenant_write} &amp;&amp; !!${s>/page/enabled} }" items="{path: 's>/subscribers', templateShareable: false}">
+			<headerToolbar><Toolbar><Title id="subscribersTitle" text="{i18n>itm.sub.title} ({s>/subscribers/length})" level="H2"/></Toolbar></headerToolbar>
+			<infoToolbar><Toolbar><Text text="{i18n>itm.sub.lead}"/></Toolbar></infoToolbar>
+			<columns><Column importance="High"><Text text="{i18n>email}"/></Column><Column importance="Medium" width="14rem"><Text text="{i18n>status}"/></Column><Column importance="High" width="6rem" hAlign="End"><HBox><Text text="{i18n>actions}"/></HBox></Column></columns>
+			<items><ColumnListItem vAlign="Middle"><Text text="{s>email}"/><ObjectStatus text="{s>since}" state="{= ${s>confirmedAt} ? 'Success' : 'None' }"/><Button icon="sap-icon://delete" type="Transparent" tooltip="{i18n>itm.sub.remove}: {s>email}" press=".onRemoveSubscriber"/></ColumnListItem></items>
+		</Table>
+	</VBox>
+</core:FragmentDefinition>

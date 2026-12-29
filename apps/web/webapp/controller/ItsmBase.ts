@@ -143,7 +143,7 @@ export default class ItsmBase extends BaseController {
 	}
 
 	/** Störung oder Wartung der Statusseite anlegen, auch aus Major Incident und Change heraus. */
-	async createStatusEvent(preset: { kind?: string; title?: string; majorId?: string; changeId?: string; startsAt?: string; endsAt?: string; partnerIds?: string[] } = {}) {
+	async createStatusEvent(preset: { kind?: string; title?: string; severity?: string; body?: string; majorId?: string; changeId?: string; startsAt?: string; endsAt?: string; partnerIds?: string[] } = {}) {
 		let components: Awaited<ReturnType<typeof choices>> = [], partners: Awaited<ReturnType<typeof choices>> = [];
 		if (!(await this.run(async () => { [components, partners] = await Promise.all([choices("StatusComponents", false), this.partnerChoices(preset.partnerIds)]); }))) return false;
 		const incident = "${r>/kind} === 'incident'";
@@ -158,7 +158,7 @@ export default class ItsmBase extends BaseController {
 				{ name: "body", label: "itm.sp.text", type: "area", required: true, maxLength: 5000, hint: "itm.sp.textHint" }, ...this.audience(partners)
 			],
 			data: {
-				kind: preset.kind ?? "incident", title: preset.title ?? "", severity: "degraded", startsAt: toLocal(preset.startsAt ?? Date.now()), endsAt: preset.endsAt ? toLocal(preset.endsAt) : "", componentIds: [], body: "",
+				kind: preset.kind ?? "incident", title: preset.title ?? "", severity: preset.severity ?? "degraded", startsAt: toLocal(preset.startsAt ?? Date.now()), endsAt: preset.endsAt ? toLocal(preset.endsAt) : "", componentIds: [], body: preset.body ?? "",
 				published: true, general: !preset.partnerIds?.length, partnerIds: preset.partnerIds ?? []
 			},
 			save: (d) => request("POST", `${I}/status-events`, {

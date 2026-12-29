@@ -13,7 +13,7 @@ import { editMonitor, milliseconds, MONITORS, reason, showAddress, span, type Mo
 import ItsmBase from "./ItsmBase";
 
 interface Outage { startedAt: string; endedAt: string | null; failure: string; detail: string; ticketProblem: string; ticketId: string | null }
-interface Detail extends MonitorRow { response: { at: string; ms: number | null; failed: boolean }[]; days: UptimeDay[]; outages: Outage[]; openTicket: boolean; publish: boolean; queueName: string | null; method: string; expectStatus: string; mustContain: string; mustNotContain: string; timeoutSeconds: number; slowMs: number | null; certDays: number }
+interface Detail extends MonitorRow { response: { at: string; ms: number | null; failed: boolean }[]; days: UptimeDay[]; outages: Outage[]; openTicket: boolean; publish: boolean; showResponse: boolean; queueName: string | null; method: string; expectStatus: string; mustContain: string; mustNotContain: string; timeoutSeconds: number; slowMs: number | null; certDays: number }
 
 /**
  * Eine überwachte Anwendung: Zustand, Verfügbarkeit, Antwortzeiten und Ausfälle.
@@ -62,7 +62,7 @@ export default class ItsmMonitor extends ItsmBase {
 					...(m.kind === "http" ? [`${m.method}, ${this.text("itm.mon.expect")} ${m.expectStatus}`, !!m.mustContain && `${this.text("itm.mon.must")}: ${m.mustContain}`, !!m.mustNotContain && `${this.text("itm.mon.mustNot")}: ${m.mustNotContain}`] : []),
 					`${this.text("itm.mon.timeoutShort")}: ${span(m.timeoutSeconds)}`, m.slowMs !== null && `${this.text("itm.mon.slow")}: ${milliseconds(m.slowMs)}`
 				]),
-				reaction: lines([this.text("itm.mon.tellTeam"), m.openTicket && this.text("itm.mon.openTicket") + (m.queueName ? ` (${m.queueName})` : ""), m.publish && this.text("itm.mon.publish")]),
+				reaction: lines([this.text("itm.mon.tellTeam"), m.openTicket && this.text("itm.mon.openTicket") + (m.queueName ? ` (${m.queueName})` : ""), m.publish && this.text("itm.mon.publish"), m.showResponse && this.text("itm.mon.showResponse")]),
 				outages: m.outages.map((o) => ({
 					...o, ended: o.endedAt ? this.formatter.dateTime(o.endedAt) : this.text("itm.mon.ongoing"), length: this.length((Date.parse(o.endedAt ?? new Date().toISOString()) - Date.parse(o.startedAt)) / 60_000), why: reason(this, o.failure, o.detail),
 					problem: o.ticketProblem && !o.ticketId ? this.text("itm.mon.noTicket") : ""

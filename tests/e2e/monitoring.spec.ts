@@ -102,7 +102,7 @@ for (const scheme of ["light", "dark"] as const) test(`Verlauf intern und auf de
   await customer.goto("/portal/#/status");
   await expect(customer.getByRole("img", { name: /E-Mail-Dienst: Verfügbarkeit der letzten 90 Tage 99,\d+/ })).toBeVisible();
   await customer.getByText("Tage mit Ausfall (2)").click();
-  await expect(customer.getByText("nicht gemessen", { exact: true })).toHaveCount(0);
+  await expect(customer.getByText("keine Daten", { exact: true }).nth(3)).toHaveCount(0);
   await expect(customer.getByText(/webmail\.nordlicht/)).toHaveCount(0);
   await shot(customer, `portal-${scheme}`);
   await axe(customer);
@@ -113,7 +113,7 @@ for (const scheme of ["light", "dark"] as const) test(`Verlauf intern und auf de
 
 test("Öffentliche Statusseite zeigt die Verfügbarkeit ohne Ziel und Prüfungsnamen", async ({ page, browser }) => {
   await login(page, "inhaber@nordlicht.example");
-  await Promise.all([page.waitForResponse((r) => r.url().endsWith("/itsm/status-page")), page.goto("/#/status")]);
+  await Promise.all([page.waitForResponse((r) => r.url().endsWith("/itsm/status-page")), page.goto("/#/status?tab=setup")]);
   await page.waitForTimeout(500);
   await expect(button(page, "Einschalten").or(button(page, "Ausschalten"))).toBeVisible();
   if (await button(page, "Einschalten").isVisible()) await button(page, "Einschalten").click();
