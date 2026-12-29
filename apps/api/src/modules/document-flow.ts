@@ -46,6 +46,7 @@ const erp = { title: "''", status: "t.status" };
 registerDocumentType({ ...erp, type: "delivery", table: "delivery", permission: "stock.read", number: "t.number", date: "t.delivered_on", route: "stock/deliveries/{id}" });
 registerDocumentType({ ...erp, type: "inbound_delivery", table: "inbound_delivery", permission: "stock.read", number: "t.number", date: "t.expected_on", route: "stock/inbound/{id}" });
 registerDocumentType({ ...erp, type: "goods_receipt", table: "goods_receipt", permission: "stock.read", number: "t.number", status: "''", date: "t.delivered_on", route: "stock/receipts/{id}" });
+registerDocumentType({ ...erp, type: "claim", table: "claim", permission: "stock.read", number: "t.number", variant: "CASE t.side WHEN 'supplier' THEN 'claim_supplier' END", date: "(t.created_at AT TIME ZONE 'Europe/Berlin')::date", route: "stock/claims/{id}" });
 registerDocumentType({ ...erp, type: "supplier_inquiry", table: "supplier_inquiry", permission: "purchase.read", number: "t.number", date: "(t.created_at AT TIME ZONE 'Europe/Berlin')::date", route: "purchase/inquiries/{id}" });
 registerDocumentType({ ...erp, type: "purchase_agreement", table: "purchase_agreement", permission: "purchase.read", number: "t.number", date: "t.valid_from", route: "purchase/agreements/{id}" });
 registerDocumentType({ ...erp, type: "purchase_order", table: "purchase_order", permission: "purchase.read", number: "t.number", date: "t.order_date", amount: { column: "t.net_total", permission: "purchase.read" }, route: "purchase/orders/{id}" });
@@ -108,6 +109,7 @@ const ANCHORS = `(SELECT 'asset' AS from_type, ci_id AS from_id, NULL::uuid AS f
   UNION ALL SELECT 'serial', serial_id, NULL, 'asset', ci_id, NULL, NULL, created_at, id FROM serial_asset
   UNION ALL SELECT 'goods_receipt', document_id, NULL, 'serial', serial_id, NULL, NULL, created_at, id FROM stock_movement WHERE serial_id IS NOT NULL AND document_type = 'goods_receipt'
   UNION ALL SELECT 'serial', serial_id, NULL, document_type, document_id, NULL, NULL, created_at, id FROM stock_movement WHERE serial_id IS NOT NULL AND document_type IN ('delivery', 'service_order', 'repair', 'order')
+  UNION ALL SELECT 'serial', x.serial_id, NULL, 'claim', i.claim_id, NULL, NULL, x.created_at, x.id FROM claim_item_serial x JOIN claim_item i ON i.id = x.item_id
   UNION ALL SELECT 'serial', serial_id, NULL, 'repair', order_id, NULL, NULL, created_at, id FROM repair_loan
   UNION ALL SELECT 'product', i.product_id, NULL, 'purchase_order', i.order_id, NULL, i.quantity, i.created_at, i.id FROM purchase_order_item i JOIN purchase_order o ON o.id = i.order_id WHERE o.status IN ('draft', 'approval', 'approved', 'ordered')
   UNION ALL SELECT 'product', i.product_id, NULL, d.kind, i.document_id, NULL, i.quantity, i.created_at, i.id FROM sales_item i JOIN sales_document d ON d.id = i.document_id WHERE d.kind = 'order' AND d.status = 'open'
@@ -180,6 +182,7 @@ const OPEN: Record<string, string> = {
   opportunity: "t.closed_at IS NULL",
   quote: "t.status IN ('draft', 'sent')",
   order: "t.status = 'open'",
+  claim: "t.status NOT IN ('done', 'cancelled')",
   project: "t.status NOT IN ('completed', 'cancelled')",
   invoice: "(t.status = 'draft' OR EXISTS (SELECT 1 FROM open_item o WHERE o.invoice_id = t.id AND o.open_amount <> 0))",
 };

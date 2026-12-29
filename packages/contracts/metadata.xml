@@ -2045,6 +2045,32 @@
         <Property Name="Overdue" Type="Edm.Boolean" Nullable="false"/>
         <Property Name="CreatedAt" Type="Edm.DateTimeOffset" Precision="3"/>
       </EntityType>
+      <EntityType Name="Claim">
+        <Key><PropertyRef Name="ID"/></Key>
+        <Property Name="ID" Type="Edm.Guid" Nullable="false"/>
+        <Property Name="Number" Type="Edm.String" MaxLength="20"/>
+        <Property Name="Side" Type="Edm.String" MaxLength="20"/>
+        <Property Name="Status" Type="Edm.String" MaxLength="20"/>
+        <Property Name="Reason" Type="Edm.String" MaxLength="40"/>
+        <Property Name="Wish" Type="Edm.String" MaxLength="20"/>
+        <Property Name="Outcome" Type="Edm.String" MaxLength="20"/>
+        <Property Name="PartnerID" Type="Edm.Guid"/>
+        <Property Name="PartnerName" Type="Edm.String" MaxLength="200"/>
+        <Property Name="ResponsibleID" Type="Edm.Guid"/>
+        <Property Name="ResponsibleName" Type="Edm.String" MaxLength="200"/>
+        <Property Name="DueOn" Type="Edm.Date"/>
+        <Property Name="PartnerReference" Type="Edm.String" MaxLength="200"/>
+        <Property Name="TrackingNumber" Type="Edm.String" MaxLength="200"/>
+        <Property Name="DocumentNumber" Type="Edm.String" MaxLength="20"/>
+        <Property Name="Items" Type="Edm.Int32" Nullable="false"/>
+        <Property Name="Goods" Type="Edm.String" MaxLength="100000"/>
+        <Property Name="Serials" Type="Edm.String" MaxLength="100000"/>
+        <Property Name="Open" Type="Edm.Boolean" Nullable="false"/>
+        <Property Name="Overdue" Type="Edm.Boolean" Nullable="false"/>
+        <Property Name="CreatedByName" Type="Edm.String" MaxLength="200"/>
+        <Property Name="CreatedAt" Type="Edm.DateTimeOffset" Precision="3"/>
+        <Property Name="ClosedAt" Type="Edm.DateTimeOffset" Precision="3"/>
+      </EntityType>
       <EntityType Name="RecurringCost">
         <Key><PropertyRef Name="ID"/></Key>
         <Property Name="ID" Type="Edm.Guid" Nullable="false"/>
@@ -2267,6 +2293,7 @@
         <EntitySet Name="Fulfilments" EntityType="nexora.Fulfilment"></EntitySet>
         <EntitySet Name="Deliveries" EntityType="nexora.Delivery"></EntitySet>
         <EntitySet Name="SupplierInvoices" EntityType="nexora.SupplierInvoice"></EntitySet>
+        <EntitySet Name="Claims" EntityType="nexora.Claim"></EntitySet>
         <EntitySet Name="RecurringCosts" EntityType="nexora.RecurringCost"><NavigationPropertyBinding Path="CostCenter" Target="CostCenters"/><NavigationPropertyBinding Path="Supplier" Target="BusinessPartners"/></EntitySet>
         <EntitySet Name="Repairs" EntityType="nexora.Repair"></EntitySet>
         <EntitySet Name="SpareParts" EntityType="nexora.SparePart"></EntitySet>
@@ -2962,6 +2989,7 @@
       <Annotations Target="nexora.Fulfilment/ID"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
       <Annotations Target="nexora.Delivery/ID"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
       <Annotations Target="nexora.SupplierInvoice/ID"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
+      <Annotations Target="nexora.Claim/ID"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
       <Annotations Target="nexora.RecurringCost/ID"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
       <Annotations Target="nexora.RecurringCost/CreatedAt"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
       <Annotations Target="nexora.RecurringCost/UpdatedAt"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>

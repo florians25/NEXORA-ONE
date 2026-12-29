@@ -76,10 +76,10 @@ Quelle im Code: `packages/domain/src/permissions.ts` (84 Rechte, 13 Rollenvorlag
 | Angebote und Kundenaufträge bearbeiten `sales.write` | ● |  |  |  | ● |  |  |  |
 | Als Kunde Angebote annehmen `sales.accept` | ● |  |  |  |  |  |  |  |
 | Bestellungen und Eingangsrechnungen ansehen `purchase.read` | ● |  |  |  |  | ● | ● | ● |
-| Bestellungen bearbeiten `purchase.write` | ● |  |  |  |  | ● | ● |  |
+| Bestellungen bearbeiten, beim Lieferanten reklamieren `purchase.write` | ● |  |  |  |  | ● | ● |  |
 | Bestellungen und Eingangsrechnungen freigeben `purchase.approve` | ● |  |  |  |  |  | ● |  |
 | Bestand ansehen `stock.read` | ● | ● | ● | ● | ● | ● | ● | ● |
-| Bestand bewegen `stock.write` | ● | ● | ● | ● |  | ● |  |  |
+| Bestand bewegen, Reklamationen von Kunden bearbeiten `stock.write` | ● | ● | ● | ● |  | ● |  |  |
 | Verträge und Kontingente ansehen `contract.read` | ● | ● | ● | ● | ● | ● | ● | ● |
 | Kosten und Margen von Verträgen sehen `contract.internal` | ● |  |  |  | ● |  | ● | ● |
 | Verträge bearbeiten `contract.write` | ● |  |  |  | ● |  |  |  |

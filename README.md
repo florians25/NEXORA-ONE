@@ -9,7 +9,7 @@ Enterprise Service & Business Management für kleine IT-Dienstleister: ITSM, PSA
 - **Service:** Tickets mit Fristen, E-Mail zu Ticket, Probleme, Changes, größere Störungen, Statusseite, Wissen, Servicekatalog, Geräte und Lizenzen
 - **Einsatz:** Aufträge, Disposition, Zeiten, Leistungsnachweis, Projekte, Werkstatt und Wartung
 - **Vertrieb und Verträge:** Leads, Chancen, Angebote, Kundenaufträge, Verträge mit Kontingenten und Abrechnungsläufen
-- **Einkauf und Lager:** Bestellungen, Wareneingang, Seriennummern, Lieferungen, Inventur, Eingangsrechnungen
+- **Einkauf und Lager:** Bestellungen, Wareneingang, Seriennummern, Lieferungen, Reklamationen, Inventur, Eingangsrechnungen
 - **Finanzen:** Rechnungen, E-Rechnung, Zahlungen, Mahnwesen, Buchführung, DATEV-Export, Controlling
 - **Dokumente und Datenschutz:** Aufbewahrung, Prüfexport, Auskunft und Löschung
 - **Kundenportal** unter `/portal/` mit fünf Kundenrollen

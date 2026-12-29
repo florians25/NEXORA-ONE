@@ -93,7 +93,7 @@ function compose(r: PaperContent, dense = 0): { pages: number; finish: () => Pro
   return { pages: doc.bufferedPageRange().count, finish: () => form.finish(r.draft ? "ENTWURF – nicht gebucht" : null, `Erstellt am ${at}${r.createdBy ? ` von ${r.createdBy}` : ""}`) };
 }
 
-type PaperType = "purchase_order" | "delivery" | "supplier_inquiry" | "purchase_agreement";
+type PaperType = "purchase_order" | "delivery" | "supplier_inquiry" | "purchase_agreement" | "claim";
 /** Schreibt den Beleg fest; ein vorhandener bleibt unverändert. */
 export async function storePaper(c: Client, p: Principal, type: PaperType, documentId: string, revision: number, content: PaperContent): Promise<void> {
   const file = await renderPaper(content);

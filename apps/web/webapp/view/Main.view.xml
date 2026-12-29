@@ -97,6 +97,7 @@
 							<tnt:NavigationListItem key="receiving" text="{i18n>pur.nav.receiving}"/>
 							<tnt:NavigationListItem key="fulfilments" text="{i18n>pur.nav.fulfilment}"/>
 							<tnt:NavigationListItem key="deliveries" text="{i18n>pur.nav.deliveries}"/>
+							<tnt:NavigationListItem key="claims" text="{i18n>clm.title}"/>
 							<tnt:NavigationListItem key="stockSerials" text="{i18n>pur.nav.serials}"/>
 							<tnt:NavigationListItem key="stockMovements" text="{i18n>pur.nav.movements}"/>
 							<tnt:NavigationListItem key="stockCounts" text="{i18n>pur.nav.counts}"/>

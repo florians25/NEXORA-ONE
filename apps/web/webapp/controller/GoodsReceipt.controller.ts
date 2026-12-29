@@ -1,6 +1,7 @@
 import { printLabels } from "../service/labels";
 import type { Button$PressEvent } from "sap/m/Button";
 import type Control from "sap/ui/core/Control";
+import { createClaim } from "../service/claims";
 import { newId } from "../service/Timer";
 
 import SupplyBase from "./SupplyBase";
@@ -13,11 +14,14 @@ interface Receipt { id: string; kind: string; reversed: boolean; supplierId: str
  */
 export default class GoodsReceipt extends SupplyBase {
 	onInit() {
-		this.workPage("goodsReceipt", ["supplierCard", "infoCard"], [{ id: "invoice", text: this.text("pur.invoice.create"), model: "d", path: "/mayInvoice", press: () => void this.onInvoice() }]);
-		this.page("goodsReceipt", "purchase/receipts", (r: Receipt) => ({ mayInvoice: this.may("purchase.write") && r.kind === "receipt" && !r.reversed, serialIds: r.items.flatMap((i) => i.serials.map((s) => s.id)), partLabels: r.items.some((i) => i.usedFor.length) }), "goods_receipt");
+		this.workPage("goodsReceipt", ["supplierCard", "infoCard"], [{ id: "invoice", text: this.text("pur.invoice.create"), model: "d", path: "/mayInvoice", press: () => void this.onInvoice() },
+			{ id: "claim", text: this.text("clm.create"), model: "d", path: "/mayClaim", press: () => void this.onClaim() }]);
+		this.page("goodsReceipt", "purchase/receipts", (r: Receipt) => ({ mayClaim: this.may("purchase.write") && r.kind === "receipt" && !r.reversed, mayInvoice: this.may("purchase.write") && r.kind === "receipt" && !r.reversed, serialIds: r.items.flatMap((i) => i.serials.map((s) => s.id)), partLabels: r.items.some((i) => i.usedFor.length) }), "goods_receipt");
 	}
 	/** Erfasst die Rechnung des Lieferanten; seine noch nicht berechneten Positionen stehen zur Auswahl */
 	private async onInvoice() { const id = await this.supply.invoice(undefined, { supplierId: this.doc<Receipt>().supplierId }); if (id) this.router().navTo("supplierInvoice", { id }); }
+	/** Mangelhafte Ware dieses Eingangs beim Lieferanten reklamieren */
+	private async onClaim() { this.go("claim", await createClaim(this, "supplier", { receiptId: this.key })); }
 	onSupplier() { this.go("partner", this.doc<Receipt>().supplierId); }
 	onProduct(event: { getSource(): Control }) { this.go("product", this.row<{ productId: string | null }>(event.getSource()).productId); }
 	onNavBack() { this.router().navTo("receiving"); }

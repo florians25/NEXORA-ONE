@@ -12,7 +12,7 @@ const KINDS: Record<string, Kind> = {
 	ticket: { icon: "customer-and-contacts", route: "ticket", status: "ticketStatus." }, order: { icon: "wrench", route: "order", status: "order.status." }, project: { icon: "gantt-bars", route: "project", status: "prj.status." },
 	repair: { icon: "technical-object", route: "repair", status: "rep.status." }, asset: { icon: "it-host", route: "asset", status: "status." }, quote: { icon: "sales-quote", route: "quote", status: "sal.status." },
 	salesOrder: { icon: "sales-order", route: "salesOrder", status: "sal.status." }, contract: { icon: "document-text", route: "contract", status: "con.status." }, invoice: { icon: "money-bills", route: "finInvoice", status: "fin.status." },
-	purchaseOrder: { icon: "supplier", route: "purchaseOrder", status: "pur.po." }, supplierInquiry: { icon: "offsite-work", route: "supplierInquiry", status: "pur.inq.status." }, product: { icon: "product", route: "product" }, document: { icon: "documents", route: "document" }, article: { icon: "education", route: "article", status: "kb.status." }
+	purchaseOrder: { icon: "supplier", route: "purchaseOrder", status: "pur.po." }, supplierInquiry: { icon: "offsite-work", route: "supplierInquiry", status: "pur.inq.status." }, claim: { icon: "undo", route: "claim", status: "clm.status." }, product: { icon: "product", route: "product" }, document: { icon: "documents", route: "document" }, article: { icon: "education", route: "article", status: "kb.status." }
 };
 /** Ziel eines Treffers; Ansprechpartner und Standorte stehen am Geschäftspartner. */
 export const target = (hit: Pick<Hit, "type" | "id" | "partnerId">) => ({ route: KINDS[hit.type].route, id: KINDS[hit.type].route === "partner" ? hit.partnerId! : hit.id });

@@ -14,7 +14,7 @@ const search = async (who: TestClient, q: string, extra = "") => (await who.get(
 const TABLES: Record<string, [table: string, where: string]> = {
   partner: ["business_partner", "true"], ticket: ["task", "true"], order: ["service_order", "true"], project: ["project", "NOT template"], repair: ["repair_order", "true"], asset: ["configuration_item", "true"],
   quote: ["sales_document", "kind = 'quote'"], salesOrder: ["sales_document", "kind = 'order'"], contract: ["contract", "true"], invoice: ["invoice", "number IS NOT NULL"], purchaseOrder: ["purchase_order", "true"], supplierInquiry: ["supplier_inquiry", "true"],
-  product: ["product", "true"], document: ["doc_record", "true"], article: ["kb_article", "true"],
+  claim: ["claim", "true"], product: ["product", "true"], document: ["doc_record", "true"], article: ["kb_article", "true"],
 };
 
 test("Jede Art findet ihre Nummer genau und zuerst; andere Mandanten und Kunden finden sie nicht", async () => {

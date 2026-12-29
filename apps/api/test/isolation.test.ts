@@ -128,7 +128,8 @@ test("ITSM: Vorgänge, Vorlagen und Protokolle bleiben im Mandanten und für Kun
     "product_supplier_price", "product_list", "import_run", "import_row", "import_withdrawal", "vat_check", "supplier_link", "expense_refund", "expense_refund_item",
     "worktime_rule", "worktime_person", "worktime_shift", "worktime_stamp", "worktime_correction", "worktime_month_event", "worktime_payout", "ola_clock", "maintenance_plan_qualification", "device_source", "device_link", "due_reminder", "project_baseline", "project_plan_import", "ticket_schedule", "repair_template", "repair_template_part", "service_order_photo", "service_report_mail", "time_sheet", "time_sheet_line", "calendar_feed", "estimate_overrun", "worktime_reduction",
     "monitor", "monitor_state", "monitor_outage", "monitor_sample", "monitor_day", "status_group", "status_template", "status_subscriber",
-    "cash_register", "cash_shift", "cash_receipt", "cash_receipt_line", "cash_receipt_payment"];
+    "cash_register", "cash_shift", "cash_receipt", "cash_receipt_line", "cash_receipt_payment",
+    "claim", "claim_item", "claim_item_serial", "claim_event", "claim_list"];
   await sys.db.asPrincipal({ tenantId: own.tenant_id, userId: "", membershipId: "", partnerId: own.id, permissions: new Set<string>() }, async (c) => {
     for (const table of internal) expect([table, (await c.query(`SELECT 1 FROM ${table}`)).rowCount]).toEqual([table, 0]);
   });

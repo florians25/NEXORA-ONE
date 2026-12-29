@@ -121,6 +121,8 @@ export const MERGE_RULES: Readonly<Record<string, MergeRule>> = {
   stock_reservation: PART,
   delivery: { refs: P, fixed: "x.status IN ('posted', 'cancelled')", open: "x.status IN ('draft', 'picked')", portal: "x.status = 'posted'" },
   delivery_item: PART, delivery_item_serial: PART, delivery_handover: EVIDENCE,
+  // hängt an Lieferung oder Bestellung, deren Partner feststeht; eine laufende wird zuerst abgeschlossen
+  claim: { refs: P, fixed: true, open: "x.status NOT IN ('done', 'cancelled')" },
   // folgen dem Kundenauftrag, dessen Kunde feststeht
   delivery_closure: EVIDENCE, delivery_rule: EVIDENCE,
   // Der Bestand folgt den Buchungen; Eigentum des Kunden im Lager wird zuerst zurückgegeben

@@ -7,6 +7,7 @@ import { toDecimal, toInput } from "../model/supplyFormatter";
 import type { Delivery as Doc, DeliveryItem } from "../model/supplyTypes";
 import { ApiError, request } from "../service/Api";
 import { berlinDay } from "../service/dates";
+import { createClaim } from "../service/claims";
 import linesEditor, { lineOptions, type LineField } from "../service/LinesEditor";
 import { block } from "../service/formBlocks";
 import quantityTable, { quantityRows } from "../service/QuantityTable";
@@ -31,11 +32,12 @@ export default class Delivery extends SupplyBase {
 		this.workPage("delivery", ["recipientCard", "billCard", "infoCard"], [
 			{ id: "createInvoice", text: this.text("rep.createInvoice"), model: "d", path: "/mayBill", press: () => void this.onCreateInvoice() },
 			{ id: "assets", text: this.text("pur.asset.fromDelivery"), model: "d", path: "/mayAssets", press: () => void this.onAssets() },
+			{ id: "claim", text: this.text("clm.create"), model: "d", path: "/mayClaim", press: () => void this.onClaim() },
 			{ id: "back", text: this.text("pur.dl.return"), model: "d", path: "/mayTakeBack", press: () => void this.onReturn() }
 		]);
 		this.page("delivery", "deliveries", (d: Doc & { billables: Bill[] }) => ({
 			steps: d.status === "cancelled" || d.kind !== "delivery" ? null : this.steps(d), mayBill: this.may("invoice.write") && d.billables.some((b) => b.status === "open"),
-			mayAssets: this.may("ci.write") && openAssets(d), mayTakeBack: this.may("stock.write") && canReturn(d),
+			mayAssets: this.may("ci.write") && openAssets(d), mayTakeBack: this.may("stock.write") && canReturn(d), mayClaim: this.may("stock.write") && canReturn(d),
 			bill: d.billables.map((b) => ({ ...b, quantityText: `${toInput(b.quantity)} ×`, text: this.text(`rep.bill.${b.status}`), state: BILL[b.status], invoiceText: b.invoiceId ? b.invoiceNumber ?? this.text("rep.invoiceDraft") : "" })),
 			hasSerials: d.items.some((i) => i.serials.length), hasBatches: d.items.some((i) => i.batch), hasReturns: d.items.some((i) => toInput(i.returned) !== "0"), draft: ["draft", "picked"].includes(d.status), missingAssets: openAssets(d)
 		}), "delivery");
@@ -172,6 +174,7 @@ export default class Delivery extends SupplyBase {
 			}
 		}));
 	}
+	private async onClaim() { this.go("claim", await createClaim(this, "customer", { deliveryId: this.key })); }
 	/** Rücknahme vom Kunden als Gegenbeleg */
 	async onReturn() {
 		const d = this.doc<Doc>(), operationId = newId(), items = d.items.filter((i) => toInput(i.returned) !== toInput(i.quantity));

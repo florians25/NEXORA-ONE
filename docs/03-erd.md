@@ -136,6 +136,7 @@ erDiagram
 - Einkauf: `supply_mail`, `supply_reply` (0086, Antworten der Lieferanten, unveränderlich), `supply_reply_file` (0086), `supply_settings`, `product_supplier`, `product_supplier_price`, `product_planning`, `purchase_request`, `purchase_order`, `purchase_order_item`, `goods_receipt`, `goods_receipt_item`, `supplier_link` (0054), `supplier_invoice_file`, `supply_pdf`, `supply_operation`
 - Lager: `stock_location`, `stock_batch`, `stock_serial`, `stock_movement`, `stock_balance`, `stock_document`, `stock_reservation`, `stock_count`, `stock_count_item`, `serial_asset`
 - Lieferung: `delivery`, `delivery_item`, `delivery_item_serial`, `delivery_handover`
+- Reklamation: `claim`, `claim_item`, `claim_item_serial`, `claim_event` (0102, Verlauf unveränderlich)
 
 ## Verträge (0013)
 
