@@ -7,12 +7,17 @@ import HashChanger from "sap/ui/core/routing/HashChanger";
 import type { MapEdge, MapNode } from "../control/ServiceMap";
 import orderFormatter from "../model/orderFormatter";
 import { request } from "./Api";
+import { addToFiles } from "./documents";
 
 interface Node { key: string; type: string; variant: string | null; id: string | null; depth: number; number: string; title: string; status: string; date: string | null; amount: string | null; route: string | null; readable: boolean }
 interface Edge { from: string; to: string; items: { fromItemId: string | null; toItemId: string | null; quantity: string | null }[] }
 
 /** Textpräfix der Statuswerte je Belegtyp. Die Bezeichnung des Typs steht unter `flow.<typ>`. Weitere Module melden sich hier an. */
 const STATUS: Record<string, string> = { project: "prj.status.", quote: "sal.status.", order: "sal.status.", service_order: "order.status.", ticket: "ticketStatus.", delivery: "pur.delivery.", purchase_order: "pur.po.", inbound_delivery: "pur.inbound.", supplier_inquiry: "pur.inq.status.", purchase_agreement: "pur.rv.state.", supplier_invoice: "pur.invoice.", invoice: "fin.status.", contract: "con.status.", einvoice_inbound: "fin.inbound.", repair: "rep.status.", payment: "fin.payment." };
+const ICONS: Record<string, string> = {
+	ticket: "headset", repair: "wrench", service_order: "technical-object", project: "project-definition-triangle", quote: "sales-quote", order: "sales-order", delivery: "shipping-status", purchase_order: "cart", inbound_delivery: "inbox",
+	supplier_invoice: "receipt", invoice: "monitor-payments", contract: "document-text", asset: "laptop", lead: "lead", opportunity: "opportunity"
+};
 export function registerFlowType(type: string, statusPrefix: string) { STATUS[type] = statusPrefix; }
 
 /**
@@ -38,12 +43,13 @@ export async function loadDocumentFlow(owner: BaseController, type: string, id: 
 			detail: !n.readable ? owner.text("flow.hidden") : row.statusText && long.length <= 28 ? long : row.typeText, depth: n.depth, css: n.readable ? "" : "nxMapOff", inert: !n.readable };
 	});
 	const edges: MapEdge[] = flow.edges.map((e) => ({ source: e.from, target: e.to, directed: true, label: e.items.length ? owner.text("flow.items", [String(e.items.length)]) : "" }));
-	owner.setJson("flow", { rows, nodes, edges, truncated: flow.truncated, empty: flow.nodes.length < 2 });
+	owner.setJson("flow", { rows, related: rows.filter((r) => r.depth !== 0).map((r) => ({ ...r, icon: `sap-icon://${ICONS[r.type] ?? "document"}`, heading: r.readable ? [r.number, r.title].filter(Boolean).join(" · ") : owner.text("flow.hidden") })), nodes, edges, truncated: flow.truncated, empty: flow.nodes.length < 2 });
 }
 /** Hängt den Abschnitt „Belegfluss“ an eine Objektseite; geladen wird er danach mit `loadDocumentFlow`. */
 export async function addFlowSection(owner: BaseController) {
-	owner.setJson("flow", { rows: [], nodes: [], edges: [], empty: true });
-	(owner.byId("page") as ObjectPageLayout).addSection(await owner.loadFragment({ name: "nexora.web.fragment.DocumentFlow", addToDependents: false }) as ObjectPageSection);
+	owner.setJson("flow", { rows: [], related: [], nodes: [], edges: [], empty: true });
+	const section = await owner.loadFragment({ name: "nexora.web.fragment.DocumentFlow", addToDependents: false }) as ObjectPageSection;
+	if (!addToFiles(owner, section)) (owner.byId("page") as ObjectPageLayout).addSection(section);
 }
 export function openFlowNode(owner: BaseController, key: string) {
 	const route = (owner.json("flow").getProperty("/rows") as Node[]).find((n) => n.key === key)?.route;

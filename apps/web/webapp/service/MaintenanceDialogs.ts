@@ -2,6 +2,7 @@ import type BaseController from "../controller/BaseController";
 import { openRecord, type Field, type Option, type Values } from "../controller/RecordDialog";
 import { toDecimal, toInput } from "../model/supplyFormatter";
 import { ApiError, request } from "./Api";
+import { block } from "./formBlocks";
 import linesEditor, { type LineField } from "./LinesEditor";
 import { etag, NONE } from "./SupplyDialogs";
 
@@ -43,13 +44,21 @@ export default class MaintenanceDialogs {
 		}))) return false;
 		const meter = "${r>/Trigger} === 'meter'", calendar = "${r>/Trigger} === 'calendar'", limit = "${r>/Trigger} === 'limit'", measured = "${r>/Trigger} !== 'calendar'";
 		const fields: Field[] = [
-			{ name: "PartnerID", label: "customer", type: "partner", required: true, visible: "!!${r>/isNew}" }, { name: "OrderType", label: "order.type", type: "select", options: this.options("order.type.", ["maintenance", "onsite", "remote", "installation", "project"]) }, { name: "Title", label: "order.title", required: true }, { name: "CiID", label: "rep.device", type: "select" }, { name: "SiteID", label: "site", type: "select" }, { name: "ContractID", label: "rep.contract", type: "select" },
-			{ name: "Description", label: "order.description", type: "area" }, { name: "ChecklistTemplateID", label: "order.template", type: "select" }, { name: "qualificationIds", label: "rep.planSkills", type: "multi" }, { name: "Trigger", label: "rep.triggerLabel", type: "select", options: this.options("rep.trigger.", ["calendar", "meter", "limit"]) },
-			{ name: "IntervalCount", label: "fs.intervalCount", type: "number", required: true, visible: calendar }, { name: "IntervalUnit", label: "fs.intervalUnit", type: "select", options: this.options("fs.unit.", ["week", "month", "year"]), visible: calendar }, { name: "FirstDue", label: "fs.firstDue", type: "date", required: true, visible: calendar }, { name: "LeadDays", label: "fs.leadDays", type: "number", required: true, visible: calendar },
-			{ name: "MeterUnit", label: "rep.meterUnit", required: true, maxLength: 20, hint: "rep.meterUnitHint", visible: measured }, { name: "MeterInterval", label: "rep.meterInterval", type: "number", required: true, visible: meter },
-			{ name: "side", label: "rep.limitSide", type: "select", options: this.options("rep.limit.", ["below", "above"]), visible: limit }, { name: "LimitValue", label: "rep.limitValue", type: "number", required: true, visible: limit },
-			{ name: "PlannedMinutes", label: "order.plannedMinutes", type: "number", required: true }, { name: "DowntimeMinutes", label: "rep.downtimeExpected", type: "number", hint: "rep.downtimeHint" }, { name: "Priority", label: "priority", type: "select", options: this.options("priority.", ["1", "2", "3", "4"]) }, { name: "EscalationDays", label: "rep.escalationDays", type: "number", required: true },
-			{ name: "Automatic", label: "rep.automatic", type: "check", hint: "rep.automaticHint" }, { name: "Active", label: "fs.active", type: "check" }
+			...block("mb.what", [
+				{ name: "PartnerID", label: "customer", type: "partner", required: true, visible: "!!${r>/isNew}" }, { name: "Title", label: "order.title", required: true }, { name: "Description", label: "order.description", type: "area" },
+				{ name: "CiID", label: "rep.device", type: "select" }, { name: "SiteID", label: "site", type: "select" }, { name: "ContractID", label: "rep.contract", type: "select" }
+			]),
+			...block("mb.rhythm", [
+				{ name: "Trigger", label: "rep.triggerLabel", type: "select", options: this.options("rep.trigger.", ["calendar", "meter", "limit"]) },
+				{ name: "IntervalCount", label: "fs.intervalCount", type: "number", required: true, visible: calendar }, { name: "IntervalUnit", label: "fs.intervalUnit", type: "select", options: this.options("fs.unit.", ["week", "month", "year"]), visible: calendar }, { name: "FirstDue", label: "fs.firstDue", type: "date", required: true, visible: calendar }, { name: "LeadDays", label: "fs.leadDays", type: "number", required: true, visible: calendar },
+				{ name: "MeterUnit", label: "rep.meterUnit", required: true, maxLength: 20, hint: "rep.meterUnitHint", visible: measured }, { name: "MeterInterval", label: "rep.meterInterval", type: "number", required: true, visible: meter },
+				{ name: "side", label: "rep.limitSide", type: "select", options: this.options("rep.limit.", ["below", "above"]), visible: limit }, { name: "LimitValue", label: "rep.limitValue", type: "number", required: true, visible: limit },
+				{ name: "Automatic", label: "rep.automatic", type: "check", hint: "rep.automaticHint" }, { name: "Active", label: "fs.active", type: "check" }
+			]),
+			...block("mb.execution", [
+				{ name: "OrderType", label: "order.type", type: "select", options: this.options("order.type.", ["maintenance", "onsite", "remote", "installation", "project"]) }, { name: "PlannedMinutes", label: "order.plannedMinutes", type: "number", required: true }, { name: "ChecklistTemplateID", label: "order.template", type: "select" }, { name: "qualificationIds", label: "rep.planSkills", type: "multi" },
+				{ name: "Priority", label: "priority", type: "select", options: this.options("priority.", ["1", "2", "3", "4"]) }, { name: "EscalationDays", label: "rep.escalationDays", type: "number", required: true }, { name: "DowntimeMinutes", label: "rep.downtimeExpected", type: "number", hint: "rep.downtimeHint" }
+			])
 		];
 		const line: LineField[] = [{ name: "product", label: "pur.product", type: "product", required: true, wide: true }, { name: "quantity", label: "pur.quantity", type: "number", required: true }];
 		const data: Values = plan ? Object.fromEntries(Object.entries(plan).map(([k, v]) => [k, v ?? ""])) : { PartnerID: "", OrderType: "maintenance", Title: "", Description: "", CiID: "", SiteID: "", ContractID: "", ChecklistTemplateID: "", Trigger: "calendar", IntervalCount: 6, IntervalUnit: "month", FirstDue: "", LeadDays: 14, MeterUnit: "", MeterInterval: "", PlannedMinutes: 60, DowntimeMinutes: "", Priority: 3, EscalationDays: 3, Automatic: true, Active: true };

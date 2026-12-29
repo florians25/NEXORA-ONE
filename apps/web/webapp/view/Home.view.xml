@@ -1,5 +1,5 @@
 <mvc:View controllerName="nexora.web.controller.Home" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:f="sap.f" xmlns:nx="nexora.web.control" xmlns:app="http://schemas.sap.com/sapui5/extension/sap.ui.core.CustomData/1">
-	<f:DynamicPage id="page">
+	<f:DynamicPage id="page" backgroundDesign="List">
 		<f:title>
 			<f:DynamicPageTitle>
 				<f:heading><Title text="{i18n>home}" level="H1"/></f:heading>
@@ -20,7 +20,7 @@
 				<FlexBox id="kpis" class="nxKpis" renderType="Bare" visible="{= ${home>/kpis}.length > 0 }" items="{path: 'home>/kpis', templateShareable: false}">
 					<nx:Kpi label="{home>label}" value="{home>value}" hint="{home>hint}" state="{home>state}" press=".onKpi"/>
 				</FlexBox>
-				<VBox id="cards" renderType="Bare" class="nxCockpit">
+				<VBox id="cards" renderType="Bare" class="nxCockpit nxHome">
 					<VBox id="card-tiles" visible="false" renderType="Bare" class="nxCard nxWide">
 						<HBox renderType="Bare" class="nxCardHead"><Title text="{i18n>hm.section.tiles}" level="H2"/></HBox>
 						<FlexBox id="tiles" renderType="Bare" class="nxKpis nxTileRow" items="{path: 'home>/tiles', templateShareable: false}"><nx:Kpi label="{home>label}" value="{home>value}" hint="{home>hint}" state="{home>state}" press=".onTile"/></FlexBox>

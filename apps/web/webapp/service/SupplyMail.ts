@@ -43,8 +43,8 @@ export async function mailAgreement(owner: BaseController, a: Agreement): Promis
 	const operationId = newId();
 	let result: Result | undefined;
 	const saved = await openRecord(owner, {
-		title: `${owner.text("pur.mail.send")}: ${a.number}`, saveText: owner.text("pur.mail.sendNow"), data: { recipient: a.mails[0]?.recipient ?? a.supplierEmail, message: "" },
-		fields: [{ name: "recipient", label: "pur.mail.recipient", required: true, maxLength: 254, hint: "pur.mail.agreementHint" }, message],
+		title: `${owner.text("pur.mail.send")}: ${a.number}`, saveText: owner.text("pur.mail.sendNow"), data: { recipient: a.mails[0]?.recipient ?? a.supplierEmail, message: "", strip: owner.text("pur.mail.agreementHint") },
+		fields: [{ name: "strip", label: "pur.note", type: "strip", hint: "info" }, { name: "recipient", label: "pur.mail.recipient", required: true, maxLength: 254 }, message],
 		save: async (v) => {
 			if (!(v.recipient as string).trim()) throw missing(owner, "recipient");
 			result = await sendAnyway(owner, (confirm) => request<Result>("POST", `${R}/purchase/agreements/${a.id}/mail`, { operationId, recipient: v.recipient, message: v.message, ...confirm }, etag(a.version)));
@@ -59,8 +59,8 @@ export async function mailOrder(owner: BaseController, o: PurchaseOrder): Promis
 	const operationId = newId(), cancelled = o.status === "cancelled";
 	let result: Result | undefined;
 	const saved = await openRecord(owner, {
-		title: `${owner.text(cancelled ? "pur.mail.cancelSend" : "pur.mail.send")}: ${o.number}`, saveText: owner.text("pur.mail.sendNow"), data: { recipient: o.mails[0]?.recipient ?? o.supplierEmail, message: "", noticeLink: !cancelled, strip: cancelled ? owner.text("pur.mail.cancelHint") : "" },
-		fields: [...(cancelled ? [{ name: "strip", label: "pur.note", type: "strip" as const }] : []), { name: "recipient", label: "pur.mail.recipient", required: true, maxLength: 254, ...(cancelled ? {} : { hint: "pur.mail.hint" }) }, message, ...(cancelled ? [] : [{ name: "noticeLink", label: "pur.notice.mail", type: "check" as const }])],
+		title: `${owner.text(cancelled ? "pur.mail.cancelSend" : "pur.mail.send")}: ${o.number}`, saveText: owner.text("pur.mail.sendNow"), data: { recipient: o.mails[0]?.recipient ?? o.supplierEmail, message: "", noticeLink: !cancelled, strip: owner.text(cancelled ? "pur.mail.cancelHint" : "pur.mail.hint") },
+		fields: [{ name: "strip", label: "pur.note", type: "strip", ...(cancelled ? {} : { hint: "info" }) }, { name: "recipient", label: "pur.mail.recipient", required: true, maxLength: 254 }, message, ...(cancelled ? [] : [{ name: "noticeLink", label: "pur.notice.mail", type: "check" as const }])],
 		save: async (v) => {
 			if (!(v.recipient as string).trim()) throw missing(owner, "recipient");
 			result = await sendAnyway(owner, (confirm) => request<Result>("POST", `${R}/purchase/orders/${o.id}/mail`, { operationId, recipient: v.recipient, message: v.message, noticeLink: v.noticeLink, ...confirm }, etag(o.version)));
@@ -87,8 +87,8 @@ export async function mailInquiry(owner: BaseController, q: Inquiry): Promise<bo
 	const operationId = newId(), cancelled = q.status === "cancelled";
 	let results: Result[] = [];
 	const saved = await openRecord(owner, {
-		title: `${owner.text(cancelled ? "pur.mail.cancelSend" : "pur.mail.send")}: ${q.number}`, saveText: owner.text("pur.mail.sendNow"), wide: true, fields: [{ ...message, hint: cancelled ? "pur.mail.cancelInquiryHint" : "pur.mail.inquiryHint" }], extra: [recipientTable(owner)],
-		data: { message: "", items: q.suppliers.filter((s) => !cancelled || owesCancellation(q.status, s.mails)).map((s) => ({ id: s.id, name: s.name, chosen: cancelled || (s.status === "invited" && !s.mails.some(isOut)), recipient: s.mails[0]?.recipient ?? s.email })) },
+		title: `${owner.text(cancelled ? "pur.mail.cancelSend" : "pur.mail.send")}: ${q.number}`, saveText: owner.text("pur.mail.sendNow"), wide: true, fields: [{ name: "strip", label: "pur.note", type: "strip", hint: "info" }, message], extra: [recipientTable(owner)],
+		data: { message: "", strip: owner.text(cancelled ? "pur.mail.cancelInquiryHint" : "pur.mail.inquiryHint"), items: q.suppliers.filter((s) => !cancelled || owesCancellation(q.status, s.mails)).map((s) => ({ id: s.id, name: s.name, chosen: cancelled || (s.status === "invited" && !s.mails.some(isOut)), recipient: s.mails[0]?.recipient ?? s.email })) },
 		save: async (v) => {
 			const chosen = (v.items as { id: string; chosen: boolean; recipient: string }[]).map((x, index) => ({ ...x, index })).filter((x) => x.chosen);
 			if (!chosen.length) throw new ApiError(422, "VALIDATION", owner.text("pur.mail.nobody"));

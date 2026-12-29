@@ -1,6 +1,7 @@
 import MessageToast from "sap/m/MessageToast";
 import { showDecimal } from "../model/salesFormatter";
 import { request } from "../service/Api";
+import { block } from "../service/formBlocks";
 import { O } from "./OrderBase";
 import { openRecord, type Field, type Option } from "./RecordDialog";
 import type SalesBase from "./SalesBase";
@@ -70,14 +71,14 @@ export async function editProduct(owner: SalesBase, existing?: Row): Promise<str
 export function editProductDetails(owner: SalesBase, product: Row): Promise<boolean> {
 	const costs = "PurchaseText" in product, goods = product.Kind === "goods";
 	return openRecord(owner, {
-		title: owner.text("sal.moreData"),
+		title: owner.text("sal.moreData"), page: true,
 		data: {
 			PurchaseText: product.PurchaseText ?? "", WarrantyMonths: String((product.WarrantyMonths as number | null) ?? ""), Website: product.Website ?? "", SuccessorID: product.SuccessorID ?? "", productName: (product.Successor as Row | null)?.Name ?? "",
 			NetWeight: showDecimal(product.NetWeight as string), OriginCountry: product.OriginCountry ?? "", CustomsNumber: product.CustomsNumber ?? ""
 		},
 		fields: [
-			...(costs ? [{ name: "PurchaseText", label: "sal.purchaseText", type: "area" as const, maxLength: 2000, hint: "sal.purchaseTextHint" }] : []), { name: "SuccessorID", label: "sal.successor", type: "product", hint: "sal.addProduct" }, { name: "Website", label: "sal.website", maxLength: 500 },
-			...(goods ? [{ name: "WarrantyMonths", label: "sal.warrantyMonths", type: "number" as const }, { name: "NetWeight", label: "sal.netWeight", type: "number" as const }, { name: "OriginCountry", label: "sal.originCountry", maxLength: 2, hint: "sal.originHint" }, { name: "CustomsNumber", label: "sal.customsNumber", maxLength: 11 }] satisfies Field[] : [])
+			...block("mb.purchase", [...(costs ? [{ name: "PurchaseText", label: "sal.purchaseText", type: "area" as const, maxLength: 2000, hint: "sal.purchaseTextHint" }] : []), { name: "SuccessorID", label: "sal.successor", type: "product", hint: "sal.addProduct" }, { name: "Website", label: "sal.website", maxLength: 500 }]),
+			...block("mb.foreignTrade", goods ? [{ name: "WarrantyMonths", label: "sal.warrantyMonths", type: "number" as const }, { name: "NetWeight", label: "sal.netWeight", type: "number" as const }, { name: "OriginCountry", label: "sal.originCountry", maxLength: 2, hint: "sal.originHint" }, { name: "CustomsNumber", label: "sal.customsNumber", maxLength: 11 }] : [])
 		],
 		save: async (v) => {
 			const { NetWeight, WarrantyMonths } = owner.decimals(v, ["NetWeight", "WarrantyMonths"]);
@@ -103,8 +104,8 @@ export function editPrice(owner: SalesBase, keys: { ProductID?: string; PriceLis
 				{ name: "target", label: "sal.price.target", type: "select" as const, options: [...(targets.lists.length ? [{ key: "list", text: owner.text("sal.priceList") }] : []), { key: "partner", text: owner.text("customer") }] },
 				{ name: "PriceListID", label: "sal.priceList", type: "select" as const, options: targets.lists, visible: "${r>/target} === 'list'" }, { name: "PartnerID", label: "customer", type: "partner" as const, required: true, visible: "${r>/target} === 'partner'" }
 			] : []),
-			{ name: "mode", label: "sal.price.mode", type: "select", options: ["price", "discount"].map((key) => ({ key, text: owner.text(`sal.price.mode.${key}`) })) }, { name: "UnitPrice", label: "sal.unitPrice", type: "number", required: true, visible: "${r>/mode} === 'price'" },
-			{ name: "DiscountPercent", label: "sal.discount", type: "number", required: true, visible: "${r>/mode} === 'discount'" }, { name: "MinQuantity", label: "sal.minQuantity", type: "number", hint: "sal.minQuantityHint" }, { name: "ValidFrom", label: "sal.validFrom", type: "date" }, { name: "ValidTo", label: "sal.validTo", type: "date" }
+			...block("mask.prices", [{ name: "mode", label: "sal.price.mode", type: "select", options: ["price", "discount"].map((key) => ({ key, text: owner.text(`sal.price.mode.${key}`) })) }, { name: "UnitPrice", label: "sal.unitPrice", type: "number", required: true, visible: "${r>/mode} === 'price'" },
+			{ name: "DiscountPercent", label: "sal.discount", type: "number", required: true, visible: "${r>/mode} === 'discount'" }, { name: "MinQuantity", label: "sal.minQuantity", type: "number", hint: "sal.minQuantityHint" }]), ...block("sal.validity", [{ name: "ValidFrom", label: "sal.validFrom", type: "date" }, { name: "ValidTo", label: "sal.validTo", type: "date" }])
 		],
 		save: async (v) => {
 			const n = owner.decimals(v, ["MinQuantity", v.mode === "price" ? "UnitPrice" : "DiscountPercent"]);

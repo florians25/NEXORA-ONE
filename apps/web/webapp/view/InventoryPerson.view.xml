@@ -10,7 +10,7 @@
 				</uxap:actions>
 			</uxap:ObjectPageDynamicHeaderTitle>
 		</uxap:headerTitle>
-		<uxap:headerContent><FlexBox wrap="Wrap" class="nxTiles"><ObjectAttribute title="{i18n>jobTitle}" text="{d>/jobTitle}" visible="{= !!${d>/jobTitle} }"/><ObjectAttribute title="{i18n>inv.devicesTitle}" text="{d>/devices/length}"/><ObjectAttribute title="{i18n>itm.licenses}" text="{d>/licenses/length}"/></FlexBox></uxap:headerContent>
+		<uxap:headerContent><FlexBox wrap="Wrap" class="nxTiles nxFacts"><ObjectAttribute title="{i18n>jobTitle}" text="{d>/jobTitle}" visible="{= !!${d>/jobTitle} }"/><ObjectAttribute title="{i18n>inv.devicesTitle}" text="{d>/devices/length}"/><ObjectAttribute title="{i18n>itm.licenses}" text="{d>/licenses/length}"/></FlexBox></uxap:headerContent>
 		<uxap:sections>
 			<uxap:ObjectPageSection titleUppercase="false" title="{i18n>inv.current}"><uxap:subSections><uxap:ObjectPageSubSection><uxap:blocks><VBox renderType="Bare" class="nxStack">
 				<Table id="devices" autoPopinMode="true" contextualWidth="Auto" noDataText="{i18n>inv.noDevices}" items="{path: 'd>/devices', templateShareable: false}">

@@ -6,13 +6,16 @@ import MessageBox from "sap/m/MessageBox";
 import MessageToast from "sap/m/MessageToast";
 import type Control from "sap/ui/core/Control";
 import type VBox from "sap/m/VBox";
-import type ObjectPageLayout from "sap/uxap/ObjectPageLayout";
-import type ObjectPageSection from "sap/uxap/ObjectPageSection";
+import type DynamicPage from "sap/f/DynamicPage";
 import type { Repair as Doc, Transition } from "../model/repairTypes";
 import { toDecimal } from "../model/supplyFormatter";
 import { request } from "../service/Api";
 import { addDocumentSection, loadDocumentSection } from "../service/documents";
 import { informOverrun, overrunTexts } from "../service/estimateOverrun";
+import { foldCard } from "../service/foldCard";
+import { billing, createInvoice } from "../service/repairInvoice";
+import { calmActions } from "../service/tidyPages";
+import { addRelated } from "../service/related";
 import { reachText } from "../service/undeliverable";
 import { signatureText } from "../service/Signing";
 import { describe, loadTemplates, type RepairTemplate } from "../service/RepairTemplates";
@@ -22,9 +25,13 @@ import { R } from "./OrderBase";
 import { openRecord, type Field, type Option } from "./RecordDialog";
 import RepairService from "./RepairService";
 
-const SECTIONS = ["RepairIntake", "RepairChecks", "RepairEstimates", "RepairParts", "RepairWork", "RepairOutside", "RepairReturn", "RepairFiles", "RepairHistory"];
 /** Diese Schritte verlangen eine Begründung. */
 const NEEDS_NOTE = ["cancelled"], SETTLED = ["ready", "handed_over", "closed", "cancelled"];
+
+/** Schritte in der Kopfzeile; Freigabe und Teile braucht nicht jede Reparatur. */
+const STEPS = ["received", "diagnosis", "waiting_approval", "parts", "in_repair", "quality", "ready", "handed_over"];
+/** Fehlt nur noch der Text zur Arbeit, fragt der Schritt selbst danach. */
+const asksWork = (t?: Transition) => t?.to === "quality" && t.issues.length === 1 && t.issues[0] === "workSummary";
 
 /**
  * Reparatur: Annahme, Diagnose, Freigabe, Teile, Arbeit, Übergabe.
@@ -35,25 +42,35 @@ export default class Repair extends RepairService {
 
 	onInit() {
 		const sections = this.addSections();
+		addRelated(this, 0);
+		for (const id of ["deviceCard", "moneyCard", "intakeCard"]) foldCard(this, `repair-${id}`, this.byId(id) as VBox, true);
 		this.page("repair", "repairs", async (o: Doc) => {
 			await sections;
 			const next = o.transitions.find((t) => t.to === this.following(o));
 			const settled = SETTLED.includes(o.status), write = this.may("repair.write");
 			return {
-				...overrunTexts(this, o.overrun),
-				estimates: o.estimates.map((e) => ({ ...e, signatureText: signatureText(this, e.signature) })), parts: o.parts.map((x) => ({ ...x, ...this.partStanding(x) })), mayBuy: write && !settled && this.may("purchase.write") && o.parts.some((x) => Number(x.missing) > 0 && Number(x.requested) > 0 && !x.orders.length), settled, write, editable: write && !settled, partsEditable: write && !settled && o.status !== "registered", next: write && next ? next.to : "", nextOpen: !!next && (!next.issues.length || next.to === "waiting_approval"), nextText: next ? this.text(`rep.do.${next.to}`) : "", moreSteps: write && o.transitions.length > 1,
-				missing: next?.issues.length ? this.text("rep.missingFor", [this.rf.status.call(this, next.to), next.issues.map((i) => this.text(`rep.issue.${i}`)).join(" · ")]) : "",
+				...overrunTexts(this, o.overrun), ...billing(this, o, settled), tab: this.shownTab(o.id), steps: this.steps(o),
+				estimates: o.estimates.map((e) => ({ ...e, signatureText: signatureText(this, e.signature) })), parts: o.parts.map((x) => ({ ...x, ...this.partStanding(x) })), mayBuy: write && !settled && this.may("purchase.write") && o.parts.some((x) => Number(x.missing) > 0 && Number(x.requested) > 0 && !x.orders.length), settled, write, editable: write && !settled, partsEditable: write && !settled && o.status !== "registered", next: write && next ? next.to : "", nextOpen: !!next && (!next.issues.length || next.to === "waiting_approval" || asksWork(next)), nextText: next ? this.text(`rep.do.${next.to}`) : "", moreSteps: write && o.transitions.length > 1,
+				missing: next?.issues.length && !asksWork(next) ? this.text("rep.missingFor", [this.rf.status.call(this, next.to), next.issues.map((i) => this.text(`rep.issue.${i}`)).join(" · ")]) : "",
 				pickup: o.status === "ready" ? [this.rf.readySince.call(this, o.finishedAt), o.pickupReminders ? this.text("rep.remindedTimes", [String(o.pickupReminders), this.formatter.dateTime(o.pickupRemindedAt!)]) : ""].filter(Boolean).join(", ") : "",
 				rework: o.reworkOf ? this.text("rep.reworkOf", [o.reworkOf.number]) : o.reworkCandidate && write ? this.text("rep.reworkHint", [this.formatter.day(o.reworkCandidate.finishedOn), o.reworkCandidate.number]) : "",
 				mayExchange: write && !!o.ciId && !o.exchange && ["diagnosis", "parts", "in_repair", "external"].includes(o.status), overdue: !settled && !!o.promisedOn && o.promisedOn < new Date().toLocaleDateString("sv", { timeZone: "Europe/Berlin" })
 			};
 		}, "repair");
 		const load = this.reload;
-		this.reload = async () => { await load(); if (this.json("d").getProperty("/state") === "ready") { void loadDocumentSection(this, "repair", this.key, () => this.repair().partnerId); void this.showReach(); } };
+		this.reload = async () => { await load(); if (this.json("d").getProperty("/state") === "ready") { calmActions((this.byId("page") as DynamicPage).getTitle().getActions() as Control[]); void loadDocumentSection(this, "repair", this.key, () => this.repair().partnerId); void this.showReach(); } };
 	}
 	private async showReach() {
 		const id = this.key, text = ["closed", "cancelled"].includes(this.repair().status) ? "" : await reachText(this, "repairId", id);
 		if (id === this.key) this.json("d").setProperty("/reach", text);
+	}
+	private steps(o: Doc) {
+		const at = STEPS.indexOf(o.status === "external" ? "in_repair" : o.status), all = o.status === "closed";
+		const skipped = (step: string) => (step === "waiting_approval" && !o.approval.authorised) || (step === "parts" && !o.parts.length);
+		return STEPS.map((step, i) => {
+			const state = i === at && !all ? "current" : !all && i > at ? "open" : skipped(step) ? "skipped" : "done";
+			return { name: this.text(`mb.step.${step}`), state };
+		});
 	}
 	/** Üblicher nächster Schritt; alle anderen stehen im Menü */
 	private following(o: Doc) {
@@ -61,13 +78,21 @@ export default class Repair extends RepairService {
 		if (["diagnosis", "waiting_approval"].includes(o.status)) return o.approval.authorised && !o.approval.overBudget ? (short ? "parts" : "in_repair") : o.status === "diagnosis" ? "waiting_approval" : "in_repair";
 		return ({ registered: "received", received: "diagnosis", parts: "in_repair", in_repair: "quality", external: "in_repair", quality: "ready", ready: "handed_over", handed_over: "closed" } as Record<string, string | undefined>)[o.status];
 	}
+	private tabOf = "";
+	/** Beim Neuladen bleibt der Reiter, eine andere Reparatur beginnt im Überblick */
+	private shownTab(id: string) { const same = this.tabOf === id; this.tabOf = id; return same ? (this.json("d").getProperty("/tab") as string | undefined) ?? "overview" : "overview"; }
 	private async addSections() {
-		const page = this.byId("page") as ObjectPageLayout;
-		for (const [i, name] of SECTIONS.entries()) page.insertSection(await this.loadFragment({ name: `nexora.web.fragment.${name}`, addToDependents: false }) as ObjectPageSection, i);
 		await addDocumentSection(this);
 		// Kosten und Ergebnis nur mit Recht laden und binden
 		if (this.may("sales.internal")) (this.byId("costs") as VBox).addItem(await this.loadFragment({ name: "nexora.web.fragment.RepairCosts", addToDependents: false }) as Control);
 	}
+	/** Entwurf aus allen offenen Positionen dieser Reparatur; geprüft und ausgestellt wird er auf der Rechnungsseite */
+	async onCreateInvoice() {
+		const id = await createInvoice(this, this.repair());
+		if (id) this.router().navTo("finInvoice", { id });
+		else await this.reload();
+	}
+	onOpenInvoice(event: { getSource(): unknown }) { const id = this.row<{ invoiceId: string }>(event.getSource() as Control).invoiceId; if (id) this.router().navTo("finInvoice", { id }); }
 	onNavBack() { this.router().navTo("repairs"); }
 	onEdit() { void this.after(this.forms.edit(this.repair())); }
 	async onTemplate() {
@@ -90,7 +115,7 @@ export default class Repair extends RepairService {
 	onRecordDevice() {
 		const o = this.repair();
 		void this.after(openRecord(this, {
-			title: this.text("fd.record"), saveText: this.text("create"), data: { type: "workstation", managed: false },
+			title: this.text("fd.record"), saveText: this.text("create"), page: false, data: { type: "workstation", managed: false },
 			fields: [{ name: "type", label: "assetType", type: "select", options: this.options("ciType.", ["workstation", "mobile", "printer", "network", "server", "other"]) }, { name: "managed", label: "fd.care", type: "check", hint: "fd.managedHint" }],
 			save: (v) => this.post(`repairs/${o.id}/device`, { type: v.type, managed: v.managed }, o.version)
 		}));
@@ -122,11 +147,19 @@ export default class Repair extends RepairService {
 		const o = this.repair(), back = to === "in_repair" && ["ready", "quality"].includes(o.status);
 		if (to === "handed_over") { await this.handover(); this.offerTicket(); return; }
 		if (to === "waiting_approval" && !o.estimates.some((e) => e.status === "sent")) { await this.onEstimate(); return; }
-		const move = (body: object = {}) => this.post(`repairs/${o.id}/status`, { status: to, ...body }, o.version);
+		let version = o.version;
+		const move = (body: object = {}) => this.post(`repairs/${o.id}/status`, { status: to, ...body }, version);
+		// Erst die Arbeit festhalten, dann den Status setzen; beim zweiten Versuch gilt der neue Stand
+		const document = async (work: unknown) => { if ((work as string | undefined)?.trim()) version = await this.saveWork(work as string, version); };
+		const work: Field[] = o.workSummary.trim() ? [] : [{ name: "workSummary", label: "rep.workSummary", type: "area", required: to === "quality", maxLength: 10000, hint: "rep.workHint" }];
+		if (work.length && (asksWork(o.transitions.find((t) => t.to === to)) || (to === "ready" && o.status === "quality"))) {
+			await this.after(openRecord(this, { title: this.text(`rep.do.${to}`), saveText: this.text(`rep.do.${to}`), data: { workSummary: "" }, fields: work, save: async (v) => { await document(v.workSummary); return move(); } }));
+			return;
+		}
 		if (to === "ready" && o.status !== "quality") {
 			await this.after(openRecord(this, {
-				title: this.text("rep.do.ready"), data: { hint: this.text("rep.outcomeHint"), outcome: "no_fault", note: "" }, fields: [{ name: "hint", label: "rep.note", type: "strip" }, { name: "outcome", label: "rep.outcomeLabel", type: "select", options: this.options("rep.outcome.", ["no_fault", "not_repairable", "declined"]) }, { name: "note", label: "pur.reason", type: "area", required: true }],
-				save: (v) => move({ outcome: v.outcome, note: v.note })
+				title: this.text("rep.do.ready"), data: { hint: this.text("rep.outcomeHint"), outcome: "no_fault", note: "", workSummary: "" }, fields: [{ name: "hint", label: "rep.note", type: "strip" }, { name: "outcome", label: "rep.outcomeLabel", type: "select", options: this.options("rep.outcome.", ["no_fault", "not_repairable", "declined"]) }, { name: "note", label: "pur.reason", type: "area", required: true }, ...work],
+				save: async (v) => { await document(v.workSummary); return move({ outcome: v.outcome, note: v.note }); }
 			}));
 		} else if (back || NEEDS_NOTE.includes(to)) await this.after(this.supply.reason(this.text(`rep.do.${to}`), (note) => move({ note }), back && o.status === "ready" ? { warning: this.text("rep.reopenHint") } : {}));
 		else await this.change(() => move());
@@ -138,9 +171,17 @@ export default class Repair extends RepairService {
 		let faults: Option[] = [NONE];
 		if (!(await this.run(async () => { faults = await this.forms.faults(); }))) return;
 		await this.after(openRecord(this, {
-			title: this.text("rep.findings"), data: { faultCodeId: o.faultCodeId ?? "", diagnosis: o.diagnosis, workSummary: o.workSummary },
-			fields: [{ name: "faultCodeId", label: "rep.faultCode", type: "select", options: faults }, { name: "diagnosis", label: "rep.diagnosis", type: "area", maxLength: 10000 }, { name: "workSummary", label: "rep.workSummary", type: "area", maxLength: 10000, hint: "rep.workHint" }],
-			save: (v) => request("PATCH", `${R}/repairs/${o.id}`, { faultCodeId: v.faultCodeId || null, diagnosis: v.diagnosis, workSummary: v.workSummary }, etag(o.version))
+			title: this.text("rep.findings"), data: { faultCodeId: o.faultCodeId ?? "", diagnosis: o.diagnosis },
+			fields: [{ name: "faultCodeId", label: "rep.faultCode", type: "select", options: faults }, { name: "diagnosis", label: "rep.diagnosis", type: "area", maxLength: 10000 }],
+			save: (v) => request("PATCH", `${R}/repairs/${o.id}`, { faultCodeId: v.faultCodeId || null, diagnosis: v.diagnosis }, etag(o.version))
+		}));
+	}
+	private async saveWork(workSummary: string, version: number) { return (await request<{ version: number }>("PATCH", `${R}/repairs/${this.repair().id}`, { workSummary: workSummary.trim() }, etag(version))).version; }
+	onWorkDone() {
+		const o = this.repair();
+		void this.after(openRecord(this, {
+			title: this.text("rep.workSummary"), data: { workSummary: o.workSummary }, fields: [{ name: "workSummary", label: "rep.workSummary", type: "area", maxLength: 10000, hint: "rep.workHint" }],
+			save: (v) => this.saveWork(v.workSummary as string, o.version)
 		}));
 	}
 

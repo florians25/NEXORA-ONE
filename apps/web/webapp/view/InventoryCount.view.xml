@@ -15,14 +15,14 @@
 		</uxap:headerTitle>
 		<uxap:headerContent>
 			<VBox renderType="Bare" class="nxStack purHead">
-				<HBox renderType="Bare" wrap="Wrap" class="nxRow"><Link text="{d>/partner}" press=".onPartner"/><Text text="{= ${d>/site} || ${i18n>inv.allSites} }"/><Text class="nxMuted" text="{d>/note}" visible="{= !!${d>/note} }"/></HBox>
+				<FlexBox wrap="Wrap" class="nxTiles nxFacts"><ObjectAttribute title="{i18n>customer}" text="{d>/partner}" active="true" press=".onPartner"/><ObjectAttribute title="{i18n>site}" text="{= ${d>/site} || ${i18n>inv.allSites} }"/><ObjectAttribute title="{i18n>pur.note}" text="{d>/note}" visible="{= !!${d>/note} }"/></FlexBox>
 				<VBox renderType="Bare" class="nxKpis"><nx:Kpi label="{i18n>inv.checked}" value="{d>/done} / {d>/total}" state="{= ${d>/left} === 0 ? 'Success' : 'None' }"/><nx:Kpi label="{i18n>inv.result.found}" value="{d>/found}"/><nx:Kpi label="{i18n>inv.result.misplaced}" value="{d>/misplaced}" state="{= ${d>/misplaced} > 0 ? 'Warning' : 'None' }"/><nx:Kpi label="{i18n>inv.result.missing}" value="{d>/missing}" state="{= ${d>/missing} > 0 ? 'Error' : 'None' }"/><nx:Kpi label="{i18n>inv.result.new}" value="{d>/added}"/></VBox>
 			</VBox>
 		</uxap:headerContent>
 		<uxap:sections>
 			<uxap:ObjectPageSection titleUppercase="false" showTitle="false" title="{i18n>inv.devicesTitle}"><uxap:subSections><uxap:ObjectPageSubSection><uxap:blocks>
 				<VBox renderType="Bare" class="nxStack">
-					<VBox renderType="Bare" class="nxCard nxStack" visible="{= !!${d>/open} &amp;&amp; !!${session>/can/ci_write} }">
+					<VBox renderType="Bare" class="nxStack" visible="{= !!${d>/open} &amp;&amp; !!${session>/can/ci_write} }">
 						<FlexBox wrap="Wrap" alignItems="End" class="nxTiles nxFilterBar">
 							<VBox><Label text="{i18n>inv.scanLabel}" labelFor="scan"/><HBox renderType="Bare" alignItems="Center"><SearchField id="scan" width="20rem" placeholder="{i18n>inv.scanHint}" search=".onScan"/><nx:ScanButton id="camera" type="Transparent" press=".onCamera"/></HBox></VBox>
 							<VBox><Label text="{i18n>inv.whereSite}" labelFor="whereSite"/><Select id="whereSite" width="14rem" selectedKey="{ui>/siteId}" items="{path: 'd>/siteOptions', templateShareable: false}"><core:Item key="{d>id}" text="{d>name}"/></Select></VBox>
