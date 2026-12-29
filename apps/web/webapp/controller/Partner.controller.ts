@@ -1,11 +1,13 @@
+import type Button from "sap/m/Button";
 import type Dialog from "sap/m/Dialog";
 import type { ListItemBase$PressEvent } from "sap/m/ListItemBase";
+import Menu from "sap/m/Menu";
+import MenuItem from "sap/m/MenuItem";
 import MessageBox from "sap/m/MessageBox";
 import MessageToast from "sap/m/MessageToast";
 import type Table from "sap/m/Table";
 import type { Route$PatternMatchedEvent } from "sap/ui/core/routing/Route";
-import type ObjectPageLayout from "sap/uxap/ObjectPageLayout";
-import type ObjectPageSection from "sap/uxap/ObjectPageSection";
+import HashChanger from "sap/ui/core/routing/HashChanger";
 import type Event from "sap/ui/base/Event";
 import type Control from "sap/ui/core/Control";
 import Messaging from "sap/ui/core/Messaging";
@@ -27,11 +29,17 @@ import PartnerSales from "./PartnerSales";
 import PartnerTimes from "./PartnerTimes";
 import { RecordExtras } from "../service/recordExtras";
 import { addDocumentSection, loadDocumentSection } from "../service/documents";
+import { FLOW_ICONS, flowTexts } from "../service/documentFlow";
+import { WorkPage } from "../service/workPage";
 
 const EDIT_GROUP = "partnerEdit";
+const PER_TYPE = 3;
 const newSite = (): Site => ({
 	Name: "", Street: "", AddressAddition: "", PostalCode: "", City: "", Country: "DE", FederalState: null, Phone: "", AccessNote: "", IsPrimary: false, IsBilling: false, IsDelivery: false
 });
+interface OpenProcess { type: string; variant: string | null; id: string; number: string; title: string; status: string; route: string }
+/** Vorgänge, die sich für einen Partner anlegen lassen: Recht, Bezeichnung, Ziel. Die Zielseite öffnet ihre Anlage mit dem Partner. */
+const CREATE = [["ticket.create", "createTicket", "tickets"], ["order.write", "order.create", "orders"], ["sales.write", "sal.quote.create", "quotes"], ["sales.write", "sal.order.create", "salesOrders"], ["sales.write", "sal.opportunity.create", "pipeline"], ["contract.write", "con.create", "contracts"], ["project.write", "prj.create", "projects"]];
 interface Undeliverable { id: string; address: string; code: string; since: string }
 const newContact = (): Contact => ({ SiteID: null, Salutation: "", FirstName: "", LastName: "", JobTitle: "", Email: "", Phone: "", Mobile: "", IsPrimary: false, StatusMail: false });
 
@@ -44,11 +52,13 @@ export default class Partner extends BaseController {
 	pf = projectFormatter;
 	of = orderFormatter;
 	private partnerId: string;
+	private work: WorkPage;
 	sales: PartnerSales | undefined;
 	times: PartnerTimes | undefined;
 
 	onInit() {
-		this.setJson("ui", { edit: false, found: true, siteCount: 0, contactCount: 0 });
+		this.setJson("ui", { edit: false, found: true, siteCount: 0, contactCount: 0, mayCreate: CREATE.some(([permission]) => this.may(permission)) });
+		this.setJson("open", { value: [], more: "" });
 		this.setJson("site", newSite());
 		this.setJson("contact", { ...newContact(), sites: [] });
 		this.setJson("undeliverable", { byAddress: {} });
@@ -57,7 +67,8 @@ export default class Partner extends BaseController {
 		if (this.may("partner.internal")) request<object>("GET", "/api/v1/sla-policies").then((r) => this.json("sla").setData(r), (e) => this.showError(e));
 		if (this.may("sales.read")) this.sales = new PartnerSales(this);
 		if (this.may("time.read")) this.times = new PartnerTimes(this);
-		const sections = this.addPermittedSections();
+		this.work = new WorkPage(this, "partner", ["openCard", "reachCard"]);
+		const sections = this.addParts();
 		this.router().getRoute("partner")!.attachPatternMatched(async (event: Route$PatternMatchedEvent) => {
 			const { id } = event.getParameter("arguments") as { id: string };
 			await sections;
@@ -65,13 +76,13 @@ export default class Partner extends BaseController {
 		});
 	}
 	private may(permission: string) { return this.session().permissions.includes(permission); }
-	private async addPermittedSections() {
-		const page = this.byId("page") as ObjectPageLayout;
-		for (const [permission, name] of [["ticket.read", "PartnerTickets"], ["order.read", "PartnerOrders"], ["contract.read", "PartnerContracts"], ["project.read", "PartnerProjects"], ["ci.read", "PartnerAssets"], ["partner.internal", "PartnerInternal"], ["audit.read", "PartnerHistory"]])
-			if (this.may(permission)) page.addSection(await this.loadFragment({ name: `nexora.web.fragment.${name}`, addToDependents: false }) as ObjectPageSection);
-		if (this.sales) page.insertSection(await this.loadFragment({ name: "nexora.web.fragment.PartnerSales", addToDependents: false }) as ObjectPageSection, page.getSections().length - (this.may("audit.read") ? 1 : 0));
-		if (this.times) page.insertSection(await this.loadFragment({ name: "nexora.web.fragment.PartnerTimes", addToDependents: false }) as ObjectPageSection, page.getSections().length - (this.may("audit.read") ? 1 : 0));
-		await addDocumentSection(this, this.may("audit.read") ? 1 : 0); // vor der Historie
+	private async addParts() {
+		await this.work.fill([
+			["ticket.read", "PartnerTickets", "serviceHost"], ["order.read", "PartnerOrders", "serviceHost"], ["project.read", "PartnerProjects", "serviceHost"], ["time.read", "PartnerTimes", "serviceHost"],
+			["sales.read", "PartnerSales", "salesHost"], ["contract.read", "PartnerContracts", "salesHost"], ["ci.read", "PartnerAssets", "assetHost"], ["partner.internal", "PartnerInternal", "masterHost"]
+		]);
+		await addDocumentSection(this);
+		await this.work.fill([["audit.read", "PartnerHistory", "filesHost"]]);
 	}
 	private odata() { return this.getOwnerComponent()!.getModel() as ODataModel; }
 	private context() { return this.getView()!.getBindingContext() as Context; }
@@ -92,9 +103,11 @@ export default class Partner extends BaseController {
 				}
 			}
 		});
+		this.work.show(id);
+		void this.loadOpen(id);
 		void this.loadSummary(id);
 		void this.loadUndeliverable(id);
-		void (this.custom ??= new RecordExtras(this, "partner", "page", () => this.custom!.load(this.partnerId))).load(id);
+		void (this.custom ??= new RecordExtras(this, "partner", "extras", () => this.custom!.load(this.partnerId))).load(id);
 		void this.sales?.load(id);
 		void this.times?.load(id);
 		void loadDocumentSection(this, "partner", id, () => id);
@@ -154,6 +167,27 @@ export default class Partner extends BaseController {
 	onContactCount() { this.setCount("contacts", "/contactCount"); }
 	private setCount(table: string, path: string) { this.json("ui").setProperty(path, ((this.byId(table) as Table).getBinding("items") as ODataListBinding).getCount() ?? 0); }
 
+	/** Was gerade läuft: Tickets, Reparaturen, Aufträge, Angebote, Rechnungen – je nach Recht */
+	private async loadOpen(id: string) {
+		this.json("open").setData({ value: [], more: "" });
+		try {
+			const { value, counts } = await request<{ value: OpenProcess[]; counts: Record<string, number> }>("GET", `/api/v1/partners/${id}/open-processes`);
+			if (id !== this.partnerId) return;
+			const shown = (type: string) => value.filter((x) => x.type === type).slice(0, PER_TYPE);
+			const more = Object.entries(counts).filter(([type, n]) => n > shown(type).length).map(([type, n]) => `${n - shown(type).length} × ${flowTexts(this, { type, variant: null, status: "" }).typeText}`);
+			this.json("open").setData({
+				value: Object.keys(counts).flatMap(shown).map((x) => ({ ...x, ...flowTexts(this, x), heading: [x.number, x.title].filter(Boolean).join(" · "), icon: `sap-icon://${FLOW_ICONS[x.type] ?? "document"}` })),
+				more: more.length ? this.text("ma.openMore", [more.join(", ")]) : ""
+			});
+		} catch (e) { if ((e as { status?: number }).status !== 404) this.showError(e); }
+	}
+	onOpenProcess(event: ListItemBase$PressEvent) { HashChanger.getInstance().setHash((event.getSource().getBindingContext("open")!.getObject() as OpenProcess).route); }
+	onNewProcess(event: { getSource(): Button }) {
+		const source = event.getSource(), items = CREATE.filter(([permission]) => this.may(permission)).map(([, text, route]) => new MenuItem({ text: this.text(text), press: () => this.router().navTo(route, { "?query": { newFor: this.partnerId } }) }));
+		const menu = new Menu({ items, closed: () => setTimeout(() => menu.destroy()) });
+		source.addDependent(menu);
+		menu.openBy(source);
+	}
 	onAddTicket() { this.router().navTo("tickets", { "?query": { newFor: this.partnerId } }); }
 	onAddContract() { this.router().navTo("contracts", { "?query": { newFor: this.partnerId } }); }
 	onOpenContract(event: ListItemBase$PressEvent) { this.router().navTo("contract", { id: (event.getSource().getBindingContext() as Context).getProperty("ID") as string }); }
@@ -178,6 +212,7 @@ export default class Partner extends BaseController {
 	onEdit() {
 		if (this.context()?.getProperty("MergedIntoID")) return;
 		if (!this.json("ui").getProperty("/found") || !this.may("partner.write")) return;
+		this.work.open("master");
 		this.json("ui").setProperty("/edit", true);
 		const field = (this.byId("name") as Control).getVisible() ? "name" : "email";
 		setTimeout(() => (this.byId(field) as Control).focus());

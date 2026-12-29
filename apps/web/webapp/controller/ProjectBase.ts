@@ -55,14 +55,14 @@ export default abstract class ProjectBase extends ContractBase {
 				copyFrom: preset.copyFrom ?? "", template: preset.template ?? false, acceptanceRequired: false, hasTimes: times(source).length > 0, options: { timeItemId: times(source) }
 			},
 			fields: [
-				...(sources.length && !preset.template ? [{ name: "documentId", label: "prj.source", type: "select" as const, options: [{ key: "", text: this.text("prj.source.none") }, ...sources.map((s) => ({ key: s.id, text: `${this.text(`flow.${s.kind}`)} ${s.number} ${s.title} · ${s.partner}` }))] }] : []),
-				{ name: "title", label: "prj.title", required: true }, { name: "copyFrom", label: "prj.copyFrom", type: "select", options: [NONE, ...plans], },
-				{ name: "billingType", label: "prj.billing", type: "select", options: this.options("prj.billing.", ["fixed", "time_material", "internal"]) },
+				...(sources.length && !preset.template ? [{ name: "documentId", label: "prj.source", group: "ma.g.what", type: "select" as const, options: [{ key: "", text: this.text("prj.source.none") }, ...sources.map((s) => ({ key: s.id, text: `${this.text(`flow.${s.kind}`)} ${s.number} ${s.title} · ${s.partner}` }))] }] : []),
+				{ name: "title", label: "prj.title", required: true, ...(sources.length && !preset.template ? {} : { group: "ma.g.what" }) }, { name: "copyFrom", label: "prj.copyFrom", type: "select", options: [NONE, ...plans] }, { name: "description", label: "prj.description", type: "area", maxLength: 10000 },
+				{ name: "billingType", label: "prj.billing", type: "select", options: this.options("prj.billing.", ["fixed", "time_material", "internal"]), group: "ma.g.customer" },
 				{ name: "PartnerID", label: "customer", type: "partner", required: true, visible: `${free} && \${r>/billingType} !== 'internal'` },
 				{ name: "costCenterId", label: "prj.costCenter", type: "select", options: [NONE, ...centers], visible: "${r>/billingType} === 'internal'" },
 				{ name: "timeItemId", label: "prj.timeItem", type: "select", options: times(source), visible: "${r>/hasTimes} && ${r>/billingType} === 'time_material'" },
-				{ name: "leadId", label: "prj.lead", type: "select", options: [NONE, ...people] }, { name: "startDate", label: "prj.start", type: "date", required: true }, { name: "dueDate", label: "prj.due", type: "date", visible: "!${r>/template}" },
-				{ name: "acceptanceRequired", label: "prj.acceptance", type: "check", hint: "prj.acceptanceRequired", visible: "${r>/billingType} !== 'internal'" }, { name: "description", label: "prj.description", type: "area", maxLength: 10000 }
+				{ name: "acceptanceRequired", label: "prj.acceptance", type: "check", hint: "prj.acceptanceRequired", visible: "${r>/billingType} !== 'internal'" },
+				{ name: "startDate", label: "prj.start", type: "date", required: true, group: "ma.g.when" }, { name: "dueDate", label: "prj.due", type: "date", visible: "!${r>/template}" }, { name: "leadId", label: "prj.lead", type: "select", options: [NONE, ...people] }
 			],
 			changed: (name, model) => {
 				if (name !== "documentId") return;
@@ -99,12 +99,12 @@ export default abstract class ProjectBase extends ContractBase {
 				priority: String(item?.priority ?? 3), acceptanceRequired: item?.acceptanceRequired ?? false, portalVisible: item?.portalVisible ?? false
 			},
 			fields: [
-				{ name: "name", label: "prj.item.name", required: true }, ...(allowed.length ? [{ name: "parentId", label: "prj.item.parent", type: "select" as const, options: [NONE, ...parents] }] : []),
-				...(leaf ? [{ name: "assigneeId", label: "prj.assignee", type: "select" as const, options: [NONE, ...people] }] : []),
-				...(task ? [{ name: "effort", label: "prj.effort", type: "number" as const, hint: "prj.effortHint" }, { name: "durationDays", label: "prj.duration", type: "number" as const, required: true }] : []),
+				{ name: "name", label: "prj.item.name", required: true, group: "ma.g.what" }, ...(allowed.length ? [{ name: "parentId", label: "prj.item.parent", type: "select" as const, options: [NONE, ...parents] }] : []), { name: "description", label: "prj.description", type: "area", maxLength: 10000 },
+				...(leaf ? [{ name: "assigneeId", group: "ma.g.when", label: "prj.assignee", type: "select" as const, options: [NONE, ...people] }] : []),
+				...(task ? [{ name: "effort", label: "prj.effort", type: "number" as const, hint: "ma.effort" }, { name: "durationDays", label: "prj.duration", type: "number" as const, required: true }] : []),
 				...(leaf ? [{ name: "notBefore", label: "prj.notBefore", type: "date" as const }] : []), ...(task ? [{ name: "priority", label: "priority", type: "select" as const, options: this.options("priority.", ["1", "2", "3", "4"]) }] : []),
 				...(kind === "milestone" ? [{ name: "acceptanceRequired", label: "prj.acceptance", type: "check" as const, hint: "prj.item.acceptanceHint" }] : []),
-				...(kind === "milestone" || kind === "phase" ? [{ name: "portalVisible", label: "prj.portal", type: "check" as const, hint: "prj.item.portalHint" }] : []), { name: "description", label: "prj.description", type: "area", maxLength: 10000 }
+				...(kind === "milestone" || kind === "phase" ? [{ name: "portalVisible", label: "prj.portal", type: "check" as const, hint: "prj.item.portalHint" }] : [])
 			],
 			save: (v) => {
 				this.require(v, "name", ...(task ? ["durationDays"] : []));

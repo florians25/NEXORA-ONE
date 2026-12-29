@@ -58,7 +58,7 @@ export default class FieldService extends OrderBase {
 	private kind(name: string, row?: Row): Kind {
 		const lead = this.may("worktime.manage"), standard = !!row && !row.UserID, choice = (prefix: string, keys: string[]) => this.options(prefix, standard ? keys.filter((k) => k !== "default") : keys);
 		const overtime: Field[] = [
-			{ name: "CapMode", label: "fs.cap", type: "select", options: choice("fs.cap.", ["default", "off", "report", "cut"]) },
+			{ name: "CapMode", group: "ma.g.overtime", label: "fs.cap", type: "select", options: choice("fs.cap.", ["default", "off", "report", "cut"]) },
 			{ name: "CapMinutes", label: "fs.capHours", required: true, maxLength: 6, hint: "fs.capHint", visible: "${r>/CapMode} === 'cut' || ${r>/CapMode} === 'report'" },
 			{ name: "ExpiryMode", label: "fs.expiry", type: "select", options: choice("fs.expiry.", ["default", "off", "on"]) },
 			{ name: "ExpiryMonths", label: "fs.expiryMonths", type: "number", required: true, visible: "${r>/ExpiryMode} === 'on'" },
@@ -71,10 +71,10 @@ export default class FieldService extends OrderBase {
 				set: "MaintenancePlans", title: "fs.plan", permission: "schedule.write",
 				fresh: { PartnerID: "", Title: "", Description: "", ChecklistTemplateID: "", IntervalUnit: "month", IntervalCount: "3", FirstDue: "", LeadDays: "14", PlannedMinutes: "60", Active: true },
 				fields: [
-					{ name: "PartnerID", label: "customer", type: "partner", required: true, visible: "!!${r>/isNew}" }, { name: "Title", label: "order.title", required: true }, { name: "Description", label: "order.description", type: "area" },
-					{ name: "ChecklistTemplateID", label: "order.template", type: "select", options: this.lists.templates }, { name: "IntervalCount", label: "fs.intervalCount", type: "number", required: true },
+					{ name: "Title", label: "order.title", required: true, group: "ma.g.what" }, { name: "PartnerID", label: "customer", type: "partner", required: true, visible: "!!${r>/isNew}" }, { name: "Description", label: "order.description", type: "area" },
+					{ name: "ChecklistTemplateID", label: "order.template", type: "select", options: this.lists.templates }, { name: "IntervalCount", group: "ma.g.rhythm", label: "fs.intervalCount", type: "number", required: true },
 					{ name: "IntervalUnit", label: "fs.intervalUnit", type: "select", options: this.options("fs.unit.", ["week", "month", "year"]) }, { name: "FirstDue", label: "fs.firstDue", type: "date", required: true },
-					{ name: "LeadDays", label: "fs.leadDays", type: "number", required: true }, { name: "PlannedMinutes", label: "order.plannedMinutes", type: "number", required: true }, active
+					{ name: "LeadDays", label: "fs.leadDays", type: "number", required: true, group: "ma.g.more" }, { name: "PlannedMinutes", label: "order.plannedMinutes", type: "number", required: true }, active
 				],
 				toForm: (r) => ({ ...r, ChecklistTemplateID: r.ChecklistTemplateID ?? "" }),
 				toBody: (v) => ({ ...v, ...Object.fromEntries(PLAN_NUMBERS.map((k) => [k, int(v[k])])), ChecklistTemplateID: v.ChecklistTemplateID || null, FirstDue: v.FirstDue || null })
@@ -90,7 +90,7 @@ export default class FieldService extends OrderBase {
 			schedules: () => ({
 				set: "WorkSchedules", title: "fs.schedule", permission: "schedule.write", removable: true,
 				fresh: { ...(lead ? { CapMode: "default", CapMinutes: "", ExpiryMode: "default", ExpiryMonths: "3", overtimeInfo: this.text("fs.overtimeInfo") } : {}), UserID: "", ...Object.fromEntries(DAYS.map((d) => [`d${d}`, Number(d) < 6 ? "08:00-12:00, 13:00-17:00" : ""])), Hours: "" },
-				fields: [user, { name: "Hours", label: "fs.hours", type: "strip", visible: "false" }, ...DAYS.map((d): Field => ({ name: `d${d}`, label: `weekday.${d}`, hint: "fs.hoursHint" })), ...(lead ? overtime : [])],
+				fields: [user, { name: "Hours", label: "fs.hours", type: "strip", visible: "false" }, ...DAYS.map((d): Field => ({ name: `d${d}`, label: `weekday.${d}`, hint: "fs.hoursHint", ...(d === "1" ? { group: "ma.g.week" } : {}) })), ...(lead ? overtime : [])],
 				toForm: (r) => { const hours = JSON.parse(r.Hours as string) as Record<string, string[][]>; return { ...r, CapMinutes: r.CapMinutes === null ? "" : clock(Number(r.CapMinutes)), ExpiryMonths: r.ExpiryMonths ?? "3", overtimeInfo: this.text("fs.overtimeInfo"), ...Object.fromEntries(DAYS.map((d) => [`d${d}`, (hours[d] ?? []).map((w) => w.join("-")).join(", ")])) }; },
 				toBody: (v) => ({
 					UserID: v.UserID, ...(lead ? { CapMode: v.CapMode, CapMinutes: capped(v) ? this.minutes(v.CapMinutes, "CapMinutes") : null, ExpiryMode: v.ExpiryMode, ExpiryMonths: v.ExpiryMode === "on" ? int(v.ExpiryMonths) : null } : {}),

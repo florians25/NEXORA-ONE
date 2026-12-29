@@ -150,6 +150,8 @@ describe("Zeiten", () => {
     const link = await ok(owner.call("POST", `${R}/projects/${p}/links`, { type: "service_order", targetId: id }), 201);
     expect((await billables(entry)).filter((r) => r.status !== "cancelled")).toHaveLength(0);
     expect(await code(owner.call("POST", `${R}/projects/${p}/links`, { type: "service_order", targetId: id }))).toBe("409 DUPLICATE");
+    const flow = await ok(owner.get(`${R}/document-flow/project/${p}`), 200);
+    expect(flow.nodes.find((n: { type: string }) => n.type === "service_order")).toMatchObject({ depth: 1, route: `orders/${id}` });
     expect(await code(owner.call("PATCH", `${O}/Projects(${p})`, { BillingType: "time_material" }, any))).toBe("409 STATE_INVALID");
     expect((await ok(owner.get(`${R}/time-entries?projectId=${p}`), 200)).value).toHaveLength(1);
     await ok(owner.call("DELETE", `${R}/project-links/${link.id}`, undefined, any), 204);

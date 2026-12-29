@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { AxeBuilder } from "@axe-core/playwright";
 import { expect, type Locator, type Page, test } from "@playwright/test";
-import { expectClean, heading, login, portalLogin, unique, watch, mask } from "./helpers.ts";
+import { expectClean, heading, login, openSection, portalLogin, unique, watch, mask } from "./helpers.ts";
 import { Desk } from "./portal.arrange.ts";
 
 watch();
@@ -34,7 +34,7 @@ async function add(page: Page, kind: string, name: string, more?: (form: Locator
   await press(form, /^(Anlegen|Sichern)$/);
   await expect(form).toBeHidden();
 }
-const section = (page: Page, name: string) => page.getByRole("tab", { name, exact: true }).click();
+const section = openSection;
 const berlin = (days = 0) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Berlin" }).format(Date.now() + days * 86_400_000);
 
 /** Laufendes Projekt mit einer Phase, einer Aufgabe und einem erreichten, abnahmepflichtigen Meilenstein */

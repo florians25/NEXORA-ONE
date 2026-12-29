@@ -7,8 +7,8 @@
 				<f:actions>
 					<Button id="create" text="{i18n>con.create}" type="Emphasized" press=".onCreate" visible="{= !!${session>/can/contract_write} }"/>
 					<Button id="run" text="{i18n>con.run.create}" press=".onRun" visible="{= !!${session>/can/billing_run} }"/>
-					<Button id="analytics" text="{i18n>con.analytics}" icon="sap-icon://business-objects-experience" press=".onAnalytics"/>
-					<Button id="prices" text="{i18n>con.prices}" icon="sap-icon://price-list" press=".onPrices"/>
+					<Button id="analytics" text="{i18n>con.analytics}" icon="sap-icon://business-objects-experience" press=".onAnalytics"><layoutData><OverflowToolbarLayoutData priority="AlwaysOverflow"/></layoutData></Button>
+					<Button id="prices" text="{i18n>con.prices}" icon="sap-icon://price-list" press=".onPrices"><layoutData><OverflowToolbarLayoutData priority="AlwaysOverflow"/></layoutData></Button>
 				</f:actions>
 			</f:DynamicPageTitle>
 		</f:title>

@@ -6,9 +6,9 @@
 			<f:actions>
 				<Button id="create" text="{i18n>prj.create}" type="Emphasized" press=".onCreate" visible="{= !!${session>/can/project_write} }"/>
 				<Button id="myTasks" text="{i18n>prj.tasks}" icon="sap-icon://task" press=".onTasks"/>
-				<Button id="workload" text="{i18n>prj.load}" icon="sap-icon://group" press=".onWorkload"/>
-				<Button id="createTemplate" text="{i18n>prj.template.create}" press=".onCreateTemplate" visible="{= !!${session>/can/project_write} }"/>
-				<Button id="settings" text="{i18n>prj.settings}" icon="sap-icon://action-settings" press=".onSettings" visible="{= !!${session>/can/project_internal} || !!${session>/can/tenant_write} }"/>
+				<Button id="workload" text="{i18n>prj.load}" icon="sap-icon://group" press=".onWorkload"><layoutData><OverflowToolbarLayoutData priority="AlwaysOverflow"/></layoutData></Button>
+				<Button id="createTemplate" text="{i18n>prj.template.create}" press=".onCreateTemplate" visible="{= !!${session>/can/project_write} }"><layoutData><OverflowToolbarLayoutData priority="AlwaysOverflow"/></layoutData></Button>
+				<Button id="settings" text="{i18n>prj.settings}" icon="sap-icon://action-settings" press=".onSettings" visible="{= !!${session>/can/project_internal} || !!${session>/can/tenant_write} }"><layoutData><OverflowToolbarLayoutData priority="AlwaysOverflow"/></layoutData></Button>
 			</f:actions>
 		</f:DynamicPageTitle></f:title>
 		<f:header><f:DynamicPageHeader pinnable="false"><VBox renderType="Bare" class="nxStack">

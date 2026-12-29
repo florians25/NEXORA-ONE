@@ -13,7 +13,7 @@
 		</f:title>
 		<f:header>
 			<f:DynamicPageHeader pinnable="false">
-				<FlexBox wrap="Wrap" alignItems="End" class="nxTiles">
+				<FlexBox wrap="Wrap" alignItems="End" class="nxTiles nxFilterBar">
 					<Title class="sapUiTinyMarginBottom" text="{path: 'w>/from', formatter: '.of.day'} – {path: 'w>/to', formatter: '.of.day'}" level="H2"/>
 					<VBox visible="{= !!${session>/can/time_read} }"><core:InvisibleText id="tabLabel" text="{i18n>time.view}"/>
 						<SegmentedButton id="tab" ariaLabelledBy="tabLabel" selectedKey="{w>/tab}" selectionChange=".onFilterChange"><items><SegmentedButtonItem key="week" width="6rem" text="{i18n>time.week}"/><SegmentedButtonItem key="approval" width="6rem" text="{i18n>time.approval}"/></items></SegmentedButton></VBox>
@@ -24,16 +24,15 @@
 		<f:content>
 			<VBox renderType="Bare" class="nxStack">
 				<VBox renderType="Bare" class="nxStack" visible="{= ${w>/tab} === 'week' }">
-					<VBox id="days" renderType="Bare" class="nxWeek" items="{path: 'w>/days', templateShareable: false}">
-						<VBox renderType="Bare" class="nxCard">
+					<VBox id="days" renderType="Bare" class="maWeek" items="{path: 'w>/days', templateShareable: false}">
+						<VBox renderType="Bare" class="maDay">
 							<Title text="{path: 'w>day', formatter: '.of.shortDay'}" level="H3" titleStyle="H6"/>
 							<ObjectStatus text="{= ${w>today} ? ${i18n>day.today} : '' }" visible="{w>today}" state="Information"/>
 							<ObjectNumber number="{path: 'w>work', formatter: '.of.clock'}"/>
-							<Text text="{i18n>time.kind.travel} {path: 'w>travel', formatter: '.of.clock'}"/>
-							<Text text="{i18n>time.kind.break} {path: 'w>break', formatter: '.of.clock'}"/>
+							<Text class="nxMuted" text="{i18n>time.kind.travel} {path: 'w>travel', formatter: '.of.clock'}" visible="{= ${w>travel} > 0 }"/>
+							<Text class="nxMuted" text="{i18n>time.kind.break} {path: 'w>break', formatter: '.of.clock'}" visible="{= ${w>break} > 0 }"/>
 						</VBox>
 					</VBox>
-					<Text text="{i18n>time.weekHint}"/>
 					<Table id="entries" autoPopinMode="true" sticky="ColumnHeaders" noDataText="{i18n>time.none}" items="{path: 'w>/entries', templateShareable: false}">
 						<headerToolbar><OverflowToolbar><Title text="{i18n>time.entries} ({w>/entries/length})" level="H3"/><ToolbarSpacer/><Text text="{i18n>time.kind.work} {path: 'w>/totals/workSeconds', formatter: '.of.clock'} · {i18n>time.kind.travel} {path: 'w>/totals/travelSeconds', formatter: '.of.clock'}"/><Button id="exportWeek" text="{i18n>time.csv}" icon="sap-icon://excel-attachment" type="Transparent" press=".onExport"/></OverflowToolbar></headerToolbar>
 						<columns><Column importance="High" width="8rem"><Text text="{i18n>time.day}"/></Column><Column importance="High"><Text text="{i18n>time.target}"/></Column><Column importance="Medium"><Text text="{i18n>time.activity}"/></Column><Column importance="High" width="6rem" hAlign="End"><Text text="{i18n>time.kind.work}"/></Column><Column importance="Low" width="6rem" hAlign="End"><Text text="{i18n>time.kind.travel}"/></Column><Column importance="Medium" width="10rem"><Text text="{i18n>status}"/></Column></columns>
@@ -47,7 +46,7 @@
 					</Table>
 				</VBox>
 				<VBox renderType="Bare" class="nxStack" visible="{= ${w>/tab} === 'approval' }">
-					<FlexBox wrap="Wrap" alignItems="End" class="nxTiles">
+					<FlexBox wrap="Wrap" alignItems="End" class="nxTiles nxFilterBar">
 						<VBox><Label text="{i18n>status}" labelFor="status"/><Select id="status" selectedKey="{w>/status}" change=".onFilterChange" items="{path: 'w>/statuses', templateShareable: false}"><core:Item key="{w>key}" text="{w>text}"/></Select></VBox>
 						<VBox><Label text="{i18n>time.periodLabel}" labelFor="period"/><Select id="period" selectedKey="{w>/period}" change=".onFilterChange" items="{path: 'w>/periods', templateShareable: false}"><core:Item key="{w>key}" text="{w>text}"/></Select></VBox>
 						<VBox><Label text="{i18n>time.person}" labelFor="person"/><ComboBox id="person" selectedKey="{w>/person}" placeholder="{i18n>view.all}" change=".onFilterChange" items="{path: 'w>/people', templateShareable: false}"><core:Item key="{w>id}" text="{w>name}"/></ComboBox></VBox>
@@ -66,7 +65,8 @@
 						</ColumnListItem></items>
 					</Table>
 				</VBox>
-				<MessageStrip text="{i18n>time.legal}" type="Information" showIcon="true"/>
+				<Text class="nxMuted" text="{i18n>time.weekHint}" visible="{= ${w>/tab} === 'week' }"/>
+				<Text class="nxMuted" text="{i18n>time.legal}"/>
 			</VBox>
 		</f:content>
 	</f:DynamicPage>

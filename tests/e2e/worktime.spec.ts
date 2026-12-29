@@ -160,6 +160,7 @@ test("Nachtragen, korrigieren, bestätigen, abschließen, wieder öffnen", async
 test("Halber Urlaubstag: nur ein Tag, in der Liste mit Tageshälfte", async ({ page }) => {
   await login(page, "inhaber@nordlicht.example");
   await page.goto("/#/field-service");
+  await page.getByRole("tab", { name: "Personal" }).click();
   await page.locator('[id$="--absences"]').getByRole("button", { name: "Hinzufügen" }).click();
   const dialog = mask(page), last = dialog.locator("label", { hasText: "Letzter Tag" });
   await expect(last).toBeVisible();
@@ -200,6 +201,7 @@ async function pick(page: Page, label: string, option: string) {
 test("Stundenweise Abwesenheit: von–bis an einem Tag, Überschneidung wird abgelehnt", async ({ page }) => {
   await login(page, "inhaber@nordlicht.example");
   await page.goto("/#/field-service");
+  await page.getByRole("tab", { name: "Personal" }).click();
   // Ein Tag, den die übrigen Prüfungen nicht nutzen
   const friday = new Date(tuesday.getTime() + 3 * 86_400_000), day = `${String(friday.getUTCDate()).padStart(2, "0")}.${month.slice(5)}.${month.slice(0, 4)}`;
   const dialog = mask(page), field = (name: string) => dialog.locator(`xpath=.//*[contains(@class,"sapMLabel")][.//bdi[starts-with(text(),"${name}")]]/following::input[1]`);
@@ -233,6 +235,7 @@ test("Stundenweise Abwesenheit: von–bis an einem Tag, Überschneidung wird abg
 test("Obergrenze und Verfall: ab Werk aus, in Worten eingestellt, mit Vorwarnung im Konto", async ({ page }) => {
   await login(page, "inhaber@nordlicht.example");
   await page.goto("/#/field-service");
+  await page.getByRole("tab", { name: "Personal" }).click();
   const line = page.locator('[id$="--schedules"]').getByRole("row").filter({ hasText: "Alle" }), dialog = mask(page);
   await expect(line).not.toContainText("Überstunden");
   await line.click();
@@ -273,6 +276,7 @@ test("Obergrenze und Verfall: ab Werk aus, in Worten eingestellt, mit Vorwarnung
   await button(page, "Sichern").click();
   await expect(warning).toBeHidden();
   await page.goto("/#/field-service");
+  await page.getByRole("tab", { name: "Personal" }).click();
   await line.click();
   await pick(page, "Obergrenze für Überstunden", "Keine");
   await pick(page, "Verfall von Überstunden", "Kein Verfall");

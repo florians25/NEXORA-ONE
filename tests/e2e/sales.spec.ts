@@ -95,7 +95,7 @@ test("Vom Angebot über Annahme und Auftrag bis zur Abrechnung", async ({ page }
   await expect(page.getByText("690,00 €").filter({ visible: true }).first()).toBeVisible();
 
   // Anteil und Rest an die Abrechnung geben
-  await page.getByRole("tab", { name: "Abwicklung" }).click();
+  await openSection(page, "Abwicklung");
   await page.getByRole("row").filter({ hasText: "Einweisung" }).getByRole("button", { name: "In Prozent" }).click();
   const share = dialog(page, /^Nach Prozent abrechnen/);
   await fill(share, "Anteil jetzt", "40");
@@ -114,7 +114,7 @@ test("Vom Angebot über Annahme und Auftrag bis zur Abrechnung", async ({ page }
   await expect(page.getByText(/SA-\d+/).filter({ visible: true }).first()).toBeVisible();
   await page.goBack();
   await expect(page.getByText("0 von 2 Positionen")).toBeAttached();
-  await page.getByRole("tab", { name: "Belegfluss" }).click();
+  await openSection(page, "Belegfluss");
   await expect(page.getByRole("link", { name: /^SA-\d+, Serviceauftrag/ })).toBeVisible();
   await page.getByRole("link", { name: /^AN-\d+, Angebot/ }).click();
   await expect(page).toHaveURL(/#\/quotes\//);
@@ -152,7 +152,7 @@ test("Kostenvoranschlag: anlegen, PDF-Vorschau, versenden und als Angebot übern
   await action(page, "Als Angebot übernehmen");
   await press(page.getByRole("alertdialog").or(mask(page)).filter({ hasText: "Die Preise gelten darin als fest" }), "Als Angebot übernehmen");
   await expect(page.getByText(/^AN-\d+/).filter({ visible: true }).first()).toBeVisible();
-  await page.getByRole("tab", { name: "Belegfluss" }).click();
+  await openSection(page, "Belegfluss");
   await expect(page.getByRole("link", { name: /^KV-\d+, Kostenvoranschlag/ })).toBeVisible();
   expectClean(page);
 });

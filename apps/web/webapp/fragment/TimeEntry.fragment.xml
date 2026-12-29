@@ -2,14 +2,14 @@
 	<Dialog id="timeEntry" title="{i18n>time.entry}" contentWidth="46rem" class="sapUiContentPadding" afterClose=".onEntryClosed">
 		<content>
 			<VBox renderType="Bare" class="nxStack">
-				<VBox renderType="Bare" class="nxTotals">
+				<FlexBox wrap="Wrap" class="nxFacts">
 					<ObjectAttribute title="{i18n>time.person}" text="{e>/userName}"/>
 					<ObjectAttribute title="{i18n>time.day}" text="{path: 'e>/day', formatter: '.of.day'}"/>
 					<ObjectAttribute title="{i18n>time.kind.work}" text="{path: 'e>/workSeconds', formatter: '.of.clock'}"/>
-					<ObjectAttribute title="{i18n>time.kind.travel}" text="{path: 'e>/travelSeconds', formatter: '.of.clock'}"/>
-					<ObjectAttribute title="{i18n>time.kind.break}" text="{path: 'e>/breakSeconds', formatter: '.of.clock'}"/>
+					<ObjectAttribute title="{i18n>time.kind.travel}" text="{path: 'e>/travelSeconds', formatter: '.of.clock'}" visible="{= ${e>/travelSeconds} > 0 }"/>
+					<ObjectAttribute title="{i18n>time.kind.break}" text="{path: 'e>/breakSeconds', formatter: '.of.clock'}" visible="{= ${e>/breakSeconds} > 0 }"/>
 					<ObjectStatus title="{i18n>status}" text="{path: 'e>/status', formatter: '.of.entryStatus'}" state="{path: 'e>/status', formatter: '.of.entryState'}"/>
-				</VBox>
+				</FlexBox>
 				<Link press=".onOpenTarget" wrapping="true" enabled="{= !!${e>/partner} || !!${e>/projectId} }" text="{parts: ['e>/orderNumber', 'e>/orderTitle', 'e>/ticketNumber', 'e>/ticketTitle', 'e>/projectNumber', 'e>/projectTitle', 'e>/projectItemName', 'e>/costCenterName'], formatter: '.of.target'}"/>
 				<Text text="{e>/activity}{= ${e>/description} ? ': ' + ${e>/description} : '' }"/>
 				<ObjectAttribute title="{i18n>time.internalNote}" text="{e>/internalNote}" visible="{= !!${e>/internalNote} }"/>
@@ -27,7 +27,7 @@
 						<Button text="{i18n>time.correct}" type="Transparent" press=".onCorrect" visible="{= !!${e>change} }"/>
 					</ColumnListItem></items>
 				</Table>
-				<Text text="{i18n>time.segmentsHint}"/>
+				<Text class="nxMuted" text="{i18n>time.segmentsHint}"/>
 			</VBox>
 		</content>
 		<buttons>

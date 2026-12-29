@@ -1,7 +1,7 @@
-<core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core" xmlns:uxap="sap.uxap" core:require="{photos: 'nexora/web/service/OrderPhotos'}">
-	<uxap:ObjectPageSection id="photoSection" titleUppercase="false" title="{i18n>photo.title}"><uxap:subSections><uxap:ObjectPageSubSection><uxap:blocks>
+<core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core" core:require="{photos: 'nexora/web/service/OrderPhotos'}">
+	<VBox id="photoSection" renderType="Bare" class="nxStack">
 		<Table id="photoTable" contextualWidth="Auto" autoPopinMode="true" busy="{ph>/loading}" busyIndicatorDelay="400" noDataText="{i18n>photo.none}" ariaLabelledBy="photoTableTitle" items="{path: 'ph>/value', templateShareable: false}">
-			<headerToolbar><OverflowToolbar><Title id="photoTableTitle" text="{i18n>photo.title} ({ph>/value/length})" level="H3"/><ToolbarSpacer/>
+			<headerToolbar><OverflowToolbar><Title id="photoTableTitle" text="{i18n>photo.title} ({ph>/value/length})" level="H2"/><ToolbarSpacer/>
 				<Button id="addPhoto" text="{i18n>photo.add}" icon="sap-icon://camera" press="photos.onAdd($controller)" visible="{= !!${ph>/mayAdd} }"/></OverflowToolbar></headerToolbar>
 			<columns><Column importance="High" width="6rem"><Text text="{i18n>photo.photo}"/></Column><Column importance="High" width="14rem"><core:InvisibleText id="photoPhaseLabel" text="{i18n>photo.phase}"/><Text text="{i18n>photo.phase}"/></Column>
 				<Column importance="Medium"><core:InvisibleText id="photoCaptionLabel" text="{i18n>photo.caption}"/><Text text="{i18n>photo.caption}"/></Column><Column importance="Low" width="14rem"><Text text="{i18n>photo.taken}"/></Column></columns>
@@ -12,5 +12,5 @@
 				<Text text="{ph>createdBy}, {path: 'ph>createdAt', formatter: '.formatter.dateTime'}"/>
 			</ColumnListItem></items>
 		</Table>
-	</uxap:blocks></uxap:ObjectPageSubSection></uxap:subSections></uxap:ObjectPageSection>
+	</VBox>
 </core:FragmentDefinition>

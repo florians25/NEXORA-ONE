@@ -18,7 +18,7 @@ export async function editMaster(owner: SalesBase, set: string, titles: { create
 	return saved && (removed ? "removed" : "saved");
 }
 export const editPriceList = (owner: SalesBase, existing?: Row) => editMaster(owner, "PriceLists", { create: "sal.priceList.create", edit: "sal.priceList.edit" }, [
-	{ name: "Name", label: "name", required: true }, { name: "Note", label: "sal.notes", type: "area" }, { name: "IsDefault", label: "sal.defaultList", type: "check", hint: "sal.defaultListHint" }, { name: "ValidFrom", label: "sal.validFrom", type: "date" }, { name: "ValidTo", label: "sal.validTo", type: "date" },
+	{ name: "Name", label: "name", required: true, group: "ma.g.what" }, { name: "Note", label: "sal.notes", type: "area" }, { name: "IsDefault", label: "sal.defaultList", type: "check", hint: "sal.defaultListHint" }, { name: "ValidFrom", label: "sal.validFrom", type: "date", group: "ma.g.validity" }, { name: "ValidTo", label: "sal.validTo", type: "date" },
 	{ name: "Active", label: "sal.active", type: "check" }
 ], { Name: existing?.Name ?? "", Note: existing?.Note ?? "", IsDefault: existing?.IsDefault ?? false, ValidFrom: existing?.ValidFrom ?? "", ValidTo: existing?.ValidTo ?? "", Active: existing?.Active ?? true },
 (v) => ({ Name: v.Name, Note: v.Note, IsDefault: v.IsDefault, ValidFrom: v.ValidFrom || null, ValidTo: v.ValidTo || null, Active: v.Active }), existing);

@@ -1,15 +1,16 @@
-<core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core" xmlns:uxap="sap.uxap" xmlns:form="sap.ui.layout.form">
+<core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core" xmlns:form="sap.ui.layout.form">
 	<!-- Nur mit dem Recht partner.internal laden: Bindungen auf unsichtbare Felder würden sonst abgelehnt -->
-	<uxap:ObjectPageSection id="internal" titleUppercase="false" title="{i18n>internalData}"><uxap:subSections><uxap:ObjectPageSubSection><uxap:blocks>
+	<VBox id="internal" renderType="Bare" class="nxStack"><Title text="{i18n>internalData}" level="H2"/>
+		<VBox renderType="Bare"><Text class="nxMuted" text="{i18n>ma.noInternal}" visible="{= !${ui>/edit} &amp;&amp; !${path: 'TaxNumber', targetType: 'any'} &amp;&amp; !${path: 'PaymentTermID', targetType: 'any'} &amp;&amp; !${path: 'SlaPolicyID', targetType: 'any'} &amp;&amp; !${path: 'WalkIn', targetType: 'any'} &amp;&amp; !${path: 'InternalNote', targetType: 'any'} }"/>
 		<form:SimpleForm class="nxForm" editable="true" layout="ResponsiveGridLayout" labelSpanL="12" labelSpanM="12" labelSpanS="12" columnsXL="3" columnsL="3" columnsM="2" singleContainerFullSize="false">
 			<core:Title text="{i18n>invoicing}"/>
-			<Label text="{i18n>taxNumber}"/><Input value="{TaxNumber}" editable="{ui>/edit}"/>
-			<Label text="{i18n>paymentTerm}"/><Select editable="{ui>/edit}" selectedKey="{PaymentTermID}" forceSelection="false" items="{path: '/PaymentTerms', filters: [{path: 'Active', operator: 'EQ', value1: true}], templateShareable: false}"><core:Item key="{ID}" text="{Name}"/></Select>
+			<Label text="{i18n>taxNumber}" visible="{= ${ui>/edit} || !!${path: 'TaxNumber', targetType: 'any'} }"/><Input visible="{= ${ui>/edit} || !!${path: 'TaxNumber', targetType: 'any'} }" value="{TaxNumber}" editable="{ui>/edit}"/>
+			<Label text="{i18n>paymentTerm}" visible="{= ${ui>/edit} || !!${path: 'PaymentTermID', targetType: 'any'} }"/><Select visible="{= ${ui>/edit} || !!${path: 'PaymentTermID', targetType: 'any'} }" editable="{ui>/edit}" selectedKey="{PaymentTermID}" forceSelection="false" items="{path: '/PaymentTerms', filters: [{path: 'Active', operator: 'EQ', value1: true}], templateShareable: false}"><core:Item key="{ID}" text="{Name}"/></Select>
 			<core:Title text="{i18n>service}"/>
-			<Label text="{i18n>slaPolicy}"/><Select editable="{ui>/edit}" selectedKey="{SlaPolicyID}" forceSelection="false" items="{path: 'sla>/value', templateShareable: false}"><core:Item key="{sla>id}" text="{sla>name}"/></Select>
-			<Label text="{i18n>fd.walkIn}" labelFor="walkIn"/><CheckBox id="walkIn" selected="{WalkIn}" editable="{ui>/edit}" text="{i18n>fd.walkInHint}"/>
+			<Label text="{i18n>slaPolicy}" visible="{= ${ui>/edit} || !!${path: 'SlaPolicyID', targetType: 'any'} }"/><Select visible="{= ${ui>/edit} || !!${path: 'SlaPolicyID', targetType: 'any'} }" editable="{ui>/edit}" selectedKey="{SlaPolicyID}" forceSelection="false" items="{path: 'sla>/value', templateShareable: false}"><core:Item key="{sla>id}" text="{sla>name}"/></Select>
+			<Label text="{i18n>fd.walkIn}" labelFor="walkIn" visible="{= ${ui>/edit} || !!${path: 'WalkIn', targetType: 'any'} }"/><CheckBox visible="{= ${ui>/edit} || !!${path: 'WalkIn', targetType: 'any'} }" id="walkIn" selected="{WalkIn}" editable="{ui>/edit}" text="{i18n>fd.walkInHint}"/>
 			<core:Title text="{i18n>internalNote}"/>
-			<Label text="{i18n>internalNote}"/><TextArea value="{InternalNote}" editable="{ui>/edit}" rows="5" width="100%" maxLength="5000"/>
-		</form:SimpleForm>
-	</uxap:blocks></uxap:ObjectPageSubSection></uxap:subSections></uxap:ObjectPageSection>
+			<Label text="{i18n>internalNote}" visible="{= ${ui>/edit} || !!${path: 'InternalNote', targetType: 'any'} }"/><TextArea visible="{= ${ui>/edit} || !!${path: 'InternalNote', targetType: 'any'} }" value="{InternalNote}" editable="{ui>/edit}" rows="5" width="100%" maxLength="5000"/>
+		</form:SimpleForm></VBox>
+	</VBox>
 </core:FragmentDefinition>

@@ -1,14 +1,14 @@
 <core:FragmentDefinition xmlns="sap.m" xmlns:nx="nexora.web.control" xmlns:core="sap.ui.core">
 	<nx:FormPage id="projectItem" title="{path: 'i>/kind', formatter: '.pf.kind'}: {i>/name}" afterClose=".onItemClosed">
 		<nx:content><VBox renderType="Bare" class="nxStack">
-			<VBox renderType="Bare" class="nxTotals">
+			<FlexBox wrap="Wrap" class="nxFacts">
 				<ObjectStatus title="{i18n>status}" text="{path: 'i>/status', formatter: '.pf.itemStatus'}" state="{path: 'i>/status', formatter: '.pf.itemState'}"/><ObjectAttribute title="{i18n>prj.start}" text="{path: 'i>/start', formatter: '.pf.day'}"/><ObjectAttribute title="{i18n>prj.end}" text="{path: 'i>/end', formatter: '.pf.day'}"/>
 				<ObjectAttribute title="{i18n>prj.progress}" text="{path: 'i>/progress', formatter: '.pf.percent'}"/><ObjectAttribute title="{i18n>prj.assignee}" text="{= ${i>/assignee} || '–' }" visible="{i>/leaf}"/>
 				<ObjectAttribute title="{i18n>prj.effort}" text="{parts: ['i>/actualMinutes', 'i>/effortMinutes'], formatter: '.pf.hoursOf'}" visible="{= ${i>/kind} === 'task' }"/><ObjectAttribute title="{i18n>prj.slack}" text="{parts: ['i>/slack', 'i>/critical', 'i>/status'], formatter: '.pf.slack'}" visible="{i>/leaf}"/>
 				<ObjectAttribute title="{i18n>prj.notBefore}" text="{path: 'i>/notBefore', formatter: '.pf.day'}" visible="{= !!${i>/notBefore} }"/>
 				<ObjectStatus title="{i18n>prj.acceptance}" text="{= ${i>/acceptance} ? ${path: 'i>/acceptance', formatter: '.pf.result'} : ${i18n>prj.acceptance.open} }" state="{path: 'i>/acceptance', formatter: '.pf.resultState'}" visible="{= !!${i>/acceptanceRequired} || !!${i>/acceptance} }"/>
 				<ObjectAttribute title="{i18n>prj.portal}" text="{i18n>prj.portal.on}" visible="{i>/portalVisible}"/>
-			</VBox>
+			</FlexBox>
 			<MessageStrip type="Error" showIcon="true" text="{i>/statusNote}" visible="{= ${i>/status} === 'blocked' &amp;&amp; !!${i>/statusNote} }"/>
 			<Text text="{i>/description}" renderWhitespace="true" visible="{= !!${i>/description} }"/>
 			<Table id="itemDependencies" visible="{i>/leaf}" noDataText="{i18n>prj.dep.none}" items="{path: 'i>/links', templateShareable: false}">
