@@ -1,6 +1,6 @@
-<uxap:ObjectPageSection xmlns="sap.m" xmlns:uxap="sap.uxap" xmlns:app="http://schemas.sap.com/sapui5/extension/sap.ui.core.CustomData/1" titleUppercase="false" title="{i18n>rep.assetSection}"><uxap:subSections><uxap:ObjectPageSubSection><uxap:actions><Button id="newRepair" text="{i18n>rep.create}" press=".onNewRepair" visible="{= !!${session>/can/repair_write} }"/><Button id="meter" text="{i18n>rep.meterAdd}" press=".onMeter" visible="{= !!${session>/can/repair_write} }"/></uxap:actions><uxap:blocks>
-	<VBox renderType="Bare" class="nxStack">
-		<Table id="repairs" autoPopinMode="true" contextualWidth="Auto" noDataText="{i18n>rep.noHistory}" items="{path: 'svc>/repairs', templateShareable: false}">
+<VBox xmlns="sap.m" xmlns:app="http://schemas.sap.com/sapui5/extension/sap.ui.core.CustomData/1" renderType="Bare" class="nxStack">
+	<HBox renderType="Bare" wrap="Wrap" class="nxRow" visible="{= !!${session>/can/repair_write} }"><Button id="meter" text="{i18n>rep.meterAdd}" press=".onMeter" visible="{= !!${session>/can/repair_write} }"/></HBox>
+	<Table id="repairs" autoPopinMode="true" contextualWidth="Auto" noDataText="{i18n>rep.noHistory}" items="{path: 'svc>/repairs', templateShareable: false}">
 			<headerToolbar><Toolbar><Title text="{i18n>rep.repairs}" level="H3"/></Toolbar></headerToolbar>
 			<columns><Column importance="High" width="8rem"><Text text="{i18n>number}"/></Column><Column importance="Medium" width="8rem"><Text text="{i18n>rep.when}"/></Column><Column importance="High"><Text text="{i18n>rep.symptom}"/></Column><Column importance="High" width="11rem"><Text text="{i18n>status}"/></Column></columns>
 			<items><ColumnListItem type="Navigation" press=".onOpenRepair" app:ref="{svc>id}"><Text text="{svc>number}"/><Text text="{path: 'svc>createdAt', formatter: '.formatter.dateTime'}"/><ObjectIdentifier title="{svc>symptom}" text="{svc>faultName}"/><ObjectStatus text="{path: 'svc>status', formatter: '.rf.status'}" state="{path: 'svc>status', formatter: '.rf.statusState'}"/></ColumnListItem></items>
@@ -16,5 +16,4 @@
 			<items><ColumnListItem><Text text="{path: 'svc>readAt', formatter: '.formatter.dateTime'}"/><Text text="{parts: ['svc>value', 'svc>unit'], formatter: '.rf.measured'}"/><Text text="{svc>note}"/></ColumnListItem></items>
 		</Table>
 		<List id="spares" headerText="{i18n>rep.matching}" headerLevel="H3" noDataText="{i18n>rep.noMatching}" items="{path: 'svc>/spareParts', templateShareable: false}"><StandardListItem title="{svc>name}" description="{svc>number}" info="{i18n>rep.available}: {path: 'svc>available', formatter: '.rf.quantity'}"/></List>
-	</VBox>
-</uxap:blocks></uxap:ObjectPageSubSection></uxap:subSections></uxap:ObjectPageSection>
+</VBox>

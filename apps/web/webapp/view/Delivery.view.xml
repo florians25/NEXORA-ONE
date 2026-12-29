@@ -1,11 +1,10 @@
-<mvc:View controllerName="nexora.web.controller.Delivery" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:form="sap.ui.layout.form" xmlns:uxap="sap.uxap" xmlns:app="http://schemas.sap.com/sapui5/extension/sap.ui.core.CustomData/1">
-	<uxap:ObjectPageLayout useIconTabBar="true" id="page" visible="{= ${d>/state} === 'ready' }" upperCaseAnchorBar="false">
-		<uxap:headerTitle>
-			<uxap:ObjectPageDynamicHeaderTitle>
-				<uxap:breadcrumbs><Breadcrumbs><Link text="{i18n>pur.nav.deliveries}" press=".onNavBack"/></Breadcrumbs></uxap:breadcrumbs>
-				<uxap:heading><Title id="title" text="{d>/number}" level="H1" wrapping="true"/></uxap:heading>
-				<uxap:content><ObjectStatus text="{path: 'd>/status', formatter: '.sf.deliveryStatus'}" state="{path: 'd>/status', formatter: '.sf.deliveryState'}"/></uxap:content>
-				<uxap:actions>
+<mvc:View controllerName="nexora.web.controller.Delivery" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:form="sap.ui.layout.form" xmlns:f="sap.f" xmlns:core="sap.ui.core" xmlns:app="http://schemas.sap.com/sapui5/extension/sap.ui.core.CustomData/1">
+	<f:DynamicPage id="page" backgroundDesign="List" preserveHeaderStateOnScroll="false" visible="{= ${d>/state} === 'ready' }">
+		<f:title><f:DynamicPageTitle>
+			<f:breadcrumbs><Breadcrumbs><Link text="{i18n>pur.nav.deliveries}" press=".onNavBack"/></Breadcrumbs></f:breadcrumbs>
+			<f:heading><Title id="title" text="{d>/number}" level="H1" wrapping="true"/></f:heading>
+			<f:content><ObjectStatus text="{path: 'd>/status', formatter: '.sf.deliveryStatus'}" state="{path: 'd>/status', formatter: '.sf.deliveryState'}"/></f:content>
+			<f:actions>
 					<Button id="pick" text="{i18n>pur.dl.pick}" type="Emphasized" press=".onPick" visible="{= !!${session>/can/stock_write} &amp;&amp; ${d>/status} === 'draft' }"/>
 					<Button id="post" text="{i18n>pur.dl.post}" type="{= ${d>/status} === 'picked' ? 'Emphasized' : 'Default' }" press=".onPost" visible="{= !!${session>/can/stock_write} &amp;&amp; !!${d>/draft} }"/>
 					<Button id="edit" text="{i18n>edit}" press=".onEdit" visible="{= !!${session>/can/stock_write} &amp;&amp; !!${d>/draft} }"/>
@@ -13,17 +12,27 @@
 					<Button id="handover" text="{i18n>pur.dl.handover}" type="Emphasized" press=".onHandover" visible="{= !!${session>/can/stock_write} &amp;&amp; ${d>/status} === 'posted' &amp;&amp; ${d>/kind} === 'delivery' &amp;&amp; !${d>/receiver} }"/>
 					<Button id="pdf" text="{i18n>pur.deliveryNote}" icon="sap-icon://pdf-attachment" press=".onPdf"/>
 					<Button id="shipping" text="{i18n>pur.dl.shipping}" press=".onShipping" visible="{= !!${session>/can/stock_write} &amp;&amp; ${d>/kind} === 'delivery' &amp;&amp; ${d>/status} !== 'cancelled' }"><layoutData><OverflowToolbarLayoutData priority="AlwaysOverflow"/></layoutData></Button>
-					<Button id="assets" text="{i18n>pur.asset.fromDelivery}" press=".onAssets" visible="{= !!${session>/can/ci_write} &amp;&amp; !!${d>/missingAssets} }"/>
-					<Button id="back" text="{i18n>pur.dl.return}" press=".onReturn" visible="{= !!${session>/can/stock_write} &amp;&amp; !!${d>/mayReturn} }"><layoutData><OverflowToolbarLayoutData priority="AlwaysOverflow"/></layoutData></Button>
 					<Button id="cancelDelivery" text="{i18n>pur.dl.cancel}" type="Transparent" press=".onCancel" visible="{= !!${session>/can/stock_write} &amp;&amp; !!${d>/draft} }"><layoutData><OverflowToolbarLayoutData priority="AlwaysOverflow"/></layoutData></Button>
-				</uxap:actions>
-			</uxap:ObjectPageDynamicHeaderTitle>
-		</uxap:headerTitle>
-		<uxap:headerContent>
-			<VBox renderType="Bare" class="nxStack purHead"><FlexBox wrap="Wrap" class="nxTiles nxFacts"><ObjectAttribute title="{i18n>customer}" text="{d>/partnerName}" active="true" press=".onPartner"/><ObjectAttribute title="{i18n>pur.salesOrder}" text="{d>/orderNumber}" visible="{= !!${d>/salesDocumentId} &amp;&amp; !${d>/orders/1} }" active="true" press=".onSalesOrder"/><ObjectAttribute title="{i18n>pur.salesOrders}" text="{d>/orderNumber}" visible="{= !!${d>/orders/1} }"/><ObjectAttribute title="{i18n>pur.kindLabel}" text="{path: 'd>/kind', formatter: '.sf.deliveryKind'}"/><ObjectAttribute title="{i18n>pur.plannedOn}" text="{path: 'd>/plannedOn', formatter: '.of.day'}" visible="{= !!${d>/plannedOn} }"/><ObjectAttribute title="{i18n>pur.split.from}" text="{d>/splitFromNumber}" visible="{= !!${d>/splitFromId} }" active="true" press=".onOrigin"/><ObjectAttribute title="{i18n>pur.deliveredOn}" text="{path: 'd>/deliveredOn', formatter: '.of.day'}" visible="{= !!${d>/deliveredOn} }"/><ObjectAttribute title="{i18n>pur.shippingLabel}" text="{path: 'd>/shipping', formatter: '.sf.shipping'}"/><ObjectAttribute title="{i18n>pur.trackingNumber}" text="{d>/carrier} {d>/trackingNumber}" visible="{= !!(${d>/carrier} || ${d>/trackingNumber}) }"/><ObjectAttribute title="{i18n>pur.packages}" text="{d>/packages}" visible="{= !!${d>/packages} }"/><ObjectAttribute title="{i18n>pur.returnOf}" text="{d>/returnsNumber}" visible="{= !!${d>/returnsId} }" active="true" press=".onOriginal"/><ObjectAttribute title="{i18n>pur.receipt}" text="{d>/receiptNumber}" visible="{= !!${d>/receiptId} }" active="true" press=".onReceipt"/></FlexBox><MessageStrip type="Success" showIcon="true" visible="{= !!${d>/receiver} }" text="{i18n>pur.receivedBy}: {d>/receiver}, {path: 'd>/handedOverAt', formatter: '.formatter.dateTime'}{= ${d>/signed} ? ' (' + ${i18n>pur.signed} + ')' : '' } {d>/handoverNote}"/><MessageStrip type="Warning" showIcon="true" visible="{= !!${d>/reason} }" text="{i18n>pur.reason}: {d>/reason}"/></VBox>
-		</uxap:headerContent>
-		<uxap:sections>
-			<uxap:ObjectPageSection titleUppercase="false" showTitle="false" title="{i18n>positions}"><uxap:subSections><uxap:ObjectPageSubSection><uxap:blocks>
+				</f:actions>
+		</f:DynamicPageTitle></f:title>
+		<f:header><f:DynamicPageHeader pinnable="false"><VBox renderType="Bare" class="nxStack">
+			<HBox id="steps" renderType="Bare" class="nxPath" visible="{= !!${d>/steps} }" items="{path: 'd>/steps', templateShareable: false}"><Text text="{d>name}"><customData><core:CustomData key="state" value="{d>state}" writeToDom="true"/></customData></Text></HBox>
+			<FlexBox wrap="Wrap" class="nxTiles nxFacts">
+				<ObjectAttribute title="{i18n>customer}" text="{d>/partnerName}" active="true" press=".onPartner"/>
+				<ObjectAttribute title="{i18n>pur.salesOrder}" text="{d>/orderNumber}" active="true" press=".onSalesOrder" visible="{= !!${d>/salesDocumentId} &amp;&amp; !${d>/orders/1} }"/>
+				<ObjectAttribute title="{i18n>pur.salesOrders}" text="{d>/orderNumber}" visible="{= !!${d>/orders/1} }"/>
+				<ObjectAttribute title="{i18n>pur.returnOf}" text="{d>/returnsNumber}" active="true" press=".onOriginal" visible="{= !!${d>/returnsId} }"/>
+				<ObjectAttribute title="{i18n>pur.plannedOn}" text="{path: 'd>/plannedOn', formatter: '.of.day'}" visible="{= !!${d>/plannedOn} &amp;&amp; !${d>/deliveredOn} }"/>
+				<ObjectAttribute title="{i18n>pur.deliveredOn}" text="{path: 'd>/deliveredOn', formatter: '.of.day'}" visible="{= !!${d>/deliveredOn} }"/>
+				<ObjectAttribute title="{i18n>pur.shippingLabel}" text="{path: 'd>/shipping', formatter: '.sf.shipping'}"/>
+				<ObjectAttribute title="{i18n>pur.trackingNumber}" text="{d>/carrier} {d>/trackingNumber}" visible="{= !!(${d>/carrier} || ${d>/trackingNumber}) }"/>
+			</FlexBox>
+			<MessageStrip type="Success" showIcon="true" visible="{= !!${d>/receiver} }" text="{i18n>pur.receivedBy}: {d>/receiver}, {path: 'd>/handedOverAt', formatter: '.formatter.dateTime'}{= ${d>/signed} ? ' (' + ${i18n>pur.signed} + ')' : '' } {d>/handoverNote}"/>
+			<MessageStrip type="Warning" showIcon="true" visible="{= !!${d>/reason} }" text="{i18n>pur.reason}: {d>/reason}"/>
+		</VBox></f:DynamicPageHeader></f:header>
+		<f:content><VBox renderType="Bare" class="nxWorkHost"><VBox renderType="Bare" class="nxWork">
+				<VBox id="main" renderType="Bare" class="nxStack nxWorkMain"><IconTabBar id="tabs" headerMode="Inline" expandable="false" backgroundDesign="Transparent" class="nxTabs"><items>
+						<IconTabFilter key="items" text="{i18n>positions}" count="{= ${d>/items/length} || '' }"><VBox renderType="Bare" class="nxStack" id="tab-items">
 				<VBox renderType="Bare" class="nxStack"><Table id="items" autoPopinMode="true" contextualWidth="Auto" noDataText="{i18n>pur.noLines}" items="{path: 'd>/items', templateShareable: false}">
 					<headerToolbar><OverflowToolbar><Title text="{i18n>positions}" level="H2"/><ToolbarSpacer/></OverflowToolbar></headerToolbar>
 					<columns><Column importance="Low" width="3rem"><Text text="{i18n>pur.pos}"/></Column><Column importance="High"><Text text="{i18n>pur.product}"/></Column><Column importance="Medium" width="8rem" visible="{= !!${d>/orders/1} }"><Text text="{i18n>pur.salesOrder}"/></Column><Column importance="High" width="8rem" hAlign="End"><Text text="{i18n>pur.quantity}"/></Column><Column importance="Medium" width="7rem"><Text text="{i18n>pur.place}"/></Column><Column visible="{= !!${d>/hasSerials} }" importance="Medium" width="11rem"><Text text="{i18n>pur.serials}"/></Column><Column visible="{= !!${d>/hasBatches} }" importance="Low" width="8rem"><Text text="{i18n>pur.batch}"/></Column><Column visible="{= !!${d>/hasReturns} }" importance="Low" width="8rem" hAlign="End"><Text text="{i18n>pur.returned}"/></Column></columns>
@@ -38,9 +47,9 @@
 						<Text text="{path: 'd>returned', formatter: '.sf.quantity'}"/>
 					</ColumnListItem></items>
 				</Table></VBox>
-			</uxap:blocks></uxap:ObjectPageSubSection></uxap:subSections></uxap:ObjectPageSection>
-			<uxap:ObjectPageSection titleUppercase="false" showTitle="false" title="{i18n>pur.dl.siblings}" visible="{= !!${d>/siblings/0} }"><uxap:subSections><uxap:ObjectPageSubSection><uxap:blocks>
-				<VBox renderType="Bare" class="nxStack"><Table id="siblings" autoPopinMode="true" contextualWidth="Auto" noDataText="{i18n>pur.dl.noSiblings}" items="{path: 'd>/siblings', templateShareable: false}">
+						</VBox></IconTabFilter>
+						<IconTabFilter key="documents" text="{i18n>mb.dl.documents}" count="{= ( ${d>/siblings/length} + ${d>/returns/length} ) || '' }" visible="{= !!${d>/siblings/0} || !!${d>/returns/0} }"><VBox renderType="Bare" class="nxStack" id="tab-documents">
+				<VBox renderType="Bare" class="nxStack"><Table id="siblings" visible="{= !!${d>/siblings/0} }" autoPopinMode="true" contextualWidth="Auto" items="{path: 'd>/siblings', templateShareable: false}">
 					<headerToolbar><OverflowToolbar><Title text="{i18n>pur.dl.siblings}" level="H2"/><ToolbarSpacer/></OverflowToolbar></headerToolbar>
 					<columns><Column importance="High"><Text text="{i18n>number}"/></Column><Column importance="High" width="9rem"><Text text="{i18n>pur.plannedOn}"/></Column><Column importance="Medium" width="9rem"><Text text="{i18n>pur.deliveredOn}"/></Column><Column importance="Low" width="6rem" hAlign="End"><Text text="{i18n>positions}"/></Column><Column importance="High" width="9rem"><Text text="{i18n>status}"/></Column></columns>
 					<items><ColumnListItem>
@@ -51,12 +60,7 @@
 						<ObjectStatus text="{path: 'd>status', formatter: '.sf.deliveryStatus'}" state="{path: 'd>status', formatter: '.sf.deliveryState'}"/>
 					</ColumnListItem></items>
 				</Table></VBox>
-			</uxap:blocks></uxap:ObjectPageSubSection></uxap:subSections></uxap:ObjectPageSection>
-			<uxap:ObjectPageSection titleUppercase="false" title="{i18n>pur.dl.address}"><uxap:subSections><uxap:ObjectPageSubSection><uxap:blocks>
-				<VBox renderType="Bare" class="nxStack"><form:SimpleForm layout="ResponsiveGridLayout" labelSpanL="4" labelSpanM="4" labelSpanS="12" columnsXL="1" columnsL="1" columnsM="1"><Label text="{i18n>address}"/><Text text="{= ${d>/address} || ${d>/siteName} || '–' }" renderWhitespace="true"/><Label text="{i18n>pur.noteDelivery}"/><Text text="{= ${d>/note} || '–' }" renderWhitespace="true"/><Label text="{i18n>pur.internalNote}"/><Text text="{= ${d>/internalNote} || '–' }" renderWhitespace="true"/></form:SimpleForm></VBox>
-			</uxap:blocks></uxap:ObjectPageSubSection></uxap:subSections></uxap:ObjectPageSection>
-			<uxap:ObjectPageSection titleUppercase="false" showTitle="false" title="{i18n>pur.returns}" visible="{= ${d>/kind} === 'delivery' }"><uxap:subSections><uxap:ObjectPageSubSection><uxap:blocks>
-				<VBox renderType="Bare" class="nxStack"><Table id="returns" autoPopinMode="true" contextualWidth="Auto" noDataText="{i18n>pur.noReturns}" items="{path: 'd>/returns', templateShareable: false}">
+				<VBox renderType="Bare" class="nxStack"><Table id="returns" visible="{= !!${d>/returns/0} }" autoPopinMode="true" contextualWidth="Auto" items="{path: 'd>/returns', templateShareable: false}">
 					<headerToolbar><OverflowToolbar><Title text="{i18n>pur.returns}" level="H2"/><ToolbarSpacer/></OverflowToolbar></headerToolbar>
 					<columns><Column importance="High"><Text text="{i18n>number}"/></Column><Column importance="Medium" width="9rem"><Text text="{i18n>pur.deliveredOn}"/></Column><Column importance="Medium"><Text text="{i18n>pur.reason}"/></Column><Column importance="Medium" width="12rem"><Text text="{i18n>pur.settlement}"/></Column></columns>
 					<items><ColumnListItem>
@@ -66,9 +70,35 @@
 						<Text text="{= ${d>replacement} ? ${i18n>pur.replacement} : ${d>credit} ? ${i18n>pur.credited} : ${i18n>pur.uncredited} }"/>
 					</ColumnListItem></items>
 				</Table></VBox>
-			</uxap:blocks></uxap:ObjectPageSubSection></uxap:subSections></uxap:ObjectPageSection>
-		</uxap:sections>
-	</uxap:ObjectPageLayout>
+						</VBox></IconTabFilter>
+						<IconTabFilter key="files" text="{i18n>tab.files}"><VBox id="filesHost" renderType="Bare" class="nxStack"/></IconTabFilter>
+				</items></IconTabBar></VBox>
+				<VBox id="side" renderType="Bare" class="nxStack nxWorkSide">
+					<VBox id="recipientCard" renderType="Bare" class="nxCard"><Title text="{i18n>mb.dl.recipient}" level="H2"/>
+						<Link text="{d>/partnerName}" emphasized="true" press=".onPartner"/>
+						<form:SimpleForm layout="ResponsiveGridLayout" labelSpanXL="6" labelSpanL="6" labelSpanM="6" labelSpanS="6" columnsXL="1" columnsL="1" columnsM="1" backgroundDesign="Transparent" ariaLabelledBy="title">
+							<Label text="{i18n>address}"/><Text text="{= ${d>/address} || ${d>/siteName} || '–' }" renderWhitespace="true"/>
+							<Label text="{i18n>pur.receivedBy}" visible="{= !!${d>/receiver} }"/><Text text="{d>/receiver}, {path: 'd>/handedOverAt', formatter: '.formatter.dateTime'}" visible="{= !!${d>/receiver} }"/>
+						</form:SimpleForm>
+					</VBox>
+					<VBox id="billCard" renderType="Bare" class="nxCard" visible="{= !!${d>/bill/0} }"><Title text="{i18n>mb.dl.bill}" level="H2"/>
+						<List id="billables" showSeparators="None" ariaLabelledBy="title" items="{path: 'd>/bill', templateShareable: false}"><CustomListItem><VBox renderType="Bare"><HBox renderType="Bare" justifyContent="SpaceBetween" class="nxRow"><Text text="{d>quantityText} {d>name}"/><Text class="salStrong" text="{path: 'd>net', formatter: '.of.money'}"/></HBox><HBox renderType="Bare" class="nxRow"><ObjectStatus text="{d>text}" state="{d>state}"/><Link text="{d>invoiceText}" visible="{= !!${d>invoiceId} }" press=".onInvoice"/></HBox></VBox></CustomListItem></List>
+					</VBox>
+					<VBox id="infoCard" renderType="Bare" class="nxCard"><Title text="{i18n>mb.info}" level="H2"/>
+						<form:SimpleForm layout="ResponsiveGridLayout" labelSpanXL="6" labelSpanL="6" labelSpanM="6" labelSpanS="6" columnsXL="1" columnsL="1" columnsM="1" backgroundDesign="Transparent" ariaLabelledBy="title">
+							<Label text="{i18n>pur.kindLabel}"/><Text text="{path: 'd>/kind', formatter: '.sf.deliveryKind'}"/>
+							<Label text="{i18n>pur.plannedOn}"/><Text text="{path: 'd>/plannedOn', formatter: '.of.day'}"/>
+							<Label text="{i18n>pur.packages}" visible="{= !!${d>/packages} }"/><Text text="{d>/packages}" visible="{= !!${d>/packages} }"/>
+							<Label text="{i18n>pur.split.from}" visible="{= !!${d>/splitFromId} }"/><Link text="{d>/splitFromNumber}" wrapping="true" press=".onOrigin" visible="{= !!${d>/splitFromId} }"/>
+							<Label text="{i18n>pur.receipt}" visible="{= !!${d>/receiptId} }"/><Link text="{d>/receiptNumber}" wrapping="true" press=".onReceipt" visible="{= !!${d>/receiptId} }"/>
+							<Label text="{i18n>pur.by}"/><Text text="{d>/createdBy}"/>
+							<Label text="{i18n>pur.noteDelivery}"/><Text text="{= ${d>/note} || '–' }" renderWhitespace="true"/>
+							<Label text="{i18n>pur.internalNote}"/><Text text="{= ${d>/internalNote} || '–' }" renderWhitespace="true"/>
+						</form:SimpleForm>
+					</VBox>
+				</VBox>
+		</VBox></VBox></f:content>
+	</f:DynamicPage>
 	<BusyIndicator visible="{= ${d>/state} === 'loading' }" class="sapUiLargeMargin"/>
 	<IllustratedMessage visible="{= ${d>/state} === 'missing' }" illustrationType="sapIllus-PageNotFound" title="{i18n>notFoundTitle}" description="{i18n>notFoundText}"/>
 </mvc:View>

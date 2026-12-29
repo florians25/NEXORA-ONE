@@ -1,27 +1,32 @@
-<mvc:View controllerName="nexora.web.controller.SupplierInquiry" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:core="sap.ui.core" xmlns:uxap="sap.uxap" xmlns:app="http://schemas.sap.com/sapui5/extension/sap.ui.core.CustomData/1">
-	<uxap:ObjectPageLayout useIconTabBar="true" id="page" visible="{= ${d>/state} === 'ready' }" upperCaseAnchorBar="false">
-		<uxap:headerTitle>
-			<uxap:ObjectPageDynamicHeaderTitle>
-				<uxap:breadcrumbs><Breadcrumbs><Link text="{i18n>pur.nav.inquiries}" press=".onNavBack"/></Breadcrumbs></uxap:breadcrumbs>
-				<uxap:heading><Title id="title" text="{d>/number}" level="H1" wrapping="true"/></uxap:heading>
-				<uxap:content><ObjectStatus text="{path: 'd>/status', formatter: '.sf.inquiryStatus'}" state="{path: 'd>/status', formatter: '.sf.inquiryState'}"/><ObjectStatus id="newMessages" class="sapUiSmallMarginBegin" text="{d>/newMessages}" state="Information" active="true" press=".onShowMessages" visible="{= !!${d>/newMessages} }"/></uxap:content>
-				<uxap:actions>
+<mvc:View controllerName="nexora.web.controller.SupplierInquiry" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:core="sap.ui.core" xmlns:f="sap.f" xmlns:form="sap.ui.layout.form" xmlns:app="http://schemas.sap.com/sapui5/extension/sap.ui.core.CustomData/1">
+	<f:DynamicPage id="page" backgroundDesign="List" preserveHeaderStateOnScroll="false" visible="{= ${d>/state} === 'ready' }">
+		<f:title><f:DynamicPageTitle>
+			<f:breadcrumbs><Breadcrumbs><Link text="{i18n>pur.nav.inquiries}" press=".onNavBack"/></Breadcrumbs></f:breadcrumbs>
+			<f:heading><Title id="title" text="{d>/number}" level="H1" wrapping="true"/></f:heading>
+			<f:content><ObjectStatus text="{path: 'd>/status', formatter: '.sf.inquiryStatus'}" state="{path: 'd>/status', formatter: '.sf.inquiryState'}"/><ObjectStatus id="newMessages" class="sapUiSmallMarginBegin" text="{d>/newMessages}" state="Information" active="true" press=".onShowMessages" visible="{= !!${d>/newMessages} }"/></f:content>
+			<f:actions>
 					<Button id="send" text="{i18n>pur.inq.send}" type="Emphasized" press=".onSend" visible="{= !!${d>/draft} }"/>
 					<Button id="mail" text="{i18n>pur.mail.send}" type="{= ${d>/mailed} || ${d>/mayOrder} ? 'Default' : 'Emphasized' }" press=".onMail" visible="{= !!${d>/open} }"/>
 					<Button id="cancelMail" text="{i18n>pur.mail.cancelSend}" press=".onMail" visible="{= !!${d>/cancelMail} }"/>
 					<Button id="order" text="{i18n>pur.inq.order}" type="Emphasized" press=".onOrder" visible="{= !!${d>/mayOrder} }"/>
 					<Button id="edit" text="{i18n>edit}" press=".onEdit" visible="{= !!${d>/draft} }"/>
 					<Button id="cancelInquiry" text="{i18n>pur.inq.cancel}" type="Transparent" press=".onCancel" visible="{= !!${d>/active} }"><layoutData><OverflowToolbarLayoutData priority="AlwaysOverflow"/></layoutData></Button>
-				</uxap:actions>
-			</uxap:ObjectPageDynamicHeaderTitle>
-		</uxap:headerTitle>
-		<uxap:headerContent>
-			<VBox renderType="Bare" class="nxStack purHead"><FlexBox wrap="Wrap" class="nxTiles nxFacts"><ObjectAttribute title="{i18n>pur.inq.for}" text="{path: 'd>/references', formatter: '.sf.purpose'}"/><ObjectStatus title="{i18n>pur.inq.dueOn}" text="{path: 'd>/dueOn', formatter: '.of.day'}" state="{= ${d>/overdue} ? 'Error' : 'None' }"/><ObjectAttribute title="{i18n>pur.inq.neededOn}" text="{path: 'd>/neededOn', formatter: '.of.day'}"/><ObjectAttribute title="{i18n>pur.by}" text="{d>/createdBy}"/></FlexBox><Text text="{d>/note}" visible="{= !!${d>/note} }"/><Text text="{i18n>pur.inq.awardNote}: {d>/awardNote}" visible="{= !!${d>/awardNote} }"/></VBox>
-		</uxap:headerContent>
-		<uxap:sections>
-			<uxap:ObjectPageSection titleUppercase="false" showTitle="false" title="{= ${d>/compared} ? ${i18n>pur.inq.compare} : ${i18n>positions} }"><uxap:subSections><uxap:ObjectPageSubSection><uxap:blocks>
+				</f:actions>
+		</f:DynamicPageTitle></f:title>
+		<f:header><f:DynamicPageHeader pinnable="false"><VBox renderType="Bare" class="nxStack">
+			<HBox id="steps" renderType="Bare" class="nxPath" visible="{= !!${d>/steps} }" items="{path: 'd>/steps', templateShareable: false}"><Text text="{d>name}"><customData><core:CustomData key="state" value="{d>state}" writeToDom="true"/></customData></Text></HBox>
+			<FlexBox wrap="Wrap" class="nxTiles nxFacts">
+				<ObjectAttribute title="{i18n>pur.inq.for}" text="{path: 'd>/references', formatter: '.sf.purpose'}" visible="{= !!${d>/references/0} }"/>
+				<ObjectStatus title="{i18n>mb.inq.offers}" text="{d>/quotes} / {d>/suppliers/length}" state="{= ${d>/quotes} > 0 ? 'Success' : 'None' }"/>
+				<ObjectStatus title="{i18n>pur.inq.dueOn}" text="{path: 'd>/dueOn', formatter: '.of.day'}" state="{= ${d>/overdue} ? 'Error' : 'None' }" visible="{= !!${d>/dueOn} }"/>
+				<ObjectAttribute title="{i18n>pur.inq.neededOn}" text="{path: 'd>/neededOn', formatter: '.of.day'}" visible="{= !!${d>/neededOn} }"/>
+			</FlexBox>
+		</VBox></f:DynamicPageHeader></f:header>
+		<f:content><VBox renderType="Bare" class="nxWorkHost"><VBox renderType="Bare" class="nxWork">
+				<VBox id="main" renderType="Bare" class="nxStack nxWorkMain"><IconTabBar id="tabs" headerMode="Inline" expandable="false" backgroundDesign="Transparent" class="nxTabs"><items>
+						<IconTabFilter key="items" text="{= ${d>/compared} ? ${i18n>pur.inq.compare} : ${i18n>positions} }"><VBox renderType="Bare" class="nxStack" id="tab-items">
 				<VBox renderType="Bare" class="nxStack">
-					<Title id="linesTitle" text="{i18n>positions}" level="H2" titleStyle="H4" visible="{= !${d>/compared} }"/>
+					<Title id="linesTitle" text="{= ${d>/compared} ? ${i18n>pur.inq.compare} : ${i18n>positions} }" level="H2" titleStyle="H4" visible="{= !${d>/compared} }"/>
 					<FlexBox renderType="Bare" visible="{= !!${d>/draft} }" class="salEditBar">
 						<Input id="product" width="22rem" placeholder="{i18n>sal.addProduct}" ariaLabelledBy="productLabel" value="{l>/term}" showSuggestion="true" startSuggestion="0" filterSuggests="false" suggest=".onSuggest" suggestionItemSelected=".onProduct" suggestionItems="{path: 'l>/products', templateShareable: false}">
 							<suggestionItems><core:ListItem key="{l>ID}" text="{l>Name}" additionalText="{l>Number}"/></suggestionItems>
@@ -33,7 +38,7 @@
 					<Table id="items" class="nxForm salLines" visible="{= !${d>/compared} }" autoPopinMode="true" contextualWidth="Auto" noDataText="{i18n>pur.noLines}" ariaLabelledBy="linesTitle" items="{path: 'd>/items', templateShareable: false}">
 						<columns><Column importance="High"><Text text="{i18n>pur.product}"/></Column><Column importance="Medium"><Text text="{i18n>pur.inq.for}"/></Column><Column importance="High" width="8rem" hAlign="End"><Text text="{i18n>pur.quantity}"/></Column><Column importance="High" width="6rem"><Text text="{i18n>pur.unit}"/></Column><Column importance="High" width="3.5rem" hAlign="End" visible="{= !!${d>/draft} }"><core:InvisibleText text="{i18n>action}"/></Column></columns>
 						<items><ColumnListItem vAlign="Middle">
-							<ObjectIdentifier title="{d>position}. {d>name}" text="{d>info}"/>
+							<ObjectIdentifier title="{d>position}. {d>name}" text="{d>info}" titleActive="{= !!${d>productId} }" titlePress=".onArticle"/>
 							<Text text="{path: 'd>references', formatter: '.sf.purpose'}"/>
 							<HBox renderType="Bare"><Input value="{d>entered}" textAlign="End" change=".onQuantity" ariaLabelledBy="labelQty" visible="{= !!${d>/draft} }"/><Text text="{path: 'd>quantity', formatter: '.sf.quantity'}" visible="{= !${d>/draft} }"/></HBox>
 							<Text text="{d>unit}"/>
@@ -42,23 +47,36 @@
 					</Table>
 					<Table id="compare" class="salLines purCompare" visible="{= !!${d>/compared} }" contextualWidth="Auto" fixedLayout="false"><headerToolbar><OverflowToolbar><Title text="{i18n>pur.inq.compare}" level="H2"/></OverflowToolbar></headerToolbar></Table>
 				</VBox>
-			</uxap:blocks></uxap:ObjectPageSubSection></uxap:subSections></uxap:ObjectPageSection>
-			<core:Fragment fragmentName="nexora.web.fragment.SupplyReplies" type="XML"/>
-			<uxap:ObjectPageSection titleUppercase="false" showTitle="false" title="{i18n>pur.inq.suppliers}"><uxap:subSections><uxap:ObjectPageSubSection><uxap:blocks>
+						</VBox></IconTabFilter>
+						<IconTabFilter key="messages" text="{i18n>pur.reply.title}" count="{= ${d>/messages/length} || '' }" visible="{= !!${d>/messages/0} }"><core:Fragment fragmentName="nexora.web.fragment.SupplyReplies" type="XML"/></IconTabFilter>
+						<IconTabFilter key="suppliers" text="{i18n>pur.inq.suppliers}" count="{= ${d>/suppliers/length} || '' }"><VBox renderType="Bare" class="nxStack" id="tab-suppliers">
 				<VBox renderType="Bare" class="nxStack"><Table id="suppliers" autoPopinMode="true" contextualWidth="Auto" noDataText="{i18n>pur.inq.noSuppliers}" items="{path: 'd>/suppliers', templateShareable: false}">
 					<headerToolbar><OverflowToolbar><Title text="{i18n>pur.inq.suppliers}" level="H2"/><ToolbarSpacer/><Button id="addSupplier" text="{i18n>pur.inq.addSupplier}" type="Transparent" press=".onAddSupplier" visible="{= !!${d>/active} }"/></OverflowToolbar></headerToolbar>
 					<columns><Column importance="High"><Text text="{i18n>pur.supplier}"/></Column><Column importance="High" width="9rem"><Text text="{i18n>status}"/></Column><Column importance="High" width="11rem"><Text text="{i18n>pur.mail.title}"/></Column><Column importance="Medium" width="11rem"><Text text="{i18n>pur.inq.offer}"/></Column><Column importance="High" width="16rem" hAlign="End"><Text text="{i18n>actions}"/></Column></columns>
 					<items><ColumnListItem vAlign="Middle">
-						<ObjectIdentifier title="{d>name}" text="{d>note}"/>
+						<ObjectIdentifier title="{d>name}" titleActive="true" titlePress=".onSupplier" text="{d>note}"/>
 						<VBox renderType="Bare"><ObjectStatus text="{path: 'd>status', formatter: '.sf.quoteStatus'}" state="{path: 'd>status', formatter: '.sf.quoteState'}"/><Link text="{i18n>pur.order} {d>orderNumber}" visible="{= !!${d>orderId} }" press=".onLink" app:type="purchase_order" app:id="{d>orderId}"/></VBox>
 						<VBox renderType="Bare"><ObjectStatus text="{d>mailText}" state="{d>mailState}"/><Text class="nxMuted" text="{d>mailTo}" visible="{= !!${d>mailTo} }"/></VBox>
 						<VBox renderType="Bare"><Text text="{= ${d>quoteNumber} || '–' }" visible="{= !!${d>quoteNumber} || !${d>files/length} }"/><ObjectStatus text="{i18n>pur.inq.validTo} {path: 'd>validUntil', formatter: '.of.day'}" state="{= ${d>expired} ? 'Error' : 'None' }" visible="{= !!${d>validUntil} }"/><VBox renderType="Bare" items="{path: 'd>files', templateShareable: false}" visible="{= ${d>files/length} > 0 }"><Link text="{d>fileName}" wrapping="true" press=".onOpenFile" enabled="{path: 'd>scanStatus', formatter: '.fileFormatter.downloadable'}"/></VBox></VBox>
 						<HBox renderType="Bare" justifyContent="End" class="nxActions"><Button text="{= ${d>status} === 'quoted' ? ${i18n>pur.inq.quoteEdit} : ${i18n>pur.inq.quote} }" type="{= ${d>status} === 'invited' ? 'Default' : 'Transparent' }" press=".onQuote" visible="{= !!${d>/open} }"/><Button icon="sap-icon://attachment" type="Transparent" tooltip="{i18n>pur.inq.file}: {d>name}" press=".onFile" visible="{= !!${d>mayFile} }"/><Button icon="sap-icon://pdf-attachment" type="Transparent" tooltip="{i18n>pur.pdf}: {d>name}" press=".onPdf"/><Button icon="sap-icon://delete" type="Transparent" tooltip="{i18n>pur.inq.remove}: {d>name}" press=".onRemoveSupplier" visible="{= !!${d>/draft} }"/></HBox>
 					</ColumnListItem></items>
 				</Table></VBox>
-			</uxap:blocks></uxap:ObjectPageSubSection></uxap:subSections></uxap:ObjectPageSection>
-		</uxap:sections>
-	</uxap:ObjectPageLayout>
+						</VBox></IconTabFilter>
+						<IconTabFilter key="files" text="{i18n>tab.files}"><VBox id="filesHost" renderType="Bare" class="nxStack"/></IconTabFilter>
+				</items></IconTabBar></VBox>
+				<VBox id="side" renderType="Bare" class="nxStack nxWorkSide">
+					<VBox id="infoCard" renderType="Bare" class="nxCard"><Title text="{i18n>mb.info}" level="H2"/>
+						<form:SimpleForm layout="ResponsiveGridLayout" labelSpanXL="6" labelSpanL="6" labelSpanM="6" labelSpanS="6" columnsXL="1" columnsL="1" columnsM="1" backgroundDesign="Transparent" ariaLabelledBy="title">
+							<Label text="{i18n>pur.inq.dueOn}"/><Text text="{path: 'd>/dueOn', formatter: '.of.day'}"/>
+							<Label text="{i18n>pur.inq.neededOn}"/><Text text="{path: 'd>/neededOn', formatter: '.of.day'}"/>
+							<Label text="{i18n>pur.by}"/><Text text="{d>/createdBy}"/>
+							<Label text="{i18n>pur.note}"/><Text text="{= ${d>/note} || '–' }" renderWhitespace="true"/>
+							<Label text="{i18n>pur.inq.awardNote}"/><Text text="{= ${d>/awardNote} || '–' }" renderWhitespace="true"/>
+						</form:SimpleForm>
+					</VBox>
+				</VBox>
+		</VBox></VBox></f:content>
+	</f:DynamicPage>
 	<BusyIndicator visible="{= ${d>/state} === 'loading' }" class="sapUiLargeMargin"/>
 	<IllustratedMessage visible="{= ${d>/state} === 'missing' }" illustrationType="sapIllus-PageNotFound" title="{i18n>notFoundTitle}" description="{i18n>notFoundText}"/>
 </mvc:View>

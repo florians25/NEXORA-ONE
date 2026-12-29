@@ -148,6 +148,27 @@ describe("Abnahmefall 13.3: fünf Geräte mit Seriennummer", () => {
     expect((await ok(nord.get(`${R}/stock/assets/${known}/origin`), 200)).value).toMatchObject([{ id: first.id, number: "VB-1", documentType: "delivery", documentId: d.id, documentNumber: view.number, endedAt: null }]);
     expect((await mara.get(`${R}/stock/assets/${known}/origin`)).status).toBe(403);
     expect((await ok(sued.get(`${R}/stock/assets/${known}/origin`), 200)).value).toEqual([]);
+    // Zusammenhang am Stammsatz: nur direkt verbundene Vorgänge; das Gerät selbst taucht im Belegfluss der Lieferung nicht auf
+    const flow = async (who: TestClient, type: string, id: string) => (await ok(who.get(`${R}/document-flow/${type}/${id}`), 200)).nodes.map((n: any) => [n.depth, n.type, n.number]);
+    const ticket = await ok(nord.call("POST", `${O}/Tickets`, { PartnerID: bakery, Type: "incident", Title: "Kasse druckt nicht", Description: "Test" }));
+    await ok(nord.call("POST", `${O}/TicketItems`, { TicketID: ticket.ID, CiID: known }));
+    expect(await flow(nord, "asset", known)).toEqual([[-1, "delivery", view.number], [-1, "serial", "VB-1"], [0, "asset", expect.any(String)], [1, "ticket", ticket.Number]]);
+    expect(await flow(nord, "serial", first.id)).toEqual(expect.arrayContaining([[0, "serial", "VB-1"], [1, "delivery", view.number], [1, "asset", expect.any(String)]]));
+    expect((await flow(nord, "delivery", d.id)).map((n: unknown[]) => n[1])).not.toContain("asset");
+    expect((await sued.get(`${R}/document-flow/asset/${known}`)).status).toBe(404);
+    // Abzurechnendes der Lieferung: Beträge nur mit Verkaufs- oder Rechnungsrecht, der Entwurf der Rechnung führt zurück
+    expect(view.billables).toMatchObject([{ status: "open", quantity: "3.000" }]);
+    expect((await ok(tech.get(`${R}/deliveries/${d.id}`), 200)).billables).toEqual([]);
+    const invoice = await ok(nord.call("POST", `${R}/invoices`, { partnerId: bakery, billableItemIds: view.billables.map((b: Row) => b.id) }));
+    expect((await ok(nord.get(`${R}/deliveries/${d.id}`), 200)).billables).toMatchObject([{ status: "drafted", invoiceId: invoice.id }]);
+    // Schon der Entwurf der Lieferung und die Lieferantenanfrage stehen beim Auftrag
+    const next = await sale(bakery, [{ product: p, quantity: "1" }]), draft = await ok(nord.call("POST", `${R}/deliveries`, { salesDocumentId: next.doc, items: [{ salesItemId: next.items[0], quantity: "1", locationId: main }] }));
+    const inquiry = await ok(nord.call("POST", `${R}/purchase/inquiries`, { supplierIds: [supplier], source: { kind: "order", id: next.doc } }));
+    expect((await flow(nord, "order", next.doc)).map((n: unknown[]) => n[1]).sort()).toEqual(["delivery", "order", "supplier_inquiry"]);
+    expect((await flow(nord, "supplier_inquiry", inquiry.id)).slice(0, 1)).toMatchObject([[-1, "order", expect.any(String)]]);
+    await ok(act(nord, `deliveries/${draft.id}/cancel`), 204);
+    expect((await flow(nord, "order", next.doc)).map((n: unknown[]) => n[1])).not.toContain("delivery");
+    expect((await mara.get(`${R}/document-flow/asset/${known}`)).status).toBe(403);
   });
   test("Seriennummern sind je Artikel eindeutig und nicht änderbar", async () => {
     const again = await placeOrder([{ productId: item, quantity: "2" }]);

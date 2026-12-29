@@ -1,5 +1,6 @@
 import type { Button$PressEvent } from "sap/m/Button";
 import type { Input$SuggestEvent } from "sap/m/Input";
+import type ObjectPageSection from "sap/uxap/ObjectPageSection";
 import type { ListItemBase$PressEvent } from "sap/m/ListItemBase";
 import { showDecimal } from "../model/salesFormatter";
 import { request } from "../service/Api";
@@ -11,29 +12,54 @@ import { editPrice, editProduct, editProductDetails, typeOf } from "./ProductFor
 import { openRecord, type Option } from "./RecordDialog";
 import type { Row } from "./SalesBase";
 import SalesObject from "./SalesObject";
+import { addToFiles } from "../service/documents";
+import { addFlowSection, loadDocumentFlow } from "../service/documentFlow";
 import { RecordExtras } from "../service/recordExtras";
+import { addRelated } from "../service/related";
+import SupplyDialogs from "../service/SupplyDialogs";
+import { DocPage } from "../service/docPage";
 
 /**
  * @namespace nexora.web.controller
  */
 export default class Product extends SalesObject {
 	private custom: RecordExtras | undefined;
+	private work: DocPage;
+	private parts: Promise<unknown>;
+	private readonly supply = new SupplyDialogs(this);
 	goods = new ProductSupply(this, () => this.load());
 	onInit() {
 		this.goods.prepare();
 		this.setJson("calc", { partner: "", partnerName: "", quantity: "1", day: "", result: null });
-		this.start(["product"], [["sales.internal", "ProductPrices"], ["repair.read", "ProductSpare"], ["stock.read|purchase.read", "ProductSupply"], ["sales.read", "ProductUsage"], ["audit.read", "OrderHistory"]]);
+		this.work = new DocPage(this, "product", ["dataCard", "makerCard"]);
+		addRelated(this, 0, [
+			{ id: "request", text: this.text("pur.request.create"), model: "o", path: "/mayRequest", press: () => this.onRequest() },
+			{ id: "toStock", text: this.text("mb.product.stock"), model: "o", path: "/mayStock", press: () => this.router().navTo("stockProduct", { id: this.id }) }
+		]);
+		this.start(["product"], []);
+		this.parts = this.place();
+	}
+	/** Bereiche mit geschützten Bindungen erst laden, wenn das Recht besteht. */
+	private async place() {
+		await addFlowSection(this);
+		for (const [allowed, fragment, host] of [[this.may("sales.internal"), "ProductPrices", "pricesHost"], [this.may("repair.read"), "ProductSpare", "spareHost"], [this.may("stock.read") || this.may("purchase.read"), "ProductSupply", "goodsHost"], [this.may("sales.read"), "ProductUsage", "usageHost"]] as const)
+			if (allowed) await this.work.place(fragment, host);
+		if (this.may("audit.read")) addToFiles(this, await this.loadFragment({ name: "nexora.web.fragment.OrderHistory", addToDependents: false }) as ObjectPageSection);
 	}
 	protected async fetch(id: string) {
+		await this.parts;
 		const internal = this.may("sales.internal");
 		const [product, prices, usage, history, spare, figures] = await Promise.all([
 			this.read(`Products(${id})?$expand=Group($select=Name),Successor($select=ID,Name,Number),Components($expand=Product($select=ID,Number,Name,Unit,SalesPrice,Stocked)),Bundles($expand=Bundle($select=ID,Number,Name))`),
 			internal ? this.rows(`ProductPrices?$filter=ProductID eq ${id}&$expand=PriceList($select=ID,Name),Partner($select=ID,Name)`) : [],
 			this.may("sales.read") ? this.rows(`SalesItems?$filter=ProductID eq ${id}&$expand=Document($expand=Partner($select=Name))&$orderby=CreatedAt desc&$top=50`) : [], this.history(id), this.may("repair.read") ? this.spareOf(id) : null, this.read(`ProductList(${id})`)
 		]);
-		return { ...product, type: typeOf(product), spare, margin: figures.MarginPercent ?? null, hourly: figures.HourlyPrice, prices, usage, history, bundle: product.Kind === "bundle", goods: product.Kind === "goods", editable: this.may("product.write"), internal, costs: "PurchasePrice" in product };
+		return { ...product, type: typeOf(product), spare, margin: figures.MarginPercent ?? null, hourly: figures.HourlyPrice, prices, usage, history, bundle: product.Kind === "bundle", goods: product.Kind === "goods", editable: this.may("product.write"), internal, maySales: this.may("sales.read"), mayRepair: this.may("repair.read"), mayStock: !!product.Stocked && this.may("stock.read"), mayRequest: product.Kind === "goods" && this.may("stock.write"), costs: "PurchasePrice" in product };
 	}
-	protected shown() { void (this.custom ??= new RecordExtras(this, "item", "page")).load(this.id); this.patchModel("calc", { result: null, day: berlinDay() }); if (this.may("sales.internal")) void this.onCalculate(); void this.showStock(); }
+	protected shown() { void (this.custom ??= new RecordExtras(this, "item", "side")).load(this.id); this.patchModel("calc", { result: null, day: berlinDay() }); if (this.may("sales.internal")) void this.onCalculate(); void this.showStock().then(() => this.settle()); void this.run(() => loadDocumentFlow(this, "product", this.id)); }
+	/** Lagerware beginnt mit dem Bestand, Leistungen mit dem Preis, Sets mit der Stückliste */
+	private settle() { const p = this.data(); this.work.settle(p.ID, p.Kind === "bundle" ? "components" : p.Stocked ? "goods" : this.may("sales.internal") ? "prices" : "usage"); }
+	private onRequest() { const p = this.data(); void this.after(this.supply.demand([{ productId: p.ID, name: p.Name as string, unit: p.Unit as string, quantity: "1" }])); }
 	private async showStock() {
 		const p = this.data();
 		if (p.Kind !== "bundle" && (this.may("purchase.read") || (p.Stocked && this.may("stock.read")))) await this.run(() => this.goods.show({ id: p.ID, name: p.Name as string, unit: p.Unit as string, stocked: !!p.Stocked })); else this.goods.prepare();

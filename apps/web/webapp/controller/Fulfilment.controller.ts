@@ -6,6 +6,7 @@ import { request } from "../service/Api";
 import quantityTable, { quantityRows } from "../service/QuantityTable";
 import { etag } from "../service/SupplyDialogs";
 import { newId } from "../service/Timer";
+import { path } from "../service/docPage";
 import { R } from "./OrderBase";
 import { openRecord } from "./RecordDialog";
 import SupplyBase from "./SupplyBase";
@@ -18,16 +19,23 @@ const zero = (v: string) => /^0(\.0+)?$/.test(v);
  */
 export default class Fulfilment extends SupplyBase {
 	onInit() {
+		this.workPage("fulfilment", ["partnerCard", "infoCard"], [
+			{ id: "buy", text: this.text("pur.buyMissing"), model: "d", path: "/mayBuy", press: () => void this.onBuy() },
+			{ id: "inquire", text: this.text("pur.inq.askMissing"), model: "d", path: "/mayBuy", press: () => void this.onInquire() },
+			{ id: "order", text: this.text("pur.ff.request"), model: "d", path: "/mayRequest", press: () => void this.onRequest() }
+		]);
 		this.page("fulfilment", "fulfilment", (o: Order) => {
 			const open = o.items.filter((i) => !zero(i.open)), covered = open.length > 0 && open.every((i) => toInput(i.reserved) === toInput(i.open)), short = o.items.some((i) => !zero(i.uncovered));
 			const write = this.may("stock.write") && o.status === "open", rest = o.items.filter((i) => !zero(i.free));
 			const state = !open.length ? "done" : covered ? "ready" : short ? "uncovered" : "waiting";
 			return {
+				steps: o.status === "open" || state === "done" ? path(["buy", "receive", "deliver"].map((x) => this.text(`mb.ff.step.${x}`)), { uncovered: 0, waiting: 1, ready: 2, done: 3 }[state]) : null,
 				items: o.items.map((i) => ({ ...i, short: !zero(i.uncovered), net: this.net(i), ready: String(this.ready(i)), finished: zero(i.open), waiting: this.ready(i) < Number(i.free), standing: this.standing(i), reopen: write && !zero(i.closed) })), stateText: this.text(`pur.ff.${state}`), stateState: { done: "None", ready: "Success", uncovered: "Error", waiting: "Information" }[state],
 				mayDeliver: write && rest.some((i) => this.ready(i) > 0), mayClose: write && rest.length > 0, mayRule: write && open.length > 0, mayReserve: write && open.some((i) => toInput(i.reserved) !== toInput(i.open) && !zero(i.available)), mayRequest: this.may("stock.write") && !this.may("purchase.write") && o.status === "open" && short, mayBuy: this.may("purchase.write") && o.status === "open" && o.items.some((i) => !zero(i.uncovered) || !zero(i.requested))
 			};
-		});
+		}, "order");
 	}
+	onSalesOrder() { if (this.may("sales.read")) this.router().navTo("salesOrder", { id: this.key }); }
 	/** Geliefert abzüglich zurückgegeben: der Server liefert beide Mengen mit höchstens drei Nachkommastellen. */
 	private net(i: SupplyItem & { delivered?: string; returned?: string }) { return String(Math.round(Number(i.delivered) * 1000 - Number(i.returned) * 1000) / 1000); }
 	/** Sofort lieferbar: noch nicht eingeplant und durch Reservierung oder freien Bestand gedeckt */

@@ -128,7 +128,10 @@ describe("Ausgabe und Rücknahme", () => {
 
     const license = (await tech.call("POST", `${O}/Licenses`, { PartnerID: bakery, Name: "Büropaket", Metric: "user", Quantity: 5 })).body;
     expect((await tech.call("POST", `${O}/LicenseAssignments`, { LicenseID: license.ID, ContactID: contact })).status).toBe(201);
+    const ticket = (await tech.call("POST", `${O}/Tickets`, { PartnerID: bakery, ContactID: contact, Type: "incident", Title: "Maus defekt", Description: "Test" })).body;
     const person = (await tech.get(`${I}/people/${contact}`)).body;
+    expect(person.tickets).toMatchObject([{ id: ticket.ID, number: ticket.Number, title: "Maus defekt" }]);
+    expect(person.repairs).toEqual([]);
     expect(person.devices.map((d: any) => d.name)).toEqual(["Übergabe A", "Übergabe B"]);
     expect(person.licenses).toHaveLength(1);
     const back = await hand("return", person.devices.map((d: any) => ({ id: d.id, version: d.version })), { licenseAssignmentIds: person.licenses.map((l: any) => l.id), signature: undefined, note: "Austritt, Unterschrift verweigert" });

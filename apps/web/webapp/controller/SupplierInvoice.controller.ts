@@ -3,6 +3,7 @@ import type FileUploader from "sap/ui/unified/FileUploader";
 import type { FileUploader$ChangeEvent } from "sap/ui/unified/FileUploader";
 import type Control from "sap/ui/core/Control";
 import MessageToast from "sap/m/MessageToast";
+import { berlinDay } from "../service/dates";
 import { toInput } from "../model/supplyFormatter";
 import type { InvoiceCost, InvoiceItem, SupplierInvoice as Invoice } from "../model/supplyTypes";
 import { ApiError, upload } from "../service/Api";
@@ -10,6 +11,9 @@ import { R } from "./OrderBase";
 import SupplyBase from "./SupplyBase";
 import { decideRecipientTax } from "../service/RecipientTax";
 import { RecordExtras } from "../service/recordExtras";
+import { path } from "../service/docPage";
+
+const zero = (v: string | null) => v !== null && /^0(\.0+)?$/.test(v);
 
 /**
  * Eingangsrechnung mit Dreifachabgleich gegen Bestellung und Wareneingang.
@@ -18,11 +22,17 @@ import { RecordExtras } from "../service/recordExtras";
 export default class SupplierInvoice extends SupplyBase {
 	private approval: RecordExtras | undefined;
 	onInit() {
-		this.page("supplierInvoice", "supplier-invoices", (v: Invoice) => ({
+		this.workPage("supplierInvoice", ["supplierCard", "moneyCard", "infoCard"], [
+			{ id: "coding", text: this.text("acc.coding"), model: "d", path: "/mayCode", press: () => this.onCoding() },
+			{ id: "credit", text: this.text("pur.invoice.credit"), model: "d", path: "/mayCredit", press: () => void this.onCredit() }
+		]);
+		this.page("supplierInvoice", "supplier-invoices", (v: Invoice & { openAmount: string | null }) => ({
+			steps: ["rejected", "cancelled"].includes(v.status) ? null : path(["enter", "check", "pay"].map((x) => this.text(`mb.si.step.${x}`)), v.status !== "approved" ? 1 : zero(v.openAmount) ? 3 : 2),
+			late: !!v.dueOn && v.dueOn < berlinDay() && !zero(v.openAmount) && !["rejected", "cancelled"].includes(v.status), mayCode: this.may("finance.read") && !["rejected", "cancelled"].includes(v.status), mayCredit: this.may("purchase.write") && v.kind === "invoice" && v.status !== "cancelled",
 			open: ["received", "review"].includes(v.status), untaxed: /^0(\.0+)?$/.test(v.taxTotal) && !["rejected", "cancelled"].includes(v.status), recipientTaxText: v.recipientTax ? this.text(`fin.tax.${v.recipientTax}`) : "", items: v.items.map((i) => { const x = i as InvoiceItem & { expectedPrice: string | null }; return { ...i, expectedText: x.expectedPrice === null ? "" : `${this.text("pur.ordered")}: ${this.sf.price(x.expectedPrice)}` }; })
 		}), "supplier_invoice");
 		const load = this.reload;
-		this.reload = async () => { await load(); if (this.json("d").getProperty("/state") === "ready") void (this.approval ??= new RecordExtras(this, "supplier_invoice", "page", () => this.reload())).load(this.key); };
+		this.reload = async () => { await load(); if (this.json("d").getProperty("/state") === "ready") void (this.approval ??= new RecordExtras(this, "supplier_invoice", "side", () => this.reload())).load(this.key); };
 	}
 	private decide(path: string, note?: string) { const v = this.doc<Invoice>(); return this.post(`supplier-invoices/${v.id}/${path}`, { ...(note ? { note } : {}) }, v.version); }
 	onNavBack() { this.router().navTo("supplierInvoices"); }

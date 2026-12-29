@@ -13,6 +13,7 @@ import { scanCodes, type Said } from "../service/camera";
 import { request, invalid } from "../service/Api";
 import { INV } from "../service/InventoryDialogs";
 import { etag } from "../service/SupplyDialogs";
+import { path } from "../service/docPage";
 import { openRecord } from "./RecordDialog";
 import SupplyBase from "./SupplyBase";
 
@@ -31,11 +32,12 @@ export default class InventoryCount extends SupplyBase {
 
 	onInit() {
 		this.setJson("ui", { show: "all", siteId: "", room: "", message: "", state: "Information" });
+		this.workPage("inventoryCount", ["resultCard", "infoCard"], [], false);
 		this.page("inventoryCount", "inventory/counts", (n: Count) => {
 			const ui = this.json("ui"), number = (result: string) => n.items.filter((i) => i.result === result).length;
 			if (ui.getProperty("/count") !== n.id) ui.setData({ count: n.id, show: "all", siteId: n.siteId ?? "", room: "", message: "", state: "Information" });
 			return {
-				open: n.status === "open", total: n.items.length, done: n.items.length - number("open"), left: number("open"), found: number("found"), misplaced: number("misplaced"), missing: number("missing"), added: number("new"),
+				steps: n.status === "cancelled" ? null : path(["count", "close"].map((x) => this.text(`mb.cnt.step.${x}`)), n.status === "closed" ? 2 : number("open") ? 0 : 1), open: n.status === "open", total: n.items.length, done: n.items.length - number("open"), left: number("open"), found: number("found"), misplaced: number("misplaced"), missing: number("missing"), added: number("new"),
 				siteOptions: [{ id: "", name: this.text("inv.anySite") }, ...n.sites], shown: this.filtered(n.items)
 			};
 		});

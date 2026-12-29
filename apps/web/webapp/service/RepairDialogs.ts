@@ -114,7 +114,7 @@ export default class RepairDialogs {
 				{ name: "hint", label: "rep.note", type: "strip", hint: "info" },
 				...block("mb.customerSchedule", [{ name: "partnerId", label: "customer", type: "partner", required: true }, { name: "promisedOn", label: "rep.promisedOn", type: "date" }, { name: "storagePlace", label: "rep.storagePlace", maxLength: 100 }]),
 				...block("mb.forAll", [{ name: "deviceType", label: "assetType", type: "select", options: this.options("ciType.", ["workstation", "mobile", "printer", "network", "server", "other"]) }, { name: "backupDuty", label: "rep.backupDuty", type: "select", options: [NONE, ...this.options("rep.backup.", ["customer", "provider", "not_needed"])] }, { name: "accessDuty", label: "rep.accessDuty", type: "select", options: [NONE, ...this.options("rep.access.", ["not_needed", "customer_present", "on_request"])] }]),
-				...block("mb.next", [...(this.may("ticket.create") ? [{ name: "openTicket", label: "ticket", type: "check", hint: "rep.batch.ticket" } satisfies Field] : []), { name: "receive", label: "rep.receiveNow", type: "check", hint: "rep.receiveHint" }])
+				...block("mb.then", [...(this.may("ticket.create") ? [{ name: "openTicket", label: "ticket", type: "check", hint: "rep.batch.ticket" } satisfies Field] : []), { name: "receive", label: "rep.receiveNow", type: "check", hint: "rep.receiveHint" }])
 			],
 			// Gleiche Geräte stehen oft nebeneinander: die nächste Zeile übernimmt alles bis auf Seriennummer und Fehler
 			extra: [linesEditor(this.owner, { path: "items", title: "rep.batch.devices", heading: "{r>deviceName}", fields, removable: true, changed: (_name, line) => { last = line; }, add: { text: this.text("rep.batch.add"), line: () => ({ ...last, serialNumber: "", symptom: "" }) } })],

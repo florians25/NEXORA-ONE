@@ -340,6 +340,12 @@ describe("Teile und Geräte", () => {
     expect(item.quantity).toBe("3.000");
     expect(item.references.map((x: Json) => [x.kind, x.number])).toEqual(numbers.map((n) => ["repair", n]));
     expect((await ok(nord.get(`${O}/PurchaseOrders?$filter=ID eq ${po}`), 200)).value[0].Reference).toBe(numbers.join(", "));
+    // Die Bestellung kennt ihre auslösenden Reparaturen, der Artikel seine offenen Vorgänge
+    const linked = async (type: string, key: string, who = nord) => (await ok(who.get(`${R}/document-flow/${type}/${key}`), 200)).nodes.map((n: Json) => [n.depth, n.type, n.number]);
+    expect(await linked("purchase_order", po)).toEqual(expect.arrayContaining(numbers.map((n) => [-1, "repair", n])));
+    expect((await linked("product", part)).slice(1)).toEqual(expect.arrayContaining([[1, "purchase_order", order.number], ...numbers.map((n) => [1, "repair", n])]));
+    // Ohne Einkaufsrecht bleibt die Bestellung am Artikel verdeckt
+    expect((await linked("product", part, tech)).find((n: unknown[]) => n[1] === "purchase_order")).toEqual([1, "purchase_order", ""]);
     const receive = (serials: string[]) => ok(nord.call("POST", `${R}/purchase/orders/${po}/receipts`, { operationId: randomUUID(), items: [{ orderItemId: item.id, quantity: String(serials.length), locationId: main, serials }] }));
     const state = async () => [(await load(first)).parts[0], (await load(second)).parts[0]].map((x: Json) => [x.reserved, x.missing]);
     await receive(["ET-1"]);
@@ -687,7 +693,10 @@ describe("Etiketten", () => {
     const rest = await pages(`receipts?ids=${b.id}&format=62x50`);
     expect(rest.map((x) => [one1, two].find((n) => x.includes(n)))).toEqual([one1, two]);
     expect([rest[0]!.includes("SN AK-2"), rest[1]!.includes("SN AK-3"), rest[1]!.includes("Ticket")]).toEqual([true, true, false]);
-    expect((await ok(nord.get(`${R}/purchase/receipts/${b.id}`), 200)).items[0].usedFor).toEqual([`${one1} · ${task.Number}`, two]);
+    const receipt = await ok(nord.get(`${R}/purchase/receipts/${b.id}`), 200);
+    expect(receipt.items[0].usedFor).toEqual([`${one1} · ${task.Number}`, two]);
+    expect(receipt.items[0].uses).toMatchObject([{ type: "repair", id: first, number: one1 }, { type: "repair", id: second, number: two }]);
+    expect(receipt.supplierId).toEqual(expect.any(String));
     // Auf 24-mm-Band stehen Reparatur, Ticket und Teil
     const [tape] = await pages(`receipts?ids=${a.id}&format=70x24`);
     for (const text of [one1, task.Number, "Ersatzteil"]) expect(tape).toContain(text);

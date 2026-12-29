@@ -23,6 +23,11 @@ export interface DocumentType {
   variant?: string;
   /** Ziel in der Oberfläche; {id} wird ersetzt */
   route: string | null;
+  /**
+   * Stammsatz statt Vorgang (Gerät, Exemplar, Artikel): zeigt nur seine direkt verbundenen Vorgänge und erscheint selbst in keinem anderen Belegfluss.
+   * Sonst hinge jede Lieferung über das Gerät an allen späteren Tickets.
+   */
+  anchor?: boolean;
 }
 const types = new Map<string, DocumentType>();
 /** Module melden ihre Belegtypen beim Laden an. */
@@ -40,7 +45,7 @@ registerDocumentType({ type: "opportunity", table: "opportunity", permission: "s
 const erp = { title: "''", status: "t.status" };
 registerDocumentType({ ...erp, type: "delivery", table: "delivery", permission: "stock.read", number: "t.number", date: "t.delivered_on", route: "stock/deliveries/{id}" });
 registerDocumentType({ ...erp, type: "inbound_delivery", table: "inbound_delivery", permission: "stock.read", number: "t.number", date: "t.expected_on", route: "stock/inbound/{id}" });
-registerDocumentType({ ...erp, type: "goods_receipt", table: "goods_receipt", permission: "stock.read", number: "t.number", status: "''", date: "t.delivered_on", route: "stock/receiving/{id}" });
+registerDocumentType({ ...erp, type: "goods_receipt", table: "goods_receipt", permission: "stock.read", number: "t.number", status: "''", date: "t.delivered_on", route: "stock/receipts/{id}" });
 registerDocumentType({ ...erp, type: "supplier_inquiry", table: "supplier_inquiry", permission: "purchase.read", number: "t.number", date: "(t.created_at AT TIME ZONE 'Europe/Berlin')::date", route: "purchase/inquiries/{id}" });
 registerDocumentType({ ...erp, type: "purchase_agreement", table: "purchase_agreement", permission: "purchase.read", number: "t.number", date: "t.valid_from", route: "purchase/agreements/{id}" });
 registerDocumentType({ ...erp, type: "purchase_order", table: "purchase_order", permission: "purchase.read", number: "t.number", date: "t.order_date", amount: { column: "t.net_total", permission: "purchase.read" }, route: "purchase/orders/{id}" });
@@ -51,6 +56,10 @@ registerDocumentType({ ...erp, type: "contract", table: "contract", permission: 
 registerDocumentType({ ...erp, type: "project", table: "project", permission: "project.read", number: "t.number", title: "t.title", date: "t.start_date", route: "projects/{id}" });
 
 registerDocumentType({ ...erp, type: "payment", table: "payment", permission: "finance.read", number: "to_char(t.paid_on, 'DD.MM.YYYY')", title: "t.reference", status: "t.kind", date: "t.paid_on", route: "finance/bank?tab=payments" });
+const master = { anchor: true, status: "''" };
+registerDocumentType({ ...master, type: "asset", table: "configuration_item", permission: "ci.read", number: "t.number", title: "t.name", status: "t.status", date: "t.purchased_on", route: "assets/{id}" });
+registerDocumentType({ ...master, type: "serial", table: "stock_serial", permission: "stock.read", number: "t.number", title: "(SELECT x.name FROM product x WHERE x.id = t.product_id)", status: "t.status", date: "(t.created_at AT TIME ZONE 'Europe/Berlin')::date", route: "stock/serials/{id}" });
+registerDocumentType({ ...master, type: "product", table: "product", permission: "product.read", number: "t.number", title: "t.name", date: "NULL::date", route: "products/{id}" });
 
 /**
  * Alle Verknüpfungen. Was die Fachtabelle selbst festhält, wird dort gelesen statt ein zweites Mal gespeichert:
@@ -64,12 +73,29 @@ const LINKS = `(SELECT from_type, from_id, from_item_id, to_type, to_id, to_item
   UNION ALL SELECT 'project', project_id, NULL, CASE WHEN order_id IS NULL THEN 'ticket' ELSE 'service_order' END, coalesce(order_id, task_id), NULL, NULL, created_at, id FROM project_link
   UNION ALL SELECT 'project', m.project_id, NULL, 'purchase_order', i.order_id, NULL, NULL, m.created_at, m.id FROM project_commitment m JOIN purchase_order_item i ON i.id = m.order_item_id
   UNION ALL SELECT 'contract', contract_id, NULL, 'repair', id, NULL, NULL, created_at, id FROM repair_order WHERE contract_id IS NOT NULL
+  UNION ALL SELECT DISTINCT kind, document_id, NULL::uuid, 'purchase_order', order_id, NULL::uuid, NULL::numeric, min(created_at) OVER (PARTITION BY kind, document_id, order_id), order_id FROM purchase_item_reference
+  UNION ALL SELECT DISTINCT f.kind, f.document_id, NULL::uuid, 'supplier_inquiry', i.inquiry_id, NULL::uuid, NULL::numeric, min(i.created_at) OVER (PARTITION BY f.kind, f.document_id, i.inquiry_id), i.inquiry_id FROM supplier_inquiry_reference f JOIN supplier_inquiry_item i ON i.id = f.item_id
+  UNION ALL SELECT 'order', o.sales_document_id, NULL, 'delivery', d.id, NULL, NULL, d.created_at, d.id FROM delivery_order o JOIN delivery d ON d.id = o.delivery_id WHERE d.status IN ('draft', 'picked')
   UNION ALL SELECT 'quote', source_id, NULL, 'quote', id, NULL, NULL, created_at, id FROM sales_document WHERE source_id IS NOT NULL
   UNION ALL SELECT reference_type, reference_id, NULL, 'invoice', id, NULL, NULL, created_at, id FROM invoice WHERE status = 'draft' AND reference_id IS NOT NULL AND reference_type <> ''
   UNION ALL SELECT 'invoice', o.invoice_id, NULL, 'payment', a.payment_id, NULL, NULL, a.created_at, a.id FROM payment_allocation a JOIN open_item o ON o.id = a.open_item_id JOIN payment p ON p.id = a.payment_id
     WHERE o.invoice_id IS NOT NULL AND p.kind <> 'clearing' AND (a.amount <> 0 OR a.discount <> 0)
   UNION ALL SELECT 'supplier_invoice', o.supplier_invoice_id, NULL, 'payment', a.payment_id, NULL, NULL, a.created_at, a.id FROM payment_allocation a JOIN open_item o ON o.id = a.open_item_id JOIN payment p ON p.id = a.payment_id
     WHERE o.supplier_invoice_id IS NOT NULL AND p.kind <> 'clearing' AND (a.amount <> 0 OR a.discount <> 0))`;
+
+/** Vorgänge zu einem Stammsatz; beim Artikel nur offene, sonst stünde dort seine ganze Verkaufsgeschichte */
+const ANCHORS = `(SELECT 'asset' AS from_type, ci_id AS from_id, NULL::uuid AS from_item_id, 'ticket' AS to_type, task_id AS to_id, NULL::uuid AS to_item_id, NULL::numeric AS quantity, created_at, id FROM task_ci
+  UNION ALL SELECT 'asset', ci_id, NULL, 'repair', id, NULL, NULL, created_at, id FROM repair_order WHERE ci_id IS NOT NULL
+  UNION ALL SELECT 'asset', ci_id, NULL, 'service_order', order_id, NULL, NULL, created_at, id FROM service_order_ci
+  UNION ALL SELECT 'contract', contract_id, NULL, 'asset', ci_id, NULL, NULL, created_at, id FROM contract_ci
+  UNION ALL SELECT 'delivery', i.delivery_id, NULL, 'asset', a.ci_id, NULL, NULL, a.created_at, a.id FROM serial_asset a JOIN delivery_item_serial s ON s.serial_id = a.serial_id JOIN delivery_item i ON i.id = s.item_id JOIN delivery d ON d.id = i.delivery_id WHERE d.status = 'posted' AND d.kind = 'delivery'
+  UNION ALL SELECT 'serial', serial_id, NULL, 'asset', ci_id, NULL, NULL, created_at, id FROM serial_asset
+  UNION ALL SELECT 'goods_receipt', document_id, NULL, 'serial', serial_id, NULL, NULL, created_at, id FROM stock_movement WHERE serial_id IS NOT NULL AND document_type = 'goods_receipt'
+  UNION ALL SELECT 'serial', serial_id, NULL, document_type, document_id, NULL, NULL, created_at, id FROM stock_movement WHERE serial_id IS NOT NULL AND document_type IN ('delivery', 'service_order', 'repair', 'order')
+  UNION ALL SELECT 'serial', serial_id, NULL, 'repair', order_id, NULL, NULL, created_at, id FROM repair_loan
+  UNION ALL SELECT 'product', i.product_id, NULL, 'purchase_order', i.order_id, NULL, i.quantity, i.created_at, i.id FROM purchase_order_item i JOIN purchase_order o ON o.id = i.order_id WHERE o.status IN ('draft', 'approval', 'approved', 'ordered')
+  UNION ALL SELECT 'product', i.product_id, NULL, d.kind, i.document_id, NULL, i.quantity, i.created_at, i.id FROM sales_item i JOIN sales_document d ON d.id = i.document_id WHERE d.kind = 'order' AND d.status = 'open'
+  UNION ALL SELECT 'product', x.product_id, NULL, 'repair', x.order_id, NULL, x.quantity, x.created_at, x.id FROM repair_part x JOIN repair_order o ON o.id = x.order_id WHERE x.product_id IS NOT NULL AND o.status NOT IN ('handed_over', 'closed', 'cancelled'))`;
 
 export interface FlowNode { key: string; type: string; variant: string | null; id: string | null; depth: number; number: string; title: string; status: string; date: string | null; amount: string | null; route: string | null; /** false: vorhanden, aber ohne Leserecht oder Modul */ readable: boolean }
 export interface FlowEdge { from: string; to: string; items: { fromItemId: string | null; toItemId: string | null; quantity: string | null }[] }
@@ -78,13 +104,14 @@ const MAX_NODES = 200, MAX_DEPTH = 8;
 /** Vorgänger (negative Tiefe) und Nachfolger (positive) eines Belegs aus allen Verknüpfungen. */
 export async function documentFlow(c: Client, p: Principal, type: string, id: string): Promise<{ nodes: FlowNode[]; edges: FlowEdge[]; truncated: boolean }> {
   const found = new Map<string, { type: string; id: string; depth: number }>([[`${type}:${id}`, { type, id, depth: 0 }]]);
+  const anchor = types.get(type)?.anchor, links = anchor ? ANCHORS : LINKS;
   let truncated = false;
   // Je Richtung getrennt: Geschwisterbelege eines gemeinsamen Vorgängers gehören nicht zum Fluss dieses Belegs
   for (const [here, there, step] of [["from", "to", 1], ["to", "from", -1]] as const) {
     let front = [{ type, id }];
-    for (let depth = 1; front.length; depth++) {
+    for (let depth = 1; front.length && !(anchor && depth > 1); depth++) {
       const { rows } = await c.query(
-        `SELECT DISTINCT f.${there}_type AS type, f.${there}_id AS id FROM ${LINKS} f JOIN unnest($1::text[], $2::uuid[]) AS x(type, id) ON f.${here}_type = x.type AND f.${here}_id = x.id ORDER BY 1, 2`,
+        `SELECT DISTINCT f.${there}_type AS type, f.${there}_id AS id FROM ${links} f JOIN unnest($1::text[], $2::uuid[]) AS x(type, id) ON f.${here}_type = x.type AND f.${here}_id = x.id ORDER BY 1, 2`,
         [front.map((x) => x.type), front.map((x) => x.id)]);
       front = [];
       for (const row of rows as { type: string; id: string }[]) {
@@ -114,14 +141,14 @@ export async function documentFlow(c: Client, p: Principal, type: string, id: st
     };
   }).sort((a, b) => a.depth - b.depth || (a.date ?? "").localeCompare(b.date ?? "") || a.number.localeCompare(b.number));
   const { rows } = await c.query(
-    `SELECT from_type, from_id, from_item_id, to_type, to_id, to_item_id, quantity::text FROM ${LINKS} f
+    `SELECT from_type, from_id, from_item_id, to_type, to_id, to_item_id, quantity::text FROM ${links} f
      WHERE from_type || ':' || from_id = ANY($1) AND to_type || ':' || to_id = ANY($1) AND from_id = ANY($2) ORDER BY created_at, id`, [[...found.keys()], [...found.values()].map((x) => x.id)]);
   const edges = new Map<string, FlowEdge>();
   for (const r of rows) {
     const [from, to] = [keys.get(`${r.from_type}:${r.from_id}`)!, keys.get(`${r.to_type}:${r.to_id}`)!];
     const edge = edges.get(`${from}>${to}`) ?? { from, to, items: [] };
-    // Positionen nur, wenn beide Belege lesbar sind
-    if (!from.startsWith("hidden") && !to.startsWith("hidden")) edge.items.push({ fromItemId: r.from_item_id, toItemId: r.to_item_id, quantity: r.quantity });
+    // Positionen nur, wenn beide Belege lesbar sind; dieselbe Verbindung kann im Beleg und in der Fachtabelle stehen
+    if (!from.startsWith("hidden") && !to.startsWith("hidden") && !(r.quantity === null && edge.items.some((i) => i.fromItemId === r.from_item_id && i.toItemId === r.to_item_id))) edge.items.push({ fromItemId: r.from_item_id, toItemId: r.to_item_id, quantity: r.quantity });
     edges.set(`${from}>${to}`, edge);
   }
   return { nodes, edges: [...edges.values()], truncated };

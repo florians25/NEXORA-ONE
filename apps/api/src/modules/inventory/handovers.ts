@@ -104,7 +104,7 @@ export async function handoverRoutes(app: FastifyInstance, { db }: { db: Databas
   app.get("/api/v1/inventory/people/:id", { config: read, schema: { tags, summary: "Alles, was eine Person hat und hatte: Geräte, Lizenzen, Protokolle", params: idParams } }, async (req) => {
     const p = internalOnly(requirePrincipal(req)), id = idOf(req);
     return db.asPrincipal(p, async (c) => {
-      const person = (await c.query(`SELECT k.id, trim(k.first_name || ' ' || k.last_name) AS name, k.job_title AS "jobTitle", k.partner_id AS "partnerId", b.name AS partner FROM contact k JOIN business_partner b ON b.id = k.partner_id WHERE k.id = $1`, [id])).rows[0];
+      const person = (await c.query(`SELECT k.id, trim(k.first_name || ' ' || k.last_name) AS name, k.job_title AS "jobTitle", k.email, k.phone, k.mobile, k.partner_id AS "partnerId", b.name AS partner FROM contact k JOIN business_partner b ON b.id = k.partner_id WHERE k.id = $1`, [id])).rows[0];
       if (!person) throw new AppError(404, "NOT_FOUND");
       const list = async (sql: string) => (await c.query(sql, [id])).rows;
       return {
@@ -113,6 +113,9 @@ export async function handoverRoutes(app: FastifyInstance, { db }: { db: Databas
         licenses: await list(`SELECT a.id, l.id AS "licenseId", l.number, l.name, l.vendor, a.created_at AS since FROM license_assignment a JOIN license l ON l.id = a.license_id WHERE a.contact_id = $1 ORDER BY lower(l.name), a.id LIMIT 500`),
         history: await list(`SELECT h.id, i.id AS "ciId", i.number, i.name, i.type, h.since, h.until FROM ci_holder h JOIN configuration_item i ON i.id = h.ci_id WHERE h.contact_id = $1 AND h.until IS NOT NULL ORDER BY h.until DESC, h.id LIMIT 200`),
         protocols: await list(`${PROTOCOLS} WHERE t.contact_id = $1 ORDER BY t.created_at DESC LIMIT 200`),
+        // Vorgänge der Person, soweit der Leser sie sehen darf
+        tickets: p.permissions.has("ticket.read") ? await list(`SELECT id, number, title, status, created_at AS "createdAt" FROM task WHERE contact_id = $1 ORDER BY status IN ('resolved', 'closed', 'rejected', 'cancelled'), created_at DESC LIMIT 50`) : [],
+        repairs: p.permissions.has("repair.read") ? await list(`SELECT id, number, device_name AS "deviceName", status, created_at AS "createdAt" FROM repair_order WHERE contact_id = $1 ORDER BY status IN ('closed', 'cancelled'), created_at DESC LIMIT 50`) : [],
       };
     });
   });

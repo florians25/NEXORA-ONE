@@ -14,7 +14,12 @@ interface Movement { kind: string; from: string | null; fromState: string | null
  */
 export default class StockSerial extends SupplyBase {
 	onInit() {
+		this.workPage("stockSerial", ["infoCard"], [
+			{ id: "makeAsset", text: this.text("pur.asset.create"), model: "d", path: "/mayAsset", press: () => this.onMakeAsset() },
+			{ id: "linkAsset", text: this.text("pur.asset.link"), model: "d", path: "/mayAsset", press: () => void this.onLinkAsset() }
+		]);
 		this.page("stockSerial", "stock/serials", (s: Serial) => ({
+			mayAsset: this.may("ci.write") && !!s.partnerId && !s.ciId && ["delivered", "installed"].includes(s.status),
 			condition: s.state, // "state" trägt auf der Seite den Ladezustand
 			// Belege und Bewegungen in einer zeitlichen Folge; Vorgänge ohne Bewegung (Rechnung, Gerät, Ticket) stehen dazwischen
 			life: [
@@ -23,7 +28,7 @@ export default class StockSerial extends SupplyBase {
 					at: m.createdAt, icon: this.sf.kindIcon(m.kind), title: this.sf.kind.call(this, m.kind), text: [this.sf.way.call(this, m.from, m.fromState, m.to, m.toState), m.partnerName, m.reason].filter(Boolean).join(" · "), by: m.createdBy, number: m.documentNumber, type: m.documentType, id: m.documentId
 				}))
 			].sort((a, b) => a.at.localeCompare(b.at))
-		}));
+		}), "serial");
 	}
 	onNavBack() { this.router().navTo("stockSerials"); }
 	onPartner() { this.go("partner", this.doc<Serial>().partnerId); }

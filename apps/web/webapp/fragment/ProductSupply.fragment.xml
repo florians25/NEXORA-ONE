@@ -1,6 +1,5 @@
-<core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core" xmlns:uxap="sap.uxap">
-			<uxap:ObjectPageSection titleUppercase="false" title="{goods>/title}" visible="{= !!${goods>/id} }"><uxap:subSections><uxap:ObjectPageSubSection><uxap:blocks>
-				<VBox renderType="Bare" class="nxStack"><Table id="balances" visible="{= !!${goods>/hasStock} }" autoPopinMode="true" contextualWidth="Auto" noDataText="{i18n>pur.noBalance}" items="{path: 'goods>/balances', templateShareable: false}">
+<VBox xmlns="sap.m" renderType="Bare" class="nxStack" visible="{= !!${goods>/id} }">
+	<Table id="balances" visible="{= !!${goods>/hasStock} }" autoPopinMode="true" contextualWidth="Auto" noDataText="{i18n>pur.noBalance}" items="{path: 'goods>/balances', templateShareable: false}">
 					<headerToolbar><OverflowToolbar><Title text="{i18n>pur.balances}" level="H2"/><ToolbarSpacer/></OverflowToolbar></headerToolbar>
 					<columns><Column importance="High"><Text text="{i18n>pur.place}"/></Column><Column importance="High" width="6rem"><Text text="{i18n>pur.stateLabel}"/></Column><Column importance="High" width="6rem" hAlign="End"><Text text="{i18n>pur.quantity}"/></Column><Column importance="Medium" width="6rem"><Text text="{i18n>pur.batch}"/></Column><Column importance="Low" width="6.5rem"><Text text="{i18n>pur.expiresOn}"/></Column><Column importance="Low" width="7.5rem"><Text text="{i18n>pur.owner}"/></Column><Column importance="Medium" width="7rem" hAlign="End"><Text text="{i18n>actions}"/></Column></columns>
 					<items><ColumnListItem>
@@ -23,6 +22,5 @@
 						<VBox renderType="Bare"><Link text="{goods>lastNumber}" press=".goods.onLastOrder" visible="{= !!${goods>lastNumber} }"/><Text text="{= ${goods>lastNumber} ? '' : '–' }" visible="{= !${goods>lastNumber} }"/><Text class="salCellNote" text="{path: 'goods>lastPrice', formatter: '.goods.sf.price'} · {path: 'goods>lastOn', formatter: '.goods.of.day'}" visible="{= !!${goods>lastNumber} }"/></VBox>
 						<ObjectStatus text="{goods>status}" state="{goods>statusState}"/>
 					</ColumnListItem></items>
-				</Table></VBox>
-			</uxap:blocks></uxap:ObjectPageSubSection></uxap:subSections></uxap:ObjectPageSection>
-</core:FragmentDefinition>
+				</Table>
+</VBox>

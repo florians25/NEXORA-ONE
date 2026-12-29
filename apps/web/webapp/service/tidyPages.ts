@@ -12,7 +12,6 @@ import type ObjectPageSection from "sap/uxap/ObjectPageSection";
 /** Welche Abschnitte sich einen Reiter teilen: Überschrift des Reiters → Überschriften der Abschnitte (Textschlüssel) */
 const FILES = ["photo.title", "rep.files", "doc.nav", "flow.title", "con.history", "history"];
 const TABS: Record<string, Record<string, string[]>> = {
-	Asset: { "tab.overview": ["masterData", "internalData"], "tab.history": ["fd.history", "rep.assetSection", "pur.asset.origin"], "tab.dependencies": ["relations", "ci.map", "ciImpact", "itm.processes"], "tab.files": FILES }
 };
 const keyOf = (section: ObjectPageSection) => (section.getBindingInfo("title") as { parts?: { path: string }[] } | undefined)?.parts?.[0]?.path ?? "";
 
