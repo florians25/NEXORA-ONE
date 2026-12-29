@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Nexora One auf Debian oder Ubuntu installieren:
-#   curl -fsSL https://raw.githubusercontent.com/florians25/nexora-one/HEAD/install.sh | sudo bash
+#   sudo bash -c "$(curl -fsSL https://raw.githubusercontent.com/florians25/nexora-one/HEAD/install.sh)"
 # Richtet Docker ein (falls es fehlt), holt Nexora One nach /opt/nexora, legt den Befehl "nexora" an
 # und startet den Installationsassistenten. Ohne Rückfragen: ... | sudo bash -s -- --domain NAME --tenant-name ... --yes
 #   NEXORA_DIR   Zielverzeichnis (/opt/nexora)      NEXORA_REPO  Git-Quelle
@@ -10,26 +10,6 @@ set -euo pipefail
 say() { printf '%s\n' "$*"; }
 die() { printf 'FEHLER: %s\n' "$*" >&2; exit 1; }
 apt_get() { DEBIAN_FRONTEND=noninteractive apt-get -o DPkg::Lock::Timeout=300 -q "$@"; }
-
-# Terminal für Rückfragen. Bei "curl | sudo bash" gibt sudo dem Programm ein eigenes Terminal, reicht aber keine Tasten
-# dorthin weiter, weil die Eingabe eine Pipe ist (Vorgabe use_pty). Dann direkt das Terminal nehmen, in dem sudo selbst läuft.
-terminal() {
-  local pid=$$ name parent found="" fd link
-  if [ ! -t 0 ]; then
-    while [ "$pid" -gt 1 ] && [ -r "/proc/$pid/status" ]; do
-      name=$(awk '/^Name:/ { print $2 }' "/proc/$pid/status") parent=$(awk '/^PPid:/ { print $2 }' "/proc/$pid/status")
-      if [ "$name" = sudo ]; then
-        for fd in 2 1; do
-          link=$(readlink "/proc/$pid/fd/$fd" 2>/dev/null || true)
-          case $link in /dev/pts/* | /dev/tty*) found=$link; break ;; esac
-        done
-      elif [ -n "$found" ]; then break; fi
-      pid=$parent
-    done
-  fi
-  if [ -n "$found" ] && { : <"$found"; } 2>/dev/null; then TTY=$found; export NEXORA_DETACH=1; else TTY=/dev/tty; fi
-  { : <"$TTY"; } 2>/dev/null
-}
 
 packages() {
   local missing=() p
@@ -67,7 +47,7 @@ swap_setup() { # Beim Bauen braucht der Server rund 4 GB Speicher
   swap=$(awk '/^SwapTotal:/ { print int($2 / 1024) }' /proc/meminfo)
   [ $((ram + swap)) -lt 3600 ] && [ ! -e /swapfile ] || return 0
   answer=nein
-  if [ "$ASK" = 1 ]; then read -r -p "Der Server hat nur $ram MB Arbeitsspeicher. Eine Auslagerungsdatei mit 3 GB anlegen, damit die Installation sicher durchläuft? (ja/nein) [ja]: " answer <"$TTY" || answer=nein; fi
+  if [ "$ASK" = 1 ]; then read -r -p "Der Server hat nur $ram MB Arbeitsspeicher. Eine Auslagerungsdatei mit 3 GB anlegen, damit die Installation sicher durchläuft? (ja/nein) [ja]: " answer </dev/tty || answer=nein; fi
   case ${answer:-ja} in
     [jJ]*)
       if (umask 077; fallocate -l 3G /swapfile) && mkswap /swapfile >/dev/null && swapon /swapfile; then
@@ -80,10 +60,12 @@ swap_setup() { # Beim Bauen braucht der Server rund 4 GB Speicher
 }
 
 main() {
-  local dir=${NEXORA_DIR:-/opt/nexora} repo=${NEXORA_REPO:-https://github.com/florians25/nexora-one.git} only=0 args=() a id codename
+  local dir=${NEXORA_DIR:-/opt/nexora} repo=${NEXORA_REPO:-https://github.com/florians25/nexora-one.git} only=0 later=0 args=() a id codename
   ASK=0
   # Über "curl | bash" ist die Eingabe schon belegt; gefragt wird deshalb direkt am Terminal
-  if terminal; then ASK=1; fi
+  if { : </dev/tty; } 2>/dev/null; then ASK=1; fi
+  # Bei "curl | sudo bash" reicht sudo keine Tasten weiter, der Assistent wäre nicht bedienbar. Dann startet man ihn danach selbst.
+  if [ ! -t 0 ] && [ -n "${SUDO_COMMAND:-}" ]; then ASK=0 later=1; fi
   for a in "$@"; do
     case $a in
       --only-packages) only=1 ;;
@@ -122,7 +104,15 @@ main() {
   if [ ! -e /usr/local/bin/nexora ] || [ -L /usr/local/bin/nexora ]; then ln -sfn "$dir/nexora" /usr/local/bin/nexora
   else say "Hinweis: /usr/local/bin/nexora gehört einem anderen Programm. Aufruf hier: $dir/nexora"; fi
 
-  if [ "$ASK" = 1 ]; then "$dir/nexora" install ${args[@]+"${args[@]}"} <"$TTY"
+  if [ "$later" = 1 ] && [ ${#args[@]} = 0 ]; then
+    say ""
+    say "Alles ist vorbereitet. Jetzt den Assistenten starten:"
+    say ""
+    say "    sudo nexora install"
+    say ""
+    exit 0
+  fi
+  if [ "$ASK" = 1 ]; then "$dir/nexora" install ${args[@]+"${args[@]}"} </dev/tty
   else "$dir/nexora" install ${args[@]+"${args[@]}"} </dev/null; fi
 }
 # Erst wenn alles übertragen ist, beginnt die Arbeit

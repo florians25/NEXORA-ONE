@@ -101,6 +101,8 @@ jobs:
           python3 -m http.server 3000 >/dev/null 2>&1 &
           # Docker hat bis auf zwei alle Adressbereiche vergeben: Die Installation nimmt einen eigenen
           n=0; while docker network create "voll_$n" >/dev/null 2>&1; do n=$((n + 1)); done; docker network rm "voll_$((n - 1))" "voll_$((n - 2))"
+          # Über eine Pipe reicht sudo keine Tasten weiter: statt eines unbedienbaren Fensters kommt der nächste Befehl
+          cat install.sh | sudo NEXORA_REPO="$PWD" bash | grep "sudo nexora install"
           sudo NEXORA_REPO="$PWD" ./install.sh --local --tenant-name Testfirma --owner-name "Kim Beispiel" --owner-email kim@example.org --yes | sed 's#/invite/.*#/invite/(ausgeblendet)#'
           curl -fsS http://localhost:3001/readyz
           curl -fsS http://localhost:3002/readyz # Kundenportal

@@ -5,7 +5,7 @@
 Auf einem frischen Server (Debian 12 oder 13, Ubuntu 22.04 oder 24.04) genügt ein Befehl:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/florians25/nexora-one/HEAD/install.sh | sudo bash
+sudo bash -c "$(curl -fsSL https://raw.githubusercontent.com/florians25/nexora-one/HEAD/install.sh)"
 ```
 
 Er richtet Docker aus der offiziellen Paketquelle ein (vorhandenes Docker bleibt unverändert), holt Nexora One nach
@@ -31,7 +31,7 @@ Ohne den darin stehenden Schlüssel und die Passphrase sind Sicherungen nicht le
 Ohne Rückfragen, zum Beispiel aus einem Skript:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/florians25/nexora-one/HEAD/install.sh | sudo bash -s -- --behind-proxy service.meinefirma.de --portal-domain portal.meinefirma.de --tenant-name "Meine Firma" --owner-name "Vorname Nachname" --owner-email chef@meinefirma.de --yes
+sudo bash -c "$(curl -fsSL https://raw.githubusercontent.com/florians25/nexora-one/HEAD/install.sh)" -- --behind-proxy service.meinefirma.de --portal-domain portal.meinefirma.de --tenant-name "Meine Firma" --owner-name "Vorname Nachname" --owner-email chef@meinefirma.de --yes
 ```
 
 In dieser Anleitung steht überall `./nexora` für den Aufruf im Projektverzeichnis. Nach der Installation mit `install.sh`
@@ -157,7 +157,14 @@ location / {
 }
 ```
 
-Die Anwendung vertraut Proxy-Angaben nur aus privaten Netzen.
+Die Anwendung vertraut Proxy-Angaben nur aus privaten Netzen. **Steht der Proxy auf einem anderen Server mit öffentlicher Adresse**, gehören diese Zeilen in `infra/.env`, danach `sudo nexora start`:
+
+```bash
+APP_BIND=0.0.0.0
+TRUST_PROXY=uniquelocal,203.0.113.10   # Adresse des Proxy-Servers; sonst steht in den Protokollen der Proxy statt der Besucher
+```
+
+Die beiden Ports in der Firewall des Hosters nur für die Adresse des Proxys freigeben: Die Strecke zwischen den Servern ist unverschlüsselt. `ufw` hilft hier nicht, Docker geht daran vorbei.
 
 ## Kundenportal getrennt betreiben
 
@@ -350,6 +357,7 @@ Zuerst `./nexora doctor`, dann `./nexora status` und `./nexora logs app`.
 | Meldung oder Problem | Abhilfe |
 |---|---|
 | Docker läuft nicht / keine Berechtigung | `sudo systemctl start docker`; Benutzer in die Gruppe `docker` aufnehmen und neu anmelden |
+| Proxy meldet 502 oder 504 | Er erreicht Nexora One nicht. Vom Proxy-Server aus prüfen: `curl -m 5 http://ADRESSE:PORT/readyz`. Steht er auf einem anderen Server, `APP_BIND` und Firewall prüfen: [Hinter einem Proxy](#hinter-einem-proxy-manager-oder-reverse-proxy) |
 | Port belegt | siehe [Ports](#ports) |
 | Zertifikat wird nicht ausgestellt | DNS zeigt auf den Server? Ports 80/443 von außen offen? `./nexora logs proxy` |
 | Bauen bricht ab (Speicher) | Swap einrichten oder mehr RAM; `./nexora cleanup` entfernt alte Versionen |

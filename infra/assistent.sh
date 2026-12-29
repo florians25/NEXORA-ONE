@@ -7,9 +7,7 @@
 wiz_dialogs() { [ "${NEXORA_PLAIN:-0}" = 0 ] && [ "${TERM:-dumb}" != dumb ] && command -v whiptail >/dev/null 2>&1; }
 wiz_cancel() { die 1 "Abgebrochen. Es wurde nichts eingerichtet. Später weiter mit: $(self) install"; }
 wiz_rows() { printf '%s' $(($(fold -s -w 66 <<<"$1" | wc -l) + $2)); } # Fensterhöhe passend zum Text
-# whiptail liest vom eigenen Terminal der Sitzung statt von der Eingabe. Bei "curl | sudo bash" kommen dort keine Tasten an (install.sh, terminal):
-# In einer eigenen Sitzung ohne Terminal nimmt es die Eingabe, sofern auch der Fehlerkanal kein Terminal ist (Antwort auffangen oder nach /dev/null).
-wiz_box() { ${NEXORA_DETACH:+setsid -w} whiptail --backtitle "Nexora One einrichten" --ok-button Weiter --cancel-button Abbrechen --yes-button Ja --no-button Nein "$@" 3>&1 1>&2 2>&3; }
+wiz_box() { whiptail --backtitle "Nexora One einrichten" --ok-button Weiter --cancel-button Abbrechen --yes-button Ja --no-button Nein "$@" 3>&1 1>&2 2>&3; }
 
 wiz_text() { # <Titel> <Frage> <Vorgabe> → Antwort
   local answer
@@ -20,13 +18,13 @@ wiz_text() { # <Titel> <Frage> <Vorgabe> → Antwort
 }
 wiz_yes() { # <Titel> <Frage>: Vorgabe ist ja
   local answer
-  if wiz_dialogs; then wiz_box --title "$1" --yesno "\n$2" "$(wiz_rows "$2" 8)" 72 >/dev/null; return; fi
+  if wiz_dialogs; then wiz_box --title "$1" --yesno "\n$2" "$(wiz_rows "$2" 8)" 72; return; fi
   printf '\n%s\n' "$1" >&2
   read -r -p "$2 (ja/nein) [ja]: " answer >&2 || return 1
   case ${answer:-ja} in [jJ]*) return 0 ;; *) return 1 ;; esac
 }
 wiz_note() {
-  if wiz_dialogs; then wiz_box --title "$1" --msgbox "\n$2" "$(wiz_rows "$2" 8)" 72 >/dev/null; else printf '\n%s\n%s\n' "$1" "$2" >&2; fi
+  if wiz_dialogs; then wiz_box --title "$1" --msgbox "\n$2" "$(wiz_rows "$2" 8)" 72; else printf '\n%s\n%s\n' "$1" "$2" >&2; fi
 }
 wiz_choice() { # <Titel> <Frage> <Vorgabe> <Schlüssel Text>... → Schlüssel
   local title=$1 text=$2 preset=$3 answer i=0 n=1
