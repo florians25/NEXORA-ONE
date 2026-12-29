@@ -110,6 +110,16 @@ describe("Freigabe durch den Kunden", () => {
     await ok(nord.call("POST", `/api/v1/ticket-approvals/${b}/record`, { decision: "withdrawn" }, tag), 204);
     expect((await ok(mara.get(`${P}/${t.ID}/approvals`), 200)).value.map((x: Json) => x.id)).toEqual([a]);
   });
+  test("Startseite im Portal nennt die Bitte einmal; ist das Ticket erledigt, fragt niemand mehr", async () => {
+    const t = await ticket("Startseite"), a = await ask(t.ID);
+    const waiting = async () => (await ok(mara.get("/api/v1/portal/home"), 200)).waiting.filter((w: Json) => w.id === t.ID).map((w: Json) => w.kind);
+    expect(await waiting()).toEqual(["ticket_approval"]);
+    await ok(nord.call("POST", `${T}/${t.ID}/status`, { status: "cancelled", note: "Hat sich erledigt" }, { "if-match": "*" }), 204);
+    expect(await waiting()).toEqual([]);
+    expect((await ok(mara.get(`${P}/${t.ID}/approvals`), 200)).value).toEqual([]);
+    expect((await decide(t.ID, a, { approved: true })).status).toBe(409);
+    expect((await state(a)).status).toBe("open");
+  });
 });
 
 describe("Rückfrage an Dritte", () => {

@@ -1,11 +1,11 @@
 # Projektstatus
 
-Stand: 28.12.2026 · Fundament, ITSM, Kundenportal, Vertrieb, Einkauf und Lager, Verträge, Finanzen, Projekte, Sicherheit, Werkstatt, Dokumente, Controlling, Abläufe und Kundeninventar umgesetzt · iOS-App läuft im Simulator, noch nicht auf einem Gerät · noch kein Produktiveinsatz
+Stand: 29.12.2026 · Fundament, ITSM, Kundenportal, Vertrieb, Einkauf und Lager, Verträge, Finanzen, Projekte, Sicherheit, Werkstatt, Dokumente, Controlling, Abläufe und Kundeninventar umgesetzt · iOS-App läuft im Simulator, noch nicht auf einem Gerät · noch kein Produktiveinsatz
 
 ## Fertig und geprüft
 
 - **Fundament:** Mandanten- und Kundentrennung in der Datenbank, unveränderbares Änderungsprotokoll, Anmeldung mit TOTP, Zurücksetzen des Passworts per E-Mail, zehn Rollen, Geschäftspartner, CSV-Import und -Export
-- **Tickets:** Störungen und Anfragen, feste und eigene Status, wiederkehrende Tickets, Nachricht abtrennen, Nachfragen ohne Antwort, geplanter Aufwand, Fristen nach Geschäftszeit mit Feiertagen, Genehmigung, interne Notizen, Dateien direkt unter ihrer Nachricht
+- **Tickets:** Störungen und Anfragen, feste und eigene Status, wiederkehrende Tickets, Nachricht abtrennen, Nachfragen ohne Antwort, geplanter Aufwand, Fristen nach Geschäftszeit mit Feiertagen, Genehmigung, interne Notizen, Dateien direkt unter ihrer Nachricht; Antwort mit Folge und Arbeitszeit, weitere Personen in Kopie, frühere Lösungen, Vorlagen für häufige Anliegen, Freigabe durch den Kunden im Portal, Rückfrage an Dritte per E-Mail (nicht mit echtem Postfach geprüft), Zurückstellen, Mitlesen, nächstes Ticket → [Modul](docs/module/itsm.md)
 - **Briefpapier und Belege:** ein Formularaufbau für alle gedruckten Belege mit Logo, Hausfarbe, eigenen Texten je Belegart, Übertrag, Unterschriftsfeldern und Geschäftsangaben → [Modul](docs/module/belege.md)
 - **Unterschrift** auf Angeboten und Kostenvoranschlägen: vor Ort, im Portal, per Link ohne Anmeldung und in der iPhone-App; einfache elektronische Signatur → [Modul](docs/module/belege.md#unterschrift)
 - **Telefonannahme:** Anrufer erkennen, Schnellvorlagen, ähnliche Tickets, Lösung am Telefon, Rückrufe und Wiedervorlagen, Beobachter, Ticket kopieren; Anrufe aus der Telefonanlage und Wählen per Klick über eine allgemeine Schnittstelle, nicht mit einer echten Anlage geprüft → [Modul](docs/module/itsm.md)

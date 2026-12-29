@@ -21,7 +21,7 @@ const APPROVAL = `SELECT a.id, a.version, a.question, a.status, a.note, a.contac
   a.decided_by_name AS "decidedByName", a.decided_at AS "decidedAt", a.channel FROM task_approval a LEFT JOIN contact k ON k.id = a.contact_id`;
 /** Entscheiden darf die gefragte Person, sonst wer beim Kunden genehmigen darf. */
 const MAY_DECIDE = `($2 OR EXISTS (SELECT 1 FROM app_user u WHERE u.id = $3 AND lower(k.email) = lower(u.email)))`;
-export const OPEN_APPROVALS = `SELECT t.id, t.number, t.title, a.created_at AS at FROM task_approval a JOIN task t ON t.id = a.task_id LEFT JOIN contact k ON k.id = a.contact_id WHERE a.partner_id = $1 AND a.status = 'open' ORDER BY a.created_at DESC`;
+export const OPEN_APPROVALS = `SELECT t.id, t.number, t.title, a.created_at AS at FROM task_approval a JOIN task t ON t.id = a.task_id WHERE a.partner_id = $1 AND a.status = 'open' AND t.status NOT IN ('closed', 'rejected', 'cancelled') ORDER BY a.created_at DESC`;
 
 const nameOf = async (c: Client, p: Principal) => ((await c.query("SELECT display_name FROM app_user WHERE id = $1", [p.userId])).rows[0]?.display_name ?? "System") as string;
 const WAITS = ["new", "in_progress", "waiting"];
@@ -113,7 +113,8 @@ export function ticketTeamRoutes(app: FastifyInstance, { db, odata, config }: { 
       if (!(await c.query("SELECT 1 FROM task WHERE id = $1", [idOf(req)])).rowCount) throw new AppError(404, "NOT_FOUND");
       return elevated(c, p, async () => ({ value: (await c.query(
         `SELECT a.id, a.question, a.status, a.note, trim(k.first_name || ' ' || k.last_name) AS "contactName", a.asked_by_name AS "askedByName", a.created_at AS "askedAt", a.decided_by_name AS "decidedByName", a.decided_at AS "decidedAt", a.status = 'open' AND ${MAY_DECIDE} AS "canDecide"
-         FROM task_approval a LEFT JOIN contact k ON k.id = a.contact_id WHERE a.task_id = $1 AND a.partner_id = $4 AND a.status <> 'withdrawn' ORDER BY a.created_at DESC`, [idOf(req), p.permissions.has("ticket.approve"), p.userId, p.partnerId])).rows }));
+         FROM task_approval a JOIN task t ON t.id = a.task_id LEFT JOIN contact k ON k.id = a.contact_id
+         WHERE a.task_id = $1 AND a.partner_id = $4 AND a.status <> 'withdrawn' AND NOT (a.status = 'open' AND t.status IN ('closed', 'rejected', 'cancelled')) ORDER BY a.created_at DESC`, [idOf(req), p.permissions.has("ticket.approve"), p.userId, p.partnerId])).rows }));
     });
   });
   app.post("/api/v1/portal/tickets/:id/approvals/:approvalId/decision", {
