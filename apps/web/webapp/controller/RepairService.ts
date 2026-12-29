@@ -7,17 +7,21 @@ import MessageToast from "sap/m/MessageToast";
 import VBox from "sap/m/VBox";
 import type FileUploader from "sap/ui/unified/FileUploader";
 import type { FileUploader$ChangeEvent } from "sap/ui/unified/FileUploader";
+import type JSONModel from "sap/ui/model/json/JSONModel";
 import SignaturePad from "../control/SignaturePad";
 import type { Check, Erasure, Estimate, Loan, Rma } from "../model/repairTypes";
 import { toDecimal, toInput } from "../model/supplyFormatter";
 import { request, upload } from "../service/Api";
-import linesEditor, { lineOptions, type LineField } from "../service/LinesEditor";
+import linesEditor, { chosenProduct, type LineField } from "../service/LinesEditor";
 import { block } from "../service/formBlocks";
 import { signByLink, signHere, withdrawLink, type Signable } from "../service/Signing";
 import { etag, NONE } from "../service/SupplyDialogs";
 import { R } from "./OrderBase";
-import { openRecord, toInstant, toLocal, type Field, type Option } from "./RecordDialog";
+import { openRecord, toInstant, toLocal, type Field, type Option, type Values } from "./RecordDialog";
 import RepairParts from "./RepairParts";
+
+/** Zeile des Vorschlags; ohne Artikel nennt label, wofür er fehlt */
+interface Draft { productId: string | null; name: string; label: string; quantity: string; unit: string; unitPrice: string }
 
 /** Mögliche nächste Schritte beim Hersteller; der Server prüft sie erneut. */
 const RMA_NEXT: Record<string, string[]> = { requested: ["approved", "shipped", "rejected", "cancelled"], approved: ["shipped", "cancelled"], shipped: ["at_supplier", "returning", "received"], at_supplier: ["returning", "received"], returning: ["received"], received: ["closed"] };
@@ -56,17 +60,28 @@ export default abstract class RepairService extends RepairParts {
 	// ── Voranschlag ──
 	async onEstimate() {
 		const o = this.repair();
-		let items: Record<string, string>[] = [];
-		if (!(await this.run(async () => { items = (await request<{ items: Record<string, string>[] }>("GET", `${R}/repairs/${o.id}/estimate-draft`)).items; }))) return;
-		const fields: LineField[] = [{ name: "name", label: "name", required: true, wide: true }, { name: "kind", label: "rep.kind", type: "select", options: this.options("rep.line.", ["labor", "part", "flat", "charge"]) }, { name: "quantity", label: "pur.quantity", type: "number", required: true }, { name: "unit", label: "col.unit", maxLength: 20 }, { name: "unitPrice", label: "pur.unitPrice", type: "number", required: true }];
+		let items: Draft[] = [];
+		if (!(await this.run(async () => { items = (await request<{ items: Draft[] }>("GET", `${R}/repairs/${o.id}/estimate-draft`)).items; }))) return;
+		// Bezeichnung, Einheit und Steuer kommen aus dem Artikel; änderbar sind Zusatz, Menge und Preis
+		const fields: LineField[] = [{ name: "name", label: "pur.product", type: "product", allProducts: true, required: true, wide: true, hint: "pur.productHint" }, { name: "missing", label: "rep.note", type: "info", wide: true, visible: "!${r>nameId} && !!${r>missing}" },
+			{ name: "description", label: "rep.lineText", wide: true, maxLength: 500 }, { name: "quantity", label: "pur.quantity", type: "number", required: true }, { name: "unit", label: "col.unit", type: "info" }, { name: "unitPrice", label: "pur.unitPrice", type: "number", required: true }];
 		await this.after(openRecord(this, {
 			title: `${this.text("rep.estimateCreate")}: ${o.number}`, saveText: this.text("rep.estimateSend"), wide: true,
-			data: { hint: this.text("rep.estimateHint"), validUntil: "", note: "", options: lineOptions("items", fields), items: items.map((x) => ({ ...x, quantity: toInput(x.quantity), unitPrice: toInput(x.unitPrice, 2) })) },
+			data: { hint: this.text("rep.estimateHint"), validUntil: "", note: "", items: items.map((x) => ({ name: x.name, nameId: x.productId ?? "", missing: this.text("rep.lineMissing", [x.label]), description: "", quantity: toInput(x.quantity), unit: x.unit, unitPrice: toInput(x.unitPrice, 2) })) },
 			fields: [{ name: "hint", label: "rep.note", type: "strip" }, { name: "validUntil", label: "rep.validUntil", type: "date" }, { name: "note", label: "rep.estimateNote", type: "area" }],
-			extra: [linesEditor(this, { path: "items", title: "positions", heading: "{r>name}", fields, removable: true, add: { text: this.text("rep.addLine"), line: () => ({ name: "", kind: "labor", quantity: "1", unit: "", unitPrice: "", taxClass: "standard" }) } })],
-			save: (v) => this.post(`repairs/${o.id}/estimates`, { ...(v.validUntil ? { validUntil: v.validUntil } : {}), note: v.note, items: (v.items as Record<string, string>[]).map((x) => ({ kind: x.kind, name: x.name, quantity: toDecimal(x.quantity), unit: x.unit, unitPrice: toDecimal(x.unitPrice), taxClass: x.taxClass })) }, o.version)
+			extra: [linesEditor(this, { path: "items", title: "positions", heading: "{= ${r>name} || ${i18n>pur.newLine} }", fields, removable: true, changed: this.takeArticle, add: { text: this.text("rep.addLine"), line: () => ({ name: "", nameId: "", missing: "", description: "", quantity: "1", unit: "", unitPrice: "" }) } })],
+			save: (v) => this.post(`repairs/${o.id}/estimates`, { ...(v.validUntil ? { validUntil: v.validUntil } : {}), note: v.note, items: (v.items as Record<string, string>[]).map((x) => ({ productId: x.nameId || null, description: x.description, quantity: toDecimal(x.quantity), unitPrice: toDecimal(x.unitPrice) })) }, o.version)
 		}));
 	}
+	/** Der gewählte Artikel bringt Einheit und den Preis dieses Kunden mit; der Preis bleibt änderbar. */
+	private readonly takeArticle = async (name: string, _line: Values, model: JSONModel, path: string) => {
+		if (name !== "name") return;
+		const id = chosenProduct(model, `${path}/nameId`, `${path}/name`)?.ID, quantity = toDecimal(model.getProperty(`${path}/quantity`));
+		if (!id) { model.setProperty(`${path}/unit`, ""); return; }
+		const x = await request<{ unit: string; unitPrice: string }>("GET", `${R}/repairs/${this.key}/estimate-products/${id}${/^\d{1,11}(\.\d{1,3})?$/.test(quantity) ? `?quantity=${quantity}` : ""}`);
+		if (model.getProperty(`${path}/nameId`) !== id) return;
+		model.setProperty(`${path}/unit`, x.unit); model.setProperty(`${path}/unitPrice`, toInput(x.unitPrice, 2));
+	};
 	onEstimatePdf(event: Button$PressEvent) { this.open(`${R}/repair-estimates/${this.row<Estimate>(event.getSource()).id}/pdf`); }
 	onSignedPdf(event: Button$PressEvent) { this.open(`${R}/repair-estimates/${this.row<Estimate>(event.getSource()).id}/signed.pdf`); }
 	private signable(e: Estimate): Signable {

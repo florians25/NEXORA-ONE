@@ -18,14 +18,14 @@
 		<f:content><VBox renderType="Bare" class="nxStack">
 			<MessageStrip type="Information" showIcon="true" class="conHint" text="{i18n>con.cost.waiting}" visible="{= ${x>/invoiceStatus} !== 'approved' &amp;&amp; !${x>/stocked} }"/>
 			<MessageStrip id="stocked" type="Information" showIcon="true" class="conHint" text="{i18n>pur.cost.stockedHint}" visible="{= !!${x>/stocked} }"/>
-			<VBox id="suggestion" renderType="Bare" class="nxCard nxStack" visible="{= !!${x>/suggestion/template} &amp;&amp; !!${x>/isOpen} &amp;&amp; !${s>/active} }">
+			<VBox id="suggestion" renderType="Bare" class="maBlock nxStack" visible="{= !!${x>/suggestion/template} &amp;&amp; !!${x>/isOpen} &amp;&amp; !${s>/active} }">
 				<Title text="{i18n>con.cost.suggestion}" level="H2"/><Text text="{x>/suggestionText}"/>
 				<List items="{path: 'x>/suggestion/lines', templateShareable: false}"><StandardListItem title="{= ${x>partnerName} || ${x>costCenterName} }" description="{= ${x>contractNumber} || '' } {= ${x>contractItemName} || '' }" info="{= ${x>/suggestion/template/method} === 'manual' ? '' : ${x>weight} }"/></List>
 				<Button text="{i18n>con.cost.useSuggestion}" press=".onUseSuggestion" visible="{= !!${session>/can/purchase_write} }"/>
 			</VBox>
-			<VBox id="editor" renderType="Bare" class="nxCard nxStack" visible="{= !!${s>/active} }">
+			<VBox id="editor" renderType="Bare" class="maBlock nxStack" visible="{= !!${s>/active} }">
 				<Title text="{i18n>con.cost.split}" level="H2"/>
-				<FlexBox wrap="Wrap" alignItems="End" class="nxTiles">
+				<FlexBox wrap="Wrap" alignItems="End" class="nxTiles nxFilterBar">
 					<VBox><Label text="{i18n>con.cost.method}" labelFor="method"/><Select id="method" selectedKey="{s>/method}" change=".onMethod"><core:Item key="count" text="{i18n>con.method.count}"/><core:Item key="quota" text="{i18n>con.method.quota}"/><core:Item key="quantity" text="{i18n>con.method.quantity}"/><core:Item key="duration" text="{i18n>con.method.duration}"/><core:Item key="manual" text="{i18n>con.method.manual}"/></Select></VBox>
 					<VBox><Label text="{i18n>con.cost.amount}" labelFor="amount" required="true"/><Input id="amount" value="{s>/amount}" width="9rem" textAlign="End" change=".onRecalculate" app:field="amount"/></VBox>
 					<VBox width="22rem"><Label text="{i18n>con.basis}" labelFor="basis" required="true"/><Input id="basis" value="{s>/basis}" maxLength="1000" placeholder="{i18n>con.cost.basisHint}" app:field="basis"/></VBox>
@@ -49,7 +49,7 @@
 			<Title text="{i18n>con.cost.allocations}" level="H2"/>
 			<Text class="nxMuted" text="{i18n>con.cost.noAllocations}" visible="{= !${x>/allocations/length} }"/>
 			<VBox renderType="Bare" class="nxStack" items="{path: 'x>/allocations', templateShareable: false}">
-				<VBox renderType="Bare" class="nxCard nxStack">
+				<VBox renderType="Bare" class="maBlock nxStack">
 					<HBox renderType="Bare" wrap="Wrap" class="nxCardHead"><Title text="{path: 'x>method', formatter: '.cf.method'}: {path: 'x>total', formatter: '.cf.money'}" level="H3"/><ObjectStatus text="{path: 'x>status', formatter: '.cf.allocationStatus'}" state="{path: 'x>status', formatter: '.cf.allocationState'}"/></HBox>
 					<Text text="{i18n>con.basis}: {x>basis}"/><Text class="nxMuted" text="{x>trace}"/>
 					<Table contextualWidth="Auto" autoPopinMode="true" growing="true" growingThreshold="15" items="{path: 'x>lines', templateShareable: false}">

@@ -706,6 +706,7 @@ export async function deliveriesPlugin(app: FastifyInstance, { db }: { db: Datab
     });
   });
   app.get("/api/v1/deliveries/:id", { config: read, schema: meta("Lieferung oder Retoure mit Positionen und Serien", { params: idParams }) }, async (req) => db.asPrincipal(requirePrincipal(req), async (c) => {
+    const may = (permission: string) => requirePrincipal(req).permissions.has(permission);
     const d = (await c.query(
       `SELECT d.id, d.number, d.kind, d.status, d.version, d.partner_id AS "partnerId", b.name AS "partnerName", d.site_id AS "siteId", s.name AS "siteName", d.contact_id AS "contactId", d.sales_document_id AS "salesDocumentId", (SELECT string_agg(o.number, ', ' ORDER BY o.position) FROM delivery_order o WHERE o.delivery_id = d.id) AS "orderNumber", d.receipt_id AS "receiptId", r.number AS "receiptNumber",
               d.returns_id AS "returnsId", x.number AS "returnsNumber", d.planned_on::text AS "plannedOn", d.split_from_id AS "splitFromId", f.number AS "splitFromNumber", d.address, d.note, d.internal_note AS "internalNote", d.shipping, d.carrier, d.tracking_number AS "trackingNumber", d.packages, d.replacement, d.credit, d.reason, d.delivered_on::text AS "deliveredOn",
@@ -724,6 +725,11 @@ export async function deliveriesPlugin(app: FastifyInstance, { db }: { db: Datab
       // Alle weiteren Lieferungen derselben Aufträge, damit Teillieferungen im Zusammenhang stehen
       siblings: orders.length ? (await c.query(`${ORDER_DELIVERIES} WHERE ${WITH_ORDER} AND id <> $2 AND kind = 'delivery' ORDER BY created_at, number`, [orders.map((o) => o.id), d.id])).rows : [],
       returns: (await c.query(`SELECT id, number, delivered_on::text AS "deliveredOn", reason, replacement, credit FROM delivery WHERE returns_id = $1 ORDER BY created_at`, [d.id])).rows,
+      // Was diese Lieferung abzurechnen gibt; Beträge und Rechnungen nur mit dem passenden Recht
+      billables: may("invoice.internal") || may("sales.read") ? (await c.query(
+        `SELECT b.id, b.name, b.quantity::text, b.unit, b.net_amount::text AS net, b.status${may("invoice.internal") ? ', v.id AS "invoiceId", v.number AS "invoiceNumber"' : ""}
+         FROM billable_item b LEFT JOIN LATERAL (SELECT h.id, h.number FROM invoice_item i JOIN invoice h ON h.id = i.invoice_id WHERE i.billable_item_id = b.id AND h.corrects_id IS NULL ORDER BY h.created_at DESC LIMIT 1) v ON true
+         WHERE b.source_id IN (SELECT id FROM delivery_item WHERE delivery_id = $1) AND b.status <> 'cancelled' ORDER BY b.created_at, b.id`, [d.id])).rows : [],
     };
   }));
   app.post("/api/v1/deliveries/:id/pick", {

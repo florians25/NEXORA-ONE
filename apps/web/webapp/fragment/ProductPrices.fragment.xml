@@ -1,7 +1,5 @@
-<core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core" xmlns:uxap="sap.uxap">
-	<uxap:ObjectPageSection id="priceSection" titleUppercase="false" title="{i18n>sal.prices}"><uxap:subSections><uxap:ObjectPageSubSection><uxap:blocks>
-		<VBox renderType="Bare" class="nxStack">
-			<Table id="prices" noDataText="{i18n>sal.noPrices}" autoPopinMode="true" ariaLabelledBy="pricesTitle" items="{path: 'o>/prices', templateShareable: false}">
+<VBox xmlns="sap.m" xmlns:core="sap.ui.core" renderType="Bare" class="nxStack">
+	<Table id="prices" noDataText="{i18n>sal.noPrices}" autoPopinMode="true" ariaLabelledBy="pricesTitle" items="{path: 'o>/prices', templateShareable: false}">
 				<headerToolbar><OverflowToolbar><Title id="pricesTitle" text="{i18n>sal.specialPrices}" level="H3"/><ToolbarSpacer/><Button id="addPrice" text="{i18n>sal.price.create}" press=".onAddPrice" visible="{= !!${session>/can/sales_write} }"/></OverflowToolbar></headerToolbar>
 				<columns><Column importance="High"><Text text="{i18n>sal.price.target}"/></Column><Column importance="High" width="8rem" hAlign="End"><Text text="{i18n>sal.minQuantity}"/></Column><Column importance="High" width="9rem" hAlign="End"><Text text="{i18n>sal.price}"/></Column><Column importance="Medium" width="14rem"><Text text="{i18n>sal.validity}"/></Column><Column popinDisplay="WithoutHeader" importance="High" width="4rem" hAlign="End"><core:InvisibleText text="{i18n>action}"/></Column></columns>
 				<items><ColumnListItem type="Navigation" press=".onOpenPriceOwner" vAlign="Middle">
@@ -27,6 +25,4 @@
 							<Text text="{= ${calc>unitPrice} ? ${path: 'calc>unitPrice', formatter: '.sf.price'} : '− ' + ${path: 'calc>discountPercent', formatter: '.sf.percent'} }"/><ObjectStatus text="{path: 'calc>result', formatter: '.sf.step'}" state="{= ${calc>result} === 'applied' ? 'Success' : 'None' }"/></ColumnListItem></items></Table>
 				</VBox>
 			</VBox>
-		</VBox>
-	</uxap:blocks></uxap:ObjectPageSubSection></uxap:subSections></uxap:ObjectPageSection>
-</core:FragmentDefinition>
+</VBox>

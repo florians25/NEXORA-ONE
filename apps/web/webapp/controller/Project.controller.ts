@@ -5,12 +5,12 @@ import Label from "sap/m/Label";
 import type { Link$PressEvent } from "sap/m/Link";
 import type { ListItemBase$PressEvent } from "sap/m/ListItemBase";
 import type { Route$PatternMatchedEvent } from "sap/ui/core/routing/Route";
-import type ObjectPageLayout from "sap/uxap/ObjectPageLayout";
-import type ObjectPageSection from "sap/uxap/ObjectPageSection";
 import SignaturePad from "../control/SignaturePad";
 import type { TimeEntry } from "../model/orderTypes";
 import type { Acceptance, Overview, Plan, PlanItem, ProjectHead, ProjectLink, Rate, Report } from "../model/projectTypes";
 import { ApiError, request } from "../service/Api";
+import { InvoiceFrom } from "../service/invoiceFrom";
+import { pathOf, WorkPage } from "../service/workPage";
 import { RecordExtras } from "../service/recordExtras";
 import { addDocumentSection, loadDocumentSection } from "../service/documents";
 import { addFlowSection, loadDocumentFlow } from "../service/documentFlow";
@@ -21,11 +21,15 @@ import { openRecord } from "./RecordDialog";
 
 const VIEWS = ["table", "board"], EMPTY = { members: [], risks: [], issues: [], changes: [], billings: [] };
 
+/** Weg über die Zustände; Pausen gehören zum laufenden Schritt */
+const PATH = ["draft", "active", "completed"];
 /**
  * @namespace nexora.web.controller
  */
 export default class Project extends ProjectControlling {
 	private sections: Promise<void>;
+	private work: WorkPage;
+	private readonly invoice = new InvoiceFrom(this);
 	private custom: RecordExtras | undefined;
 
 	onInit() {
@@ -42,13 +46,13 @@ export default class Project extends ProjectControlling {
 			this.projectId = args.id;
 			await this.load();
 			void loadDocumentSection(this, "project", args.id, () => (this.json("p").getProperty("/head/PartnerID") as string | undefined) ?? null);
-			if (this.json("p").getProperty("/state") === "ready" && !this.json("p").getProperty("/template")) void (this.custom ??= new RecordExtras(this, "project", "page", () => this.load())).load(args.id); else this.custom?.hide();
+			if (this.json("p").getProperty("/state") === "ready" && !this.json("p").getProperty("/template")) void (this.custom ??= new RecordExtras(this, "project", "extras", () => this.load())).load(args.id); else this.custom?.hide();
 			if (q.item && this.here()) this.showItem(q.item);
 		});
 	}
 	private async addSections() {
-		const page = this.byId("page") as ObjectPageLayout;
-		for (const name of ["Plan", "Milestones", ...(this.may("project.internal") ? ["Budget"] : []), "Control", "Work", "Reports"]) page.addSection(await this.loadFragment({ name: `nexora.web.fragment.Project${name}`, addToDependents: false }) as ObjectPageSection);
+		this.work = new WorkPage(this, "project", ["frameCard", "teamCard"], [this.invoice.step()]);
+		await this.work.fill([["", "ProjectPlan", "planHost"], ["", "ProjectMilestones", "milestoneHost"], ["project.internal", "ProjectBudget", "milestoneHost"], ["", "ProjectWork", "workHost"], ["", "ProjectControl", "controlHost"], ["", "ProjectReports", "controlHost"]]);
 		await addDocumentSection(this);
 		await addFlowSection(this);
 		this.board = new ProjectBoard(this, this.byId("planBoard") as HBox, { open: (c) => this.showItem(c.id), changed: () => this.load(), showProject: false, timer: this.may("time.track") });
@@ -62,12 +66,14 @@ export default class Project extends ProjectControlling {
 			if (id !== this.projectId) return;
 			const open = o.status !== "completed" && o.status !== "cancelled", prefix = { ticket: "ticketStatus.", service_order: "order.status." } as Record<string, string>;
 			this.patchModel("p", {
-				...o, head, state: "ready", mayWrite: this.may("project.write") && open, sourceLabel: o.sourceKind ? this.text(`flow.${o.sourceKind}`) : "", timeHint: this.text(`prj.timeHint.${o.billingType === "time_material" && o.timeItemId ? "order" : o.billingType}`),
+				...o, head, state: "ready", path: o.template || o.status === "cancelled" ? null : pathOf(PATH.map((s) => this.text(`prj.status.${s === "active" && o.status === "on_hold" ? "on_hold" : s}`)), PATH.indexOf(o.status === "on_hold" ? "active" : o.status), o.status === "completed" ? "done" : "current"), mayWrite: this.may("project.write") && open, sourceLabel: o.sourceKind ? this.text(`flow.${o.sourceKind}`) : "", timeHint: this.text(`prj.timeHint.${o.billingType === "time_material" && o.timeItemId ? "order" : o.billingType}`),
 				delayText: open && !o.template && (o.delayDays ?? 0) > 0 ? this.text("prj.delay", [String(o.delayDays), this.pf.day(head.DueDate)]) : "", links: o.links.map((l) => ({ ...l, statusText: this.text(prefix[l.type] + l.status) })),
 				acceptances: o.acceptances.map((a) => ({ ...a, detail: `${this.formatter.dateTime(a.createdAt)} · ${this.pf.channel.call(this, a.channel)}${a.channel === "portal" ? "" : ` · ${a.recordedBy}`}` })), reports: o.reports.map((r) => ({ ...r, name: `${head.Number}-S${r.number}`, detail: `${this.formatter.dateTime(r.createdAt)} · ${r.createdBy}` }))
 			});
 			this.showPlan(plan, o.status, compared);
 			this.patchModel("m", { billings: billings.value.map((r) => this.billing(r)) });
+			this.work.show(id);
+			void this.invoice.load(id);
 			await this.loadDetails(id, plan.today);
 		} catch (e) {
 			if (e instanceof ApiError && e.status === 404) this.json("p").setData({ state: "missing" });
@@ -97,7 +103,6 @@ export default class Project extends ProjectControlling {
 	// ── Kopf und Status ──
 	onNavBack() { this.router().navTo("projects"); }
 	onOpenPartner() { this.router().navTo("partner", { id: this.data().partnerId! }); }
-	onOpenSource() { const p = this.data(); this.router().navTo(p.sourceKind === "order" ? "salesOrder" : "quote", { id: p.sourceId! }); }
 	onWorkload() { this.router().navTo("projectWorkload", { "?query": { project: this.projectId } }); }
 	onTrackProject() { void this.track({ projectId: this.projectId }); }
 	async onEdit() {

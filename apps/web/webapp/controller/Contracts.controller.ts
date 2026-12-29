@@ -33,7 +33,7 @@ export default class Contracts extends ContractBase {
 			request<object>("GET", `${R}/contracts/analytics`).then((s) => this.json("sum").setData({ ...s, ready: true }), (e) => this.showError(e));
 			if (query.newFor) {
 				this.router().navTo("contracts", {}, true); // Parameter verbrauchen, damit Neuladen den Dialog nicht erneut öffnet
-				void this.create(query.newFor);
+				void (query.newFor.startsWith("doc:") ? this.createFrom(query.newFor.slice(4)) : this.create(query.newFor));
 			}
 		});
 	}
@@ -48,6 +48,16 @@ export default class Contracts extends ContractBase {
 	private async create(partner?: string) {
 		const id = await this.editContract(undefined, partner);
 		if (id) this.router().navTo("contract", { id });
+	}
+	/** Vertrag aus einem Angebot oder Kundenauftrag; beide bleiben über den Belegfluss verbunden */
+	private async createFrom(documentId: string) {
+		await this.run(async () => {
+			const d = await request<{ kind: "quote" | "order"; title: string; customerReference: string; partner: { id: string } }>("GET", `${R}/sales/documents/${documentId}`);
+			const id = await this.editContract(undefined, d.partner.id, { Title: d.title, CustomerReference: d.customerReference });
+			if (!id) return;
+			await request("POST", `${R}/contracts/${id}/source`, { type: d.kind, id: documentId });
+			this.router().navTo("contract", { id });
+		});
 	}
 	onAnalytics() { this.router().navTo("contractAnalytics"); }
 	onPrices() { this.router().navTo("contractPrices"); }

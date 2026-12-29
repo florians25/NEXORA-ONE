@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
-import { login, unique, watch, mask } from "./helpers.ts";
+import { login, unique, watch, mask, headerAction } from "./helpers.ts";
 
 watch();
 test.setTimeout(80_000);
@@ -38,11 +38,10 @@ test("Eigener Status: anlegen, am Ticket setzen, in der Liste sehen und wieder e
     const body = await res.json() as { ID?: string }; if (!body.ID) throw new Error(JSON.stringify(body)); return body.ID;
   }, title);
   await page.goto(`/#/tickets/${id}`);
-  await button(page, "Eigener Status").click();
+  await headerAction(page, "Eigener Status");
   await choose(page, "Eigener Status", new RegExp(name));
   await button(page, "Sichern").click();
   await expect(page.getByText(`Eigener Status: ${name}`)).toBeVisible();
-  await expect(button(page, "Eigener Status")).toBeVisible();
   await shot(page, "ticket");
   await axe(page);
 
@@ -51,7 +50,7 @@ test("Eigener Status: anlegen, am Ticket setzen, in der Liste sehen und wieder e
   await expect(row).toContainText(name);
   await shot(page, "liste");
   await row.click();
-  await button(page, "Eigener Status").click();
+  await headerAction(page, "Eigener Status");
   await choose(page, "Eigener Status", /Kein eigener Status/);
   await button(page, "Sichern").click();
   await expect(page.getByText("Wartet auf Lieferanten").filter({ visible: true }).first()).toBeVisible();

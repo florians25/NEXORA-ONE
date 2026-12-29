@@ -2,7 +2,10 @@ import Foundation
 
 /// Kostenvoranschlag einer Reparatur, wie der Kunde ihn sieht. Interne Kosten sind nicht dabei.
 public struct Estimate: Decodable, Sendable, Equatable, Identifiable {
-    public struct Item: Decodable, Sendable, Equatable { public var name: String; public var quantity: String; public var unit: String; public var net: String }
+    public struct Item: Decodable, Sendable, Equatable { public var name: String; public var description: String?; public var quantity: String; public var unit: String; public var net: String
+        /// Artikelname mit dem Zusatz der Position
+        public var title: String { [name, description ?? ""].filter { !$0.isEmpty }.joined(separator: ": ") }
+    }
     public struct Link: Decodable, Sendable, Equatable { public var status: String; public var name: String; public var openedAt: Date?; public var expiresAt: Date }
     public struct Signed: Decodable, Sendable, Equatable { public var name: String; public var channel: String; public var at: Date }
     public struct Signing: Decodable, Sendable, Equatable { public var request: Link?; public var signed: Signed? }

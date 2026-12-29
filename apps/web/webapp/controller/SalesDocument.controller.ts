@@ -15,6 +15,8 @@ import type { Row } from "./SalesBase";
 import SalesLines, { type Line } from "./SalesLines";
 import SalesObject from "./SalesObject";
 import { openPick, type PickRow } from "./SalesPick";
+import { InvoiceFrom } from "../service/invoiceFrom";
+import { pathOf, type PathStep } from "../service/workPage";
 import { RecordExtras } from "../service/recordExtras";
 
 interface Ref { id: string; name: string }
@@ -32,11 +34,16 @@ const has = (value: string | null | undefined) => /[1-9]/.test(value ?? "") && !
  */
 export default class SalesDocument extends SalesObject {
 	private approval: RecordExtras | undefined;
+	private readonly invoice = new InvoiceFrom(this);
 	lines: SalesLines;
 
 	onInit() {
 		this.lines = new SalesLines(this);
-		this.start(["quote", "salesOrder"], [["sales.read", "SalesProgress"], ["sales.read", "DocumentFlow"], ["sales.read", "SalesFiles"], ["sales.read", "SalesActivities"], ["audit.read", "OrderHistory"]]);
+		const step = (id: string, text: string, press: () => void) => ({ id, text: this.text(text), model: "o", path: `/may/${id}`, press });
+		this.startWork(["quote", "salesOrder"], ["customerCard", "moneyCard", "detailCard"], [["sales.read", "SalesProgress", "progressHost"], ["sales.read", "SalesActivities", "activityHost"], ["sales.read", "SalesFiles", "filesHost"]], [
+			step("deliver", "ma.deliver", () => this.router().navTo("fulfilment", { id: this.id })), step("serviceOrder", "sal.createServiceOrder", () => void this.onServiceOrder()), this.invoice.step(),
+			step("createProject", "prj.create", () => this.router().navTo("projects", { "?query": { newFor: `doc:${this.id}` } })), step("createContract", "con.create", () => this.router().navTo("contracts", { "?query": { newFor: `doc:${this.id}` } }))
+		]);
 	}
 	doc() { return this.data<Doc>(); }
 	internal() { return this.may("sales.internal"); }
@@ -54,16 +61,32 @@ export default class SalesDocument extends SalesObject {
 			edit: write && status === (quote ? "draft" : "open"), send: quote && write && status === "draft" && items.length > 0, decide: quote && write && status === "sent" && !doc.expired, sign: quote && write && status === "sent" && !doc.expired && doc.files.length > 0, remind: quote && write && status === "sent" && !doc.expired,
 			revise: quote && write && ["sent", "rejected", "expired"].includes(status) && !doc.revisions.some((r) => r.status === "draft"), remove: quote && write && status === "draft", convert: quote && write && !["draft", "superseded"].includes(status), follow: quote && write && status === "sent",
 			order: quote && write && status === "accepted" && counted.some((i) => has(i.openOrder)), copy: write, inform: write,
-			confirm: !quote && write && status === "open" && items.length > 0, service: !quote && this.may("order.write") && status === "open" && items.some((i) => has(i.openSchedule)),
+			confirm: !quote && write && status === "open" && items.length > 0, serviceOrder: !quote && this.may("order.write") && status === "open" && items.some((i) => has(i.openSchedule)),
+			deliver: !quote && this.may("stock.read") && status === "open" && items.some((i) => i.stocked), createProject: this.may("project.write") && ["open", "sent", "accepted"].includes(status), createContract: this.may("contract.write") && this.may("partner.read") && ["open", "accepted"].includes(status),
 			transfer: !quote && status === "open" && (write || this.may("billing.run")) && items.some((i) => has(i.openBilling)), withdraw: status === "open" && (write || this.may("billing.run")),
 			complete: !quote && write && status === "open" && items.length > 0, cancel: !quote && write && status === "open" && !doc.transfers.some((t) => !t.withdrawnAt), reopen: !quote && write && status === "completed"
 		};
 		const billed = sum(items.filter((i) => !i.stocked).map((i) => i.openBilling));
 		return {
-			...doc, ...overrunTexts(this, doc.overrun), activities, history, may, internal: this.internal(), isQuote: quote, items: undefined, all: doc.items,
+			...doc, ...overrunTexts(this, doc.overrun), activities, history, may, path: this.path(doc, items, billed), internal: this.internal(), isQuote: quote, items: undefined, all: doc.items,
 			progress: items.map((i) => ({ ...i, billedText: has(i.billedPercent) ? `${showDecimal(i.billedPercent)} %` : this.sf.amount(i.billedQuantity, i.unit), billedShare: has(i.billedPercent) ? this.sf.share(i.billedPercent, "100") : this.sf.share(i.billedQuantity, i.quantity) })),
 			openBilling: billed, openText: this.text("sal.openLines", [String(billed), String(items.filter((i) => !i.stocked).length)]), next: this.hint(doc), signatureText: signatureText(this, doc.signature)
 		} as object;
+	}
+	/** Weg des Belegs: das Angebot bis zum Auftrag, der Auftrag über Ausführung und Abrechnung bis zum Abschluss */
+	private path(d: Doc, items: Item[], openBilling: number): PathStep[] {
+		const names = (keys: string[]) => keys.map((k) => this.text(k));
+		if (d.kind === "quote") {
+			const ended = ["rejected", "expired", "superseded"].includes(d.status) || d.expired, steps = names(["sal.status.draft", "sal.status.sent", ended ? `sal.status.${d.expired ? "expired" : d.status}` : "sal.status.accepted", "ma.step.ordered"]);
+			if (ended) return pathOf(steps, 2, "ended");
+			return d.orders.length ? pathOf(steps, 3, "done") : pathOf(steps, ["draft", "sent", "accepted"].indexOf(d.status));
+		}
+		const steps = names(["ma.step.order", "ma.step.fulfil", "ma.step.bill", "sal.status.completed"]);
+		if (d.status === "completed") return pathOf(steps, 3, "done");
+		if (!items.length) return pathOf(steps, 0);
+		// Lagerware rechnet die Lieferung ab; sie ist mit der Ausführung erledigt
+		const waiting = items.some((i) => (i.stocked ? this.sf.share(i.delivered, i.quantity) < 100 : has(i.openSchedule) && has(i.openBilling)));
+		return pathOf(steps, waiting ? 1 : openBilling ? 2 : 3);
 	}
 	/** Der nächste sinnvolle Schritt als Satz */
 	private hint(d: Doc): string {
@@ -75,7 +98,8 @@ export default class SalesDocument extends SalesObject {
 	protected shown() {
 		const d = this.data<Doc & { all: Item[]; may: { edit: boolean } }>();
 		this.lines.show({ ...d, items: d.all }, d.may.edit);
-		if (d.kind === "quote") void (this.approval ??= new RecordExtras(this, "quote", "page", () => this.load())).load(d.id); else this.approval?.hide();
+		if (d.kind === "quote") void (this.approval ??= new RecordExtras(this, "quote", "extras", () => this.load())).load(d.id); else this.approval?.hide();
+		if (d.kind === "order") void this.invoice.load(d.id); else this.json("bill").setProperty("/open", 0);
 		void this.run(() => loadDocumentFlow(this, d.kind, d.id, Object.fromEntries(d.all.map((i) => [i.id, i.name]))));
 	}
 
@@ -257,7 +281,6 @@ export default class SalesDocument extends SalesObject {
 	// ── Sprünge ──
 	onPreview() { this.open(`${R}/sales/documents/${this.id}/preview`); }
 	onOpenFile(event: ListItemBase$PressEvent) { this.open(`${R}/sales/files/${this.rowOf<{ id: string }>(event).id}/pdf`); }
-	onCreateProject() { this.router().navTo("projects", { "?query": { newFor: `doc:${(this.json("o").getData() as { id: string }).id}` } }); }
 	onOpenRevision(event: ListItemBase$PressEvent) { this.router().navTo("quote", { id: this.rowOf<{ id: string }>(event).id }); }
 	onOpenPartner() { this.router().navTo("partner", { id: this.doc().partner.id }); }
 	onOpenOpportunity() { this.router().navTo("opportunity", { id: this.doc().opportunity!.id }); }

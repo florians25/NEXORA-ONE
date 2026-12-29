@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { devices, expect, type Browser, type Page, test } from "@playwright/test";
-import { expectClean, heading, internal, login, portalLogin, problems, unique, watch, mask } from "./helpers.ts";
+import { expectClean, heading, internal, login, portalLogin, problems, unique, watch, mask, openSection } from "./helpers.ts";
 import { Desk } from "./portal.arrange.ts";
 
 watch();
@@ -119,6 +119,7 @@ test("Melden mit Gerät, Standort und Foto; das Team sieht alles am Ticket", asy
   await tech.goto(url);
   await expect(heading(tech, title)).toBeVisible();
   await expect(tech.getByText("Kasse Filiale Potsdam").first()).toBeVisible();
+  await openSection(tech, "Dateien");
   await expect(tech.getByRole("link", { name: "kasse.png" })).toBeVisible();
 });
 

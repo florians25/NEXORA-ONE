@@ -15,6 +15,9 @@
 - **Gerätetausch** mit alter und neuer Seriennummer, Austauschbeziehung am Gerät und Übergang der Verträge.
 - **RMA-Vorgänge**: RMA-Nummer, Versand, Transit, Vorabaustausch, Ersatzlieferung, Verweis auf die Lieferantengutschrift, Kostenentscheidung. Seite *Werkstatt → RMA-Vorgänge* zeigt alle Vorgänge mit Frist über die Reparaturen hinweg.
 - **RMA-Begleitschein**: immer eine Seite mit Gerät, Anspruch, Fehlerbild, Packliste und einem Feld für die Rückmeldung des Herstellers. Lange Texte werden kleiner gesetzt; reicht das nicht, entfällt die Rückmeldung. Der Schein nennt den Kunden bewusst nicht. Ab dem Versand steht er fest. Dazu **Leihgeräte** mit Leihschein.
+- **Positionen des Voranschlags nur aus dem Artikelstamm**: Jede Position verweist auf einen aktiven Artikel, freien Text lehnt der Server ab (422 an `items/N/name`), auch die Datenbank nimmt keine neue Zeile ohne Artikel an. Bezeichnung, Artikelnummer, Einheit, Steuerklasse und Art stehen im Artikel; änderbar sind Menge, Preis und ein Zusatz (z. B. „Netzteil tauschen“). Vorgeschlagen wird der Preis des Kunden nach Rabatt, für Arbeit der Stundensatz der Reparatur. Dienstleistungen und Pauschalen legt man dafür einmal als Artikel an.
+  - Unter *Reparaturen → Werkstatteinstellungen* stehen der **Artikel für Werkstattarbeit** (aktive Dienstleistung mit Einheit Stunde) und der **Artikel für die Diagnosepauschale**. Der Vorschlag setzt sie ein, Teile kommen mit ihrem eigenen Artikel. Fehlt ein Artikel, etwa bei Nebenkosten oder einer Reparaturpauschale, bleibt die Zeile stehen und nennt, wofür einer zu wählen ist.
+  - Fassungen aus der Zeit vor Migration `0091_estimate_products.sql` bleiben unverändert und haben keinen Artikelverweis.
 - **Unterschrift zum Voranschlag**: vor Ort am Bildschirm oder in der iPhone-App, im Portal (freiwillig) oder über einen persönlichen Link ohne Anmeldung, siehe [Belege](belege.md#unterschrift).
 - **Rückgabe** mit Endprüfung, Reparaturbericht und Unterschrift. Löschung und Entsorgung nur nach protokollierter Freigabe.
 - **Wartungspläne** je Gerät, Vertrag oder Standort nach Kalender, Zählerstand („alle 25.000 Seiten“) oder Grenzwert („Toner unter 20 %“), mit Teilebedarf, Eskalation und Protokoll.
@@ -51,6 +54,7 @@ Alle Tabellen haben `tenant_id`, Row Level Security, zusammengesetzte Fremdschl�
 
 - **Keine Kennwörter in der Reparaturakte.** Der Server prüft Freitexte auf Kennwörter, PINs und Schlüssel und lehnt sie ab, ohne den Text zu speichern oder zu wiederholen. Die Prüfung ist eine Hilfe und erkennt nicht alles. Vorgesehen ist ein Verweis auf den Passworttresor.
 - **Abrechnung** läuft mit der Fertigmeldung in den Fakturavorrat. Garantie, Vertrag und Kulanz bleiben ohne Berechnung. Ein Garantieersatz ist kein Umsatz.
+- **Rechnung aus der Reparatur**: Der Reiter „Rechnung“ zeigt vor der Fertigmeldung die voraussichtliche Abrechnung, danach jede Position mit ihrem Stand und dem Link zur Rechnung. „Rechnung erstellen“ legt aus allen offenen Positionen einen Entwurf an (Recht `invoice.write`); geprüft und festgeschrieben wird auf der Rechnungsseite.
 - **Dokumente**: Eine Reparatur ist ein Vorgang der Dokumentenverwaltung. Der Abschnitt auf der Reparaturseite zeigt und ergänzt Dokumente desselben Kunden; Fotos bleiben im eigenen Abschnitt.
 - **Keine doppelte Berechnung**: Verknüpfte Zeiten aus der Zeiterfassung rechnet allein die Zeiterfassung ab.
 - **Sonderausgänge** berechnen nur die Diagnosepauschale. Nebenkosten bleiben dann beim Betrieb.

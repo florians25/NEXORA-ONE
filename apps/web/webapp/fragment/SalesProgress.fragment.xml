@@ -1,8 +1,8 @@
-<core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core" xmlns:uxap="sap.uxap">
-	<uxap:ObjectPageSection id="progressSection" titleUppercase="false" title="{i18n>sal.progress}" visible="{= !${o>/isQuote} }"><uxap:subSections><uxap:ObjectPageSubSection><uxap:blocks>
+<core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core">
+	<VBox id="progressSection" renderType="Bare" class="nxStack" visible="{= !${o>/isQuote} }">
 		<VBox renderType="Bare" class="nxStack">
 			<Table id="progress" noDataText="{i18n>sal.noItems}" autoPopinMode="true" ariaLabelledBy="progressTitle" items="{path: 'o>/progress', templateShareable: false}">
-				<headerToolbar><OverflowToolbar><Title id="progressTitle" text="{i18n>sal.progressItems}" level="H3"/><ToolbarSpacer/>
+				<headerToolbar><OverflowToolbar><Title id="progressTitle" text="{i18n>sal.progressItems}" level="H2"/><ToolbarSpacer/>
 					<Button id="transfer" text="{i18n>sal.transferQuantity}" press=".onTransfer" visible="{= !!${o>/may/transfer} }"/></OverflowToolbar></headerToolbar>
 				<columns>
 					<Column importance="High"><Text text="{i18n>sal.item}"/></Column><Column importance="Medium" width="8rem" hAlign="End"><Text text="{i18n>sal.ordered}"/></Column><Column importance="Medium" width="10rem"><Text text="{i18n>sal.scheduled}"/></Column>
@@ -20,7 +20,7 @@
 			</Table>
 			<core:InvisibleText id="billedLabel" text="{i18n>sal.billed}"/>
 			<Table id="transfers" noDataText="{i18n>sal.noTransfers}" autoPopinMode="true" ariaLabelledBy="transfersTitle" items="{path: 'o>/transfers', templateShareable: false}">
-				<headerToolbar><Toolbar><Title id="transfersTitle" text="{i18n>sal.transfers}" level="H3"/></Toolbar></headerToolbar>
+				<headerToolbar><Toolbar><Title id="transfersTitle" text="{i18n>sal.transfers}" level="H2"/></Toolbar></headerToolbar>
 				<columns>
 					<Column importance="High"><Text text="{i18n>sal.item}"/></Column><Column importance="High" width="8rem" hAlign="End"><Text text="{i18n>sal.quantity}"/></Column><Column importance="Medium" width="8rem" hAlign="End"><Text text="{i18n>sal.net}"/></Column>
 					<Column importance="Medium" width="14rem"><Text text="{i18n>sal.servicePeriod}"/></Column><Column importance="High" width="10rem"><Text text="{i18n>status}"/></Column><Column popinDisplay="WithoutHeader" importance="High" width="9rem" hAlign="End"><core:InvisibleText text="{i18n>action}"/></Column>
@@ -35,5 +35,5 @@
 				</ColumnListItem></items>
 			</Table>
 		</VBox>
-	</uxap:blocks></uxap:ObjectPageSubSection></uxap:subSections></uxap:ObjectPageSection>
+	</VBox>
 </core:FragmentDefinition>

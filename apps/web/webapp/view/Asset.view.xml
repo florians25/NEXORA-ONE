@@ -1,51 +1,34 @@
-<mvc:View controllerName="nexora.web.controller.Asset" displayBlock="true" height="100%" xmlns:mvc="sap.ui.core.mvc" xmlns="sap.m" xmlns:core="sap.ui.core" xmlns:form="sap.ui.layout.form" xmlns:uxap="sap.uxap" xmlns:nx="nexora.web.control">
-	<uxap:ObjectPageLayout useIconTabBar="true" id="page" visible="{ui>/found}" upperCaseAnchorBar="false">
-		<uxap:dependents><core:CommandExecution command="Edit" execute=".onEdit"/></uxap:dependents>
-		<uxap:headerTitle>
-			<uxap:ObjectPageDynamicHeaderTitle>
-				<uxap:breadcrumbs><Breadcrumbs><Link text="{i18n>inv.nav}" press=".onNavBack"/></Breadcrumbs></uxap:breadcrumbs>
-				<uxap:heading><Title id="title" text="{Name}" level="H1" wrapping="true"/></uxap:heading>
-				<uxap:content><ObjectStatus text="{path: 'Status', formatter: '.formatter.status'}" state="{path: 'Status', formatter: '.formatter.ciState'}"/></uxap:content>
-				<uxap:actions><Button id="edit" text="{i18n>edit}" type="Emphasized" press=".onEdit" visible="{= !!${session>/can/ci_write} }"/>
+<mvc:View controllerName="nexora.web.controller.Asset" displayBlock="true" height="100%" xmlns:mvc="sap.ui.core.mvc" xmlns="sap.m" xmlns:core="sap.ui.core" xmlns:form="sap.ui.layout.form" xmlns:f="sap.f" xmlns:nx="nexora.web.control">
+	<f:DynamicPage id="page" backgroundDesign="List" preserveHeaderStateOnScroll="false" visible="{ui>/found}">
+		<f:dependents><core:CommandExecution command="Edit" execute=".onEdit"/></f:dependents>
+		<f:title><f:DynamicPageTitle>
+			<f:breadcrumbs><Breadcrumbs><Link text="{i18n>inv.nav}" press=".onNavBack"/></Breadcrumbs></f:breadcrumbs>
+			<f:heading><Title id="title" text="{Name}" level="H1" wrapping="true"/></f:heading>
+			<f:content><ObjectStatus text="{path: 'Status', formatter: '.formatter.status'}" state="{path: 'Status', formatter: '.formatter.ciState'}"/></f:content>
+			<f:actions><Button id="edit" text="{i18n>edit}" type="Emphasized" press=".onEdit" visible="{= !!${session>/can/ci_write} }"/>
 					<Button id="issue" text="{i18n>inv.issue}" press=".onIssue" visible="{= !!${session>/can/ci_write} &amp;&amp; !!${inv>/partnerId} &amp;&amp; !!${inv>/present} &amp;&amp; !${inv>/contactId} &amp;&amp; ${inv>/status} !== 'in_repair' }"/>
 					<Button id="return" text="{i18n>inv.return}" press=".onReturn" visible="{= !!${session>/can/ci_write} &amp;&amp; !!${inv>/contactId} }"/>
-					<Button id="changeStatus" text="{i18n>inv.changeStatus}" press=".onChangeStatus" visible="{= !!${session>/can/ci_write} &amp;&amp; !!${inv>/id} }"/><Button id="managed" text="{= %{Managed} ? ${i18n>fd.release} : ${i18n>fd.manage} }" press=".onManaged" visible="{= !!${session>/can/ci_write} &amp;&amp; %{PartnerID} !== null }"/><Button id="label" text="{i18n>pur.label}" icon="sap-icon://print" press=".onLabel" visible="{= !!${session>/can/ci_internal} }"/></uxap:actions>
-			</uxap:ObjectPageDynamicHeaderTitle>
-		</uxap:headerTitle>
-		<uxap:headerContent>
-			<VBox renderType="Bare" class="nxStack"><FlexBox wrap="Wrap" class="nxTiles nxFacts">
-				<ObjectAttribute title="{i18n>number}" text="{Number}"/>
-				<ObjectAttribute title="{i18n>partner}" text="{= %{PartnerID} === null ? ${i18n>own.device} : ${Partner/Name} }"/><ObjectAttribute title="{i18n>own.user}" text="{inv>/steward}" visible="{= ${inv>/partnerId} === null &amp;&amp; !!${inv>/steward} }"/>
+					<Button id="changeStatus" text="{i18n>inv.changeStatus}" press=".onChangeStatus" visible="{= !!${session>/can/ci_write} &amp;&amp; !!${inv>/id} }"/><Button id="managed" text="{= %{Managed} ? ${i18n>fd.release} : ${i18n>fd.manage} }" press=".onManaged" visible="{= !!${session>/can/ci_write} &amp;&amp; %{PartnerID} !== null }"/><Button id="label" text="{i18n>pur.label}" icon="sap-icon://print" press=".onLabel" visible="{= !!${session>/can/ci_internal} }"/></f:actions>
+		</f:DynamicPageTitle></f:title>
+		<f:header><f:DynamicPageHeader pinnable="false"><VBox renderType="Bare" class="nxStack">
+			<FlexBox wrap="Wrap" class="nxTiles nxFacts">
+				<ObjectAttribute title="{i18n>partner}" text="{Partner/Name}" active="true" press=".onOpenPartner" visible="{= %{PartnerID} !== null }"/><ObjectStatus title="{i18n>partner}" text="{i18n>own.device}" visible="{= %{PartnerID} === null }"/>
+				<ObjectAttribute title="{i18n>contact}" text="{= [%{Contact/FirstName}, %{Contact/LastName}].filter(Boolean).join(' ') }" visible="{= !!%{Contact/LastName} }"/><ObjectAttribute title="{i18n>own.user}" text="{inv>/steward}" visible="{= ${inv>/partnerId} === null &amp;&amp; !!${inv>/steward} }"/>
+				<ObjectAttribute title="{i18n>serialNumber}" text="{SerialNumber}" visible="{= !!%{SerialNumber} }"/>
+				<ObjectAttribute title="{i18n>inv.room}" text="{Room}" visible="{= !!%{Room} }"/>
 				<ObjectAttribute title="{i18n>dev.lastSeen}" text="{path: 'inv>/seen/at', formatter: '.formatter.dateTime'} ({inv>/seen/source})" visible="{= !!${inv>/seen} }"/>
 			</FlexBox>
-			<MessageStrip id="foreign" type="Information" showIcon="true" text="{i18n>fd.foreignText}" visible="{= %{Managed} === false }"/></VBox>
-		</uxap:headerContent>
-		<uxap:sections>
-			<uxap:ObjectPageSection titleUppercase="false" title="{i18n>masterData}"><uxap:subSections><uxap:ObjectPageSubSection><uxap:blocks>
-				<form:SimpleForm class="nxForm" editable="false" layout="ResponsiveGridLayout" labelSpanL="12" labelSpanM="12" labelSpanS="12" columnsXL="3" columnsL="3" columnsM="2" singleContainerFullSize="false">
-					<core:Title text="{i18n>general}"/>
-					<Label text="{i18n>assetType}"/><Text text="{path: 'Type', formatter: '.formatter.ciType'}"/>
-					<Label text="{i18n>criticality}"/><Text text="{path: 'Criticality', targetType: 'any', formatter: '.formatter.criticality'}"/>
-					<Label text="{i18n>site}" visible="{= %{PartnerID} !== null }"/><Text text="{Site/Name}" visible="{= %{PartnerID} !== null }"/>
-					<Label text="{i18n>inv.room}"/><Text text="{Room}"/>
-					<Label text="{i18n>contact}" visible="{= %{PartnerID} !== null }"/><Text text="{Contact/FirstName} {Contact/LastName}" visible="{= %{PartnerID} !== null }"/>
-					<core:Title text="{i18n>hardware}"/>
-					<Label text="{i18n>manufacturer}"/><Text text="{Manufacturer}"/>
-					<Label text="{i18n>assetModel}"/><Text text="{Model}"/>
-					<Label text="{i18n>serialNumber}"/><Text text="{SerialNumber}"/>
-					<Label text="{i18n>inventoryNumber}"/><Text text="{InventoryNumber}"/>
-					<core:Title text="{i18n>validity}"/>
-					<Label text="{i18n>inv.ownership}"/><Text text="{parts: [{path: 'Ownership'}, {path: 'OwnershipUntil', targetType: 'any'}], formatter: '.owned'}"/>
-					<Label text="{i18n>inv.purchasedOn}"/><Text text="{path: 'PurchasedOn', targetType: 'any', formatter: '.formatter.day'}"/>
-					<Label text="{i18n>inv.replaceOn}"/><Text text="{path: 'ReplaceOn', targetType: 'any', formatter: '.formatter.day'}"/>
-					<Label text="{i18n>warrantyUntil}"/><Text text="{path: 'WarrantyUntil', targetType: 'any', formatter: '.formatter.day'}"/>
-					<Label text="{i18n>expiresOn}"/><Text text="{path: 'ExpiresOn', targetType: 'any', formatter: '.formatter.day'}"/>
-				</form:SimpleForm>
-			</uxap:blocks></uxap:ObjectPageSubSection></uxap:subSections></uxap:ObjectPageSection>
-			<uxap:ObjectPageSection titleUppercase="false" title="{i18n>relations}"><uxap:subSections><uxap:ObjectPageSubSection><uxap:blocks>
+			<MessageStrip id="foreign" type="Information" showIcon="true" text="{i18n>fd.foreignText}" visible="{= %{Managed} === false }"/>
+		</VBox></f:DynamicPageHeader></f:header>
+		<f:content><VBox renderType="Bare" class="nxWorkHost"><VBox renderType="Bare" class="nxWork">
+				<VBox id="main" renderType="Bare" class="nxStack nxWorkMain"><IconTabBar id="tabs" headerMode="Inline" expandable="false" backgroundDesign="Transparent" class="nxTabs"><items>
+						<IconTabFilter key="history" text="{i18n>fd.history}" count="{= ${hist>/entries/length} || '' }" visible="{= !!${ui>/history} }"><VBox id="historyHost" renderType="Bare" class="nxStack"/></IconTabFilter>
+						<IconTabFilter key="service" text="{i18n>rep.assetSection}" visible="{= !!${session>/can/repair_read} }"><VBox id="serviceHost" renderType="Bare" class="nxStack"/></IconTabFilter>
+						<IconTabFilter key="usage" text="{i18n>mb.asset.usage}" visible="{= !!${session>/can/ci_internal} }"><VBox id="usageHost" renderType="Bare" class="nxStack"/></IconTabFilter>
+						<IconTabFilter key="dependencies" text="{i18n>tab.dependencies}"><VBox renderType="Bare" class="nxStack" id="tab-dependencies">
 				<Table id="relations" autoPopinMode="true" growing="true" noDataText="{i18n>noRelations}" items="{path: 'Relations', parameters: {$$ownRequest: true}, templateShareable: false}">
 					<headerToolbar><Toolbar><Title text="{i18n>relationsOut}" level="H3"/><ToolbarSpacer/><Button id="addRelation" text="{i18n>addRelation}" type="Transparent" press=".onAddRelation" visible="{= !!${session>/can/ci_write} &amp;&amp; %{PartnerID} !== null }"/></Toolbar></headerToolbar>
-					<columns><Column importance="High"><Text text="{i18n>relationKind}"/></Column><Column importance="High"><Text text="{i18n>name}"/></Column><Column importance="Medium"><Text text="{i18n>assetType}"/></Column><Column hAlign="End" width="4rem"><Text text="{i18n>actions}"/></Column></columns>
+					<columns><Column importance="High"><Text text="{i18n>relationKind}"/></Column><Column importance="High"><Text text="{i18n>name}"/></Column><Column importance="Medium"><Text text="{i18n>assetType}"/></Column><Column hAlign="End" width="6rem"><Text text="{i18n>actions}"/></Column></columns>
 					<items><ColumnListItem type="Navigation" press=".onOpenRelated">
 						<Text text="{path: 'Kind', formatter: '.formatter.ciKind'}"/>
 						<ObjectIdentifier title="{Target/Name}" text="{Target/Number}"/>
@@ -56,7 +39,7 @@
 				</Table>
 				<Table id="dependents" autoPopinMode="true" growing="true" noDataText="{i18n>noRelations}" items="{path: 'Dependents', parameters: {$$ownRequest: true}, templateShareable: false}">
 					<headerToolbar><Toolbar><Title text="{i18n>relationsIn}" level="H3"/></Toolbar></headerToolbar>
-					<columns><Column importance="High"><Text text="{i18n>relationKind}"/></Column><Column importance="High"><Text text="{i18n>name}"/></Column><Column importance="Medium"><Text text="{i18n>assetType}"/></Column><Column hAlign="End" width="4rem"><Text text="{i18n>actions}"/></Column></columns>
+					<columns><Column importance="High"><Text text="{i18n>relationKind}"/></Column><Column importance="High"><Text text="{i18n>name}"/></Column><Column importance="Medium"><Text text="{i18n>assetType}"/></Column><Column hAlign="End" width="6rem"><Text text="{i18n>actions}"/></Column></columns>
 					<items><ColumnListItem type="Navigation" press=".onOpenRelated">
 						<Text text="{path: 'Kind', formatter: '.formatter.ciKindReverse'}"/>
 						<ObjectIdentifier title="{Source/Name}" text="{Source/Number}"/>
@@ -65,9 +48,7 @@
 						<customData><core:CustomData key="ref" value="{Source/ID}"/></customData>
 					</ColumnListItem></items>
 				</Table>
-			</uxap:blocks></uxap:ObjectPageSubSection></uxap:subSections></uxap:ObjectPageSection>
-			<uxap:ObjectPageSection titleUppercase="false" title="{i18n>ci.map}" visible="{= ${map>/count} > 0 }"><uxap:subSections><uxap:ObjectPageSubSection><uxap:blocks>
-				<VBox renderType="Bare" class="nxStack">
+			<VBox renderType="Bare" class="nxStack" visible="{= ${map>/count} > 0 }"><Title text="{i18n>ci.map}" level="H2"/>				<VBox renderType="Bare" class="nxStack">
 					<core:InvisibleText id="mapLabel" text="{i18n>ci.mapShow}"/>
 					<SegmentedButton id="mapMode" ariaLabelledBy="mapLabel" selectedKey="{map>/show}"><items><SegmentedButtonItem key="map" text="{i18n>ci.mapGraph}"/><SegmentedButtonItem key="list" text="{i18n>ci.mapList}"/></items></SegmentedButton>
 					<Text class="nxMuted" text="{i18n>ci.mapHint}"/>
@@ -75,14 +56,37 @@
 					<List id="mapList" visible="{= ${map>/show} === 'list' }" items="{path: 'map>/rows', templateShareable: false}" ariaLabelledBy="mapLabel"><StandardListItem title="{map>text}" wrapping="true"/></List>
 					<MessageStrip visible="{= !!${map>/truncated} }" type="Information" showIcon="true" text="{i18n>ci.mapTruncated}"/>
 				</VBox>
-			</uxap:blocks></uxap:ObjectPageSubSection></uxap:subSections></uxap:ObjectPageSection>
-			<uxap:ObjectPageSection titleUppercase="false" title="{i18n>ciImpact}"><uxap:subSections><uxap:ObjectPageSubSection><uxap:blocks>
-				<Text text="{i18n>impactHint}" class="sapUiSmallMarginBottom"/>
+			</VBox><VBox renderType="Bare" class="nxStack" visible="{= !!${impact>/value/0} }"><Title text="{i18n>ciImpact}" level="H2"/>				<Text text="{i18n>impactHint}" class="sapUiSmallMarginBottom"/>
 				<List id="impact" noDataText="{i18n>noImpact}" items="{path: 'impact>/value', templateShareable: false}">
 					<StandardListItem type="Navigation" press=".onOpenImpact" title="{impact>name}" description="{impact>number}" info="{i18n>impactLevel} {impact>depth}"/>
 				</List>
-			</uxap:blocks></uxap:ObjectPageSubSection></uxap:subSections></uxap:ObjectPageSection>
-		</uxap:sections>
-	</uxap:ObjectPageLayout>
+			</VBox><VBox id="itsmHost" renderType="Bare" class="nxStack"/>
+						</VBox></IconTabFilter>
+						<IconTabFilter key="files" text="{i18n>tab.files}"><VBox id="filesHost" renderType="Bare" class="nxStack"/></IconTabFilter>
+				</items></IconTabBar></VBox>
+				<VBox id="side" renderType="Bare" class="nxStack nxWorkSide">
+					<VBox id="deviceCard" renderType="Bare" class="nxCard"><Title text="{i18n>mb.asset.device}" level="H2"/>
+						<form:SimpleForm layout="ResponsiveGridLayout" labelSpanXL="6" labelSpanL="6" labelSpanM="6" labelSpanS="6" columnsXL="1" columnsL="1" columnsM="1" backgroundDesign="Transparent" ariaLabelledBy="title">
+							<Label text="{i18n>number}"/><Text text="{Number}"/>
+							<Label text="{i18n>assetType}"/><Text text="{path: 'Type', formatter: '.formatter.ciType'}"/>
+							<Label text="{i18n>criticality}"/><Text text="{path: 'Criticality', targetType: 'any', formatter: '.formatter.criticality'}"/>
+							<Label text="{i18n>manufacturer}"/><Text text="{= %{Manufacturer} || '–' }"/>
+							<Label text="{i18n>assetModel}"/><Text text="{= %{Model} || '–' }"/>
+							<Label text="{i18n>inventoryNumber}"/><Text text="{= %{InventoryNumber} || '–' }"/>
+							<Label text="{i18n>site}" visible="{= %{PartnerID} !== null }"/><Text text="{= %{Site/Name} || '–' }" visible="{= %{PartnerID} !== null }"/>
+						</form:SimpleForm>
+					</VBox>
+					<VBox id="termsCard" renderType="Bare" class="nxCard"><Title text="{i18n>validity}" level="H2"/>
+						<form:SimpleForm layout="ResponsiveGridLayout" labelSpanXL="6" labelSpanL="6" labelSpanM="6" labelSpanS="6" columnsXL="1" columnsL="1" columnsM="1" backgroundDesign="Transparent" ariaLabelledBy="title">
+							<Label text="{i18n>inv.ownership}"/><Text text="{parts: [{path: 'Ownership'}, {path: 'OwnershipUntil', targetType: 'any'}], formatter: '.owned'}"/>
+							<Label text="{i18n>inv.purchasedOn}"/><Text text="{path: 'PurchasedOn', targetType: 'any', formatter: '.formatter.day'}"/>
+							<Label text="{i18n>inv.replaceOn}"/><Text text="{path: 'ReplaceOn', targetType: 'any', formatter: '.formatter.day'}"/>
+							<Label text="{i18n>warrantyUntil}"/><Text text="{path: 'WarrantyUntil', targetType: 'any', formatter: '.formatter.day'}"/>
+							<Label text="{i18n>expiresOn}"/><Text text="{path: 'ExpiresOn', targetType: 'any', formatter: '.formatter.day'}"/>
+						</form:SimpleForm>
+					</VBox>
+				</VBox>
+		</VBox></VBox></f:content>
+	</f:DynamicPage>
 	<IllustratedMessage visible="{= !${ui>/found} }" illustrationType="sapIllus-PageNotFound" title="{i18n>notFoundTitle}" description="{i18n>notFoundText}"/>
 </mvc:View>

@@ -255,7 +255,7 @@ describe("Reparatur", () => {
     ok(await nord.call("PATCH", `${R}/repairs/${id}`, { diagnosis: "Netzteil defekt", assigneeId: alex }, any), 200);
     return id as string;
   };
-  const estimate = async (id: string, price: string) => ok(await post(`repairs/${id}/estimates`, { validUntil: "2027-12-31", items: [{ kind: "labor", name: "Arbeit", quantity: "1", unit: "Std.", unitPrice: price }] }));
+  const estimate = async (id: string, price: string) => ok(await post(`repairs/${id}/estimates`, { validUntil: "2027-12-31", items: [{ productId: (await one("SELECT id FROM product WHERE name = 'Werkstattarbeit'")).id, quantity: "1", unitPrice: price }] }));
   test("Voranschlag, Entscheidung, abholbereit, zurückgegeben", async () => {
     const id = await repair("Notebook A");
     expect(await mails()).toEqual([]);

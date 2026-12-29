@@ -5,14 +5,17 @@
 				<MessageStrip type="Warning" showIcon="true" text="{contact>/undeliverable/text}"/>
 				<Button id="reachable" text="{i18n>mbx.reachable}" press=".onReachable" visible="{= !!${session>/can/partner_write} }"/>
 			</VBox>
-			<form:SimpleForm editable="true" layout="ColumnLayout" columnsXL="2" labelSpanL="12" labelSpanM="12" labelSpanS="12" columnsL="2" columnsM="2" singleContainerFullSize="false">
+			<form:SimpleForm editable="true" layout="ResponsiveGridLayout" labelSpanL="12" labelSpanM="12" labelSpanS="12" columnsXL="3" columnsL="3" columnsM="2" singleContainerFullSize="false">
+				<core:Title text="{i18n>ma.g.person}"/>
 				<Label text="{i18n>salutation}"/><Input value="{contact>/Salutation}" app:field="Salutation"/>
 				<Label text="{i18n>firstName}"/><Input value="{contact>/FirstName}" app:field="FirstName"/>
 				<Label text="{i18n>lastName}" required="true"/><Input value="{contact>/LastName}" app:field="LastName"/>
 				<Label text="{i18n>jobTitle}"/><Input value="{contact>/JobTitle}" app:field="JobTitle"/>
+				<core:Title text="{i18n>ma.g.reach}"/>
 				<Label text="{i18n>email}"/><Input value="{contact>/Email}" app:field="Email" type="Email"/>
 				<Label text="{i18n>phone}"/><Input value="{contact>/Phone}" app:field="Phone" type="Tel"/>
 				<Label text="{i18n>mobile}"/><Input value="{contact>/Mobile}" app:field="Mobile" type="Tel"/>
+				<core:Title text="{i18n>ma.g.use}"/>
 				<Label text="{i18n>site}"/><Select selectedKey="{contact>/SiteID}" forceSelection="false" items="{path: 'contact>/sites', templateShareable: false}"><core:Item key="{contact>ID}" text="{contact>Name}"/></Select>
 				<Label text=""/><CheckBox text="{i18n>primaryContact}" selected="{contact>/IsPrimary}"/>
 				<Label text=""/><CheckBox id="statusMail" text="{i18n>itm.sp.contactMail}" selected="{contact>/StatusMail}" wrapping="true"/>

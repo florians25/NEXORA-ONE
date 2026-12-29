@@ -7,8 +7,7 @@ import MessageBox from "sap/m/MessageBox";
 import MessageToast from "sap/m/MessageToast";
 import type Table from "sap/m/Table";
 import type { Route$PatternMatchedEvent } from "sap/ui/core/routing/Route";
-import type ObjectPageLayout from "sap/uxap/ObjectPageLayout";
-import type ObjectPageSection from "sap/uxap/ObjectPageSection";
+import type VBox from "sap/m/VBox";
 import type Event from "sap/ui/base/Event";
 import type Control from "sap/ui/core/Control";
 import type Context from "sap/ui/model/odata/v4/Context";
@@ -29,6 +28,10 @@ import AssetBase, { emptyAsset } from "./AssetBase";
 import { itsmRows } from "../service/itsmTools";
 import { RecordExtras } from "../service/recordExtras";
 import { addDocumentSection, loadDocumentSection } from "../service/documents";
+import { addFlowSection, loadDocumentFlow } from "../service/documentFlow";
+import { addRelated } from "../service/related";
+import { foldCard } from "../service/foldCard";
+import { DocPage } from "../service/docPage";
 
 interface InventoryItem extends HandoverItem { partnerId: string; contactId: string | null; status: string; specKeys: string[]; specs: Record<string, string> }
 interface RawNode { id: string; name: string; type: string; status: string; depth: number }
@@ -43,15 +46,21 @@ export default class Asset extends AssetBase {
 	inv = inventoryFormatter;
 	private inventoryLoad = Promise.resolve();
 	private assetId: string;
+	private work: DocPage;
 
 	onInit() {
-		this.setJson("ui", { found: true });
+		this.setJson("ui", { found: true, history: this.mayHistory(), mayRepair: this.may("repair.write"), mayTicket: false });
 		this.setJson("ci", emptyAsset());
 		this.setJson("impact", { value: [] });
 		this.setJson("inv", {});
 		this.setJson("itsm", { rows: [] });
 		this.setJson("map", { nodes: [], edges: [], rows: [], show: "map" });
 		this.setJson("relation", { Kind: "depends_on", TargetID: "", targets: [] });
+		this.work = new DocPage(this, "asset", ["deviceCard", "termsCard"]);
+		addRelated(this, 0, [
+			{ id: "newTicket", text: this.text("createTicket"), model: "ui", path: "/mayTicket", press: () => void this.onNewTicket() },
+			{ id: "newRepair", text: this.text("rep.create"), model: "ui", path: "/mayRepair", press: () => this.onNewRepair() }
+		]);
 		const sections = this.addPermittedSections();
 		this.router().getRoute("asset")!.attachPatternMatched(async (event: Route$PatternMatchedEvent) => {
 			const { id } = event.getParameter("arguments") as { id: string };
@@ -62,14 +71,15 @@ export default class Asset extends AssetBase {
 	private may(permission: string) { return this.session().permissions.includes(permission); }
 	/** Abschnitte mit geschützten Bindungen erst laden, wenn das Recht besteht. */
 	private async addPermittedSections() {
-		const page = this.byId("page") as ObjectPageLayout;
-		const load = async (name: string) => await this.loadFragment({ name: `nexora.web.fragment.${name}`, addToDependents: false }) as ObjectPageSection;
-		if (this.may("ci.internal")) { page.insertSection(await load("AssetInternal"), 1); page.insertSection(await load("AssetInventory"), 1); }
-		if (this.mayHistory()) { this.setJson("hist", { kind: "all" }); page.insertSection(await load("AssetHistory"), 1); }
-		if (this.mayService()) { this.setJson("svc", {}); page.addSection(await load("AssetRepairs")); }
-		if (this.may("ci.internal")) page.addSection(await load("AssetItsm"));
-		if (this.mayOrigin()) { this.setJson("origin", { value: [] }); page.addSection(await load("AssetOrigin")); }
+		if (this.mayHistory()) { this.setJson("hist", { kind: "all" }); await this.work.place("AssetHistory", "historyHost"); }
+		if (this.mayService()) { this.setJson("svc", {}); await this.work.place("AssetRepairs", "serviceHost"); }
+		if (this.may("ci.internal")) {
+			await this.work.place("AssetInventory", "usageHost"); await this.work.place("AssetItsm", "itsmHost"); await this.work.place("AssetInternal", "side");
+			foldCard(this, "asset-internalCard", this.byId("internalCard") as VBox, true);
+		}
+		if (this.mayOrigin()) { this.setJson("origin", { value: [] }); await this.work.place("AssetOrigin", this.may("ci.internal") ? "usageHost" : "tab-dependencies"); }
 		await addDocumentSection(this);
+		await addFlowSection(this);
 	}
 	private mayHistory() { return ["ticket.internal", "repair.read", "order.internal", "stock.read", "ci.internal"].some((x) => this.may(x)); }
 	private mayService() { return this.may("repair.read"); }
@@ -91,17 +101,19 @@ export default class Asset extends AssetBase {
 					const error = event.getParameter("error") as (Error & { status?: number }) | undefined;
 					if (error?.status === 404) this.json("ui").setProperty("/found", false);
 					else if (error) this.showError(error);
+					else { this.json("ui").setProperty("/mayTicket", !!this.context().getProperty("PartnerID") && this.may("ticket.create") && this.may("ci.write")); this.work.settle(id); }
 				}
 			}
 		});
 		void this.loadImpact();
-		void (this.custom ??= new RecordExtras(this, "asset", "page", () => this.custom!.load(this.assetId))).load(id);
+		void (this.custom ??= new RecordExtras(this, "asset", "side", () => this.custom!.load(this.assetId))).load(id);
 		void this.loadService();
 		void this.loadOrigin();
 		void this.loadHistory();
 		void loadDocumentSection(this, "asset", id, () => (this.context()?.getProperty("PartnerID") as string | undefined) ?? null);
 		if (this.may("ci.internal")) void this.loadItsm();
-		void this.loadInventory();
+		void this.loadInventory().then(() => { if (id === this.assetId) this.work.settle(id); });
+		void loadDocumentFlow(this, "asset", id).catch((e: unknown) => { if ((e as { status?: number }).status !== 404) this.showError(e); });
 	}
 	// ── Verlauf: Tickets, Reparaturen, Aufträge, Lieferung und Übergaben in einer Liste ──
 	private async loadHistory() {
@@ -190,6 +202,21 @@ export default class Asset extends AssetBase {
 	onNewRepair() { this.router().navTo("repairs", { "?query": { newForDevice: this.assetId } }); }
 	onOpenRepair(event: ListItemBase$PressEvent) { this.router().navTo("repair", { id: event.getSource().data("ref") as string }); }
 	onOpenOrder(event: ListItemBase$PressEvent) { this.router().navTo("order", { id: event.getSource().data("ref") as string }); }
+	onOpenPartner() { this.router().navTo("partner", { id: this.context().getProperty("PartnerID") as string }); }
+	/** Ticket des Kunden, gleich mit diesem Gerät verbunden */
+	private async onNewTicket() {
+		let id = "";
+		const saved = await openRecord(this, {
+			title: `${this.text("createTicket")}: ${this.context().getProperty("Name") as string}`, saveText: this.text("createTicket"), data: { Type: "incident", Title: "", Description: "" },
+			fields: [
+				{ name: "Type", label: "ticketType", type: "select", options: ["incident", "request"].map((key) => ({ key, text: this.text(`ticketType.${key}`) })) },
+				{ name: "Title", label: "ticketTitle", required: true, maxLength: 200 }, { name: "Description", label: "description", type: "area", required: true }
+			],
+			save: async (v) => { id = (await request<{ ID: string }>("POST", "/odata/v4/Tickets", { PartnerID: this.context().getProperty("PartnerID") as string, Type: v.Type, Title: v.Title, Description: v.Description })).ID; }
+		});
+		if (saved && (await this.run(() => request("POST", "/odata/v4/TicketItems", { TicketID: id, CiID: this.assetId })))) MessageToast.show(this.text("saved"));
+		if (id) this.router().navTo("ticket", { id });
+	}
 	async onMeter() {
 		const unit = (this.json("svc").getProperty("/readings/0/unit") as string | undefined) ?? "";
 		if (await new MaintenanceDialogs(this).meter(this.assetId, this.context().getProperty("Name") as string, unit)) { MessageToast.show(this.text("saved")); await this.loadService(); }

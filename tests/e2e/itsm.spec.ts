@@ -1,7 +1,7 @@
 import { createHmac } from "node:crypto";
 import AxeBuilder from "@axe-core/playwright";
 import { type Browser, expect, type Locator, type Page, test } from "@playwright/test";
-import { expectClean, heading, login, openSection, portalLogin, problems, unique, watch, mask } from "./helpers.ts";
+import { expectClean, heading, login, portalLogin, problems, unique, watch, mask, openSection } from "./helpers.ts";
 
 watch();
 test.slow();
@@ -77,6 +77,7 @@ test("Ticket: Warteschlange, Tag, Checkliste, Workaround, Unter-Ticket und Zusam
 
   await select(page, page, "Warteschlange", "Infrastruktur");
   await expect.poll(async () => (await api(page, "GET", `/api/v1/itsm/tickets/${created.ID}`)).queueName).toBe("Infrastruktur");
+  await openSection(page, "Checkliste");
   await page.getByRole("button", { name: "Aus Vorlage" }).click();
   await page.getByRole("menuitem", { name: "Neuer Arbeitsplatz" }).click();
   await expect(page.getByRole("heading", { name: "Checkliste (0/4)" })).toBeVisible();
@@ -84,6 +85,7 @@ test("Ticket: Warteschlange, Tag, Checkliste, Workaround, Unter-Ticket und Zusam
   await expect(page.getByRole("heading", { name: "Checkliste (1/4)" })).toBeVisible();
 
   // Bekannter Fehler wird vorgeschlagen, der Workaround landet in der Antwort
+  await openSection(page, "Verlauf");
   await page.getByRole("button", { name: "Workaround in Antwort einfügen" }).first().click();
   await expect(page.getByRole("textbox", { name: "Nachricht" })).toHaveValue(/Druckdienst an der Kasse neu starten/);
   await page.getByRole("button", { name: "Antwortvorlagen" }).click();

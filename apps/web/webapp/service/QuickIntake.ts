@@ -67,7 +67,7 @@ export default class QuickIntake {
 			const mayNew = this.may("partner.walkin") || this.may("partner.write");
 			const dialog = new Dialog({
 				title: this.text("fd.quick"), contentWidth: "40rem", initialFocus: field,
-				content: [new VBox({ renderType: "Bare", items: [new Label({ text: this.text("fd.search"), labelFor: field }), field, new Text({ text: this.text("fd.searchText") }).addStyleClass("nxMuted"), list] }).addStyleClass("nxStack sapUiContentPadding")],
+				content: [new VBox({ renderType: "Bare", items: [new Label({ text: this.text("fd.search"), labelFor: field }), field, new Text({ text: this.text("fd.searchText") }).addStyleClass("nxMuted"), list] }).addStyleClass("nxStack sapUiSmallMargin")],
 				buttons: [...(mayNew ? [new Button({ text: this.text("fd.newCustomer"), type: "Emphasized", press: () => pick({}) })] : []), new Button({ text: this.text("cancel"), press: () => dialog.close() })],
 				afterClose: () => { dialog.destroy(); resolve(result); }
 			});

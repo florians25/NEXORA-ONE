@@ -1,42 +1,91 @@
 import type { FastifyInstance } from "fastify";
-import { add, addDays, isPrice, isQuantity, lineAmount, salesTotals, type TaxClass } from "@nexora/domain";
+import { add, addDays, isPrice, isQuantity, isZero, lineAmount, multiply, salesTotals, subtract, type TaxClass } from "@nexora/domain";
 import type { Client, Database, Principal } from "../../db.ts";
 import { AppError } from "../../errors.ts";
 import { requirePrincipal } from "../auth.ts";
 import { assertOnlineContract } from "../consumer.ts";
 import { smallBusinessOn } from "../finance/invoices.ts";
-import { idOf, idParams } from "../rest.ts";
-import { invalid, noteSchema, nullableDay, priceSchema, quantitySchema, today } from "../supply/core.ts";
+import { idOf, idParams, uuid } from "../rest.ts";
+import { loadProduct, priceFor, type ProductRow } from "../sales/pricing.ts";
+import { invalid, noteSchema, nullableDay, nullableUuid, priceSchema, quantitySchema, today } from "../supply/core.ts";
 import { approval, changeStatus, costLines, laborRate, loadRepair, lockRepair, logEvent, touch, type RepairRow } from "./core.ts";
 import { informRepair } from "./overrun.ts";
 import { estimatePaper, readPaper, savePaper, sendPdf } from "./papers.ts";
 
 // Kostenvoranschlag: jede Fassung ist mit ihrem PDF festgeschrieben, die Entscheidung hängt an dessen Prüfsumme.
 
-export interface EstimateItem { kind: "labor" | "part" | "flat" | "charge"; name: string; quantity: string; unit?: string; unitPrice: string; taxClass?: TaxClass }
+type LineKind = "labor" | "part" | "flat" | "charge";
+/** Position einer neuen Fassung: Bezeichnung, Art, Einheit und Steuerklasse stehen im Artikel und kommen nie vom Aufrufer. */
+export interface EstimateItem { productId?: string | null; description?: string; quantity: string; unitPrice: string }
+interface Settings { labor: string | null; diagnosis: string | null; days: number }
+const settings = async (c: Client): Promise<Settings> => (await c.query("SELECT labor_product_id AS labor, diagnosis_product_id AS diagnosis, estimate_valid_days AS days FROM repair_settings")).rows[0];
+const kindOf = (x: ProductRow, s: Settings): LineKind => (x.id === s.diagnosis ? "charge" : x.kind === "service" ? "labor" : x.kind === "flat" ? "flat" : "part");
+const HOUR = "HUR";
+
 export async function sendEstimate(c: Client, p: Principal, o: RepairRow, b: { items: EstimateItem[]; note?: string | undefined; validUntil?: string | null | undefined }): Promise<{ id: string; revision: number; version: number }> {
   if (!["diagnosis", "waiting_approval", "parts", "in_repair"].includes(o.status)) throw new AppError(409, "STATE_INVALID");
   if (!o.diagnosis.trim()) throw invalid("diagnosis", "REQUIRED");
   if (!b.items.length) throw new AppError(422, "REPAIR_ESTIMATE_EMPTY");
-  const day = await today(c), validUntil = b.validUntil ?? addDays(day, (await c.query("SELECT estimate_valid_days AS n FROM repair_settings")).rows[0].n);
+  const day = await today(c), s = await settings(c), validUntil = b.validUntil ?? addDays(day, s.days);
   if (validUntil < day) throw invalid("validUntil");
-  for (const [i, x] of b.items.entries()) {
-    if (!x.name.trim()) throw invalid(`items/${i}/name`, "REQUIRED");
+  const products = new Map(((await c.query("SELECT id, number, kind, name, unit, tax_class, active FROM product WHERE id = ANY($1)", [b.items.map((x) => x.productId).filter(Boolean)])).rows as ProductRow[]).map((x) => [x.id, x]));
+  const lines = b.items.map((x, i) => {
+    const product = products.get(x.productId ?? "");
+    if (!product) throw invalid(`items/${i}/name`, "ESTIMATE_PRODUCT_REQUIRED");
+    if (!product.active) throw invalid(`items/${i}/name`, "ESTIMATE_PRODUCT_INACTIVE");
     if (!isQuantity(x.quantity)) throw invalid(`items/${i}/quantity`);
     if (!isPrice(x.unitPrice)) throw invalid(`items/${i}/unitPrice`);
-  }
-  const t = salesTotals(b.items.map((x) => ({ kind: "item", quantity: x.quantity, unitPrice: x.unitPrice, discountPercent: "0", taxClass: x.taxClass ?? "standard", unitCost: null, optional: false, selected: true })), "0", day, await smallBusinessOn(c, day));
+    return { ...x, product };
+  });
+  const t = salesTotals(lines.map((x) => ({ kind: "item", quantity: x.quantity, unitPrice: x.unitPrice, discountPercent: "0", taxClass: x.product.tax_class, unitCost: null, optional: false, selected: true })), "0", day, await smallBusinessOn(c, day));
   await c.query("UPDATE repair_estimate SET status = 'superseded' WHERE order_id = $1 AND status = 'sent'", [o.id]);
   const { rows } = await c.query(
     `INSERT INTO repair_estimate (tenant_id, order_id, revision, note, valid_until, net_total, tax_total, gross_total) SELECT $1,$2,(SELECT coalesce(max(revision), 0) + 1 FROM repair_estimate WHERE order_id = $2),$3,$4,$5,$6,$7 RETURNING id, revision`,
     [p.tenantId, o.id, b.note?.trim() ?? "", validUntil, t.net, t.tax, t.gross]);
-  for (const [i, x] of b.items.entries())
-    await c.query("INSERT INTO repair_estimate_item (tenant_id, estimate_id, position, kind, name, quantity, unit, unit_price, net_amount, tax_class) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)",
-      [p.tenantId, rows[0].id, i + 1, x.kind, x.name.trim(), x.quantity, x.unit?.trim() || "Stück", x.unitPrice, lineAmount(x.quantity, x.unitPrice), x.taxClass ?? "standard"]);
+  for (const [i, x] of lines.entries())
+    await c.query("INSERT INTO repair_estimate_item (tenant_id, estimate_id, position, kind, product_id, product_number, name, description, quantity, unit, unit_price, net_amount, tax_class) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)",
+      [p.tenantId, rows[0].id, i + 1, kindOf(x.product, s), x.product.id, x.product.number, x.product.name, x.description?.trim() ?? "", x.quantity, x.product.unit, x.unitPrice, lineAmount(x.quantity, x.unitPrice), x.product.tax_class]);
   await savePaper(c, p, "estimate", rows[0].id, { orderId: o.id }, await estimatePaper(c, p, rows[0].id));
   await logEvent(c, p, o.id, "estimate", `Fassung ${rows[0].revision}`);
   const version = o.status === "waiting_approval" ? await touch(c, o.id) : await changeStatus(c, p, o, { status: "waiting_approval" });
   return { id: rows[0].id, revision: rows[0].revision, version };
+}
+
+/** Zeile des Vorschlags. Ohne Artikel nennt `label`, wofür noch einer zu wählen ist. */
+export interface DraftItem { productId: string | null; number: string; name: string; label: string; kind: LineKind; quantity: string; unit: string; unitPrice: string; taxClass: TaxClass }
+/** Vorschlag für einen Artikel: Für Arbeit gilt der Stundensatz dieser Reparatur, für die Diagnose ihre Pauschale, sonst der Verkaufspreis des Kunden. */
+async function proposeProduct(c: Client, p: Principal, o: RepairRow, productId: string, quantity: string): Promise<DraftItem> {
+  const x = await loadProduct(c, productId), s = await settings(c), day = await today(c);
+  const agreed = x.id === s.labor && x.unit_code === HOUR ? (await laborRate(c, o, p.userId, day)).rate : x.id === s.diagnosis && !isZero(o.diagnosis_fee) ? o.diagnosis_fee : null;
+  const price = await priceFor(c, x, o.partner_id, quantity, day);
+  return {
+    productId: x.id, number: x.number, name: x.name, label: x.name, kind: kindOf(x, s), quantity, unit: x.unit, taxClass: x.tax_class,
+    // Der Voranschlag kennt keine Rabattspalte: Der Preis ist schon der nach Rabatt
+    unitPrice: agreed ?? multiply([price.unitPrice, subtract("100", price.discountPercent), "0.01"], 4),
+  };
+}
+/** Vorschlag aus erfasster Zeit, geplanten Teilen und Kosten. Was sich keinem aktiven Artikel zuordnen lässt, bleibt als Zeile ohne Artikel stehen. */
+async function draftItems(c: Client, p: Principal, o: RepairRow): Promise<{ items: DraftItem[]; rate: string | null }> {
+  const s = await settings(c), lines = await costLines(c, o), { rate } = await laborRate(c, o, p.userId, await today(c));
+  const minutes = new Map((await c.query("SELECT id, minutes, hourly_rate::text AS rate FROM repair_labor WHERE order_id = $1", [o.id])).rows.map((x) => [x.id as string, x as { minutes: number; rate: string | null }]));
+  const wanted = [s.labor, s.diagnosis, ...lines.map((l) => l.productId)].filter(Boolean);
+  const products = new Map(((await c.query("SELECT id, number, kind, name, unit, unit_code, tax_class FROM product WHERE id = ANY($1) AND active", [wanted])).rows as ProductRow[]).map((x) => [x.id, x]));
+  const row = (productId: string | null, label: string, kind: LineKind, quantity: string, unit: string, unitPrice: string): DraftItem => {
+    const x = products.get(productId ?? "");
+    return x ? { productId: x.id, number: x.number, name: x.name, label, kind: kindOf(x, s), quantity, unit: x.unit, unitPrice, taxClass: x.tax_class } : { productId: null, number: "", name: "", label, kind, quantity, unit, unitPrice, taxClass: "standard" };
+  };
+  // Der Satz gilt je Stunde; ein Arbeitsartikel mit anderer Einheit passt nicht. Ohne Satz gilt der Preis des Artikels
+  const work = products.get(s.labor ?? "")?.unit_code === HOUR ? s.labor : null, base = rate ?? (work ? (await proposeProduct(c, p, o, work, "1")).unitPrice : "0");
+  const labor = (quantity: string, price: string | null) => row(work, "Werkstattarbeit", "labor", quantity, "Std.", price ?? base);
+  const items = lines.map((l) => {
+    const m = l.kind === "labor" ? minutes.get(l.source.id) : undefined;
+    // Auf Tausendstel Stunden aufgerundet, damit die Freigabe die erfasste Zeit deckt
+    if (m) return labor((Math.ceil(m.minutes * 50 / 3) / 1000).toFixed(3), m.rate);
+    return l.kind === "diagnosis" ? row(s.diagnosis, l.name, "charge", l.quantity, l.unit, l.unitPrice) : row(l.productId, l.name, l.kind as LineKind, l.quantity, l.unit, l.unitPrice);
+  });
+  // Die Arbeit steht zum Zeitpunkt des Voranschlags noch bevor
+  if (o.billing === "effort" && !lines.some((l) => l.kind === "labor")) items.unshift(labor("1", null));
+  return { items, rate };
 }
 
 export interface Decision { decision: "accept" | "reject"; name: string; note?: string | undefined; sha256: string; channel: "portal" | "link" | "onsite" | "phone" | "written" }
@@ -72,20 +121,24 @@ export async function decideEstimate(c: Client, p: Principal, estimateId: string
 export async function repairEstimateRoutes(app: FastifyInstance, { db }: { db: Database }) {
   const read = { permission: "repair.read" }, write = { permission: "repair.write" };
   const meta = (summary: string, more: object = {}) => ({ tags: ["repair"], summary, ...more });
-  app.get("/api/v1/repairs/:id/estimate-draft", { config: write, schema: meta("Vorschlag für den Voranschlag aus erfasster Zeit, geplanten Teilen und Kosten", { params: idParams }) }, async (req) => {
+  app.get("/api/v1/repairs/:id/estimate-draft", { config: write, schema: meta("Vorschlag für den Voranschlag aus erfasster Zeit, geplanten Teilen und Kosten. Zeilen ohne passenden Artikel haben productId null; label nennt, wofür er fehlt", { params: idParams }) }, async (req) => {
     const p = requirePrincipal(req);
     return db.asPrincipal(p, async (c) => {
-      const o = await loadRepair(c, idOf(req)), lines = await costLines(c, o), { rate } = await laborRate(c, o, p.userId, await today(c));
-      const items = lines.map((l) => ({ kind: l.kind === "diagnosis" ? "charge" : l.kind, name: l.name, quantity: l.quantity, unit: l.unit, unitPrice: l.unitPrice, taxClass: l.taxClass }));
-      // Die Arbeit steht zum Zeitpunkt des Voranschlags noch bevor
-      if (o.billing === "effort" && !lines.some((l) => l.kind === "labor")) items.unshift({ kind: "labor", name: "Werkstattarbeit", quantity: "1", unit: "Std.", unitPrice: rate ?? "0", taxClass: "standard" });
+      const { items, rate } = await draftItems(c, p, await loadRepair(c, idOf(req)));
       return { items, net: add("0", ...items.map((i) => lineAmount(i.quantity, i.unitPrice))), hourlyRate: rate };
     });
   });
+  // Artikel verlangen zusätzlich ihr eigenes Leserecht
+  app.get("/api/v1/repairs/:id/estimate-products/:productId", { config: write, schema: meta("Artikel als Vorschlag für eine Position des Voranschlags, mit dem Preis dieses Kunden", {
+    params: { type: "object", required: ["id", "productId"], properties: { id: uuid, productId: uuid } }, querystring: { type: "object", additionalProperties: false, properties: { quantity: quantitySchema } } }) }, async (req) => {
+    const p = requirePrincipal(req), { quantity } = req.query as { quantity?: string };
+    if (p.partnerId || !p.permissions.has("product.read")) throw new AppError(403, "FORBIDDEN");
+    return db.asPrincipal(p, async (c) => proposeProduct(c, p, await loadRepair(c, idOf(req)), (req.params as { productId: string }).productId, quantity && isQuantity(quantity) ? quantity : "1"));
+  });
   app.post("/api/v1/repairs/:id/estimates", {
-    config: write, schema: meta("Kostenvoranschlag als unveränderliche Fassung ausstellen; der Auftrag wartet danach auf die Freigabe. Eine offene Fassung wird ersetzt. Verlangt If-Match", { params: idParams, body: {
-      type: "object", additionalProperties: false, required: ["items"], properties: { note: noteSchema, validUntil: nullableDay, items: { type: "array", maxItems: 100, items: { type: "object", additionalProperties: false, required: ["kind", "name", "quantity", "unitPrice"], properties: {
-        kind: { type: "string", enum: ["labor", "part", "flat", "charge"] }, name: { type: "string", maxLength: 200 }, quantity: quantitySchema, unit: { type: "string", maxLength: 20 }, unitPrice: priceSchema, taxClass: { type: "string", enum: ["standard", "reduced", "exempt"] } } } } } } }),
+    config: write, schema: meta("Kostenvoranschlag als unveränderliche Fassung ausstellen; der Auftrag wartet danach auf die Freigabe. Eine offene Fassung wird ersetzt. Jede Position nennt einen aktiven Artikel (sonst 422 an items/N/name); Bezeichnung, Einheit und Steuerklasse kommen aus ihm. Verlangt If-Match", { params: idParams, body: {
+      type: "object", additionalProperties: false, required: ["items"], properties: { note: noteSchema, validUntil: nullableDay, items: { type: "array", maxItems: 100, items: { type: "object", additionalProperties: false, required: ["quantity", "unitPrice"], properties: {
+        productId: nullableUuid, description: { type: "string", maxLength: 500 }, quantity: quantitySchema, unitPrice: priceSchema } } } } } }),
   }, async (req, reply) => {
     const p = requirePrincipal(req);
     return reply.code(201).send(await db.asPrincipal(p, async (c) => sendEstimate(c, p, await lockRepair(c, idOf(req), req.headers["if-match"]), req.body as { items: EstimateItem[] })));

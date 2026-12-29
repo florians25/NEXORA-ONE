@@ -1,12 +1,11 @@
 <VBox xmlns="sap.m" renderType="Bare" class="nxStack">
-	<Table id="checks" autoPopinMode="true" contextualWidth="Auto" noDataText="{i18n>rep.noChecks}" items="{path: 'd>/checks', templateShareable: false}">
-		<headerToolbar><OverflowToolbar><Title text="{i18n>rep.checks}" level="H2"/><ToolbarSpacer/><Button id="addChecks" text="{i18n>rep.addChecks}" type="Transparent" press=".onAddChecks" visible="{= !!${d>/editable} }"/></OverflowToolbar></headerToolbar>
-		<columns><Column importance="High"><Text text="{i18n>rep.checkTitle}"/></Column><Column importance="Low" width="8rem"><Text text="{i18n>rep.phaseLabel}"/></Column><Column importance="Medium" width="8rem"><Text text="{i18n>rep.limits}"/></Column><Column importance="Medium" width="7rem"><Text text="{i18n>rep.measured}"/></Column><Column importance="High" width="9rem"><Text text="{i18n>rep.resultLabel}"/></Column><Column importance="High" width="10rem" hAlign="End"><Text text="{i18n>actions}"/></Column></columns>
+	<HBox renderType="Bare" justifyContent="SpaceBetween" alignItems="Center" class="nxRow"><Title id="checksTitle" text="{i18n>rep.checks}" level="H2"/><Button id="addChecks" text="{i18n>rep.addChecks}" press=".onAddChecks" visible="{= !!${d>/editable} }"/></HBox>
+	<Text class="nxMuted" text="{i18n>rep.noChecks}" visible="{= !( ${d>/checks/length} > 0 ) }"/>
+	<Table id="checks" ariaLabelledBy="checksTitle" visible="{= ${d>/checks/length} > 0 }" autoPopinMode="true" contextualWidth="Auto" noDataText="{i18n>rep.noChecks}" items="{path: 'd>/checks', templateShareable: false}">
+		<columns><Column importance="High"><Text text="{i18n>rep.checkTitle}"/></Column><Column importance="Medium" width="8rem"><Text text="{i18n>rep.measured}"/></Column><Column importance="High" width="9rem"><Text text="{i18n>rep.resultLabel}"/></Column><Column importance="High" width="10rem" hAlign="End"><Text text="{i18n>actions}"/></Column></columns>
 		<items><ColumnListItem>
-			<ObjectIdentifier title="{d>title}" text="{d>note}"/>
-			<Text text="{path: 'd>phase', formatter: '.rf.phase'}"/>
-			<Text text="{parts: ['d>minValue', 'd>maxValue', 'd>unit'], formatter: '.rf.limits'}"/>
-			<Text text="{parts: ['d>measured', 'd>unit'], formatter: '.rf.measured'}"/>
+			<VBox renderType="Bare"><ObjectIdentifier title="{d>title}" text="{path: 'd>phase', formatter: '.rf.phase'}"/><Text class="nxMuted" text="{d>note}" visible="{= !!${d>note} }"/></VBox>
+			<VBox renderType="Bare"><Text text="{parts: ['d>measured', 'd>unit'], formatter: '.rf.measured'}"/><Text class="nxMuted" text="{parts: ['d>minValue', 'd>maxValue', 'd>unit'], formatter: '.rf.limits'}"/></VBox>
 			<VBox renderType="Bare"><ObjectStatus text="{path: 'd>result', formatter: '.rf.check'}" state="{path: 'd>result', formatter: '.rf.checkState'}"/><Text class="nxMuted" text="{d>doneBy}" visible="{= !!${d>doneBy} }"/></VBox>
 			<HBox renderType="Bare" wrap="Wrap" justifyContent="End" class="repActions"><Button text="{i18n>rep.pass}" icon="sap-icon://accept" press=".onPassCheck" tooltip="{i18n>rep.pass}: {d>title}" visible="{= !!${d>/editable} &amp;&amp; ${d>result} === 'open' }"/><Button icon="sap-icon://edit" type="Transparent" tooltip="{i18n>edit}: {d>title}" press=".onEditCheck" visible="{= !!${d>/editable} }"/></HBox>
 		</ColumnListItem></items>

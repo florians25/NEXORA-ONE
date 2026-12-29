@@ -58,7 +58,7 @@ export default abstract class ContractBase extends OrderBase {
 	}
 
 	/** Vertrag anlegen oder Kopfdaten ändern; liefert die ID */
-	protected async editContract(k?: ContractHead, partner?: string): Promise<string | undefined> {
+	protected async editContract(k?: ContractHead, partner?: string, preset: Values = {}): Promise<string | undefined> {
 		let id = k?.ID, data: Values = {}, owners: Option[] = [NONE], policies: Option[] = [NONE];
 		const draft = !k || k.Status === "draft";
 		if (!(await this.run(async () => {
@@ -71,20 +71,19 @@ export default abstract class ContractBase extends OrderBase {
 			data = {
 				isNew: !k, draft, PartnerID: k?.PartnerID ?? partner ?? "", partnerName: name.Name, Kind: k?.Kind ?? "managed_services", Title: k?.Title ?? "", Description: k?.Description ?? "", InternalNote: k?.InternalNote ?? "", CustomerReference: k?.CustomerReference ?? "",
 				StartDate: k?.StartDate ?? berlinDay(), EndDate: k?.EndDate ?? "", BillingFrom: k?.BillingFrom ?? "", MinTermMonths: String(k?.MinTermMonths ?? 12), RenewalMonths: String(k?.RenewalMonths ?? 12), NoticeCount: String(k?.NoticeCount ?? 3), NoticeUnit: k?.NoticeUnit ?? "month",
-				NoticeTo: k?.NoticeTo ?? "term_end", SlaPolicyID: k?.SlaPolicyID ?? "", OwnerID: k ? k.OwnerID ?? "" : this.session().id, DevicesOnly: k?.DevicesOnly ?? false
+				NoticeTo: k?.NoticeTo ?? "term_end", SlaPolicyID: k?.SlaPolicyID ?? "", OwnerID: k ? k.OwnerID ?? "" : this.session().id, DevicesOnly: k?.DevicesOnly ?? false, ...preset
 			};
 		}))) return undefined;
 		const saved = await openRecord(this, {
 			title: this.text(k ? "con.edit" : "con.create"), saveText: this.text(k ? "save" : "create"), data,
 			fields: [
-				{ name: "PartnerID", label: "customer", type: "partner", required: true, visible: "!!${r>/isNew}" }, { name: "Title", label: "con.title", required: true },
-				{ name: "Kind", label: "con.kind", type: "select", options: this.options("con.kind.", KINDS), visible: "!!${r>/draft}" },
-				{ name: "StartDate", label: "con.start", type: "date", required: true, visible: "!!${r>/draft}" }, { name: "BillingFrom", label: "con.billingFrom", type: "date", visible: "!!${r>/draft}" }, { name: "EndDate", label: "con.fixedEnd", type: "date" },
+				{ name: "Title", label: "con.title", required: true, group: "ma.g.what" }, { name: "PartnerID", label: "customer", type: "partner", required: true, visible: "!!${r>/isNew}" },
+				{ name: "Kind", label: "con.kind", type: "select", options: this.options("con.kind.", KINDS), visible: "!!${r>/draft}" }, { name: "Description", label: "con.description", type: "area", maxLength: 10000 },
+				{ name: "StartDate", label: "con.start", type: "date", required: true, visible: "!!${r>/draft}", group: "ma.g.duration" }, { name: "BillingFrom", label: "con.billingFrom", type: "date", visible: "!!${r>/draft}" }, { name: "EndDate", label: "con.fixedEnd", type: "date" },
 				{ name: "MinTermMonths", label: "con.minTerm", type: "number" }, { name: "RenewalMonths", label: "con.renewal", type: "number" }, { name: "NoticeCount", label: "con.noticeCount", type: "number" },
 				{ name: "NoticeUnit", label: "con.noticeUnit", type: "select", options: this.options("con.noticeUnit.", ["month", "day"]) }, { name: "NoticeTo", label: "con.noticeTo", type: "select", options: this.options("con.noticeTo.", ["term_end", "month_end"]) },
-				{ name: "SlaPolicyID", label: "slaPolicy", type: "select", options: policies }, { name: "OwnerID", label: "con.owner", type: "select", options: owners },
-				{ name: "DevicesOnly", label: "con.devicesOnly", type: "check", hint: "con.devicesOnlyHint" }, { name: "CustomerReference", label: "con.reference" }, { name: "Description", label: "con.description", type: "area", maxLength: 10000 },
-				{ name: "InternalNote", label: "con.internalNote", type: "area", maxLength: 5000 }
+				{ name: "OwnerID", label: "con.owner", type: "select", options: owners, group: "ma.g.more" }, { name: "SlaPolicyID", label: "slaPolicy", type: "select", options: policies }, { name: "CustomerReference", label: "con.reference" },
+				{ name: "DevicesOnly", label: "con.devicesOnly", type: "check", hint: "con.devicesOnlyHint" }, { name: "InternalNote", label: "con.internalNote", type: "area", maxLength: 5000 }
 			],
 			save: async (v) => {
 				this.require(v, "Title", ...(k ? [] : ["PartnerID", "StartDate"]));
@@ -119,21 +118,20 @@ export default abstract class ContractBase extends OrderBase {
 				plannedCost: input(item?.plannedCost), supplierId: item?.supplierId ?? "", reason: "", addon: !contract.draft, productId: item?.productId ?? "", productName: item?.productName ?? ""
 			},
 			fields: [
-				...(products ? [{ name: "productId", label: "sal.product", type: "product" as const, hint: "con.item.productHint" }] : []),
-				{ name: "name", label: "con.item", required: true }, { name: "description", label: "con.description", type: "area", maxLength: 4000 },
-				{ name: "priceModel", label: "con.priceModel", type: "select", options: this.options("con.priceModel.", ["agreed", "cost_plus"]) },
+				...(products ? [{ name: "productId", label: "sal.product", type: "product" as const, hint: "ma.searchProduct", group: "ma.g.what" }] : []),
+				{ name: "name", label: "con.item", required: true, ...(products ? {} : { group: "ma.g.what" }) }, { name: "description", label: "con.description", type: "area", maxLength: 4000 },
+				{ name: "priceModel", label: "con.priceModel", type: "select", options: this.options("con.priceModel.", ["agreed", "cost_plus"]), group: "ma.g.price" },
 				{ name: "quantity", label: "con.quantity", type: "number", required: true, visible: agreed }, { name: "unit", label: "con.unit", required: true, maxLength: 20 },
 				{ name: "unitPrice", label: "con.unitPrice", type: "number", required: true, visible: agreed }, { name: "discountPercent", label: "con.discount", type: "number", visible: agreed }, { name: "minQuantity", label: "con.minQuantity", type: "number", visible: agreed },
-				{ name: "markupPercent", label: "con.markup", type: "number", required: true, visible: "${r>/priceModel} === 'cost_plus'" },
-				{ name: "intervalMonths", label: "con.intervalMonths", type: "number", required: true, hint: "con.intervalHint" }, { name: "timing", label: "con.timing", type: "select", options: this.options("con.timing.", ["advance", "arrears"]), visible: agreed },
-				{ name: "proration", label: "con.proration", type: "select", required: true, options: this.options("con.proration.", ["daily", "thirtieth", "full", "free"]) }, { name: "alignment", label: "con.alignment", type: "select", options: this.options("con.alignment.", ["calendar", "start"]) },
-				{ name: "taxClass", label: "con.taxClass", type: "select", options: this.options("con.taxClass.", ["standard", "reduced", "exempt"]) },
+				{ name: "markupPercent", label: "con.markup", type: "number", required: true, visible: "${r>/priceModel} === 'cost_plus'" }, { name: "taxClass", label: "con.taxClass", type: "select", options: this.options("con.taxClass.", ["standard", "reduced", "exempt"]) },
+				{ name: "validFrom", label: "con.validFrom", type: "date", required: true, group: "ma.g.rhythm" }, { name: "validTo", label: "con.validTo", type: "date" }, { name: "intervalMonths", label: "con.intervalMonths", type: "number", required: true, hint: "ma.months" },
+				{ name: "proration", label: "con.proration", type: "select", required: true, options: this.options("con.proration.", ["daily", "thirtieth", "full", "free"]) }, { name: "timing", label: "con.timing", type: "select", options: this.options("con.timing.", ["advance", "arrears"]), visible: agreed },
+				{ name: "alignment", label: "con.alignment", type: "select", options: this.options("con.alignment.", ["calendar", "start"]) },
 				...(accounts.length ? [
 					{ name: "settlement", label: "con.settlement", type: "select" as const, options: this.options("con.settlement.", ["invoice", "account"]) },
 					{ name: "accountId", label: "con.account", type: "select" as const, options: accounts, visible: "${r>/settlement} === 'account'" }
 				] : []),
-				{ name: "validFrom", label: "con.validFrom", type: "date", required: true }, { name: "validTo", label: "con.validTo", type: "date" },
-				...(internal ? [{ name: "plannedCost", label: "con.plannedCost", type: "number" as const }, { name: "supplierId", label: "con.supplier", type: "select" as const, options: suppliers }] : []),
+				...(internal ? [{ name: "plannedCost", label: "con.plannedCost", type: "number" as const, group: "ma.g.more" }, { name: "supplierId", label: "con.supplier", type: "select" as const, options: suppliers }] : []),
 				{ name: "reason", label: "con.reason", type: "area", visible: "!!${r>/addon}" }
 			],
 			// Der Artikel schlägt Angaben und Preis vor; alles bleibt änderbar

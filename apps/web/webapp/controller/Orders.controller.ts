@@ -1,11 +1,12 @@
 import Column from "sap/m/Column";
 import type ColumnListItem from "sap/m/ColumnListItem";
-import type { GenericTile$PressEvent } from "sap/m/GenericTile";
 import type { ListItemBase$PressEvent } from "sap/m/ListItemBase";
 import ObjectStatus from "sap/m/ObjectStatus";
 import type Table from "sap/m/Table";
 import Text from "sap/m/Text";
 import type { AggregationBindingInfo } from "sap/ui/base/ManagedObject";
+import type Event from "sap/ui/base/Event";
+import type Control from "sap/ui/core/Control";
 import CustomData from "sap/ui/core/CustomData";
 import type { Route$PatternMatchedEvent } from "sap/ui/core/routing/Route";
 import type { ODataListBinding$DataReceivedEvent } from "sap/ui/model/odata/v4/ODataListBinding";
@@ -55,7 +56,7 @@ export default class Orders extends OrderBase {
 		add("order.lead", "9rem", new Text({ text: { path: "Lead/DisplayName" } }));
 	}
 
-	onTile(event: GenericTile$PressEvent) { this.list.set({ view: event.getSource().data("view") as string }); }
+	onTile(event: Event<object, Control>) { this.list.set({ view: event.getSource().data("view") as string }); }
 	onDispatch() { this.router().navTo("dispatch"); }
 
 	onDataReceived(event: ODataListBinding$DataReceivedEvent) {

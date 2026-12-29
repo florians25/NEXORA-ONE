@@ -1,43 +1,78 @@
-<mvc:View controllerName="nexora.web.controller.InventoryPerson" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:core="sap.ui.core" xmlns:uxap="sap.uxap">
-	<uxap:ObjectPageLayout useIconTabBar="true" id="page" visible="{= ${d>/state} === 'ready' }" upperCaseAnchorBar="false">
-		<uxap:headerTitle>
-			<uxap:ObjectPageDynamicHeaderTitle>
-				<uxap:breadcrumbs><Breadcrumbs><Link text="{d>/partner}" press=".onNavBack"/></Breadcrumbs></uxap:breadcrumbs>
-				<uxap:heading><Title id="title" text="{d>/name}" level="H1" wrapping="true"/></uxap:heading>
-				<uxap:actions>
+<mvc:View controllerName="nexora.web.controller.InventoryPerson" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:f="sap.f" xmlns:app="http://schemas.sap.com/sapui5/extension/sap.ui.core.CustomData/1" xmlns:form="sap.ui.layout.form">
+	<f:DynamicPage id="page" backgroundDesign="List" preserveHeaderStateOnScroll="false" visible="{= ${d>/state} === 'ready' }">
+		<f:title><f:DynamicPageTitle>
+			<f:breadcrumbs><Breadcrumbs><Link text="{d>/partner}" press=".onNavBack"/></Breadcrumbs></f:breadcrumbs>
+			<f:heading><Title id="title" text="{d>/name}" level="H1" wrapping="true"/></f:heading>
+			<f:content></f:content>
+			<f:actions>
 					<Button id="issue" text="{i18n>inv.issue}" type="Emphasized" press=".onIssue" visible="{= !!${session>/can/ci_write} }"/>
 					<Button id="return" text="{i18n>inv.returnAll}" press=".onReturn" visible="{= !!${session>/can/ci_write} }" enabled="{= ${d>/devices/length} + ${d>/licenses/length} > 0 }"/>
-				</uxap:actions>
-			</uxap:ObjectPageDynamicHeaderTitle>
-		</uxap:headerTitle>
-		<uxap:headerContent><FlexBox wrap="Wrap" class="nxTiles nxFacts"><ObjectAttribute title="{i18n>jobTitle}" text="{d>/jobTitle}" visible="{= !!${d>/jobTitle} }"/><ObjectAttribute title="{i18n>inv.devicesTitle}" text="{d>/devices/length}"/><ObjectAttribute title="{i18n>itm.licenses}" text="{d>/licenses/length}"/></FlexBox></uxap:headerContent>
-		<uxap:sections>
-			<uxap:ObjectPageSection titleUppercase="false" title="{i18n>inv.current}"><uxap:subSections><uxap:ObjectPageSubSection><uxap:blocks><VBox renderType="Bare" class="nxStack">
+				</f:actions>
+		</f:DynamicPageTitle></f:title>
+		<f:header><f:DynamicPageHeader pinnable="false"><VBox renderType="Bare" class="nxStack">
+			<FlexBox wrap="Wrap" class="nxTiles nxFacts">
+				<ObjectAttribute title="{i18n>customer}" text="{d>/partner}" active="true" press=".onNavBack"/>
+				<ObjectAttribute title="{i18n>jobTitle}" text="{d>/jobTitle}" visible="{= !!${d>/jobTitle} }"/>
+				<ObjectAttribute title="{i18n>inv.devicesTitle}" text="{d>/devices/length}"/>
+				<ObjectAttribute title="{i18n>itm.licenses}" text="{d>/licenses/length}"/>
+			</FlexBox>
+		</VBox></f:DynamicPageHeader></f:header>
+		<f:content><VBox renderType="Bare" class="nxWorkHost"><VBox renderType="Bare" class="nxWork">
+				<VBox id="main" renderType="Bare" class="nxStack nxWorkMain"><IconTabBar id="tabs" headerMode="Inline" expandable="false" backgroundDesign="Transparent" class="nxTabs"><items>
+						<IconTabFilter key="current" text="{i18n>inv.current}" count="{= ( ${d>/devices/length} + ${d>/licenses/length} ) || '' }"><VBox renderType="Bare" class="nxStack" id="tab-current">
+<VBox renderType="Bare" class="nxStack">
 				<Table id="devices" autoPopinMode="true" contextualWidth="Auto" noDataText="{i18n>inv.noDevices}" items="{path: 'd>/devices', templateShareable: false}">
-					<headerToolbar><Toolbar><Title text="{i18n>inv.devicesTitle}" level="H3"/></Toolbar></headerToolbar>
+					<headerToolbar><Toolbar><Title text="{i18n>inv.devicesTitle}" level="H2"/></Toolbar></headerToolbar>
 					<columns><Column importance="High"><Text text="{i18n>name}"/></Column><Column importance="Medium"><Text text="{i18n>assetType}"/></Column><Column importance="Medium"><Text text="{i18n>serialNumber}"/></Column><Column importance="Low"><Text text="{i18n>inv.place}"/></Column><Column importance="Medium"><Text text="{i18n>inv.sinceLabel}"/></Column><Column importance="High" width="9rem"><Text text="{i18n>status}"/></Column></columns>
 					<items><ColumnListItem type="Navigation" press=".onDevice"><ObjectIdentifier title="{d>name}" text="{d>number}"/><Text text="{path: 'd>type', formatter: '.inv.type'}"/><Text text="{d>serial}"/><Text text="{parts: ['d>site', 'd>room'], formatter: '.inv.place'}"/><Text text="{= ${d>since} ? ${path: 'd>since', formatter: '.formatter.dateTime'} : ${i18n>inv.unknownSince} }"/><ObjectStatus text="{path: 'd>status', formatter: '.inv.status'}" state="{path: 'd>status', formatter: '.inv.statusState'}"/></ColumnListItem></items>
 				</Table>
-				<Table id="licenses" autoPopinMode="true" contextualWidth="Auto" noDataText="{i18n>inv.noLicenses}" items="{path: 'd>/licenses', templateShareable: false}">
-					<headerToolbar><Toolbar><Title text="{i18n>itm.licenses}" level="H3"/></Toolbar></headerToolbar>
+				<Table id="licenses" visible="{= !!${d>/licenses/0} }" autoPopinMode="true" contextualWidth="Auto" items="{path: 'd>/licenses', templateShareable: false}">
+					<headerToolbar><Toolbar><Title text="{i18n>itm.licenses}" level="H2"/></Toolbar></headerToolbar>
 					<columns><Column importance="High"><Text text="{i18n>name}"/></Column><Column importance="Medium"><Text text="{i18n>manufacturer}"/></Column><Column importance="Medium"><Text text="{i18n>inv.sinceLabel}"/></Column></columns>
 					<items><ColumnListItem type="Navigation" press=".onLicense"><ObjectIdentifier title="{d>name}" text="{d>number}"/><Text text="{d>vendor}"/><Text text="{path: 'd>since', formatter: '.formatter.dateTime'}"/></ColumnListItem></items>
 				</Table>
-			</VBox></uxap:blocks></uxap:ObjectPageSubSection></uxap:subSections></uxap:ObjectPageSection>
-			<uxap:ObjectPageSection titleUppercase="false" title="{i18n>inv.historyTitle}"><uxap:subSections><uxap:ObjectPageSubSection><uxap:blocks><VBox renderType="Bare" class="nxStack">
-				<Table id="protocols" autoPopinMode="true" contextualWidth="Auto" noDataText="{i18n>inv.noProtocols}" items="{path: 'd>/protocols', templateShareable: false}">
-					<headerToolbar><Toolbar><Title text="{i18n>inv.protocols}" level="H3"/></Toolbar></headerToolbar>
+			</VBox>
+						</VBox></IconTabFilter>
+						<IconTabFilter key="cases" text="{i18n>mb.per.cases}" count="{= ( ${d>/tickets/length} + ${d>/repairs/length} ) || '' }" visible="{= !!${d>/tickets/0} || !!${d>/repairs/0} }"><VBox renderType="Bare" class="nxStack" id="tab-cases">
+<Table id="tickets" visible="{= !!${d>/tickets/0} }" autoPopinMode="true" contextualWidth="Auto" items="{path: 'd>/tickets', templateShareable: false}">
+					<headerToolbar><Toolbar><Title text="{i18n>tickets}" level="H2"/></Toolbar></headerToolbar>
+					<columns><Column importance="High" width="9rem"><Text text="{i18n>number}"/></Column><Column importance="High"><Text text="{i18n>ticketTitle}"/></Column><Column importance="Medium" width="10rem"><Text text="{i18n>sal.createdBy}"/></Column><Column importance="High" width="11rem"><Text text="{i18n>status}"/></Column></columns>
+					<items><ColumnListItem><Link text="{d>number}" press=".onLink" app:type="ticket" app:id="{d>id}"/><Text text="{d>title}"/><Text text="{path: 'd>createdAt', formatter: '.formatter.dateTime'}"/><Text text="{d>statusText}"/></ColumnListItem></items>
+				</Table>
+<Table id="repairs" visible="{= !!${d>/repairs/0} }" autoPopinMode="true" contextualWidth="Auto" items="{path: 'd>/repairs', templateShareable: false}">
+					<headerToolbar><Toolbar><Title text="{i18n>rep.repairs}" level="H2"/></Toolbar></headerToolbar>
+					<columns><Column importance="High" width="9rem"><Text text="{i18n>number}"/></Column><Column importance="High"><Text text="{i18n>device}"/></Column><Column importance="Medium" width="10rem"><Text text="{i18n>sal.createdBy}"/></Column><Column importance="High" width="11rem"><Text text="{i18n>status}"/></Column></columns>
+					<items><ColumnListItem><Link text="{d>number}" press=".onLink" app:type="repair" app:id="{d>id}"/><Text text="{d>deviceName}"/><Text text="{path: 'd>createdAt', formatter: '.formatter.dateTime'}"/><Text text="{d>statusText}"/></ColumnListItem></items>
+				</Table>
+						</VBox></IconTabFilter>
+						<IconTabFilter key="history" text="{i18n>inv.historyTitle}"><VBox renderType="Bare" class="nxStack" id="tab-history">
+<Text class="nxMuted" text="{i18n>inv.noHistory}" visible="{= !${d>/protocols/0} &amp;&amp; !${d>/history/0} }"/><VBox renderType="Bare" class="nxStack">
+				<Table id="protocols" visible="{= !!${d>/protocols/0} }" autoPopinMode="true" contextualWidth="Auto" items="{path: 'd>/protocols', templateShareable: false}">
+					<headerToolbar><Toolbar><Title text="{i18n>inv.protocols}" level="H2"/></Toolbar></headerToolbar>
 					<columns><Column importance="High"><Text text="{i18n>number}"/></Column><Column importance="High"><Text text="{i18n>inv.kindLabel}"/></Column><Column importance="Medium"><Text text="{i18n>rep.when}"/></Column><Column importance="Low"><Text text="{i18n>pur.by}"/></Column></columns>
 					<items><ColumnListItem><Link text="{d>number} (PDF)" press=".onProtocol"/><Text text="{path: 'd>kind', formatter: '.inv.kind'} ({d>items})"/><Text text="{path: 'd>at', formatter: '.formatter.dateTime'}"/><Text text="{d>by}"/></ColumnListItem></items>
 				</Table>
-				<Table id="history" autoPopinMode="true" contextualWidth="Auto" noDataText="{i18n>inv.noHistory}" items="{path: 'd>/history', templateShareable: false}">
-					<headerToolbar><Toolbar><Title text="{i18n>inv.formerDevices}" level="H3"/></Toolbar></headerToolbar>
+				<Table id="history" visible="{= !!${d>/history/0} }" autoPopinMode="true" contextualWidth="Auto" items="{path: 'd>/history', templateShareable: false}">
+					<headerToolbar><Toolbar><Title text="{i18n>inv.formerDevices}" level="H2"/></Toolbar></headerToolbar>
 					<columns><Column importance="High"><Text text="{i18n>name}"/></Column><Column importance="Medium"><Text text="{i18n>assetType}"/></Column><Column importance="High"><Text text="{i18n>inv.period}"/></Column></columns>
 					<items><ColumnListItem type="Navigation" press=".onDevice"><ObjectIdentifier title="{d>name}" text="{d>number}"/><Text text="{path: 'd>type', formatter: '.inv.type'}"/><Text text="{parts: ['d>since', 'd>until'], formatter: '.inv.span'}"/></ColumnListItem></items>
 				</Table>
-			</VBox></uxap:blocks></uxap:ObjectPageSubSection></uxap:subSections></uxap:ObjectPageSection>
-		</uxap:sections>
-	</uxap:ObjectPageLayout>
+			</VBox>
+						</VBox></IconTabFilter>
+				</items></IconTabBar></VBox>
+				<VBox id="side" renderType="Bare" class="nxStack nxWorkSide">
+					<VBox id="personCard" renderType="Bare" class="nxCard"><Title text="{i18n>contact}" level="H2"/>
+						<form:SimpleForm layout="ResponsiveGridLayout" labelSpanXL="6" labelSpanL="6" labelSpanM="6" labelSpanS="6" columnsXL="1" columnsL="1" columnsM="1" backgroundDesign="Transparent" ariaLabelledBy="title">
+							<Label text="{i18n>customer}"/><Link text="{d>/partner}" wrapping="true" press=".onNavBack"/>
+							<Label text="{i18n>jobTitle}"/><Text text="{= ${d>/jobTitle} || '–' }"/>
+							<Label text="{i18n>email}" visible="{= !!${d>/email} }"/><Link visible="{= !!${d>/email} }" text="{d>/email}" href="mailto:{d>/email}" wrapping="true"/>
+							<Label text="{i18n>phone}"/><Text text="{= ${d>/phone} || '–' }"/>
+							<Label text="{i18n>mobile}"/><Text text="{= ${d>/mobile} || '–' }"/>
+						</form:SimpleForm>
+					</VBox>
+				</VBox>
+		</VBox></VBox></f:content>
+	</f:DynamicPage>
 	<BusyIndicator visible="{= ${d>/state} === 'loading' }" class="sapUiLargeMargin"/>
 	<IllustratedMessage visible="{= ${d>/state} === 'missing' }" illustrationType="sapIllus-PageNotFound" title="{i18n>notFoundTitle}" description="{i18n>notFoundText}"/>
 </mvc:View>

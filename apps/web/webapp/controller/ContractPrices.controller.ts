@@ -42,7 +42,7 @@ export default class ContractPrices extends ContractBase {
 
 	private async edit(set: string, title: string, row: Row | undefined, fields: Field[], data: Values, body: (v: Values) => object, required: string[]) {
 		const saved = await openRecord(this, {
-			title: this.text(title), fields: [...fields, { name: "ValidFrom", label: "con.validFrom", type: "date", required: true }, { name: "ValidTo", label: "con.validTo", type: "date" }], data: { ...data, ValidFrom: row?.ValidFrom ?? berlinDay(), ValidTo: row?.ValidTo ?? "" },
+			title: this.text(title), fields: [...fields, { name: "ValidFrom", label: "con.validFrom", type: "date", required: true, group: "ma.g.validity" }, { name: "ValidTo", label: "con.validTo", type: "date" }], data: { ...data, ValidFrom: row?.ValidFrom ?? berlinDay(), ValidTo: row?.ValidTo ?? "" },
 			save: (v) => {
 				this.require(v, ...required, "ValidFrom");
 				const values = { ...body(v), ValidFrom: v.ValidFrom, ValidTo: v.ValidTo || null };
@@ -65,8 +65,8 @@ export default class ContractPrices extends ContractBase {
 			[activities, skills, contracts] = [[{ key: "", text: this.text("con.allActivities") }, ...a], [NONE, ...q], k];
 		}))) return;
 		await this.edit("HourlyRates", r ? "con.rate.edit" : "con.rate.add", r, [
-			{ name: "Name", label: "name", required: true, maxLength: 100 }, { name: "Price", label: "con.perHour", type: "number", required: true }, { name: "ActivityTypeID", label: "con.activity", type: "select", options: activities },
-			{ name: "ContractID", label: "con.contract", type: "select", options: contracts }, { name: "PartnerID", label: "customer", type: "partner" }, { name: "QualificationID", label: "con.qualification", type: "select", options: skills }
+			{ name: "Name", label: "name", required: true, maxLength: 100, group: "ma.g.price" }, { name: "Price", label: "con.perHour", type: "number", required: true }, { name: "ActivityTypeID", label: "con.activity", type: "select", options: activities },
+			{ name: "ContractID", label: "con.contract", type: "select", options: contracts, group: "ma.g.applies" }, { name: "PartnerID", label: "customer", type: "partner" }, { name: "QualificationID", label: "con.qualification", type: "select", options: skills }
 		], { Name: r?.Name ?? "", Price: input(r?.Price), ActivityTypeID: r?.ActivityTypeID ?? "", ContractID: r?.ContractID ?? "", PartnerID: r?.PartnerID ?? "", partnerName: r?.Partner?.Name ?? "", QualificationID: r?.QualificationID ?? "" },
 		(v) => ({ Name: v.Name, Price: decimal(v.Price), ActivityTypeID: v.ActivityTypeID || null, ContractID: v.ContractID || null, PartnerID: v.partnerName ? v.PartnerID || null : null, QualificationID: v.QualificationID || null }), ["Name", "Price"]);
 	}

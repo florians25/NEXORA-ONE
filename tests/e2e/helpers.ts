@@ -59,28 +59,33 @@ export const field = (page: Page, label: string) => page.getByRole("textbox", { 
 export const mask = (page: Page, name?: string | RegExp) => name === undefined
   ? page.locator("[role=dialog], .nxMask").filter({ visible: true })
   : page.getByRole("dialog", { name }).or(page.locator(".nxMask").filter({ has: page.getByRole("heading", { level: 1, name }) }));
-/** Reiter, unter denen ein Abschnitt stehen kann (siehe service/tidyPages.ts) */
+/** Reiter, unter denen ein Abschnitt stehen kann (siehe service/tidyPages.ts und die Ansichten mit `tabs`) */
 const TABS: [string, string[]][] = [
+  ["Stammdaten", ["Interne Angaben"]], ["Leistungsnachweise", []],
   ["Überblick", ["Annahme und Befund", "Prüfungen", "Stammdaten", "Ansprechpartner", "Standorte", "Interne Angaben", "Übersicht", "Termine", "Aufgaben und Checkliste"]],
   ["Teile und Arbeit", ["Ausgeführte Arbeiten", "Teile", "Arbeit und Kosten"]], ["Hersteller und Rückgabe", ["Hersteller und Austausch", "Altteile und Rückgabe"]],
-  ["Service", ["Tickets", "Aufträge", "Projekte", "Arbeitszeitblatt"]], ["Vertrieb und Verträge", ["Vertrieb", "Verträge"]],
+  ["Service", ["Tickets", "Aufträge", "Projekte", "Arbeitszeitblatt"]], ["Vertrieb und Verträge", ["Vertrieb", "Verträge"]], ["Inventar", ["Geräte"]],
   ["Verlauf und Reparaturen", ["Verlauf", "Reparatur und Wartung", "Herkunft aus dem Lager"]], ["Abhängigkeiten", ["Beziehungen", "Service-Map", "Auswirkung bei Ausfall", "Service Management"]],
   ["Zeiten und Material", ["Zeiten", "Material"]], ["Abrechnung", ["Positionen", "Vertragsdeckung", "Abrechnung", "Kosten und Marge"]], ["Guthaben und Leistungen", ["Guthaben und Kontingente", "Leistungen"]],
-  ["Meilensteine und Budget", ["Meilensteine und Raten", "Budget"]], ["Risiken und Berichte", ["Risiken und Änderungen", "Statusberichte"]],
+  ["Meilensteine und Budget", ["Meilensteine und Raten", "Budget"]], ["Vorgänge und Zeiten", ["Vorgänge und Zeiten", "Zeiten"]], ["Risiken und Berichte", ["Risiken und Änderungen", "Statusberichte"]],
   ["Risiko und Planung", ["Risiko und Auswirkung", "Planung und Kalender", "Planung"]],
-  ["Dateien und Verlauf", ["Fotos", "Fotos und Dateien", "Dokumente", "Belegfluss", "Vertragsverlauf", "Historie", "Leistungsnachweise"]]
+  ["Dateien und Verlauf", ["Fotos", "Fotos und Dateien", "Dokumente", "Belegfluss", "Vertragsverlauf", "Historie", "Dateien und Fassungen"]]
 ];
-/** Abschnitt einer Objektseite öffnen; bei wenig Platz steht sein Reiter im Überlauf „+n“ */
+/** Abschnitt einer Detailseite öffnen; bei wenig Platz steht sein Reiter im Überlauf */
 export async function openSection(page: Page, name: string) {
-  const groups = TABS.filter(([, parts]) => parts.includes(name)).map(([title]) => title);
-  const tab = [name, ...groups].map((n) => page.getByRole("tab", { name: n, exact: true })).reduce((a, b) => a.or(b)).first();
-  const more = page.getByRole("navigation", { name: "Abschnittsnavigationsleiste" }).getByRole("button", { name: /^\+\d+$/ });
+  // Zuerst der Reiter mit genau diesem Namen, sonst der, unter dem der Abschnitt steht. Hinter dem Namen kann die Anzahl stehen
+  const names = [name, ...TABS.filter(([, parts]) => parts.includes(name)).map(([title]) => title)].map((n) => new RegExp(`^${n}( \\([\\d/]+\\))?$`));
+  const more = page.getByRole("navigation", { name: "Abschnittsnavigationsleiste" }).getByRole("button", { name: /^\+\d+$/ }).or(page.locator(".nxTabs .sapMITHOverflow:not(.sapMITHOverflowHidden)").filter({ visible: true }));
+  const firstVisible = async (role: "tab" | "menuitem" | "option") => { for (const n of names) { const found = page.getByRole(role, { name: n }).filter({ visible: true }); if (await found.count()) return found.first(); } };
   // Die Leiste misst sich nach dem Laden neu: Ein Abschnitt kann aus dem Überlauf in die Leiste rücken, während das Menü aufgeht
   await expect(async () => {
-    await expect(tab.or(more).first()).toBeVisible({ timeout: 3_000 });
-    if (await tab.isVisible()) return tab.click({ timeout: 3_000 });
-    await more.click({ timeout: 3_000 });
-    try { await [name, ...groups].map((n) => page.getByRole("menuitem", { name: n, exact: true })).reduce((a, b) => a.or(b)).first().click({ timeout: 2_000 }); } catch (e) { await page.keyboard.press("Escape"); throw e; }
+    const tab = await firstVisible("tab");
+    if (tab) return tab.click({ timeout: 3_000 });
+    await more.first().click({ timeout: 3_000 });
+    try {
+      await expect(async () => { expect(await firstVisible("menuitem") ?? await firstVisible("option")).toBeDefined(); }).toPass({ timeout: 2_000 });
+      await (await firstVisible("menuitem") ?? (await firstVisible("option"))!).click({ timeout: 2_000 });
+    } catch (e) { await page.keyboard.press("Escape"); throw e; }
   }).toPass({ timeout: 30_000 });
 }
 /** Aktion in der Kopfzeile; seltene stehen im Menü „…“ */
@@ -115,3 +120,6 @@ export async function exclusive<T>(name: string, fn: () => Promise<T>): Promise<
   }
   try { return await fn(); } finally { await rm(lock, { recursive: true, force: true }); }
 }
+
+/** OpenUI5 setzt Spalten, die unter die Zeile rutschen, in eine Zeile mit role="none"; axe meldet das (docs/module/oberflaeche.md). Nur dann entfällt die Regel. */
+export const popinRules = async (page: Page) => ((await page.locator("[id$=tblPopinHead]").count()) ? ["aria-required-children"] : []);

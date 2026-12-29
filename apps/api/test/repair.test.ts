@@ -6,7 +6,7 @@ import { startTestSystem, type TestClient, type TestSystem } from "./harness.ts"
 
 let sys: TestSystem;
 let nord: TestClient, tech: TestClient, sued: TestClient, mara: TestClient, jonas: TestClient, voss: TestClient, books: TestClient;
-let tenant: string, bakery: string, supplier: string, main: string, van: string, alex: string;
+let tenant: string, bakery: string, supplier: string, main: string, van: string, alex: string, work: string, flatRate: string;
 const O = "/odata/v4", R = "/api/v1", any = { "if-match": "*" };
 const one = async (sql: string, values: unknown[] = []) => (await sys.owner.query(sql, values)).rows[0];
 const all = async (sql: string, values: unknown[] = []) => (await sys.owner.query(sql, values)).rows;
@@ -21,6 +21,7 @@ beforeAll(async () => {
   const at = async (kind: string) => (await one("SELECT id FROM stock_location WHERE tenant_id = $1 AND kind = $2 ORDER BY code LIMIT 1", [tenant, kind])).id;
   main = await at("warehouse"); van = await at("vehicle");
   alex = (await one("SELECT id FROM app_user WHERE email = 'technik@nordlicht.example'")).id;
+  [work, flatRate] = await Promise.all(["Werkstattarbeit", "Einrichtung je Arbeitsplatz"].map(async (name) => (await one("SELECT id FROM product WHERE tenant_id = $1 AND name = $2", [tenant, name])).id)) as [string, string];
 });
 afterAll(() => sys?.stop());
 afterEach(async () => { expect((await sys.owner.query("SELECT * FROM stock_reconciliation")).rows).toEqual([]); });
@@ -115,7 +116,7 @@ describe("Reparatur mit Voranschlag, Freigabe, Teilen, Qualitätsprüfung und Ab
     // Ohne Freigabe bleibt das Teil im Regal und die Reparatur beginnt nicht
     expect(await code(post(tech, `repair-parts/${line.id}/issue`, { operationId: randomUUID(), quantity: "1", locationId: main }))).toEqual([409, "REPAIR_NOT_AUTHORISED"]);
     expect(await code(status(id, "in_repair"))).toEqual([409, "REPAIR_NOT_AUTHORISED"]);
-    await estimate(id, [{ kind: "labor", name: "Arbeit", quantity: "1", unit: "Std.", unitPrice: "92" }, { kind: "part", name: "Netzteil", quantity: "1", unitPrice: "80" }]);
+    await estimate(id, [{ productId: work, quantity: "1", unitPrice: "92" }, { productId: part, quantity: "1", unitPrice: "80" }]);
 
     // Kunde sieht und entscheidet genau die Fassung mit der Prüfsumme
     const seen = await ok(mara.get(`${R}/portal/repairs/${id}`), 200);
@@ -181,8 +182,8 @@ describe("Reparatur mit Voranschlag, Freigabe, Teilen, Qualitätsprüfung und Ab
     await ok(patch(id, { workSummary: "x" }), 200);
     expect(await code(status(id, "quality"))).toEqual([409, "REPAIR_BUDGET"]);
     expect((await load(id)).approval).toMatchObject({ limit: "100.00", total: "150.00", overBudget: true });
-    await estimate(id, [{ kind: "charge", name: "Lackieren", quantity: "1", unitPrice: "150" }]);
-    await estimate(id, [{ kind: "charge", name: "Lackieren und Versand", quantity: "1", unitPrice: "160" }]);
+    await estimate(id, [{ productId: flatRate, description: "Lackieren", quantity: "1", unitPrice: "150" }]);
+    await estimate(id, [{ productId: flatRate, description: "Lackieren und Versand", quantity: "1", unitPrice: "160" }]);
     const { estimates } = await load(id);
     expect(estimates.map((e: Json) => [e.revision, e.status])).toEqual([[2, "sent"], [1, "superseded"]]);
     expect(await code(tech.call("POST", `${R}/repair-estimates/${estimates[1].id}/decision`, { decision: "accept", name: "M", channel: "phone", sha256: estimates[1].sha256 }))).toEqual([409, "ESTIMATE_FINAL"]);
@@ -196,7 +197,7 @@ describe("Reparatur mit Voranschlag, Freigabe, Teilen, Qualitätsprüfung und Ab
   test("Ablehnung im Portal führt zurück zur Diagnose; berechnet wird nur die Diagnosepauschale", async () => {
     const id = await diagnosed();
     await ok(post(tech, `repairs/${id}/labor`, { minutes: 60 }));
-    await estimate(id, [{ kind: "flat", name: "Reparatur", quantity: "1", unitPrice: "500" }]);
+    await estimate(id, [{ productId: flatRate, quantity: "1", unitPrice: "500" }]);
     const { estimate: e } = await ok(mara.get(`${R}/portal/repairs/${id}`), 200);
     await ok(mara.call("POST", `${R}/portal/repairs/${id}/estimate-decision`, { decision: "reject", name: "Mara", note: "zu teuer", estimateId: e.id, sha256: e.sha256 }), 200);
     expect((await load(id)).status).toBe("diagnosis");
@@ -223,6 +224,22 @@ describe("Reparatur mit Voranschlag, Freigabe, Teilen, Qualitätsprüfung und Ab
     expect(await code(tech.call("POST", `${R}/repairs`, { partnerId: bakery, ...intake, billing: "goodwill" }))).toEqual([422, "VALIDATION"]);
   });
 
+  test("Rechnung aus der Reparatur: Entwurf aus offenen Positionen, beide zeigen aufeinander", async () => {
+    const id = await diagnosed({ billing: "flat", flatPrice: "120.00", budgetLimit: "500" });
+    await ok(status(id, "in_repair"), 200);
+    await ok(patch(id, { workSummary: "Lüfter getauscht" }), 200);
+    await ok(status(id, "quality"), 200);
+    await quality(id);
+    await ok(status(id, "ready"), 200);
+    const o = await load(id, nord), open = o.billables.filter((b: Json) => b.status === "open");
+    expect(open.map((b: Json) => [b.net, b.invoiceId])).toEqual([["120.00", null]]);
+    expect((await load(id)).billables?.[0] ?? {}).not.toHaveProperty("invoiceId"); // Technik sieht keine Rechnungen
+    const invoice = await ok(nord.call("POST", `${R}/invoices`, { partnerId: o.partnerId, billableItemIds: open.map((b: Json) => b.id), title: "Reparatur", reference: { type: "repair", id, label: o.number } }));
+    expect((await load(id, nord)).billables).toMatchObject([{ status: "drafted", invoiceId: invoice.id, invoiceNumber: null }]);
+    const flow = (await nord.get(`${R}/document-flow/repair/${id}`)).body;
+    expect(flow.nodes.filter((n: Json) => n.type === "invoice").map((n: Json) => [n.id, n.status])).toEqual([[invoice.id, "draft"]]);
+    expect(flow.edges).toHaveLength(1);
+  });
   test("Zeiten aus der Zeiterfassung werden nicht doppelt berechnet", async () => {
     const order = await one("SELECT id, partner_id FROM service_order WHERE title LIKE 'Bondrucker%'"), type = await one("SELECT id FROM activity_type WHERE tenant_id = $1 AND billable LIMIT 1", [tenant]);
     const entry = await one("INSERT INTO time_entry (tenant_id, user_id, partner_id, order_id, activity_type_id, billable, status, source, day, work_seconds, billable_minutes) VALUES ($1,$2,$3,$4,$5,true,'released','manual',(now() AT TIME ZONE 'Europe/Berlin')::date,3600,60) RETURNING id", [tenant, alex, order.partner_id, order.id, type.id]);
@@ -245,7 +262,7 @@ describe("Aufwand über dem angenommenen Voranschlag", () => {
   test("warnt einmal über der Schwelle, schweigt nach „Kunde informiert“ und meldet sich bei erneutem Anstieg", async () => {
     const id = await diagnosed();
     expect((await load(id)).overrun).toBeNull();
-    await estimate(id, [{ kind: "flat", name: "Reparatur", quantity: "1", unitPrice: "100" }]);
+    await estimate(id, [{ productId: flatRate, quantity: "1", unitPrice: "100" }]);
     await accepted(id);
     expect((await load(id)).overrun).toMatchObject({ accepted: "100.00", current: "0.00", excess: "0.00", threshold: 15, warn: false, informed: null });
     expect(await code(inform(id))).toEqual([409, "ESTIMATE_NOT_OVER"]);
@@ -288,7 +305,7 @@ describe("Aufwand über dem angenommenen Voranschlag", () => {
     const order = await one("SELECT id, partner_id FROM service_order WHERE title LIKE 'Bondrucker%'"), type = await one("SELECT id FROM activity_type WHERE tenant_id = $1 AND name = 'Installation'", [tenant]);
     const entry = await one("INSERT INTO time_entry (tenant_id, user_id, partner_id, order_id, activity_type_id, billable, status, source, day, work_seconds) VALUES ($1,$2,$3,$4,$5,true,'recorded','manual',(now() AT TIME ZONE 'Europe/Berlin')::date,3600) RETURNING id", [tenant, alex, order.partner_id, order.id, type.id]);
     const id = await diagnosed();
-    await estimate(id, [{ kind: "flat", name: "Reparatur", quantity: "1", unitPrice: "80" }]);
+    await estimate(id, [{ productId: flatRate, quantity: "1", unitPrice: "80" }]);
     await accepted(id);
     const decide = (decision: string) => ok(nord.call("POST", `${R}/time-entries/${entry.id}/decision`, { decision, note: "Prüfung" }, any), 204);
     await decide("release");
@@ -323,6 +340,12 @@ describe("Teile und Geräte", () => {
     expect(item.quantity).toBe("3.000");
     expect(item.references.map((x: Json) => [x.kind, x.number])).toEqual(numbers.map((n) => ["repair", n]));
     expect((await ok(nord.get(`${O}/PurchaseOrders?$filter=ID eq ${po}`), 200)).value[0].Reference).toBe(numbers.join(", "));
+    // Die Bestellung kennt ihre auslösenden Reparaturen, der Artikel seine offenen Vorgänge
+    const linked = async (type: string, key: string, who = nord) => (await ok(who.get(`${R}/document-flow/${type}/${key}`), 200)).nodes.map((n: Json) => [n.depth, n.type, n.number]);
+    expect(await linked("purchase_order", po)).toEqual(expect.arrayContaining(numbers.map((n) => [-1, "repair", n])));
+    expect((await linked("product", part)).slice(1)).toEqual(expect.arrayContaining([[1, "purchase_order", order.number], ...numbers.map((n) => [1, "repair", n])]));
+    // Ohne Einkaufsrecht bleibt die Bestellung am Artikel verdeckt
+    expect((await linked("product", part, tech)).find((n: unknown[]) => n[1] === "purchase_order")).toEqual([1, "purchase_order", ""]);
     const receive = (serials: string[]) => ok(nord.call("POST", `${R}/purchase/orders/${po}/receipts`, { operationId: randomUUID(), items: [{ orderItemId: item.id, quantity: String(serials.length), locationId: main, serials }] }));
     const state = async () => [(await load(first)).parts[0], (await load(second)).parts[0]].map((x: Json) => [x.reserved, x.missing]);
     await receive(["ET-1"]);
@@ -670,7 +693,10 @@ describe("Etiketten", () => {
     const rest = await pages(`receipts?ids=${b.id}&format=62x50`);
     expect(rest.map((x) => [one1, two].find((n) => x.includes(n)))).toEqual([one1, two]);
     expect([rest[0]!.includes("SN AK-2"), rest[1]!.includes("SN AK-3"), rest[1]!.includes("Ticket")]).toEqual([true, true, false]);
-    expect((await ok(nord.get(`${R}/purchase/receipts/${b.id}`), 200)).items[0].usedFor).toEqual([`${one1} · ${task.Number}`, two]);
+    const receipt = await ok(nord.get(`${R}/purchase/receipts/${b.id}`), 200);
+    expect(receipt.items[0].usedFor).toEqual([`${one1} · ${task.Number}`, two]);
+    expect(receipt.items[0].uses).toMatchObject([{ type: "repair", id: first, number: one1 }, { type: "repair", id: second, number: two }]);
+    expect(receipt.supplierId).toEqual(expect.any(String));
     // Auf 24-mm-Band stehen Reparatur, Ticket und Teil
     const [tape] = await pages(`receipts?ids=${a.id}&format=70x24`);
     for (const text of [one1, task.Number, "Ersatzteil"]) expect(tape).toContain(text);
@@ -795,5 +821,73 @@ describe("Vorlage, Nachbesserung, Abholung, Sammelannahme", () => {
     expect((await batch([item(9)], {}, mara)).status).toBe(403);
     expect((await batch([item(9)], {}, sued)).status).toBeGreaterThanOrEqual(404);
     expect((await batch([item(9, { symptom: "Passwort: Geheim123" })])).status).toBe(422);
+  });
+});
+
+describe("Voranschlag nur aus angelegten Artikeln", () => {
+  const draft = async (id: string) => (await ok(tech.get(`${R}/repairs/${id}/estimate-draft`), 200)).items as Json[];
+  const send = (id: string, items: object[], who = tech) => who.call("POST", `${R}/repairs/${id}/estimates`, { items }, any);
+  const refused = async (call: Promise<{ status: number; body: Json }>) => { const r = await call; return [r.status, r.body.error?.details?.[0]?.target, r.body.error?.details?.[0]?.code]; };
+  const settings = async (body: object, who = nord) => who.call("PATCH", `${R}/repair-settings`, body, any);
+
+  test("ohne Artikel, mit inaktivem oder fremdem Artikel gibt es keine Fassung", async () => {
+    const id = await diagnosed(), idle = await product("none", { active: false });
+    const foreign = (await one("INSERT INTO product (tenant_id, number, kind, name) SELECT id, 'S-KVA', 'service', 'Fremd' FROM tenant WHERE id <> $1 LIMIT 1 RETURNING id", [tenant])).id as string;
+    const good = { productId: work, quantity: "1", unitPrice: "92" };
+    expect(await refused(send(id, [good, { quantity: "1", unitPrice: "5" }]))).toEqual([422, "items/1/name", "ESTIMATE_PRODUCT_REQUIRED"]);
+    expect(await refused(send(id, [{ ...good, productId: null }]))).toEqual([422, "items/0/name", "ESTIMATE_PRODUCT_REQUIRED"]);
+    expect(await refused(send(id, [{ ...good, productId: foreign }]))).toEqual([422, "items/0/name", "ESTIMATE_PRODUCT_REQUIRED"]);
+    expect(await refused(send(id, [{ ...good, productId: idle }]))).toEqual([422, "items/0/name", "ESTIMATE_PRODUCT_INACTIVE"]);
+    // Bezeichnung und Steuerklasse nimmt der Server nicht entgegen
+    for (const free of [{ name: "Freitext" }, { taxClass: "exempt" }]) expect((await send(id, [{ ...good, ...free }])).status).toBe(400);
+    expect((await send(id, [good], sued)).status).toBe(404);
+    expect((await load(id)).estimates).toEqual([]);
+    // Auch die Datenbank nimmt keine Zeile ohne Artikel an
+    await ok(send(id, [good]));
+    await expect(sys.owner.query("INSERT INTO repair_estimate_item (tenant_id, estimate_id, position, kind, name, quantity, unit, unit_price, net_amount) SELECT tenant_id, id, 9, 'flat', 'Freitext', 1, 'Stück', 1, 1 FROM repair_estimate WHERE order_id = $1", [id])).rejects.toMatchObject({ code: "23514" });
+  });
+
+  test("Name, Nummer, Art, Einheit und Steuerklasse kommen aus dem Artikel", async () => {
+    const id = await diagnosed(), book = await product("none", { name: "Fachbuch", unit: "Exemplar", tax_class: "reduced", stocked: false });
+    await ok(send(id, [{ productId: work, description: " Netzteil tauschen ", quantity: "1", unitPrice: "100" }, { productId: book, quantity: "2", unitPrice: "50" }, { productId: flatRate, quantity: "1", unitPrice: "10" }]));
+    const [e] = (await load(id)).estimates;
+    expect(e).toMatchObject({ net: "210.00", gross: "237.90", items: [
+      { kind: "labor", productId: work, name: "Werkstattarbeit", description: "Netzteil tauschen", unit: "Stunde", number: expect.stringMatching(/^ART-/) }, { kind: "part", productId: book, name: "Fachbuch", unit: "Exemplar" }, { kind: "flat", productId: flatRate },
+    ] });
+    // Eine spätere Umbenennung ändert die Fassung nicht
+    await sys.owner.query("UPDATE product SET name = 'Fachbuch, 2. Auflage', number = 'NEU' WHERE id = $1", [book]);
+    expect((await load(id)).estimates[0].items[1]).toMatchObject({ name: "Fachbuch", number: expect.stringMatching(/^R-/) });
+    expect((await ok(mara.get(`${R}/portal/repairs/${id}`), 200)).estimate.items[0]).toMatchObject({ name: "Werkstattarbeit", description: "Netzteil tauschen" });
+  });
+
+  test("Vorschlag nutzt die Artikel der Einstellungen und nennt, wo einer fehlt", async () => {
+    const before = await ok(nord.get(`${R}/repair-settings`), 200), part = await product(), { diagnosisProductId: fee } = before;
+    expect(before).toMatchObject({ laborProductId: work, laborProductName: "Werkstattarbeit", diagnosisProductName: "Diagnosepauschale Werkstatt" });
+    const id = await diagnosed({ feeCredited: false });
+    await ok(post(tech, `repairs/${id}/parts`, { productId: part, quantity: "2" }));
+    expect(await draft(id)).toMatchObject([
+      { productId: work, name: "Werkstattarbeit", kind: "labor", quantity: "1", unit: "Stunde", unitPrice: "98.0000" }, { productId: fee, name: "Diagnosepauschale Werkstatt", kind: "charge", quantity: "1", unitPrice: "39.00" }, { productId: part, kind: "part", quantity: "2.000", unitPrice: "80.0000" },
+    ]);
+    await ok(post(tech, `repairs/${id}/labor`, { minutes: 20 }));
+    await ok(post(tech, `repairs/${id}/charges`, { kind: "shipping", name: "Versand", amount: "9" }));
+    // 20 Minuten sind aufgerundet 0,334 Stunden
+    expect((await draft(id)).slice(1)).toMatchObject([{ productId: work, quantity: "0.334", unit: "Stunde" }, { productId: part }, { productId: null, name: "", label: "Versand", kind: "charge", unitPrice: "9.00" }]);
+    try {
+      await ok(settings({ laborProductId: null, diagnosisProductId: null }), 200);
+      expect((await draft(id)).slice(0, 2)).toMatchObject([{ productId: null, name: "", label: "Diagnosepauschale" }, { productId: null, name: "", label: "Werkstattarbeit", unit: "Std." }]);
+      // Arbeit wird nach Stunden angesetzt, deshalb passt weder Ware noch eine Pauschale
+      for (const wrong of [part, flatRate, randomUUID()]) expect(await refused(settings({ laborProductId: wrong }))).toEqual([422, "laborProductId", "REPAIR_LABOR_PRODUCT"]);
+      expect(await refused(settings({ diagnosisProductId: randomUUID() }))).toEqual([422, "diagnosisProductId", "ESTIMATE_PRODUCT_REQUIRED"]);
+    } finally { await ok(settings({ laborProductId: work, diagnosisProductId: fee }), 200); }
+  });
+
+  test("ein gewählter Artikel bringt den Preis dieses Kunden mit", async () => {
+    const id = await diagnosed(), part = await product(), at = (productId: string, who = tech) => who.get(`${R}/repairs/${id}/estimate-products/${productId}`);
+    expect(await ok(at(part), 200)).toMatchObject({ productId: part, kind: "part", unit: "Stück", unitPrice: "80.0000", taxClass: "standard" });
+    await sys.owner.query("INSERT INTO product_price (tenant_id, product_id, partner_id, discount_percent) VALUES ($1,$2,$3,10)", [tenant, part, bakery]);
+    expect((await ok(at(part), 200)).unitPrice).toBe("72.0000");
+    // Für Arbeit gilt der Stundensatz der Reparatur, hier die Preisregel des Kunden statt des Artikelpreises von 92
+    expect((await ok(at(work), 200)).unitPrice).toBe("98.0000");
+    expect([(await at(part, mara)).status, (await at(part, sued)).status, (await at(randomUUID())).status]).toEqual([403, 404, 404]);
   });
 });

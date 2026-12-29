@@ -17,7 +17,7 @@ export default class PurchaseDemand extends SupplyList {
 		this.setJson("in", { suggestions: [], buyer: this.may("purchase.read"), selected: false, picked: false });
 		this.start({
 			list: "purchase-demand", route: "purchaseDemand",
-			fields: [this.search, { key: "status", label: "status", kind: "multi", initial: "open", path: "Status", options: this.options("pur.request.", ["open", "ordered", "cancelled"]) }, { key: "source", label: "pur.sourceLabel", kind: "multi", path: "Source", options: this.options("pur.source.", ["manual", "minimum_stock", "sales_order", "service_order"]) }],
+			fields: [this.search, { key: "status", label: "status", kind: "multi", initial: "open", path: "Status", options: this.options("pur.request.", ["open", "ordered", "cancelled"]) }, { key: "source", label: "pur.sourceLabel", kind: "multi", path: "Source", options: this.options("pur.source.", ["manual", "minimum_stock", "sales_order", "service_order", "repair"]) }],
 			sorts: [{ key: "CreatedAt", label: "pur.newestFirst", desc: true }, { key: "NeededOn", label: "pur.neededOn" }, { key: "Name", label: "pur.product" }],
 			groups: [{ key: "supplier", label: "pur.supplier", path: "SupplierName", text: (r) => (r.getProperty("SupplierName") as string | null) ?? "–" }]
 		});

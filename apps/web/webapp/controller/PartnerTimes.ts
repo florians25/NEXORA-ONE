@@ -82,7 +82,7 @@ export default class PartnerTimes {
 	private edit(row?: Row) {
 		const today = berlinDay(), fields: Field[] = [
 			{ name: "day", label: "time.day", type: "date", required: true }, { name: "person", label: "ts.person" }, { name: "description", label: "ts.what", type: "area", required: true },
-			{ name: "workMinutes", label: "ts.work", type: "number", required: true, hint: "prj.effortHint" }, { name: "travelMinutes", label: "ts.travel", type: "number", hint: "prj.effortHint" },
+			{ name: "workMinutes", label: "ts.work", type: "number", required: true, hint: "ma.effort", group: "ma.g.time" }, { name: "travelMinutes", label: "ts.travel", type: "number", hint: "ma.effort" },
 			{ name: "from", label: "ts.from", hint: "ts.clockHint", maxLength: 5 }, { name: "to", label: "ts.to", hint: "ts.clockHint", maxLength: 5 }
 		];
 		const time = (value: unknown, target: string) => {

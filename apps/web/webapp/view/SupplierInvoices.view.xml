@@ -18,7 +18,7 @@
 				<columns>
 					<Column importance="High" app:key="number"><Text text="{i18n>number}"/></Column>
 					<Column importance="High" app:key="supplier"><Text text="{i18n>pur.supplier}"/></Column>
-					<Column importance="Medium" width="7.5rem" app:key="date"><Text text="{i18n>pur.invoiceDate}"/></Column>
+					<Column importance="Medium" width="9rem" app:key="date"><Text text="{i18n>pur.invoiceDate}"/></Column>
 					<Column importance="Medium" width="6.5rem" app:key="due"><Text text="{i18n>pur.dueOn}"/></Column>
 					<Column importance="High" width="7rem" hAlign="End" app:key="gross"><Text text="{i18n>pur.grossTotal}"/></Column>
 					<Column importance="Low" width="6.5rem" app:key="file"><Text text="{i18n>pur.original}"/></Column>

@@ -235,8 +235,9 @@ extension IntegrationTests {
         let workspace = try #require(await engine.current().workspace), repair = try #require(try await api.findRepairs(code: "KT3-88120").first)
         let before = try await api.estimates(of: repair.id), draft = try await api.estimateDraft(of: repair.id)
         #expect(before.canIssue && !draft.isEmpty && draft.allSatisfy(\.isComplete))
-        try await api.issueEstimate(of: repair.id, version: before.version, items: draft + [EstimateItem(name: "Versand", unitPrice: "6,90")], note: "Test")
-        #expect(try await api.estimates(of: repair.id).estimates.first?.items.last?.name == "Versand")
+        let travel = try #require(try await api.searchProducts("Anfahrt", services: true).first), extra = try await api.estimateItem(of: repair.id, product: travel.id)
+        try await api.issueEstimate(of: repair.id, version: before.version, items: draft + [extra], note: "Test")
+        #expect(try await api.estimates(of: repair.id).estimates.first?.items.last?.name == travel.name)
 
         let supplier = try #require(try await api.suppliers("").first)
         try await api.openRma(for: repair.id, supplier: supplier.id, draft: try await api.rmaDraft(of: repair.id), reason: "bleibt dunkel")

@@ -1,27 +1,27 @@
-<mvc:View controllerName="nexora.web.controller.InventoryCount" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:core="sap.ui.core" xmlns:uxap="sap.uxap" xmlns:nx="nexora.web.control">
-	<uxap:ObjectPageLayout useIconTabBar="true" id="page" visible="{= ${d>/state} === 'ready' }" upperCaseAnchorBar="false">
-		<uxap:headerTitle>
-			<uxap:ObjectPageDynamicHeaderTitle>
-				<uxap:breadcrumbs><Breadcrumbs><Link text="{i18n>inv.counts}" press=".onNavBack"/></Breadcrumbs></uxap:breadcrumbs>
-				<uxap:heading><Title id="title" text="{i18n>inv.count} {d>/number}" level="H1" wrapping="true"/></uxap:heading>
-				<uxap:content><ObjectStatus text="{path: 'd>/status', formatter: '.inv.countStatus'}" state="{path: 'd>/status', formatter: '.inv.countState'}"/></uxap:content>
-				<uxap:actions>
+<mvc:View controllerName="nexora.web.controller.InventoryCount" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:core="sap.ui.core" xmlns:f="sap.f" xmlns:form="sap.ui.layout.form" xmlns:nx="nexora.web.control">
+	<f:DynamicPage id="page" backgroundDesign="List" preserveHeaderStateOnScroll="false" visible="{= ${d>/state} === 'ready' }">
+		<f:title><f:DynamicPageTitle>
+			<f:breadcrumbs><Breadcrumbs><Link text="{i18n>inv.counts}" press=".onNavBack"/></Breadcrumbs></f:breadcrumbs>
+			<f:heading><Title id="title" text="{i18n>inv.count} {d>/number}" level="H1" wrapping="true"/></f:heading>
+			<f:content><ObjectStatus text="{path: 'd>/status', formatter: '.inv.countStatus'}" state="{path: 'd>/status', formatter: '.inv.countState'}"/></f:content>
+			<f:actions>
 					<Button id="close" text="{i18n>inv.closeCount}" type="Emphasized" press=".onClose" enabled="{= ${d>/left} === 0 }" visible="{= !!${d>/open} &amp;&amp; !!${session>/can/ci_write} }"/>
 					<Button id="restMissing" text="{i18n>inv.restMissing}" press=".onRestMissing" enabled="{= ${d>/left} > 0 }" visible="{= !!${d>/open} &amp;&amp; !!${session>/can/ci_write} }"/>
 					<Button id="cancelCount" text="{i18n>inv.cancelCount}" type="Transparent" press=".onCancelCount" visible="{= !!${d>/open} &amp;&amp; !!${session>/can/ci_write} }"/>
 					<Button id="pdf" text="{i18n>inv.protocol}" icon="sap-icon://pdf-attachment" press=".onPdf" visible="{= ${d>/status} === 'closed' }"/>
-				</uxap:actions>
-			</uxap:ObjectPageDynamicHeaderTitle>
-		</uxap:headerTitle>
-		<uxap:headerContent>
-			<VBox renderType="Bare" class="nxStack purHead">
-				<FlexBox wrap="Wrap" class="nxTiles nxFacts"><ObjectAttribute title="{i18n>customer}" text="{d>/partner}" active="true" press=".onPartner"/><ObjectAttribute title="{i18n>site}" text="{= ${d>/site} || ${i18n>inv.allSites} }"/><ObjectAttribute title="{i18n>pur.note}" text="{d>/note}" visible="{= !!${d>/note} }"/></FlexBox>
-				<VBox renderType="Bare" class="nxKpis"><nx:Kpi label="{i18n>inv.checked}" value="{d>/done} / {d>/total}" state="{= ${d>/left} === 0 ? 'Success' : 'None' }"/><nx:Kpi label="{i18n>inv.result.found}" value="{d>/found}"/><nx:Kpi label="{i18n>inv.result.misplaced}" value="{d>/misplaced}" state="{= ${d>/misplaced} > 0 ? 'Warning' : 'None' }"/><nx:Kpi label="{i18n>inv.result.missing}" value="{d>/missing}" state="{= ${d>/missing} > 0 ? 'Error' : 'None' }"/><nx:Kpi label="{i18n>inv.result.new}" value="{d>/added}"/></VBox>
-			</VBox>
-		</uxap:headerContent>
-		<uxap:sections>
-			<uxap:ObjectPageSection titleUppercase="false" showTitle="false" title="{i18n>inv.devicesTitle}"><uxap:subSections><uxap:ObjectPageSubSection><uxap:blocks>
-				<VBox renderType="Bare" class="nxStack">
+				</f:actions>
+		</f:DynamicPageTitle></f:title>
+		<f:header><f:DynamicPageHeader pinnable="false"><VBox renderType="Bare" class="nxStack">
+			<HBox id="steps" renderType="Bare" class="nxPath" visible="{= !!${d>/steps} }" items="{path: 'd>/steps', templateShareable: false}"><Text text="{d>name}"><customData><core:CustomData key="state" value="{d>state}" writeToDom="true"/></customData></Text></HBox>
+			<FlexBox wrap="Wrap" class="nxTiles nxFacts">
+				<ObjectAttribute title="{i18n>customer}" text="{d>/partner}" active="true" press=".onPartner"/>
+				<ObjectAttribute title="{i18n>site}" text="{= ${d>/site} || ${i18n>inv.allSites} }"/>
+				<ObjectStatus title="{i18n>inv.checked}" text="{d>/done} / {d>/total}" state="{= ${d>/left} === 0 ? 'Success' : 'None' }"/>
+				<ObjectStatus title="{i18n>inv.deviations}" text="{= ${d>/misplaced} + ${d>/missing} + ${d>/added} }" state="{= ${d>/missing} > 0 ? 'Error' : ${d>/misplaced} + ${d>/added} > 0 ? 'Warning' : 'None' }"/>
+			</FlexBox>
+		</VBox></f:DynamicPageHeader></f:header>
+		<f:content><VBox renderType="Bare" class="nxWorkHost"><VBox renderType="Bare" class="nxWork">
+				<VBox id="main" renderType="Bare" class="nxStack nxWorkMain"><VBox renderType="Bare" class="nxStack">
 					<VBox renderType="Bare" class="nxStack" visible="{= !!${d>/open} &amp;&amp; !!${session>/can/ci_write} }">
 						<FlexBox wrap="Wrap" alignItems="End" class="nxTiles nxFilterBar">
 							<VBox><Label text="{i18n>inv.scanLabel}" labelFor="scan"/><HBox renderType="Bare" alignItems="Center"><SearchField id="scan" width="20rem" placeholder="{i18n>inv.scanHint}" search=".onScan"/><nx:ScanButton id="camera" type="Transparent" press=".onCamera"/></HBox></VBox>
@@ -45,10 +45,28 @@
 							<HBox justifyContent="End"><Button text="{i18n>inv.markFound}" type="Transparent" press=".onFound" visible="{= ${d>result} === 'open' || ${d>result} === 'missing' }"/><Button text="{i18n>inv.markMissing}" type="Transparent" press=".onMissing" visible="{= ${d>result} === 'open' }"/><Button icon="sap-icon://undo" tooltip="{i18n>inv.undo}" type="Transparent" press=".onReset" visible="{= ${d>result} !== 'open' &amp;&amp; !!${d>expected} }"/></HBox>
 						</ColumnListItem></items>
 					</Table>
+				</VBox></VBox>
+				<VBox id="side" renderType="Bare" class="nxStack nxWorkSide">
+					<VBox id="resultCard" renderType="Bare" class="nxCard"><Title text="{i18n>inv.resultLabel}" level="H2"/>
+						<form:SimpleForm layout="ResponsiveGridLayout" labelSpanXL="6" labelSpanL="6" labelSpanM="6" labelSpanS="6" columnsXL="1" columnsL="1" columnsM="1" backgroundDesign="Transparent" ariaLabelledBy="title">
+							<Label text="{i18n>inv.result.found}"/><Text text="{d>/found}"/>
+							<Label text="{i18n>inv.result.misplaced}"/><Text text="{d>/misplaced}"/>
+							<Label text="{i18n>inv.result.missing}"/><Text text="{d>/missing}"/>
+							<Label text="{i18n>inv.result.new}"/><Text text="{d>/added}"/>
+							<Label text="{i18n>inv.result.open}"/><Text text="{d>/left}"/>
+						</form:SimpleForm>
+					</VBox>
+					<VBox id="infoCard" renderType="Bare" class="nxCard"><Title text="{i18n>mb.info}" level="H2"/>
+						<form:SimpleForm layout="ResponsiveGridLayout" labelSpanXL="6" labelSpanL="6" labelSpanM="6" labelSpanS="6" columnsXL="1" columnsL="1" columnsM="1" backgroundDesign="Transparent" ariaLabelledBy="title">
+							<Label text="{i18n>customer}"/><Link text="{d>/partner}" wrapping="true" press=".onPartner"/>
+							<Label text="{i18n>site}"/><Text text="{= ${d>/site} || ${i18n>inv.allSites} }"/>
+							<Label text="{i18n>pur.by}" visible="{= !!${d>/createdBy} }"/><Text text="{d>/createdBy}, {path: 'd>/createdAt', formatter: '.formatter.dateTime'}" visible="{= !!${d>/createdBy} }"/>
+							<Label text="{i18n>pur.note}"/><Text text="{= ${d>/note} || '–' }" renderWhitespace="true"/>
+						</form:SimpleForm>
+					</VBox>
 				</VBox>
-			</uxap:blocks></uxap:ObjectPageSubSection></uxap:subSections></uxap:ObjectPageSection>
-		</uxap:sections>
-	</uxap:ObjectPageLayout>
+		</VBox></VBox></f:content>
+	</f:DynamicPage>
 	<BusyIndicator visible="{= ${d>/state} === 'loading' }" class="sapUiLargeMargin"/>
 	<IllustratedMessage visible="{= ${d>/state} === 'missing' }" illustrationType="sapIllus-PageNotFound" title="{i18n>notFoundTitle}" description="{i18n>notFoundText}"/>
 </mvc:View>

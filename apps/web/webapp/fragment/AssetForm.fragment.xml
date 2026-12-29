@@ -3,7 +3,7 @@
 	<nx:FormPage id="assetDialog" initialFocus="assetPartner" title="{= ${ci>/ID} ? ${i18n>editAsset} : ${i18n>createAsset} }">
 		<nx:content>
 			<MessageStrip type="Warning" showIcon="true" visible="{= !!${ci>/duplicate} }" text="{i18n>serialDuplicate} {ci>/duplicate}" class="sapUiSmallMargin"/>
-			<form:SimpleForm editable="true" layout="ColumnLayout" columnsXL="3" columnsL="2" columnsM="2">
+			<form:SimpleForm editable="true" layout="ColumnLayout" labelSpanL="12" labelSpanM="12" labelSpanS="12" columnsXL="3" columnsL="2" columnsM="2">
 				<core:Title text="{i18n>general}"/>
 				<Label text="{i18n>own.whose}" labelFor="assetOwn" visible="{= !${ci>/ID} }"/><CheckBox id="assetOwn" text="{i18n>own.device}" selected="{ci>/own}" select=".onOwn" visible="{= !${ci>/ID} }"/>
 				<Label text="{i18n>partner}" required="true" visible="{= !${ci>/ID} &amp;&amp; !${ci>/own} }"/>

@@ -1,6 +1,8 @@
 import Avatar from "sap/m/Avatar";
 import ExpandableText from "sap/m/ExpandableText";
 import type IconTabFilter from "sap/m/IconTabFilter";
+import { loadDocumentFlow } from "../service/documentFlow";
+import { addRelated } from "../service/related";
 import { foldCard } from "../service/foldCard";
 import { calmActions } from "../service/tidyPages";
 import Button from "sap/m/Button";
@@ -79,6 +81,11 @@ export default class Ticket extends TicketActions {
 		});
 		this.work = TicketWork.addTo(this.getOwnerComponent() as UIComponent, this.byId("workHost") as VBox, this.session().permissions);
 		(this.byId("workTab") as IconTabFilter).setVisible(["order.read", "order.internal"].some((x) => this.may(x)));
+		this.setJson("flow", { rows: [], related: [], nodes: [], edges: [], empty: true });
+		if (this.may("ticket.internal")) addRelated(this, 0, [
+			{ id: "toRepair", text: this.text("rel.repair"), model: "t", path: "/toRepair", press: () => this.router().navTo("repairs", { "?query": { newForTicket: this.ticketId } }) },
+			{ id: "toOrder", text: this.text("rel.order"), model: "t", path: "/toOrder", press: () => this.router().navTo("orders", { "?query": { newForTicket: this.ticketId } }) }
+		]);
 		for (const [id, open] of [["customerCard", true], ["detailCard", true], ["deviceCard", true], ["otherCard", false]] as const) foldCard(this, id, this.byId(id) as VBox, open);
 		for (const route of ["ticket", "ticketSplit"])
 			this.router().getRoute(route)!.attachPatternMatched((event: Route$PatternMatchedEvent) => {
@@ -123,11 +130,12 @@ export default class Ticket extends TicketActions {
 				...ticket, path: this.path(ticket), messageCount: String(all.filter((e) => e.kind !== "event").length), tab: (this.json("t").getProperty("/tab") as string | undefined) ?? "talk", stepCount: this.json("t").getProperty("/stepCount") as string | undefined, ownStates: editable && ["new", "in_progress", "waiting"].includes(ticket.Status) && states.value.length ? states.value : null, state: "ready", internal, canReply: !final && this.may("ticket.create"), editable, assignable: editable && internal && ticket.AssigneeID !== this.session().id,
 				can: Object.fromEntries(transitions.value.map((s) => [s, true])),
 				labels: Object.fromEntries(transitions.value.map((s) => [s, this.actionLabel(ticket.Status, s)])),
-				devices: devices.value.map((x) => ({ ...x, text: (x as { Ci: { Number: string } }).Ci.Number })), others: others.value, all, events: [], show
+				toRepair: editable && this.may("repair.write"), toOrder: editable && this.may("order.write"), devices: devices.value.map((x) => ({ ...x, text: (x as { Ci: { Number: string } }).Ci.Number })), others: others.value, all, events: [], show
 			});
 			this.onShow();
 			calmActions((this.byId("page") as DynamicPage).getTitle().getActions() as Control[]);
 			void this.extras.load(id);
+			if (internal) void loadDocumentFlow(this, "ticket", id).catch((e: unknown) => this.showError(e));
 			if (internal) void this.loadDevices(id);
 			if (internal) {
 				const k = (ticket as { Contact?: { FirstName: string; LastName: string; Phone: string; Mobile: string } | null }).Contact;

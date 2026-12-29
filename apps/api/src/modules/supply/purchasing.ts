@@ -757,7 +757,7 @@ export async function purchasingPlugin(app: FastifyInstance, { db, config }: { d
   });
   app.get("/api/v1/purchase/receipts/:id", { config: { permission: "stock.read" }, schema: meta("Wareneingang mit Positionen, Serien und Prüfstand", { params: idParams }) }, async (req) => db.asPrincipal(requirePrincipal(req), async (c) => {
     const r = (await c.query(
-      `SELECT r.id, r.number, r.kind, r.order_id AS "orderId", r.order_number AS "orderNumber", r.supplier_name AS "supplierName", r.supplier_note AS "supplierNote", r.delivered_on::text AS "deliveredOn", r.reversed, r.created_by_name AS "createdBy", r.created_at AS "createdAt", g.note, g.replacement,
+      `SELECT r.id, r.number, r.kind, r.order_id AS "orderId", r.order_number AS "orderNumber", r.supplier_id AS "supplierId", r.supplier_name AS "supplierName", r.supplier_note AS "supplierNote", r.delivered_on::text AS "deliveredOn", r.reversed, r.created_by_name AS "createdBy", r.created_at AS "createdAt", g.note, g.replacement,
               d.id AS "deliveryId", d.number AS "deliveryNumber", x.id AS "reversesId", x.number AS "reversesNumber"
        FROM goods_receipt_list r JOIN goods_receipt g ON g.id = r.id LEFT JOIN delivery d ON d.receipt_id = r.id LEFT JOIN goods_receipt x ON x.id = g.reverses_id WHERE r.id = $1`, [idOf(req)])).rows[0];
     if (!r) throw new AppError(404, "NOT_FOUND");
@@ -765,7 +765,8 @@ export async function purchasingPlugin(app: FastifyInstance, { db, config }: { d
       `SELECT i.id, i.position, i.product_id AS "productId", p.number AS "productNumber", o.name, o.unit, i.quantity::text, i.condition, l.code AS location, b.number AS batch, i.reason, i.inspection, i.inspection_note AS "inspectionNote", i.inspected_by_name AS "inspectedBy",
               ARRAY(SELECT json_build_object('id', s.id, 'number', s.number) FROM stock_movement m JOIN stock_serial s ON s.id = m.serial_id WHERE m.document_type = 'goods_receipt' AND m.document_item_id = i.id AND m.kind IN ('receipt', 'supplier_return') ORDER BY s.number) AS serials,
               ARRAY(SELECT h.number || coalesce(' · ' || t.number, '') FROM goods_receipt_share h LEFT JOIN repair_order ro ON ro.id = h.document_id LEFT JOIN service_order so ON so.id = h.document_id LEFT JOIN task t ON t.id = coalesce(ro.task_id, so.task_id)
-                    WHERE h.receipt_item_id = i.id AND coalesce(ro.status, so.status) NOT IN ('closed', 'cancelled') ORDER BY h.number) AS "usedFor"
+                    WHERE h.receipt_item_id = i.id AND coalesce(ro.status, so.status) NOT IN ('closed', 'cancelled') ORDER BY h.number) AS "usedFor",
+              ARRAY(SELECT json_build_object('type', h.kind, 'id', h.document_id, 'number', h.number) FROM goods_receipt_share h WHERE h.receipt_item_id = i.id ORDER BY h.number) AS uses
        FROM goods_receipt_item i JOIN purchase_order_item o ON o.id = i.order_item_id LEFT JOIN product p ON p.id = i.product_id LEFT JOIN stock_location l ON l.id = i.location_id LEFT JOIN stock_batch b ON b.id = i.batch_id WHERE i.receipt_id = $1 ORDER BY i.position`, [r.id])).rows };
   }));
   app.post("/api/v1/purchase/receipts/:id/reverse", {

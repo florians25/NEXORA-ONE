@@ -267,6 +267,7 @@ test("Umlage im Plan: Summe über alle Kostenstellen null; Leistungsart nennt ih
   await expect(region.getByRole("row", { name: /^Summe/ })).toBeVisible();
   if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}-plan.png`, fullPage: true });
   await page.goto("/#/field-service");
+  await page.getByRole("tab", { name: "Zeiterfassung" }).click();
   const row = page.locator("[id$='--activities']").getByRole("row").filter({ hasText: "Beratung" });
   await expect(row).toContainText("IT-Beratung");
   await row.click();

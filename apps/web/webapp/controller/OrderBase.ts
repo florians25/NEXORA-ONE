@@ -74,18 +74,18 @@ export default abstract class OrderBase extends BaseController {
 		const saved = await openRecord(this, {
 			title: this.text(order ? "order.edit" : "order.create"), data, saveText: this.text(order ? "save" : "create"),
 			fields: [
+				{ name: "Title", label: "order.title", required: true, group: "ma.g.what" },
 				{ name: "PartnerID", label: "customer", type: "partner", required: true, visible: "!!${r>/free}" },
-				{ name: "Title", label: "order.title", required: true },
 				{ name: "Type", label: "order.type", type: "select", options: this.options("order.type.", TYPES) },
 				{ name: "Description", label: "order.description", type: "area", maxLength: 10000, hint: "order.descriptionHint" },
-				{ name: "SiteID", label: "site", type: "select", options: lists.SiteID },
-				{ name: "ContactID", label: "contact", type: "select", options: lists.ContactID },
-				{ name: "Priority", label: "priority", type: "select", options: this.options("priority.", ["1", "2", "3", "4"]) },
-				{ name: "LeadID", label: "order.lead", type: "select", options: lists.LeadID },
-				{ name: "PlannedMinutes", label: "order.plannedMinutes", type: "number", required: true },
-				{ name: "DueOn", label: "order.dueOn", type: "date" },
-				{ name: "qualifications", label: "order.qualifications", type: "multi", options: lists.qualifications },
 				{ name: "template", label: "order.template", type: "select", options: lists.template, visible: "!!${r>/isNew}" },
+				{ name: "DueOn", label: "order.dueOn", type: "date", group: "ma.g.when" },
+				{ name: "Priority", label: "priority", type: "select", options: this.options("priority.", ["1", "2", "3", "4"]) },
+				{ name: "PlannedMinutes", label: "order.plannedMinutes", type: "number", required: true },
+				{ name: "SiteID", label: "site", type: "select", options: lists.SiteID, group: "order.place" },
+				{ name: "ContactID", label: "contact", type: "select", options: lists.ContactID },
+				{ name: "LeadID", label: "order.lead", type: "select", options: lists.LeadID, group: "ma.g.who" },
+				{ name: "qualifications", label: "order.qualifications", type: "multi", options: lists.qualifications },
 				{ name: "InternalNote", label: "order.internalNote", type: "area", maxLength: 5000, hint: "order.internalNoteHint" }
 			],
 			changed: async (name: string, model: JSONModel) => {

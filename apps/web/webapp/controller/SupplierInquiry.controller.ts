@@ -17,6 +17,7 @@ import { awardTable, priceTable } from "../service/InquiryTables";
 import { etag } from "../service/SupplyDialogs";
 import { isOut, mailInquiry, mailState, owesCancellation } from "../service/SupplyMail";
 import { newId } from "../service/Timer";
+import { path } from "../service/docPage";
 import { O, R } from "./OrderBase";
 import { openRecord, type Option } from "./RecordDialog";
 import SupplyBase from "./SupplyBase";
@@ -33,10 +34,12 @@ export default class SupplierInquiry extends SupplyBase {
 	private suggestion: ReturnType<typeof setTimeout> | undefined;
 	onInit() {
 		this.setJson("l", { term: "", products: [] });
+		this.workPage("supplierInquiry", ["infoCard"]);
 		this.page("supplierInquiry", "purchase/inquiries", async (q: Inquiry) => {
 			const files = this.may("document.read") ? (await request<{ value: OfferFile[] }>("GET", `${R}/documents?objectId=${q.id}`)).value.filter((f) => f.source === "document") : [];
 			const write = this.may("purchase.write"), active = write && ["draft", "open"].includes(q.status);
 			return {
+				steps: q.status === "cancelled" ? null : path(["draft", "quotes", "order"].map((x) => this.text(`mb.inq.step.${x}`)), q.status === "draft" ? 0 : q.status === "ordered" ? 3 : q.quotes ? 2 : 1),
 				...this.messages(q, Object.fromEntries(q.suppliers.map((s) => [s.id, s.name]))), active, draft: write && q.status === "draft", open: write && q.status === "open", mayOrder: write && q.status === "open" && q.quotes > 0, compared: q.quotes > 0, references: q.items.flatMap((i) => i.references), cancelMail: write && q.suppliers.some((s) => owesCancellation(q.status, s.mails)), mailed: q.suppliers.every((s) => s.status !== "invited" || s.mails.some(isOut)),
 				suppliers: q.suppliers.map((s) => ({ ...s, files: files.filter((f) => f.partnerId === s.supplierId), mayFile: q.status !== "draft" && this.may("document.write"), mailText: s.mails[0] ? `${mailState(this, s.mails[0]).text}, ${this.formatter.dateTime(s.mails[0].createdAt)}` : q.status === "open" ? this.text("pur.mail.notYet") : "–", mailState: s.mails[0] ? mailState(this, s.mails[0]).state : "None", mailTo: s.mails[0]?.recipient ?? "" })),
 				items: q.items.map((i) => ({ ...i, entered: toInput(i.quantity), info: [i.productNumber, i.manufacturerNumber && this.text("pur.mpn", [i.manufacturerNumber]), i.description.split("\n")[0]].filter(Boolean).join(" · ") }))
@@ -77,6 +80,8 @@ export default class SupplierInquiry extends SupplyBase {
 			s.expired ? this.text("pur.inq.expired") : s.complete ? (s.best ? this.text("pur.inq.best") : "") : this.text("pur.inq.partial", [String(s.offered), String(q.items.length)])));
 	}
 
+	onSupplier(event: { getSource(): Control }) { this.go("partner", this.row<InquirySupplier>(event.getSource()).supplierId); }
+	onArticle(event: { getSource(): Control }) { this.go("product", this.row<{ productId: string | null }>(event.getSource()).productId); }
 	onNavBack() { this.router().navTo("supplierInquiries"); }
 	async onEdit() { await this.after(this.supply.inquiry(this.inquiry())); }
 	async onSend() { if (await this.confirm(this.text("pur.inq.sendConfirm"), this.text("pur.inq.send"))) await this.change(() => this.act("send")); }
