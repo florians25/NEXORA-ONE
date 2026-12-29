@@ -140,9 +140,10 @@ test("Ticket als Arbeitsplatz: zuweisen, Entwurf behalten, Gerät verknüpfen, V
   await page.getByRole("row", { name: new RegExp(label) }).click();
   await expect(page.getByRole("progressbar", { name: /^Lösung/ })).toBeVisible();
   await headerAction(page, "Mir zuweisen");
-  await expect(page.getByText(/Zuständig: Alex Brandt \(/)).toBeVisible();
+  await expect(page.getByText(/Zuständig: Alex Brandt/)).toBeVisible();
   await expect(page.getByRole("button", { name: "Mir zuweisen" })).toHaveCount(0);
 
+  await openSection(page, "Verlauf");
   await page.getByRole("option", { name: "Interne Notiz" }).click();
   const note = page.getByRole("textbox", { name: "Interne Notiz" });
   await note.fill("Noch nicht fertig");
@@ -152,6 +153,7 @@ test("Ticket als Arbeitsplatz: zuweisen, Entwurf behalten, Gerät verknüpfen, V
   await expect(page.getByRole("listitem").filter({ hasText: "Noch nicht fertig" })).toBeVisible();
   await expect(page.getByRole("textbox", { name: "Interne Notiz" })).toHaveValue("");
 
+  await openSection(page, "Daten");
   await page.getByRole("button", { name: "Gerät verknüpfen" }).click();
   const dialog = mask(page);
   await dialog.getByText("Kassen-VM", { exact: true }).click();
@@ -169,7 +171,6 @@ test("Kundenakte und Service-Map: Kennzahlen, Geräte, Karte mit gleichwertiger 
   await page.getByRole("row", { name: /Kassen-VM/ }).click();
   await expect(heading(page, "Kassen-VM")).toBeVisible();
   await openSection(page, "Abhängigkeiten");
-  await page.getByRole("tab", { name: "Service-Map" }).click();
   await expect(page.getByRole("link", { name: /^Warenwirtschaftsserver/ })).toBeVisible();
   await page.getByRole("option", { name: "Liste" }).click();
   await expect(page.getByText("Kassen-VM läuft auf Warenwirtschaftsserver")).toBeVisible();

@@ -4,6 +4,8 @@ import { expect, test, type Page } from "@playwright/test";
 import { expectClean, heading, login, problems, watch, mask, popinRules, headerAction } from "./helpers.ts";
 
 watch();
+// Die Abläufe ändern das Stundenkonto derselben Person, deshalb nacheinander
+test.describe.configure({ mode: "default" });
 const axe = async (page: Page) => {
   const scan = new AxeBuilder({ page }).disableRules(await popinRules(page)).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]);
   // Eingeklapptes Menü und ausgeklappte Tabellenzeilen baut OpenUI5 selbst, wie in den übrigen Prüfungen ausgenommen
@@ -106,7 +108,7 @@ test("Nachtragen, korrigieren, bestätigen, abschließen, wieder öffnen", async
   await expect(lead.getByText(/^Abgeschlossen von Kim Petersen/)).toBeVisible();
   await expect(button(lead, "Zeit nachtragen")).toHaveCount(0);
   await shot(lead, "abgeschlossen");
-  await button(lead, "Einstellungen").click();
+  await headerAction(lead, "Einstellungen");
   await expect(lead.getByRole("dialog").getByText("Eingeplante Pause je Arbeitstag")).toBeVisible();
   await expect(lead.getByRole("dialog").getByText("Anfangssaldo in Stunden")).toHaveCount(0); // nach dem Abschluss fest
   await shot(lead, "einstellungen");
@@ -117,7 +119,7 @@ test("Nachtragen, korrigieren, bestätigen, abschließen, wieder öffnen", async
   await lead.getByRole("dialog").getByRole("button", { name: "Wieder öffnen" }).click();
   await expect(lead.getByText(/^Wieder geöffnet von Kim Petersen/)).toBeVisible();
 
-  await button(lead, "Einstellungen").click();
+  await headerAction(lead, "Einstellungen");
   const opening = lead.getByRole("dialog").getByRole("textbox", { name: "Anfangssaldo in Stunden" });
   await opening.fill("viel");
   await button(lead, "Sichern").click();
@@ -127,7 +129,7 @@ test("Nachtragen, korrigieren, bestätigen, abschließen, wieder öffnen", async
   await button(lead, "Sichern").click();
   await expect(lead.getByText(/^Übertrag aus den Vormonaten \+912:30 · Stundenkonto/)).toBeVisible();
   await shot(lead, "konto");
-  await button(lead, "Überstunden auszahlen").click();
+  await headerAction(lead, "Überstunden auszahlen");
   const hours = lead.getByRole("dialog").getByRole("textbox", { name: "Stunden", exact: true });
   await axe(lead);
   await shot(lead, "auszahlen");
@@ -143,7 +145,7 @@ test("Nachtragen, korrigieren, bestätigen, abschließen, wieder öffnen", async
   await lead.getByRole("dialog").getByRole("textbox", { name: "Begründung" }).fill("Testeintrag");
   await lead.getByRole("dialog").getByRole("button", { name: "Zurücknehmen" }).click();
   await expect(lead.getByText(/Zurückgenommen: Testeintrag/).filter({ visible: true })).toBeVisible();
-  await button(lead, "Einstellungen").click();
+  await headerAction(lead, "Einstellungen");
   await opening.fill("");
   await button(lead, "Sichern").click();
   await expect(lead.getByText(/^Übertrag aus den Vormonaten 0:00/)).toBeVisible();
@@ -271,7 +273,7 @@ test("Obergrenze und Verfall: ab Werk aus, in Worten eingestellt, mit Vorwarnung
   await shot(page, "vorwarnung-390");
   await page.setViewportSize({ width: 1280, height: 800 });
   // Aufräumen
-  await button(page, "Einstellungen").click();
+  await headerAction(page, "Einstellungen");
   await opening.fill("");
   await button(page, "Sichern").click();
   await expect(warning).toBeHidden();

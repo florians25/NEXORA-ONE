@@ -84,6 +84,7 @@ test("Vom Angebot über Annahme und Auftrag bis zur Abrechnung", async ({ page }
   await order.getByRole("textbox", { name: "Menge: IT-Beratung" }).fill("6");
   await press(order, "Auftrag anlegen");
   await expect(page.getByText(/^KA-\d+/).filter({ visible: true }).first()).toBeVisible();
+  await openSection(page, "Positionen");
   await expect(page.getByText("690,00 €").filter({ visible: true }).first()).toBeVisible();
 
   // Anteil und Rest an die Abrechnung geben
@@ -101,7 +102,8 @@ test("Vom Angebot über Annahme und Auftrag bis zur Abrechnung", async ({ page }
   await accessible(page);
 
   // Serviceauftrag und Belegfluss
-  await headerAction(page, "Serviceauftrag anlegen");
+  await page.getByRole("button", { name: /^Folgevorgang anlegen/ }).click();
+  await page.getByRole("menuitem", { name: "Serviceauftrag anlegen" }).click();
   await press(dialog(page, "Serviceauftrag anlegen"), "Serviceauftrag anlegen");
   await expect(page.getByText(/SA-\d+/).filter({ visible: true }).first()).toBeVisible();
   await page.goBack();
@@ -290,6 +292,7 @@ test("Artikel mit Sonderpreis: die Preisfindung ist nachvollziehbar", async ({ p
   await press(form, "Anlegen");
   await expect(heading(page, name)).toBeVisible();
   await expect(page.getByText("1.200,50 €").filter({ visible: true }).first()).toBeVisible();
+  await openSection(page, "Preise");
   await press(page, "Preis hinzufügen");
   const price = dialog(page, "Preis hinzufügen");
   await fill(price, "Einzelpreis", "999");
@@ -348,6 +351,7 @@ test("Materialpflege: Ersatzteil mit Lieferant, Staffelpreis und passendem Gerä
   await press(spare, "Anlegen");
   await expect(heading(page, name)).toBeVisible();
 
+  await openSection(page, "Bestand und Lieferanten");
   await press(page, "Lieferant zuordnen");
   const offer = dialog(page, "Lieferant zuordnen");
   await ready(offer);

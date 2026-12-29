@@ -7,7 +7,7 @@
 			<Button id="addPart" text="{i18n>pf.add}" icon="sap-icon://add" type="Transparent" press=".onAdd" visible="{= !!${pf>/mayAdd} }"><layoutData><OverflowToolbarLayoutData priority="NeverOverflow"/></layoutData></Button>
 			<Button id="pfInquire" text="{i18n>pur.inq.askMissing}" type="Transparent" press=".onInquire" visible="{= !!${pf>/mayInquire} }"><layoutData><OverflowToolbarLayoutData priority="AlwaysOverflow"/></layoutData></Button>
 		</OverflowToolbar></headerToolbar>
-		<columns><Column><Text text="{i18n>pur.product}"/></Column><Column width="6rem" hAlign="End"><Text text="{i18n>pur.quantity}"/></Column><Column demandPopin="true" minScreenWidth="32rem" popinDisplay="WithoutHeader" width="18rem"><Text text="{i18n>pur.standing}"/></Column><Column demandPopin="true" minScreenWidth="38rem" popinDisplay="WithoutHeader" width="10rem" hAlign="End"><HBox renderType="Bare"><Text text="{i18n>actions}"/></HBox></Column></columns>
+		<columns><Column><Text text="{i18n>pur.product}"/></Column><Column width="6rem" hAlign="End"><Text text="{i18n>pur.quantity}"/></Column><Column demandPopin="true" minScreenWidth="34rem" popinDisplay="WithoutHeader" width="20rem"><Text text="{i18n>pur.standing}"/></Column><Column demandPopin="true" minScreenWidth="40rem" popinDisplay="WithoutHeader" width="10rem" hAlign="End"><HBox renderType="Bare"><Text text="{i18n>actions}"/></HBox></Column></columns>
 		<items><ColumnListItem vAlign="Middle">
 			<VBox renderType="Bare"><ObjectIdentifier title="{pf>name}" text="{pf>productNumber}"/><Link text="{pf>originText}" press=".onOrigin" visible="{= !!${pf>originText} }"/></VBox>
 			<Text text="{pf>quantityText}"/>

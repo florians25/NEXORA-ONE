@@ -30,6 +30,14 @@ beforeAll(async () => {
 afterAll(() => sys?.stop());
 
 describe("Antworten mit Folge", () => {
+  test("zwei Antworten mit Zeit kurz nacheinander: Die zweite Zeit liegt vor der ersten, nichts überschneidet sich", async () => {
+    const [a, b] = [await ticket("Kennwort"), await ticket("Kalender")];
+    for (const t of [a, b]) await ok(reply(t.ID, { body: "Erledigt", status: "resolved", minutes: 30, activityTypeId: activity }));
+    const at = (id: string) => one("SELECT s.started_at, s.ended_at FROM time_segment s JOIN time_entry e ON e.id = s.entry_id WHERE e.task_id = $1", [id]);
+    const [first, second] = [await at(a.ID), await at(b.ID)];
+    expect(second.ended_at).toEqual(first.started_at);
+    expect(second.ended_at - second.started_at).toBe(30 * 60_000);
+  });
   test("Antwort, Warten auf den Kunden und Zeit in einem Schritt; veralteter Stand ändert nichts", async () => {
     const t = await ticket("Neues Postfach einrichten");
     await ok(reply(t.ID, { body: "Wie soll die Adresse lauten?", status: "waiting", minutes: 15, activityTypeId: activity }));

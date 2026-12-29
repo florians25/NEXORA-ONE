@@ -91,7 +91,7 @@ export async function openSection(page: Page, name: string) {
 /** Aktion in der Kopfzeile; seltene stehen im Menü „…“ */
 export async function headerAction(page: Page, name: string | RegExp) {
   const button = page.getByRole("button", { name, exact: typeof name === "string" }).filter({ visible: true }).first();
-  const more = page.locator(".sapFDynamicPageTitle").filter({ visible: true }).getByRole("button", { name: "Zusätzliche Optionen" });
+  const more = page.getByRole("button", { name: "Zusätzliche Optionen" }).filter({ visible: true });
   await expect(button.or(more).first()).toBeVisible();
   // Lädt die Seite gerade neu, schließt sich das Menü wieder: dann noch einmal öffnen
   await expect(async () => {

@@ -178,6 +178,7 @@ test("Kontoumsatz ohne Beleg aufteilen; Beleg verwerfen und wieder öffnen; dies
   }
   await accessible(page);
   await press(form, "Buchen");
+  await expect(form).toBeHidden();
   await expect(split).toHaveCount(0);
 
   await page.goto("/#/finance/quick?tab=receipts");

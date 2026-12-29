@@ -18,6 +18,19 @@ const object = (properties: object, required: string[] = []) => ({ type: "object
 const internal = (p: Principal) => { if (p.partnerId) throw new AppError(403, "FORBIDDEN"); return p; };
 const need = (p: Principal, permission: string) => { if (!p.permissions.has(permission)) throw new AppError(403, "FORBIDDEN"); };
 
+/** Mit der Antwort kommt nur eine Dauer. Ist die Zeit bis jetzt schon belegt, etwa durch die Antwort davor, liegt sie in der letzten freien Lücke davor, höchstens einen Tag zurück. */
+async function freeEnd(c: Client, userId: string, minutes: number): Promise<Date> {
+  const now = new Date(), length = minutes * 60_000;
+  let end = now;
+  const { rows } = await c.query(
+    `SELECT s.started_at, s.ended_at FROM time_segment s WHERE s.user_id = $1 AND NOT s.void AND s.started_at < $2 AND coalesce(s.ended_at, $2) > $2 - interval '1 day'
+       AND NOT EXISTS (SELECT 1 FROM time_segment n WHERE n.corrects_id = s.id) ORDER BY s.started_at DESC`, [userId, now]);
+  for (const s of rows as { started_at: Date; ended_at: Date | null }[]) {
+    if (s.ended_at && s.ended_at.getTime() <= end.getTime() - length) break;
+    if (s.started_at < end) end = s.started_at;
+  }
+  return end;
+}
 export interface ReplyInput { outcome?: TicketOutcome; body: string; visibility?: "public" | "internal"; status?: "waiting" | "resolved" | "in_progress"; waitReason?: "customer" | "supplier" | "appointment"; until?: string; informUserIds?: string[]; minutes?: number; activityTypeId?: string; billable?: boolean }
 
 /** Antwort, Statuswechsel und Arbeitszeit gelten zusammen oder gar nicht. */
@@ -56,7 +69,7 @@ export async function reply(odata: ODataService, c: Client, p: Principal, id: st
   }
   if (b.minutes && b.activityTypeId) {
     need(p, "time.track");
-    const end = new Date();
+    const end = await freeEnd(c, p.userId!, b.minutes);
     await recordTime(c, p, { taskId: id, activityTypeId: b.activityTypeId, description: task.title as string, ...(b.billable === undefined ? {} : { billable: b.billable }) }, [{ kind: "work", startedAt: new Date(end.getTime() - b.minutes * 60_000), endedAt: end }]);
   }
   return { messageId };

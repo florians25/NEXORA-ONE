@@ -1,7 +1,7 @@
 import { localDay } from "@nexora/domain";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
-import { choose, headerAction, login, portalLogin, unique, watch, mask, popinRules } from "./helpers.ts";
+import { choose, headerAction, login, openSection, portalLogin, unique, watch, mask, popinRules } from "./helpers.ts";
 
 watch();
 async function accessible(page: Page) {
@@ -30,6 +30,7 @@ test("Eingangsrechnung ohne Steuer: Steuerschuld prüfen und entscheiden", async
   await choose(page, form, "Steuerschuld", "Keine Steuerschuld");
   await form.getByRole("button", { name: "Sichern" }).click();
   await expect(form).toBeHidden();
+  await openSection(page, "Daten");
   await expect(page.getByText("Keine Steuerschuld").filter({ visible: true }).first()).toBeVisible();
 });
 
