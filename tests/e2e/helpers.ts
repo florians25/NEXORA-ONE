@@ -115,3 +115,6 @@ export async function exclusive<T>(name: string, fn: () => Promise<T>): Promise<
   }
   try { return await fn(); } finally { await rm(lock, { recursive: true, force: true }); }
 }
+
+/** OpenUI5 setzt Spalten, die unter die Zeile rutschen, in eine Zeile mit role="none"; axe meldet das (docs/module/oberflaeche.md). Nur dann entfällt die Regel. */
+export const popinRules = async (page: Page) => ((await page.locator("[id$=tblPopinHead]").count()) ? ["aria-required-children"] : []);

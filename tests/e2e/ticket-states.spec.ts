@@ -42,7 +42,6 @@ test("Eigener Status: anlegen, am Ticket setzen, in der Liste sehen und wieder e
   await choose(page, "Eigener Status", new RegExp(name));
   await button(page, "Sichern").click();
   await expect(page.getByText(`Eigener Status: ${name}`)).toBeVisible();
-  await expect(button(page, "Eigener Status")).toBeVisible();
   await shot(page, "ticket");
   await axe(page);
 

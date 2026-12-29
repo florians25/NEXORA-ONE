@@ -1,12 +1,12 @@
 import AxeBuilder from "@axe-core/playwright";
 import { devices, expect, type Page, test } from "@playwright/test";
-import { choose, expectClean, heading, login, portalLogin, problems, unique, watch, mask } from "./helpers.ts";
+import { choose, expectClean, heading, login, portalLogin, problems, unique, watch, mask, popinRules } from "./helpers.ts";
 
 watch();
 
 async function accessible(page: Page) {
   await page.waitForLoadState("networkidle", { timeout: 3_000 }).catch(() => undefined);
-  const { violations } = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();
+  const { violations } = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).disableRules(await popinRules(page)).analyze();
   expect(violations.map((v) => `${v.id} ${v.nodes.map((n) => n.target.join(" ")).slice(0, 3).join(" | ")}`)).toEqual([]);
 }
 const dialog = (page: Page, name: string | RegExp) => mask(page, name);
