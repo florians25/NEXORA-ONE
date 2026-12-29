@@ -1,0 +1,75 @@
+<mvc:View controllerName="nexora.web.controller.Claim" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:form="sap.ui.layout.form" xmlns:f="sap.f" xmlns:core="sap.ui.core" xmlns:app="http://schemas.sap.com/sapui5/extension/sap.ui.core.CustomData/1">
+	<f:DynamicPage id="page" backgroundDesign="List" preserveHeaderStateOnScroll="false" visible="{= ${d>/state} === 'ready' }">
+		<f:title><f:DynamicPageTitle>
+			<f:breadcrumbs><Breadcrumbs><Link text="{i18n>clm.title}" press=".onNavBack"/></Breadcrumbs></f:breadcrumbs>
+			<f:heading><Title id="title" text="{d>/number}" level="H1" wrapping="true"/></f:heading>
+			<f:content><ObjectStatus text="{path: 'd>/status', formatter: '.sf.claimStatus'}{= ${d>/outcomeText} ? ' · ' + ${d>/outcomeText} : '' }" state="{path: 'd>/status', formatter: '.sf.claimState'}"/></f:content>
+			<f:actions>
+				<Button id="next" text="{d>/nextText}" type="Emphasized" press=".onNext" visible="{= !!${d>/nextText} }"/>
+				<Button id="edit" text="{i18n>edit}" press=".onEdit" visible="{= !!${d>/mayEdit} }"/>
+				<Button id="pdf" text="{i18n>clm.slip}" icon="sap-icon://pdf-attachment" press=".onPdf"/>
+				<Button id="passOn" text="{i18n>clm.next.pass_on}" press=".onPassOn" visible="{= !!${d>/mayPass} }"/>
+				<Button id="orderGoods" text="{i18n>clm.next.order_goods}" press=".onOrderGoods" visible="{= !!${d>/mayOrder} }"><layoutData><OverflowToolbarLayoutData priority="AlwaysOverflow"/></layoutData></Button>
+				<Button id="credit" text="{i18n>clm.next.credit}" press=".onCredit" visible="{= !!${d>/mayCredit} }"><layoutData><OverflowToolbarLayoutData priority="AlwaysOverflow"/></layoutData></Button>
+				<Button id="refuse" text="{i18n>clm.refused}" press=".onRefuse" visible="{= !!${d>/mayRefuse} }"><layoutData><OverflowToolbarLayoutData priority="AlwaysOverflow"/></layoutData></Button>
+				<Button id="reject" text="{i18n>clm.reject}" press=".onReject" visible="{= !!${d>/mayReject} }"><layoutData><OverflowToolbarLayoutData priority="AlwaysOverflow"/></layoutData></Button>
+				<Button id="cancelClaim" text="{i18n>clm.cancel}" type="Transparent" press=".onCancel" visible="{= !!${d>/mayCancel} }"><layoutData><OverflowToolbarLayoutData priority="AlwaysOverflow"/></layoutData></Button>
+			</f:actions>
+		</f:DynamicPageTitle></f:title>
+		<f:header><f:DynamicPageHeader pinnable="false"><VBox renderType="Bare" class="nxStack">
+			<HBox id="steps" renderType="Bare" class="nxPath" visible="{= !!${d>/steps} }" items="{path: 'd>/steps', templateShareable: false}"><Text text="{d>name}"><customData><core:CustomData key="state" value="{d>state}" writeToDom="true"/></customData></Text></HBox>
+			<FlexBox wrap="Wrap" class="nxTiles nxFacts">
+				<ObjectAttribute title="{= ${d>/side} === 'supplier' ? ${i18n>pur.supplier} : ${i18n>customer} }" text="{d>/partnerName}" active="true" press=".onPartner"/>
+				<ObjectAttribute title="{i18n>clm.reason}" text="{path: 'd>/reason', formatter: '.sf.claimReason'}"/>
+				<ObjectAttribute title="{i18n>clm.wish}" text="{path: 'd>/wish', formatter: '.sf.claimWish'}"/>
+				<ObjectAttribute title="{i18n>clm.reference}" text="{d>/partnerReference}" visible="{= !!${d>/partnerReference} }"/>
+				<ObjectAttribute title="{i18n>clm.creditNumber}" text="{d>/creditNumber}" visible="{= !!${d>/creditNumber} }"/>
+				<ObjectAttribute title="{i18n>pur.trackingNumber}" text="{d>/shipment}" visible="{= !!${d>/shipment} }"/>
+				<ObjectAttribute title="{i18n>clm.dueOn}" text="{path: 'd>/dueOn', formatter: '.of.day'}" visible="{= !!${d>/dueOn} }"/>
+				<ObjectAttribute title="{i18n>clm.side.supplier.one}" text="{d>/supplierClaimNumber}" active="true" press=".onSupplierClaim" visible="{= !!${d>/supplierClaimId} }"/>
+				<ObjectAttribute title="{i18n>clm.side.customer.one}" text="{d>/sourceNumber}" active="true" press=".onSource" visible="{= !!${d>/sourceId} }"/>
+			</FlexBox>
+			<Text id="hint" class="nxMuted" text="{d>/hint}" visible="{= !!${d>/hint} }"/>
+			<MessageStrip type="Warning" showIcon="true" visible="{= !!${d>/overdue} }" text="{i18n>clm.overdue}"/>
+		</VBox></f:DynamicPageHeader></f:header>
+		<f:content><VBox renderType="Bare" class="nxWorkHost"><VBox renderType="Bare" class="nxWork">
+			<VBox id="main" renderType="Bare" class="nxStack nxWorkMain"><IconTabBar id="tabs" headerMode="Inline" expandable="false" backgroundDesign="Transparent" class="nxTabs"><items>
+				<IconTabFilter key="data" text="{i18n>tab.data}"><VBox id="side" renderType="Bare" class="nxStack nxWorkSide nxData">
+					<VBox id="infoCard" renderType="Bare" class="nxCard"><Title text="{i18n>mb.info}" level="H2"/>
+						<form:SimpleForm layout="ResponsiveGridLayout" labelSpanXL="4" labelSpanL="4" labelSpanM="4" labelSpanS="12" columnsXL="1" columnsL="1" columnsM="1" backgroundDesign="Transparent" ariaLabelledBy="title">
+							<Label text="{i18n>clm.description}"/><Text text="{= ${d>/description} || '–' }" renderWhitespace="true"/>
+							<Label text="{i18n>clm.outcomeNote}" visible="{= !!${d>/outcomeNote} }"/><Text text="{d>/outcomeNote}" renderWhitespace="true" visible="{= !!${d>/outcomeNote} }"/>
+							<Label text="{i18n>clm.responsible}"/><Text text="{= ${d>/responsibleName} || '–' }"/>
+							<Label text="{i18n>clm.dueOn}"/><Text text="{path: 'd>/dueOn', formatter: '.of.day'}"/>
+							<Label text="{i18n>clm.reference}"/><Text text="{= ${d>/partnerReference} || '–' }"/>
+							<Label text="{i18n>pur.trackingNumber}"/><Text text="{= ${d>/shipment} || '–' }"/>
+							<Label text="{i18n>pur.by}"/><Text text="{d>/createdBy}, {path: 'd>/createdAt', formatter: '.formatter.dateTime'}"/>
+						</form:SimpleForm>
+					</VBox>
+				</VBox>
+
+<VBox renderType="Bare" class="nxStack" id="tab-items">
+					<Table id="items" autoPopinMode="true" contextualWidth="Auto" ariaLabelledBy="itemsTitle" noDataText="{i18n>pur.noLines}" items="{path: 'd>/items', templateShareable: false}">
+						<headerToolbar><OverflowToolbar><Title id="itemsTitle" text="{i18n>positions}" level="H2"/><ToolbarSpacer/></OverflowToolbar></headerToolbar>
+						<columns><Column importance="High"><Text text="{i18n>pur.product}"/></Column><Column importance="High" width="5.5rem" hAlign="End"><Text text="{i18n>pur.quantity}"/></Column><Column importance="Medium" width="8.5rem" visible="{= !!${d>/hasSerials} }"><Text text="{i18n>pur.serials}"/></Column><Column importance="Medium" width="6.5rem"><Text text="{= ${d>/side} === 'supplier' ? ${i18n>pur.order} : ${i18n>pur.deliveryNote} }"/></Column><Column importance="Medium" width="10rem"><Text text="{= ${d>/side} === 'supplier' ? ${i18n>clm.receivedOn} : ${i18n>clm.handedOver} }"/></Column><Column importance="Medium" width="7rem" visible="{= !!${d>/hasState} }"><Text text="{i18n>clm.condition}"/></Column></columns>
+						<items><ColumnListItem>
+							<ObjectIdentifier title="{d>name}" text="{d>productNumber}{= ${d>batch} ? ' · ' + ${d>batch} : '' }" titleActive="true" titlePress=".onLink" app:type="product" app:id="{d>productId}"/>
+							<ObjectNumber number="{path: 'd>quantity', formatter: '.sf.quantity'}" unit="{d>unit}" emphasized="false"/>
+							<VBox renderType="Bare" class="purLinks" items="{path: 'd>serials', templateShareable: false}"><Link text="{d>number}" press=".onLink" app:type="serial" app:id="{d>id}"/></VBox>
+							<Link text="{d>documentNumber}" press=".onLink" app:type="{d>documentType}" app:id="{d>documentId}"/>
+							<Text text="{d>age}"/>
+							<ObjectStatus text="{path: 'd>state', formatter: '.sf.state'}{= ${d>location} ? ' · ' + ${d>location} : '' }" state="{path: 'd>state', formatter: '.sf.stateState'}"/>
+						</ColumnListItem></items>
+					</Table>
+				</VBox></IconTabFilter>
+				<IconTabFilter key="log" text="{i18n>clm.history}"><VBox renderType="Bare" class="nxStack" id="tab-log">
+					<List id="log" ariaLabelledBy="title" items="{path: 'd>/log', templateShareable: false}"><CustomListItem class="nxTimeline"><HBox class="nxRow sapUiSmallMargin" alignItems="Start"><core:Icon src="{d>icon}" decorative="true"/><VBox class="nxGrow"><Title text="{d>title}" level="H3" titleStyle="H6" wrapping="true"/><Text text="{d>text}" visible="{= !!${d>text} }" renderWhitespace="true"/><Text class="nxMuted" text="{path: 'd>at', formatter: '.formatter.dateTime'} · {d>by}"/></VBox></HBox></CustomListItem></List>
+				</VBox></IconTabFilter>
+				<IconTabFilter key="files" text="{i18n>tab.files}"><VBox id="filesHost" renderType="Bare" class="nxStack"/></IconTabFilter>
+			</items></IconTabBar></VBox>
+			<VBox id="rail" renderType="Bare" class="nxStack nxWorkSide nxRail"/>
+		</VBox></VBox></f:content>
+	</f:DynamicPage>
+	<BusyIndicator visible="{= ${d>/state} === 'loading' }" class="sapUiLargeMargin"/>
+	<IllustratedMessage visible="{= ${d>/state} === 'missing' }" illustrationType="sapIllus-PageNotFound" title="{i18n>notFoundTitle}" description="{i18n>notFoundText}"/>
+</mvc:View>

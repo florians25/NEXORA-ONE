@@ -46,7 +46,7 @@ export const purchasingModel: Model = {
 interface Order {
   id: string; version: number; number: string; revision: number; supplier_id: string; status: string; net_total: string; created_by: string | null; ship_partner_id: string | null; ship_site_id: string | null; sales_document_id: string | null;
 }
-async function lockPurchase(c: Client, orderId: string, ifMatch?: string | undefined, check = true): Promise<Order> {
+export async function lockPurchase(c: Client, orderId: string, ifMatch?: string | undefined, check = true): Promise<Order> {
   const { rows } = await c.query("SELECT *, net_total::text AS net_total FROM purchase_order WHERE id = $1 FOR UPDATE", [orderId]);
   if (!rows[0]) throw new AppError(404, "NOT_FOUND");
   if (check) assertVersion(ifMatch, rows[0].version);
@@ -173,7 +173,7 @@ export async function createPurchaseOrder(c: Client, p: Principal, b: OrderInput
 }
 
 /** Beendet eine Bestellung ohne offene Menge und öffnet sie wieder, sobald durch Rücksendung oder Storno etwas fehlt. */
-async function refreshOrder(c: Client, orderId: string) {
+export async function refreshOrder(c: Client, orderId: string) {
   await c.query(
     `UPDATE purchase_order o SET status = CASE WHEN x.open THEN 'ordered' ELSE 'completed' END FROM (SELECT coalesce(bool_or(open > 0), false) AS open FROM purchase_order_item_progress WHERE order_id = $1) x
      WHERE o.id = $1 AND o.status IN ('ordered', 'completed') AND (o.status = 'ordered') <> x.open`, [orderId]);
@@ -345,7 +345,7 @@ async function reverseReceipt(c: Client, p: Principal, receiptId: string, reason
 }
 
 interface ReturnInput { operationId: string; replacement?: boolean; supplierNote?: string; items: { orderItemId: string; quantity: string; locationId: string; state?: "available" | "blocked" | "defective"; serials?: string[]; batch?: BatchInput; reason: string }[] }
-async function returnToSupplier(c: Client, p: Principal, orderId: string, b: ReturnInput) {
+export async function returnToSupplier(c: Client, p: Principal, orderId: string, b: ReturnInput) {
   const order = await lockPurchase(c, orderId, undefined, false);
   inState(order, "ordered", "completed");
   const number = await nextNumber(c, "goods_receipt");

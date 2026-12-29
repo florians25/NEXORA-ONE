@@ -93,7 +93,7 @@ test("Bestellpositionen: kompakte Zeilen, Details mit Konditionen, Gebinde und S
   await free.getByRole("textbox", { name: "Einzelpreis" }).fill("10");
   await free.getByRole("button", { name: "Übernehmen", exact: true }).click();
   await expect(free).toBeHidden();
-  await expect(page.getByRole("tabpanel").getByText("1.071,00 €", { exact: true })).toBeVisible();
+  await expect(page.getByRole("tabpanel").getByText("1.071,00 €", { exact: true }).last()).toBeVisible();
 
   // Details mit Konditionen; Blättern übernimmt die Eingabe
   await lines.getByText("Notebook ProLine 14", { exact: true }).click();

@@ -19,7 +19,7 @@ import { openRecord } from "./RecordDialog";
 export const PAGES: Record<string, { route: string; permission: string }> = {
 	purchase_agreement: { route: "purchaseAgreement", permission: "purchase.read" }, purchase_order: { route: "purchaseOrder", permission: "purchase.read" }, supplier_inquiry: { route: "supplierInquiry", permission: "purchase.read" }, goods_receipt: { route: "goodsReceipt", permission: "stock.read" }, inbound_delivery: { route: "inboundDelivery", permission: "stock.read" }, delivery: { route: "delivery", permission: "stock.read" }, delivery_return: { route: "delivery", permission: "stock.read" },
 	service_order: { route: "order", permission: "order.read" }, stock_count: { route: "stockCount", permission: "stock.read" }, supplier_invoice: { route: "supplierInvoice", permission: "purchase.read" }, order: { route: "salesOrder", permission: "sales.read" },
-	sales_document: { route: "salesOrder", permission: "sales.read" }, product: { route: "stockProduct", permission: "stock.read" }, serial: { route: "stockSerial", permission: "stock.read" }, asset: { route: "asset", permission: "ci.read" }, configuration_item: { route: "asset", permission: "ci.read" }, partner: { route: "partner", permission: "partner.read" }, repair: { route: "repair", permission: "repair.read" }
+	sales_document: { route: "salesOrder", permission: "sales.read" }, product: { route: "stockProduct", permission: "stock.read" }, serial: { route: "stockSerial", permission: "stock.read" }, asset: { route: "asset", permission: "ci.read" }, configuration_item: { route: "asset", permission: "ci.read" }, partner: { route: "partner", permission: "partner.read" }, repair: { route: "repair", permission: "repair.read" }, claim: { route: "claim", permission: "stock.read" }
 };
 
 /**
@@ -50,8 +50,9 @@ export default abstract class SupplyBase extends OrderBase {
 				const more = await extend(data as never) as { work?: boolean };
 				if (id !== this.key) return;
 				this.json("d").setData({ ...data, ...more, state: "ready" });
-				// Entwürfe und Belege, die noch zu prüfen sind, beginnen bei den Positionen
-				this.work?.settle(id, more.work || (data as { status?: string }).status === "draft" ? "items" : undefined);
+				// Zu prüfende Belege beginnen beim Abgleich, wo er einen eigenen Reiter hat; sonst stehen die Positionen unter den Daten
+				const own = ["supplierInvoice", "supplierInquiry"].includes(route) && (more.work || (data as { status?: string }).status === "draft");
+				this.work?.settle(id, own ? "items" : undefined);
 				if (!flow) return;
 				await section;
 				const items = (data as { items?: { id: string; name: string }[] }).items ?? [];

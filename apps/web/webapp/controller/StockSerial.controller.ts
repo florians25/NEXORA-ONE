@@ -1,5 +1,6 @@
 import { printLabels } from "../service/labels";
 import type { Serial } from "../model/supplyTypes";
+import { createClaim } from "../service/claims";
 import { request } from "../service/Api";
 import { etag } from "../service/SupplyDialogs";
 import { O, R, type List } from "./OrderBase";
@@ -16,10 +17,13 @@ export default class StockSerial extends SupplyBase {
 	onInit() {
 		this.workPage("stockSerial", ["infoCard"], [
 			{ id: "makeAsset", text: this.text("pur.asset.create"), model: "d", path: "/mayAsset", press: () => this.onMakeAsset() },
-			{ id: "linkAsset", text: this.text("pur.asset.link"), model: "d", path: "/mayAsset", press: () => void this.onLinkAsset() }
+			{ id: "linkAsset", text: this.text("pur.asset.link"), model: "d", path: "/mayAsset", press: () => void this.onLinkAsset() },
+			{ id: "claim", text: this.text("clm.create"), model: "d", path: "/claimSide", press: () => void this.onClaim() }
 		]);
 		this.page("stockSerial", "stock/serials", (s: Serial) => ({
 			mayAsset: this.may("ci.write") && !!s.partnerId && !s.ciId && ["delivered", "installed"].includes(s.status),
+			// Beim Kunden: seine Reklamation. Eigener Bestand: beim Lieferanten
+			claimSide: s.partnerId && ["delivered", "installed"].includes(s.status) ? this.may("stock.write") && "customer" : s.status === "in_stock" && !s.ownerName && this.may("purchase.write") && "supplier",
 			condition: s.state, // "state" trägt auf der Seite den Ladezustand
 			// Belege und Bewegungen in einer zeitlichen Folge; Vorgänge ohne Bewegung (Rechnung, Gerät, Ticket) stehen dazwischen
 			life: [
@@ -43,6 +47,7 @@ export default class StockSerial extends SupplyBase {
 		const s = this.doc<Serial>();
 		void this.after(openRecord(this, { title: this.text("pur.warranty.edit"), data: { warrantyUntil: s.warrantyUntil ?? "" }, fields: [{ name: "warrantyUntil", label: "warrantyUntil", type: "date" }], save: (v) => request("PATCH", `${R}/stock/serials/${s.id}`, { warrantyUntil: v.warrantyUntil || null }, etag(s.version)) }));
 	}
+	private async onClaim() { this.go("claim", await createClaim(this, this.doc<{ claimSide: "customer" | "supplier" }>().claimSide, { serialId: this.key })); }
 	onMakeAsset() { const s = this.doc<Serial>(); void this.after(this.supply.asset({ id: s.id, name: s.productName })); }
 	async onLinkAsset() {
 		const s = this.doc<Serial>();

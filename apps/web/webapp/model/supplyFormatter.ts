@@ -39,6 +39,8 @@ export default {
 	orderState: states({ approval: Warning, approved: Information, ordered: Information, completed: Success }),
 	requestStatus: code("pur.request."),
 	source: code("pur.source."),
+	claimStatus: code("clm.status."), claimReason: code("clm.reason."), claimWish: code("clm.wish."), claimOutcome: code("clm.outcome."),
+	claimState: states({ open: Warning, received: Warning, sent: Information, decided: Information, done: Success }),
 	deliveryStatus: code("pur.delivery."),
 	deliveryState: states({ draft: Information, picked: Warning, posted: Success }),
 	/** Wofür bestellt wurde; ohne Bezug fürs Lager */

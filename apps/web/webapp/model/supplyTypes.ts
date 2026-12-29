@@ -1,6 +1,6 @@
 export interface StockProduct { id: string; number: string; name: string; unit: string; tracking: string; available: string; minimumStock: string; targetStock: string; locationId: string | null; planningVersion: number; balances: { locationId: string; code: string; name: string; state: string; quantity: string; batch: string | null }[] }
 export interface Serial {
-	id: string; number: string; productId: string; productName: string; status: string; state: string | null; locationId: string | null; partnerId: string | null; warrantyUntil: string | null; ciId: string | null; version: number;
+	id: string; number: string; productId: string; productName: string; status: string; state: string | null; locationId: string | null; partnerId: string | null; ownerName: string | null; warrantyUntil: string | null; ciId: string | null; version: number;
 	links: { type: string; id: string; number: string; label: string; at: string }[]; movements: { documentType: string; documentId: string }[];
 }
 export interface PurchaseItem {

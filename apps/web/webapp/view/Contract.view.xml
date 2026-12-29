@@ -62,9 +62,9 @@
 						</form:SimpleForm>
 					</VBox>
 					<VBox id="extras" renderType="Bare"/>
-				</VBox></IconTabFilter>
+				</VBox>
 
-						<IconTabFilter key="items" text="{i18n>con.items}" count="{= ${c>/items/length} || '' }"><VBox id="itemHost" renderType="Bare" class="nxStack"/></IconTabFilter>
+<VBox id="itemHost" renderType="Bare" class="nxStack"/></IconTabFilter>
 						<IconTabFilter key="billing" text="{i18n>tab.billing}" count="{= +${c>/dueCount} > 0 ? ${c>/dueCount} : '' }"><VBox id="billingHost" renderType="Bare" class="nxStack"/></IconTabFilter>
 						<IconTabFilter key="services" text="{i18n>tab.services}"><VBox id="serviceHost" renderType="Bare" class="nxStack"/></IconTabFilter>
 						<IconTabFilter key="files" text="{i18n>tab.files}"><VBox id="filesHost" renderType="Bare" class="nxStack"/></IconTabFilter>

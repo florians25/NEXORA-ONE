@@ -29,6 +29,7 @@ const COUNTS: [key: string, permission: string, sql: string][] = [
   ["receiving", "stock.read", "purchase_order WHERE status = 'ordered'"],
   ["fulfilments", "stock.read", "fulfilment_list WHERE status = 'open' AND open_items > 0"],
   ["deliveries", "stock.read", "delivery WHERE status IN ('draft', 'picked')"],
+  ["claims", "stock.read", "claim WHERE status NOT IN ('done', 'cancelled')"],
   ["stockCounts", "stock.read", "stock_count WHERE status = 'open'"],
   ["finInvoices", "invoice.internal", "invoice WHERE status = 'draft'"],
   ["finBillables", "invoice.internal", "billable_item WHERE status = 'open'"],

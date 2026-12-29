@@ -74,6 +74,8 @@ Tickets lassen sich vor der Lösung stornieren. Lösung, Wartegrund und Ablehnun
 | Rahmenvereinbarung | Entwurf → abgeschlossen → beendet; „beginnt noch“, „läuft bald aus“ (unter 30 Tage), „abgelaufen“ und „voll abgerufen“ ergeben sich aus Laufzeit und Abrufen |
 | Bestellung | Entwurf → Freigabe → freigegeben → bestellt → erledigt; storniert |
 | Lieferung | Entwurf → kommissioniert → gebucht; storniert |
+| Reklamation Kunde | angemeldet → Ware da → entschieden → erledigt; zurückgezogen |
+| Reklamation Lieferant | angemeldet → zurückgesendet → erledigt; zurückgezogen |
 | Inventur | offen → gebucht; storniert |
 | Seriennummer | neu, am Lager, ausgeliefert, installiert, verbraucht, verloren, verschrottet, zurück an Lieferant, ungültig |
 | Eingangsrechnung | erhalten → Prüfung → freigegeben oder abgelehnt; storniert |

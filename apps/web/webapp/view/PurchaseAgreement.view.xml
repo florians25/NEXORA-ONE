@@ -50,9 +50,9 @@
 							<Label text="{i18n>pur.internalNote}"/><Text text="{= ${d>/internalNote} || '–' }" renderWhitespace="true"/>
 						</form:SimpleForm>
 					</VBox>
-				</VBox></IconTabFilter>
+				</VBox>
 
-						<IconTabFilter key="items" text="{i18n>positions}" count="{= ${d>/items/length} || '' }"><VBox renderType="Bare" class="nxStack" id="tab-items">
+<VBox renderType="Bare" class="nxStack" id="tab-items">
 				<VBox renderType="Bare" class="nxStack">
 					<Title id="linesTitle" text="{i18n>positions}" level="H2" titleStyle="H4"/>
 					<FlexBox renderType="Bare" visible="{= !!${d>/draft} }" class="salEditBar">

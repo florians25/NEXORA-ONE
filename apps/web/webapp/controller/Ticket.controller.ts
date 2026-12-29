@@ -2,6 +2,7 @@ import Avatar from "sap/m/Avatar";
 import ExpandableText from "sap/m/ExpandableText";
 import type IconTabFilter from "sap/m/IconTabFilter";
 import { loadDocumentFlow } from "../service/documentFlow";
+import { createClaim } from "../service/claims";
 import { addRelated } from "../service/related";
 import { foldByContent, foldCard } from "../service/foldCard";
 import { startTab } from "../service/shownTab";
@@ -95,7 +96,8 @@ export default class Ticket extends TicketActions {
 			{ id: "toQuote", text: this.text("rel.quote"), model: "t", path: "/toQuote", press: () => void this.onQuote() },
 			{ id: "toSale", text: this.text("rel.sale"), model: "t", path: "/toQuote", press: () => void this.onQuote(true) },
 			{ id: "toRepair", text: this.text("rel.repair"), model: "t", path: "/toRepair", press: () => this.router().navTo("repairs", { "?query": { newForTicket: this.ticketId } }) },
-			{ id: "toOrder", text: this.text("rel.order"), model: "t", path: "/toOrder", press: () => this.router().navTo("orders", { "?query": { newForTicket: this.ticketId } }) }
+			{ id: "toOrder", text: this.text("rel.order"), model: "t", path: "/toOrder", press: () => this.router().navTo("orders", { "?query": { newForTicket: this.ticketId } }) },
+			{ id: "toClaim", text: this.text("clm.create"), model: "t", path: "/toClaim", press: () => void createClaim(this, "customer", { ticketId: this.ticketId }).then((id) => { if (id) this.router().navTo("claim", { id }); }) }
 		]);
 		for (const [id, open] of [["detailCard", true], ["deviceCard", false], ["otherCard", false]] as const) { const panel = foldCard(this, id, this.byId(id) as VBox, open); if (id === "deviceCard") this.deviceFold = panel; }
 		if (this.may("ticket.internal")) this.people = new TicketPeople(this, this.byId("side") as VBox, (text) => {
@@ -160,7 +162,7 @@ export default class Ticket extends TicketActions {
 				...ticket, path: this.path(ticket), outcomeText: ticket.Outcome ? this.text(`tf.outcome.${ticket.Outcome}`) : "", pins: same ? this.json("t").getProperty("/pins") as string[] | undefined ?? [] : [], find: same ? this.json("t").getProperty("/find") as string | undefined ?? "" : "", messageCount: String(all.filter((e) => e.kind !== "event").length), tab: (this.json("t").getProperty("/tab") as string | undefined) ?? startTab(this), stepCount: this.json("t").getProperty("/stepCount") as string | undefined, ownStates: editable && ["new", "in_progress", "waiting"].includes(ticket.Status) && states.value.length ? states.value : null, state: "ready", internal, canReply: !final && this.may("ticket.create"), editable, assignable: editable && internal && ticket.AssigneeID !== this.session().id,
 				can: Object.fromEntries(transitions.value.map((s) => [s, true])),
 				labels: Object.fromEntries(transitions.value.map((s) => [s, this.actionLabel(ticket.Status, s)])),
-				toQuote: editable && this.may("sales.write"), canFollow: editable && ["new", "in_progress", "waiting"].includes(ticket.Status), toRepair: editable && this.may("repair.write"), toOrder: editable && this.may("order.write"), devices: devices.value.map((x) => ({ ...x, text: (x as { Ci: { Number: string } }).Ci.Number })), others: others.value, all, events: [], show
+				toQuote: editable && this.may("sales.write"), canFollow: editable && ["new", "in_progress", "waiting"].includes(ticket.Status), toClaim: editable && this.may("stock.write"), toRepair: editable && this.may("repair.write"), toOrder: editable && this.may("order.write"), devices: devices.value.map((x) => ({ ...x, text: (x as { Ci: { Number: string } }).Ci.Number })), others: others.value, all, events: [], show
 			});
 			foldByContent(this.deviceFold, "deviceCard", devices.value.length > 0);
 			this.onShow();

@@ -1,0 +1,50 @@
+<mvc:View controllerName="nexora.web.controller.Claims" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:f="sap.f" xmlns:app="http://schemas.sap.com/sapui5/extension/sap.ui.core.CustomData/1">
+	<f:DynamicPage id="page">
+		<f:title>
+			<f:DynamicPageTitle>
+				<f:heading><Title text="{i18n>clm.title}" level="H1"/></f:heading>
+				<f:actions><Button id="create" text="{i18n>clm.create}" type="Emphasized" press=".onCreate" visible="{= !!${filter>/mayCreate} }"/></f:actions>
+			</f:DynamicPageTitle>
+		</f:title>
+		<f:header>
+			<f:DynamicPageHeader pinnable="false">
+				<FlexBox id="bar" wrap="Wrap" alignItems="End" class="nxTiles nxFilterBar"/>
+			</f:DynamicPageHeader>
+		</f:header>
+		<f:content><VBox renderType="Bare" class="nxStack">
+			<IconTabHeader id="sides" mode="Inline" backgroundDesign="Transparent" selectedKey="{filter>/side}" select=".onSide"><items><IconTabFilter key="customer" count="{= ${filter>/open/customer} || '' }" text="{i18n>clm.side.customer}"/><IconTabFilter key="supplier" count="{= ${filter>/open/supplier} || '' }" text="{i18n>clm.side.supplier}"/></items></IconTabHeader>
+			<Table id="table" growing="true" growingThreshold="50" sticky="ColumnHeaders" autoPopinMode="true" contextualWidth="Auto" noDataText="{i18n>clm.none}" updateFinished=".updateCount" ariaLabelledBy="tableTitle"
+				items="{path: '/Claims', suspended: true, parameters: {$count: true, $select: 'Side,Open'}, events: {dataReceived: '.onDataReceived'}, templateShareable: false}">
+				<headerToolbar><OverflowToolbar id="toolbar"><Title id="tableTitle" text="{= ${filter>/side} === 'supplier' ? ${i18n>clm.list.supplier} : ${i18n>clm.list.customer} } ({filter>/count})" level="H2"/><ToolbarSpacer/></OverflowToolbar></headerToolbar>
+				<columns>
+					<Column importance="High" width="7rem" app:key="number"><Text text="{i18n>number}"/></Column>
+					<Column importance="High" width="10.5rem" app:key="partner"><Text text="{= ${filter>/side} === 'supplier' ? ${i18n>pur.supplier} : ${i18n>customer} }"/></Column>
+					<Column importance="High" app:key="goods"><Text text="{i18n>clm.goods}"/></Column>
+					<Column importance="Medium" width="7.5rem" app:key="reason"><Text text="{i18n>clm.reason}"/></Column>
+					<Column importance="Medium" width="6.5rem" app:key="wish"><Text text="{i18n>clm.wish}"/></Column>
+					<Column importance="Low" width="6.5rem" app:key="document"><Text text="{i18n>clm.document}"/></Column>
+					<Column importance="Low" width="9rem" app:key="reference" visible="false"><Text text="{i18n>clm.reference}"/></Column>
+					<Column importance="Low" width="9rem" app:key="responsible" visible="false"><Text text="{i18n>clm.responsible}"/></Column>
+					<Column importance="Low" width="9rem" app:key="created" visible="false"><Text text="{i18n>clm.createdOn}"/></Column>
+					<Column importance="High" width="6.5rem" app:key="due"><Text text="{i18n>clm.dueOn}"/></Column>
+					<Column importance="High" width="7rem" app:key="status"><Text text="{i18n>status}"/></Column>
+				</columns>
+				<items>
+					<ColumnListItem type="Navigation" press=".onOpen">
+						<ObjectIdentifier title="{Number}"/>
+						<Text text="{PartnerName}"/>
+						<ObjectIdentifier title="{Goods}" text="{Serials}"/>
+						<Text text="{path: 'Reason', formatter: '.sf.claimReason'}"/>
+						<Text text="{path: 'Wish', formatter: '.sf.claimWish'}"/>
+						<Text text="{DocumentNumber}"/>
+						<Text text="{PartnerReference}"/>
+						<Text text="{ResponsibleName}"/>
+						<Text text="{path: 'CreatedAt', targetType: 'any', formatter: '.formatter.dateTime'}"/>
+						<ObjectStatus text="{path: 'DueOn', targetType: 'any', formatter: '.of.day'}" state="{= ${path: 'Overdue', targetType: 'any'} ? 'Error' : 'None' }"/>
+						<ObjectStatus text="{path: 'Status', formatter: '.sf.claimStatus'}" state="{path: 'Status', formatter: '.sf.claimState'}"/>
+					</ColumnListItem>
+				</items>
+			</Table>
+		</VBox></f:content>
+	</f:DynamicPage>
+</mvc:View>

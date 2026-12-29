@@ -19,6 +19,7 @@
 - **Teillieferungen und Liefersplit**: mehrere geplante Lieferungen je Kundenauftrag nebeneinander, Aufteilung nach Menge oder Lagerort, geplanter Tag mit Überfälligkeit, Restmengen schließen und wieder öffnen, Vorgabe „nur komplett liefern“. Der Lieferschein nennt bei Teillieferungen bestellte, gelieferte und offene Menge.
 - **Sammellieferung**: ein Lieferschein für mehrere offene Aufträge desselben Kunden mit demselben Lieferziel. Beim Vorbereiten einer Lieferung stehen die Positionen der anderen Aufträge mit Menge 0 darunter; wer eine Menge einträgt, nimmt sie mit. Lieferschein, Portal und Lieferung nennen je Position den Auftrag.
 - **Belieferung** von Kundenaufträgen: Reservierung, Kommissionierung, Lieferschein, Versandangaben, Übergabe mit freiwilliger Unterschrift, Rücknahme.
+- **Reklamationen** von Kunden und bei Lieferanten: siehe [Reklamationen](reklamationen.md).
 - **Lieferung ohne Kundenauftrag** („Ohne Auftrag liefern“ bei den Lieferungen): Kunde und Ware genügen. Der Auftrag für Preis und Rechnung entsteht im Hintergrund, auf Wunsch ohne Berechnung.
 - **Material am Serviceauftrag**: Entnahme, Rückgabe, Reservierung, Bedarf. Abrechenbares Material steht im Leistungsnachweis und im Fakturavorrat.
 - **Umlagerung, Inventur** (offen oder verdeckt), **Serienakte**, Gerät aus Seriennummer, QR-Etiketten als PDF, Suche nach Nummern.

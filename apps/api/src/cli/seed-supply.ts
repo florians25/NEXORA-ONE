@@ -6,6 +6,7 @@ import { nextNumber } from "../modules/fields.ts";
 import { activateAgreement, callOff, createAgreement } from "../modules/supply/agreements.ts";
 import { announce } from "../modules/supply/inbound.ts";
 import { createInquiry, sendInquiry, writeQuote } from "../modules/supply/inquiries.ts";
+import { createClaim } from "../modules/supply/claims.ts";
 import { completeDelivery, withdraw } from "../modules/supply/deliveries.ts";
 import { loadProduct, reserveStock } from "../modules/supply/core.ts";
 import { createPurchaseOrder, placePurchaseOrder, receive, submitPurchaseOrder } from "../modules/supply/purchasing.ts";
@@ -81,6 +82,9 @@ export async function seedSupply(db: Database, p: Principal, technicianId: strin
     await placePurchaseOrder(c, p, small.id);
     const drive = (await c.query("SELECT id FROM purchase_order_item WHERE order_id = $1", [small.id])).rows[0].id as string;
     await receive(c, p, small.id, { operationId: randomUUID(), supplierNote: "AD-LS-8850", items: [{ orderItemId: drive, quantity: "2", condition: "damaged", reason: "Verpackung eingedrückt" }] });
+
+    // Die beschädigten Laufwerke sind beim Lieferanten reklamiert, aber noch nicht zurückgeschickt
+    await createClaim(c, p, { operationId: randomUUID(), side: "supplier", reason: "damaged_in_transit", description: "Verpackung eingedrückt, Laufwerke mit Kratzern", wish: "replacement", dueOn: addDays(today, 7), items: [{ itemId: drive, quantity: "2" }] });
 
     // Eine Anfrage bei zwei Lieferanten; beide haben geantwortet
     const inquiry = await createInquiry(c, p, { supplierIds: [distributor, hosting], dueOn: addDays(today, 5), neededOn: addDays(today, 14), items: [{ productId: ssd, quantity: "6" }, { productId: cable, quantity: "50" }] });
