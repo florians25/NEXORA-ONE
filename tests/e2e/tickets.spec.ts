@@ -1,5 +1,6 @@
 import { expect, test, type Browser } from "@playwright/test";
-import { expectClean, heading, internal, login, portalLogin, unique, watch, mask } from "./helpers.ts";
+import AxeBuilder from "@axe-core/playwright";
+import { expectClean, heading, internal, login, portalLogin, unique, watch, mask, choose, openSection, popinRules } from "./helpers.ts";
 
 watch();
 const second = async (browser: Browser) => (await browser.newContext({ locale: "de-DE" })).newPage();
@@ -118,4 +119,65 @@ test("Servicevereinbarung: Zeiten prüfen, sichern und dem Kunden zuordnen", asy
   await page.getByRole("option", { name }).click();
   await page.getByRole("button", { name: "Sichern" }).click();
   await expect(page.getByRole("button", { name: "Bearbeiten" })).toBeVisible();
+});
+
+test("Serviceanliegen ohne Gerät: Vorlage, Person in Kopie, antworten und lösen mit Zeit, Lösung beim nächsten Mal übernehmen", async ({ page }) => {
+  test.setTimeout(150_000);
+  const word = `Kalender${Date.now().toString(36)}`, title = `Passwort zurücksetzen ${word}`;
+  const accessible = async () => expect((await new AxeBuilder({ page }).disableRules(await popinRules(page)).withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"]).analyze()).violations.map((v) => [v.id, v.nodes.map((n) => n.target)])).toEqual([]);
+  await login(page, "inhaber@nordlicht.example");
+  await page.goto("/#/itsm-settings/templates");
+  await page.getByRole("button", { name: "Übliche Vorlagen übernehmen" }).click();
+  await expect(page.getByRole("row", { name: /Phishing/ }).first()).toBeVisible();
+
+  const create = async (subject: string) => {
+    await page.goto("/#/tickets");
+    await page.getByRole("button", { name: "Ticket anlegen" }).click();
+    const form = mask(page);
+    await expect(form.getByRole("combobox", { name: "Vorlage" })).toBeVisible();
+    await page.waitForTimeout(600); // Fokus nach der Öffnungsanimation
+    await form.getByRole("combobox", { name: "Vorlage" }).fill("Passwort");
+    await page.getByRole("option", { name: /Passwort/ }).first().click();
+    await expect(form.getByRole("textbox", { name: /^Kurz in einem Satz|^Betreff|^Titel/ })).toHaveValue(/Passwort/);
+    await form.getByRole("textbox", { name: /^Kurz in einem Satz|^Betreff|^Titel/ }).fill(subject);
+    await form.getByRole("combobox", { name: "Kunde" }).fill("Bäckerei Lindental");
+    await page.getByRole("option", { name: /Bäckerei Lindental/ }).first().click();
+    await form.getByRole("button", { name: "Anlegen", exact: true }).click();
+    await expect(heading(page, subject)).toBeVisible();
+  };
+  await create(title);
+  await openSection(page, "Checkliste");
+  await openSection(page, "Verlauf");
+  await page.getByRole("button", { name: "Person hinzufügen" }).click();
+  const add = mask(page, "Person hinzufügen");
+  await choose(page, add, "Ansprechpartner", "Neue Person anlegen");
+  await add.getByRole("textbox", { name: "Nachname" }).fill(word);
+  await add.getByRole("textbox", { name: "E-Mail" }).fill(`${word.toLowerCase()}@example.com`);
+  await add.getByRole("checkbox", { name: "E-Mails in Kopie" }).click();
+  await add.getByRole("button", { name: "Sichern" }).click();
+  const people = page.getByRole("list", { name: "Weitere Personen" });
+  await expect(people.getByText(word)).toBeVisible();
+  await expect(people.getByRole("checkbox", { name: "E-Mails in Kopie" })).toBeChecked();
+
+  await page.getByRole("textbox", { name: "Nachricht" }).fill(`${word} neu verbunden und Passwort gesetzt.`);
+  await page.getByRole("spinbutton", { name: "Arbeitszeit in Minuten" }).fill("15");
+  await accessible();
+  await page.getByRole("button", { name: "Senden und …" }).click();
+  await page.getByRole("menuitem", { name: "Senden und lösen" }).click();
+  await expect(page.locator("[id$='--status']").filter({ visible: true }).first()).toContainText("Gelöst");
+  await openSection(page, "Aufträge und Zeiten");
+  await expect(page.getByText(/0:15/).filter({ visible: true }).first()).toBeVisible();
+
+  await create(`Zugang zu ${word} gesperrt`);
+  const solved = page.getByRole("list", { name: /^Schon einmal gelöst/ });
+  await expect(solved.getByRole("link", { name: title })).toBeVisible();
+  await solved.getByRole("button", { name: /In die Antwort übernehmen/ }).first().click();
+  await expect(page.getByRole("textbox", { name: "Nachricht" })).toHaveValue(new RegExp(`${word} neu verbunden`));
+  await page.getByRole("button", { name: "Senden und …" }).click();
+  await page.getByRole("menuitem", { name: "Senden und auf Kunden warten" }).click();
+  await expect(page.getByText("Wartet auf Kunden").filter({ visible: true }).first()).toBeVisible();
+  await expect(page.getByRole("textbox", { name: "Nachricht" })).toHaveValue("");
+  await page.getByRole("button", { name: "Angebot erstellen" }).first().click();
+  await expect(page).toHaveURL(/#\/quotes\/[0-9a-f-]{36}/);
+  expectClean(page);
 });

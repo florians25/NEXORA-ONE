@@ -1,7 +1,7 @@
 <VBox xmlns="sap.m" renderType="Bare" class="nxStack">
 	<Table id="oldParts" visible="{= !!${d>/oldParts} &amp;&amp; ${d>/oldParts/length} > 0 }" autoPopinMode="true" contextualWidth="Auto" noDataText="{i18n>rep.noOldParts}" items="{path: 'd>/oldParts', templateShareable: false}">
 		<headerToolbar><OverflowToolbar><Title text="{i18n>rep.oldParts}" level="H3"/><ToolbarSpacer/></OverflowToolbar></headerToolbar>
-		<columns><Column importance="High"><Text text="{i18n>name}"/></Column><Column importance="Medium"><Text text="{i18n>rep.condition}"/></Column><Column importance="High" width="9rem"><Text text="{i18n>rep.dispositionLabel}"/></Column><Column importance="Medium" width="8rem"><Text text="{i18n>rep.returnDueOn}"/></Column><Column importance="High" width="10rem"><Text text="{i18n>rep.settled}"/></Column><Column importance="High" width="9rem" hAlign="End"><Text text="{i18n>actions}"/></Column></columns>
+		<columns><Column importance="High"><Text text="{i18n>name}"/></Column><Column importance="Medium"><Text text="{i18n>rep.condition}"/></Column><Column importance="High" width="9rem"><Text text="{i18n>rep.dispositionLabel}"/></Column><Column importance="Medium" width="8rem"><Text text="{i18n>rep.returnDueOn}"/></Column><Column importance="High" width="10rem"><Text text="{i18n>rep.settled}"/></Column><Column importance="High" width="9rem" hAlign="End"><HBox renderType="Bare"><Text text="{i18n>actions}"/></HBox></Column></columns>
 		<items><ColumnListItem>
 			<VBox renderType="Bare"><ObjectIdentifier title="{d>name}" text="{d>serialNumber}"/><ObjectStatus text="{i18n>rep.hasData}" state="Warning" visible="{= !!${d>hasData} }"/></VBox>
 			<Text text="{d>condition}"/>
@@ -13,7 +13,7 @@
 	</Table>
 	<Table id="erasures" visible="{= !!${d>/erasures} &amp;&amp; ${d>/erasures/length} > 0 }" autoPopinMode="true" contextualWidth="Auto" noDataText="{i18n>rep.noErasures}" items="{path: 'd>/erasures', templateShareable: false}">
 		<headerToolbar><OverflowToolbar><Title text="{i18n>rep.erasures}" level="H3"/><ToolbarSpacer/></OverflowToolbar></headerToolbar>
-		<columns><Column importance="High"><Text text="{i18n>rep.subject}"/></Column><Column importance="Medium" width="10rem"><Text text="{i18n>rep.actionLabel}"/></Column><Column importance="High"><Text text="{i18n>status}"/></Column><Column importance="High" width="14rem" hAlign="End"><Text text="{i18n>actions}"/></Column></columns>
+		<columns><Column importance="High"><Text text="{i18n>rep.subject}"/></Column><Column importance="Medium" width="10rem"><Text text="{i18n>rep.actionLabel}"/></Column><Column importance="High"><Text text="{i18n>status}"/></Column><Column importance="High" width="14rem" hAlign="End"><HBox renderType="Bare"><Text text="{i18n>actions}"/></HBox></Column></columns>
 		<items><ColumnListItem>
 			<ObjectIdentifier title="{d>subject}" text="{d>method}"/>
 			<Text text="{path: 'd>action', formatter: '.rf.action'}"/>

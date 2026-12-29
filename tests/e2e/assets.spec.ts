@@ -1,4 +1,4 @@
-import { popinRules } from "./helpers.ts";
+import { openSection, popinRules } from "./helpers.ts";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { mask } from "./helpers";
@@ -56,6 +56,7 @@ test("Geräte: anlegen, bearbeiten, Beziehung, Auswirkung, Filter in der URL", a
   await expect(dialog).toBeHidden();
   await expect(page.getByText("SN-E2E")).toBeVisible();
 
+  await openSection(page, "Abhängigkeiten");
   await page.getByRole("button", { name: "Beziehung hinzufügen" }).click();
   await dialog.getByRole("combobox", { name: "Gerät" }).fill(host);
   await page.keyboard.press("Enter");

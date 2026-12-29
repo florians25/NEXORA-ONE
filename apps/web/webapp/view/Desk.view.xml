@@ -143,7 +143,7 @@
 						<core:InvisibleText id="statusLabel" text="{i18n>status}"/>
 						<SegmentedButton selectedKey="{s>/status}" selectionChange=".onFilter" ariaLabelledBy="statusLabel"><items><SegmentedButtonItem key="open" text="{i18n>dsk.status.open}"/><SegmentedButtonItem key="done" text="{i18n>dsk.status.done}"/><SegmentedButtonItem key="cancelled" text="{i18n>dsk.status.cancelled}"/></items></SegmentedButton>
 						<CheckBox selected="{s>/mine}" text="{i18n>dsk.mine}" select=".onFilter"/></OverflowToolbar></headerToolbar>
-					<columns><Column importance="High" width="10rem"><Text text="{i18n>dsk.due}"/></Column><Column importance="High"><Text text="{i18n>dsk.subject}"/></Column><Column importance="Medium"><Text text="{i18n>customer}"/></Column><Column importance="Low" width="9rem"><Text text="{i18n>assignee}"/></Column><Column importance="High" width="15rem"><Text text="{i18n>dsk.actions}"/></Column></columns>
+					<columns><Column importance="High" width="10rem"><Text text="{i18n>dsk.due}"/></Column><Column importance="High"><Text text="{i18n>dsk.subject}"/></Column><Column importance="Medium"><Text text="{i18n>customer}"/></Column><Column importance="Low" width="9rem"><Text text="{i18n>assignee}"/></Column><Column importance="High" width="15rem"><HBox renderType="Bare"><Text text="{i18n>dsk.actions}"/></HBox></Column></columns>
 					<items><ColumnListItem vAlign="Middle">
 						<ObjectStatus text="{path: 's>dueAt', formatter: '.formatter.dateTime'}" state="{= ${s>overdue} ? 'Error' : 'None' }"/>
 						<ObjectIdentifier title="{s>subject}" text="{= ${s>attempts} > 0 ? ${i18n>dsk.attempts} + ' ' + ${s>attempts} : ${s>result} }"/>

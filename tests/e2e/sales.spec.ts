@@ -133,12 +133,10 @@ test("Kostenvoranschlag: anlegen, PDF-Vorschau, versenden und als Angebot übern
   await press(form, "Anlegen");
   await expect(heading(page, title)).toBeVisible();
   await expect(page.getByText(/^KV-\d+/).filter({ visible: true }).first()).toBeVisible();
-  await press(page, "Freie Position");
-  const free = dialog(page, "Freie Position");
-  await fill(free, "Position", "Verkabelung");
-  await fill(free, "Menge", "1");
-  await fill(free, "Einzelpreis", "300");
-  await press(free, "Übernehmen");
+  // Ein Kostenvoranschlag nimmt nur angelegte Artikel
+  await expect(page.getByRole("button", { name: "Freie Position", exact: true })).toHaveCount(0);
+  await page.getByRole("textbox", { name: "Artikel hinzufügen" }).fill("IT-Beratung");
+  await page.getByRole("option", { name: /IT-Beratung/ }).click();
   await press(page, "Positionen speichern");
   await expect(page.getByText("Positionen nicht gespeichert")).toBeHidden();
   const [preview] = await Promise.all([page.waitForEvent("popup"), action(page, "PDF-Vorschau")]);

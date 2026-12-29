@@ -75,7 +75,7 @@ const TABS: [string, string[]][] = [
 export async function openSection(page: Page, name: string) {
   // Zuerst der Reiter mit genau diesem Namen, sonst der, unter dem der Abschnitt steht. Hinter dem Namen kann die Anzahl stehen
   const names = [name, ...TABS.filter(([, parts]) => parts.includes(name)).map(([title]) => title)].map((n) => new RegExp(`^${n}( \\([\\d/]+\\))?$`));
-  const more = page.getByRole("navigation", { name: "Abschnittsnavigationsleiste" }).getByRole("button", { name: /^\+\d+$/ }).or(page.locator(".nxTabs .sapMITHOverflow:not(.sapMITHOverflowHidden)").filter({ visible: true }));
+  const more = page.getByRole("navigation", { name: "Abschnittsnavigationsleiste" }).getByRole("button", { name: /^\+\d+$/ }).or(page.locator(".nxTabs .sapMITHEndOverflow [role=button]").filter({ visible: true }));
   const firstVisible = async (role: "tab" | "menuitem" | "option") => { for (const n of names) { const found = page.getByRole(role, { name: n }).filter({ visible: true }); if (await found.count()) return found.first(); } };
   // Die Leiste misst sich nach dem Laden neu: Ein Abschnitt kann aus dem Überlauf in die Leiste rücken, während das Menü aufgeht
   await expect(async () => {

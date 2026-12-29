@@ -7,6 +7,11 @@ Warteschlangen, Regeln, Major Incidents, Probleme, Changes, Statusseite, Service
 | Bereich | Was es tut |
 | --- | --- |
 | Tickets | Warteschlangen mit Mitgliedern und Standard je Kategorie, Tags, Checklisten mit Vorlagen, Unter-Tickets, verwandte Tickets, Zusammenführen als Duplikat, Antwortvorlagen, einstellbare Prioritätsmatrix, automatisches Schließen gelöster Tickets, Kopieren, Beobachter mit eigenen Hinweisen. |
+| Antworten mit Folge | Eine Antwort setzt das Ticket auf Wunsch gleich auf „Wartet auf Kunden“ oder löst es, und die Arbeitszeit wird mitgebucht. Alles in einer Transaktion mit Fassungsprüfung; beim Lösen wird der Text zur Lösung. |
+| Weitere Personen | Betroffene und Personen in Kopie neben dem Ansprechpartner. Wer in Kopie steht, erhält dieselben E-Mails; Zugriff im Kundenportal entsteht daraus nicht. |
+| Schon einmal gelöst | Gelöste Tickets mit ähnlichem Betreff (eigene des Kunden zuerst) und frühere Anliegen der Person; die Lösung wandert mit einem Klick in die Antwort. Nur für das Team. |
+| Angebot aus dem Ticket | Legt einen Angebotsentwurf für den Kunden an und verknüpft beide. |
+| Vorlagen für häufige Anliegen | Beim Anlegen und in der Telefonannahme wählbar: Betreff, Leitfragen, Einordnung, Checkliste. Zwölf übliche (Passwort, Eintritt, Austritt, Phishing …) lassen sich unter Service Management → Einstellungen übernehmen und danach frei ändern. |
 | Telefonannahme | Anrufer über Rufnummer, Name oder Nummer finden, Kundenlage auf einen Blick (offene Tickets, Störungen, Werkstatt, Fristen, Verträge, Anrufe), Schnellvorlagen mit Leitfragen, Hinweise auf ähnliche Tickets und bekannte Fehler, Lösung am Telefon, neue Kunden und Ansprechpartner im selben Schritt, Gesprächsdauer als Arbeitszeit. Der Abschluss läuft in einer Transaktion; dieselbe Kennung legt nichts doppelt an. |
 | Rückrufe und Wiedervorlagen | mit Fälligkeit, Zuständigkeit, Versuchen und Hinweis bei Fälligkeit; auch am Ticket |
 | Wiederkehrende Tickets | Am Fälligkeitstag entsteht ab 6 Uhr ein Ticket, je Kunde täglich bis jährlich. War das System aus, entsteht es beim nächsten Start, aber nur einmal. Ist der Kunde gesperrt, steht der Grund an der Wiederholung. |
@@ -30,7 +35,7 @@ Warteschlangen, Regeln, Major Incidents, Probleme, Changes, Statusseite, Service
 
 ## Datenmodell
 
-`ticket_schedule` (Migration `0070_ticket_repair_plus.sql`) · `service_call` · `follow_up` · `task_watcher` · `ticket_template` · `itsm_settings` · `ticket_queue` · `ticket_queue_member` · `ola_clock` · `ticket_tag` · `task_tag` · `task_relation` · `task_step` · `step_template` · `reply_template` · `assignment_rule` · `assignment_log` · `problem` · `change_template` · `change_request` · `maintenance_window` · `major_incident` · `itsm_link` · `itsm_journal` · `status_component` · `status_event` · `status_event_scope` · `status_event_update` · `status_subscription` · `ticket_rating` · `license` · `license_assignment` · `ci_template` · `event_source` · `event_alert` · `event_delivery` · `telephony_source` · `telephony_extension` · `live_call`.
+`ticket_schedule` (Migration `0070_ticket_repair_plus.sql`) · `service_call` · `follow_up` · `task_watcher` · `task_contact` (Migration `0092_ticket_people.sql`) · `ticket_template` · `itsm_settings` · `ticket_queue` · `ticket_queue_member` · `ola_clock` · `ticket_tag` · `task_tag` · `task_relation` · `task_step` · `step_template` · `reply_template` · `assignment_rule` · `assignment_log` · `problem` · `change_template` · `change_request` · `maintenance_window` · `major_incident` · `itsm_link` · `itsm_journal` · `status_component` · `status_event` · `status_event_scope` · `status_event_update` · `status_subscription` · `ticket_rating` · `license` · `license_assignment` · `ci_template` · `event_source` · `event_alert` · `event_delivery` · `telephony_source` · `telephony_extension` · `live_call`.
 
 `task` erhält Warteschlange, übergeordnetes Ticket, führendes Ticket, Tags, Zähler für Wiedereröffnung und Weitergabe sowie das Ergebnis der beiden Fristen bei der Lösung.
 
@@ -39,6 +44,8 @@ Warteschlangen, Regeln, Major Incidents, Probleme, Changes, Statusseite, Service
 | Aktion | Recht |
 | --- | --- |
 | Warteschlange, Tags, Checkliste, Verknüpfungen, Major Incident, Statusmeldungen | `ticket.write` |
+| Antworten mit Folge, weitere Personen, frühere Lösung übernehmen | `ticket.write`; Zeit mitbuchen zusätzlich `time.track`, neue Person `partner.write` |
+| Angebot aus dem Ticket | `sales.write` |
 | Problem lesen / schreiben | `problem.read` / `problem.write` |
 | Change lesen / schreiben / genehmigen, Change-Vorlagen | `change.read` / `change.write` / `change.approve` |
 | Lizenzen, Geräteimport / Ablaufliste, Export | `ci.write` / `ci.internal` |

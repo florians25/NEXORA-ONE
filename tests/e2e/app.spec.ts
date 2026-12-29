@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
-import { expectClean, field, heading, login, problems, unique, watch, mask, popinRules } from "./helpers.ts";
+import { expectClean, field, heading, login, problems, unique, watch, mask, popinRules, openSection } from "./helpers.ts";
 
 watch();
 
@@ -51,7 +51,9 @@ test("Kunde: Feldfehler, anlegen, bearbeiten, Standort und Kontakt, Historie, Su
   await field(page, "Telefon").fill("+49 30 123");
   await page.keyboard.press("Control+s");
   await expect(page.getByRole("button", { name: "Bearbeiten" })).toBeVisible();
+  await openSection(page, "Dateien und Verlauf");
   await expect(page.getByText("Telefon: – → +49 30 123")).toBeVisible();
+  await openSection(page, "Überblick");
 
   await page.getByRole("button", { name: "Ansprechpartner hinzufügen" }).click();
   await mask(page).getByRole("textbox", { name: "Nachname" }).fill("Ahorn");

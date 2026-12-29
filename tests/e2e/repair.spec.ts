@@ -112,6 +112,12 @@ test("Annahme, Diagnose, Freigabe im Portal, Reparatur, Endprüfung und Übergab
   // Rechnung direkt aus der Reparatur; beide Vorgänge verweisen aufeinander
   const number = (await page.getByRole("heading", { level: 1 }).filter({ visible: true }).textContent())!.split(" ")[0]!;
   await openSection(page, "Rechnung");
+  await expect(page.getByText(/^Noch nichts zu berechnen/)).toBeVisible();
+  const token = (await page.request.get("/api/v1/me", { headers: { "X-CSRF-Token": "Fetch" } })).headers()["x-csrf-token"]!;
+  const charge = await page.request.post(`/api/v1/repairs/${id}/charges`, { headers: { "x-csrf-token": token, origin: new URL(page.url()).origin, "if-match": "*" }, data: { kind: "external", name: "Druckkopf instand setzen", amount: "80" } });
+  expect(charge.ok(), await charge.text()).toBe(true);
+  await page.reload();
+  await openSection(page, "Rechnung");
   await accessible(page);
   await page.getByRole("button", { name: "Rechnung erstellen" }).filter({ visible: true }).last().click();
   await expect(page).toHaveURL(/finance\/invoices\/[0-9a-f-]{36}/);

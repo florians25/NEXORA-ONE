@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
-import { choose, expectClean, login, problems, unique, watch, mask, popinRules } from "./helpers.ts";
+import { choose, expectClean, login, problems, unique, watch, mask, popinRules, headerAction } from "./helpers.ts";
 
 watch();
 const dialog = (page: Page, name: string | RegExp) => mask(page, name);
@@ -89,7 +89,7 @@ test("Fremdgerät: annehmen, reparieren, Ticket lösen und beim zweiten Mal wied
   await expect(page.getByRole("row", { name: /Reparatur.*Bildschirm bleibt schwarz/ })).toBeVisible();
   await expect(page.getByRole("row", { name: /Ticket.*Reparatur: Laptop privat/ })).toBeVisible();
   await accessible(page);
-  await page.getByRole("button", { name: "Ins Inventar übernehmen" }).click();
+  await headerAction(page, "Ins Inventar übernehmen");
   await page.getByRole("alertdialog").getByRole("button", { name: "Ins Inventar übernehmen" }).click();
   await expect(page.getByText("zählt aber nicht zum Inventar des Kunden")).toBeHidden();
   expectClean(page);

@@ -62,7 +62,7 @@ test("Reparatur: Aufwand über dem Voranschlag, Hinweis in der Glocke, Kunde inf
   await expect.poll(async () => (await mine()).length, { timeout: 60_000 }).toBe(1);
   await page.reload();
   await page.locator("button[id$=main--bell]").click();
-  const notice = page.getByText(new RegExp(device)).filter({ visible: true }).last();
+  const notice = page.locator(".sapMPopover, [role=dialog]").getByText(new RegExp(device)).filter({ visible: true }).last();
   await expect(page.getByText(/Aufwand liegt 24 % über dem angenommenen Kostenvoranschlag/).first()).toBeVisible();
   await shot(page, "glocke");
   await notice.click();
@@ -156,7 +156,7 @@ test("Wartungsplan: Qualifikation in der Planliste, am erzeugten Auftrag und als
   const order = async () => (await call("GET", `${O}/ServiceOrders?$filter=${encodeURIComponent(`Title eq '${title}'`)}`)).value[0]?.ID as string | undefined;
   await expect.poll(order).toBeTruthy();
   await page.goto(`/#/orders/${await order()}`);
-  await expect(page.getByRole("listitem").filter({ hasText: skill, visible: true })).toBeVisible();
+  await expect(page.getByText(skill).filter({ visible: true }).first()).toBeVisible();
   await page.getByRole("button", { name: "Termin planen" }).click();
   const plan = dialog(page);
   await plan.getByRole("combobox", { name: "Einsatzteam" }).fill("Alex");

@@ -69,7 +69,7 @@
 						<IconTabFilter key="files" text="{i18n>tab.files}" count="{= ${d>/files/length} || '' }"><VBox renderType="Bare" class="nxStack">
 				<VBox renderType="Bare" class="nxStack"><Table id="files" autoPopinMode="true" contextualWidth="Auto" noDataText="{i18n>pur.noFiles}" items="{path: 'd>/files', templateShareable: false}">
 					<headerToolbar><OverflowToolbar><Title text="{i18n>pur.files}" level="H3"/><ToolbarSpacer/><u:FileUploader id="upload" buttonOnly="true" sameFilenameAllowed="true" icon="sap-icon://upload" buttonText="{i18n>pur.upload}" change=".onUpload" fileType="pdf,xml,png,jpg,jpeg,tif,tiff,csv,txt" tooltip="{i18n>pur.uploadHint}" visible="{= !!${session>/can/purchase_write} }"/></OverflowToolbar></headerToolbar>
-					<columns><Column importance="High"><Text text="{i18n>pur.fileName}"/></Column><Column importance="Medium" width="12rem"><Text text="{i18n>pur.scanLabel}"/></Column><Column importance="Low" width="12rem"><Text text="{i18n>pur.by}"/></Column><Column importance="High" width="11rem" hAlign="End"><Text text="{i18n>actions}"/></Column></columns>
+					<columns><Column importance="High"><Text text="{i18n>pur.fileName}"/></Column><Column importance="Medium" width="12rem"><Text text="{i18n>pur.scanLabel}"/></Column><Column importance="Low" width="12rem"><Text text="{i18n>pur.by}"/></Column><Column importance="High" width="11rem" hAlign="End"><HBox renderType="Bare"><Text text="{i18n>actions}"/></HBox></Column></columns>
 					<items><ColumnListItem>
 						<ObjectIdentifier title="{d>fileName}" text="{path: 'd>size', formatter: '.sf.size'}"/>
 						<ObjectStatus text="{path: 'd>scanStatus', formatter: '.sf.scan'}" state="{= ${d>scanStatus} === 'infected' ? 'Error' : ${d>scanStatus} === 'clean' ? 'Success' : 'None' }"/>

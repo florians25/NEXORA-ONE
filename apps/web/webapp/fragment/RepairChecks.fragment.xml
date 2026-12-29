@@ -2,7 +2,7 @@
 	<HBox renderType="Bare" justifyContent="SpaceBetween" alignItems="Center" class="nxRow"><Title id="checksTitle" text="{i18n>rep.checks}" level="H2"/><Button id="addChecks" text="{i18n>rep.addChecks}" press=".onAddChecks" visible="{= !!${d>/editable} }"/></HBox>
 	<Text class="nxMuted" text="{i18n>rep.noChecks}" visible="{= !( ${d>/checks/length} > 0 ) }"/>
 	<Table id="checks" ariaLabelledBy="checksTitle" visible="{= ${d>/checks/length} > 0 }" autoPopinMode="true" contextualWidth="Auto" noDataText="{i18n>rep.noChecks}" items="{path: 'd>/checks', templateShareable: false}">
-		<columns><Column importance="High"><Text text="{i18n>rep.checkTitle}"/></Column><Column importance="Medium" width="8rem"><Text text="{i18n>rep.measured}"/></Column><Column importance="High" width="9rem"><Text text="{i18n>rep.resultLabel}"/></Column><Column importance="High" width="10rem" hAlign="End"><Text text="{i18n>actions}"/></Column></columns>
+		<columns><Column importance="High"><Text text="{i18n>rep.checkTitle}"/></Column><Column importance="Medium" width="8rem"><Text text="{i18n>rep.measured}"/></Column><Column importance="High" width="9rem"><Text text="{i18n>rep.resultLabel}"/></Column><Column importance="High" width="10rem" hAlign="End"><HBox renderType="Bare"><Text text="{i18n>actions}"/></HBox></Column></columns>
 		<items><ColumnListItem>
 			<VBox renderType="Bare"><ObjectIdentifier title="{d>title}" text="{path: 'd>phase', formatter: '.rf.phase'}"/><Text class="nxMuted" text="{d>note}" visible="{= !!${d>note} }"/></VBox>
 			<VBox renderType="Bare"><Text text="{parts: ['d>measured', 'd>unit'], formatter: '.rf.measured'}"/><Text class="nxMuted" text="{parts: ['d>minValue', 'd>maxValue', 'd>unit'], formatter: '.rf.limits'}"/></VBox>

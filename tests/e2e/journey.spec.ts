@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { expect, type Locator, type Page, test } from "@playwright/test";
-import { exclusive, expectClean, heading, internal, login, openSection, portalLogin, unique, watch, mask } from "./helpers.ts";
+import { exclusive, expectClean, heading, internal, login, openSection, portalLogin, unique, watch, mask, headerAction } from "./helpers.ts";
 import { Desk } from "./portal.arrange.ts";
 
 watch();
@@ -50,7 +50,7 @@ test("Vom Anliegen im Portal bis zur bezahlten Rechnung", async ({ page, browser
   await office.goto(internal(page));
   await expect(heading(office, title)).toBeVisible();
   await expect(office.getByText(/Reaktion/).filter({ visible: true }).first()).toBeVisible();
-  await press(office, "Auftrag anlegen");
+  await headerAction(office, "Auftrag anlegen");
   await press(dialog(office, "Auftrag anlegen"), "Anlegen");
   await expect(office).toHaveURL(/#\/orders\/[0-9a-f-]{36}/);
   const orderUrl = office.url(), orderId = /orders\/([0-9a-f-]{36})/.exec(orderUrl)![1]!;

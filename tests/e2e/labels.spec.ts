@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
-import { choose, heading, login, unique, watch, mask, popinRules } from "./helpers.ts";
+import { choose, heading, login, unique, watch, mask, popinRules, headerAction } from "./helpers.ts";
 
 watch();
 
@@ -27,7 +27,7 @@ test("Annahmeetikett: Größe wählen, drucken, sofort drucken nach der nächste
   };
   const first = unique("Etikett");
   await intake(first);
-  await page.getByRole("button", { name: "Etikett", exact: true }).click();
+  await headerAction(page, "Etikett");
   await expect(labelDialog(page)).toBeVisible();
   const { violations } = await new AxeBuilder({ page }).disableRules(await popinRules(page)).withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"]).analyze();
   expect(violations.map((v) => v.id)).toEqual([]);

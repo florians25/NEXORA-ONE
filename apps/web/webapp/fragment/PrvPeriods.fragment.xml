@@ -3,7 +3,7 @@
 		<MessageStrip type="Information" showIcon="true" text="{i18n>ops.periodsHint}"/>
 		<Table id="periodsTable" autoPopinMode="true" ariaLabelledBy="periodsTitle" items="{path: 'd>/periods/value', templateShareable: false}">
 			<headerToolbar><OverflowToolbar><Title id="periodsTitle" text="{i18n>ops.periods}" level="H2"/></OverflowToolbar></headerToolbar>
-			<columns><Column importance="High"><Text text="{i18n>ops.area}"/></Column><Column importance="High" width="13rem"><Text text="{i18n>ops.period}"/></Column><Column importance="Medium" hAlign="End" width="8rem"><Text text="{i18n>ops.stored}"/></Column><Column importance="High" width="7rem" popinDisplay="WithoutHeader"><core:InvisibleText text="{i18n>actions}"/></Column></columns>
+			<columns><Column importance="High"><Text text="{i18n>ops.area}"/></Column><Column importance="High" width="13rem"><Text text="{i18n>ops.period}"/></Column><Column importance="Medium" hAlign="End" width="8rem"><Text text="{i18n>ops.stored}"/></Column><Column importance="High" width="7rem" popinDisplay="WithoutHeader"><HBox renderType="Bare"><core:InvisibleText text="{i18n>actions}"/></HBox></Column></columns>
 			<items><ColumnListItem vAlign="Middle">
 				<VBox><Text text="{path: 'd>area', formatter: '.area'}"/><Text class="nxMuted" text="{path: 'd>area', formatter: '.areaHint'}"/></VBox>
 				<ObjectStatus text="{path: 'd>days', formatter: '.period'}" state="{= ${d>days} ? 'Information' : 'None' }"/><Text text="{= ${d>total} === null ? '–' : ${d>total} }"/>
@@ -18,7 +18,7 @@
 		<MessageStrip text="{i18n>ops.replaysHint}" showIcon="true" visible="{= ${d>/replays}.length > 0 }" class="sapUiSmallMarginTop"/>
 		<Table id="replays" autoPopinMode="true" noDataText="{i18n>ops.noReplays}" ariaLabelledBy="replaysTitle" items="{path: 'd>/replays', templateShareable: false}">
 			<headerToolbar><OverflowToolbar><Title id="replaysTitle" text="{i18n>ops.replays}" level="H2"/></OverflowToolbar></headerToolbar>
-			<columns><Column importance="High"><Text text="{i18n>ops.request}"/></Column><Column importance="Medium"><Text text="{i18n>ops.erasedAt}"/></Column><Column importance="High"><Text text="{i18n>status}"/></Column><Column importance="High" width="10rem" popinDisplay="WithoutHeader"><core:InvisibleText text="{i18n>actions}"/></Column></columns>
+			<columns><Column importance="High"><Text text="{i18n>ops.request}"/></Column><Column importance="Medium"><Text text="{i18n>ops.erasedAt}"/></Column><Column importance="High"><Text text="{i18n>status}"/></Column><Column importance="High" width="10rem" popinDisplay="WithoutHeader"><HBox renderType="Bare"><core:InvisibleText text="{i18n>actions}"/></HBox></Column></columns>
 			<items><ColumnListItem vAlign="Middle"><Text text="{d>number}"/><Text text="{path: 'd>erasedAt', formatter: '.df.dateTime'}"/>
 				<VBox><ObjectStatus text="{= ${d>status} === 'done' ? ${i18n>ops.replayDone} : ${i18n>ops.replayOpen} }" state="{= ${d>status} === 'done' ? 'Success' : 'Warning' }"/><Text class="nxMuted" text="{d>handledByName}, {path: 'd>handledAt', formatter: '.df.dateTime'}" visible="{= ${d>status} === 'done' }"/></VBox>
 				<HBox><Button text="{i18n>ops.replay}" press=".onReplay" visible="{= ${d>status} !== 'done' }"/></HBox></ColumnListItem></items>

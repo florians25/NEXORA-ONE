@@ -33,7 +33,7 @@
 					<columns>
 						<Column importance="High" autoPopinWidth="16rem"><Text text="{i18n>doc.document}"/></Column><Column importance="Medium" width="11rem"><Text text="{i18n>doc.class}"/></Column><Column importance="Medium" width="11rem"><Text text="{i18n>customer}"/></Column>
 						<Column importance="Medium" width="7.5rem"><Text text="{i18n>doc.date}"/></Column><Column importance="Low" width="9rem"><Text text="{i18n>doc.retention}"/></Column>
-						<Column importance="High" width="7rem" popinDisplay="WithoutHeader"><core:InvisibleText text="{i18n>actions}"/></Column>
+						<Column importance="High" width="7rem" popinDisplay="WithoutHeader"><HBox renderType="Bare"><core:InvisibleText text="{i18n>actions}"/></HBox></Column>
 					</columns>
 					<items><ColumnListItem type="Navigation" press=".onOpen" vAlign="Middle">
 						<HBox renderType="Bare" class="docName"><core:Icon src="{path: 'd>mimeType', formatter: '.df.icon'}" decorative="true"/><VBox renderType="Bare"><ObjectIdentifier title="{= ${d>title} || ${d>fileName} }" text="{d>number} · {path: 'd>source', formatter: '.df.source'} · {path: 'd>customerVisible', formatter: '.df.visibility'}"/><Text class="nxMuted" text="… {d>snippet} …" visible="{= !!${d>snippet} }"/><ObjectStatus text="{path: 'd>scanStatus', formatter: '.df.scan'}" state="{path: 'd>scanStatus', formatter: '.df.scanState'}" visible="{= ${d>scanStatus} === 'pending' || ${d>scanStatus} === 'infected' }"/></VBox></HBox>

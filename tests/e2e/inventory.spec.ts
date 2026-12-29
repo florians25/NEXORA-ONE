@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
-import { expectClean, heading, login, portalLogin, unique, watch, mask, popinRules } from "./helpers.ts";
+import { expectClean, heading, login, portalLogin, unique, watch, mask, popinRules, openSection } from "./helpers.ts";
 
 watch();
 
@@ -56,7 +56,8 @@ test("Gerät: Inventardaten, technische Daten, Ausgabe mit Unterschrift, gesamme
   await dialog.getByRole("textbox", { name: /^Raum oder Platz/ }).fill("Büro 3");
   await dialog.getByRole("button", { name: "Sichern" }).click();
   await expect(dialog).toBeHidden();
-  await expect(page.getByText("Büro 3", { exact: true })).toBeVisible();
+  await expect(page.getByText("Raum oder Platz: Büro 3")).toBeVisible();
+  await openSection(page, "Technik und Benutzer");
   await page.getByRole("button", { name: "Technische Daten ändern" }).click();
   await dialog.getByRole("textbox", { name: /^MAC-Adresse/ }).fill("001a2b3c4d5e");
   await dialog.getByRole("button", { name: "Sichern" }).click();

@@ -1,7 +1,7 @@
 <VBox xmlns="sap.m" renderType="Bare" class="nxStack">
 	<Table id="rmas" visible="{= !!${d>/rmas} &amp;&amp; ${d>/rmas/length} > 0 }" autoPopinMode="true" contextualWidth="Auto" noDataText="{i18n>rep.noRmas}" items="{path: 'd>/rmas', templateShareable: false}">
 		<headerToolbar><OverflowToolbar><Title text="{i18n>rep.rmas}" level="H3"/><ToolbarSpacer/></OverflowToolbar></headerToolbar>
-		<columns><Column importance="High"><Text text="{i18n>rep.item}"/></Column><Column importance="Medium"><Text text="{i18n>pur.supplier}"/></Column><Column importance="High" width="9rem"><Text text="{i18n>rep.rmaNumber}"/></Column><Column importance="Medium"><Text text="{i18n>rep.shipping}"/></Column><Column importance="Low"><Text text="{i18n>rep.reactionLabel}"/></Column><Column importance="High" width="9rem"><Text text="{i18n>status}"/></Column><Column importance="High" width="7rem" hAlign="End"><Text text="{i18n>actions}"/></Column></columns>
+		<columns><Column importance="High"><Text text="{i18n>rep.item}"/></Column><Column importance="Medium"><Text text="{i18n>pur.supplier}"/></Column><Column importance="High" width="9rem"><Text text="{i18n>rep.rmaNumber}"/></Column><Column importance="Medium"><Text text="{i18n>rep.shipping}"/></Column><Column importance="Low"><Text text="{i18n>rep.reactionLabel}"/></Column><Column importance="High" width="9rem"><Text text="{i18n>status}"/></Column><Column importance="High" width="7rem" hAlign="End"><HBox renderType="Bare"><Text text="{i18n>actions}"/></HBox></Column></columns>
 		<items><ColumnListItem>
 			<ObjectIdentifier title="{d>itemName}" text="{d>serialNumber}"/>
 			<VBox renderType="Bare"><Text text="{d>supplierName}"/><Text class="nxMuted" text="{i18n>rep.advance}" visible="{= !!${d>advance} }"/></VBox>
@@ -14,7 +14,7 @@
 	</Table>
 	<Table id="loans" visible="{= !!${d>/loans} &amp;&amp; ${d>/loans/length} > 0 }" autoPopinMode="true" contextualWidth="Auto" noDataText="{i18n>rep.noLoans}" items="{path: 'd>/loans', templateShareable: false}">
 		<headerToolbar><OverflowToolbar><Title text="{i18n>rep.loans}" level="H3"/><ToolbarSpacer/></OverflowToolbar></headerToolbar>
-		<columns><Column importance="High"><Text text="{i18n>pur.product}"/></Column><Column importance="Medium" width="8rem"><Text text="{i18n>rep.loanSince}"/></Column><Column importance="High" width="8rem"><Text text="{i18n>rep.loanDue}"/></Column><Column importance="Medium" width="8rem"><Text text="{i18n>rep.returnedOn}"/></Column><Column importance="High" width="12rem" hAlign="End"><Text text="{i18n>actions}"/></Column></columns>
+		<columns><Column importance="High"><Text text="{i18n>pur.product}"/></Column><Column importance="Medium" width="8rem"><Text text="{i18n>rep.loanSince}"/></Column><Column importance="High" width="8rem"><Text text="{i18n>rep.loanDue}"/></Column><Column importance="Medium" width="8rem"><Text text="{i18n>rep.returnedOn}"/></Column><Column importance="High" width="12rem" hAlign="End"><HBox renderType="Bare"><Text text="{i18n>actions}"/></HBox></Column></columns>
 		<items><ColumnListItem>
 			<ObjectIdentifier title="{d>productName}" text="{d>serial}"/>
 			<Text text="{path: 'd>issuedOn', formatter: '.of.day'}"/>

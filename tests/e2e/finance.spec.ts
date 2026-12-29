@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { devices, expect, type Locator, type Page, test } from "@playwright/test";
-import { exclusive, expectClean, heading, login, problems, unique, watch, mask, popinRules } from "./helpers.ts";
+import { exclusive, expectClean, heading, login, problems, unique, watch, mask, popinRules, headerAction } from "./helpers.ts";
 
 watch();
 const F = "/api/v1/finance";
@@ -151,7 +151,7 @@ test("Freigabe eintragen, festschreiben, Zahlung abgleichen, stornieren und Frei
   await expect(row.getByText(/Nicht zugeordnet/)).toBeVisible();
   await page.goto(url);
   await expect(title).toBeVisible();
-  await press(page, "Stornieren");
+  await headerAction(page, "Stornieren");
   await fill(dialog(page, "Stornieren"), "Begründung (die Stornorechnung wird sofort festgeschrieben)", "Automatischer Test");
   await press(dialog(page, "Stornieren"), "Stornieren");
   await expect(page.getByRole("heading", { name: /^Stornorechnung RE-\d+$/, level: 1 })).toBeVisible();

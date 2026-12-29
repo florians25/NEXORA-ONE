@@ -19,7 +19,7 @@
 				<MessageStrip type="Warning" showIcon="true" text="{i18n>time.implausible}" visible="{= !!${e>/implausible} }"/>
 				<Table id="segments" autoPopinMode="true" items="{path: 'e>/segments', templateShareable: false}">
 					<headerToolbar><Toolbar><Title text="{i18n>time.segments}" level="H3"/></Toolbar></headerToolbar>
-					<columns><Column importance="High"><Text text="{i18n>time.span}"/></Column><Column importance="High" width="7rem"><Text text="{i18n>time.kind}"/></Column><Column importance="Medium"><Text text="{i18n>time.reason}"/></Column><Column importance="High" width="8rem"><core:InvisibleText text="{i18n>actions}"/></Column></columns>
+					<columns><Column importance="High"><Text text="{i18n>time.span}"/></Column><Column importance="High" width="7rem"><Text text="{i18n>time.kind}"/></Column><Column importance="Medium"><Text text="{i18n>time.reason}"/></Column><Column importance="High" width="8rem"><HBox renderType="Bare"><core:InvisibleText text="{i18n>actions}"/></HBox></Column></columns>
 					<items><ColumnListItem vAlign="Middle">
 						<ObjectIdentifier text="{parts: ['e>startedAt', 'e>endedAt'], formatter: '.of.span'}"/>
 						<ObjectStatus text="{= ${e>valid} ? ${path: 'e>kind', formatter: '.of.timeKind'} : ${i18n>time.replaced} }" state="{= ${e>valid} ? 'None' : 'Warning' }"/>

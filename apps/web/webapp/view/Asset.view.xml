@@ -28,7 +28,7 @@
 						<IconTabFilter key="dependencies" text="{i18n>tab.dependencies}"><VBox renderType="Bare" class="nxStack" id="tab-dependencies">
 				<Table id="relations" autoPopinMode="true" growing="true" noDataText="{i18n>noRelations}" items="{path: 'Relations', parameters: {$$ownRequest: true}, templateShareable: false}">
 					<headerToolbar><Toolbar><Title text="{i18n>relationsOut}" level="H3"/><ToolbarSpacer/><Button id="addRelation" text="{i18n>addRelation}" type="Transparent" press=".onAddRelation" visible="{= !!${session>/can/ci_write} &amp;&amp; %{PartnerID} !== null }"/></Toolbar></headerToolbar>
-					<columns><Column importance="High"><Text text="{i18n>relationKind}"/></Column><Column importance="High"><Text text="{i18n>name}"/></Column><Column importance="Medium"><Text text="{i18n>assetType}"/></Column><Column hAlign="End" width="6rem"><Text text="{i18n>actions}"/></Column></columns>
+					<columns><Column importance="High"><Text text="{i18n>relationKind}"/></Column><Column importance="High"><Text text="{i18n>name}"/></Column><Column importance="Medium"><Text text="{i18n>assetType}"/></Column><Column hAlign="End" width="6rem"><HBox renderType="Bare"><Text text="{i18n>actions}"/></HBox></Column></columns>
 					<items><ColumnListItem type="Navigation" press=".onOpenRelated">
 						<Text text="{path: 'Kind', formatter: '.formatter.ciKind'}"/>
 						<ObjectIdentifier title="{Target/Name}" text="{Target/Number}"/>
@@ -39,7 +39,7 @@
 				</Table>
 				<Table id="dependents" autoPopinMode="true" growing="true" noDataText="{i18n>noRelations}" items="{path: 'Dependents', parameters: {$$ownRequest: true}, templateShareable: false}">
 					<headerToolbar><Toolbar><Title text="{i18n>relationsIn}" level="H3"/></Toolbar></headerToolbar>
-					<columns><Column importance="High"><Text text="{i18n>relationKind}"/></Column><Column importance="High"><Text text="{i18n>name}"/></Column><Column importance="Medium"><Text text="{i18n>assetType}"/></Column><Column hAlign="End" width="6rem"><Text text="{i18n>actions}"/></Column></columns>
+					<columns><Column importance="High"><Text text="{i18n>relationKind}"/></Column><Column importance="High"><Text text="{i18n>name}"/></Column><Column importance="Medium"><Text text="{i18n>assetType}"/></Column><Column hAlign="End" width="6rem"><HBox renderType="Bare"><Text text="{i18n>actions}"/></HBox></Column></columns>
 					<items><ColumnListItem type="Navigation" press=".onOpenRelated">
 						<Text text="{path: 'Kind', formatter: '.formatter.ciKindReverse'}"/>
 						<ObjectIdentifier title="{Source/Name}" text="{Source/Number}"/>

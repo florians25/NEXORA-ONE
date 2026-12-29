@@ -206,7 +206,7 @@ test("Ticket und Partner zeigen Aufträge; Vorlagen und Abwesenheiten lassen sic
   await page.getByRole("gridcell", { name: /INC-100001/ }).first().click();
   await openSection(page, "Aufträge und Zeiten");
   await expect(page.getByRole("gridcell", { name: /Bondrucker in der Filiale prüfen/ })).toBeVisible();
-  await page.getByRole("button", { name: "Auftrag anlegen" }).click();
+  await page.getByRole("button", { name: "Auftrag anlegen" }).first().click();
   await expect(field(page, "Titel")).not.toHaveValue("");
   await page.keyboard.press("Escape");
   await page.goto("/#/field-service");

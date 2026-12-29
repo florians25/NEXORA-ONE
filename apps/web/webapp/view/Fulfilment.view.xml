@@ -41,7 +41,7 @@
 						<IconTabFilter key="reservations" text="{i18n>pur.reservations}" count="{= ${d>/reservations/length} || '' }" visible="{= !!${d>/reservations/0} }"><VBox renderType="Bare" class="nxStack" id="tab-reservations">
 				<VBox renderType="Bare" class="nxStack"><Table id="reservations" autoPopinMode="true" contextualWidth="Auto" noDataText="{i18n>pur.noReservations}" items="{path: 'd>/reservations', templateShareable: false}">
 					<headerToolbar><OverflowToolbar><Title text="{i18n>pur.reservations}" level="H2"/><ToolbarSpacer/></OverflowToolbar></headerToolbar>
-					<columns><Column importance="High"><Text text="{i18n>pur.product}"/></Column><Column importance="High"><Text text="{i18n>pur.place}"/></Column><Column importance="Medium" width="10rem"><Text text="{i18n>pur.serialBatch}"/></Column><Column importance="High" width="8rem" hAlign="End"><Text text="{i18n>pur.quantity}"/></Column><Column importance="Medium" width="9rem" hAlign="End"><Text text="{i18n>actions}"/></Column></columns>
+					<columns><Column importance="High"><Text text="{i18n>pur.product}"/></Column><Column importance="High"><Text text="{i18n>pur.place}"/></Column><Column importance="Medium" width="10rem"><Text text="{i18n>pur.serialBatch}"/></Column><Column importance="High" width="8rem" hAlign="End"><Text text="{i18n>pur.quantity}"/></Column><Column importance="Medium" width="9rem" hAlign="End"><HBox renderType="Bare"><Text text="{i18n>actions}"/></HBox></Column></columns>
 					<items><ColumnListItem>
 						<Text text="{d>name}"/>
 						<Text text="{d>code} · {d>locationName}"/>

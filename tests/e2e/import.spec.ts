@@ -1,4 +1,4 @@
-import { popinRules } from "./helpers.ts";
+import { headerAction, openSection, popinRules } from "./helpers.ts";
 import { readFile } from "node:fs/promises";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
@@ -27,7 +27,7 @@ test("Import: fehlerhafte Zeile, korrigierte Datei, importieren und exportieren"
 
   await login(page, "inhaber@suedwind.example");
   await page.goto("/#/partners");
-  await page.getByRole("button", { name: "Importieren", exact: true }).click();
+  await headerAction(page, "Importieren");
   const dialog = mask(page);
   // Über den Dateidialog wie ein Mensch: der FileUploader leert beim Öffnen seinen Wert
   const upload = async (email: string) => {
@@ -152,7 +152,7 @@ test("Datenübernahme: Angebot, Ticket und Vertragsguthaben sind übernommen und
   await run("Verträge", "Vertragsnummer;Kunde;Bezeichnung;Art;Beginn;Abrechnen ab;Position;Menge;Einzelpreis;Intervall;Zahlweise;Angebrochene Perioden", `V-${id};10001;Betreuung ${id};Support;01.01.2025;01.01.2030;Betreuung;1;50;1;im Voraus;taggenau`);
   await run("Vertragsguthaben", "Vertragsnummer;Kunde;Konto;Guthaben Stunden;Stand am", `V-${id};10001;Stundenpaket;12:30;02.02.2026`);
   await expect(page.getByRole("heading", { name: `Betreuung ${id}` })).toBeVisible();
-  await page.getByText("Guthaben und Kontingente").filter({ visible: true }).first().click();
+  await openSection(page, "Guthaben und Leistungen");
   await expect(page.getByText("Anfangsbestand aus der Datenübernahme").first()).toBeVisible();
   if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}-konto.png` });
   expect((await new AxeBuilder({ page }).disableRules(await popinRules(page)).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze()).violations.map((v) => [v.id, v.nodes.map((n) => n.target.join(" "))])).toEqual([]);
