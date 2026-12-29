@@ -32,6 +32,9 @@ const select = async (scope: Page | Locator, page: Page, name: string | RegExp, 
     await expect(wanted).toBeVisible({ timeout: 1_500 });
   }).toPass();
   await wanted.click();
+  // Die Auswahl zeichnet abhängige Felder neu; wer sofort tippt, träfe noch das alte Feld
+  await expect(wanted).toBeHidden();
+  await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => setTimeout(done, 50))));
 };
 const multi = async (page: Page, name: string, option: string) => {
   const box = dialog(page).getByRole("combobox", { name });
