@@ -1,25 +1,32 @@
-<mvc:View controllerName="nexora.web.controller.SupplierInvoice" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:u="sap.ui.unified" xmlns:uxap="sap.uxap" xmlns:nx="nexora.web.control" xmlns:app="http://schemas.sap.com/sapui5/extension/sap.ui.core.CustomData/1">
-	<uxap:ObjectPageLayout useIconTabBar="true" id="page" visible="{= ${d>/state} === 'ready' }" upperCaseAnchorBar="false">
-		<uxap:headerTitle>
-			<uxap:ObjectPageDynamicHeaderTitle>
-				<uxap:breadcrumbs><Breadcrumbs><Link text="{i18n>pur.nav.invoices}" press=".onNavBack"/></Breadcrumbs></uxap:breadcrumbs>
-				<uxap:heading><Title id="title" text="{d>/number}" level="H1" wrapping="true"/></uxap:heading>
-				<uxap:content><ObjectStatus text="{path: 'd>/status', formatter: '.sf.invoiceStatus'}" state="{path: 'd>/status', formatter: '.sf.invoiceState'}"/></uxap:content>
-				<uxap:actions>
-					<Button id="approve" text="{i18n>pur.invoice.approve}" type="Emphasized" press=".onApprove" visible="{= !!${session>/can/purchase_approve} &amp;&amp; !!${d>/open} }"/>
-					<Button id="coding" text="{i18n>acc.coding}" press=".onCoding" visible="{= !!${session>/can/finance_read} &amp;&amp; ${d>/status} !== 'rejected' &amp;&amp; ${d>/status} !== 'cancelled' }"/><Button id="recipientTax" text="{i18n>acc.reverseCharge}" press=".onRecipientTax" visible="{= !!${session>/can/finance_write} &amp;&amp; !!${d>/untaxed} }"/><Button id="review" text="{i18n>pur.invoice.toReview}" press=".onReview" visible="{= !!${session>/can/purchase_write} &amp;&amp; ${d>/status} === 'received' }"/>
+<mvc:View controllerName="nexora.web.controller.SupplierInvoice" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:u="sap.ui.unified" xmlns:f="sap.f" xmlns:form="sap.ui.layout.form" xmlns:core="sap.ui.core" xmlns:app="http://schemas.sap.com/sapui5/extension/sap.ui.core.CustomData/1">
+	<f:DynamicPage id="page" backgroundDesign="List" preserveHeaderStateOnScroll="false" visible="{= ${d>/state} === 'ready' }">
+		<f:title><f:DynamicPageTitle>
+			<f:breadcrumbs><Breadcrumbs><Link text="{i18n>pur.nav.invoices}" press=".onNavBack"/></Breadcrumbs></f:breadcrumbs>
+			<f:heading><Title id="title" text="{d>/number}" level="H1" wrapping="true"/></f:heading>
+			<f:content><ObjectStatus text="{path: 'd>/status', formatter: '.sf.invoiceStatus'}" state="{path: 'd>/status', formatter: '.sf.invoiceState'}"/></f:content>
+			<f:actions>
+					<Button id="approve" text="{i18n>pur.invoice.approve}" type="Emphasized" press=".onApprove" visible="{= !!${session>/can/purchase_approve} &amp;&amp; !!${d>/open} }"/><Button id="recipientTax" text="{i18n>acc.reverseCharge}" press=".onRecipientTax" visible="{= !!${session>/can/finance_write} &amp;&amp; !!${d>/untaxed} }"/><Button id="review" text="{i18n>pur.invoice.toReview}" press=".onReview" visible="{= !!${session>/can/purchase_write} &amp;&amp; ${d>/status} === 'received' }"/>
 					<Button id="edit" text="{i18n>edit}" press=".onEdit" visible="{= !!${session>/can/purchase_write} &amp;&amp; !!${d>/open} }"/>
 					<Button id="reject" text="{i18n>pur.invoice.reject}" press=".onReject" visible="{= !!${session>/can/purchase_approve} &amp;&amp; !!${d>/open} }"/>
-					<Button id="credit" text="{i18n>pur.invoice.credit}" press=".onCredit" visible="{= !!${session>/can/purchase_write} &amp;&amp; ${d>/kind} === 'invoice' &amp;&amp; ${d>/status} !== 'cancelled' }"/>
 					<Button id="cancelInvoice" text="{i18n>pur.invoice.cancel}" type="Transparent" press=".onCancel" visible="{= !!${session>/can/purchase_write} &amp;&amp; !!${d>/open} }"/>
-				</uxap:actions>
-			</uxap:ObjectPageDynamicHeaderTitle>
-		</uxap:headerTitle>
-		<uxap:headerContent>
-			<VBox renderType="Bare" class="nxStack purHead"><VBox renderType="Bare" class="nxKpis"><nx:Kpi label="{i18n>pur.grossTotal}" value="{path: 'd>/grossTotal', formatter: '.of.money'}" hint="{path: 'd>/netTotal', formatter: '.of.money'} + {path: 'd>/taxTotal', formatter: '.of.money'}"/><nx:Kpi label="{i18n>pur.dueOn}" value="{parts: ['d>/dueOn'], formatter: '.of.day'}"/><nx:Kpi label="{i18n>pur.deviationCount}" value="{= '' + ${d>/deviations/length} }" hint="{= ${d>/deviations/length} > 0 ? ${i18n>pur.deviationsThere} : ${i18n>pur.matchOk} }" state="{= ${d>/deviations/length} > 0 ? 'Warning' : 'Success' }"/></VBox><FlexBox wrap="Wrap" class="nxTiles nxFacts"><ObjectAttribute title="{i18n>pur.supplier}" text="{d>/supplierName}" active="true" press=".onSupplier"/><ObjectAttribute title="{i18n>pur.supplierInvoiceNumber}" text="{d>/supplierNumber}"/><ObjectAttribute title="{i18n>pur.invoiceKind}" text="{path: 'd>/kind', formatter: '.sf.invoiceKind'}"/><ObjectAttribute title="{i18n>pur.invoiceDate}" text="{path: 'd>/invoiceDate', formatter: '.of.day'}"/><ObjectAttribute title="{i18n>pur.receivedOn}" text="{path: 'd>/receivedOn', formatter: '.of.day'}"/><ObjectAttribute title="{i18n>pur.corrects}" text="{d>/correctsNumber}" visible="{= !!${d>/correctsId} }" active="true" press=".onCorrected"/><ObjectAttribute title="{i18n>pur.decidedBy}" text="{d>/approvedBy}, {path: 'd>/approvedAt', formatter: '.formatter.dateTime'}{= ${d>/approvalKind} ? ' (' + ${path: 'd>/approvalKind', formatter: '.sf.approval'} + ')' : '' }" visible="{= !!${d>/approvedAt} }"/><ObjectAttribute title="{i18n>acc.recipientTax}" text="{d>/recipientTaxText}" visible="{= !!${d>/recipientTaxText} }"/><ObjectAttribute title="{i18n>pur.by}" text="{d>/createdBy}"/></FlexBox><MessageStrip type="Warning" showIcon="true" visible="{= !!${d>/statusNote} }" text="{d>/statusNote}"/><MessageStrip type="Success" showIcon="true" visible="{= ${d>/status} === 'approved' }" text="{i18n>pur.invoice.handedOver}"/></VBox>
-		</uxap:headerContent>
-		<uxap:sections>
-			<uxap:ObjectPageSection titleUppercase="false" title="{i18n>pur.match}"><uxap:subSections><uxap:ObjectPageSubSection><uxap:blocks>
+				</f:actions>
+		</f:DynamicPageTitle></f:title>
+		<f:header><f:DynamicPageHeader pinnable="false"><VBox renderType="Bare" class="nxStack">
+			<HBox id="steps" renderType="Bare" class="nxPath" visible="{= !!${d>/steps} }" items="{path: 'd>/steps', templateShareable: false}"><Text text="{d>name}"><customData><core:CustomData key="state" value="{d>state}" writeToDom="true"/></customData></Text></HBox>
+			<FlexBox wrap="Wrap" class="nxTiles nxFacts">
+				<ObjectAttribute title="{i18n>pur.supplier}" text="{d>/supplierName}" active="true" press=".onSupplier"/>
+				<ObjectAttribute title="{i18n>pur.supplierInvoiceNumber}" text="{d>/supplierNumber}"/>
+				<ObjectAttribute title="{i18n>pur.grossTotal}" text="{path: 'd>/grossTotal', formatter: '.of.money'}"/>
+				<ObjectStatus title="{i18n>pur.dueOn}" text="{parts: ['d>/dueOn'], formatter: '.of.day'}{= ${d>/late} ? ' (' + ${i18n>pur.overdue} + ')' : '' }" state="{= ${d>/late} ? 'Error' : 'None' }" visible="{= !!${d>/dueOn} }"/>
+				<ObjectStatus title="{i18n>pur.match}" text="{= ${d>/deviations/length} > 0 ? ${d>/deviations/length} + ' ' + ${i18n>pur.deviationCount} : ${i18n>pur.matchOk} }" state="{= ${d>/deviations/length} > 0 ? 'Warning' : 'Success' }"/>
+				<ObjectAttribute title="{i18n>pur.corrects}" text="{d>/correctsNumber}" active="true" press=".onCorrected" visible="{= !!${d>/correctsId} }"/>
+			</FlexBox>
+			<MessageStrip type="Warning" showIcon="true" visible="{= !!${d>/statusNote} }" text="{d>/statusNote}"/>
+			<MessageStrip type="Success" showIcon="true" visible="{= ${d>/status} === 'approved' }" text="{i18n>pur.invoice.handedOver}"/>
+		</VBox></f:DynamicPageHeader></f:header>
+		<f:content><VBox renderType="Bare" class="nxWorkHost"><VBox renderType="Bare" class="nxWork">
+				<VBox id="main" renderType="Bare" class="nxStack nxWorkMain"><IconTabBar id="tabs" headerMode="Inline" expandable="false" backgroundDesign="Transparent" class="nxTabs"><items>
+						<IconTabFilter key="items" text="{i18n>pur.match}" count="{= ${d>/items/length} || '' }"><VBox renderType="Bare" class="nxStack" id="tab-items">
 				<VBox renderType="Bare" class="nxStack"><List id="deviations" headerLevel="H3" headerText="{i18n>pur.deviationsTitle}" visible="{= ${d>/deviations/length} > 0 }" items="{path: 'd>/deviations', templateShareable: false}"><StandardListItem icon="sap-icon://alert" title="{parts: ['d>code', 'd>position'], formatter: '.sf.deviation'}" wrapping="true"/></List><Table id="items" autoPopinMode="true" contextualWidth="Auto" noDataText="{i18n>pur.noLines}" items="{path: 'd>/items', templateShareable: false}">
 					<headerToolbar><OverflowToolbar><Title text="{i18n>pur.matchTable}" level="H3"/><ToolbarSpacer/></OverflowToolbar></headerToolbar>
 					<columns><Column importance="High"><Text text="{i18n>pur.lineName}"/></Column><Column importance="Medium" width="7rem"><Text text="{i18n>pur.orderItem}"/></Column><Column importance="Medium" width="6rem" hAlign="End"><Text text="{i18n>pur.orderedReceived}"/></Column><Column importance="High" width="6rem" hAlign="End"><Text text="{i18n>pur.billed}"/></Column><Column importance="Medium" width="8.5rem" hAlign="End"><Text text="{i18n>pur.priceCompare}"/></Column><Column importance="High" width="6.5rem" hAlign="End"><Text text="{i18n>pur.netAmount}"/></Column><Column importance="Low" width="8rem" hAlign="End"><Text text="{i18n>pur.tax}"/></Column><Column importance="High" width="8.5rem"><Text text="{i18n>pur.result}"/></Column></columns>
@@ -34,8 +41,8 @@
 						<ObjectStatus text="{path: 'd>deviations', formatter: '.sf.deviations'}" state="{= ${d>deviations/length} > 0 ? 'Warning' : 'Success' }"/>
 					</ColumnListItem></items>
 				</Table></VBox>
-			</uxap:blocks></uxap:ObjectPageSubSection></uxap:subSections></uxap:ObjectPageSection>
-			<uxap:ObjectPageSection titleUppercase="false" showTitle="false" title="{i18n>pur.cost}" visible="{= ${d>/costs/length} > 0 }"><uxap:subSections><uxap:ObjectPageSubSection><uxap:blocks>
+						</VBox></IconTabFilter>
+						<IconTabFilter key="costs" text="{i18n>pur.cost}" count="{= ${d>/costs/length} || '' }" visible="{= ${d>/costs/length} > 0 }"><VBox renderType="Bare" class="nxStack" id="tab-costs">
 				<VBox renderType="Bare" class="nxStack"><Table id="costs" autoPopinMode="true" contextualWidth="Auto" items="{path: 'd>/costs', templateShareable: false}">
 					<headerToolbar><OverflowToolbar><Title text="{i18n>pur.cost}" level="H2"/></OverflowToolbar></headerToolbar>
 					<columns><Column importance="High"><Text text="{i18n>pur.lineName}"/></Column><Column importance="Medium" width="8rem" hAlign="End"><Text text="{i18n>con.cost}"/></Column><Column importance="Medium" width="8rem" hAlign="End"><Text text="{i18n>con.cost.assigned}"/></Column><Column importance="High" width="8rem" hAlign="End"><Text text="{i18n>con.cost.rest}"/></Column><Column importance="High" width="12rem"><Text text="{i18n>status}"/></Column></columns>
@@ -47,8 +54,18 @@
 						<ObjectStatus text="{path: 'd>state', formatter: '.sf.costState'}" state="{path: 'd>state', formatter: '.sf.costColor'}"/>
 					</ColumnListItem></items>
 				</Table></VBox>
-			</uxap:blocks></uxap:ObjectPageSubSection></uxap:subSections></uxap:ObjectPageSection>
-			<uxap:ObjectPageSection titleUppercase="false" title="{i18n>pur.original}"><uxap:subSections><uxap:ObjectPageSubSection><uxap:blocks>
+						</VBox></IconTabFilter>
+						<IconTabFilter key="corrections" text="{i18n>pur.corrections}" count="{= ${d>/corrections/length} || '' }" visible="{= !!${d>/corrections/0} }"><VBox renderType="Bare" class="nxStack" id="tab-corrections">
+				<VBox renderType="Bare" class="nxStack"><Table id="corrections" autoPopinMode="true" contextualWidth="Auto" noDataText="{i18n>pur.noCorrections}" items="{path: 'd>/corrections', templateShareable: false}">
+					<headerToolbar><OverflowToolbar><Title text="{i18n>pur.corrections}" level="H2"/><ToolbarSpacer/></OverflowToolbar></headerToolbar>
+					<columns><Column importance="High"><Text text="{i18n>number}"/></Column><Column importance="High" width="10rem"><Text text="{i18n>status}"/></Column></columns>
+					<items><ColumnListItem>
+						<Link text="{d>number}" press=".onLink" app:type="supplier_invoice" app:id="{d>id}"/>
+						<ObjectStatus text="{path: 'd>status', formatter: '.sf.invoiceStatus'}" state="{path: 'd>status', formatter: '.sf.invoiceState'}"/>
+					</ColumnListItem></items>
+				</Table></VBox>
+						</VBox></IconTabFilter>
+						<IconTabFilter key="files" text="{i18n>tab.files}" count="{= ${d>/files/length} || '' }"><VBox renderType="Bare" class="nxStack">
 				<VBox renderType="Bare" class="nxStack"><Table id="files" autoPopinMode="true" contextualWidth="Auto" noDataText="{i18n>pur.noFiles}" items="{path: 'd>/files', templateShareable: false}">
 					<headerToolbar><OverflowToolbar><Title text="{i18n>pur.files}" level="H3"/><ToolbarSpacer/><u:FileUploader id="upload" buttonOnly="true" sameFilenameAllowed="true" icon="sap-icon://upload" buttonText="{i18n>pur.upload}" change=".onUpload" fileType="pdf,xml,png,jpg,jpeg,tif,tiff,csv,txt" tooltip="{i18n>pur.uploadHint}" visible="{= !!${session>/can/purchase_write} }"/></OverflowToolbar></headerToolbar>
 					<columns><Column importance="High"><Text text="{i18n>pur.fileName}"/></Column><Column importance="Medium" width="12rem"><Text text="{i18n>pur.scanLabel}"/></Column><Column importance="Low" width="12rem"><Text text="{i18n>pur.by}"/></Column><Column importance="High" width="11rem" hAlign="End"><Text text="{i18n>actions}"/></Column></columns>
@@ -59,19 +76,39 @@
 						<Button text="{i18n>pur.download}" icon="sap-icon://download" press=".onDownload" enabled="{= ${d>scanStatus} !== 'infected' &amp;&amp; ${d>scanStatus} !== 'pending' }"/>
 					</ColumnListItem></items>
 				</Table></VBox>
-			</uxap:blocks></uxap:ObjectPageSubSection></uxap:subSections></uxap:ObjectPageSection>
-			<uxap:ObjectPageSection titleUppercase="false" showTitle="false" title="{i18n>pur.corrections}" visible="{= ${d>/kind} === 'invoice' }"><uxap:subSections><uxap:ObjectPageSubSection><uxap:blocks>
-				<VBox renderType="Bare" class="nxStack"><Table id="corrections" autoPopinMode="true" contextualWidth="Auto" noDataText="{i18n>pur.noCorrections}" items="{path: 'd>/corrections', templateShareable: false}">
-					<headerToolbar><OverflowToolbar><Title text="{i18n>pur.corrections}" level="H2"/><ToolbarSpacer/></OverflowToolbar></headerToolbar>
-					<columns><Column importance="High"><Text text="{i18n>number}"/></Column><Column importance="High" width="10rem"><Text text="{i18n>status}"/></Column></columns>
-					<items><ColumnListItem>
-						<Link text="{d>number}" press=".onLink" app:type="supplier_invoice" app:id="{d>id}"/>
-						<ObjectStatus text="{path: 'd>status', formatter: '.sf.invoiceStatus'}" state="{path: 'd>status', formatter: '.sf.invoiceState'}"/>
-					</ColumnListItem></items>
-				</Table></VBox>
-			</uxap:blocks></uxap:ObjectPageSubSection></uxap:subSections></uxap:ObjectPageSection>
-		</uxap:sections>
-	</uxap:ObjectPageLayout>
+							<VBox id="filesHost" renderType="Bare" class="nxStack"/>
+						</VBox></IconTabFilter>
+						<IconTabFilter key="files" text="{i18n>tab.files}"><VBox id="filesHost" renderType="Bare" class="nxStack"/></IconTabFilter>
+				</items></IconTabBar></VBox>
+				<VBox id="side" renderType="Bare" class="nxStack nxWorkSide">
+					<VBox id="supplierCard" renderType="Bare" class="nxCard"><Title text="{i18n>pur.supplier}" level="H2"/>
+						<Link text="{d>/supplierName}" emphasized="true" press=".onSupplier"/>
+						<form:SimpleForm layout="ResponsiveGridLayout" labelSpanXL="5" labelSpanL="5" labelSpanM="5" labelSpanS="5" columnsXL="1" columnsL="1" columnsM="1" backgroundDesign="Transparent" ariaLabelledBy="title">
+							<Label text="{i18n>pur.supplierInvoiceNumber}"/><Text text="{d>/supplierNumber}"/>
+							<Label text="{i18n>pur.invoiceKind}"/><Text text="{path: 'd>/kind', formatter: '.sf.invoiceKind'}"/>
+						</form:SimpleForm>
+					</VBox>
+					<VBox id="moneyCard" renderType="Bare" class="nxCard"><Title text="{i18n>mb.amounts}" level="H2"/>
+						<form:SimpleForm layout="ResponsiveGridLayout" labelSpanXL="5" labelSpanL="5" labelSpanM="5" labelSpanS="5" columnsXL="1" columnsL="1" columnsM="1" backgroundDesign="Transparent" ariaLabelledBy="title">
+							<Label text="{i18n>pur.netTotal}"/><Text text="{path: 'd>/netTotal', formatter: '.of.money'}"/>
+							<Label text="{i18n>pur.tax}"/><Text text="{path: 'd>/taxTotal', formatter: '.of.money'}"/>
+							<Label text="{i18n>pur.grossTotal}"/><Text text="{path: 'd>/grossTotal', formatter: '.of.money'}"/>
+							<Label text="{i18n>mb.si.open}" visible="{= ${d>/openAmount} !== null }"/><Text text="{path: 'd>/openAmount', formatter: '.of.money'}" visible="{= ${d>/openAmount} !== null }"/>
+							<Label text="{i18n>acc.recipientTax}"/><Text text="{= ${d>/recipientTaxText} || '–' }"/>
+						</form:SimpleForm>
+					</VBox>
+					<VBox id="infoCard" renderType="Bare" class="nxCard"><Title text="{i18n>mb.info}" level="H2"/>
+						<form:SimpleForm layout="ResponsiveGridLayout" labelSpanXL="5" labelSpanL="5" labelSpanM="5" labelSpanS="5" columnsXL="1" columnsL="1" columnsM="1" backgroundDesign="Transparent" ariaLabelledBy="title">
+							<Label text="{i18n>pur.invoiceDate}"/><Text text="{path: 'd>/invoiceDate', formatter: '.of.day'}"/>
+							<Label text="{i18n>pur.receivedOn}"/><Text text="{path: 'd>/receivedOn', formatter: '.of.day'}"/>
+							<Label text="{i18n>pur.dueOn}"/><Text text="{path: 'd>/dueOn', formatter: '.of.day'}"/>
+							<Label text="{i18n>pur.decidedBy}" visible="{= !!${d>/approvedAt} }"/><Text text="{d>/approvedBy}, {path: 'd>/approvedAt', formatter: '.formatter.dateTime'}{= ${d>/approvalKind} ? ' (' + ${path: 'd>/approvalKind', formatter: '.sf.approval'} + ')' : '' }" visible="{= !!${d>/approvedAt} }"/>
+							<Label text="{i18n>pur.by}"/><Text text="{d>/createdBy}"/>
+						</form:SimpleForm>
+					</VBox>
+				</VBox>
+		</VBox></VBox></f:content>
+	</f:DynamicPage>
 	<BusyIndicator visible="{= ${d>/state} === 'loading' }" class="sapUiLargeMargin"/>
 	<IllustratedMessage visible="{= ${d>/state} === 'missing' }" illustrationType="sapIllus-PageNotFound" title="{i18n>notFoundTitle}" description="{i18n>notFoundText}"/>
 </mvc:View>

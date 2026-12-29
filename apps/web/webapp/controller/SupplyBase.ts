@@ -1,3 +1,4 @@
+import type List from "sap/m/List";
 import type { ListItemBase$PressEvent } from "sap/m/ListItemBase";
 import type Control from "sap/ui/core/Control";
 import type { Route$PatternMatchedEvent } from "sap/ui/core/routing/Route";
@@ -53,7 +54,11 @@ export default abstract class SupplyBase extends OrderBase {
 				if (!flow) return;
 				await section;
 				const items = (data as { items?: { id: string; name: string }[] }).items ?? [];
-				await loadDocumentFlow(this, flow, id, Object.fromEntries(items.map((i) => [i.id, i.name])));
+				try { await loadDocumentFlow(this, flow, id, Object.fromEntries(items.map((i) => [i.id, i.name]))); } catch (e) {
+					// Die Seite ist offen, ihr Vorgang liegt aber in einem Bereich ohne Leserecht, z. B. der Auftrag für das Lager
+					if (!(e instanceof ApiError && e.status === 403)) throw e;
+					(this.byId("related") as List | undefined)?.setNoDataText(this.text("flow.hidden"));
+				}
 			} catch (e) {
 				if (e instanceof ApiError && [400, 404].includes(e.status)) this.json("d").setData({ state: "missing" });
 				else this.showError(e);

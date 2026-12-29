@@ -1,7 +1,5 @@
 import { printLabels } from "../service/labels";
 import type { Button$PressEvent } from "sap/m/Button";
-import type ObjectPageLayout from "sap/uxap/ObjectPageLayout";
-import type ObjectPageSection from "sap/uxap/ObjectPageSection";
 import { toDecimal, toInput } from "../model/supplyFormatter";
 import type { StockProduct as Product } from "../model/supplyTypes";
 import { request } from "../service/Api";
@@ -22,13 +20,15 @@ export default class StockProduct extends SupplyBase {
 	goods = new ProductSupply(this, () => this.reload());
 	onInit() {
 		this.goods.prepare();
-		const section = (this.loadFragment({ name: "nexora.web.fragment.ProductSupply", addToDependents: false }) as Promise<ObjectPageSection>).then((s) => (this.byId("page") as ObjectPageLayout).insertSection(s, 0));
+		this.workPage("stockProduct", ["productCard"], [{ id: "request", text: this.text("pur.request.create"), model: "session", path: "/can/stock_write", press: () => this.onRequest() }]);
+		const section = this.work!.place("ProductSupply", "goodsHost");
 		this.page("stockProduct", "stock/products", async (p: Product & { reservations: { salesDocumentId: string | null; serviceOrderId: string | null }[] }) => {
 			await section;
 			const [movements] = await Promise.all([request<List>("GET", `${O}/StockMovements?$filter=ProductID eq ${p.id}&$top=50`), this.goods.show(p)]);
 			return { noStock: toInput(p.available) === "0", movements: movements.value, reservations: p.reservations.map((r) => ({ ...r, refId: r.salesDocumentId ?? r.serviceOrderId })), placeName: p.locationId ? (await this.supply.locations()).find((l) => l.key === p.locationId)?.text : "" };
-		});
+		}, "product");
 	}
+	onProduct() { if (this.may("product.read")) this.router().navTo("product", { id: this.key }); }
 	onLabel() { void printLabels(this, "products", [this.key]); }
 	onNavBack() { this.router().navTo("stock"); }
 	onPost() { void this.after(this.supply.posting(this.doc<Product>())); }

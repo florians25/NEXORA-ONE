@@ -1,4 +1,6 @@
+import type Control from "sap/ui/core/Control";
 import type { Inbound } from "../model/supplyTypes";
+import { path } from "../service/workPage";
 import SupplyBase from "./SupplyBase";
 
 /**
@@ -6,7 +8,12 @@ import SupplyBase from "./SupplyBase";
  * @namespace nexora.web.controller
  */
 export default class InboundDelivery extends SupplyBase {
-	onInit() { this.page("inboundDelivery", "purchase/inbound", (d: Inbound) => ({ mayChange: this.may("stock.write") && d.status === "announced" }), "inbound_delivery"); }
+	onInit() {
+		this.workPage("inboundDelivery", ["supplierCard", "infoCard"]);
+		this.page("inboundDelivery", "purchase/inbound", (d: Inbound) => ({ steps: d.status === "cancelled" ? null : path(["order", "announce", "receive"].map((x) => this.text(`mb.in.step.${x}`)), d.status === "announced" ? 2 : 3), mayChange: this.may("stock.write") && d.status === "announced" }), "inbound_delivery");
+	}
+	onSupplier() { this.go("partner", this.doc<Inbound & { supplierId: string }>().supplierId); }
+	onProduct(event: { getSource(): Control }) { this.go("product", this.row<{ productId: string | null }>(event.getSource()).productId); }
 	onNavBack() { this.router().navTo("receiving"); }
 	onOrder() { this.go("purchase_order", this.doc<Inbound>().orderId); }
 	onOrigin() { this.go("inbound_delivery", this.doc<Inbound>().splitFromId); }

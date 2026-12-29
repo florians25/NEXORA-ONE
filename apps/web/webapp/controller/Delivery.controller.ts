@@ -1,5 +1,7 @@
 import Button from "sap/m/Button";
 import Label from "sap/m/Label";
+import MessageToast from "sap/m/MessageToast";
+import type Control from "sap/ui/core/Control";
 import SignaturePad from "../control/SignaturePad";
 import { toDecimal, toInput } from "../model/supplyFormatter";
 import type { Delivery as Doc, DeliveryItem } from "../model/supplyTypes";
@@ -10,9 +12,15 @@ import { block } from "../service/formBlocks";
 import quantityTable, { quantityRows } from "../service/QuantityTable";
 import { etag, splitSerials } from "../service/SupplyDialogs";
 import { newId } from "../service/Timer";
+import { path } from "../service/workPage";
 import { R } from "./OrderBase";
 import { openRecord, toInstant, toLocal, type Option } from "./RecordDialog";
 import SupplyBase from "./SupplyBase";
+
+interface Bill { id: string; name: string; quantity: string; net: string; status: string; invoiceId?: string | null; invoiceNumber?: string | null }
+const BILL: Record<string, string> = { open: "Warning", drafted: "Information", invoiced: "Success", blocked: "Error" };
+const openAssets = (d: Doc) => d.kind === "delivery" && d.status === "posted" && d.items.some((i) => i.serials.some((s) => s.here && !s.ciId));
+const canReturn = (d: Doc) => d.kind === "delivery" && d.status === "posted" && d.items.some((i) => toInput(i.returned) !== toInput(i.quantity));
 
 /**
  * Lieferung: Entwurf, Kommissionierung, Buchung, Übergabe, Rücknahme.
@@ -20,7 +28,30 @@ import SupplyBase from "./SupplyBase";
  */
 export default class Delivery extends SupplyBase {
 	onInit() {
-		this.page("delivery", "deliveries", (d: Doc) => ({ hasSerials: d.items.some((i) => i.serials.length), hasBatches: d.items.some((i) => i.batch), hasReturns: d.items.some((i) => toInput(i.returned) !== "0"), draft: ["draft", "picked"].includes(d.status), mayReturn: d.kind === "delivery" && d.status === "posted" && d.items.some((i) => toInput(i.returned) !== toInput(i.quantity)), missingAssets: d.kind === "delivery" && d.status === "posted" && d.items.some((i) => i.serials.some((s) => s.here && !s.ciId)) }), "delivery");
+		this.workPage("delivery", ["recipientCard", "billCard", "infoCard"], [
+			{ id: "createInvoice", text: this.text("rep.createInvoice"), model: "d", path: "/mayBill", press: () => void this.onCreateInvoice() },
+			{ id: "assets", text: this.text("pur.asset.fromDelivery"), model: "d", path: "/mayAssets", press: () => void this.onAssets() },
+			{ id: "back", text: this.text("pur.dl.return"), model: "d", path: "/mayTakeBack", press: () => void this.onReturn() }
+		]);
+		this.page("delivery", "deliveries", (d: Doc & { billables: Bill[] }) => ({
+			steps: d.status === "cancelled" || d.kind !== "delivery" ? null : this.steps(d), mayBill: this.may("invoice.write") && d.billables.some((b) => b.status === "open"),
+			mayAssets: this.may("ci.write") && openAssets(d), mayTakeBack: this.may("stock.write") && canReturn(d),
+			bill: d.billables.map((b) => ({ ...b, quantityText: `${toInput(b.quantity)} ×`, text: this.text(`rep.bill.${b.status}`), state: BILL[b.status], invoiceText: b.invoiceId ? b.invoiceNumber ?? this.text("rep.invoiceDraft") : "" })),
+			hasSerials: d.items.some((i) => i.serials.length), hasBatches: d.items.some((i) => i.batch), hasReturns: d.items.some((i) => toInput(i.returned) !== "0"), draft: ["draft", "picked"].includes(d.status), missingAssets: openAssets(d)
+		}), "delivery");
+	}
+	private steps(d: Doc & { billables: Bill[] }) {
+		const names = ["enter", "pick", "post", "handover", ...(d.billables.length ? ["bill"] : [])].map((x) => this.text(`mb.dl.step.${x}`));
+		return path(names, d.status === "draft" ? 1 : d.status === "picked" ? 2 : !d.receiver ? 3 : d.billables.every((b) => b.status === "invoiced") ? 5 : 4);
+	}
+	onInvoice(event: { getSource(): Control }) { this.router().navTo("finInvoice", { id: this.row<Bill>(event.getSource()).invoiceId! }); }
+	/** Rechnungsentwurf aus allem, was diese Lieferung noch abzurechnen gibt */
+	private async onCreateInvoice() {
+		const d = this.doc<Doc & { billables: Bill[] }>(), [order] = d.orders;
+		let id = "";
+		if (await this.run(async () => {
+			({ id } = await request<{ id: string }>("POST", `${R}/invoices`, { partnerId: d.partnerId, billableItemIds: d.billables.filter((b) => b.status === "open").map((b) => b.id), title: `${this.text("pur.deliveryNote")} ${d.number}`, ...(d.orders.length === 1 ? { reference: { type: "order", id: order.id, label: order.number } } : {}) }));
+		})) { MessageToast.show(this.text("rep.invoiceCreated")); this.router().navTo("finInvoice", { id }); }
 	}
 	onNavBack() { this.router().navTo("deliveries"); }
 	onPartner() { this.go("partner", this.doc<Doc>().partnerId); }
