@@ -156,6 +156,18 @@ describe("Abnahmefall 13.3: fünf Geräte mit Seriennummer", () => {
     expect(await flow(nord, "serial", first.id)).toEqual(expect.arrayContaining([[0, "serial", "VB-1"], [1, "delivery", view.number], [1, "asset", expect.any(String)]]));
     expect((await flow(nord, "delivery", d.id)).map((n: unknown[]) => n[1])).not.toContain("asset");
     expect((await sued.get(`${R}/document-flow/asset/${known}`)).status).toBe(404);
+    // Abzurechnendes der Lieferung: Beträge nur mit Verkaufs- oder Rechnungsrecht, der Entwurf der Rechnung führt zurück
+    expect(view.billables).toMatchObject([{ status: "open", quantity: "3.000" }]);
+    expect((await ok(tech.get(`${R}/deliveries/${d.id}`), 200)).billables).toEqual([]);
+    const invoice = await ok(nord.call("POST", `${R}/invoices`, { partnerId: bakery, billableItemIds: view.billables.map((b: Row) => b.id) }));
+    expect((await ok(nord.get(`${R}/deliveries/${d.id}`), 200)).billables).toMatchObject([{ status: "drafted", invoiceId: invoice.id }]);
+    // Schon der Entwurf der Lieferung und die Lieferantenanfrage stehen beim Auftrag
+    const next = await sale(bakery, [{ product: p, quantity: "1" }]), draft = await ok(nord.call("POST", `${R}/deliveries`, { salesDocumentId: next.doc, items: [{ salesItemId: next.items[0], quantity: "1", locationId: main }] }));
+    const inquiry = await ok(nord.call("POST", `${R}/purchase/inquiries`, { supplierIds: [supplier], source: { kind: "order", id: next.doc } }));
+    expect((await flow(nord, "order", next.doc)).map((n: unknown[]) => n[1]).sort()).toEqual(["delivery", "order", "supplier_inquiry"]);
+    expect((await flow(nord, "supplier_inquiry", inquiry.id)).slice(0, 1)).toMatchObject([[-1, "order", expect.any(String)]]);
+    await ok(act(nord, `deliveries/${draft.id}/cancel`), 204);
+    expect((await flow(nord, "order", next.doc)).map((n: unknown[]) => n[1])).not.toContain("delivery");
     expect((await mara.get(`${R}/document-flow/asset/${known}`)).status).toBe(403);
   });
   test("Seriennummern sind je Artikel eindeutig und nicht änderbar", async () => {

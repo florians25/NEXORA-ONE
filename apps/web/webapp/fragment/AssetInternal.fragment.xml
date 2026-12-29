@@ -1,6 +1,6 @@
 <VBox xmlns="sap.m" xmlns:form="sap.ui.layout.form" id="internalCard" renderType="Bare" class="nxCard"><Title text="{i18n>internalData}" level="H2"/>
 	<!-- Nur mit dem Recht ci.internal laden: Bindungen auf unsichtbare Felder würden sonst abgelehnt -->
-	<form:SimpleForm layout="ResponsiveGridLayout" labelSpanXL="5" labelSpanL="5" labelSpanM="5" labelSpanS="5" columnsXL="1" columnsL="1" columnsM="1" backgroundDesign="Transparent" ariaLabelledBy="title">
+	<form:SimpleForm layout="ResponsiveGridLayout" labelSpanXL="6" labelSpanL="6" labelSpanM="6" labelSpanS="6" columnsXL="1" columnsL="1" columnsM="1" backgroundDesign="Transparent" ariaLabelledBy="title">
 			<Label text="{i18n>inv.value}"/><Text text="{= ${inv>/value} || '–' }" renderWhitespace="true"/>
 			<Label text="{i18n>inv.supplier}"/><Text text="{= %{Supplier} || '–' }" renderWhitespace="true"/>
 			<Label text="{i18n>inv.receipt}"/><Text text="{= %{ReceiptReference} || '–' }" renderWhitespace="true"/>

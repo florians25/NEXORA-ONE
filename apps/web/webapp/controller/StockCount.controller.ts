@@ -1,9 +1,11 @@
 import type { InputBase$ChangeEvent } from "sap/m/InputBase";
+import type Control from "sap/ui/core/Control";
 import { toDecimal, toInput } from "../model/supplyFormatter";
 import type { Count, CountItem } from "../model/supplyTypes";
 import { ApiError, request } from "../service/Api";
 import linesEditor, { lineOptions, type LineField } from "../service/LinesEditor";
 import { etag } from "../service/SupplyDialogs";
+import { path } from "../service/workPage";
 import { R } from "./OrderBase";
 import { openRecord } from "./RecordDialog";
 import SupplyBase from "./SupplyBase";
@@ -18,12 +20,15 @@ const same = (a: string | null, b: string | null) => a !== null && b !== null &&
 export default class StockCount extends SupplyBase {
 	onInit() {
 		this.setJson("ui", { dirty: false });
+		this.workPage("stockCount", ["infoCard"], [], false);
 		this.page("stockCount", "stock/counts", (n: Count) => {
 			this.json("ui").setProperty("/dirty", false);
 			const items = n.items.map((i): Row => ({ ...i, input: toInput(i.counted), reasonInput: i.reason, needsReason: i.expected !== null && i.counted !== null && !same(i.expected, i.counted) && !i.reason }));
-			return { items, open: n.status === "open", total: n.items.length, done: n.items.filter((i) => i.counted !== null).length, differences: n.items.filter((i) => i.counted !== null && i.expected !== null && !same(i.counted, i.expected)).length };
+			const at = n.status === "posted" ? 2 : n.items.some((i) => i.counted === null) ? 0 : 1;
+			return { steps: n.status === "cancelled" ? null : path(["count", "post"].map((x) => this.text(`mb.cnt.step.${x}`)), at), items, open: n.status === "open", total: n.items.length, done: n.items.filter((i) => i.counted !== null).length, differences: n.items.filter((i) => i.counted !== null && i.expected !== null && !same(i.counted, i.expected)).length };
 		});
 	}
+	onArticle(event: { getSource(): Control }) { this.go("product", this.row<{ productId: string }>(event.getSource()).productId); }
 	onNavBack() { this.router().navTo("stockCounts"); }
 	onCounted(_event: InputBase$ChangeEvent) { this.json("ui").setProperty("/dirty", true); }
 	onAsExpected() {

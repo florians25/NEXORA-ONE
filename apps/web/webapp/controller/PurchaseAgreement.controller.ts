@@ -1,9 +1,11 @@
 import type { Button$PressEvent } from "sap/m/Button";
 import type { Input$SuggestEvent, Input$SuggestionItemSelectedEvent } from "sap/m/Input";
+import type Control from "sap/ui/core/Control";
 import { toDecimal, toInput } from "../model/supplyFormatter";
 import type { Agreement, AgreementItem } from "../model/supplyTypes";
 import { request } from "../service/Api";
 import { etag } from "../service/SupplyDialogs";
+import { path } from "../service/workPage";
 import { isOut, mailAgreement, mailRows } from "../service/SupplyMail";
 import { O, R } from "./OrderBase";
 import { openRecord } from "./RecordDialog";
@@ -17,10 +19,11 @@ export default class PurchaseAgreement extends SupplyBase {
 	private suggestion: ReturnType<typeof setTimeout> | undefined;
 	onInit() {
 		this.setJson("l", { term: "", products: [] });
+		this.workPage("purchaseAgreement", ["supplierCard", "moneyCard", "infoCard"]);
 		this.page("purchaseAgreement", "purchase/agreements", (a: Agreement) => {
 			const write = this.may("purchase.write"), large = a.approvalLimit !== null && Number(a.total) >= Number(a.approvalLimit);
 			return {
-				...this.messages(a), draft: write && a.status === "draft", editable: write && a.status !== "closed", callOff: write && a.callable && a.items.some((i) => Number(i.open) > 0), needsApproval: a.status === "draft" && large && !this.may("purchase.approve"),
+				steps: path(["draft", "callOff", "end"].map((x) => this.text(`mb.rv.step.${x}`)), a.status === "draft" ? 0 : a.status === "closed" ? 3 : ["used_up", "expired"].includes(a.phase) ? 2 : 1), ...this.messages(a), draft: write && a.status === "draft", editable: write && a.status !== "closed", callOff: write && a.callable && a.items.some((i) => Number(i.open) > 0), needsApproval: a.status === "draft" && large && !this.may("purchase.approve"),
 				mayMail: write && a.status === "active", mailed: a.mails.some(isOut), mailRows: mailRows(this, a.number, a.mails), until: a.validTo ? this.of.day(a.validTo) : this.text("pur.rv.unlimited"),
 				items: a.items.map((i) => ({ ...i, quantityInput: toInput(i.quantity), priceInput: toInput(i.unitPrice, 2), info: [i.productNumber, i.manufacturerNumber && this.text("pur.mpn", [i.manufacturerNumber]), i.description.split("\n")[0]].filter(Boolean).join(" · ") }))
 			};
@@ -30,6 +33,7 @@ export default class PurchaseAgreement extends SupplyBase {
 	private agreement() { return this.doc<Agreement>(); }
 	private act(path: string, body?: object) { return this.post(`purchase/agreements/${this.key}/${path}`, body, this.agreement().version); }
 
+	onArticle(event: { getSource(): Control }) { this.go("product", this.row<{ productId: string | null }>(event.getSource()).productId); }
 	onNavBack() { this.router().navTo("purchaseAgreements"); }
 	onSupplier() { this.go("partner", this.agreement().supplierId); }
 	async onEdit() { await this.after(this.supply.agreement(this.agreement())); }

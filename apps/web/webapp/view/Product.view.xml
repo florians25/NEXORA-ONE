@@ -37,7 +37,7 @@
 				<VBox id="side" renderType="Bare" class="nxStack nxWorkSide">
 					<VBox id="dataCard" renderType="Bare" class="nxCard"><Title text="{i18n>sal.masterData}" level="H2"/>
 						<Text id="description" text="{o>/Description}" renderWhitespace="true" visible="{= !!${o>/Description} }"/>
-						<form:SimpleForm layout="ResponsiveGridLayout" labelSpanXL="5" labelSpanL="5" labelSpanM="5" labelSpanS="5" columnsXL="1" columnsL="1" columnsM="1" backgroundDesign="Transparent" ariaLabelledBy="title">
+						<form:SimpleForm layout="ResponsiveGridLayout" labelSpanXL="6" labelSpanL="6" labelSpanM="6" labelSpanS="6" columnsXL="1" columnsL="1" columnsM="1" backgroundDesign="Transparent" ariaLabelledBy="title">
 							<Label text="{i18n>number}"/><Text text="{o>/Number}"/>
 							<Label text="{i18n>sal.group}"/><Text text="{= ${o>/Group/Name} || '–' }"/>
 							<Label text="{i18n>sal.unit}"/><Text text="{o>/Unit}"/>
@@ -49,7 +49,7 @@
 						</form:SimpleForm>
 					</VBox>
 					<VBox id="makerCard" renderType="Bare" class="nxCard"><Title text="{= ${o>/goods} ? ${i18n>sal.logistics} : ${i18n>sal.furtherData} }" level="H2"/>
-						<form:SimpleForm layout="ResponsiveGridLayout" labelSpanXL="5" labelSpanL="5" labelSpanM="5" labelSpanS="5" columnsXL="1" columnsL="1" columnsM="1" backgroundDesign="Transparent" ariaLabelledBy="title">
+						<form:SimpleForm layout="ResponsiveGridLayout" labelSpanXL="6" labelSpanL="6" labelSpanM="6" labelSpanS="6" columnsXL="1" columnsL="1" columnsM="1" backgroundDesign="Transparent" ariaLabelledBy="title">
 							<Label text="{i18n>sal.stocked}" visible="{= !!${o>/goods} }"/><Text text="{= ${o>/Stocked} ? ${i18n>bool.true} : ${i18n>bool.false} }" visible="{= !!${o>/goods} }"/>
 							<Label text="{i18n>sal.trackingLabel}" visible="{= !!${o>/Stocked} }"/><Text text="{path: 'o>/Tracking', formatter: '.sf.tracking'}" visible="{= !!${o>/Stocked} }"/>
 							<Label text="{i18n>sal.manufacturer}"/><Text text="{= ${o>/Manufacturer} || '–' }" renderWhitespace="true"/>

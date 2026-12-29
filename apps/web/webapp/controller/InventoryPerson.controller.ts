@@ -7,7 +7,7 @@ import { openRecord } from "./RecordDialog";
 import { O } from "./OrderBase";
 import SupplyBase from "./SupplyBase";
 
-interface Person { id: string; name: string; partnerId: string; devices: (HandoverItem & { status: string; present: boolean })[]; licenses: HandoverLicense[] }
+interface Person { id: string; name: string; partnerId: string; devices: (HandoverItem & { status: string; present: boolean })[]; licenses: HandoverLicense[]; tickets: { status: string }[]; repairs: { status: string }[] }
 interface Free { ID: string; Name: string; Number: string; "@odata.etag": string }
 
 /**
@@ -17,7 +17,12 @@ interface Free { ID: string; Name: string; Number: string; "@odata.etag": string
 export default class InventoryPerson extends SupplyBase {
 	inv = inventoryFormatter;
 
-	onInit() { this.page("inventoryPerson", "inventory/people"); }
+	onInit() {
+		this.workPage("inventoryPerson", ["personCard"], [], false);
+		this.page("inventoryPerson", "inventory/people", (p: Person) => ({
+			tickets: p.tickets.map((t) => ({ ...t, statusText: this.text(`ticketStatus.${t.status}`) })), repairs: p.repairs.map((r) => ({ ...r, statusText: this.text(`rep.status.${r.status}`) }))
+		}));
+	}
 	onNavBack() { this.router().navTo("partner", { id: this.doc<Person>().partnerId }); }
 	onReturn() { const d = this.doc<Person>(); void this.after(openHandover(this, "return", { partnerId: d.partnerId, contactId: d.id }, d.devices, d.licenses)); }
 	/** Freie Geräte des Kunden zur Auswahl, danach das Protokoll */

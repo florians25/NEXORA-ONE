@@ -20,11 +20,15 @@ export class WorkPage {
 	}
 	/** Nach dem Laden: Beim Neuladen bleibt der Reiter, ein anderer Datensatz beginnt mit `first`; ein ausgeblendeter Reiter wird nie gezeigt. */
 	settle(id: string, first?: string) {
-		const tabs = this.owner.byId("tabs") as IconTabBar, open = (tabs.getItems() as IconTabFilter[]).filter((t) => t.getVisible());
+		const tabs = this.owner.byId("tabs") as IconTabBar | undefined;
+		if (tabs) this.keepTab(tabs, id, first);
+		calmActions((this.owner.byId("page") as DynamicPage).getTitle().getActions() as Button[]);
+	}
+	private keepTab(tabs: IconTabBar, id: string, first?: string) {
+		const open = (tabs.getItems() as IconTabFilter[]).filter((t) => t.getVisible());
 		if (this.shownFor !== id) tabs.setSelectedKey(first ?? (tabs.getItems()[0] as IconTabFilter).getKey());
 		this.shownFor = id;
 		if (!open.some((t) => t.getKey() === tabs.getSelectedKey()) && open.length) tabs.setSelectedKey(open[0].getKey());
-		calmActions((this.owner.byId("page") as DynamicPage).getTitle().getActions() as Button[]);
 	}
 	show(tab: string) { (this.owner.byId("tabs") as IconTabBar).setSelectedKey(tab); }
 	/** Lädt ein Fragment in einen Reiter oder Bereich der Seite */

@@ -171,7 +171,7 @@
 				<VBox id="side" renderType="Bare" class="nxStack nxWorkSide">
 					<VBox id="supplierCard" renderType="Bare" class="nxCard"><Title text="{i18n>pur.supplier}" level="H2"/>
 						<Link text="{d>/supplierName}" emphasized="true" press=".onSupplier"/>
-						<form:SimpleForm layout="ResponsiveGridLayout" labelSpanXL="5" labelSpanL="5" labelSpanM="5" labelSpanS="5" columnsXL="1" columnsL="1" columnsM="1" backgroundDesign="Transparent" ariaLabelledBy="title">
+						<form:SimpleForm layout="ResponsiveGridLayout" labelSpanXL="6" labelSpanL="6" labelSpanM="6" labelSpanS="6" columnsXL="1" columnsL="1" columnsM="1" backgroundDesign="Transparent" ariaLabelledBy="title">
 							<Label text="{i18n>contact}"/><Text text="{= ${d>/contactName} || '–' }"/>
 							<Label text="{i18n>paymentTerm}"/><Text text="{= ${d>/paymentTerm} || '–' }"/>
 							<Label text="{i18n>pur.rv.from}" visible="{= !!${d>/agreementNumbers} }"/><Link text="{d>/agreementNumbers}" wrapping="true" press=".onAgreement" visible="{= !!${d>/agreementNumbers} }"/>
@@ -179,7 +179,7 @@
 						</form:SimpleForm>
 					</VBox>
 					<VBox id="moneyCard" renderType="Bare" class="nxCard"><Title text="{i18n>mb.amounts}" level="H2"/>
-						<form:SimpleForm layout="ResponsiveGridLayout" labelSpanXL="5" labelSpanL="5" labelSpanM="5" labelSpanS="5" columnsXL="1" columnsL="1" columnsM="1" backgroundDesign="Transparent" ariaLabelledBy="title">
+						<form:SimpleForm layout="ResponsiveGridLayout" labelSpanXL="6" labelSpanL="6" labelSpanM="6" labelSpanS="6" columnsXL="1" columnsL="1" columnsM="1" backgroundDesign="Transparent" ariaLabelledBy="title">
 							<Label text="{i18n>pur.netTotal}"/><Text text="{path: 'd>/netTotal', formatter: '.of.money'}"/>
 							<Label text="{i18n>pur.grossTotal}"/><Text text="{path: 'l>/totals/gross', formatter: '.of.money'}"/>
 							<Label text="{i18n>mb.po.limit}" visible="{= ${d>/approvalLimit} !== null }"/><Text text="{path: 'd>/approvalLimit', formatter: '.of.money'}" visible="{= ${d>/approvalLimit} !== null }"/>
@@ -187,7 +187,7 @@
 						</form:SimpleForm>
 					</VBox>
 					<VBox id="infoCard" renderType="Bare" class="nxCard"><Title text="{i18n>mb.info}" level="H2"/>
-						<form:SimpleForm layout="ResponsiveGridLayout" labelSpanXL="5" labelSpanL="5" labelSpanM="5" labelSpanS="5" columnsXL="1" columnsL="1" columnsM="1" backgroundDesign="Transparent" ariaLabelledBy="title">
+						<form:SimpleForm layout="ResponsiveGridLayout" labelSpanXL="6" labelSpanL="6" labelSpanM="6" labelSpanS="6" columnsXL="1" columnsL="1" columnsM="1" backgroundDesign="Transparent" ariaLabelledBy="title">
 							<Label text="{i18n>pur.orderDate}"/><Text text="{path: 'd>/orderDate', formatter: '.of.day'}"/>
 							<Label text="{i18n>pur.expectedOn}"/><Text text="{path: 'd>/expectedOn', formatter: '.of.day'}"/>
 							<Label text="{i18n>pur.confirmedOn}"/><Text text="{path: 'd>/confirmedOn', formatter: '.of.day'}"/>

@@ -596,6 +596,7 @@ button.nxKpi:focus-visible { outline: 2px solid var(--sapContent_FocusColor); ou
 .mbFind { align-items: flex-end; }
 .mbFind > .purFind { flex: 0 1 20rem; margin-bottom: 0.5rem; }
 .mbFind > .nxFilterBar { flex: 1 1 40rem; min-width: 0; }
+.nxWorkSide .sapMListNoDataText, .nxWorkSide .sapMListNoData { justify-content: flex-start; text-align: start; }
 /* Leere Tabelle: eine Zeile Text statt Spaltenköpfen ohne Inhalt */
 .nxTabs .sapMListTbl:has(.sapMListTblNoData, .sapMListTblCellNoData) > thead, .sapUxAPObjectPageLayout .sapMListTbl:has(> tbody > .sapMListTblNoData, > tbody > .sapMListNoData, .sapMListTblNoData) > thead { display: none; }
 .nxTabs .sapMListTblCellNoData, .sapUxAPObjectPageLayout .sapMListTblCellNoData { text-align: left; color: var(--sapContent_LabelColor); }

@@ -66,7 +66,7 @@
 				</items></IconTabBar></VBox>
 				<VBox id="side" renderType="Bare" class="nxStack nxWorkSide">
 					<VBox id="deviceCard" renderType="Bare" class="nxCard"><Title text="{i18n>mb.asset.device}" level="H2"/>
-						<form:SimpleForm layout="ResponsiveGridLayout" labelSpanXL="5" labelSpanL="5" labelSpanM="5" labelSpanS="5" columnsXL="1" columnsL="1" columnsM="1" backgroundDesign="Transparent" ariaLabelledBy="title">
+						<form:SimpleForm layout="ResponsiveGridLayout" labelSpanXL="6" labelSpanL="6" labelSpanM="6" labelSpanS="6" columnsXL="1" columnsL="1" columnsM="1" backgroundDesign="Transparent" ariaLabelledBy="title">
 							<Label text="{i18n>number}"/><Text text="{Number}"/>
 							<Label text="{i18n>assetType}"/><Text text="{path: 'Type', formatter: '.formatter.ciType'}"/>
 							<Label text="{i18n>criticality}"/><Text text="{path: 'Criticality', targetType: 'any', formatter: '.formatter.criticality'}"/>
@@ -77,7 +77,7 @@
 						</form:SimpleForm>
 					</VBox>
 					<VBox id="termsCard" renderType="Bare" class="nxCard"><Title text="{i18n>validity}" level="H2"/>
-						<form:SimpleForm layout="ResponsiveGridLayout" labelSpanXL="5" labelSpanL="5" labelSpanM="5" labelSpanS="5" columnsXL="1" columnsL="1" columnsM="1" backgroundDesign="Transparent" ariaLabelledBy="title">
+						<form:SimpleForm layout="ResponsiveGridLayout" labelSpanXL="6" labelSpanL="6" labelSpanM="6" labelSpanS="6" columnsXL="1" columnsL="1" columnsM="1" backgroundDesign="Transparent" ariaLabelledBy="title">
 							<Label text="{i18n>inv.ownership}"/><Text text="{parts: [{path: 'Ownership'}, {path: 'OwnershipUntil', targetType: 'any'}], formatter: '.owned'}"/>
 							<Label text="{i18n>inv.purchasedOn}"/><Text text="{path: 'PurchasedOn', targetType: 'any', formatter: '.formatter.day'}"/>
 							<Label text="{i18n>inv.replaceOn}"/><Text text="{path: 'ReplaceOn', targetType: 'any', formatter: '.formatter.day'}"/>

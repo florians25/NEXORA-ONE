@@ -68,7 +68,7 @@
 				<VBox id="side" renderType="Bare" class="nxStack nxWorkSide">
 					<VBox id="productCard" renderType="Bare" class="nxCard"><Title text="{i18n>pur.product}" level="H2"/>
 						<Link text="{d>/name}" emphasized="true" wrapping="true" press=".onProduct"/>
-						<form:SimpleForm layout="ResponsiveGridLayout" labelSpanXL="5" labelSpanL="5" labelSpanM="5" labelSpanS="5" columnsXL="1" columnsL="1" columnsM="1" backgroundDesign="Transparent" ariaLabelledBy="title">
+						<form:SimpleForm layout="ResponsiveGridLayout" labelSpanXL="6" labelSpanL="6" labelSpanM="6" labelSpanS="6" columnsXL="1" columnsL="1" columnsM="1" backgroundDesign="Transparent" ariaLabelledBy="title">
 							<Label text="{i18n>number}"/><Text text="{d>/number}"/>
 							<Label text="{i18n>manufacturer}"/><Text text="{= ${d>/manufacturer} || '–' }"/>
 							<Label text="{i18n>pur.manufacturerNumber}"/><Text text="{= ${d>/manufacturerNumber} || '–' }"/>

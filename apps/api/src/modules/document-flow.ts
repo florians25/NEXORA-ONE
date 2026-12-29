@@ -65,6 +65,8 @@ registerDocumentType({ ...master, type: "product", table: "product", permission:
 const LINKS = `(SELECT from_type, from_id, from_item_id, to_type, to_id, to_item_id, quantity, created_at, id FROM document_flow
   UNION ALL SELECT 'ticket', task_id, NULL, 'service_order', id, NULL, NULL, created_at, id FROM service_order WHERE task_id IS NOT NULL
   UNION ALL SELECT DISTINCT kind, document_id, NULL::uuid, 'purchase_order', order_id, NULL::uuid, NULL::numeric, min(created_at) OVER (PARTITION BY kind, document_id, order_id), order_id FROM purchase_item_reference
+  UNION ALL SELECT DISTINCT f.kind, f.document_id, NULL::uuid, 'supplier_inquiry', i.inquiry_id, NULL::uuid, NULL::numeric, min(i.created_at) OVER (PARTITION BY f.kind, f.document_id, i.inquiry_id), i.inquiry_id FROM supplier_inquiry_reference f JOIN supplier_inquiry_item i ON i.id = f.item_id
+  UNION ALL SELECT 'order', o.sales_document_id, NULL, 'delivery', d.id, NULL, NULL, d.created_at, d.id FROM delivery_order o JOIN delivery d ON d.id = o.delivery_id WHERE d.status IN ('draft', 'picked')
   UNION ALL SELECT 'quote', source_id, NULL, 'quote', id, NULL, NULL, created_at, id FROM sales_document WHERE source_id IS NOT NULL
   UNION ALL SELECT reference_type, reference_id, NULL, 'invoice', id, NULL, NULL, created_at, id FROM invoice WHERE status = 'draft' AND reference_id IS NOT NULL AND reference_type <> ''
   UNION ALL SELECT 'invoice', o.invoice_id, NULL, 'payment', a.payment_id, NULL, NULL, a.created_at, a.id FROM payment_allocation a JOIN open_item o ON o.id = a.open_item_id JOIN payment p ON p.id = a.payment_id

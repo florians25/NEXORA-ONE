@@ -676,7 +676,10 @@ describe("Etiketten", () => {
     const rest = await pages(`receipts?ids=${b.id}&format=62x50`);
     expect(rest.map((x) => [one1, two].find((n) => x.includes(n)))).toEqual([one1, two]);
     expect([rest[0]!.includes("SN AK-2"), rest[1]!.includes("SN AK-3"), rest[1]!.includes("Ticket")]).toEqual([true, true, false]);
-    expect((await ok(nord.get(`${R}/purchase/receipts/${b.id}`), 200)).items[0].usedFor).toEqual([`${one1} · ${task.Number}`, two]);
+    const receipt = await ok(nord.get(`${R}/purchase/receipts/${b.id}`), 200);
+    expect(receipt.items[0].usedFor).toEqual([`${one1} · ${task.Number}`, two]);
+    expect(receipt.items[0].uses).toMatchObject([{ type: "repair", id: first, number: one1 }, { type: "repair", id: second, number: two }]);
+    expect(receipt.supplierId).toEqual(expect.any(String));
     // Auf 24-mm-Band stehen Reparatur, Ticket und Teil
     const [tape] = await pages(`receipts?ids=${a.id}&format=70x24`);
     for (const text of [one1, task.Number, "Ersatzteil"]) expect(tape).toContain(text);
