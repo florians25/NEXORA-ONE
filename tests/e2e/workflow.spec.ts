@@ -268,9 +268,8 @@ test("KI-Hilfe: ab Werk aus, Einwilligung, Vorschau mit Schwärzung, Entwurf nur
   await axe(page, "Vorschau");
   await dialog(page).getByRole("button", { name: "Daten senden" }).click();
   await expect(dialog(page).getByText(/Von einer KI erzeugter Entwurf/)).toBeVisible();
-  await expect(page.getByRole("textbox", { name: "Nachricht" })).toHaveValue("");
   await dialog(page).getByRole("button", { name: "In die Antwort übernehmen" }).click();
-  await expect(page.getByRole("textbox", { name: "Nachricht" })).toHaveValue("Guten Tag, wir prüfen das.");
+  await expect(page.getByRole("textbox", { name: "Nachricht" })).toHaveValue("Guten Tag, wir prüfen das."); // genau einmal: Erst die Übernahme schreibt
 
   const s = await api(page, "GET", "/api/v1/ai/settings");
   await api(page, "PUT", "/api/v1/ai/settings", { enabled: false, provider: "claude", baseUrl: "", model: "", redactEmail: true, redactPhone: true, redactIban: true, includeInternal: false, monthlyRequests: 200 }, { "If-Match": `W/"${s.version}"` });

@@ -114,6 +114,13 @@ describe("Pflichtangaben", () => {
     expect(codes({ ...large, lines: [{ ...line, treatment: "exempt" }, line] })).toEqual(["INVOICE_E_REQUIRED"]);
     expect(codes({ ...large, format: "zugferd", iban: "DE02120300000000202051" })).toEqual([]);
   });
+  it("erlässt Privatkunden bis 250 € die Anschrift, nur im PDF und nur mit deutscher Steuer (§ 33 UStDV)", () => {
+    const sale = { business: false, gross: "250.00", buyer: { ...complete.buyer, street: "", postalCode: "", city: "", country: "" } }, line = complete.lines[0]!;
+    expect(codes(sale)).toEqual([]);
+    expect(codes({ ...sale, gross: "-250.00", kind: "cancellation", precedingNumber: "RE-1", correctionReason: "zurück" })).toEqual([]);
+    for (const more of [{ gross: "250.01" }, { business: true }, { format: "zugferd" as const, iban: "DE02120300000000202051" }, { buyer: { ...sale.buyer, name: " " } }, { lines: [{ ...line, treatment: "export" }] }])
+      expect(codes({ ...sale, ...more })).toEqual(["INVOICE_BUYER_ADDRESS"]);
+  });
 });
 
 const totals = invoiceTotals([{ netAmount: "190.00", category: "S", rate: "19" }, { netAmount: "0.00", category: "S", rate: "7" }]);

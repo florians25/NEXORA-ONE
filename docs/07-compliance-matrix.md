@@ -43,6 +43,18 @@ Regelstand `2027-01.2` in `packages/domain/src/tax-decision.ts`. Tests: `package
 
 In Angebot und Auftrag ist die Steuer nur eine Vorschau ([Vertrieb](module/vertrieb.md)). Das Vertragsmodul bucht keine Umsatzsteuer ([Verträge](module/vertraege.md)).
 
+## Verkauf im Laden
+
+Recherche am 29.12.2026 per Websuche. Die amtlichen Seiten ließen sich nicht direkt öffnen, gelesen sind nur ihre Suchauszüge. Tests: `apps/api/test/counter-sale.test.ts`, `packages/domain/test/finance.test.ts`.
+
+| Regel | Quelle | Gültig ab | Prüfstand | Umsetzung |
+|---|---|---|---|---|
+| Systeme, die Verkäufe mit zumindest teilweise baren Zahlungen erfassen und abwickeln, haben eine Kassenfunktion und brauchen eine zertifizierte Sicherheitseinrichtung (TSE) | § 146a Abs. 1 AO, KassenSichV, AEAO zu § 146a Nr. 1.2 (Neufassung vom 26.10.2026) | 01.01.2020 | sekundär | Nexora One hat keine TSE und nimmt für Verkäufe **kein Bargeld** an: Der Server lehnt `cash` ab, die Datenbank kennt den Zahlweg nicht, die App verweist auf die eigene Kasse; getestet |
+| Meldung elektronischer Kassen und Belegausgabe an jeden Kunden | § 146a Abs. 2 und 4 AO | Belegausgabe 01.01.2020, Meldeverfahren 01.01.2025 | sekundär | gilt für die eigene Kasse des Betriebs, nicht abgebildet |
+| Ein Programm, das ausschließlich unbare Zahlungen kennt, hat keine Kassenfunktion; der Ausschluss gehört in die Verfahrensdokumentation | Umkehrschluss aus AEAO zu § 146a Nr. 1.2, Hinweise des ZDH | 01.01.2020 | sekundär, **durch die Steuerberatung zu bestätigen** | „Karte“ ist nur ein Vermerk über die Zahlung an einem eigenständigen Kartengerät; die App löst keine Zahlung aus. Die Rechnung bleibt offen, bis die Gutschrift auf dem Konto zugeordnet ist, und wird nicht gemahnt; getestet |
+| Rechnung bis 250 € ohne Name und Anschrift des Empfängers | § 33 UStDV | 01.01.2017 | sekundär | Verkauf ohne Namen nur bis 250 € brutto und nur mit Karte; Privatkunden ohne Anschrift bis 250 € als PDF; darüber Pflicht zur Anschrift; getestet |
+| Zweites Kassengesetz: Pflicht zu einer elektronischen Kasse mit TSE ab 100.000 € Jahresumsatz, ausgenommen bei weniger als 12.000 € Barumsatz | § 146b AO (neu), Bundestag 11.12.2026, Bundesrat 18.12.2026 | 01.01.2028 | sekundär, Verkündung **nicht** bestätigt | nicht abgebildet; betrifft die Kasse des Betriebs |
+
 ## E-Rechnung
 
 | Thema | Grundlage | Prüfstand | Umsetzung |
@@ -145,4 +157,6 @@ Tests: `packages/domain/test/accounting.test.ts`, `packages/domain/test/quickboo
 - [KoSIT: Validator-Konfiguration XRechnung](https://github.com/itplr-kosit/validator-configuration-xrechnung)
 - [§ 14b UStG](https://www.gesetze-im-internet.de/ustg_1980/__14b.html)
 - [DGB: Feiertage](https://www.dgb.de/service/ratgeber/feiertage/), [ADAC: Feiertage 2027](https://www.adac.de/news/reise-feiertage-brueckentage-2027/)
+- [BMF: Neufassung des AEAO zu § 146a vom 26.10.2026](https://www.bundesfinanzministerium.de/Content/DE/Downloads/BMF_Schreiben/Weitere_Steuerthemen/Abgabenordnung/AO-Anwendungserlass/2026-10-26-neufassung-aeao-zu-paragraf-146a.pdf), [BMF: FAQ Belegpflicht](https://www.bundesfinanzministerium.de/Content/DE/FAQ/FAQ-steuergerechtigkeit-belegpflicht.html), [Amtliches AO-Handbuch, § 146a](https://ao.bundesfinanzministerium.de/ao/2026/Abgabenordnung/Vierter-Teil/Zweiter-Abschnitt/Erster-Unterabschnitt/Paragraf-146a/inhalt.html)
+- [IHK Düsseldorf: Registrierkassenpflicht und TSE](https://www.ihk.de/duesseldorf/recht-und-steuern/registrierkassenpflicht-tse-7273956)
 - [Haufe: Aufbewahrungsfristen](https://www.haufe.de/id/beitrag/aufbewahrungsfristen-HI844776.html)

@@ -260,7 +260,7 @@ export default class Ticket extends TicketActions {
 		const long = entry.text.length > 4000 ? new ExpandableText({ maxCharacters: 4000, renderWhitespace: true }) : undefined;
 		long?.setText(entry.text);
 		const initials = entry.actor.split(/\s+/).filter(Boolean).map((x) => x[0]).filter((_, i, all) => i === 0 || i === all.length - 1).join("").toUpperCase();
-		const avatar = new Avatar({ displaySize: "XS", decorative: true, ...(/^\p{L}{1,2}$/u.test(initials) ? { initials } : { src: "sap-icon://person-placeholder" }), backgroundColor: entry.customer ? "Accent6" : entry.kind === "note" ? "Accent1" : "Accent5" });
+		const avatar = new Avatar({ displaySize: "XS", decorative: true, ...(/^\p{L}{1,2}$/u.test(initials) ? { initials } : { src: "sap-icon://person-placeholder" }), backgroundColor: entry.customer ? "Accent6" : entry.kind === "note" ? "Accent9" : "Accent5" });
 		return new CustomListItem(id, { content: [new HBox({ renderType: "Bare", items: [avatar, new VBox({ renderType: "Bare", items: [
 			new HBox({ renderType: "Bare", wrap: "Wrap", alignItems: "Baseline", items: [say(entry.actor, "nxSayName"), say(entry.info, "nxSayKind"), say(at, "nxSayAt"),
 				...(entry.pinned ? [new Icon({ src: "sap-icon://pushpin-on", alt: this.text("tf.pinned") })] : []),
@@ -374,7 +374,7 @@ export default class Ticket extends TicketActions {
 	}
 	onMacros(event: Button$PressEvent) { void this.functions?.macros(event.getSource()); }
 	onEscalate() { void this.functions?.escalate(); }
-	onReport(event: Button$PressEvent) { this.functions?.report(event.getSource()); }
+	onReport() { void this.functions?.report(); }
 	/** Dateien sind an die Nachricht gebunden, die es erst beim Senden gibt */
 	async onSchedule() {
 		const id = this.ticketId, { Body } = this.json("reply").getData() as Draft;

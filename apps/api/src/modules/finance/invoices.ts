@@ -25,7 +25,7 @@ import { clearItems } from "./payments.ts";
 export interface InvoiceRow {
   id: string; number: string | null; kind: InvoiceKind; status: "draft" | "issued" | "test"; partner_id: string; title: string; day: string | null; reference_type: string; reference_id: string | null; reference_label: string;
   order_reference: string; buyer_reference: string; format: InvoiceFormat; ship_to_country: string | null; net_days: number; discount_days: number; terms_discount_percent: string; due: string | null; discount_until: string | null; discount_percent: string;
-  payment_method: "transfer" | "direct_debit"; bank_account_id: string | null; mandate_id: string | null; intro_text: string; closing_text: string; internal_note: string; corrects_id: string | null; correction_reason: string;
+  payment_method: "transfer" | "direct_debit" | "card"; bank_account_id: string | null; mandate_id: string | null; intro_text: string; closing_text: string; internal_note: string; corrects_id: string | null; correction_reason: string;
   line_total: string; discount_total: string; net_total: string; tax_total: string; gross_total: string; default_notice: boolean; accounting: string | null; seller: SellerSnapshot | null; buyer: PartySnapshot | null;
   pdf_file_id: string | null; xml_file_id: string | null; issued_at: Date | null; issued_by_name: string; version: number;
 }
@@ -80,7 +80,9 @@ export async function recalculate(c: Client, p: Principal, id: string) {
     const serviceDate = i.to ?? fallback;
     if (!cache.has(serviceDate)) cache.set(serviceDate, await taxPeriodOn(c, serviceDate));
     const d = decideTax({
-      serviceDate, scheme: cache.get(serviceDate)?.scheme ?? null, supply: i.supply, taxClass: i.tax_class, business: partner.business, country: partner.country, shipToCountry: inv.ship_to_country,
+      serviceDate, scheme: cache.get(serviceDate)?.scheme ?? null, supply: i.supply, taxClass: i.tax_class, business: partner.business, shipToCountry: inv.ship_to_country,
+      // Privatkunde ohne Anschrift: Übergabe und Leistung vor Ort bestimmen den Ort (§ 3 Abs. 6, § 3a Abs. 1 UStG)
+      country: partner.country || (partner.business ? "" : inv.ship_to_country ?? ""),
       vatId: partner.vatId, vatIdStatus: partner.vatStatus, evidence: partner.evidence, goods13bTotal,
     });
     const next = d.status === "decided" ? [d.treatment, d.category, d.rate, d.note, d.ruleId, "", d.version] : [null, null, null, "", "", d.reason, d.version];
@@ -123,7 +125,7 @@ async function assemble(c: Client, p: Principal, inv: InvoiceRow, mode: InvoiceD
   const taxes = (await c.query("SELECT category, rate, line_total, discount, base, tax FROM invoice_tax WHERE invoice_id = $1 ORDER BY category, rate DESC", [inv.id])).rows;
   const seller = inv.seller ?? await loadIssuer(c, p, inv.bank_account_id), buyer = inv.buyer ?? partner.buyer;
   const date = at?.date ?? inv.day ?? today();
-  const { dueOn, discountOn } = paymentDates(date, { netDays: inv.net_days, discountDays: inv.discount_days, discountPercent: inv.terms_discount_percent });
+  const { dueOn, discountOn } = paymentDates(date, { netDays: inv.net_days, discountDays: inv.payment_method === "card" ? 0 : inv.discount_days, discountPercent: inv.terms_discount_percent });
   const mandate = inv.payment_method === "direct_debit" ? (await c.query("SELECT reference, iban, status FROM sepa_mandate WHERE id = $1", [inv.mandate_id])).rows[0] : null;
   const preceding = inv.corrects_id ? (await c.query("SELECT number, invoice_date::text AS date FROM invoice WHERE id = $1", [inv.corrects_id])).rows : [];
   // Nur die Schlussrechnung zieht ab; ihr Storno nimmt die Abzüge als gewöhnliche Zeilen zurück
@@ -132,7 +134,7 @@ async function assemble(c: Client, p: Principal, inv: InvoiceRow, mode: InvoiceD
   const settings = (await c.query("SELECT default_notice FROM finance_settings")).rows[0];
   const period = await taxPeriodOn(c, date);
   const positive = compare(inv.gross_total, "0") > 0;
-  const notice = !partner.business && settings.default_notice && positive;
+  const notice = !partner.business && settings.default_notice && positive && inv.payment_method !== "card";
   const notes = [...new Set(items.map((i) => i.tax_note).filter(Boolean))];
   // § 14 Abs. 4 Satz 1 Nr. 6a UStG, siehe TAX_RULES INVOICE-CASH-NOTE
   if (period?.accounting === "cash" && date >= TAX_RULES.find((r) => r.id === "INVOICE-CASH-NOTE")!.validFrom && items.some((i) => i.tax_category === "S")) notes.push("Versteuerung nach vereinnahmten Entgelten");
@@ -226,9 +228,12 @@ export async function issueInvoice(c: Client, p: Principal, id: string, config: 
   if (inv.corrects_id) await linkDocuments(c, p, { type: "invoice", id: inv.corrects_id }, { type: "invoice", id });
 
   if (!isZero(inv.gross_total)) {
+    const card = inv.payment_method === "card" && compare(inv.gross_total, "0") > 0;
     const item = (await c.query(
-      `INSERT INTO open_item (tenant_id, side, partner_id, invoice_id, number, document_date, due_on, discount_on, discount_percent, amount, open_amount) VALUES ($1,'receivable',$2,$3,$4,$5,$6,$7,$8,$9,$9) RETURNING id`,
-      [p.tenantId, inv.partner_id, id, number, date, doc.dueOn, doc.discountOn, doc.discountOn ? inv.terms_discount_percent : "0", inv.gross_total])).rows[0].id;
+      `INSERT INTO open_item (tenant_id, side, partner_id, invoice_id, number, document_date, due_on, discount_on, discount_percent, amount, open_amount, dunning_blocked, dunning_note) VALUES ($1,'receivable',$2,$3,$4,$5,$6,$7,$8,$9,$9,$10,$11) RETURNING id`,
+      [p.tenantId, inv.partner_id, id, number, date, doc.dueOn, doc.discountOn, doc.discountOn ? inv.terms_discount_percent : "0", inv.gross_total,
+        // Bis der Kartenanbieter auszahlt, bleibt der Posten offen; gemahnt wird der Kunde dafür nicht
+        card, card ? "Kartenzahlung laut Vermerk, Gutschrift des Kartenanbieters abwarten" : ""])).rows[0].id;
     // Gutschriften mindern zuerst die berichtigte Rechnung
     if (inv.corrects_id && inv.gross_total.startsWith("-")) {
       const original = (await c.query("SELECT id, open_amount FROM open_item WHERE invoice_id = $1 AND open_amount > 0", [inv.corrects_id])).rows[0];
@@ -401,7 +406,8 @@ export async function viewInvoice(c: Client, p: Principal, id: string) {
   };
 }
 
-class Preview extends Error { view: unknown; constructor(view: unknown) { super("preview"); this.view = view; } }
+/** Bricht die Transaktion ab und trägt das gerechnete Ergebnis hinaus */
+export class Preview extends Error { view: unknown; constructor(view: unknown) { super("preview"); this.view = view; } }
 
 export function invoiceRoutes(app: FastifyInstance, { db, config }: { db: Database; config: Config }) {
   const read = { permission: "invoice.internal" }, write = { permission: "invoice.write" }, issue = { permission: "invoice.issue" };
@@ -477,7 +483,7 @@ export function invoiceRoutes(app: FastifyInstance, { db, config }: { db: Databa
       tags, summary: "Kopf des Entwurfs ändern; verlangt If-Match", params: idParams, body: {
         type: "object", additionalProperties: false, minProperties: 1, properties: {
           title: string(200), date: nullable(dayType), orderReference: string(100), buyerReference: string(100), format: oneOf(INVOICE_FORMATS), shipToCountry: { type: ["string", "null"], pattern: "^[A-Z]{2}$" }, netDays: { type: "integer", minimum: 0, maximum: 365 }, discountDays: { type: "integer", minimum: 0, maximum: 365 },
-          termsDiscountPercent: percent, discountPercent: percent, paymentMethod: oneOf(["transfer", "direct_debit"]), bankAccountId: nullable(uuid), mandateId: nullable(uuid), intro: string(4000), closing: string(4000), internalNote: string(4000), correctionReason: string(1000), kind: oneOf(["invoice", "advance", "partial", "final"]),
+          termsDiscountPercent: percent, discountPercent: percent, paymentMethod: { ...oneOf(["transfer", "direct_debit", "card"]), description: "card = Vermerk über eine Zahlung am eigenständigen Kartengerät. Bar gibt es nicht: Dafür wäre eine Kasse mit TSE nötig (§ 146a AO)" }, bankAccountId: nullable(uuid), mandateId: nullable(uuid), intro: string(4000), closing: string(4000), internalNote: string(4000), correctionReason: string(1000), kind: oneOf(["invoice", "advance", "partial", "final"]),
         },
       },
     },

@@ -230,6 +230,37 @@ extension IntegrationTests {
     }
 
     /// Voranschlag, Herstellervorgang, Stempel und Gerät am Auftrag mit den echten Antworten des Servers
+    /// Laden: Kunde finden, seine Lage sehen, verkaufen mit verlorener Antwort, Anliegen aufnehmen, Etikett drucken
+    @Test func counterFromSearchToSale() async throws {
+        let (session, engine, http, _) = try await signIn("inhaber@nordlicht.example"), api = session.api
+        let customer = try #require(try await api.counterCustomers("Lindental").first), desk = try await api.customerDesk(customer.id)
+        #expect(desk.repairs?.isEmpty == false && desk.partner.name == customer.name)
+        #expect(try await api.repairLabel(try #require(desk.repairs?.first?.id)).starts(with: Data("%PDF".utf8)))
+
+        var sale = SaleDraft(partner: customer.partner)
+        for text in ["Patchkabel", "Technikerstunde", "Wärmeleitpaste"] { try sale.add(try #require(try await api.searchProducts(text, services: true).first)) }
+        sale.items[1].quantity = "0,5"
+        let preview = try await api.previewSale(try #require(sale.previewBody))
+        #expect(preview.items.count == 3 && !preview.needsCustomer && preview.totals.gross != "0.00")
+        let cable = sale.items[0].product.id
+        func stock() async throws -> Decimal { try await api.stockProduct(cable).balances.filter { $0.state == "available" }.compactMap { Quantity.decimal($0.quantity) }.reduce(0, +) }
+        let before = try await stock(), body = try sale.body(operation: UUID().uuidString.lowercased())
+        await http.lose(true)
+        await #expect(throws: ClientError.offline) { try await api.command(SaleResult.self, "POST", "/api/v1/mobile/counter-sales", body) }
+        await http.lose(false)
+        let result = try await api.command(SaleResult.self, "POST", "/api/v1/mobile/counter-sales", body)
+        #expect(result.totals.gross == preview.totals.gross && (result.isIssued || result.reason?.message.isEmpty == false))
+        #expect(try await stock() == before - 1)
+        #expect(try await api.invoicePaper(result.invoiceId).starts(with: Data("%PDF".utf8)))
+
+        var walkIn = WalkIn()
+        (walkIn.lastName, walkIn.phone) = ("Probe", "040 \(Int.random(in: 1_000_000...9_999_999))")
+        let ticket = try await api.counterTicket(UUID().uuidString.lowercased(), customer: walkIn, type: "request", title: "Frage zum Router", description: "Bitte um Rückruf")
+        await engine.sync()
+        #expect(await engine.current().workspace?.ticket(ticket.ticketId)?.title == "Frage zum Router")
+        #expect(try await api.counterCustomers(walkIn.phone).map(\.id) == [ticket.partnerId])
+    }
+
     @Test func deskUsesTheRealShapes() async throws {
         let (session, engine, _, _) = try await signIn(), api = session.api, now = Date()
         let workspace = try #require(await engine.current().workspace), repair = try #require(try await api.findRepairs(code: "KT3-88120").first)

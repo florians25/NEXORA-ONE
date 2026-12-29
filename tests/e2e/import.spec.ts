@@ -52,7 +52,7 @@ test("Import: fehlerhafte Zeile, korrigierte Datei, importieren und exportieren"
   await expect(page.getByRole("gridcell", { name }).or(page.getByRole("cell", { name })).first()).toBeVisible();
 
   const download = page.waitForEvent("download");
-  await page.getByRole("button", { name: "Exportieren", exact: true }).click();
+  await headerAction(page, "Exportieren");
   expect(await readFile(await (await download).path(), "utf8")).toContain(name);
   expect(problems).toEqual([]);
 });

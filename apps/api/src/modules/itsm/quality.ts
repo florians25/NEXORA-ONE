@@ -50,7 +50,10 @@ async function report(c: Client, q: Query) {
   const scores = (await c.query(
     `SELECT x.score, count(*)::int AS n FROM ticket_rating x JOIN task t ON t.id = x.task_id WHERE x.created_at >= $1 AND x.created_at < $2 AND ($3::uuid IS NULL OR t.partner_id = $3) AND ($4::uuid IS NULL OR t.category_id = $4) GROUP BY x.score`,
     [range.start, range.end, q.partnerId ?? null, q.categoryId ?? null])).rows;
-  return { group, range, total, rows, scores: [5, 4, 3, 2, 1].map((score) => ({ score, count: scores.find((s) => s.score === score)?.n ?? 0 })) };
+  const outcomes = (await c.query(
+    `SELECT coalesce(t.outcome, 'none') AS outcome, count(*)::int AS count FROM task t WHERE t.resolved_at >= $1 AND t.resolved_at < $2 AND ($3::uuid IS NULL OR t.partner_id = $3) AND ($4::uuid IS NULL OR t.category_id = $4) AND t.duplicate_of IS NULL GROUP BY 1 ORDER BY 2 DESC, 1`,
+    [range.start, range.end, q.partnerId ?? null, q.categoryId ?? null])).rows;
+  return { group, range, outcomes, total, rows, scores: [5, 4, 3, 2, 1].map((score) => ({ score, count: scores.find((s) => s.score === score)?.n ?? 0 })) };
 }
 function check(q: Query) {
   assertPeriod(q.from, q.to);

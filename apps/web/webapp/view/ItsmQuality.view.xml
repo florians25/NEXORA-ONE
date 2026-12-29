@@ -32,6 +32,7 @@
 					</ColumnListItem></items>
 				</Table>
 				<VBox renderType="Bare" class="nxCard"><Title text="{i18n>itm.scoreDistribution}" level="H2"/><nx:BarList id="scores" rows="{q>/scoreRows}" caption="{i18n>itm.scoreDistribution}" rowHeader="{i18n>itm.rating}" endHeader="{i18n>itm.count}" rowPress=".onScore"/></VBox>
+				<VBox renderType="Bare" class="nxCard" visible="{= ${q>/outcomeRows/length} > 0 }"><Title text="{i18n>tf.outcomes}" level="H2"/><nx:BarList id="outcomes" rows="{q>/outcomeRows}" caption="{i18n>tf.outcomes}" rowHeader="{i18n>tf.outcome}" endHeader="{i18n>itm.count}"/></VBox>
 				<Text class="nxMuted" text="{i18n>itm.qualityHint}"/>
 			</VBox>
 		</f:content>

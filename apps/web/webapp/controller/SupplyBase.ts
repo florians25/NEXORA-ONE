@@ -47,10 +47,11 @@ export default abstract class SupplyBase extends OrderBase {
 			if (!/^[0-9a-f-]{36}$/i.test(id)) { this.json("d").setData({ state: "missing" }); return; }
 			try {
 				const data = await request<object>("GET", `${R}/${path}/${id}`);
-				const more = await extend(data as never);
+				const more = await extend(data as never) as { work?: boolean };
 				if (id !== this.key) return;
 				this.json("d").setData({ ...data, ...more, state: "ready" });
-				this.work?.settle(id, (data as { status?: string }).status === "draft" ? "items" : undefined);
+				// Entwürfe und Belege, die noch zu prüfen sind, beginnen bei den Positionen
+				this.work?.settle(id, more.work || (data as { status?: string }).status === "draft" ? "items" : undefined);
 				if (!flow) return;
 				await section;
 				const items = (data as { items?: { id: string; name: string }[] }).items ?? [];

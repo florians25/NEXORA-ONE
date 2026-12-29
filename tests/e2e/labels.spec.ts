@@ -42,7 +42,7 @@ test("Annahmeetikett: Größe wählen, drucken, sofort drucken nach der nächste
   await labelDialog(page).getByRole("button", { name: "Drucken", exact: true }).click();
   expect((await own).url()).toContain("format=80x24");
   await expect(labelDialog(page)).toBeHidden();
-  await page.getByRole("button", { name: "Etikett", exact: true }).click();
+  await headerAction(page, "Etikett");
   await expect(labelDialog(page).getByRole("textbox", { name: /^Breite oder Bandlänge/ })).toHaveValue("80");
   await choose(page, labelDialog(page), "Etikettengröße", "62 × 50 mm");
   await labelDialog(page).getByRole("checkbox").click();

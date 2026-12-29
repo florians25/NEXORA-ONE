@@ -355,10 +355,10 @@ public final class AppModel {
     }
     /// Zähllisten, die auf dem Gerät liegen
     public var savedStockCounts: [StockCountRow] { drafts.filter { $0.key.hasPrefix(StockCountModel.draftKey("")) }.compactMap { StockCountModel.row(in: $0.value) }.sorted { $0.number > $1.number } }
-    /// Inventur-Scans, die der Server noch nicht hat oder über die noch zu entscheiden ist
+    /// Inventur-Scans, die der Server noch nicht hat oder über die noch zu entscheiden ist, und ein Verkauf ohne Antwort
     public var waitingScans: Int { drafts.filter { $0.key.hasPrefix(CountModel.draftKey("")) }.reduce(0) { $0 + CountModel.waiting(in: $1.value) }
         + drafts.filter { $0.key.hasPrefix(StockCountModel.draftKey("")) }.reduce(0) { $0 + StockCountModel.waiting(in: $1.value) }
-        + drafts.filter { $0.key.hasPrefix(PickingModel.draftKey("")) }.reduce(0) { $0 + PickingModel.waiting(in: $1.value) } }
+        + drafts.filter { $0.key.hasPrefix(PickingModel.draftKey("")) }.reduce(0) { $0 + PickingModel.waiting(in: $1.value) } + (hasUnansweredSale ? 1 : 0) }
     /// Sofort sichern, bevor die App in den Hintergrund geht
     public func flushDrafts() async {
         draftSaver?.cancel()

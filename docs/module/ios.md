@@ -19,6 +19,7 @@ Auf einem echten Gerät lief die App noch nicht.
 
 | Bereich | Was die App vorsieht |
 | --- | --- |
+| Laden | Arbeitsplatz am Tresen: auf dem iPad in voller Breite ein eigener Reiter mit zwei Spalten, auf dem iPhone und in schmalen Fenstern einspaltig unter „Scannen“. Suche nach Name, Telefon, Nummer oder Code; abholbereite, heute angenommene und übrige offene Reparaturen; Kunde mit offenen Vorgängen; Gerät annehmen (danach Annahmebeleg und Etikett), abholen mit Unterschrift, verkaufen, Anliegen aufnehmen |
 | Mein Tag | Arbeitszeit stempeln (Kommen, Pause, Weiter, Gehen, auch ohne Verbindung), laufender Timer, heutige Einsätze, offene Aufträge, dringende Tickets |
 | Einsätze | Kalender von gestern bis in 14 Tagen, alle eigenen Aufträge |
 | Auftrag | Checkliste, Arbeits- und Fahrtzeit, Zeit nachtragen, Material mit Charge und Seriennummer, Fotos (auf Wunsch als Vorher oder Nachher im Leistungsnachweis), Fotos durchblättern und vergrößern (zwei Finger oder doppelt tippen), Geräte verknüpfen oder neu anlegen, Notizen, Auslagen, Status, Route in Karten, Anruf |
@@ -49,6 +50,9 @@ Zugriff nur mit Bearer-Token der App-Anmeldung (siehe [Sicherheit](sicherheit.md
 | `POST /api/v1/mobile/operations` | ein vorgemerkter Vorgang, genau einmal |
 | `POST /api/v1/mobile/receipts` | Beleg einreichen, je `operationId` genau einmal; verlangt nur `receipt.submit`, nicht den Zugriff auf Finanzen |
 | `POST /api/v1/mobile/photos` | Foto an Auftrag (internes Dokument), Ticket oder Reparatur (ohne Angabe intern) |
+| `POST /api/v1/mobile/counter-sales/preview` | Verkauf durchrechnen, ohne zu speichern; Recht `invoice.write` |
+| `POST /api/v1/mobile/counter-sales` | Verkauf genau einmal buchen; dazu `stock.write` für Lagerware, `invoice.issue` zum Ausstellen |
+| `POST /api/v1/mobile/counter-tickets` | neuer Kunde und sein Anliegen in einem Schritt; Rechte `ticket.create` und `partner.walkin` |
 | `PUT`, `DELETE /api/v1/mobile/push-device` | Gerät für Mitteilungen an- und abmelden |
 
 Zeiten (`/time/operations`, `/time-entries`) und Material (`/service-orders/{id}/material`), Teile einer Reparatur (`/repair-parts/{id}/issue`) und Umlagerungen (`/stock/postings`) trugen schon eine Vorgangs-UUID; die App nutzt sie unverändert.
@@ -68,6 +72,9 @@ Zeiten (`/time/operations`, `/time-entries`) und Material (`/service-orders/{id}
 - **Zwei Fassungen der Regeln, eine Prüfung.** Damit die App ohne Netz sagt, welcher Schritt geht und was fehlt, stehen die Statusregeln der Reparatur auch in `RepairRules.swift`. Beide Seiten prüfen gegen dieselbe Datei `Fixtures/repair-steps.json` (neu erzeugen mit `UPDATE_FIXTURES=1`). Verbindlich bleibt der Server: Er prüft beim Übertragen erneut, eine Ablehnung steht dann unter „Übertragung“.
 - **Freigabe und Bestand sind ohne Netz der letzte bekannte Stand.** Die App rechnet eigene Entnahmen ein, kennt aber weder fremde Buchungen noch die Kosten einzelner Positionen. Ob das Limit des Kunden reicht, entscheidet endgültig der Server.
 - **Übergabe ohne Netz:** Unterschrift und Zeitpunkt entstehen auf dem Gerät, der Reparaturbericht erst beim Übertragen auf dem Server. Der Kunde bestätigt damit die Rückgabe, nicht den Wortlaut des Berichts.
+- **Verkaufen nur mit Verbindung.** Preise, Steuer und Bestand rechnet allein der Server; die App zeigt seine Vorschau. Der Auftrag liegt vor dem Senden auf dem Gerät: Fehlt die Antwort, lässt er sich nur unverändert wiederholen und wird höchstens einmal gebucht, auch nach einem Neustart. Bis dahin beginnt kein neuer Verkauf.
+- **Keine Kasse.** Bargeld bietet die App nicht an und sagt, dass es in die eigene Kasse gehört ([Compliance-Matrix](../07-compliance-matrix.md)). „Karte“ ist ein Vermerk über die Zahlung am eigenen Kartengerät.
+- **Laden nach Fensterbreite, nicht nach Gerät.** Wird das Fenster schmal, geht es im Reiter „Scannen“ einspaltig weiter. Wer nicht verkaufen darf, sieht einen Hinweis statt des Knopfs; mit den mitgelieferten Rollen verkauft nur die Leitung, die Buchhaltung nur Leistungen.
 - **Lagerinventur zählt ohne Netz weiter**, wenn die Liste vorher geöffnet war. Jede Zählung trägt eine eigene Kennung und wirkt genau einmal. Beginnen, Buchen und Abbrechen brauchen Verbindung.
 - **Nur mit Verbindung:** PDF-Belege, Voranschlag (Positionen nur aus angelegten Artikeln), RMA, Altteile, Leihgeräte, Fotos ansehen, Gerätekarte, Ausgabe und Rücknahme von Geräten, Lebenslauf einer Seriennummer, abgeschlossene Reparaturen.
 - **Kommissionierung:** Fach und Ware scannen, je Scan ein Stück; Exemplare zählen einmal und kommen von dort, wo sie laut Bestand liegen. Fehlt Ware, verlangt die App einen Grund, der Rest bleibt am Auftrag offen. Melden, Buchen und Übergabe mit Unterschrift gehen ohne Netz, wenn die Lieferung einmal geöffnet war. Lehnt der Server einen Abschluss ab, bleibt er samt Unterschrift liegen, bis jemand neu sendet oder verwirft. Beginnen und Verwerfen brauchen Verbindung.
@@ -126,9 +133,10 @@ Alle Fallunterscheidungen stehen in `NexoraOne/App/Glass.swift`; `scripts/check.
 | --- | --- |
 | `apps/api/test/mobile.test.ts` | 18 Tests: Belege einreichen, Reparatur und Lagerzählung über die Warteschlange, Bestand ohne Preise, Wiederholung und Gleichzeitigkeit, Konflikte, Rechte, Mandanten, Einsatz bis zur Unterschrift, Offline-Zeiten, Fotos, Mitteilungen mit Prüfung der Signatur |
 | `apps/api/test/mobile-desk.test.ts` | 4 Tests: Stempel mit Uhrzeit des Geräts, Grenzen und Rechte, Gerät am Auftrag, RMA-Schritte |
-| `apps/ios/Core` unter Linux | 86 Tests, davon 12 gegen das laufende API mit Beispieldaten: Reparatur ohne Netz von der Annahme bis zur Übergabe mit verlorenen Antworten, Statusregeln in 480 Lagen gleich wie auf dem Server, Inventur beim Kunden, Lagerinventur mit Umlagerung, ein Einsatz ohne Netz, bei dem jede Antwort einmal verloren geht, Konflikt zweier Geräte, mehrere eigene Eingaben neben fremden Änderungen, gleichzeitige Erneuerung, Abrufe |
+| `apps/api/test/counter-sale.test.ts` | 9 Tests: kein Bargeld, Vorschau, einmaliger Lagerabgang bei Wiederholung und Gleichzeitigkeit, Rechte und Mandant, Entwurf ohne Freigabe, Grenze von 250 €, Anliegen eines neuen Kunden |
+| `apps/ios/Core` unter Linux | 93 Tests, davon 13 gegen das laufende API mit Beispieldaten: Laden von der Kundensuche bis zum Verkauf mit verlorener Antwort, Reparatur ohne Netz von der Annahme bis zur Übergabe mit verlorenen Antworten, Statusregeln in 480 Lagen gleich wie auf dem Server, Inventur beim Kunden, Lagerinventur mit Umlagerung, ein Einsatz ohne Netz, bei dem jede Antwort einmal verloren geht, Konflikt zweier Geräte, mehrere eigene Eingaben neben fremden Änderungen, gleichzeitige Erneuerung, Abrufe |
 | Oberfläche im Simulator | `JourneyUITests`: ein Einsatz gegen den echten Server mit Beispieldaten, von der Anmeldung über Timer, Checkliste, Materialbuchung, Foto und Abschluss bis zu Unterschrift und Abmeldung; `ShopUITests`: Reparatur vom Code bis zum Bericht, Serien-Scan, Inventur mit Protokoll, Rücknahme eines Geräts, Lagerinventur, Umlagern, große Schrift; `OfflineUITests`: ohne Verbindung Befund, Freigabelimit, Teileentnahme, Geräteannahme und Zählung, danach Neustart mit Verbindung und vollständige Übertragung; `CaptureUITests`: Schnellerfassung von Kunde, Ticket, Auftrag und Gerät samt abgelehnter Eingabe, Foto zur Reparatur mit Freigabe für das Portal, Ausgabe eines Geräts mit Protokoll, Beleg einreichen, zwei Konflikte mit einer Änderung aus dem Büro; `PickingUITests`: Kommissionierung vom Auftrag bis zur Unterschrift und ohne Netz; `TourUITests`: Rundgang auf dem iPad in dunkler Darstellung; dazu Anmeldeseite mit Apples Prüfung der Bedienungshilfen und 5 Tests der Plattform (Schlüsselbund, Fotos, Unterschrift) |
-| `scripts/check.py` | Projektdatei, Verweise, Schema, plist, Symbol, Begründungen, 1036 Texte in beiden Sprachen |
+| `scripts/check.py` | Projektdatei, Verweise, Schema, plist, Symbol, Begründungen, 1095 Texte in beiden Sprachen |
 | Projektdatei | zusätzlich mit der Bibliothek `xcodeproj` geöffnet: drei Ziele, Paket und Konfigurationen aufgelöst |
 
 ## Offen
@@ -141,5 +149,6 @@ Alle Fallunterscheidungen stehen in `NexoraOne/App/Glass.swift`; `scripts/check.
 - Übertragung nur bei geöffneter App; kein Hintergrundabgleich, keine Widgets
 - Geräte aus der Schnellerfassung gehören zu keinem Auftrag; am Auftrag selbst angelegte werden verknüpft
 - Die Dokumentkamera gibt es im Simulator nicht; Zuschneiden und Entzerren sind auf keinem Gerät geprüft. Der Oberflächentest nimmt ein Bild aus der Mediathek.
-- iPad: nutzt dieselben Ansichten in größerer Breite, keine mehrspaltige Aufteilung
+- iPad: Zwei Spalten hat nur der Laden; die übrigen Bereiche nutzen dieselben Ansichten in größerer Breite
+- **Laden:** Oberfläche und `CounterUITests` sind geschrieben, aber noch nicht mit Xcode gebaut und nicht im Simulator gelaufen (Gruppe „laden“ in `ios.yml`). Drucken über „Teilen“ braucht einen AirPrint-Drucker und ist ungetestet; ob ein Etikettendrucker das Format 62 × 29 mm annimmt, hängt vom Gerät ab
 - Bewusst ohne Mikrofon und Standort: Diktat über die Systemtastatur, Route über Karten. Deshalb gibt es dafür auch keine Begründung in `Info.plist`.

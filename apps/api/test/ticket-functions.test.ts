@@ -50,7 +50,7 @@ describe("Makros", () => {
     expect(after.AssigneeID).toBeTruthy(); expect(after.Tags).toContain("Makro-Tag");
   });
   test("ohne Text wechseln sie nur Einordnung und Status; ein veralteter Stand ändert nichts", async () => {
-    const m = await ok(macro({ Name: "Wartet auf Hersteller", NextStatus: "waiting", WaitReason: "supplier", SetAssigneeID: techId })), t = await ticket("Netzteil defekt"), old = await etag(t.ID);
+    const m = await ok(macro({ Name: "Ersatzteil bestellt", NextStatus: "waiting", WaitReason: "supplier", SetAssigneeID: techId })), t = await ticket("Netzteil defekt"), old = await etag(t.ID);
     await ok(nord.call("PATCH", `${O}/Tickets(${t.ID})`, { Title: "Netzteil defekt 2" }, old), 200);
     expect((await nord.call("POST", `${T}/${t.ID}/macros/${m.ID}`, {}, old)).status).toBe(412);
     expect((await read(t.ID)).Status).toBe("new");

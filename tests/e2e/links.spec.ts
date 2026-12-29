@@ -191,7 +191,7 @@ test("Eigenes Feld am Projekt anlegen und pflegen", async ({ page, baseURL }) =>
   await expect(page.getByText(`Gebäude ${key}`)).toBeAttached();
   await openSection(page, "Eigene Felder und Abläufe");
   await sound(page, "projekt-felder");
-  await page.locator("[id$='--wfExtras']").getByRole("button", { name: "Eigene Felder ändern" }).click();
+  await page.getByRole("button", { name: "Eigene Felder ändern" }).filter({ visible: true }).first().click();
   const form = mask(page).last();
   await form.getByRole("textbox", { name: new RegExp(key) }).fill("Halle 2");
   await form.getByRole("button", { name: "Sichern" }).click();

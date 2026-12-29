@@ -13,7 +13,7 @@ import ItsmBase from "./ItsmBase";
 
 interface Metrics { created: number; resolved: number; responseTotal: number; responseMet: number; resolutionTotal: number; resolutionMet: number; firstTime: number; reopened: number; backlog: number; ratings: number; averageScore: string | null }
 interface Row extends Metrics { key: string; label: string; from: string; to: string }
-interface Report { total: Metrics; rows: Row[]; scores: { score: number; count: number }[] }
+interface Report { total: Metrics; rows: Row[]; scores: { score: number; count: number }[]; outcomes: { outcome: string; count: number }[] }
 type Query = { preset: string; from: string; to: string; group: string; partnerId: string; categoryId: string };
 
 /**
@@ -61,11 +61,12 @@ export default class ItsmQuality extends ItsmBase {
 		model.setProperty("/busy", true);
 		try {
 			const own = this.query();
-			const [{ total, rows, scores }, teams] = await Promise.all([request<Report>("GET", `/api/v1/itsm/quality?${wanted}`), request<{ value: object[] }>("GET", `/api/v1/itsm/ola?from=${own.from}&to=${own.to}`)]);
+			const [{ total, rows, scores, outcomes }, teams] = await Promise.all([request<Report>("GET", `/api/v1/itsm/quality?${wanted}`), request<{ value: object[] }>("GET", `/api/v1/itsm/ola?from=${own.from}&to=${own.to}`)]);
 			if (wanted !== this.params()) return;
 			const { group, from, to } = this.query();
 			this.patch(model, {
 				teams: teams.value, rows: rows.map((r) => ({ ...r, label: r.label || this.text("itm.noCategory") })), tableTitle: this.text(`itm.by.${group}`), rowHeader: this.text(group === "month" ? "itm.month" : group === "partner" ? "customer" : "category"),
+				outcomeRows: outcomes.map((o): BarRow => ({ key: o.outcome, label: this.text(`tf.outcome.${o.outcome}`), segments: [{ value: o.count, css: "nxFill1", label: this.text("itm.count") }] })),
 				scoreRows: scores.map((s): BarRow => ({ key: String(s.score), label: this.text(`itm.score.${s.score}`), segments: [{ value: s.count, css: "nxFill1", label: this.text("itm.count") }] }))
 			});
 			this.showKpis(total, from, to);

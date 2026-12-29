@@ -125,7 +125,7 @@ export default class FinInvoice extends FinanceBase {
 			}))) return;
 			this.edit(this.text("fin.editTerms"), [
 				{ name: "netDays", group: "mc.g.due", label: "fin.netDays", type: "number", required: true }, { name: "discountDays", label: "fin.discountDays", type: "number" }, { name: "termsDiscountPercent", label: "fin.cashDiscountPercent", type: "number" }, { name: "discountPercent", label: "fin.discountPercent", type: "number" },
-				{ name: "paymentMethod", group: "mc.g.payment", label: "fin.paymentMethod", type: "select", options: this.options("fin.method.", ["transfer", "direct_debit"]) }, { name: "bankAccountId", label: "fin.bankAccount", type: "select", options: [none, ...accounts] },
+				{ name: "paymentMethod", group: "mc.g.payment", label: "fin.paymentMethod", type: "select", options: this.options("fin.method.", ["transfer", "direct_debit", "card"]) }, { name: "bankAccountId", label: "fin.bankAccount", type: "select", options: [none, ...accounts] },
 				{ name: "mandateId", label: "fin.mandate", type: "select", options: [none, ...mandates], visible: "${r>/paymentMethod} === 'direct_debit'" }
 			], ["netDays", "discountDays", "termsDiscountPercent", "discountPercent", "paymentMethod", "bankAccountId", "mandateId"], (v) => ({
 				...v, netDays: this.days(v.netDays, "netDays"), discountDays: this.days(v.discountDays || "0", "discountDays"), termsDiscountPercent: v.termsDiscountPercent || "0", discountPercent: v.discountPercent || "0", bankAccountId: v.bankAccountId || null, mandateId: v.paymentMethod === "direct_debit" && v.mandateId ? v.mandateId : null

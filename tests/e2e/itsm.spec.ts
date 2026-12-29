@@ -93,6 +93,7 @@ test("Ticket: Warteschlange, Tag, Checkliste, Workaround, Unter-Ticket und Zusam
   await expect(page.getByRole("textbox", { name: "Nachricht" })).toHaveValue(new RegExp(`${created.Number} brauchen wir`));
 
   const links = page.getByRole("button", { name: "Verknüpfung hinzufügen" }), child = unique("Kabel tauschen");
+  await openSection(page, "Daten");
   await links.click();
   await page.getByRole("menuitem", { name: "Unter-Ticket anlegen" }).click();
   await dialog(page).getByRole("textbox", { name: "Betreff" }).fill(child);
@@ -254,7 +255,8 @@ test("Change: planen, Konflikt erkennen, genehmigen, umsetzen und prüfen", asyn
   await page.getByRole("button", { name: "Abschließen" }).click();
   await dialog(page).getByRole("textbox", { name: "Prüfergebnis" }).fill("Ziel erreicht");
   await dialog(page).getByRole("button", { name: "Abschließen" }).click();
-  await expect(page.getByText("Ziel erreicht").first()).toBeAttached();
+  await openSection(page, "Daten");
+  await expect(page.getByText("Ziel erreicht").first()).toBeVisible();
   expectClean(boss);
   expectClean(page);
 });
