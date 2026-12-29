@@ -1,0 +1,26 @@
+<core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core">
+	<!-- Überwachte Anwendungen; nur mit ticket.internal laden -->
+	<Table id="monitors" autoPopinMode="true" contextualWidth="Auto" hiddenInPopin="Low" growing="true" growingThreshold="50" busyIndicatorDelay="300" noDataText="{i18n>itm.mon.none}" ariaLabelledBy="monitorsTitle" items="{path: 'w>/value', templateShareable: false}">
+		<headerToolbar><OverflowToolbar><Title id="monitorsTitle" text="{i18n>itm.mon.title} ({w>/value/length})" level="H2"/><ToolbarSpacer/><Button id="monitorAdd" text="{i18n>itm.mon.add}" type="Transparent" press=".onAddMonitor" visible="{= !!${session>/can/tenant_write} }"/></OverflowToolbar></headerToolbar>
+		<columns>
+			<Column importance="High" width="15rem"><Text text="{i18n>name}"/></Column>
+			<Column importance="High" width="13rem"><Text text="{i18n>status}"/></Column>
+			<Column importance="Low" width="5rem" hAlign="End"><Text text="{i18n>itm.mon.day}"/></Column>
+			<Column importance="High" width="5rem" hAlign="End"><Text text="{i18n>itm.mon.month}"/></Column>
+			<Column importance="Medium" width="5rem" hAlign="End"><Text text="{i18n>itm.mon.quarter}"/></Column>
+			<Column importance="Medium" width="6.5rem" hAlign="End"><Text text="{i18n>itm.mon.response}"/></Column>
+			<Column importance="Low" width="7.5rem"><Text text="{i18n>itm.mon.cert}"/></Column>
+			<Column importance="Low" width="9.5rem"><Text text="{i18n>itm.mon.checked}"/></Column>
+		</columns>
+		<items><ColumnListItem vAlign="Middle" type="Navigation" press=".onOpenMonitor">
+			<ObjectIdentifier title="{w>name}" text="{w>what}"/>
+			<VBox renderType="Bare"><ObjectStatus text="{parts: [{value: 'itm.state.'}, 'w>state'], formatter: '.itm.text'}" state="{path: 'w>state', formatter: '.itm.state'}" showStateIcon="true"/><Text class="nxMuted" text="{w>why}" visible="{= !!${w>why} }"/></VBox>
+			<Text text="{w>day}" wrapping="false"/>
+			<Text text="{w>month}" wrapping="false"/>
+			<Text text="{w>quarter}" wrapping="false"/>
+			<Text text="{w>response}" wrapping="false"/>
+			<ObjectStatus text="{w>cert}" state="{w>certState}"/>
+			<Text text="{w>checked}"/>
+		</ColumnListItem></items>
+	</Table>
+</core:FragmentDefinition>

@@ -176,3 +176,13 @@ a.nx-row .nx-row-text { flex-basis: 0; }
 // Eingeklappt darf die Navigation auch für Vorleser nicht da sein; Carbon schiebt sie nur zur Seite
 @media (max-width: 65.98rem) { .cds--side-nav:not(.cds--side-nav--expanded) { visibility: hidden; } }
 .nx-error { color: $text-error; }
+
+// ── Verfügbarkeit je Tag ──
+.nx-service, .nx-uptime { display: flex; flex-direction: column; gap: $spacing-04; inline-size: 100%; min-inline-size: 0; }
+.nx-uptime { gap: $spacing-02; details { @include type-style("label-01"); ul { padding-block-start: $spacing-02; } } summary { cursor: pointer; color: $link-primary; padding-block: $spacing-02; &:focus-visible { outline: 2px solid $focus; } } }
+.nx-uptime-bars { display: flex; align-items: flex-end; gap: $spacing-01; block-size: $spacing-07; @include breakpoint-down(md) { gap: 1px; } > span { flex: 1 1 0; min-inline-size: 1px; block-size: 100%; } }
+.nx-uptime-full { background: $support-success; }
+.nx-uptime-bars > .nx-uptime-brief { background: $support-warning; block-size: 65%; }
+.nx-uptime-bars > .nx-uptime-long { background: $support-error; block-size: 35%; }
+.nx-uptime-bars > .nx-uptime-none { background: $border-strong-01; block-size: $spacing-01; }
+.nx-uptime-axis { display: flex; justify-content: space-between; gap: $spacing-03; color: $text-secondary; @include type-style("label-01"); }

@@ -85,6 +85,7 @@ const PARENT: Record<string, string> = {
 	change: "changes",
 	changePlanning: "changes",
 	major: "majors",
+	monitor: "status",
 	ratings: "quality",
 	license: "licenses",
 	expiring: "licenses",

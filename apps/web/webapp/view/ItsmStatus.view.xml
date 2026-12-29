@@ -1,4 +1,4 @@
-<mvc:View controllerName="nexora.web.controller.ItsmStatus" class="mcFlat" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:core="sap.ui.core" xmlns:f="sap.f">
+<mvc:View controllerName="nexora.web.controller.ItsmStatus" class="mcFlat" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:core="sap.ui.core" xmlns:f="sap.f" xmlns:nx="nexora.web.control">
 	<f:DynamicPage id="page">
 		<f:title>
 			<f:DynamicPageTitle>
@@ -17,7 +17,7 @@
 				</HBox>
 				<List id="components" noDataText="{i18n>itm.sp.noComponents}" ariaLabelledBy="componentsTitle" items="{path: 's>/components', templateShareable: false}">
 					<headerToolbar><Toolbar><Title id="componentsTitle" text="{i18n>itm.sp.components}" level="H2"/></Toolbar></headerToolbar>
-					<CustomListItem><HBox justifyContent="SpaceBetween" alignItems="Center" class="sapUiSmallMargin nxRow"><ObjectIdentifier title="{s>name}" text="{s>description}"/><ObjectStatus text="{parts: [{value: 'itm.state.'}, 's>state'], formatter: '.itm.text'}" state="{path: 's>state', formatter: '.itm.state'}" showStateIcon="true"/></HBox></CustomListItem>
+					<CustomListItem><VBox renderType="Bare" class="sapUiSmallMargin"><HBox renderType="Bare" justifyContent="SpaceBetween" alignItems="Center" class="nxRow"><ObjectIdentifier title="{s>name}" text="{s>description}"/><ObjectStatus text="{parts: [{value: 'itm.state.'}, 's>state'], formatter: '.itm.text'}" state="{path: 's>state', formatter: '.itm.state'}" showStateIcon="true"/></HBox><nx:UptimeBar visible="{= !!${s>uptime} }" class="sapUiSmallMarginTop" days="{s>uptime/days}" label="{s>uptimeLabel}" middle="{s>uptimeText}" from="{i18n>itm.mon.ago}" to="{i18n>itm.mon.today}" unmeasured="{i18n>itm.mon.unmeasured}" tableText="{i18n>itm.mon.badDays}" dayHeader="{i18n>itm.mon.dayHead}" percentHeader="{i18n>itm.mon.uptime}"/></VBox></CustomListItem>
 				</List>
 				<VBox renderType="Bare" class="nxStack" items="{path: 's>/groups', templateShareable: false}">
 					<VBox renderType="Bare" class="nxStack">

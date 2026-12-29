@@ -697,3 +697,16 @@ button.nxKpi:focus-visible { outline: 2px solid var(--sapContent_FocusColor); ou
 @container (max-width: 69.99rem) { .nxWork:has(.salLines) > .nxWorkSide.nxStack { border-inline-start: none; padding-inline-start: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(20rem, 100%), 1fr)); gap: 0 2rem; align-items: start; } }
 /* Links in Tabellen und Angaben: mindestens 24 Pixel hoch (WCAG 2.5.8) */
 .nxWork .sapMLnk, .mcFlat .sapMListTblCell .sapMLnk { line-height: 1.5rem; }
+
+/* ── Verfügbarkeit je Tag ── */
+.nxUptime { display: flex; align-items: flex-end; gap: clamp(1px, 0.25vw, 3px); height: 2rem; }
+.nxUptime > span { flex: 1 1 0; min-width: 1px; border-radius: 1px; height: 100%; }
+.nxUptime-full { background: var(--sapPositiveElementColor); }
+.nxUptime > .nxUptime-brief { background: var(--sapCriticalElementColor); height: 65%; }
+.nxUptime > .nxUptime-long { background: var(--sapNegativeElementColor); height: 35%; }
+.nxUptime > .nxUptime-none { background: var(--sapNeutralElementColor); height: 2px; }
+.nxUptimeAxis { display: flex; justify-content: space-between; color: var(--sapContent_LabelColor); padding-top: 0.25rem; }
+.nxGood.sapMText { color: var(--sapPositiveTextColor); }
+.nxBad.sapMText { color: var(--sapNegativeTextColor); }
+.nxMono.sapMText { font-family: var(--sapFontFamily); overflow-wrap: anywhere; }
+.nxMonitorTest { padding: 0 1rem 1rem; }

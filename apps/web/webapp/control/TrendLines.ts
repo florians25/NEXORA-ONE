@@ -4,7 +4,8 @@ import Control from "sap/ui/core/Control";
 import { legendList } from "./BarList";
 
 /** css: nxFill1 oder nxFill2 (Legende), line: ctlLine1 oder ctlLine2; texts sind die genauen, formatierten Werte */
-export interface TrendSeries { css: string; line: string; label: string; values: number[]; texts: string[] }
+export interface TrendSeries { css: string; line: string; label: string; /** null: kein Wert, die Linie hat dort eine Lücke */
+	values: (number | null)[]; texts: string[] }
 
 const TOP = 14, BASE = 170, HEIGHT = 196;
 /** Glatte Achse, die null einschließt */
@@ -35,7 +36,7 @@ export default class TrendLines extends Control {
 		apiVersion: 2,
 		render(rm: RenderManager, chart: TrendLines) {
 			const labels = (chart.getProperty("labels") as string[] | null) ?? [], series = (chart.getProperty("series") as TrendSeries[] | null) ?? [], get = (name: string) => chart.getProperty(name) as string;
-			const ticks = axis(series.flatMap((s) => s.values)), low = ticks[0], high = ticks.at(-1)!, count = Math.max(1, labels.length);
+			const ticks = axis(series.flatMap((s) => s.values).filter((v) => v !== null)), low = ticks[0], high = ticks.at(-1)!, count = Math.max(1, labels.length);
 			const y = (v: number) => BASE - ((BASE - TOP) * (v - low)) / (high - low || 1), x = (i: number) => `${((i + 0.5) * 100) / count}%`;
 			const line = (css: string, x1: string, y1: number, x2: string, y2: number) => rm.openStart("line").class(css).attr("x1", x1).attr("y1", y1).attr("x2", x2).attr("y2", y2).openEnd().close("line");
 			rm.openStart("div", chart).class("nxDays").class("ctlTrend").openEnd();
@@ -49,11 +50,12 @@ export default class TrendLines extends Control {
 			labels.forEach((label, i) => {
 				if ((count - 1 - i) % every === 0) rm.openStart("text").attr("x", x(i)).attr("y", HEIGHT - 6).attr("text-anchor", "middle").openEnd().text(label).close("text");
 			});
-			for (const s of series) s.values.forEach((v, i) => { if (i) line(s.line, x(i - 1), y(s.values[i - 1]), x(i), y(v)); });
+			for (const s of series) s.values.forEach((v, i) => { const before = i ? s.values[i - 1] : null; if (v !== null && before !== null) line(s.line, x(i - 1), y(before), x(i), y(v)); });
 			labels.forEach((label, i) => {
 				rm.openStart("g").class("nxDay").openEnd().openStart("title").openEnd().text([label, ...series.map((s) => `${s.label}: ${s.texts[i]}`)].join("\n")).close("title");
 				rm.openStart("rect").class("nxDayHit").attr("x", `${(i * 100) / count}%`).attr("y", 0).attr("width", `${100 / count}%`).attr("height", BASE).openEnd().close("rect");
-				for (const s of series) rm.openStart("circle").class(s.css).class("ctlDot").attr("cx", x(i)).attr("cy", y(s.values[i])).attr("r", count > 14 ? 2.5 : 4).openEnd().close("circle");
+				// Bei sehr vielen Punkten trägt die Linie; ein Kreis bleibt nur, wo sonst nichts zu sehen wäre
+				for (const s of series) if (s.values[i] !== null && (count <= 48 || ((s.values[i - 1] ?? null) === null && (s.values[i + 1] ?? null) === null))) rm.openStart("circle").class(s.css).class("ctlDot").attr("cx", x(i)).attr("cy", y(s.values[i]!)).attr("r", count > 14 ? 2.5 : 4).openEnd().close("circle");
 				rm.close("g");
 			});
 			rm.close("svg").openStart("details").openEnd().openStart("summary").openEnd().text(get("tableText")).close("summary");

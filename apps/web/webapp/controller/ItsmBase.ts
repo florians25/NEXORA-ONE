@@ -1,7 +1,12 @@
+import { uptimePercent } from "nexora/ui/model/uptime";
+import InstanceManager from "sap/m/InstanceManager";
 import MessageToast from "sap/m/MessageToast";
+import type { UptimeDay } from "../control/UptimeBar";
 import itsmFormatter from "../model/itsmFormatter";
 import { request } from "../service/Api";
+import { berlinDay } from "../service/dates";
 import { choices, enumOptions, etag, orNull, readAll } from "../service/itsmTools";
+import { milliseconds, reason, type MonitorRow } from "../service/monitorTools";
 import BaseController from "./BaseController";
 import { type Field, openRecord, toInstant, toLocal, type Values } from "./RecordDialog";
 
@@ -176,4 +181,23 @@ export default class ItsmBase extends BaseController {
 		return value.filter((p) => p.Status !== "archived" || keep.includes(p.ID)).map((p) => ({ key: p.ID, text: p.Name }));
 	}
 	protected etag = etag;
+
+	/** Lädt eine sichtbare Seite jede Minute neu, außer es ist gerade etwas geöffnet */
+	protected everyMinute(load: () => Promise<void>) {
+		return setInterval(() => { if (!document.hidden && this.getView()?.getDomRef()?.checkVisibility() && !InstanceManager.hasOpenDialog()) void load(); }, 60_000);
+	}
+	/** Verfügbarkeitsleiste in Worten */
+	protected uptimeLabel(percent: number | null, days: UptimeDay[]) {
+		return this.text(percent === null ? "itm.mon.barNone" : "itm.mon.bar", [uptimePercent(percent, document.documentElement.lang || "de"), String(days.filter((d) => d.percent !== null && d.percent < 100).length)]);
+	}
+	/** Anzeigetexte einer Prüfung für Liste und Detailseite */
+	protected monitorTexts(m: MonitorRow) {
+		const percent = (value: number | null) => uptimePercent(value, document.documentElement.lang || "de"), left = m.certExpiresAt ? Math.floor((Date.parse(m.certExpiresAt) - Date.now()) / 86_400_000) : null;
+		return {
+			// „Ausstehend“ gehört hier zu Genehmigungen
+			state: m.state === "pending" ? "first" : m.state, what: m.target || this.text("itm.mon.kind.heartbeat"), day: percent(m.uptimeDay), month: percent(m.uptimeMonth), quarter: percent(m.uptimeQuarter), response: milliseconds(m.responseMs),
+			cert: m.certExpiresAt ? this.formatter.day(berlinDay(0, m.certExpiresAt)) : "–", certState: left === null ? "None" : left < 0 ? "Error" : left <= (m.certDays as number) ? "Warning" : "None",
+			why: reason(this, m.failure, m.detail), checked: m.checkedAt ? this.formatter.dateTime(m.checkedAt) : "–"
+		};
+	}
 }

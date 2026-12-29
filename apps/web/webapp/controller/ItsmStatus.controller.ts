@@ -1,16 +1,24 @@
+import { uptimePercent } from "nexora/ui/model/uptime";
+import type DynamicPage from "sap/f/DynamicPage";
+import IconTabBar from "sap/m/IconTabBar";
+import IconTabFilter from "sap/m/IconTabFilter";
 import MessageBox from "sap/m/MessageBox";
+import type Table from "sap/m/Table";
 import type VBox from "sap/m/VBox";
 import type Event from "sap/ui/base/Event";
 import type Control from "sap/ui/core/Control";
+import type { Route$PatternMatchedEvent } from "sap/ui/core/routing/Route";
+import type { UptimeDay } from "../control/UptimeBar";
 import { request } from "../service/Api";
 import { choices, enumOptions, etag, orNull } from "../service/itsmTools";
+import { editMonitor, MONITORS, showAddress, type MonitorRow } from "../service/monitorTools";
 import { SetupTable } from "../service/setupTable";
 import ItsmBase from "./ItsmBase";
 import { openRecord, toInstant, toLocal } from "./RecordDialog";
 
 interface StatusEvent { id: string; version: number; kind: "incident" | "maintenance"; title: string; state: string; severity: string; startsAt: string; endsAt: string | null; final: boolean; published: boolean; general: boolean; public?: boolean; components: { id: string; name: string }[]; partners: { id: string; name: string }[] }
 interface PublicPage { version: number; enabled: boolean; url: string | null }
-interface Portal { byMail: boolean; overall: string; subscribedAll: boolean; components: { id: string; name: string; subscribed: boolean }[]; events: StatusEvent[] }
+interface Portal { byMail: boolean; overall: string; subscribedAll: boolean; components: { id: string; name: string; subscribed: boolean; uptime: { percent: number | null; days: UptimeDay[] } | null }[]; events: StatusEvent[] }
 const P = "/api/v1/itsm/status-page", FINAL = ["resolved", "completed", "cancelled"];
 const STATES = { incident: ["investigating", "identified", "monitoring", "resolved"], maintenance: ["scheduled", "in_progress", "completed", "cancelled"] };
 
@@ -20,12 +28,21 @@ const STATES = { incident: ["investigating", "identified", "monitoring", "resolv
  */
 export default class ItsmStatus extends ItsmBase {
 	private services: SetupTable | undefined;
+	private tabs: IconTabBar | undefined;
+	private timer: ReturnType<typeof setInterval> | undefined;
 
 	onInit() {
 		this.setJson("s", { state: "loading", groups: [], team: [] });
 		const team = this.may("ticket.internal") ? this.addTeam() : Promise.resolve();
-		this.router().getRoute("status")!.attachPatternMatched(() => void team.then(() => this.load()));
+		this.router().getRoute("status")!.attachPatternMatched((event: Route$PatternMatchedEvent) => {
+			const { tab } = (event.getParameter("arguments") as { "?query"?: { tab?: string } })["?query"] ?? {};
+			void team.then(() => { this.tabs?.setSelectedKey(tab === "monitors" ? "monitors" : "overview"); return this.show(); });
+		});
+		this.timer = this.everyMinute(() => (this.onMonitors() ? this.loadMonitors(true) : Promise.resolve()));
 	}
+	onExit() { clearInterval(this.timer); }
+	private onMonitors() { return this.tabs?.getSelectedKey() === "monitors"; }
+	private show() { return this.onMonitors() ? this.loadMonitors() : this.load(); }
 	private async addTeam() {
 		const body = this.byId("body") as VBox;
 		body.addItem(await this.loadFragment({ name: "nexora.web.fragment.ItsmStatusTeam", addToDependents: false }) as VBox);
@@ -41,14 +58,39 @@ export default class ItsmStatus extends ItsmBase {
 			body: (d) => ({ Name: d.Name, Description: d.Description, Position: Number(d.Position), PartnerID: orNull(d.PartnerID), Public: !!d.Public && !d.PartnerID })
 		});
 		body.addItem(this.services.table);
+		// Reiter nur für das Team: Kunden sehen allein die Übersicht
+		this.setJson("w", { value: [] });
+		const monitors = await this.loadFragment({ name: "nexora.web.fragment.ItsmMonitors", addToDependents: false }) as Table, page = this.byId("page") as DynamicPage;
+		this.tabs = new IconTabBar(this.createId("tabs"), {
+			headerMode: "Inline", expandable: false, backgroundDesign: "Transparent",
+			items: [new IconTabFilter({ key: "overview", text: this.text("itm.mon.overview"), content: [body] }), new IconTabFilter({ key: "monitors", text: this.text("itm.mon.title"), content: [monitors] })],
+			select: () => this.router().navTo("status", (this.onMonitors() ? { "?query": { tab: "monitors" } } : {}) as never, true)
+		}).addStyleClass("nxTabs");
+		page.setContent(this.tabs);
 	}
+
+	// ── Überwachung ──
+	private async loadMonitors(quiet = false) {
+		try {
+			const { value } = await request<{ value: MonitorRow[] }>("GET", MONITORS);
+			this.json("w").setData({ value: value.map((m) => ({ ...m, ...this.monitorTexts(m) })) });
+		} catch (e) { if (!quiet) this.showError(e); }
+	}
+	async onAddMonitor() {
+		const made = await editMonitor(this, () => this.partnerChoices());
+		if (!made) return;
+		this.toast();
+		if (made.url) await showAddress(this, made.url);
+		await this.loadMonitors();
+	}
+	onOpenMonitor(event: Event) { this.router().navTo("monitor", { id: ((event.getSource() as unknown as Control).getBindingContext("w")!.getObject() as MonitorRow).id }); }
 	private async load() {
 		try {
 			const [portal, team, , page] = await Promise.all([request<Portal>("GET", "/api/v1/portal/status"), this.services ? request<{ value: StatusEvent[] }>("GET", "/api/v1/itsm/status-events") : { value: [] }, this.services?.load(), this.services ? request<PublicPage>("GET", P) : null]);
 			const events = portal.events.map((e) => ({ ...e, names: e.components.map((k) => k.name).join(", ") }));
 			const group = (key: string, filter: (e: StatusEvent) => boolean) => ({ title: this.text(`itm.sp.${key}`), none: this.text(`itm.sp.${key}None`), events: events.filter(filter) });
 			this.json("s").setData({
-				...portal, state: "ready", page, subscribed: portal.subscribedAll || portal.components.some((k) => k.subscribed),
+				...portal, components: portal.components.map((k) => ({ ...k, uptimeText: uptimePercent(k.uptime?.percent ?? null, document.documentElement.lang || "de"), uptimeLabel: k.uptime ? this.uptimeLabel(k.uptime.percent, k.uptime.days) : "" })), state: "ready", page, subscribed: portal.subscribedAll || portal.components.some((k) => k.subscribed),
 				groups: [group("current", (e) => !e.final && e.state !== "scheduled"), group("upcoming", (e) => e.state === "scheduled"), group("past", (e) => e.final)],
 				team: team.value.map((e) => ({ ...e, final: FINAL.includes(e.state), audience: !e.published ? this.text("itm.sp.isDraft") : e.public ? this.text("itm.pub.everyone") : e.general ? this.text("itm.allCustomers") : e.partners.map((p) => p.name).join(", ") || this.text("itm.sp.byService") }))
 			});
