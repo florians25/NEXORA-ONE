@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { devices, expect, type Locator, type Page, test } from "@playwright/test";
-import { expectClean, heading, login, openSection, portalLogin, unique, watch, mask } from "./helpers.ts";
+import { expectClean, headerAction, heading, login, openSection, portalLogin, unique, watch, mask } from "./helpers.ts";
 
 test.use({ viewport: { width: 1440, height: 1000 } });
 watch();
@@ -49,7 +49,7 @@ test("Dokument beim Kunden ablegen, ansehen, neue Fassung, im Volltext finden", 
   await page.getByRole("row", { name: new RegExp(title) }).getByText(title).click();
   await expect(heading(page, title)).toBeVisible();
 
-  await attach(page, () => press(page, "Neue Fassung"), "Notfallplan.pdf", pdf(word));
+  await attach(page, () => headerAction(page, "Neue Fassung"), "Notfallplan.pdf", pdf(word));
   await fill(dialog(page, "Neue Fassung"), "Was ist neu", "Rufnummern ergänzt");
   await press(dialog(page, "Neue Fassung"), "Ablegen");
   await expect(page.getByRole("heading", { name: "Fassungen (2)" })).toBeVisible();

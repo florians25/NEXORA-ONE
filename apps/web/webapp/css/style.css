@@ -551,6 +551,12 @@ button.nxKpi:focus-visible { outline: 2px solid var(--sapContent_FocusColor); ou
 .mcFlat .sapMITH .sapMITBFilter:first-child { margin-inline-start: 0; }
 /* Leere Tabelle: nur der Hinweis, keine Spaltenköpfe ohne Inhalt */
 .mcFlat .sapMListTbl:has(> tbody > .sapMListTblNoData, > tbody > tr[id$="-nodata"]) > thead { display: none; }
+.nxWorkSide .nxFold > .sapMPanel > .sapMPanelContent > .sapMLnk { padding-block: 0.25rem; }
+/* Rechnungspositionen richten sich nach der Breite der Spalte, nicht des Fensters */
+.mcItems { container-type: inline-size; }
+@container (max-width: 759.9px) { .mcItems .salLineTop { flex-wrap: wrap; row-gap: 0; } .mcItems .salLineSum { display: block; } .mcItems .salLineTop > .nxMuted { display: none; } }
+/* Offene Schritte dunkel: Beschriftungsfarbe allein hat zu wenig Kontrast auf der Fläche */
+.nxPath.nxPath > .sapMText:is([data-state="open"], [data-state="skipped"]) { color: var(--sapTextColor); }
 .nxWorkMain .sapMListTbl:has(> tbody > .sapMListTblNoData, > tbody > tr[id$="-nodata"]) > thead { display: none; }
 .nxWorkSide .sapUiFormElementLbl .sapMLabel, .nxWorkSide .sapUiFormElementLbl .sapMLabel bdi { hyphens: auto; overflow-wrap: break-word; }
 /* ── Ticketseite ── */
