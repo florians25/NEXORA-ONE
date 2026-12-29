@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { devices, expect, type Locator, type Page, test } from "@playwright/test";
-import { expectClean, field, heading, login, openSection, problems, unique, watch, mask } from "./helpers.ts";
+import { expectClean, field, headerAction, heading, login, openSection, problems, unique, watch, mask } from "./helpers.ts";
 
 watch();
 
@@ -50,7 +50,7 @@ test("Auftrag anlegen, planen, abarbeiten und Leistungsnachweis bestätigen", as
 
   // Termin außerhalb der Arbeitszeit verlangt eine Begründung
   const day = farDay();
-  await page.getByRole("button", { name: "Termin planen" }).click();
+  await headerAction(page, "Termin planen");
   const plan = dialog(page, /^Termin planen/);
   await plan.getByRole("textbox", { name: "Beginn" }).fill(german(day, "20:00"));
   await plan.getByRole("textbox", { name: "Beginn" }).press("Tab");
@@ -68,7 +68,7 @@ test("Auftrag anlegen, planen, abarbeiten und Leistungsnachweis bestätigen", as
   await expect(page.getByText(german(day, "20:00")).first()).toBeVisible();
 
   // Pflichtpunkte müssen erledigt sein
-  await page.getByRole("button", { name: "Arbeit beginnen" }).click();
+  await headerAction(page, "Arbeit beginnen");
   await saved(page);
   for (const item of ["Datensicherung geprüft", "Updates eingespielt"]) {
     const box = page.getByRole("checkbox", { name: new RegExp(item) });
@@ -86,7 +86,7 @@ test("Auftrag anlegen, planen, abarbeiten und Leistungsnachweis bestätigen", as
   await position.getByRole("button", { name: "Sichern" }).click();
   await expect(page.getByText("Anfahrt Hamburg")).toBeVisible();
 
-  await page.getByRole("button", { name: "Erledigt melden" }).click();
+  await headerAction(page, "Erledigt melden");
   const done = dialog(page, "Erledigt melden");
   await fill(done, "Ausgeführte Arbeiten", "Access Point montiert und geprüft");
   await done.getByRole("button", { name: "Erledigt melden" }).click();
@@ -204,6 +204,7 @@ test("Ticket und Partner zeigen Aufträge; Vorlagen und Abwesenheiten lassen sic
   await login(page, "inhaber@nordlicht.example");
   await page.goto("/#/tickets");
   await page.getByRole("gridcell", { name: /INC-100001/ }).first().click();
+  await openSection(page, "Aufträge und Zeiten");
   await expect(page.getByRole("gridcell", { name: /Bondrucker in der Filiale prüfen/ })).toBeVisible();
   await page.getByRole("button", { name: "Auftrag anlegen" }).click();
   await expect(field(page, "Titel")).not.toHaveValue("");

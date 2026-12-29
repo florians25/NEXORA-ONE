@@ -23,9 +23,9 @@
 			</VBox>
 			<Table id="planTable" visible="{= ${l>/view} === 'table' &amp;&amp; ${l>/rows/length} > 0 }" autoPopinMode="true" contextualWidth="Auto" sticky="ColumnHeaders" growing="true" growingThreshold="200" items="{path: 'l>/rows', templateShareable: false}">
 				<columns>
-					<Column importance="High" autoPopinWidth="14"><Text text="{i18n>prj.item.name}"/></Column><Column importance="High" width="8rem"><Text text="{i18n>status}"/></Column><Column importance="High" width="7rem"><Text text="{i18n>prj.start}"/></Column><Column importance="High" width="7rem"><Text text="{i18n>prj.end}"/></Column>
-					<Column importance="Medium" width="5.5rem" hAlign="End"><Text text="{i18n>prj.progress}"/></Column><Column importance="Medium" width="9rem"><Text text="{i18n>prj.assignee}"/></Column><Column importance="Medium" width="9rem" hAlign="End"><Text text="{i18n>prj.effort}"/></Column>
-					<Column importance="Medium" width="6rem"><Text text="{i18n>prj.slack}"/></Column><Column importance="High" width="8rem" visible="{= !!${l>/compare} }"><Text text="{i18n>prj.base.difference}"/></Column>
+					<Column importance="High" autoPopinWidth="14"><Text text="{i18n>prj.item.name}"/></Column><Column importance="High" width="7rem"><Text text="{i18n>status}"/></Column><Column importance="High" width="6.5rem"><Text text="{i18n>prj.start}"/></Column><Column importance="High" width="6.5rem"><Text text="{i18n>prj.end}"/></Column>
+					<Column importance="Medium" width="5.5rem" hAlign="End"><Text text="{i18n>prj.progress}"/></Column><Column importance="Medium" width="8rem"><Text text="{i18n>prj.assignee}"/></Column><Column importance="Medium" width="8rem" hAlign="End"><Text text="{i18n>prj.effort}"/></Column>
+					<Column importance="Medium" width="5.5rem"><Text text="{i18n>prj.slack}"/></Column><Column importance="High" width="7rem" visible="{= !!${l>/compare} }"><Text text="{i18n>prj.base.difference}"/></Column>
 				</columns>
 				<items><ColumnListItem type="Navigation" press=".onPlanRow">
 					<HBox renderType="Bare" class="salIconCell"><Text text="{path: 'l>depth', formatter: '.pf.indent'}" visible="{= ${l>depth} > 0 }"/><core:Icon src="{path: 'l>kind', formatter: '.pf.kindIcon'}" alt="{path: 'l>kind', formatter: '.pf.kind'}" decorative="false"/><ObjectIdentifier title="{l>name}" text="{= ${l>number} + (${l>before} ? ' · ' + ${i18n>prj.dep.short} + ' ' + ${l>before} : '') }"/></HBox>

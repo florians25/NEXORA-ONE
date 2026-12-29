@@ -30,7 +30,7 @@
 				<MessageStrip id="consumer" type="Information" showIcon="true" class="conHint" visible="{= !!${c>/consumer} }" text="{c>/consumerText}"/>
 		</VBox></f:DynamicPageHeader></f:header>
 		<f:content>
-			<VBox renderType="Bare" class="nxWorkHost"><VBox renderType="Bare" class="nxWork">
+			<VBox renderType="Bare" class="nxWorkHost maWide"><VBox renderType="Bare" class="nxWork">
 				<VBox id="main" renderType="Bare" class="nxStack nxWorkMain">
 					<IconTabBar id="tabs" headerMode="Inline" expandable="false" backgroundDesign="Transparent" class="nxTabs" selectedKey="{tab>/key}"><items>
 						<IconTabFilter key="items" text="{i18n>con.items}" count="{= ${c>/items/length} || '' }"><VBox id="itemHost" renderType="Bare" class="nxStack"/></IconTabFilter>

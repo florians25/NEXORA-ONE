@@ -44,7 +44,7 @@
 				<MessageStrip text="{path: 'o>/status', formatter: '.sf.status'}: {o>/statusNote}" type="Warning" showIcon="true" visible="{= !!${o>/statusNote} }"/>
 		</VBox></f:DynamicPageHeader></f:header>
 		<f:content>
-			<VBox renderType="Bare" class="nxWorkHost"><VBox renderType="Bare" class="nxWork">
+			<VBox renderType="Bare" class="nxWorkHost maWide"><VBox renderType="Bare" class="nxWork">
 				<VBox id="main" renderType="Bare" class="nxStack nxWorkMain">
 					<IconTabBar id="tabs" headerMode="Inline" expandable="false" backgroundDesign="Transparent" class="nxTabs" selectedKey="{tab>/key}"><items>
 						<IconTabFilter key="items" text="{i18n>sal.items}" count="{= ${l>/rows/length} || '' }">

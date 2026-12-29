@@ -66,6 +66,7 @@ test("Vertrag anlegen, Position erfassen, aktivieren und abrechnen", async ({ pa
 
 test("Vertragsseite zeigt Konten, Perioden und Kosten; eine Zahlung wirkt erst nach Freigabe", async ({ page }) => {
   test.setTimeout(120_000);
+  await page.setViewportSize({ width: 1920, height: 1000 }); // ohne umgebrochene Tabellen, siehe docs/module/oberflaeche.md
   await login(page, "inhaber@nordlicht.example");
   await open(page, "Managed Services Bäckerei Lindental");
   await accessible(page);
@@ -122,6 +123,7 @@ test("Listen, Preise und Auswertung sind barrierefrei; Filter stehen in der Adre
   await page.goto("/#/contracts");
   await expect(page.getByText("Heimarbeitsplatz-Betreuung")).toBeVisible();
   await accessible(page);
+  await page.getByRole("button", { name: /^Weitere Filter/ }).click();
   await page.getByRole("checkbox", { name: "Verbrauchervertrag" }).click();
   await expect(page.getByRole("gridcell", { name: /Managed Services Bäckerei Lindental/ })).toBeHidden();
   await expect(page).toHaveURL(/consumer=/);
@@ -151,7 +153,7 @@ test("Listen, Preise und Auswertung sind barrierefrei; Filter stehen in der Adre
 test("Deckung steht am Auftrag; Kunden sehen die internen Seiten nicht", async ({ page }) => {
   await login(page, "inhaber@nordlicht.example");
   await page.goto("/#/orders");
-  await page.getByText("Bondrucker in der Filiale prüfen").first().click();
+  await page.getByText("Bondrucker in der Filiale prüfen").filter({ visible: true }).first().click();
   await tab(page, "Vertragsdeckung");
   await expect(page.getByText(/Vor-Ort-Stunden/)).toBeVisible();
   await accessible(page);

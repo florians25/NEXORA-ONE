@@ -30,7 +30,7 @@
 				<MessageStrip type="{= ${p>/head/Health} === 'red' ? 'Error' : 'Warning' }" showIcon="true" text="{p>/head/HealthReason}" visible="{= ${p>/head/Health} !== 'green' &amp;&amp; !!${p>/head/HealthReason} }"/>
 		</VBox></f:DynamicPageHeader></f:header>
 		<f:content>
-			<VBox renderType="Bare" class="nxWorkHost"><VBox renderType="Bare" class="nxWork">
+			<VBox renderType="Bare" class="nxWorkHost maWide"><VBox renderType="Bare" class="nxWork">
 				<VBox id="main" renderType="Bare" class="nxStack nxWorkMain">
 					<IconTabBar id="tabs" headerMode="Inline" expandable="false" backgroundDesign="Transparent" class="nxTabs" selectedKey="{tab>/key}"><items>
 						<IconTabFilter key="plan" text="{i18n>prj.plan}"><VBox id="planHost" renderType="Bare" class="nxStack"/></IconTabFilter>
