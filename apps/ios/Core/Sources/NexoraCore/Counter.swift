@@ -22,6 +22,7 @@ public struct CustomerDesk: Decodable, Sendable, Equatable {
 public struct CounterRepairs: Sendable, Equatable {
     public var ready: [Repair] = [], today: [Repair] = [], others: [Repair] = []
     public var isEmpty: Bool { ready.isEmpty && today.isEmpty && others.isEmpty }
+    public init() {}
 }
 
 extension Workspace {
