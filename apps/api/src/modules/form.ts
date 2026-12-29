@@ -192,7 +192,7 @@ export function createForm(o: { title: string; number?: string; issuer: Issuer; 
   const heading = () => {
     const text = o.title.toUpperCase();
     line(text, LEFT, 263.5, 15.5, { bold: true, room: 221 });
-    rule(TITLE_RULE, 0.6, INK, 0, 278); // endet vor dem Infokasten
+    rule(TITLE_RULE, 0.6, INK, LEFT, 278); // beginnt beim Text, endet vor dem Infokasten
   };
   const corners = () => {
     for (const [x, inner] of [[LEFT, 68], [289, 278]] as const) for (const [y, far] of [[144, 156.5], [249, 236]] as const) doc.moveTo(inner, y).lineTo(x, y).lineTo(x, far).lineWidth(0.85).strokeColor(INK).stroke();
