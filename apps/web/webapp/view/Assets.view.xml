@@ -14,7 +14,7 @@
 		</f:header>
 		<f:content><VBox renderType="Bare" class="nxStack">
 			<Text id="chooseCustomer" class="nxMuted" text="{i18n>inv.chooseCustomer}" visible="{= !!${session>/can/ci_internal} &amp;&amp; !${filter>/partner} }"/>
-			<VBox id="overview" renderType="Bare" class="nxCard nxStack" visible="{= !!${o>/ready} &amp;&amp; !!${filter>/partner} }">
+			<VBox id="overview" renderType="Bare" class="nxStack" visible="{= !!${o>/ready} &amp;&amp; !!${filter>/partner} }">
 				<OverflowToolbar design="Transparent"><Title text="{o>/partner}" level="H2"/><ToolbarSpacer/>
 					<Button id="startCount" text="{i18n>inv.startCount}" type="Transparent" press=".onStartCount" visible="{= !!${session>/can/ci_write} }"/><Button id="reportPdf" text="{i18n>inv.reportPdf}" icon="sap-icon://pdf-attachment" type="Transparent" press=".onReportPdf"/><Button id="reportCsv" text="{i18n>inv.reportCsv}" icon="sap-icon://excel-attachment" type="Transparent" press=".onReportCsv"/></OverflowToolbar>
 				<FlexBox wrap="Wrap" alignItems="End" class="nxTiles nxFilterBar">

@@ -6,6 +6,7 @@ import type { Delivery as Doc, DeliveryItem } from "../model/supplyTypes";
 import { ApiError, request } from "../service/Api";
 import { berlinDay } from "../service/dates";
 import linesEditor, { lineOptions, type LineField } from "../service/LinesEditor";
+import { block } from "../service/formBlocks";
 import quantityTable, { quantityRows } from "../service/QuantityTable";
 import { etag, splitSerials } from "../service/SupplyDialogs";
 import { newId } from "../service/Timer";
@@ -86,8 +87,9 @@ export default class Delivery extends SupplyBase {
 				items: d.items.map((i) => ({ ...i, quantity: toInput(i.quantity), batch: i.batch ?? "", serials: this.serialText(i) }))
 			},
 			fields: [
-				{ name: "plannedOn", label: "pur.plannedOn", type: "date" }, { name: "siteId", label: "site", type: "select", options: lists.sites }, { name: "contactId", label: "contact", type: "select", options: lists.contacts }, { name: "shipping", label: "pur.shippingLabel", type: "select", options: this.options("pur.shipping.", ["own", "carrier", "pickup"]) }, { name: "carrier", label: "pur.carrier", maxLength: 100, visible: "${r>/shipping} === 'carrier'" },
-				{ name: "trackingNumber", label: "pur.trackingNumber", maxLength: 100, visible: "${r>/shipping} === 'carrier'" }, { name: "packages", label: "pur.packages", type: "number" }, { name: "note", label: "pur.noteDelivery", type: "area" }, { name: "internalNote", label: "pur.internalNote", type: "area" }
+				...block("mb.recipient", [{ name: "plannedOn", label: "pur.plannedOn", type: "date" }, { name: "siteId", label: "site", type: "select", options: lists.sites }, { name: "contactId", label: "contact", type: "select", options: lists.contacts }]),
+				...block("mb.shipping", [{ name: "shipping", label: "pur.shippingLabel", type: "select", options: this.options("pur.shipping.", ["own", "carrier", "pickup"]) }, { name: "carrier", label: "pur.carrier", maxLength: 100, visible: "${r>/shipping} === 'carrier'" },
+				{ name: "trackingNumber", label: "pur.trackingNumber", maxLength: 100, visible: "${r>/shipping} === 'carrier'" }, { name: "packages", label: "pur.packages", type: "number" }]), ...block("mb.notes", [{ name: "note", label: "pur.noteDelivery", type: "area" }, { name: "internalNote", label: "pur.internalNote", type: "area" }])
 			],
 			extra: [linesEditor(this, { path: "items", title: "positions", heading: "{r>name}", fields, removable: true })],
 			save: (v) => {

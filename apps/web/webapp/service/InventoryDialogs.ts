@@ -9,6 +9,7 @@ import SignaturePad from "../control/SignaturePad";
 import type BaseController from "../controller/BaseController";
 import { openRecord, toInstant, toLocal, type Option } from "../controller/RecordDialog";
 import { invalid, request } from "./Api";
+import { block } from "./formBlocks";
 import { etag } from "./SupplyDialogs";
 
 export const INV = "/api/v1/inventory";
@@ -38,7 +39,7 @@ export async function openHandover(owner: BaseController, kind: "issue" | "retur
 		return new VBox({ renderType: "Bare", items: [
 			...(issue ? [new Title({ text: title, level: "H3", titleStyle: "H6", wrapping: true })] : [new CheckBox({ selected: `{r>/${path}/chosen}`, text: title, wrapping: true })]),
 			...(fields ? [...field("condition", "inv.condition"), ...field("accessories", "inv.accessories")] : [])
-		] }).addStyleClass("nxCard");
+		] }).addStyleClass("mbLine");
 	};
 	const title = (x: { name: string; number: string }) => `${x.name} · ${x.number}`;
 	return openRecord(owner, {
@@ -47,19 +48,20 @@ export async function openHandover(owner: BaseController, kind: "issue" | "retur
 			contactId: at.contactId ?? "", signedName: nameOf(at.contactId ?? ""), handedOverAt: toLocal(new Date()), siteId: "", room: "", toStatus: "stock", note: "",
 			items: items.map(() => ({ chosen: true, condition: "", accessories: "" })), licenses: licenses.map(() => ({ chosen: true }))
 		},
-		fields: [
+		fields: [...block("inv.person", [
 			...(issue ? [{ name: "contactId", label: "inv.person", type: "select" as const, required: true, options: places.people }] : []),
-			{ name: "signedName", label: issue ? "pur.receivedBy" : "inv.returnedBy", required: true }, { name: "handedOverAt", label: "pur.handedOverAt", type: "datetime", required: true },
+			{ name: "signedName", label: issue ? "pur.receivedBy" : "inv.returnedBy", required: true }, { name: "handedOverAt", label: "pur.handedOverAt", type: "datetime", required: true }
+		]), ...block("mb.whereTo", [
 			...(issue ? [] : [{ name: "toStatus", label: "inv.afterReturn", type: "select" as const, options: pick(owner, "status.", ["stock", "active"]) }]),
 			{ name: "siteId", label: "inv.newSite", type: "select", options: [{ key: "", text: owner.text("inv.unchanged") }, ...places.sites.slice(1)] }, { name: "room", label: "inv.room", maxLength: 100 },
 			{ name: "note", label: "pur.remark", type: "area", hint: "inv.unsignedHint" }
-		],
+		])],
 		changed: (name, model) => { if (name === "contactId") model.setProperty("/signedName", nameOf(model.getProperty("/contactId") as string)); },
 		extra: [new VBox({ renderType: "Bare", items: [
 			new Title({ text: owner.text("inv.devicesTitle"), level: "H2", titleStyle: "H5" }), new VBox({ renderType: "Bare", items: items.map((x, i) => line(`items/${i}`, title(x), true)) }).addStyleClass("nxStack"),
 			...(licenses.length ? [new Title({ text: owner.text("itm.licenses"), level: "H2", titleStyle: "H5" }), new VBox({ renderType: "Bare", items: licenses.map((x, i) => line(`licenses/${i}`, title(x), false)) }).addStyleClass("nxStack")] : []),
 			new Label({ text: owner.text("pur.signature") }), pad, new Button({ text: owner.text("pur.signatureClear"), type: "Transparent", press: () => pad.clear() })
-		] }).addStyleClass("nxStack sapUiSmallMargin")],
+		] }).addStyleClass("nxStack mbSign")],
 		save: async (v) => {
 			const signature = pad.image(), when = toInstant(v.handedOverAt), lines = v.items as { chosen: boolean; condition: string; accessories: string }[], seats = v.licenses as { chosen: boolean }[];
 			if (!v.contactId) throw invalid(owner, "contactId");

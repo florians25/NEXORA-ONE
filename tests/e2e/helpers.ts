@@ -62,7 +62,7 @@ export const mask = (page: Page, name?: string | RegExp) => name === undefined
 /** Reiter, unter denen ein Abschnitt stehen kann (siehe service/tidyPages.ts) */
 const TABS: [string, string[]][] = [
   ["Überblick", ["Annahme und Befund", "Prüfungen", "Stammdaten", "Ansprechpartner", "Standorte", "Interne Angaben", "Übersicht", "Termine", "Aufgaben und Checkliste"]],
-  ["Teile und Arbeit", ["Teile", "Arbeit und Kosten"]], ["Hersteller und Rückgabe", ["Hersteller und Austausch", "Altteile und Rückgabe"]],
+  ["Teile und Arbeit", ["Ausgeführte Arbeiten", "Teile", "Arbeit und Kosten"]], ["Hersteller und Rückgabe", ["Hersteller und Austausch", "Altteile und Rückgabe"]],
   ["Service", ["Tickets", "Aufträge", "Projekte", "Arbeitszeitblatt"]], ["Vertrieb und Verträge", ["Vertrieb", "Verträge"]],
   ["Verlauf und Reparaturen", ["Verlauf", "Reparatur und Wartung", "Herkunft aus dem Lager"]], ["Abhängigkeiten", ["Beziehungen", "Service-Map", "Auswirkung bei Ausfall", "Service Management"]],
   ["Zeiten und Material", ["Zeiten", "Material"]], ["Abrechnung", ["Positionen", "Vertragsdeckung", "Abrechnung", "Kosten und Marge"]], ["Guthaben und Leistungen", ["Guthaben und Kontingente", "Leistungen"]],

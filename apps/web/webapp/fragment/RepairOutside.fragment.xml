@@ -24,9 +24,8 @@
 				<HBox renderType="Bare" wrap="Wrap" justifyContent="End" class="repActions"><Button icon="sap-icon://pdf-attachment" type="Transparent" tooltip="{i18n>rep.loanPdf}: {d>serial}" press=".onLoanPdf"/><Button text="{i18n>rep.returnLoan}" type="Transparent" press=".onReturnLoan" visible="{= !!${d>/write} &amp;&amp; !${d>returnedOn} }" tooltip="{i18n>rep.returnLoan}: {d>serial}"/></HBox>
 			</ColumnListItem></items>
 		</Table>
-		<VBox renderType="Bare" class="nxStack" visible="{= !!${d>/exchange} || !!${d>/mayExchange} }"><Title text="{i18n>rep.exchange}" level="H3"/>
+		<VBox renderType="Bare" class="nxStack" visible="{= !!${d>/exchange} || !!${d>/mayExchange} }"><OverflowToolbar design="Transparent"><Title text="{i18n>rep.exchange}" level="H3"/><ToolbarSpacer/><Button id="exchange" text="{i18n>rep.exchangeDo}" type="Transparent" press=".onExchange" visible="{= !!${d>/mayExchange} }"/></OverflowToolbar>
 			<FlexBox wrap="Wrap" class="nxTiles nxFacts" visible="{= !!${d>/exchange} }"><ObjectAttribute title="{i18n>rep.oldSerial}" text="{d>/exchange/oldSerial}"/><ObjectAttribute title="{i18n>rep.newSerial}" text="{d>/exchange/newSerial}"/><ObjectAttribute title="{i18n>rep.consentBy}" text="{d>/exchange/consentBy}"/><ObjectAttribute title="{i18n>pur.reason}" text="{d>/exchange/reason}"/></FlexBox>
-			<Button id="exchange" text="{i18n>rep.exchangeDo}" type="Default" press=".onExchange" visible="{= !!${d>/mayExchange} }"/>
 		</VBox>
 	</VBox>
 </uxap:blocks></uxap:ObjectPageSubSection></uxap:subSections></uxap:ObjectPageSection>

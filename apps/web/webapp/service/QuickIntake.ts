@@ -12,6 +12,7 @@ import type BaseController from "../controller/BaseController";
 import { openRecord, type Field, type Values } from "../controller/RecordDialog";
 import { toDecimal } from "../model/supplyFormatter";
 import { ApiError, request } from "./Api";
+import { block } from "./formBlocks";
 import { NONE } from "./SupplyDialogs";
 
 const R = "/api/v1";
@@ -92,13 +93,13 @@ export default class QuickIntake {
 		const saved = await openRecord(this.owner, {
 			title: this.text("fd.quick"), saveText: this.text("fd.accept"), wide: true,
 			fields: [
-				{ name: "hint", label: "rep.note", type: "strip" }, ...(isNew ? customer : []),
-				{ name: "deviceName", label: "rep.deviceName", required: true }, ...(device ? [] : [{ name: "type", label: "assetType", type: "select", options: options("ciType.", TYPES) } satisfies Field]),
-				{ name: "manufacturer", label: "manufacturer", maxLength: 100 }, { name: "model", label: "assetModel", maxLength: 100 }, { name: "serialNumber", label: "serialNumber", maxLength: 100 }, { name: "serialMissingReason", label: "rep.serialMissing", maxLength: 300, visible: "!${r>/serialNumber}" },
-				{ name: "symptom", label: "rep.symptom", type: "area", required: true, maxLength: 5000 }, { name: "condition", label: "rep.condition", type: "area", required: true, maxLength: 5000 }, { name: "accessories", label: "rep.accessories", maxLength: 2000, required: true, hint: "rep.accessoriesHint" },
-				{ name: "backupDuty", label: "rep.backupDuty", type: "select", required: true, options: [NONE, ...options("rep.backup.", ["customer", "provider", "not_needed"])] }, { name: "accessDuty", label: "rep.accessDuty", type: "select", required: true, options: [NONE, ...options("rep.access.", ["not_needed", "customer_present", "on_request"])] },
-				{ name: "budgetLimit", label: "rep.budgetLimit", type: "number", hint: "rep.budgetHint" }, { name: "promisedOn", label: "rep.promisedOn", type: "date" }, { name: "storagePlace", label: "rep.storagePlace", maxLength: 100 },
-				...(this.may("ticket.create") ? [{ name: "openTicket", label: "order.ticket", type: "check", hint: "fd.ticketHint" } satisfies Field] : [])
+				{ name: "hint", label: "rep.note", type: "strip" }, ...(isNew ? block("customer", customer) : []),
+				...block("rep.device", [{ name: "deviceName", label: "rep.deviceName", required: true }, ...(device ? [] : [{ name: "type", label: "assetType", type: "select", options: options("ciType.", TYPES) } satisfies Field]),
+				{ name: "manufacturer", label: "manufacturer", maxLength: 100 }, { name: "model", label: "assetModel", maxLength: 100 }, { name: "serialNumber", label: "serialNumber", maxLength: 100 }, { name: "serialMissingReason", label: "rep.serialMissing", maxLength: 300, visible: "!${r>/serialNumber}" }]),
+				...block("mb.faultState", [{ name: "symptom", label: "rep.symptom", type: "area", required: true, maxLength: 5000 }, { name: "condition", label: "rep.condition", type: "area", required: true, maxLength: 5000 }, { name: "accessories", label: "rep.accessories", maxLength: 2000, required: true, hint: "rep.accessoriesHint" },
+				{ name: "backupDuty", label: "rep.backupDuty", type: "select", required: true, options: [NONE, ...options("rep.backup.", ["customer", "provider", "not_needed"])] }, { name: "accessDuty", label: "rep.accessDuty", type: "select", required: true, options: [NONE, ...options("rep.access.", ["not_needed", "customer_present", "on_request"])] }]),
+				...block("mb.next", [{ name: "promisedOn", label: "rep.promisedOn", type: "date" }, { name: "budgetLimit", label: "rep.budgetLimit", type: "number", hint: "rep.budgetHint" }, { name: "storagePlace", label: "rep.storagePlace", maxLength: 100 },
+				...(this.may("ticket.create") ? [{ name: "openTicket", label: "order.ticket", type: "check", hint: "fd.ticketHint" } satisfies Field] : [])])
 			],
 			data: {
 				hint: this.text("rep.noSecrets"), "customer.kind": "person", "customer.name": "", "customer.firstName": "", "customer.lastName": "", "customer.contact": "", "customer.phone": phone, "customer.email": mail, "customer.street": "", "customer.postalCode": "", "customer.city": "", separate: false, isKnown: false,

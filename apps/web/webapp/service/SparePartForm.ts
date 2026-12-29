@@ -3,6 +3,7 @@ import { O, R, type List } from "../controller/OrderBase";
 import { openRecord, type Field, type Option } from "../controller/RecordDialog";
 import { toDecimal, toInput } from "../model/supplyFormatter";
 import { request } from "./Api";
+import { block } from "./formBlocks";
 import linesEditor, { lineOptions, type LineField } from "./LinesEditor";
 import SupplyDialogs, { etag } from "./SupplyDialogs";
 
@@ -18,7 +19,7 @@ export async function editSpare(owner: BaseController, spare?: Spare, product?: 
 	const models: LineField[] = [{ name: "manufacturer", label: "manufacturer", required: true, maxLength: 100 }, { name: "model", label: "assetModel", required: true, maxLength: 100 }, { name: "quantity", label: "rep.perDevice", type: "number", required: true }];
 	const alternatives: LineField[] = [{ name: "id", label: "rep.sparePart", type: "select", options: others, required: true }, { name: "note", label: "pur.remark", maxLength: 300 }];
 	const article: LineField[] = [{ name: "name", label: "pur.product", type: "product", required: true, wide: true, hint: "rep.stockedHint" }];
-	const fields: Field[] = [{ name: "category", label: "rep.category", maxLength: 100 }, { name: "note", label: "pur.remark", type: "area" }, { name: "returnRequired", label: "rep.returnRequired", type: "check", hint: "rep.returnRequiredHint" }, { name: "depositAmount", label: "rep.deposit", type: "number" }, { name: "active", label: "fs.active", type: "check" }];
+	const fields: Field[] = [...block("rep.sparePart", [{ name: "category", label: "rep.category", maxLength: 100 }, { name: "note", label: "pur.remark", type: "area" }, { name: "active", label: "fs.active", type: "check" }]), ...block("rep.oldPart", [{ name: "returnRequired", label: "rep.returnRequired", type: "check", hint: "rep.returnRequiredHint" }, { name: "depositAmount", label: "rep.deposit", type: "number" }])];
 	return openRecord(owner, {
 		title: spare ? `${spare.name} (${spare.number})` : product?.name ?? owner.text("rep.spareCreate"), wide: true, fields,
 		data: { category: spare?.category ?? "", note: spare?.note ?? "", returnRequired: spare?.returnRequired ?? false, depositAmount: toInput(spare?.depositAmount, 2), active: spare?.active ?? true, products: [], product: [{ name: "", nameId: "" }], models: (spare?.models ?? [{ manufacturer: "", model: "", quantity: "1" }]).map((m) => ({ ...m, quantity: toInput(m.quantity) })), alternatives: spare?.alternatives.map((a) => ({ id: a.id, note: a.note })) ?? [], options: lineOptions("alternatives", alternatives) },
