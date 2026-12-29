@@ -31,6 +31,8 @@ export class Desk {
   }
   private async partner(name: string) { return (await this.get<{ value: Row[] }>(`${O}/BusinessPartners?$filter=startswith(Name,'${name}')&$select=ID`)).value[0]!.ID; }
 
+  private async product(name: string) { return (await this.get<{ value: Row[] }>(`${O}/Products?$filter=Name eq '${name}'&$select=ID`)).value[0]!.ID; }
+
   /** Ticket eines Kunden im gewünschten Zustand */
   async ticket(title: string, to: "new" | "answer" | "approval" | "confirm" = "new", partner = "Bäckerei") {
     const { ID } = await this.send("POST", `${O}/Tickets`, { Type: to === "approval" ? "request" : "incident", PartnerID: await this.partner(partner), Title: title, Description: "Beschreibung zum Vorgang" });
@@ -57,7 +59,7 @@ export class Desk {
     const { id } = await this.send<{ id: string }>("POST", `${R}/repairs`, { partnerId: await this.partner("Bäckerei"), deviceName: device, serialNumber: device.replace(/\W/g, "-"), symptom: "Startet nicht", condition: "Leichte Kratzer", accessories: "Netzteil", backupDuty: "customer", accessDuty: "customer_present", receive: true });
     await this.send("POST", `${R}/repairs/${id}/status`, { status: "diagnosis" });
     await this.send("PATCH", `${R}/repairs/${id}`, { diagnosis: "Netzteil defekt" });
-    await this.send("POST", `${R}/repairs/${id}/estimates`, { items: [{ kind: "labor", name: "Netzteil tauschen", quantity: "1", unit: "Std.", unitPrice: "100" }] });
+    await this.send("POST", `${R}/repairs/${id}/estimates`, { items: [{ productId: await this.product("Werkstattarbeit"), description: "Netzteil tauschen", quantity: "1", unitPrice: "100" }] });
     return id;
   }
 

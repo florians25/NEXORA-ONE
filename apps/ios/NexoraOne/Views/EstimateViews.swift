@@ -48,7 +48,7 @@ private struct EstimateSection: View {
         let e = estimate
         Section(L("estimate.revision", e.revision)) {
             state(e)
-            ForEach(Array(e.items.enumerated()), id: \.offset) { _, item in LabeledContent(item.name, value: Format.euro(item.net)) }
+            ForEach(Array(e.items.enumerated()), id: \.offset) { _, item in LabeledContent(item.title, value: Format.euro(item.net)) }
             LabeledContent(L("estimate.gross"), value: Format.euro(e.gross)).bold()
             NavigationLink { DocumentView(title: L("estimate.title")) { try await model.api.estimatePaper(e.id) } } label: { Label(L("estimate.pdf"), systemImage: "doc.text") }
             if e.signature.signed != nil {

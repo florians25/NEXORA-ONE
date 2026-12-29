@@ -145,7 +145,7 @@ describe("Verbraucher im Portal", () => {
     }
     await ok(tech.call("POST", `${R}/repairs/${id}/status`, { status: "diagnosis" }, any));
     await ok(tech.call("PATCH", `${R}/repairs/${id}`, { diagnosis: "Netzteil defekt" }, any));
-    await ok(tech.call("POST", `${R}/repairs/${id}/estimates`, { items: [{ kind: "part", name: "Netzteil", quantity: "1", unitPrice: "80" }] }, any), 201);
+    await ok(tech.call("POST", `${R}/repairs/${id}/estimates`, { items: [{ productId: (await sys.owner.query("SELECT id FROM product WHERE name = 'Hauptplatine Kassenterminal K3'")).rows[0].id, quantity: "1", unitPrice: "80" }] }, any), 201);
     const { estimate } = await ok(mara.get(`${R}/portal/repairs/${id}`));
     expect(estimate).toMatchObject({ decidable: true, acceptable: false, gross: "95.20" });
     const decide = (decision: string) => mara.call("POST", `${R}/portal/repairs/${id}/estimate-decision`, { decision, name: "Mara Lindental", estimateId: estimate.id, sha256: estimate.sha256 });

@@ -45,7 +45,7 @@ async function repair(): Promise<string> {
 }
 async function estimate() {
   const order = await repair();
-  const { id } = await ok(post(tech, `repairs/${order}/estimates`, { items: [{ kind: "part", name: "Netzteil", quantity: "1", unitPrice: "80" }] }), 201);
+  const { id } = await ok(post(tech, `repairs/${order}/estimates`, { items: [{ productId: (await sys.owner.query("SELECT id FROM product WHERE name = 'Hauptplatine Kassenterminal K3'")).rows[0].id, quantity: "1", unitPrice: "80" }] }), 201);
   const view = async () => (await ok(tech.get(`${R}/repairs/${order}`))) as Json;
   return { order, id: id as string, view, sha256: (await view()).estimates[0].sha256 as string };
 }
@@ -72,7 +72,7 @@ describe("Persönlicher Link", () => {
     expect((await sys.owner.query("SELECT count(*)::int AS n FROM audit_event WHERE changes::text LIKE $1", [`%${rows[0].token_hash}%`])).rows[0].n).toBe(0);
 
     const seen = await ok(post(guest, "sign/open", { token }));
-    expect(seen).toMatchObject({ state: "open", name: "Mara Lindental", document: "Kostenvoranschlag", net: "80.00", gross: "95.20", sha256: e.sha256, items: [{ name: "Netzteil", optional: false }] });
+    expect(seen).toMatchObject({ state: "open", name: "Mara Lindental", document: "Kostenvoranschlag", net: "80.00", gross: "95.20", sha256: e.sha256, items: [{ name: "Hauptplatine Kassenterminal K3", optional: false }] });
     expect((await e.view()).estimates[0].signature.request).toMatchObject({ status: "open", openedAt: expect.any(String) });
     const original = await guest.raw("POST", `${R}/sign/document`, { payload: { token } });
     expect(createHash("sha256").update(original.rawPayload).digest("hex")).toBe(e.sha256);

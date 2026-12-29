@@ -31,7 +31,7 @@ export function RepairsPage() {
 /** Schritte aus Kundensicht; alles zwischen Freigabe und Fertigmeldung ist „in Reparatur“. */
 const STEPS = ["received", "diagnosis", "waiting_approval", "in_repair", "ready"];
 const AT: Record<string, number> = { registered: 0, parts: 3, external: 3, quality: 3, handed_over: STEPS.length, closed: STEPS.length };
-interface Estimate { acceptable: boolean; signed: boolean; id: string; sha256: string; revision: number; net: string; tax: string; gross: string; note: string; status: string; validUntil: string; decidable: boolean; decidedBy: string | null; decidedAt: string | null; items: { name: string; quantity: string; unit: string; net: string }[] }
+interface Estimate { acceptable: boolean; signed: boolean; id: string; sha256: string; revision: number; net: string; tax: string; gross: string; note: string; status: string; validUntil: string; decidable: boolean; decidedBy: string | null; decidedAt: string | null; items: { name: string; description: string; quantity: string; unit: string; net: string }[] }
 interface Erasure { id: string; subject: string; action: string; method: string; status: string; decidable: boolean }
 interface Data {
   number: string; device: string; status: string; outcome: string | null; hasIntake: boolean; hasReport: boolean; estimate: Estimate | null; files: { id: string; fileName: string }[]; steps: { status: string; at: string }[]; erasures: Erasure[];
@@ -54,7 +54,7 @@ export function RepairPage({ id }: PageProps) {
     {o.status !== "cancelled" && <Steps steps={STEPS.map((s) => t(`por.repairStep.${s}`))} current={AT[o.status] ?? STEPS.indexOf(o.status)}/>}
     {e && <Card attention={e.decidable} title={t("por.estimate")}>
       <Status text={estimateText(e)} tone={e.status === "accepted" ? "success" : e.status === "sent" ? "warning" : "none"}/>
-      <List label={t("por.estimate")} items={e.items}>{(i) => <span className="nx-split"><span>{`${decimal(i.quantity)} ${i.unit} ${i.name}`}</span><span className="nx-amount">{money(i.net)}</span></span>}</List>
+      <List label={t("por.estimate")} items={e.items}>{(i) => <span className="nx-split"><span>{`${decimal(i.quantity)} ${i.unit} ${i.name}`}{i.description && <Muted> {i.description}</Muted>}</span><span className="nx-amount">{money(i.net)}</span></span>}</List>
       <Facts row items={[[t("por.estimate.net"), money(e.net)], [t("por.estimate.tax"), money(e.tax)], [t("por.estimate.gross"), <strong key="g">{money(e.gross)}</strong>]]}/>
       <Prose>{e.note}</Prose>
       {e.decidable && !e.acceptable && <Note tone="info">{t("por.consumerAccept")}</Note>}

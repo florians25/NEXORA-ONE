@@ -46,7 +46,7 @@ async function load(c: Client, kind: Kind, id: string): Promise<Subject> {
        FROM repair_estimate e JOIN repair_order o ON o.id = e.order_id JOIN business_partner b ON b.id = o.partner_id LEFT JOIN contact k ON k.id = o.contact_id LEFT JOIN repair_estimate_decision d ON d.estimate_id = e.id WHERE e.id = $1`, [id])).rows[0];
     const paper = e && await readPaper(c, "estimate", id);
     if (!paper) throw new AppError(404, "NOT_FOUND");
-    const items = (await c.query(`SELECT id, name, '' AS description, quantity::text, unit, net_amount::text AS net, false AS optional FROM repair_estimate_item WHERE estimate_id = $1 ORDER BY position`, [id])).rows as Item[];
+    const items = (await c.query(`SELECT id, name, description, quantity::text, unit, net_amount::text AS net, false AS optional FROM repair_estimate_item WHERE estimate_id = $1 ORDER BY position`, [id])).rows as Item[];
     return { kind, id, orderId: e.order_id, partnerId: e.partner_id, number: paper.number, name: "Kostenvoranschlag", title: e.device_name, status: e.status, validUntil: e.valid, sha256: paper.sha256, file: paper.file, net: e.net, tax: e.tax, gross: e.gross, items, contact: e.contact, email: e.email, customer: e.customer, decidedAt: e.decided };
   }
   const d = (await c.query(`SELECT d.*, ${DATES} FROM sales_document d WHERE d.id = $1 AND d.kind = 'quote'`, [id])).rows[0] as DocumentRow | undefined;

@@ -33391,7 +33391,7 @@
     },
     "/api/v1/repairs/{id}/estimate-draft": {
       "get": {
-        "summary": "Vorschlag für den Voranschlag aus erfasster Zeit, geplanten Teilen und Kosten",
+        "summary": "Vorschlag für den Voranschlag aus erfasster Zeit, geplanten Teilen und Kosten. Zeilen ohne passenden Artikel haben productId null; label nennt, wofür er fehlt",
         "tags": [
           "repair"
         ],
@@ -33413,9 +33413,52 @@
         }
       }
     },
+    "/api/v1/repairs/{id}/estimate-products/{productId}": {
+      "get": {
+        "summary": "Artikel als Vorschlag für eine Position des Voranschlags, mit dem Preis dieses Kunden",
+        "tags": [
+          "repair"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{1,11}(\\.\\d{1,3})?$"
+            },
+            "in": "query",
+            "name": "quantity",
+            "required": false,
+            "description": "Menge als Zeichenkette, bis zu drei Nachkommastellen"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "productId",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
     "/api/v1/repairs/{id}/estimates": {
       "post": {
-        "summary": "Kostenvoranschlag als unveränderliche Fassung ausstellen; der Auftrag wartet danach auf die Freigabe. Eine offene Fassung wird ersetzt. Verlangt If-Match",
+        "summary": "Kostenvoranschlag als unveränderliche Fassung ausstellen; der Auftrag wartet danach auf die Freigabe. Eine offene Fassung wird ersetzt. Jede Position nennt einen aktiven Artikel (sonst 422 an items/N/name); Bezeichnung, Einheit und Steuerklasse kommen aus ihm. Verlangt If-Match",
         "tags": [
           "repair"
         ],
@@ -33448,46 +33491,30 @@
                       "type": "object",
                       "additionalProperties": false,
                       "required": [
-                        "kind",
-                        "name",
                         "quantity",
                         "unitPrice"
                       ],
                       "properties": {
-                        "kind": {
-                          "type": "string",
-                          "enum": [
-                            "labor",
-                            "part",
-                            "flat",
-                            "charge"
-                          ]
+                        "productId": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "format": "uuid"
                         },
-                        "name": {
+                        "description": {
                           "type": "string",
-                          "maxLength": 200
+                          "maxLength": 500
                         },
                         "quantity": {
                           "type": "string",
                           "pattern": "^\\d{1,11}(\\.\\d{1,3})?$",
                           "description": "Menge als Zeichenkette, bis zu drei Nachkommastellen"
                         },
-                        "unit": {
-                          "type": "string",
-                          "maxLength": 20
-                        },
                         "unitPrice": {
                           "type": "string",
                           "pattern": "^\\d{1,10}(\\.\\d{1,4})?$",
                           "description": "Preis als Zeichenkette, bis zu vier Nachkommastellen"
-                        },
-                        "taxClass": {
-                          "type": "string",
-                          "enum": [
-                            "standard",
-                            "reduced",
-                            "exempt"
-                          ]
                         }
                       }
                     }
@@ -34858,6 +34885,9 @@
                               "name": {
                                 "type": "string"
                               },
+                              "description": {
+                                "type": "string"
+                              },
                               "quantity": {
                                 "type": "string",
                                 "description": "Dezimalzahl als Zeichenkette"
@@ -35557,6 +35587,20 @@
                     "type": "integer",
                     "minimum": 1,
                     "maximum": 60
+                  },
+                  "laborProductId": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uuid"
+                  },
+                  "diagnosisProductId": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uuid"
                   }
                 }
               }

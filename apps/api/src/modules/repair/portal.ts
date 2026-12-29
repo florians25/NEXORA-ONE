@@ -20,7 +20,7 @@ const summary = { id: str, number: str, device: str, serialNumber: str, status: 
 const estimateSchema = {
   type: ["object", "null"], properties: {
     id: str, revision: { type: "integer" }, status: str, note: str, validUntil: str, net: amount, tax: amount, gross: amount, createdAt: str, sha256: { type: "string", description: "Prüfsumme des PDF; für die Entscheidung unverändert zurücksenden" }, decidable: { type: "boolean" }, signed: { type: "boolean", description: "unterschriebene Fassung vorhanden" }, acceptable: { type: "boolean", description: "false: Verbraucher; annehmen nur außerhalb des Portals" },
-    decidedBy: maybe, decidedAt: maybe, decisionNote: maybe, items: { type: "array", items: { type: "object", properties: { name: str, quantity: amount, unit: str, unitPrice: amount, net: amount } } },
+    decidedBy: maybe, decidedAt: maybe, decisionNote: maybe, items: { type: "array", items: { type: "object", properties: { name: str, description: str, quantity: amount, unit: str, unitPrice: amount, net: amount } } },
   },
 } as const;
 const detailSchema = {
@@ -67,7 +67,7 @@ export async function portalRepairRoutes(app: FastifyInstance, { db, stores }: {
       const [more] = await rows(`SELECT symptom, accessories, condition, diagnosis, work_summary AS "workSummary", backup_duty AS "backupDuty", EXISTS (SELECT 1 FROM repair_paper WHERE order_id = $1 AND kind = 'intake') AS "hasIntake", EXISTS (SELECT 1 FROM repair_paper WHERE order_id = $1 AND kind = 'report') AS "hasReport" FROM repair_order WHERE id = $1`);
       const [estimate] = await rows(
         `SELECT e.id, e.revision, e.status, e.note, e.valid_until::text AS "validUntil", e.net_total::text AS net, e.tax_total::text AS tax, e.gross_total::text AS gross, e.created_at AS "createdAt", r.sha256, d.name AS "decidedBy", d.created_at AS "decidedAt", d.note AS "decisionNote",
-                ARRAY(SELECT json_build_object('name', i.name, 'quantity', i.quantity::text, 'unit', i.unit, 'unitPrice', i.unit_price::text, 'net', i.net_amount::text) FROM repair_estimate_item i WHERE i.estimate_id = e.id ORDER BY i.position) AS items
+                ARRAY(SELECT json_build_object('name', i.name, 'description', i.description, 'quantity', i.quantity::text, 'unit', i.unit, 'unitPrice', i.unit_price::text, 'net', i.net_amount::text) FROM repair_estimate_item i WHERE i.estimate_id = e.id ORDER BY i.position) AS items
          FROM repair_estimate e JOIN repair_paper r ON r.kind = 'estimate' AND r.document_id = e.id LEFT JOIN repair_estimate_decision d ON d.estimate_id = e.id WHERE e.order_id = $1 ORDER BY e.revision DESC LIMIT 1`);
       const steps = await rows("SELECT to_status AS status, created_at AS at FROM repair_event WHERE order_id = $1 AND kind = 'status' ORDER BY created_at, id");
       const erasures = await rows(`SELECT id, action, subject, method, status, decided_by AS "decidedBy", decided_at AS "decidedAt", executed_at AS "executedAt" FROM repair_erasure WHERE order_id = $1 AND status <> 'withdrawn' ORDER BY created_at DESC`);
