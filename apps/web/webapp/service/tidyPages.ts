@@ -12,7 +12,6 @@ import type ObjectPageSection from "sap/uxap/ObjectPageSection";
 /** Welche Abschnitte sich einen Reiter teilen: Überschrift des Reiters → Überschriften der Abschnitte (Textschlüssel) */
 const FILES = ["photo.title", "rep.files", "doc.nav", "flow.title", "con.history", "history"];
 const TABS: Record<string, Record<string, string[]>> = {
-	Repair: { "tab.overview": ["rep.intakeFindings", "rep.checks"], "tab.partsWork": ["rep.parts", "rep.work"], "tab.makerReturn": ["rep.outside", "rep.returnSection"], "tab.files": FILES },
 	Partner: { "tab.overview": ["masterData", "contacts", "sites", "internalData"], "tab.service": ["tickets", "orders", "prj.nav", "ts.title"], "tab.salesContracts": ["sal.title", "con.nav"], "tab.files": FILES },
 	Asset: { "tab.overview": ["masterData", "internalData"], "tab.history": ["fd.history", "rep.assetSection", "pur.asset.origin"], "tab.dependencies": ["relations", "ci.map", "ciImpact", "itm.processes"], "tab.files": FILES },
 	Order: { "tab.overview": ["order.overview", "appointments", "order.checklist"], "tab.timesMaterial": ["order.times", "pur.material"], "tab.billing": ["positions", "con.coverageTitle"], "tab.files": ["reports", ...FILES] },
@@ -47,8 +46,8 @@ function joinSections(view: View, page: ObjectPageLayout) {
 
 /** Kopfzeile: der wichtigste Schritt, Bearbeiten und eine weitere Aktion bleiben sichtbar, der Rest steht im Menü „…“ */
 const SHOWN = 3;
-function calmActions(buttons: Control[]) {
-	const visible = buttons.filter((b) => b.getVisible() && b.isA("sap.m.Button")) as Button[];
+export function calmActions(buttons: Control[]) {
+	const visible = buttons.filter((b) => b.getVisible() && b.isA("sap.m.Button") && !!(b as Button).getText()) as Button[];
 	const rank = (b: Button) => (b.getType() === "Emphasized" ? 0 : b.getId().endsWith("--edit") ? 1 : b.getType() === "Transparent" ? 3 : 2);
 	const first = [...visible].sort((a, b) => rank(a) - rank(b)).slice(0, visible.length === SHOWN + 1 ? SHOWN + 1 : SHOWN);
 	for (const b of visible) {

@@ -4,12 +4,12 @@
 			<f:heading><Title text="{i18n>rep.repairs}" level="H1"/></f:heading>
 			<f:actions>
 				<Button id="quickIntake" text="{i18n>fd.quick}" type="Emphasized" press=".onQuickIntake" visible="{= !!${session>/can/repair_write} }"/>
-				<Button id="batch" text="{i18n>rep.batch}" press=".onBatch" visible="{= !!${session>/can/repair_write} }"/>
+				<Button id="batch" text="{i18n>rep.batch}" press=".onBatch" visible="{= !!${session>/can/repair_write} }"><layoutData><OverflowToolbarLayoutData priority="AlwaysOverflow"/></layoutData></Button>
 				<Button id="create" text="{i18n>rep.create}" press=".onCreate" visible="{= !!${session>/can/repair_write} }"/>
 				<SegmentedButton id="mode" selectedKey="{filter>/mode}" selectionChange=".onMode" ariaLabelledBy="modeLabel"><items><SegmentedButtonItem key="board" icon="sap-icon://screen-split-three" text="{i18n>rep.board}"/><SegmentedButtonItem key="table" icon="sap-icon://list" text="{i18n>rep.list}"/></items></SegmentedButton>
-				<Button id="templates" text="{i18n>rep.templates}" press=".onTemplates" visible="{= !!${session>/can/repair_release} }"/>
-				<Button id="faultCodes" text="{i18n>rep.faultCodes}" press=".onFaultCodes" visible="{= !!${session>/can/repair_release} }"/>
-				<Button id="settings" text="{i18n>rep.settings}" press=".onSettings" visible="{= !!${session>/can/tenant_write} }"/>
+				<Button id="templates" text="{i18n>rep.templates}" press=".onTemplates" visible="{= !!${session>/can/repair_release} }"><layoutData><OverflowToolbarLayoutData priority="AlwaysOverflow"/></layoutData></Button>
+				<Button id="faultCodes" text="{i18n>rep.faultCodes}" press=".onFaultCodes" visible="{= !!${session>/can/repair_release} }"><layoutData><OverflowToolbarLayoutData priority="AlwaysOverflow"/></layoutData></Button>
+				<Button id="settings" text="{i18n>rep.settings}" press=".onSettings" visible="{= !!${session>/can/tenant_write} }"><layoutData><OverflowToolbarLayoutData priority="AlwaysOverflow"/></layoutData></Button>
 			</f:actions>
 		</f:DynamicPageTitle></f:title>
 		<f:header><f:DynamicPageHeader pinnable="false"><VBox renderType="Bare" class="nxStack">
@@ -18,9 +18,8 @@
 				<nx:Kpi label="{i18n>rep.openRepairs}" value="{b>/open}" press=".onKpi" app:filter="open=1"/><nx:Kpi label="{i18n>rep.overdue}" value="{b>/overdue}" state="{= ${b>/overdue} > 0 ? 'Error' : 'None' }" press=".onKpi" app:filter="overdue=1"/>
 				<nx:Kpi label="{i18n>rep.status.waiting_approval}" value="{b>/waiting}" press=".onKpi" app:filter="status=waiting_approval"/><nx:Kpi label="{i18n>rep.toCollect}" value="{b>/ready}" press=".onKpi" app:filter="status=ready"/>
 			</VBox>
-			<HBox renderType="Bare" alignItems="Center"><SearchField id="scan" width="22rem" placeholder="{i18n>lbl.scan}" ariaLabelledBy="scanLabel" search=".onScan"/><nx:ScanButton id="camera" type="Transparent" press=".onCamera"/></HBox><core:InvisibleText id="scanLabel" text="{i18n>lbl.scan}"/>
 			<FlexBox id="bar" wrap="Wrap" alignItems="End" class="nxTiles nxFilterBar" visible="{= ${filter>/mode} !== 'board' }"/>
-			<FlexBox wrap="Wrap" alignItems="Center" class="nxChips nxRow" visible="{= ${filter>/mode} === 'board' }"><CheckBox id="mine" text="{i18n>rep.mine}" selected="{b>/mine}" select=".onMine"/><Button id="refresh" icon="sap-icon://refresh" type="Transparent" tooltip="{i18n>rep.refresh}" press=".onRefresh"/></FlexBox>
+			<FlexBox renderType="Bare" wrap="Wrap" alignItems="Center" class="nxRow"><HBox renderType="Bare" alignItems="Center"><SearchField id="scan" width="22rem" placeholder="{i18n>lbl.scan}" ariaLabelledBy="scanLabel" search=".onScan"/><nx:ScanButton id="camera" type="Transparent" press=".onCamera"/></HBox><CheckBox id="mine" text="{i18n>rep.mine}" selected="{b>/mine}" select=".onMine" visible="{= ${filter>/mode} === 'board' }"/><Button id="refresh" icon="sap-icon://refresh" type="Transparent" tooltip="{i18n>rep.refresh}" press=".onRefresh" visible="{= ${filter>/mode} === 'board' }"/><core:InvisibleText id="scanLabel" text="{i18n>lbl.scan}"/></FlexBox>
 		</VBox></f:DynamicPageHeader></f:header>
 		<f:content><VBox renderType="Bare" class="nxStack">
 			<VBox renderType="Bare" visible="{= ${filter>/mode} === 'board' }" busy="{b>/loading}" busyIndicatorDelay="400">

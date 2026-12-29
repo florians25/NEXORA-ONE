@@ -3,6 +3,7 @@ import Button from "sap/m/Button";
 import Dialog from "sap/m/Dialog";
 import MessageBox from "sap/m/MessageBox";
 import MessageToast from "sap/m/MessageToast";
+import type VBox from "sap/m/VBox";
 import type Control from "sap/ui/core/Control";
 import HashChanger from "sap/ui/core/routing/HashChanger";
 import type ObjectPageLayout from "sap/uxap/ObjectPageLayout";
@@ -130,11 +131,21 @@ interface Section { type: string; id: string; partnerId: () => string | null }
 const sections = new WeakMap<BaseController, Section>();
 const allowed = (owner: BaseController) => owner.session().permissions.includes("document.read");
 
+/** Seiten mit Reitern statt Abschnitten haben einen Platz `filesHost`; dorthin kommt nur der Inhalt des Abschnitts. */
+export function addToFiles(owner: BaseController, section: ObjectPageSection): boolean {
+	const host = owner.byId("filesHost") as VBox | undefined;
+	if (!host) return false;
+	for (const part of section.getSubSections()) for (const block of part.removeAllBlocks() as unknown as Control[]) host.addItem(block);
+	section.destroy();
+	return true;
+}
 /** Hängt den Abschnitt an eine Objektseite, `back` Abschnitte vor das Ende; geladen wird er danach mit `loadDocumentSection`. */
 export async function addDocumentSection(owner: BaseController, back = 0) {
 	if (!allowed(owner)) return;
 	owner.setJson("docs", { value: [], count: 0, loading: true });
-	const page = owner.byId("page") as ObjectPageLayout, section = await owner.loadFragment({ name: "nexora.web.fragment.DocSection", addToDependents: false }) as ObjectPageSection;
+	const section = await owner.loadFragment({ name: "nexora.web.fragment.DocSection", addToDependents: false }) as ObjectPageSection;
+	if (addToFiles(owner, section)) return;
+	const page = owner.byId("page") as ObjectPageLayout;
 	page.insertSection(section, page.getSections().length - back);
 }
 /** `type` ist ein verknüpfbarer Typ oder "partner" für alle Dateien eines Kunden. */

@@ -109,6 +109,8 @@ export function filtersOf(fields: ListField[], state: State): Filter[] {
 	});
 }
 
+/** So viele Filter stehen immer da, die übrigen hinter „Weitere Filter“ */
+const COMMON = 5;
 const STANDARD = "std";
 const RESERVED = ["v", "newFor"];
 
@@ -121,6 +123,9 @@ export default class ListSupport {
 	private readonly defaults: State;
 	private readonly writers: Record<string, (value: string) => void> = {};
 	private readonly columnDefaults: string[];
+	private readonly rare: { key: string; item: Control }[] = [];
+	private more: Button;
+	private moreOpen = false;
 	private variants: VariantManagement;
 	private views: SavedView[] = [];
 	private defaultId: string | null = null;
@@ -177,6 +182,7 @@ export default class ListSupport {
 		const model = this.owner.json("filter");
 		model.setData({ ...this.state }, true);
 		for (const [key, write] of Object.entries(this.writers)) write(this.state[key]);
+		this.showRare();
 		this.applyColumns();
 		this.showView();
 		this.config.onState?.(this.state);
@@ -229,6 +235,7 @@ export default class ListSupport {
 		const bar = this.owner.byId(this.config.bar) as FlexBox;
 		this.buildVariants();
 		bar.addItem(this.variants);
+		const rare = this.config.fields.length > COMMON + 1 ? this.config.fields.slice(COMMON) : [];
 		for (const field of this.config.fields) {
 			const id = this.owner.getView()!.createId(`filter-${field.key}`);
 			const label = this.owner.text(field.label);
@@ -237,9 +244,24 @@ export default class ListSupport {
 			// Ein über die Adresse gesetzter Wert bleibt sichtbar, sonst ließe er sich nicht erkennen
 			if (field.available) { item.setVisible(false); field.available.then((yes) => item.setVisible(yes || !!this.state[field.key]), () => undefined); }
 			bar.addItem(item);
+			if (rare.includes(field)) this.rare.push({ key: field.key, item });
+		}
+		if (rare.length) {
+			const label = () => { this.more.setText(this.owner.text(this.moreOpen ? "ls.fewerFilters" : "ls.moreFilters", [String(rare.length)])); };
+			this.more = new Button(this.owner.getView()!.createId("moreFilters"), { type: "Transparent", press: () => {
+				this.moreOpen = !this.moreOpen;
+				try { localStorage.setItem(`nexora.filters.${this.config.list}`, this.moreOpen ? "1" : ""); } catch { /* gesperrter Speicher: gilt nur jetzt */ }
+				label(); this.showRare();
+			} });
+			try { this.moreOpen = !!localStorage.getItem(`nexora.filters.${this.config.list}`); } catch { /* zugeklappt */ }
+			label();
+			bar.addItem(this.more);
+			this.showRare();
 		}
 		bar.addItem(new Button({ text: this.owner.text("resetFilter"), type: "Transparent", press: () => this.reset() }));
 	}
+	/** Seltene Filter stehen erst auf Wunsch da; einer mit Wert bleibt sichtbar, sonst wäre die Liste unerklärlich kurz */
+	private showRare() { for (const { key, item } of this.rare) item.toggleStyleClass("nxRare", !this.moreOpen && this.state[key] === this.defaults[key]); }
 	private control(field: ListField, id: string, label: string): Control {
 		const { key } = field;
 		const change = (value: string) => this.set({ [key]: value });

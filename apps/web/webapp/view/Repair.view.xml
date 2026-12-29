@@ -1,11 +1,10 @@
-<mvc:View controllerName="nexora.web.controller.Repair" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:uxap="sap.uxap" xmlns:nx="nexora.web.control">
-	<uxap:ObjectPageLayout useIconTabBar="true" id="page" visible="{= ${d>/state} === 'ready' }" upperCaseAnchorBar="false">
-		<uxap:headerTitle>
-			<uxap:ObjectPageDynamicHeaderTitle>
-				<uxap:breadcrumbs><Breadcrumbs><Link text="{i18n>rep.repairs}" press=".onNavBack"/></Breadcrumbs></uxap:breadcrumbs>
-				<uxap:heading><Title id="title" text="{d>/number} · {d>/deviceName}" level="H1" wrapping="true"/></uxap:heading>
-				<uxap:content><ObjectStatus id="status" text="{path: 'd>/status', formatter: '.rf.status'}" state="{path: 'd>/status', formatter: '.rf.statusState'}"/></uxap:content>
-				<uxap:actions>
+<mvc:View controllerName="nexora.web.controller.Repair" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:f="sap.f" xmlns:core="sap.ui.core" xmlns:form="sap.ui.layout.form">
+	<f:DynamicPage id="page" backgroundDesign="List" preserveHeaderStateOnScroll="false" visible="{= ${d>/state} === 'ready' }">
+		<f:title><f:DynamicPageTitle>
+			<f:breadcrumbs><Breadcrumbs><Link text="{i18n>rep.repairs}" press=".onNavBack"/></Breadcrumbs></f:breadcrumbs>
+			<f:heading><Title id="title" text="{d>/number} · {d>/deviceName}" level="H1" wrapping="true"/></f:heading>
+			<f:content><ObjectStatus id="status" text="{path: 'd>/status', formatter: '.rf.status'}" state="{path: 'd>/status', formatter: '.rf.statusState'}"/></f:content>
+			<f:actions>
 					<Button id="next" text="{d>/nextText}" type="Emphasized" press=".onNext" enabled="{= !!${d>/nextOpen} }" visible="{= !!${d>/next} }"/>
 					<Button id="more" text="{i18n>rep.moreSteps}" ariaHasPopup="Menu" press=".onMore" visible="{= !!${d>/moreSteps} }"/>
 					<Button id="edit" text="{i18n>edit}" press=".onEdit" visible="{= !!${d>/editable} }"/>
@@ -15,34 +14,85 @@
 					<Button id="recordDevice" text="{i18n>fd.record}" press=".onRecordDevice" visible="{= !!${d>/editable} &amp;&amp; !${d>/ciId} &amp;&amp; !!${session>/can/ci_write} }"/>
 					<Button id="intakePdf" text="{i18n>rep.intakePdf}" icon="sap-icon://pdf-attachment" press=".onIntakePdf"/>
 					<Button id="reportPdf" text="{i18n>rep.reportPdf}" icon="sap-icon://pdf-attachment" press=".onReportPdf" visible="{= ${d>/status} !== 'registered' &amp;&amp; ${d>/status} !== 'received' }"/>
-				</uxap:actions>
-			</uxap:ObjectPageDynamicHeaderTitle>
-		</uxap:headerTitle>
-		<uxap:headerContent>
-			<VBox renderType="Bare" class="nxStack purHead">
-				<VBox renderType="Bare" class="repProgress"><Label id="progressLabel" text="{i18n>rep.progress}"/><ProgressIndicator percentValue="{d>/progress}" displayValue="{path: 'd>/status', formatter: '.rf.status'}" state="{path: 'd>/status', formatter: '.rf.statusState'}" ariaLabelledBy="progressLabel" width="100%"/></VBox>
-				<VBox renderType="Bare" class="nxKpis">
-					<nx:Kpi label="{i18n>rep.toBill}" value="{path: 'd>/net', formatter: '.of.money'}" hint="{path: 'd>/billing', formatter: '.rf.billing'}"/>
-					<nx:Kpi label="{i18n>rep.approvedLimit}" value="{path: 'd>/approval/limit', formatter: '.of.money'}" hint="{= ${d>/approval/overBudget} ? ${i18n>rep.overBudget} : ${d>/approval/authorised} ? ${i18n>rep.authorised} : ${i18n>rep.notAuthorised} }" state="{= ${d>/approval/overBudget} ? 'Error' : ${d>/approval/authorised} ? 'Success' : 'Warning' }"/>
-					<nx:Kpi label="{i18n>rep.promisedOn}" value="{path: 'd>/promisedOn', formatter: '.of.day'}" hint="{= ${d>/overdue} ? ${i18n>rep.overdue} : '' }" state="{= ${d>/overdue} ? 'Error' : 'None' }"/>
-				</VBox>
+					<Button id="invoiceNow" text="{i18n>rep.createInvoice}" press=".onCreateInvoice" visible="{= !!${d>/mayInvoice} }"/>
+			</f:actions>
+		</f:DynamicPageTitle></f:title>
+		<f:header><f:DynamicPageHeader pinnable="false"><VBox renderType="Bare" class="nxStack">
+				<HBox id="steps" renderType="Bare" class="nxPath nxPathLong" visible="{= ${d>/status} !== 'cancelled' }" items="{path: 'd>/steps', templateShareable: false}"><Text text="{d>name}"><customData><core:CustomData key="state" value="{d>state}" writeToDom="true"/></customData></Text></HBox>
 				<FlexBox wrap="Wrap" class="nxTiles nxFacts">
-					<ObjectAttribute title="{i18n>customer}" text="{d>/partnerName}" active="true" press=".onOpenPartner"/><ObjectStatus title="{i18n>fd.care}" text="{= [${d>/walkIn} ? ${i18n>fd.walkIn} : '', ${d>/ciManaged} === false ? ${i18n>fd.foreign} : ''].filter(Boolean).join(' · ') }" state="Information" visible="{= !!${d>/walkIn} || ${d>/ciManaged} === false }"/><ObjectAttribute title="{i18n>rep.device}" text="{d>/ciName}" active="true" press=".onOpenDevice" visible="{= !!${d>/ciId} }"/>
-					<ObjectAttribute title="{i18n>serialNumber}" text="{= ${d>/serialNumber} || ${d>/serialMissingReason} || '–' }"/><ObjectAttribute title="{i18n>order.ticket}" text="{d>/taskNumber}" active="true" press=".onOpenTicket" visible="{= !!${d>/taskNumber} }"/>
-					<ObjectAttribute title="{i18n>rep.assignee}" text="{= ${d>/assigneeName} || '–' }"/><ObjectAttribute title="{i18n>rep.storagePlace}" text="{d>/storagePlace}" visible="{= !!${d>/storagePlace} }"/><ObjectAttribute title="{i18n>rep.contract}" text="{d>/contractNumber}" visible="{= !!${d>/contractNumber} }"/>
+					<ObjectAttribute title="{i18n>customer}" text="{d>/partnerName}" active="true" press=".onOpenPartner"/>
+					<ObjectAttribute title="{i18n>serialNumber}" text="{= ${d>/serialNumber} || ${d>/serialMissingReason} || '–' }"/>
+					<ObjectAttribute title="{i18n>rep.assignee}" text="{= ${d>/assigneeName} || '–' }"/>
+					<ObjectStatus title="{i18n>rep.promisedOn}" text="{path: 'd>/promisedOn', formatter: '.of.day'}" state="{= ${d>/overdue} ? 'Error' : 'None' }"/>
 					<ObjectStatus title="{i18n>rep.toCollect}" text="{d>/pickup}" visible="{= !!${d>/pickup} }"/>
 					<ObjectStatus title="{i18n>rep.outcomeLabel}" text="{path: 'd>/outcome', formatter: '.rf.outcome'}" state="{path: 'd>/outcome', formatter: '.rf.outcomeState'}" visible="{= !!${d>/outcome} }"/>
 				</FlexBox>
-				<VBox renderType="Bare" class="nxStack" visible="{= !!${d>/rework} }"><MessageStrip id="rework" type="Information" showIcon="true" text="{d>/rework}"/>
-					<HBox renderType="Bare" wrap="Wrap" class="nxChips"><Button id="reworkSet" text="{= ${d>/reworkOf} ? ${i18n>rep.reworkUndo} : ${i18n>rep.reworkSet} }" press=".onRework" visible="{= !!${d>/editable} }"/><Button id="reworkOpen" text="{i18n>rep.reworkOpen}" type="Transparent" press=".onOpenRework"/></HBox></VBox>
-				<VBox renderType="Bare" class="nxStack" visible="{= !!${d>/overrunWarn} }"><MessageStrip id="overrun" type="Warning" showIcon="true" text="{d>/overrunWarn}"/>
-					<HBox renderType="Bare" class="nxChips"><Button id="overrunInform" text="{i18n>est.over.inform}" press=".onOverrunInformed" visible="{= !!${d>/write} }"/></HBox></VBox>
+				<HBox renderType="Bare" wrap="Wrap" class="mbNote" visible="{= !!${d>/rework} }"><MessageStrip id="rework" type="Information" showIcon="true" text="{d>/rework}"/><Button id="reworkSet" text="{= ${d>/reworkOf} ? ${i18n>rep.reworkUndo} : ${i18n>rep.reworkSet} }" press=".onRework" visible="{= !!${d>/editable} }"/><Button id="reworkOpen" text="{i18n>rep.reworkOpen}" type="Transparent" press=".onOpenRework"/></HBox>
+				<HBox renderType="Bare" wrap="Wrap" class="mbNote" visible="{= !!${d>/overrunWarn} }"><MessageStrip id="overrun" type="Warning" showIcon="true" text="{d>/overrunWarn}"/><Button id="overrunInform" text="{i18n>est.over.inform}" press=".onOverrunInformed" visible="{= !!${d>/write} }"/></HBox>
 				<MessageStrip id="overrunInformed" type="Information" showIcon="true" text="{d>/overrunInformed}" visible="{= !!${d>/overrunInformed} }"/>
 				<MessageStrip id="reach" type="Warning" showIcon="true" text="{d>/reach}" visible="{= !!${d>/reach} }"/>
 				<MessageStrip id="missing" type="Information" showIcon="true" text="{d>/missing}" visible="{= !!${d>/missing} &amp;&amp; !!${d>/write} }"/>
-			</VBox>
-		</uxap:headerContent>
-	</uxap:ObjectPageLayout>
+		</VBox></f:DynamicPageHeader></f:header>
+		<f:content>
+			<VBox renderType="Bare" class="nxWorkHost"><VBox renderType="Bare" class="nxWork">
+				<VBox id="main" renderType="Bare" class="nxStack nxWorkMain">
+					<IconTabBar id="tabs" headerMode="Inline" expandable="false" backgroundDesign="Transparent" class="nxTabs" selectedKey="{d>/tab}"><items>
+						<IconTabFilter key="overview" text="{i18n>tab.overview}"><VBox id="overview" renderType="Bare" class="nxStack nxRead">
+							<Title text="{i18n>rep.symptom}" level="H2"/>
+							<Text text="{= ${d>/symptom} || '–' }" renderWhitespace="true"/>
+							<HBox renderType="Bare" justifyContent="SpaceBetween" alignItems="Center" class="nxRow"><Title text="{i18n>rep.findings}" level="H2"/><Button id="findings" text="{= ${d>/diagnosis} ? ${i18n>rep.findingsEdit} : ${i18n>rep.findingsAdd} }" press=".onFindings" visible="{= !!${d>/write} &amp;&amp; ${d>/status} !== 'registered' &amp;&amp; !${d>/settled} }"/></HBox>
+							<ObjectStatus title="{i18n>rep.faultCode}" text="{d>/faultCode}" visible="{= !!${d>/faultCode} }"/>
+							<Text text="{d>/diagnosis}" renderWhitespace="true" visible="{= !!${d>/diagnosis} }"/>
+							<Text class="nxMuted" text="{i18n>rep.findingsNone}" visible="{= !${d>/diagnosis} }"/>
+							<HBox renderType="Bare" justifyContent="SpaceBetween" alignItems="Center" class="nxRow"><Title text="{i18n>rep.workSummary}" level="H2"/><Button id="workDone" text="{= ${d>/workSummary} ? ${i18n>mb.work.edit} : ${i18n>mb.work.add} }" press=".onWorkDone" visible="{= !!${d>/write} &amp;&amp; ${d>/status} !== 'registered' &amp;&amp; !${d>/settled} }"/></HBox>
+							<Text id="workText" text="{d>/workSummary}" renderWhitespace="true" visible="{= !!${d>/workSummary} }"/>
+							<Text class="nxMuted" text="{i18n>mb.work.none}" visible="{= !${d>/workSummary} }"/>
+							<core:Fragment fragmentName="nexora.web.fragment.RepairChecks" type="XML"/>
+						</VBox></IconTabFilter>
+						<IconTabFilter key="estimates" text="{i18n>rep.estimates}" count="{= ${d>/estimates/length} || '' }"><core:Fragment fragmentName="nexora.web.fragment.RepairEstimates" type="XML"/></IconTabFilter>
+						<IconTabFilter key="work" text="{i18n>tab.partsWork}" count="{= ( ${d>/parts/length} + ${d>/labor/length} + ${d>/charges/length} ) || '' }"><VBox renderType="Bare" class="nxStack"><core:Fragment fragmentName="nexora.web.fragment.RepairParts" type="XML"/><core:Fragment fragmentName="nexora.web.fragment.RepairWork" type="XML"/></VBox></IconTabFilter>
+						<IconTabFilter key="invoice" text="{i18n>rep.invoiceTab}"><core:Fragment fragmentName="nexora.web.fragment.RepairInvoice" type="XML"/></IconTabFilter>
+						<IconTabFilter key="maker" text="{i18n>tab.makerReturn}" count="{= ( ${d>/rmas/length} + ${d>/loans/length} + ${d>/oldParts/length} + ${d>/erasures/length} ) || '' }"><VBox renderType="Bare" class="nxStack">
+							<HBox renderType="Bare" wrap="Wrap" class="nxRow"><Button id="addRma" text="{i18n>rep.addRma}" type="Default" press=".onAddRma" visible="{= !!${d>/partsEditable} }"/><Button id="addLoan" text="{i18n>rep.addLoan}" type="Default" press=".onAddLoan" visible="{= !!${d>/partsEditable} }"/><Button id="addOldPart" text="{i18n>rep.addOldPart}" type="Default" press=".onAddOldPart" visible="{= !!${d>/partsEditable} }"/><Button id="addErasure" text="{i18n>rep.addErasure}" type="Default" press=".onAddErasure" visible="{= !!${d>/write} &amp;&amp; ${d>/status} !== 'registered' &amp;&amp; ${d>/status} !== 'closed' &amp;&amp; ${d>/status} !== 'cancelled' }"/><Button id="exchange" text="{i18n>rep.exchangeDo}" type="Default" press=".onExchange" visible="{= !!${d>/mayExchange} }"/></HBox>
+							<Text class="nxMuted" text="{i18n>rep.makerNone}" visible="{= !${d>/handover} &amp;&amp; !${d>/exchange} &amp;&amp; !( ${d>/rmas/length} + ${d>/loans/length} + ${d>/oldParts/length} + ${d>/erasures/length} ) }"/>
+							<core:Fragment fragmentName="nexora.web.fragment.RepairOutside" type="XML"/><core:Fragment fragmentName="nexora.web.fragment.RepairReturn" type="XML"/>
+						</VBox></IconTabFilter>
+						<IconTabFilter key="files" text="{i18n>tab.files}"><VBox id="filesHost" renderType="Bare" class="nxStack"><core:Fragment fragmentName="nexora.web.fragment.RepairFiles" type="XML"/><core:Fragment fragmentName="nexora.web.fragment.RepairHistory" type="XML"/></VBox></IconTabFilter>
+					</items></IconTabBar>
+				</VBox>
+				<VBox id="side" renderType="Bare" class="nxStack nxWorkSide">
+					<VBox id="deviceCard" renderType="Bare" class="nxCard"><Title text="{i18n>rep.customerDevice}" level="H2"/>
+						<Link text="{d>/partnerName}" emphasized="true" press=".onOpenPartner"/>
+						<Text text="{d>/contactName}" visible="{= !!${d>/contactName} }"/><Text class="nxMuted" text="{d>/siteName}" visible="{= !!${d>/siteName} }"/>
+						<Link text="{d>/deviceName}" press=".onOpenDevice" visible="{= !!${d>/ciId} }"/><Text text="{d>/deviceName}" visible="{= !${d>/ciId} }"/>
+						<ObjectStatus title="{i18n>fd.care}" text="{= [${d>/walkIn} ? ${i18n>fd.walkIn} : '', ${d>/ciManaged} === false ? ${i18n>fd.foreign} : ''].filter(Boolean).join(' · ') }" state="Information" visible="{= !!${d>/walkIn} || ${d>/ciManaged} === false }"/>
+						<Link text="{i18n>order.ticket} {d>/taskNumber}" press=".onOpenTicket" visible="{= !!${d>/taskNumber} }"/>
+						<Text text="{i18n>rep.contract}: {d>/contractNumber}" visible="{= !!${d>/contractNumber} }"/>
+					</VBox>
+					<VBox id="moneyCard" renderType="Bare" class="nxCard"><Title text="{i18n>rep.money}" level="H2"/>
+						<form:SimpleForm layout="ResponsiveGridLayout" labelSpanXL="5" labelSpanL="5" labelSpanM="5" labelSpanS="5" columnsXL="1" columnsL="1" columnsM="1" backgroundDesign="Transparent" ariaLabelledBy="title">
+							<Label text="{i18n>rep.toBill}"/><ObjectNumber id="net" number="{path: 'd>/net', formatter: '.of.money'}"/>
+							<Label text="{i18n>rep.billingLabel}"/><Text text="{path: 'd>/billing', formatter: '.rf.billing'}"/>
+							<Label text="{i18n>rep.approvedLimit}"/><ObjectStatus id="limit" text="{path: 'd>/approval/limit', formatter: '.of.money'} ({= ${d>/approval/overBudget} ? ${i18n>rep.overBudget} : ${d>/approval/authorised} ? ${i18n>rep.authorised} : ${i18n>rep.notAuthorised} })" state="{= ${d>/approval/overBudget} ? 'Error' : ${d>/approval/authorised} ? 'Success' : 'Warning' }"/>
+							<Label text="{i18n>rep.releasedBy}"/><Text text="{= ${d>/releasedBy} || '–' }"/>
+						</form:SimpleForm>
+						<VBox id="costs" renderType="Bare"/>
+					</VBox>
+					<VBox id="intakeCard" renderType="Bare" class="nxCard"><Title text="{i18n>rep.intake}" level="H2"/>
+						<form:SimpleForm layout="ResponsiveGridLayout" labelSpanXL="5" labelSpanL="5" labelSpanM="5" labelSpanS="5" columnsXL="1" columnsL="1" columnsM="1" backgroundDesign="Transparent" ariaLabelledBy="title">
+							<Label text="{i18n>rep.receivedAt}"/><Text text="{path: 'd>/receivedAt', formatter: '.formatter.dateTime'}"/>
+							<Label text="{i18n>rep.condition}"/><Text text="{= ${d>/condition} || '–' }" renderWhitespace="true"/>
+							<Label text="{i18n>rep.accessories}"/><Text text="{= ${d>/accessories} || '–' }"/>
+							<Label text="{i18n>rep.storagePlace}"/><Text text="{= ${d>/storagePlace} || '–' }"/>
+							<Label text="{i18n>rep.backupDuty}"/><Text text="{path: 'd>/backupDuty', formatter: '.rf.backup'}"/>
+							<Label text="{i18n>rep.accessDuty}"/><Text text="{path: 'd>/accessDuty', formatter: '.rf.access'} {d>/vaultReference}"/>
+							<Label text="{i18n>rep.internalNote}"/><Text text="{= ${d>/internalNote} || '–' }" renderWhitespace="true"/>
+						</form:SimpleForm>
+					</VBox>
+				</VBox>
+			</VBox></VBox>
+		</f:content>
+	</f:DynamicPage>
 	<BusyIndicator visible="{= ${d>/state} === 'loading' }" class="sapUiLargeMargin"/>
 	<IllustratedMessage visible="{= ${d>/state} === 'missing' }" illustrationType="sapIllus-PageNotFound" title="{i18n>notFoundTitle}" description="{i18n>notFoundText}"/>
 </mvc:View>

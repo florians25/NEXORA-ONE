@@ -3,7 +3,8 @@
 	<nx:FormPage id="assetDialog" initialFocus="assetPartner" title="{= ${ci>/ID} ? ${i18n>editAsset} : ${i18n>createAsset} }">
 		<nx:content>
 			<MessageStrip type="Warning" showIcon="true" visible="{= !!${ci>/duplicate} }" text="{i18n>serialDuplicate} {ci>/duplicate}" class="sapUiSmallMargin"/>
-			<form:SimpleForm editable="true" layout="ResponsiveGridLayout" labelSpanL="12" labelSpanM="12" labelSpanS="12" columnsL="2" columnsM="2" singleContainerFullSize="false">
+			<form:SimpleForm editable="true" layout="ColumnLayout" columnsXL="3" columnsL="2" columnsM="2">
+				<core:Title text="{i18n>general}"/>
 				<Label text="{i18n>own.whose}" labelFor="assetOwn" visible="{= !${ci>/ID} }"/><CheckBox id="assetOwn" text="{i18n>own.device}" selected="{ci>/own}" select=".onOwn" visible="{= !${ci>/ID} }"/>
 				<Label text="{i18n>partner}" required="true" visible="{= !${ci>/ID} &amp;&amp; !${ci>/own} }"/>
 				<ComboBox id="assetPartner" visible="{= !${ci>/ID} &amp;&amp; !${ci>/own} }" selectedKey="{ci>/PartnerID}" app:field="PartnerID" selectionChange=".onPartnerChange" items="{path: '/BusinessPartners', parameters: {$orderby: 'Name'}, templateShareable: false}"><core:Item key="{ID}" text="{Name}"/></ComboBox>
@@ -15,16 +16,19 @@
 				<Label text="{i18n>site}" visible="{= !${ci>/own} }"/><Select visible="{= !${ci>/own} }" forceSelection="false" selectedKey="{ci>/SiteID}" app:field="SiteID" items="{path: 'ci>/sites', templateShareable: false}"><core:Item key="{ci>ID}" text="{ci>Name}"/></Select>
 				<Label text="{i18n>inv.room}"/><Input value="{ci>/Room}" app:field="Room" maxLength="100"/>
 				<Label text="{i18n>contact}" visible="{= !${ci>/own} }"/><Select visible="{= !${ci>/own} }" forceSelection="false" selectedKey="{ci>/ContactID}" app:field="ContactID" items="{path: 'ci>/contacts', templateShareable: false}"><core:Item key="{ci>ID}" text="{ci>Name}"/></Select>
+				<core:Title text="{i18n>hardware}"/>
 				<Label text="{i18n>manufacturer}"/><Input value="{ci>/Manufacturer}" app:field="Manufacturer"/>
 				<Label text="{i18n>assetModel}"/><Input value="{ci>/Model}" app:field="Model"/>
 				<Label text="{i18n>serialNumber}"/><Input value="{ci>/SerialNumber}" app:field="SerialNumber" change=".onCheckSerial"/>
 				<Label text="{i18n>inventoryNumber}"/><Input value="{ci>/InventoryNumber}" app:field="InventoryNumber"/>
-				<Label text="{i18n>warrantyUntil}"/><DatePicker value="{ci>/WarrantyUntil}" valueFormat="yyyy-MM-dd" displayFormat="medium" app:field="WarrantyUntil"/>
-				<Label text="{i18n>expiresOn}"/><DatePicker value="{ci>/ExpiresOn}" valueFormat="yyyy-MM-dd" displayFormat="medium" app:field="ExpiresOn"/>
-				<Label text="{i18n>inv.purchasedOn}"/><DatePicker value="{ci>/PurchasedOn}" valueFormat="yyyy-MM-dd" displayFormat="medium" app:field="PurchasedOn"/>
-				<Label text="{i18n>inv.replaceOn}"/><DatePicker value="{ci>/ReplaceOn}" valueFormat="yyyy-MM-dd" displayFormat="medium" app:field="ReplaceOn"/>
+				<core:Title text="{i18n>mb.ownershipTerm}"/>
 				<Label text="{i18n>inv.ownership}"/><Select selectedKey="{ci>/Ownership}" app:field="Ownership"><core:Item key="customer" text="{i18n>inv.own.customer}" enabled="{= !${ci>/own} }"/><core:Item key="leased" text="{i18n>inv.own.leased}"/><core:Item key="rented" text="{i18n>inv.own.rented}"/><core:Item key="provider" text="{i18n>inv.own.provider}"/></Select>
 				<Label text="{i18n>inv.ownershipUntil}" visible="{= ${ci>/Ownership} !== 'customer' }"/><DatePicker value="{ci>/OwnershipUntil}" valueFormat="yyyy-MM-dd" displayFormat="medium" app:field="OwnershipUntil" visible="{= ${ci>/Ownership} !== 'customer' }"/>
+				<Label text="{i18n>inv.purchasedOn}"/><DatePicker value="{ci>/PurchasedOn}" valueFormat="yyyy-MM-dd" displayFormat="medium" app:field="PurchasedOn"/>
+				<Label text="{i18n>warrantyUntil}"/><DatePicker value="{ci>/WarrantyUntil}" valueFormat="yyyy-MM-dd" displayFormat="medium" app:field="WarrantyUntil"/>
+				<Label text="{i18n>expiresOn}"/><DatePicker value="{ci>/ExpiresOn}" valueFormat="yyyy-MM-dd" displayFormat="medium" app:field="ExpiresOn"/>
+				<Label text="{i18n>inv.replaceOn}"/><DatePicker value="{ci>/ReplaceOn}" valueFormat="yyyy-MM-dd" displayFormat="medium" app:field="ReplaceOn"/>
+				<core:Title text="{= ${session>/can/ci_internal} ? ${i18n>internalData} : '' }"/>
 				<Label text="{i18n>inv.value}" visible="{= !!${session>/can/ci_internal} }"/><Input value="{ci>/PurchaseValue}" textAlign="End" app:field="PurchaseValue" visible="{= !!${session>/can/ci_internal} }"/>
 				<Label text="{i18n>inv.valueVisible}" visible="{= !!${session>/can/ci_internal} &amp;&amp; !${ci>/own} }"/><CheckBox selected="{ci>/ValueVisible}" text="{i18n>inv.valueVisibleHint}" app:field="ValueVisible" visible="{= !!${session>/can/ci_internal} &amp;&amp; !${ci>/own} }"/>
 				<Label text="{i18n>inv.supplier}" visible="{= !!${session>/can/ci_internal} }"/><Input value="{ci>/Supplier}" app:field="Supplier" maxLength="200" visible="{= !!${session>/can/ci_internal} }"/>

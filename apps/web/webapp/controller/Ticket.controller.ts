@@ -1,8 +1,11 @@
-import type Button from "sap/m/Button";
+import Avatar from "sap/m/Avatar";
+import ExpandableText from "sap/m/ExpandableText";
+import type IconTabFilter from "sap/m/IconTabFilter";
+import { foldCard } from "../service/foldCard";
+import { calmActions } from "../service/tidyPages";
+import Button from "sap/m/Button";
 import type { Button$PressEvent } from "sap/m/Button";
 import CustomListItem from "sap/m/CustomListItem";
-import FeedListItem from "sap/m/FeedListItem";
-import FeedListItemAction from "sap/m/FeedListItemAction";
 import HBox from "sap/m/HBox";
 import type { ListBase$DeleteEvent } from "sap/m/ListBase";
 import type { ListItemBase$PressEvent } from "sap/m/ListItemBase";
@@ -18,7 +21,9 @@ import type UIComponent from "sap/ui/core/UIComponent";
 import type { Route$PatternMatchedEvent } from "sap/ui/core/routing/Route";
 import type Context from "sap/ui/model/Context";
 import type JSONModel from "sap/ui/model/json/JSONModel";
-import type VBox from "sap/m/VBox";
+import VBox from "sap/m/VBox";
+import type DynamicPage from "sap/f/DynamicPage";
+import type Control from "sap/ui/core/Control";
 import type { Ticket as TicketData } from "../model/types";
 import { ApiError, request } from "../service/Api";
 import { historyRow, type HistoryEntry, type HistoryRow } from "../service/deviceHistory";
@@ -41,7 +46,7 @@ interface Change<T> { old: T; new: T }
 interface OwnState { ID: string; Name: string; Status: string; WaitReason: string | null }
 interface TimelineEvent { ownState?: string; at: string; actor: string; status: Change<string> | null; waitReason: string | null; priority: Change<number> | null; assignee?: { new: string | null } }
 interface Message { ID: string; CreatedAt: string; AuthorName: string; Body: string; Visibility: string; FromCustomer: boolean }
-interface Entry { at: string; actor: string; text: string; kind: "message" | "note" | "event" | "files"; info: string; icon: string; split?: string; id?: string; files?: Attachment[] }
+interface Entry { customer?: boolean; at: string; actor: string; text: string; kind: "message" | "note" | "event" | "files"; info: string; icon: string; split?: string; id?: string; files?: Attachment[] }
 type Loaded = TicketData & { StateID?: string | null; ownStates: OwnState[] | null; state: string; events: Entry[]; all: Entry[]; show: string; editable?: boolean; assignable?: boolean; CreatedAt: string; CreatedByName: string; Messages: Message[] };
 
 /**
@@ -72,12 +77,14 @@ export default class Ticket extends TicketActions {
 			draft: (text, visibility) => { const old = (this.json("reply").getData() as Draft).Body.trim(); this.setReply({ Body: old ? `${old}\n\n${text}` : text, Visibility: visibility }); this.onDraft(); this.onFocusReply(); },
 			patch: async (body) => { await request("PATCH", `${O}/Tickets(${this.ticketId})`, body, { "If-Match": this.ticket()["@odata.etag"]! }); await this.ticketChanged(); }
 		});
-		this.work = TicketWork.addTo(this.getOwnerComponent() as UIComponent, this.byId("main") as VBox, this.session().permissions);
+		this.work = TicketWork.addTo(this.getOwnerComponent() as UIComponent, this.byId("workHost") as VBox, this.session().permissions);
+		(this.byId("workTab") as IconTabFilter).setVisible(["order.read", "order.internal"].some((x) => this.may(x)));
+		for (const [id, open] of [["customerCard", true], ["detailCard", true], ["deviceCard", true], ["otherCard", false]] as const) foldCard(this, id, this.byId(id) as VBox, open);
 		for (const route of ["ticket", "ticketSplit"])
 			this.router().getRoute(route)!.attachPatternMatched((event: Route$PatternMatchedEvent) => {
 				const { id } = event.getParameter("arguments") as { id: string };
 				if (id !== this.ticketId) {
-					this.json("t").setData({ state: "loading" });
+					this.json("t").setData({ state: "loading", tab: "talk" });
 					const draft = readDraft(this.session().id, id) ?? EMPTY();
 					this.setReply(draft.Visibility === "internal" && !this.may("ticket.internal") ? EMPTY() : draft);
 				}
@@ -113,12 +120,13 @@ export default class Ticket extends TicketActions {
 			const all = this.entries(ticket, timeline.value);
 			const show = (this.json("t").getProperty("/show") as string | undefined) ?? "all";
 			this.json("t").setData({
-				...ticket, ownStates: editable && ["new", "in_progress", "waiting"].includes(ticket.Status) && states.value.length ? states.value : null, state: "ready", internal, canReply: !final && this.may("ticket.create"), editable, assignable: editable && internal && ticket.AssigneeID !== this.session().id,
+				...ticket, path: this.path(ticket), messageCount: String(all.filter((e) => e.kind !== "event").length), tab: (this.json("t").getProperty("/tab") as string | undefined) ?? "talk", stepCount: this.json("t").getProperty("/stepCount") as string | undefined, ownStates: editable && ["new", "in_progress", "waiting"].includes(ticket.Status) && states.value.length ? states.value : null, state: "ready", internal, canReply: !final && this.may("ticket.create"), editable, assignable: editable && internal && ticket.AssigneeID !== this.session().id,
 				can: Object.fromEntries(transitions.value.map((s) => [s, true])),
 				labels: Object.fromEntries(transitions.value.map((s) => [s, this.actionLabel(ticket.Status, s)])),
 				devices: devices.value.map((x) => ({ ...x, text: (x as { Ci: { Number: string } }).Ci.Number })), others: others.value, all, events: [], show
 			});
 			this.onShow();
+			calmActions((this.byId("page") as DynamicPage).getTitle().getActions() as Control[]);
 			void this.extras.load(id);
 			if (internal) void this.loadDevices(id);
 			if (internal) {
@@ -169,6 +177,13 @@ export default class Ticket extends TicketActions {
 			this.json("t").setProperty("/contactUndeliverable", !!contact && undeliverable.includes(contact.toLowerCase()));
 		} catch (e) { this.showError(e); }
 	}
+	/** Weg des Tickets für die Leiste im Kopf; Warten und Freigabe stehen nur darin, solange sie gelten */
+	private path(ticket: Loaded): { text: string; state: string }[] {
+		const { Status } = ticket, ended = ["cancelled", "rejected"].includes(Status);
+		const steps = ended ? ["new", Status] : ["new", ...(Status === "approval" ? ["approval"] : []), "in_progress", ...(Status === "waiting" ? ["waiting"] : []), "resolved", "closed"];
+		const now = steps.indexOf(Status);
+		return steps.map((x, i) => ({ text: this.text(`ticketStatus.${x}`), state: i < now ? "done" : i > now ? "open" : ended ? "ended" : "current" }));
+	}
 	private ticket() { return this.json("t").getData() as Loaded; }
 
 	// ── Verlauf ──
@@ -185,17 +200,14 @@ export default class Ticket extends TicketActions {
 		}));
 		const canSplit = this.may("ticket.internal") && this.may("ticket.write");
 		const messages = ticket.Messages.map((m): Entry => ({
-			...(canSplit && m.Visibility !== "internal" ? { split: m.ID } : {}), id: m.ID, at: m.CreatedAt, actor: m.AuthorName, text: m.Body, kind: m.Visibility === "internal" ? "note" : "message", icon: "", info: this.formatter.messageKind.call(this, m.Visibility, m.FromCustomer)
+			...(canSplit && m.Visibility !== "internal" ? { split: m.ID } : {}), id: m.ID, customer: m.FromCustomer, at: m.CreatedAt, actor: m.AuthorName, text: m.Body, kind: m.Visibility === "internal" ? "note" : "message", icon: "", info: this.formatter.messageKind.call(this, m.Visibility, m.FromCustomer)
 		}));
 		return [...changes, ...messages].sort((a, b) => Date.parse(b.at) - Date.parse(a.at))
-			.concat({ at: ticket.CreatedAt, actor: ticket.CreatedByName, text: ticket.Description, kind: "message", icon: "", info: this.text("originalReport") });
+			.concat({ customer: true, at: ticket.CreatedAt, actor: ticket.CreatedByName, text: ticket.Description, kind: "message", icon: "", info: this.text("originalReport") });
 	}
 	onShow() {
 		const { show, all } = this.ticket();
-		this.json("t").setProperty("/events", all.filter((e) => show === "all" || (show === "notes" ? e.kind === "note" : e.kind !== "event")).flatMap((e): Entry[] => {
-			const files = e.id ? this.files.of(e.id) : [];
-			return files.length ? [e, { ...e, kind: "files", files }] : [e];
-		}));
+		this.json("t").setProperty("/events", all.filter((e) => show === "all" || (show === "notes" ? e.kind === "note" : e.kind !== "event")).map((e) => ({ ...e, files: e.id ? this.files.of(e.id) : [] })));
 	}
 	timelineItem(id: string, context: Context) {
 		const entry = context.getObject() as Entry;
@@ -206,14 +218,19 @@ export default class Ticket extends TicketActions {
 			text.setText(`${entry.text} (${[entry.actor, at].filter(Boolean).join(", ")})`);
 			return new CustomListItem(id, { content: [new HBox({ renderType: "Bare", alignItems: "Center", items: [new Icon({ src: entry.icon, decorative: true }), text] }).addStyleClass("nxEvent")] });
 		}
-		if (entry.kind === "files") {
-			const links = entry.files!.map((f) => (this.files.formatter.downloadable(f.scanStatus) ? new Link({ wrapping: true, press: () => this.files.open(f) }).setText(f.fileName) : new Text().setText(f.fileName)));
-			return new CustomListItem(id, { content: [new HBox({ renderType: "Bare", wrap: "Wrap", alignItems: "Center", items: [new Icon({ src: "sap-icon://attachment", alt: this.text("comm.files") }), ...links] }).addStyleClass("nxEvent nxFeedFiles")] }).addStyleClass("nxFeedFilesRow");
-		}
-		const item = new FeedListItem(id, { senderActive: false, showIcon: false, convertLinksToAnchorTags: "None", maxCharacters: 4000 });
-		item.setSender(entry.actor).setText(entry.text).setTimestamp(at).setInfo(entry.info);
-		if (entry.split) item.addAction(new FeedListItemAction({ icon: "sap-icon://split", text: this.text("tk.split"), press: () => void this.itsm.split(entry.split!, entry.text) }));
-		return item.addStyleClass(entry.kind === "note" ? "nxFeed nxFeedNote" : "nxFeed");
+		const say = (value: string, css = "") => { const x = new Text({ wrapping: true, renderWhitespace: true }); x.setText(value); return css ? x.addStyleClass(css) : x; };
+		const kind = entry.kind === "note" ? "nxSayNote" : entry.customer ? "nxSayCustomer" : "nxSayTeam";
+		const files = (entry.files ?? []).map((f) => (this.files.formatter.downloadable(f.scanStatus) ? new Link({ wrapping: true, press: () => this.files.open(f) }).setText(f.fileName) : say(f.fileName)));
+		const long = entry.text.length > 4000 ? new ExpandableText({ maxCharacters: 4000, renderWhitespace: true }) : undefined;
+		long?.setText(entry.text);
+		const initials = entry.actor.split(/\s+/).filter(Boolean).map((x) => x[0]).filter((_, i, all) => i === 0 || i === all.length - 1).join("").toUpperCase();
+		const avatar = new Avatar({ displaySize: "XS", decorative: true, ...(/^\p{L}{1,2}$/u.test(initials) ? { initials } : { src: "sap-icon://person-placeholder" }), backgroundColor: entry.customer ? "Accent6" : entry.kind === "note" ? "Accent1" : "Accent5" });
+		return new CustomListItem(id, { content: [new HBox({ renderType: "Bare", items: [avatar, new VBox({ renderType: "Bare", items: [
+			new HBox({ renderType: "Bare", wrap: "Wrap", alignItems: "Baseline", items: [say(entry.actor, "nxSayName"), say(entry.info, "nxSayKind"), say(at, "nxSayAt"),
+				...(entry.split ? [new Button({ icon: "sap-icon://split", type: "Transparent", tooltip: this.text("tk.split"), press: () => void this.itsm.split(entry.split!, entry.text) }).addStyleClass("nxSaySplit")] : [])] }).addStyleClass("nxSayHead"),
+			long ?? say(entry.text),
+			...(files.length ? [new HBox({ renderType: "Bare", wrap: "Wrap", alignItems: "Center", items: [new Icon({ src: "sap-icon://attachment", alt: this.text("comm.files") }), ...files] }).addStyleClass("nxSayFiles")] : [])
+		] }).addStyleClass("nxBubble")] }).addStyleClass("nxSay")] }).addStyleClass(kind);
 	}
 
 	// ── Anzeige ──
@@ -268,7 +285,7 @@ export default class Ticket extends TicketActions {
 		this.json("reply").setData({ ...draft });
 		(this.byId("composer") as VBox).toggleStyleClass("nxNote", draft.Visibility === "internal");
 	}
-	onFocusReply() { (this.byId("reply") as TextArea).focus(); }
+	onFocusReply() { this.json("t").setProperty("/tab", "talk"); (this.byId("reply") as TextArea).focus(); }
 	onDraft() {
 		const draft = this.json("reply").getData() as Draft;
 		(this.byId("composer") as VBox).toggleStyleClass("nxNote", draft.Visibility === "internal");

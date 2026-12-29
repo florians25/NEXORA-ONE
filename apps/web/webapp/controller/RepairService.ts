@@ -4,6 +4,7 @@ import type { MenuItem$PressEvent } from "sap/m/MenuItem";
 import Button from "sap/m/Button";
 import Label from "sap/m/Label";
 import MessageToast from "sap/m/MessageToast";
+import VBox from "sap/m/VBox";
 import type FileUploader from "sap/ui/unified/FileUploader";
 import type { FileUploader$ChangeEvent } from "sap/ui/unified/FileUploader";
 import SignaturePad from "../control/SignaturePad";
@@ -11,6 +12,7 @@ import type { Check, Erasure, Estimate, Loan, Rma } from "../model/repairTypes";
 import { toDecimal, toInput } from "../model/supplyFormatter";
 import { request, upload } from "../service/Api";
 import linesEditor, { lineOptions, type LineField } from "../service/LinesEditor";
+import { block } from "../service/formBlocks";
 import { signByLink, signHere, withdrawLink, type Signable } from "../service/Signing";
 import { etag, NONE } from "../service/SupplyDialogs";
 import { R } from "./OrderBase";
@@ -90,10 +92,16 @@ export default abstract class RepairService extends RepairParts {
 	onLoanPdf(event: Button$PressEvent) { this.open(`${R}/repair-loans/${this.row<Loan>(event.getSource()).id}/pdf`); }
 	/** Angaben für den Begleitschein; nichts davon ist Pflicht */
 	private slipFields(): Field[] {
-		return [{ name: "claim", label: "rep.claim", type: "select", options: [NONE, ...this.options("rep.claim.", ["warranty", "guarantee", "contract", "paid"])] }, { name: "wish", label: "rep.wish", type: "select", options: [NONE, ...this.options("rep.wish.", ["repair", "replace", "credit", "quote"])] },
-			{ name: "faultPattern", label: "rep.pattern", type: "select", options: [NONE, ...this.options("rep.pattern.", ["permanent", "sporadic"])] }, { name: "dataState", label: "rep.dataState", type: "select", options: [NONE, ...this.options("rep.dataState.", ["none", "removed", "erased", "kept"])] },
-			{ name: "articleNumber", label: "rep.articleNumber", maxLength: 100 }, { name: "purchaseReference", label: "rep.purchaseReference", maxLength: 100 }, { name: "purchasedOn", label: "rep.purchasedOn", type: "date" }, { name: "warrantyUntil", label: "rep.warrantyUntil", type: "date" },
-			{ name: "accessories", label: "rep.enclosed", maxLength: 1000 }, { name: "packages", label: "rep.packages", type: "number" }, { name: "condition", label: "rep.condition", type: "area", maxLength: 1000 }, { name: "tests", label: "rep.tests", type: "area", maxLength: 2000 }];
+		return [
+			...block("mb.slip", [
+				{ name: "claim", label: "rep.claim", type: "select", options: [NONE, ...this.options("rep.claim.", ["warranty", "guarantee", "contract", "paid"])] }, { name: "wish", label: "rep.wish", type: "select", options: [NONE, ...this.options("rep.wish.", ["repair", "replace", "credit", "quote"])] },
+				{ name: "faultPattern", label: "rep.pattern", type: "select", options: [NONE, ...this.options("rep.pattern.", ["permanent", "sporadic"])] }, { name: "dataState", label: "rep.dataState", type: "select", options: [NONE, ...this.options("rep.dataState.", ["none", "removed", "erased", "kept"])] },
+				{ name: "accessories", label: "rep.enclosed", maxLength: 1000 }, { name: "packages", label: "rep.packages", type: "number" }, { name: "condition", label: "rep.condition", type: "area", maxLength: 1000 }, { name: "tests", label: "rep.tests", type: "area", maxLength: 2000 }
+			]),
+			...block("mb.proof", [
+				{ name: "articleNumber", label: "rep.articleNumber", maxLength: 100 }, { name: "purchaseReference", label: "rep.purchaseReference", maxLength: 100 }, { name: "purchasedOn", label: "rep.purchasedOn", type: "date" }, { name: "warrantyUntil", label: "rep.warrantyUntil", type: "date" }
+			])
+		];
 	}
 	private slipOf(v: Record<string, unknown>) {
 		const packages = Number(v.packages || 1);
@@ -106,7 +114,7 @@ export default abstract class RepairService extends RepairParts {
 		if (!(await this.run(async () => { [suppliers, draft] = await Promise.all([this.supply.suppliers(), request<typeof draft>("GET", `${R}/repairs/${o.id}/rma-draft`)]); }))) return;
 		await this.after(openRecord(this, {
 			title: this.text("rep.addRma"), wide: true, data: { supplierId: suppliers[0]?.key ?? "", rmaNumber: "", reason: "", advance: false, returnDueOn: "", wish: "", faultPattern: "", dataState: "", purchaseReference: "", purchasedOn: "", accessories: "", packages: "1", ...Object.fromEntries(Object.entries(draft).map(([k, v]) => [k, v ?? ""])) },
-			fields: [{ name: "supplierId", label: "pur.supplier", type: "select", options: suppliers, required: true }, { name: "rmaNumber", label: "rep.rmaNumber", maxLength: 100 }, { name: "itemName", label: "rep.item", required: true }, { name: "serialNumber", label: "serialNumber", maxLength: 100 }, { name: "reason", label: "rep.fault", type: "area", required: true }, { name: "advance", label: "rep.advance", type: "check", hint: "rep.advanceHint" }, { name: "returnDueOn", label: "rep.returnDueOn", type: "date", visible: "!!${r>/advance}" }, ...this.slipFields()],
+			fields: [...block("mb.rma", [{ name: "supplierId", label: "pur.supplier", type: "select", options: suppliers, required: true }, { name: "rmaNumber", label: "rep.rmaNumber", maxLength: 100 }, { name: "itemName", label: "rep.item", required: true }, { name: "serialNumber", label: "serialNumber", maxLength: 100 }, { name: "reason", label: "rep.fault", type: "area", required: true }, { name: "advance", label: "rep.advance", type: "check", hint: "rep.advanceHint" }, { name: "returnDueOn", label: "rep.returnDueOn", type: "date", visible: "!!${r>/advance}" }]), ...this.slipFields()],
 			save: (v) => this.post(`repairs/${o.id}/rmas`, { supplierId: v.supplierId, rmaNumber: v.rmaNumber, itemName: v.itemName, serialNumber: v.serialNumber, reason: v.reason, advance: v.advance, returnDueOn: v.returnDueOn || null, ...this.slipOf(v) })
 		}));
 	}
@@ -121,10 +129,12 @@ export default abstract class RepairService extends RepairParts {
 		let arrived = false;
 		await this.after(openRecord(this, {
 			title: `${this.text("rep.rmaTitle")}: ${x.itemName}`, wide: true, data: { ...Object.fromEntries(Object.entries(x).map(([k, v]) => [k, v ?? ""])), costAmount: toInput(x.costAmount, 2), packages: String(x.packages) },
-			fields: [{ name: "status", label: "status", type: "select", options: this.options("rep.rma.", [x.status, ...(RMA_NEXT[x.status] ?? [])]) }, { name: "rmaNumber", label: "rep.rmaNumber", maxLength: 100 }, { name: "carrier", label: "pur.carrier", maxLength: 100 }, { name: "trackingNumber", label: "pur.trackingNumber", maxLength: 100 }, { name: "shippedOn", label: "rep.shippedOn", type: "date" },
-				{ name: "expectedOn", label: "rep.expectedOn", type: "date" }, { name: "receivedOn", label: "rep.receivedOn", type: "date" }, { name: "replacementSerial", label: "rep.replacementSerial", maxLength: 100 }, { name: "reaction", label: "rep.reactionLabel", type: "select", options: [NONE, ...this.options("rep.reaction.", ["repaired", "replaced", "credited", "rejected", "quoted"])] },
+			fields: [...block("mb.rma", [{ name: "status", label: "status", type: "select", options: this.options("rep.rma.", [x.status, ...(RMA_NEXT[x.status] ?? [])]) }, { name: "rmaNumber", label: "rep.rmaNumber", maxLength: 100 }]),
+				...block("mb.shipping", [{ name: "carrier", label: "pur.carrier", maxLength: 100 }, { name: "trackingNumber", label: "pur.trackingNumber", maxLength: 100 }, { name: "shippedOn", label: "rep.shippedOn", type: "date" },
+				{ name: "expectedOn", label: "rep.expectedOn", type: "date" }, { name: "receivedOn", label: "rep.receivedOn", type: "date" }]),
+				...block("mb.reaction", [{ name: "reaction", label: "rep.reactionLabel", type: "select", options: [NONE, ...this.options("rep.reaction.", ["repaired", "replaced", "credited", "rejected", "quoted"])] }, { name: "replacementSerial", label: "rep.replacementSerial", maxLength: 100 },
 				{ name: "creditInvoiceId", label: "rep.creditInvoice", type: "select", options: credits, visible: "${r>/reaction} === 'credited'" }, { name: "costBearer", label: "rep.bearerLabel", type: "select", options: [NONE, ...this.options("rep.bearer.", ["supplier", "own", "customer"])], visible: `${closing} || !!\${r>/costBearer}` },
-				{ name: "costAmount", label: "rep.costAmount", type: "number", visible: "${r>/costBearer} === 'own'" }, { name: "costNote", label: "pur.remark", type: "area" }, ...(["requested", "approved"].includes(x.status) ? this.slipFields() : [])],
+				{ name: "costAmount", label: "rep.costAmount", type: "number", visible: "${r>/costBearer} === 'own'" }, { name: "costNote", label: "pur.remark", type: "area" }]), ...(["requested", "approved"].includes(x.status) ? this.slipFields() : [])],
 			save: (v) => {
 				arrived = v.status === "received" && x.status !== "received";
 				const texts = Object.fromEntries(["rmaNumber", "carrier", "trackingNumber", "replacementSerial", "costNote"].map((k) => [k, v[k]])), refs = Object.fromEntries(["shippedOn", "expectedOn", "receivedOn", "reaction", "creditInvoiceId", "costBearer"].map((k) => [k, v[k] || null]));
@@ -165,9 +175,9 @@ export default abstract class RepairService extends RepairParts {
 		const o = this.repair(), pad = new SignaturePad();
 		pad.setProperty("label", this.text("pur.signaturePad"));
 		return this.after(openRecord(this, {
-			title: `${this.text("rep.handover")}: ${o.number}`, saveText: this.text("rep.handover"), data: { way: "pickup", name: "", handedOverAt: toLocal(new Date()), accessories: o.accessories, trackingNumber: "", note: "" },
-			fields: [{ name: "way", label: "rep.wayLabel", type: "select", options: this.options("rep.way.", ["pickup", "delivery", "shipping", "disposed"]) }, { name: "name", label: "pur.receivedBy", required: true }, { name: "handedOverAt", label: "pur.handedOverAt", type: "datetime", required: true }, { name: "accessories", label: "rep.accessories" }, { name: "trackingNumber", label: "pur.trackingNumber", maxLength: 100, visible: "${r>/way} === 'shipping'" }, { name: "note", label: "pur.remark", type: "area", hint: "rep.unsignedHint" }],
-			extra: [new Label({ text: this.text("pur.signature") }), pad, new Button({ text: this.text("pur.signatureClear"), type: "Transparent", press: () => pad.clear() })],
+			title: `${this.text("rep.handover")}: ${o.number}`, saveText: this.text("rep.handover"), page: true, data: { way: "pickup", name: "", handedOverAt: toLocal(new Date()), accessories: o.accessories, trackingNumber: "", note: "" },
+			fields: [...block("mb.receiver", [{ name: "way", label: "rep.wayLabel", type: "select", options: this.options("rep.way.", ["pickup", "delivery", "shipping", "disposed"]) }, { name: "name", label: "pur.receivedBy", required: true }, { name: "handedOverAt", label: "pur.handedOverAt", type: "datetime", required: true }, { name: "trackingNumber", label: "pur.trackingNumber", maxLength: 100, visible: "${r>/way} === 'shipping'" }]), ...block("mb.given", [{ name: "accessories", label: "rep.accessories" }, { name: "note", label: "pur.remark", type: "area", hint: "rep.unsignedHint" }])],
+			extra: [new VBox({ renderType: "Bare", items: [new Label({ text: this.text("pur.signature") }), pad, new Button({ text: this.text("pur.signatureClear"), type: "Transparent", press: () => pad.clear() })] }).addStyleClass("nxStack mbSign")],
 			save: (v) => {
 				const signature = pad.image(), at = toInstant(v.handedOverAt);
 				if (!(v.name as string).trim()) throw this.supply.invalid("name");

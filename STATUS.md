@@ -96,7 +96,7 @@ Reihenfolge: [Backlog](docs/10-backlog.md).
 | Thema | Benötigt |
 |---|---|
 | Annahme von Angeboten im Portal, Verbraucherregeln | Rechtliche Prüfung der Texte |
-| Steuerlogik, echte Rechnungen | Rechtsform, Besteuerungsart, § 19-Status und schriftliche Freigabe der Steuerberatung |
+| Steuerlogik, echte Rechnungen | Der Betreiber hat am 29.12.2026 mitgeteilt, dass die Steuerberatung freigegeben hat. Umfang und Nachweis liegen dem Projekt nicht vor; wirksam wird die Freigabe je Betrieb erst, wenn der Inhaber sie unter Finanzen → Einstellungen → Freigabe und Steuer einträgt |
 | E-Mail und Microsoft Entra ID live | Testpostfach bzw. App-Registrierung |
 | iOS-App | macOS mit Xcode, Apple-Entwicklerkonto |
 | Produktivbetrieb | EU-Server, Domain, AV-Vertrag |
