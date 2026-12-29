@@ -6,7 +6,8 @@ export interface Register {
   id: string; code: string; name: string; serialNumber: string; mode: "training" | "live"; active: boolean; receiptFooter: string; liveSince: string | null; reportedOn: string | null; version: number;
   tse: { provider: string | null; environment: string | null; ready: boolean; serial: string; started: boolean }; shift: { id: string; number: number; training: boolean; openedAt: string; openedBy: string } | null;
 }
-export interface Product { id: string; number: string; name: string; unit: string; gtin: string | null; serial: boolean; available: string | null; gross: string }
+export interface Product { id: string; number: string; name: string; unit: string; gtin: string | null; serial: boolean; available: string | null; gross: string; groupId: string | null }
+export interface Group { id: string; name: string }
 export interface Customer { id: string; number: string; name: string; street: string; postalCode: string; city: string }
 export interface NewCustomer { kind: "person" | "company"; name?: string; firstName?: string; lastName?: string; phone?: string; email?: string; street?: string; postalCode?: string; city?: string; separate?: boolean }
 export interface OpenInvoice { id: string; number: string; partnerName: string; date: string; dueOn: string | null; open: string }
@@ -41,7 +42,8 @@ export const api = {
   close: (id: string, body: { counted: string; note: string }) => request<Shift>("POST", `${C}/registers/${id}/close`, body),
   shift: (id: string) => request<Shift>("GET", `${C}/shifts/${id}`),
   shifts: (id: string, skip = 0) => request<Page<ShiftRow>>("GET", `${C}/registers/${id}/shifts?skip=${skip}`),
-  products: (q: string) => list<Product>(`${C}/products?q=${search(q)}`),
+  products: (q: string, groupId = "") => list<Product>(`${C}/products?q=${search(q)}${groupId && `&groupId=${groupId}`}`),
+  groups: () => request<{ value: Group[]; ungrouped: boolean }>("GET", `${C}/product-groups`),
   serials: (id: string) => list<{ number: string; location: string }>(`${C}/products/${id}/serials`),
   customers: (q: string) => list<Customer>(`${C}/customers?q=${search(q)}`),
   invoices: (q: string) => list<OpenInvoice>(`${C}/invoices?q=${search(q)}`),

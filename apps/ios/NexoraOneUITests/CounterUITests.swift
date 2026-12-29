@@ -94,16 +94,27 @@ import XCTest
         XCTAssertTrue(app.navigationBars.buttons["Mehr"].waitForExistence(timeout: 20))
         if app.buttons["Kasse öffnen"].waitForExistence(timeout: 5) { app.buttons["Kasse öffnen"].firstMatch.tap() }
         write("ART-100003\n", into: "Artikel, Barcode oder Seriennummer", in: app)
-        XCTAssertTrue(app.buttons["Patchkabel Cat 6a, 2 m: eins mehr"].waitForExistence(timeout: 20))
-        write("ART-100024\n", into: "Artikel, Barcode oder Seriennummer", in: app)
-        XCTAssertTrue(app.buttons["Diagnosepauschale Werkstatt: eins mehr"].waitForExistence(timeout: 20))
+        XCTAssertTrue(app.buttons["line.ART-100003"].waitForExistence(timeout: 20))
+        // Der Rest geht nur mit Tasten: Warengruppe, Menge, Artikelnummer, Rabatt
+        app.buttons["group.Werkstatt"].tap()
+        XCTAssertTrue(app.buttons["tile.ART-100024"].waitForExistence(timeout: 20))
+        app.buttons["key.2"].tap()
+        app.buttons["key.times"].tap()
+        app.buttons["tile.ART-100024"].tap()
+        XCTAssertTrue(app.buttons["line.ART-100024"].waitForExistence(timeout: 20))
+        app.buttons["key.less"].tap()
+        for key in ["1", "00", "00", "5", "number"] { app.buttons["key.\(key)"].tap() }
+        XCTAssertTrue(app.buttons["line.ART-100005"].waitForExistence(timeout: 20))
+        for key in ["1", "0", "discount"] { app.buttons["key.\(key)"].tap() }
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "identifier == 'line.ART-100005' AND label CONTAINS '10 % Rabatt'")).firstMatch.waitForExistence(timeout: 20))
+        app.buttons["group.Häufig verkauft"].tap()
         pause(2)
         shoot("70-kasse-verkauf")
         let cash = app.buttons["Bar"].firstMatch
         XCTAssertEqual(XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "isEnabled == true"), object: cash)], timeout: 20), .completed, "Bezahlen gesperrt")
         cash.tap()
         XCTAssertTrue(app.navigationBars["Bar bezahlen"].waitForExistence(timeout: 20))
-        write("100", into: "Gegeben", in: app)
+        for key in ["1", "00"] { app.buttons["pay.\(key)"].tap() }
         shoot("71-kasse-bar")
         confirm("Buchen", in: app)
         XCTAssertTrue(text("Übungsbon", in: app).waitForExistence(timeout: 30))
@@ -111,7 +122,6 @@ import XCTest
         shoot("72-kasse-bon")
         confirm("Weiter", in: app)
         XCTAssertTrue(text("Noch nichts auf dem Bon", in: app).waitForExistence(timeout: 20))
-        app.navigationBars.buttons["Mehr"].tap()
         app.buttons["Kasse abschließen"].firstMatch.tap()
         XCTAssertTrue(app.navigationBars["Kasse abschließen"].waitForExistence(timeout: 20))
         write("60", into: "Gezähltes Bargeld", in: app)

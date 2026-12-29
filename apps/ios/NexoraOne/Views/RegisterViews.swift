@@ -1,14 +1,14 @@
 import NexoraCore
 import SwiftUI
 
-/// Registrierkasse in voller Größe: links Artikel, rechts der Bon
+/// Registrierkasse in voller Größe: auf dem iPad die Theke mit Ziffernblock, schmal eine Liste mit Bon
 struct RegisterView: View {
     private enum Page: Hashable { case customer, invoices, receipts, receipt(ObjectID) }
     private enum Sheet: Identifiable {
-        case pay(CashMethod, String), invoice(CashInvoice), serials(CashProduct), move, close(CashShift), printer, done(CashReceipt), paper(CashPaper)
+        case pay(CashMethod, due: String, given: String), invoice(CashInvoice), serials(CashProduct), move, close(CashShift), printer, done(CashReceipt), paper(CashPaper)
         var id: String {
             switch self {
-            case .pay(let method, _): "pay.\(method.rawValue)"
+            case .pay(let method, _, _): "pay.\(method.rawValue)"
             case .invoice(let x): x.id
             case .serials(let x): x.id
             case .move: "move"
@@ -88,23 +88,32 @@ struct RegisterView: View {
         }
     }
     @ViewBuilder private func desk(_ register: CashRegister) -> some View {
-        let goods = CashGoods { add($0) }, bon = CashBonPanel(cart: $cart, serials: { sheet = .serials($0) }, customer: { path.append(.customer) }, pay: { sheet = .pay($0, $1) }, abort: { Task { await abort() } })
         if width == .regular {
-            HStack(spacing: 0) { goods; Divider(); bon.frame(width: 420) }
+            RegisterDesk(cart: $cart, actions: .init(customer: { path.append(.customer) }, invoices: { path.append(.invoices) }, receipts: { path.append(.receipts) }, move: { sheet = .move }, close: { startClosing(register) }, abort: { Task { await abort() } }),
+                         add: { add($0, quantity: $1) }, pay: { sheet = .pay($0, due: $1, given: $2) })
         } else {
-            VStack(spacing: 0) { goods; Divider(); bon.frame(maxHeight: 340) }
+            VStack(spacing: 0) {
+                CashGoods { add($0) }
+                Divider()
+                CashBonPanel(cart: $cart, serials: { sheet = .serials($0) }, customer: { path.append(.customer) }, pay: { sheet = .pay($0, due: $1, given: "") }, abort: { Task { await abort() } }).frame(maxHeight: 340)
+            }
         }
+    }
+    private func startClosing(_ register: CashRegister) {
+        guard let shift = register.shift else { return }
+        Task { _ = await model.attempt { let now = try await model.api.cashShift(shift.id); sheet = .close(now) } }
     }
 
     private func menu(_ register: CashRegister) -> some View {
         Menu {
-            if let shift = register.shift {
+            // Am iPad stehen diese Funktionen unten in der Leiste
+            if register.shift != nil, width != .regular {
                 Button(L("cash.payInvoice"), systemImage: "doc.text") { path.append(.invoices) }
                 Button(L("cash.receipts"), systemImage: "list.bullet.rectangle") { path.append(.receipts) }
                 Button(L("cash.move"), systemImage: "arrow.left.arrow.right") { sheet = .move }
-                Button(L("cash.close"), systemImage: "lock") { Task { _ = await model.attempt { let now = try await model.api.cashShift(shift.id); sheet = .close(now) } } }.disabled(!cart.lines.isEmpty)
+                Button(L("cash.close"), systemImage: "lock") { startClosing(register) }.disabled(!cart.lines.isEmpty)
+                Divider()
             }
-            Divider()
             Button(L("cash.printer"), systemImage: "printer") { sheet = .printer }
             if (registers?.count ?? 0) > 1 { Button(L("cash.other"), systemImage: "arrow.triangle.swap") { registerId = "" }.disabled(!cart.lines.isEmpty) }
         } label: { Label(L("cash.menu"), systemImage: "ellipsis.circle") }
@@ -113,11 +122,11 @@ struct RegisterView: View {
 
     @ViewBuilder private func present(_ item: Sheet) -> some View {
         switch item {
-        case .pay(let method, let due): CashPayView(method: method, due: due) { method, given, _ in
+        case .pay(let method, let due, let given): CashPayView(method: method, due: due, given: given, hasKeys: width == .regular) { method, given, _ in
             guard let order = CashOrder.sale(cart, at: registerId, by: method, given: given) else { return }
             await book(order)
         }
-        case .invoice(let invoice): CashPayView(method: .cash, due: invoice.open, invoice: invoice) { method, given, amount in
+        case .invoice(let invoice): CashPayView(method: .cash, due: invoice.open, invoice: invoice, hasKeys: width == .regular) { method, given, amount in
             await book(.invoice(invoice.id, amount: amount, at: registerId, by: method, given: given))
         }
         case .serials(let product): CashSerialsView(product: product, chosen: cart.lines.first { $0.id == product.id }?.serials ?? []) { put(product, serials: $0) }
@@ -141,10 +150,10 @@ struct RegisterView: View {
         } catch { failure = Notice(error).text }
     }
     private func replace(_ new: CashRegister) { registers = registers?.map { $0.id == new.id ? new : $0 } }
-    private func add(_ product: CashProduct) { if product.serial { sheet = .serials(product) } else { put(product) } }
-    private func put(_ product: CashProduct, serials: [String] = []) {
+    private func add(_ product: CashProduct, quantity: Int = 1) { if product.serial { sheet = .serials(product) } else { put(product, quantity: quantity) } }
+    private func put(_ product: CashProduct, serials: [String] = [], quantity: Int = 1) {
         let isFirst = cart.lines.isEmpty
-        cart.add(product, serials: serials)
+        cart.add(product, serials: serials, quantity: quantity)
         // Die TSE erfährt den Beginn mit der ersten Position; scheitert das, holt es der Abschluss nach.
         if isFirst, !cart.lines.isEmpty { Task { [cart, registerId] in try? await model.api.startCashReceipt(cart.receipt, at: registerId) } }
     }
@@ -215,7 +224,7 @@ private struct CashGoods: View {
         guard case .number(let text) = code else { model.notice = .key("scan.unknown"); return }
         _ = await model.attempt {
             let hits = try await model.api.cashProducts(text)
-            if let exact = hits.first(where: { $0.gtin == text || $0.number.caseInsensitiveCompare(text) == .orderedSame }) ?? (hits.count == 1 ? hits[0] : nil) { add(exact); search = "" }
+            if let exact = CashProduct.only(text, in: hits) { add(exact); search = "" }
             else { (search, found) = (text, hits) }
         }
     }
@@ -229,13 +238,11 @@ private struct CashBonPanel: View {
     let customer: @MainActor () -> Void
     let pay: @MainActor (CashMethod, String) -> Void
     let abort: @MainActor () -> Void
-    @State private var preview: CashPreview?
-    @State private var previewed: JSONValue?
-    @State private var problem: String?
+    @State private var total = CashTotal()
     @State private var attempt = 0
     @State private var isAborting = false
 
-    private var current: CashPreview? { previewed == cart.body ? preview : nil }
+    private var current: CashPreview? { total.current(cart) }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -255,7 +262,7 @@ private struct CashBonPanel: View {
             }
             Divider()
             VStack(alignment: .leading, spacing: 12) {
-                if let problem {
+                if let problem = total.problem {
                     Label(problem, systemImage: "exclamationmark.circle").labelStyle(.compact).foregroundStyle(Theme.bad)
                     Button(L("action.retry")) { attempt += 1 }
                 }
@@ -278,7 +285,7 @@ private struct CashBonPanel: View {
             }
             .padding()
         }
-        .task(id: PreviewKey(body: cart.body, attempt: attempt)) { await calculate() }
+        .task(id: PreviewKey(body: cart.body, attempt: attempt)) { await total.calculate(cart, with: model) }
     }
 
     private var needsCustomer: Bool { current?.needsCustomer == true && cart.partner == nil }
@@ -306,29 +313,23 @@ private struct CashBonPanel: View {
             .buttonStyle(.borderless)
         }
     }
-    private func calculate() async {
-        problem = nil
-        guard let body = cart.body else { (preview, previewed) = (nil, nil); return }
-        guard (try? await Task.sleep(for: .milliseconds(200))) != nil else { return }
-        do {
-            let new = try await model.api.cashPreview(body)
-            if !Task.isCancelled { (preview, previewed) = (new, body) }
-        } catch { if !Task.isCancelled { (preview, previewed, problem) = (nil, nil, Notice(error).text) } }
-    }
 }
 
 /// Bar mit Rückgeld oder Karte am eigenen Gerät; bei Rechnungen auch ein Teilbetrag
 private struct CashPayView: View {
     @State private var method: CashMethod
     @State private var amount: String
-    @State private var given = ""
+    @State private var given: String
     @FocusState private var isGiven: Bool
     let due: String
     let invoice: CashInvoice?
+    /// Am iPad steht der Ziffernblock im Blatt; eine Bildschirmtastatur ist nicht nötig
+    let hasKeys: Bool
     let book: @MainActor (CashMethod, String?, String) async -> Void
 
-    init(method: CashMethod, due: String, invoice: CashInvoice? = nil, book: @escaping @MainActor (CashMethod, String?, String) async -> Void) {
-        (self.due, self.invoice, self.book) = (due, invoice, book)
+    init(method: CashMethod, due: String, given: String = "", invoice: CashInvoice? = nil, hasKeys: Bool = false, book: @escaping @MainActor (CashMethod, String?, String) async -> Void) {
+        (self.due, self.invoice, self.hasKeys, self.book) = (due, invoice, hasKeys, book)
+        _given = State(initialValue: given)
         _method = State(initialValue: method)
         _amount = State(initialValue: Quantity.display(due))
     }
@@ -352,11 +353,22 @@ private struct CashPayView: View {
             }
             if method == .cash {
                 Section {
-                    TextField(L("cash.given"), text: $given).keyboardType(.decimalPad).font(.title2).focused($isGiven)
+                    HStack {
+                        TextField(L("cash.given"), text: $given).keyboardType(.decimalPad).font(.title2).focused($isGiven)
+                        if !given.isEmpty { Button { given = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(Color.secondary) }.buttonStyle(.borderless).accessibilityLabel(L("action.clear")) }
+                    }
                     if let owed {
                         HStack { ForEach(Cash.suggestions(for: owed), id: \.self) { note in Button(Format.euro(note)) { given = Quantity.display(note) }.buttonStyle(.bordered) } }
                     }
                     LabeledContent(L("cash.change"), value: change.map(Format.euro) ?? "–").font(.title2.bold())
+                    if hasKeys, !isGiven {
+                        DeskKeypad(prefix: "pay", height: 48) { key in
+                            var pad = CashKeypad(entry: given)
+                            pad.press(key)
+                            given = pad.entry
+                        }
+                        .listRowInsets(EdgeInsets())
+                    }
                 } footer: { Text(L("cash.givenHint")) }
             } else { Section { Text(L("cash.cardHint")) } }
         }
@@ -364,7 +376,7 @@ private struct CashPayView: View {
             guard let owed else { return }
             await book(method, method == .cash && !given.isEmpty ? Cash.amount(given) : nil, owed)
         }
-        .onAppear { isGiven = method == .cash && invoice == nil }
+        .onAppear { isGiven = method == .cash && invoice == nil && !hasKeys }
     }
 }
 

@@ -20770,8 +20770,42 @@
             "in": "query",
             "name": "q",
             "required": false
+          },
+          {
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "string",
+                  "enum": [
+                    "none"
+                  ]
+                }
+              ]
+            },
+            "in": "query",
+            "name": "groupId",
+            "required": false,
+            "description": "nur diese Warengruppe, nach Namen; none = Artikel ohne Warengruppe"
           }
         ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/cash/product-groups": {
+      "get": {
+        "summary": "Warengruppen mit aktiven Artikeln, für die Artikeltasten",
+        "tags": [
+          "cash"
+        ],
+        "description": "ungrouped: Es gibt aktive Artikel ohne Warengruppe.",
         "responses": {
           "200": {
             "description": "Default Response"

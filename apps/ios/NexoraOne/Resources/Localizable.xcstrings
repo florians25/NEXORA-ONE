@@ -936,6 +936,23 @@
         }
       }
     },
+    "cash.discount" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ %% Rabatt"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ %% off"
+          }
+        }
+      }
+    },
     "cash.due" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -949,6 +966,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "To pay"
+          }
+        }
+      }
+    },
+    "cash.each" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "je %@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ each"
           }
         }
       }
@@ -1068,6 +1102,108 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Invoice"
+          }
+        }
+      }
+    },
+    "cash.key.clear" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eingabe löschen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clear entry"
+          }
+        }
+      }
+    },
+    "cash.key.comma" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Komma"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Decimal point"
+          }
+        }
+      }
+    },
+    "cash.key.discount" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rabatt in Prozent auf die markierte Zeile"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Discount in percent on the marked line"
+          }
+        }
+      }
+    },
+    "cash.key.number" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Art.-Nr."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prod. no."
+          }
+        }
+      }
+    },
+    "cash.key.times" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Menge für den nächsten Artikel"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quantity for the next product"
+          }
+        }
+      }
+    },
+    "cash.key.void" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Storno"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove"
           }
         }
       }
@@ -1323,6 +1459,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Add or remove cash"
+          }
+        }
+      }
+    },
+    "cash.moveShort" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Geld ein/aus"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cash in/out"
           }
         }
       }
@@ -1837,6 +1990,23 @@
         }
       }
     },
+    "cash.times" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ ×"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ ×"
+          }
+        }
+      }
+    },
     "cash.title" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1973,6 +2143,23 @@
         }
       }
     },
+    "cash.typed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eingabe"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Entry"
+          }
+        }
+      }
+    },
     "cash.unanswered" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1986,6 +2173,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "No answer yet"
+          }
+        }
+      }
+    },
+    "cash.ungrouped" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Weitere Artikel"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Other products"
           }
         }
       }

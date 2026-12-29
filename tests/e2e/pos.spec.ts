@@ -93,6 +93,46 @@ test("Verkaufen wie am Tresen: scannen, bar bezahlen, Bon, Storno, Abschluss", a
   await expect(page.getByRole("button", { name: "Kasse öffnen" })).toBeVisible();
 });
 
+test("Nur mit Tasten: Warengruppe, Menge, Rabatt, Storno, Artikelnummer, bar", async ({ page }) => {
+  await signIn(page, "/kasse/");
+  await openRegister(page, code());
+  const pad = page.locator(".pos-keypad-wide"), type = async (keys: string[]) => { for (const k of keys) await pad.getByRole("button", { name: k, exact: true }).click(); };
+  const group = (name: string) => page.getByRole("navigation", { name: "Warengruppen" }).getByRole("button", { name }), tile = (name: string) => page.locator(".pos-tiles button").filter({ hasText: name });
+  await group("Netzwerk").click();
+  await expect(tile("Diagnosepauschale")).toHaveCount(0);
+  await type(["1", "2"]);
+  await page.locator("#keyTimes").click();
+  await expect(page.locator(".pos-entry")).toContainText("12 ×");
+  await tile("Patchkabel").click();
+  await expect(line(page, "Patchkabel")).toContainText("112,81");
+  await page.locator("#keyLess").click();
+  await page.locator("#keyLess").click();
+  await expect(line(page, "Patchkabel")).toContainText("94,01");
+  await type(["1", "0"]);
+  await page.locator("#keyDiscount").click();
+  await expect(line(page, "Patchkabel")).toContainText("10 % Rabatt");
+  await expect(line(page, "Patchkabel")).toContainText("84,61");
+  // Artikel über die Nummer, dann die markierte Zeile wieder entfernen
+  await type(["1", "00", "00", "5"]);
+  await page.locator("#keyNumber").click();
+  await expect(line(page, "Wärmeleitpaste").getByRole("button")).toHaveAttribute("aria-current", "true");
+  await expectClean(page);
+  await page.locator("#keyRemove").click();
+  await expect(line(page, "Wärmeleitpaste")).toHaveCount(0);
+  // Der Scanner schreibt nach jeder Taste weiter ins Suchfeld
+  await expect(page.locator("#find")).toBeFocused();
+  await type(["9", "0"]);
+  await expect(page.locator("#payCash")).toBeEnabled();
+  await page.locator("#payCash").click();
+  const pay = page.getByRole("dialog");
+  await expect(pay.locator("#given")).toHaveValue("90");
+  await expect(pay.locator(".pos-due").last()).toContainText("5,39");
+  await pay.locator("#givenClear").click();
+  for (const k of ["1", "00"]) await pay.getByRole("group", { name: "Ziffernblock" }).getByRole("button", { name: k, exact: true }).click();
+  await pay.getByRole("button", { name: "Buchen" }).click();
+  await expect(page.locator(".pos-change")).toContainText("15,39");
+});
+
 test("Seriennummer, Kunde und klare Hinweise", async ({ page }) => {
   await signIn(page, "/kasse/");
   await openRegister(page, code());

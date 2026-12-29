@@ -506,8 +506,10 @@ test("Lieferantenanfrage: anfragen, Angebote erfassen, vergleichen und je Artike
   await items.getByRole("textbox", { name: "Menge" }).first().press("Enter");
   await expect(page.getByText("Gesichert").first()).toBeVisible();
   await accessible(page);
-  await headAction(page, "Als angefragt festhalten");
-  await page.getByRole("alertdialog").getByRole("button", { name: "Als angefragt festhalten" }).click();
+  // Das Sichern zeichnet den Kopf neu; ein Klick genau dann geht ins Leere
+  const sure = page.getByRole("alertdialog").getByRole("button", { name: "Als angefragt festhalten" });
+  await expect(async () => { if (!(await sure.isVisible())) await headAction(page, "Als angefragt festhalten"); await expect(sure).toBeVisible({ timeout: 2_000 }); }).toPass();
+  await sure.click();
   await openSection(page, "Lieferanten");
   await expect(page.getByText("wartet auf Antwort")).toHaveCount(2);
 

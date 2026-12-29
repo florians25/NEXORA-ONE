@@ -8,14 +8,15 @@ import { messageOf } from "#portal/lib/feedback";
 import { money } from "#portal/lib/format";
 import { t } from "#portal/lib/i18n";
 import { api, type Method, type Receipt } from "../lib/api";
-import { cents, likely, text, typed } from "../lib/money";
+import { cents, likely, pressed, text, typed } from "../lib/money";
 import { recall, remember } from "../lib/store";
 import { BonView, printBon } from "./Bon";
+import { Keypad, stay } from "./Keypad";
 
-interface PayProps { method: Method; gross: string; receiptId: string; send: (pay: { payment: Method; tendered?: string }) => Promise<Receipt>; onDone: (r: Receipt) => void; onClose: () => void }
+interface PayProps { method: Method; gross: string; receiptId: string; /** am Ziffernblock schon eingetippt */ typedIn?: string; send: (pay: { payment: Method; tendered?: string }) => Promise<Receipt>; onDone: (r: Receipt) => void; onClose: () => void }
 /** Bezahlen. Bricht die Verbindung ab, bucht ein zweiter Versuch mit derselben Kennung nicht doppelt. */
-export function PayDialog({ method, gross, receiptId, send, onDone, onClose }: PayProps) {
-  const [given, setGiven] = useState(""), [message, setMessage] = useState(""), [busy, setBusy] = useState(false);
+export function PayDialog({ method, gross, receiptId, typedIn = "", send, onDone, onClose }: PayProps) {
+  const [given, setGiven] = useState(typedIn), [message, setMessage] = useState(""), [busy, setBusy] = useState(false);
   const amount = given.trim() ? typed(given) : gross, change = amount === undefined ? undefined : cents(amount) - cents(gross), enough = change !== undefined && change >= 0n;
   const pay = async (tendered = amount) => {
     if (busy || (method === "cash" && !tendered)) return;
@@ -34,6 +35,7 @@ export function PayDialog({ method, gross, receiptId, send, onDone, onClose }: P
       <TextField id="given" label={t("pos.given")} help={t("pos.givenHint")} value={given} onValue={setGiven} onEnter={() => { if (enough) void pay(); }} error={given.trim() && amount === undefined ? t("pos.amountInvalid") : undefined}/>
       <div className="nx-actions" role="group" aria-label={t("pos.given")}>{likely(gross).map((v) => <Button key={v} kind="tertiary" size="md" onClick={() => { setGiven(text(cents(v)).replace(".", ",").replace(",00", "")); }}>{money(v)}</Button>)}</div>
       <p className="pos-due" aria-live="polite"><span>{t("pos.change")}</span><strong>{change === undefined || change < 0n ? "–" : money(text(change))}</strong></p>
+      <Keypad onDigit={(key) => { setGiven((v) => pressed(v, key)); }} top={[{ id: "givenClear", label: "C", name: t("pos.key.clear"), press: () => { setGiven(""); } }]}/>
     </>}
   </Dialog>;
 }
@@ -52,6 +54,6 @@ export function DoneDialog({ receipt: r, onClose }: { receipt: Receipt; onClose:
 }
 export const printIfWanted = (r: Receipt) => { if (recall(AUTO, false)) void printBon(() => api.receiptBon(r.id, false)); };
 export const PayButtons = ({ disabled, onPay }: { disabled: boolean; onPay: (m: Method) => void }) => <div className="pos-pay">
-  <Button id="payCash" size="xl" renderIcon={Money} disabled={disabled} onClick={() => { onPay("cash"); }}>{t("pos.cash")} <kbd>F8</kbd></Button>
-  <Button id="payCard" size="xl" kind="secondary" renderIcon={Wallet} disabled={disabled} onClick={() => { onPay("card"); }}>{t("pos.card")} <kbd>F9</kbd></Button>
+  <button type="button" id="payCard" disabled={disabled} onMouseDown={stay} onClick={() => { onPay("card"); }}><Wallet size={24}/><strong>{t("pos.card")}</strong><kbd>F9</kbd></button>
+  <button type="button" id="payCash" disabled={disabled} onMouseDown={stay} onClick={() => { onPay("cash"); }}><Money size={24}/><strong>{t("pos.cash")}</strong><kbd>F8</kbd></button>
 </div>;

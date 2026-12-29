@@ -15,6 +15,45 @@ public struct CashProduct: Decodable, Sendable, Equatable, Identifiable {
     public var id: ObjectID; public var number: String; public var name: String; public var unit: String; public var gtin: String?; public var serial: Bool
     /// nil bei Leistungen
     public var available: String?; public var gross: String
+    /// Warengruppe für die Artikeltasten
+    public var groupId: ObjectID?
+    /// Genau dieser Artikel oder der einzige Treffer
+    public static func only(_ text: String, in hits: [CashProduct]) -> CashProduct? {
+        hits.first { $0.gtin == text || $0.number.caseInsensitiveCompare(text) == .orderedSame } ?? (hits.count == 1 ? hits[0] : nil)
+    }
+}
+
+public struct CashGroup: Decodable, Sendable, Equatable, Identifiable {
+    /// Artikel ohne Warengruppe
+    public static let none: ObjectID = "none"
+    public var id: ObjectID; public var name: String
+}
+
+/// Eingabe am Ziffernblock: erst die Zahl, dann die Taste, die etwas damit macht
+public struct CashKeypad: Sendable, Equatable {
+    public private(set) var entry: String
+    /// Menge für den nächsten Artikel
+    public private(set) var times: Int?
+    public init(entry: String = "") { self.entry = entry }
+
+    public var isEmpty: Bool { entry.isEmpty && times == nil }
+    public var isNumber: Bool { !entry.isEmpty && !entry.contains(",") }
+    public var canMultiply: Bool { times == nil && isNumber && (1...9999).contains(Int(entry) ?? 0) }
+    /// Rabatt in Prozent; „0“ nimmt ihn zurück
+    public var discount: String? {
+        let text = (entry.hasSuffix(",") ? String(entry.dropLast()) : entry).replacingOccurrences(of: ",", with: ".")
+        guard let value = Quantity.decimal(text), !text.isEmpty, value <= 100 else { return nil }
+        return value == 0 ? "" : text
+    }
+    /// Höchstens sieben Stellen und zwei Nachkommastellen; was nicht passt, bleibt ohne Wirkung
+    public mutating func press(_ key: String) {
+        let next = key == "," ? (entry.isEmpty ? "0," : entry + ",") : entry.isEmpty || entry == "0" ? (key == "00" ? "0" : key) : entry + key
+        let parts = next.split(separator: ",", omittingEmptySubsequences: false)
+        guard parts.count <= 2, parts[0].count <= 7, parts.count == 1 || parts[1].count <= 2 else { return }
+        entry = next
+    }
+    public mutating func multiply() { if canMultiply { times = Int(entry); entry = "" } }
+    public mutating func clear() { (entry, times) = ("", nil) }
 }
 
 public struct CashInvoice: Decodable, Sendable, Equatable, Identifiable { public var id: ObjectID; public var number: String; public var partnerName: String; public var open: String }
@@ -85,10 +124,15 @@ public enum Cash {
 public struct CashCart: Sendable, Equatable {
     public struct Line: Sendable, Equatable, Identifiable {
         public var product: CashProduct; public var quantity = 1; public var serials: [String] = []
+        /// Rabatt in Prozent; leer ohne Rabatt
+        public var discount = ""
         public var id: ObjectID { product.id }
         public var count: Int { product.serial ? serials.count : quantity }
         fileprivate var json: JSONValue {
-            .object(["productId": .string(product.id), "quantity": .string(String(count))].merging(product.serial ? ["serials": .array(serials.map(JSONValue.string))] : [:]) { a, _ in a })
+            var out: [String: JSONValue] = ["productId": .string(product.id), "quantity": .string(String(count))]
+            if product.serial { out["serials"] = .array(serials.map(JSONValue.string)) }
+            if !discount.isEmpty { out["discountPercent"] = .string(discount) }
+            return .object(out)
         }
     }
     /// Kennung des Vorgangs; mit ihr bucht der Server genau einmal
@@ -97,16 +141,17 @@ public struct CashCart: Sendable, Equatable {
     public var partner: Partner?
     public init() {}
 
-    public mutating func add(_ product: CashProduct, serials: [String] = []) {
+    public mutating func add(_ product: CashProduct, serials: [String] = [], quantity: Int = 1) {
         if let i = lines.firstIndex(where: { $0.id == product.id }) {
-            if product.serial { lines[i].serials = serials } else { lines[i].quantity += 1 }
-        } else { lines.append(Line(product: product, serials: serials)) }
+            if product.serial { lines[i].serials = serials } else { lines[i].quantity += quantity }
+        } else { lines.append(Line(product: product, quantity: quantity, serials: serials)) }
         lines.removeAll { $0.count == 0 }
     }
     public mutating func step(_ id: ObjectID, by change: Int) {
         guard let i = lines.firstIndex(where: { $0.id == id }), !lines[i].product.serial else { return }
         lines[i].quantity = max(1, lines[i].quantity + change)
     }
+    public mutating func discount(_ id: ObjectID, percent: String) { if let i = lines.firstIndex(where: { $0.id == id }) { lines[i].discount = percent } }
     public var body: JSONValue? {
         guard !lines.isEmpty else { return nil }
         var body: [String: JSONValue] = ["items": .array(lines.map(\.json))]
@@ -150,7 +195,15 @@ extension APIClient {
     public func closeCashRegister(_ id: ObjectID, counted: String, note: String) async throws -> CashShift { try await command(CashShift.self, "POST", "\(C)/registers/\(id)/close", ["counted": .string(counted), "note": .string(note)]) }
     public func cashShift(_ id: ObjectID) async throws -> CashShift { try await get(CashShift.self, "\(C)/shifts/\(id)") }
     /// Ohne Suchtext die meistverkauften
-    public func cashProducts(_ text: String) async throws -> [CashProduct] { try await get(List<CashProduct>.self, "\(C)/products", query: ["q": text]).value }
+    public func cashProducts(_ text: String, group: ObjectID? = nil) async throws -> [CashProduct] {
+        try await get(List<CashProduct>.self, "\(C)/products", query: group.map { ["q": text, "groupId": $0] } ?? ["q": text]).value
+    }
+    /// Warengruppen mit verkäuflichen Artikeln; „none“ steht für Artikel ohne Gruppe
+    public func cashProductGroups() async throws -> [CashGroup] {
+        struct Groups: Decodable { var value: [CashGroup]; var ungrouped: Bool }
+        let found = try await get(Groups.self, "\(C)/product-groups")
+        return found.value + (found.ungrouped && !found.value.isEmpty ? [CashGroup(id: CashGroup.none, name: "")] : [])
+    }
     public func cashSerials(_ product: ObjectID) async throws -> [String] {
         struct Serial: Decodable { var number: String }
         return try await get(List<Serial>.self, "\(C)/products/\(product)/serials").value.map(\.number)

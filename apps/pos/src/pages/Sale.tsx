@@ -1,11 +1,12 @@
-import { Button, IconButton } from "@carbon/react";
-import { Add, Search as SearchIcon, Subtract, TrashCan, UserFollow } from "@carbon/icons-react";
+import { Close, Edit, Search as SearchIcon, UserFollow } from "@carbon/icons-react";
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import type { PageProps } from "../App";
+import { Keypad, stay } from "../components/Keypad";
 import { DoneDialog, PayButtons, PayDialog, printIfWanted } from "../components/Pay";
 import { CustomerDialog, LineDialog, SerialDialog } from "../components/SaleDialogs";
-import { api, type Customer, type Method, type NewCustomer, type Preview, type Product, type Receipt, type SaleBody } from "../lib/api";
-import { cents, text } from "../lib/money";
+import { api, type Customer, type Group, type Method, type NewCustomer, type Preview, type Product, type Receipt, type SaleBody } from "../lib/api";
+import { cents, pressed, text } from "../lib/money";
 import { recall, remember } from "../lib/store";
 import { Muted, Note } from "#portal/components/base";
 import { TextField } from "#portal/components/form";
@@ -24,25 +25,31 @@ const isOut = (p: Product) => p.available !== null && !(Number(p.available) > 0)
 /** Mehr verlangt, als da ist: gleich beim Namen nennen, statt auf die Absage des Servers zu warten */
 const shortOf = (lines: Line[]) => lines.find((l) => l.product.available !== null && lines.filter((x) => x.product.id === l.product.id).reduce((n, x) => n + Number(x.quantity), 0) > Number(l.product.available));
 const grossOf = (p: Preview, at: number) => text(p.lines.filter((l) => l.item === at).reduce((n, l) => n + cents(l.gross), 0n));
+/** Farben der Warengruppen, reihum aus den Carbon-Farben für Kennzeichnungen */
+const TONES = ["blue", "teal", "purple", "cyan", "magenta", "green"];
 const nameOf = (c: Cart) => c.partner?.name ?? c.customer?.name ?? (c.customer ? `${c.customer.firstName ?? ""} ${c.customer.lastName ?? ""}`.trim() : "");
 
-/** Verkauf: links suchen oder scannen, rechts der Bon. Steuer, Rabatte und Summe rechnet immer der Server. */
+/** Verkauf wie an einer Ladenkasse: Bon mit Ziffernblock, Warengruppen, Artikeltasten. Steuer, Rabatte und Summe rechnet immer der Server. */
 export function SalePage({ register, reload }: PageProps) {
   const key = `cart.${register.id}`;
   const [cart, setCart] = useState<Cart>(() => recall(key, empty())), [query, setQuery] = useState(""), [found, setFound] = useState<Product[]>(), [missing, setMissing] = useState("");
+  const [groups, setGroups] = useState<Group[]>([]), [group, setGroup] = useState(""), [entry, setEntry] = useState(""), [times, setTimes] = useState(""), [marked, setMarked] = useState<number>();
   const [total, setTotal] = useState<Preview>(), [problem, setProblem] = useState(""), [fresh, setFresh] = useState(true);
   const [paying, setPaying] = useState<Method>(), [done, setDone] = useState<Receipt>(), [serial, setSerial] = useState<{ product: Product; at?: number }>(), [edit, setEdit] = useState<number>(), [customer, setCustomer] = useState(false);
   const box = useRef<HTMLDivElement>(null), focus = () => { box.current?.querySelector("input")?.focus(); };
   const body = JSON.stringify(bodyOf(cart)), filled = cart.lines.length > 0;
 
-  useEffect(() => { focus(); }, []);
+  useEffect(() => {
+    focus();
+    api.groups().then((g) => { setGroups([...g.value, ...(g.ungrouped && g.value.length ? [{ id: "none", name: t("pos.ungrouped") }] : [])]); }, showError);
+  }, []);
   useEffect(() => { remember(key, cart.lines.length || cart.partner || cart.customer ? cart : null); }, [key, cart]);
-  // Treffer zur Eingabe; ohne Eingabe die meistverkauften Artikel
+  // Treffer zur Eingabe; ohne Eingabe die gewählte Warengruppe oder die meistverkauften
   useEffect(() => {
     let on = true;
-    const timer = setTimeout(() => { api.products(query.trim()).then((p) => { if (on) setFound(p); }, showError); }, query ? 200 : 0);
+    const timer = setTimeout(() => { api.products(query.trim(), query.trim() ? "" : group).then((p) => { if (on) setFound(p); }, showError); }, query ? 200 : 0);
     return () => { on = false; clearTimeout(timer); };
-  }, [query]);
+  }, [query, group]);
   useEffect(() => {
     if (!filled) return;
     let on = true;
@@ -52,23 +59,24 @@ export function SalePage({ register, reload }: PageProps) {
     return () => { on = false; clearTimeout(timer); };
   }, [body, filled]);
 
+  const at = marked !== undefined && marked < cart.lines.length ? marked : cart.lines.length - 1, current = cart.lines[at];
   const change = (lines: Line[]) => { setFresh(false); setCart({ ...cart, lines }); };
   const put = (product: Product, serials: string[] = [], at?: number) => {
     // Die TSE erfährt den Beginn sofort; ihr Ausfall hält den Verkauf nicht auf
     if (!filled) void api.start(register.id, cart.receiptId).catch(() => undefined);
     const known = at ?? cart.lines.findIndex((l) => l.product.id === product.id);
-    const line = (l?: Line): Line => (product.serial ? { product, serials, quantity: String(serials.length), discount: l?.discount ?? "" } : { product, serials: [], quantity: l ? String(Number(l.quantity) + 1) : "1", discount: l?.discount ?? "" });
+    const line = (l?: Line): Line => (product.serial ? { product, serials, quantity: String(serials.length), discount: l?.discount ?? "" } : { product, serials: [], quantity: l ? String(Number(l.quantity) + Number(times || 1)) : times || "1", discount: l?.discount ?? "" });
     change(known >= 0 ? cart.lines.map((l, i) => (i === known ? line(l) : l)) : [...cart.lines, line()]);
+    setMarked(known >= 0 ? known : cart.lines.length); setTimes(""); setEntry("");
     setQuery(""); setMissing(""); focus();
   };
   const add = (p: Product) => { if (p.serial) { const at = cart.lines.findIndex((l) => l.product.id === p.id); setSerial(at >= 0 ? { product: p, at } : { product: p }); } else put(p); };
   /** Eingabetaste und Strichcode-Scanner: Der Artikel kommt sofort auf den Bon, wenn er eindeutig ist. */
-  const enter = async () => {
-    const q = query.trim();
+  const enter = async (q = query.trim()) => {
     if (!q) return;
     try {
       const hits = await api.products(q), exact = hits.find((p) => p.gtin === q || p.number.toLowerCase() === q.toLowerCase()) ?? (hits.length === 1 ? hits[0] : undefined);
-      setFound(hits); setMissing(hits.length ? "" : t("pos.notFound", [q]));
+      setFound(hits); setEntry(""); setMissing(hits.length ? "" : t("pos.notFound", [q]));
       if (exact) add(exact); else box.current?.querySelector("input")?.select();
     } catch (e) { showError(e); }
   };
@@ -77,7 +85,15 @@ export function SalePage({ register, reload }: PageProps) {
     void api.abort(register.id, cart.receiptId).catch(() => undefined);
     reset();
   };
-  const reset = () => { setCart(empty()); setTotal(undefined); setProblem(""); setFresh(true); focus(); };
+  const reset = () => { setCart(empty()); setTotal(undefined); setProblem(""); setFresh(true); setEntry(""); setTimes(""); setMarked(undefined); focus(); };
+  const alter = (part: Partial<Line>) => { change(cart.lines.map((l, i) => (i === at ? { ...l, ...part } : l))); setEntry(""); };
+  const remove = () => { if (cart.lines.length === 1) void clear(); else { change(cart.lines.filter((_, i) => i !== at)); setMarked(undefined); } };
+  const number = entry.replace(",", ".").replace(/\.$/, ""), loose = !!current && !current.product.serial;
+  const search = (v: string) => {
+    // „3*“ im Suchfeld wirkt wie die Taste ×
+    const many = /^(\d{1,4})\*$/.exec(v)?.[1];
+    if (many && Number(many) > 0) { setTimes(many); setQuery(""); } else setQuery(v);
+  };
   const short = shortOf(cart.lines);
   const ready = filled && !!total && fresh && !problem && !(total.needsCustomer && !cart.partner && !cart.customer), isOpen = !!paying || !!done || !!serial || edit !== undefined || customer;
   useEffect(() => {
@@ -91,42 +107,51 @@ export function SalePage({ register, reload }: PageProps) {
     return () => { window.removeEventListener("keydown", press); };
   }, [isOpen, ready]);
 
+  const toneOf = (id: string | null) => { const i = groups.findIndex((g) => g.id === (id ?? "none")); return i < 0 || groups[i]!.id === "none" ? "gray" : TONES[i % TONES.length]!; };
+  const bar = document.getElementById("saleActions");
   return <div className="pos-sale">
-    <section className="pos-goods" aria-label={t("pos.goods")}>
-      <div ref={box} className="pos-search"><SearchIcon size={20}/><TextField id="find" label={t("pos.find")} placeholder={t("pos.findHint")} autoComplete="off" value={query} onValue={setQuery} onEnter={() => void enter()}/></div>
-      {missing && <Note tone="warning">{missing}</Note>}
-      <div className="pos-scroll" aria-busy={!found}>
-        <table className="pos-table"><thead><tr><th>{query.trim() ? t("pos.hits") : t("pos.often")}</th><th className="pos-end">{t("pos.stock")}</th><th className="pos-end">{t("pos.price")}</th></tr></thead>
-          <tbody>{found?.map((p) => <tr key={p.id}><td><button type="button" className="pos-pick" onClick={() => { add(p); }}><strong>{p.name}</strong><Muted>{p.number}{p.serial ? ` · ${t("pos.withSerial")}` : ""}</Muted></button></td><td className="pos-end">{p.available === null ? "" : isOut(p) ? <Muted>{t("pos.out")}</Muted> : quantity(p.available, p.unit)}</td><td className="pos-end pos-bold">{money(p.gross)}</td></tr>)}</tbody></table>
-        {found?.length === 0 && <p className="nx-muted pos-empty">{t("pos.noHits")}</p>}
-      </div>
-    </section>
     <section className="pos-cart" aria-label={t("pos.bon")}>
-      <div className="pos-cart-head"><h1>{t("pos.bon")}</h1><Button id="customer" kind="ghost" size="md" renderIcon={UserFollow} onClick={() => { setCustomer(true); }}>{nameOf(cart) || t("pos.walkIn")}</Button></div>
+      <div className="pos-cart-head"><h1>{t("pos.bon")}</h1><button type="button" id="customer" onClick={() => { setCustomer(true); }}><UserFollow size={20}/>{nameOf(cart) || t("pos.walkIn")}</button></div>
       <ul className="pos-lines pos-scroll">
-        {cart.lines.map((l, i) => <li key={l.product.id + String(i)}>
-          <button type="button" className="pos-pick" onClick={() => { setEdit(i); }}><strong>{l.product.name}</strong><Muted>{[`${quantity(l.quantity, l.product.unit)} × ${money(l.product.gross)}`, l.discount && t("pos.off", [l.discount.replace(".", ",")]), l.serials.join(", ")].filter(Boolean).join(" · ")}</Muted></button>
-          <span className="pos-tools">
-            {!l.product.serial && <><IconButton kind="ghost" size="md" label={t("pos.less", [l.product.name])} disabled={Number(l.quantity) <= 1} onClick={() => { change(cart.lines.map((x, j) => (j === i ? { ...x, quantity: String(Number(x.quantity) - 1) } : x))); }}><Subtract/></IconButton>
-              <IconButton kind="ghost" size="md" label={t("pos.more", [l.product.name])} onClick={() => { change(cart.lines.map((x, j) => (j === i ? { ...x, quantity: String(Number(x.quantity) + 1) } : x))); }}><Add/></IconButton></>}
-            <IconButton kind="ghost" size="md" align="top-end" label={t("pos.remove", [l.product.name])} onClick={() => { if (cart.lines.length === 1) void clear(); else change(cart.lines.filter((_, j) => j !== i)); }}><TrashCan/></IconButton>
-          </span>
-          <strong className="pos-end">{fresh && total ? money(grossOf(total, i)) : problem ? "–" : "…"}</strong>
-        </li>)}
+        {cart.lines.map((l, i) => <li key={l.product.id + String(i)} ref={i === at ? (e) => { e?.scrollIntoView({ block: "nearest" }); } : undefined}><button type="button" aria-current={i === at || undefined} onMouseDown={stay} onClick={() => { setMarked(i); }}>
+          <span className="pos-end">{quantity(l.quantity)}</span>
+          <span>{l.product.name}{(Number(l.quantity) !== 1 || l.discount || l.serials.length > 0) && <small>{[Number(l.quantity) !== 1 && t("pos.each", [money(l.product.gross)]), l.discount && t("pos.off", [l.discount.replace(".", ",")]), l.serials.join(", ")].filter(Boolean).join(" · ")}</small>}</span>
+          <span className="pos-end">{fresh && total ? money(grossOf(total, i)) : problem ? "–" : "…"}</span>
+        </button></li>)}
         {!filled && <li className="nx-muted pos-empty">{t("pos.emptyCart")}</li>}
       </ul>
       <div className="pos-foot">
         {problem && filled && <Note tone="error">{short ? t(isOut(short.product) ? "pos.shortOut" : "pos.short", [short.product.name, quantity(short.product.available, short.product.unit)]) : problem}</Note>}
         {total?.needsCustomer && !cart.partner && !cart.customer && <Note tone="warning">{t("pos.needsCustomer")}</Note>}
+        <div className="pos-entry" aria-live="polite">{times || entry ? <><span>{times ? t("pos.times", [times]) : t("pos.typed")}</span><strong>{entry}</strong></> : current ? <><button type="button" id="editLine" aria-label={t("pos.editLine", [current.product.name])} onClick={() => { setEdit(at); }}><span>{current.product.name}</span><Edit size={16}/></button></> : null}</div>
         <p className="pos-total" aria-live="polite"><span>{t("pos.sum")}<Muted>{filled && total ? t("pos.taxIn", [money(total.tax)]) : ""}</Muted></span><strong>{filled ? (total && fresh ? money(total.gross) : problem ? "–" : "…") : money("0.00")}</strong></p>
-        <PayButtons disabled={!ready} onPay={setPaying}/>
-        <Button kind="ghost" size="md" disabled={!filled} onClick={() => void clear()}>{t("pos.clear")}</Button>
       </div>
+      <Keypad onDigit={(key) => { setEntry((v) => pressed(v, key)); }} top={[
+        { id: "keyClear", label: "C", name: t("pos.key.clear"), press: () => { setEntry(""); setTimes(""); } },
+        { id: "keyTimes", label: "×", name: t("pos.key.times"), disabled: !(Number(number) > 0) || !!times, press: () => { setTimes(number); setEntry(""); } },
+        { id: "keyRemove", label: t("pos.key.remove"), name: current && t("pos.remove", [current.product.name]), disabled: !current, press: remove },
+        { id: "keyNumber", label: t("pos.key.number"), name: t("pos.key.numberName"), disabled: !/^\d+$/.test(entry), press: () => void enter(entry) },
+      ]} side={[
+        { id: "keySearch", label: "", icon: <SearchIcon size={20}/>, name: t("pos.key.search"), press: focus },
+        { id: "keyDiscount", label: "%", name: t("pos.key.discount"), disabled: !current || Number(number) > 100, press: () => { if (entry) alter({ discount: Number(number) ? number : "" }); else setEdit(at); } },
+        { id: "keyMore", label: "+1", name: current && t("pos.more", [current.product.name]), disabled: !loose, press: () => { alter({ quantity: String(Number(current!.quantity) + 1) }); } },
+        { id: "keyLess", label: "−1", name: current && t("pos.less", [current.product.name]), disabled: !loose || Number(current!.quantity) <= 1, press: () => { alter({ quantity: String(Number(current!.quantity) - 1) }); } },
+      ]}/>
     </section>
+    <nav className="pos-groups" aria-label={t("pos.groups")}>{[{ id: "", name: t("pos.often") }, ...groups].map((g) => <button key={g.id} type="button" className={`pos-tone-${g.id ? toneOf(g.id) : "gray"}`} aria-pressed={!query.trim() && group === g.id} onMouseDown={stay} onClick={() => { setQuery(""); setMissing(""); setGroup(g.id); }}>{g.name}</button>)}</nav>
+    <section className="pos-goods" aria-label={t("pos.goods")}>
+      <div ref={box} className="pos-search"><SearchIcon size={20}/><TextField id="find" label={t("pos.find")} placeholder={t("pos.findHint")} autoComplete="off" value={query} onValue={search} onEnter={() => void enter()}/></div>
+      {missing && <Note tone="warning">{missing}</Note>}
+      <h2>{query.trim() ? t("pos.hits") : groups.find((g) => g.id === group)?.name ?? t("pos.often")}</h2>
+      <ul className="pos-tiles pos-scroll" aria-busy={!found}>{found?.map((p) => <li key={p.id}><button type="button" className={`pos-tone-${toneOf(p.groupId)}`} onMouseDown={stay} onClick={() => { add(p); }}><strong>{p.name}</strong><span><small>{isOut(p) ? t("pos.out") : p.number}</small>{money(p.gross)}</span></button></li>)}
+        {found?.length === 0 && <li className="nx-muted pos-empty">{t("pos.noHits")}</li>}</ul>
+      <PayButtons disabled={!ready} onPay={setPaying}/>
+    </section>
+    {bar && createPortal(<button type="button" id="clearSale" disabled={!filled} onClick={() => void clear()}><Close size={20}/>{t("pos.clear")}</button>, bar)}
     {serial && <SerialDialog product={serial.product} chosen={serial.at === undefined ? [] : cart.lines[serial.at]!.serials} onClose={() => { setSerial(undefined); focus(); }} onTake={(numbers) => { put(serial.product, numbers, serial.at); setSerial(undefined); }}/>}
     {edit !== undefined && cart.lines[edit] && <LineDialog line={cart.lines[edit]} onClose={() => { setEdit(undefined); focus(); }} onSerials={() => { setSerial({ product: cart.lines[edit]!.product, at: edit }); setEdit(undefined); }} onSave={(line) => { change(cart.lines.map((l, i) => (i === edit ? line : l))); setEdit(undefined); focus(); }}/>}
     {customer && <CustomerDialog hasOne={!!nameOf(cart)} onClose={() => { setCustomer(false); focus(); }} onTake={(partner, own) => { setFresh(!filled); setCart({ ...cart, partner, customer: own }); setCustomer(false); focus(); }}/>}
-    {paying && total && <PayDialog method={paying} gross={total.gross} receiptId={cart.receiptId} send={(pay) => api.sale(register.id, cart.receiptId, { ...bodyOf(cart), ...pay })} onClose={() => { setPaying(undefined); focus(); }} onDone={(r) => { setPaying(undefined); setDone(r); reset(); printIfWanted(r); }}/>}
+    {paying && total && <PayDialog method={paying} typedIn={entry} gross={total.gross} receiptId={cart.receiptId} send={(pay) => api.sale(register.id, cart.receiptId, { ...bodyOf(cart), ...pay })} onClose={() => { setPaying(undefined); focus(); }} onDone={(r) => { setPaying(undefined); setDone(r); reset(); printIfWanted(r); }}/>}
     {done && <DoneDialog receipt={done} onClose={() => { setDone(undefined); void reload(); setTimeout(focus); }}/>}
   </div>;
 }

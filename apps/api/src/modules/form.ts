@@ -274,6 +274,8 @@ export function createForm(o: { title: string; number?: string; issuer: Issuer; 
       let from = doc.y;
       const close = (y: number) => { if (stem) post(starts[1]!, from, y); };
       const head = () => {
+        // Eine Leerzeile trennt den Positionsblock vom Text darüber, auch auf Folgeseiten
+        if (columns[0]!.title === "Pos") doc.y += 13;
         const y = doc.y, height = Math.max(...columns.map((c, i) => pen(c.title, 8, true).heightOfString(c.title || " ", { width: inner(i) }))) + 1.5;
         from = y;
         columns.forEach((c, i) => pen(c.title, 8, true).text(c.title, starts[i]! + PAD, y, { width: inner(i) + 1, align: c.align ?? "left" }));

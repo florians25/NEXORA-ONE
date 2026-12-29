@@ -31,6 +31,32 @@ private let receipt: JSONValue = ["id": "00000000-0000-4000-8000-0000000000d1", 
         #expect(cart.lines.count == 1)
     }
 
+    @Test func keypadAcceptsOnlyWhatMakesSense() {
+        func typed(_ keys: String...) -> CashKeypad { var pad = CashKeypad(); keys.forEach { pad.press($0) }; return pad }
+        #expect(typed("0", "0", "5").entry == "5" && typed("00").entry == "0" && typed(",", "5").entry == "0,5" && typed("1", ",", "2", "3", "4", ",").entry == "1,23" && typed("1", ",", "5", "00").entry == "1,5")
+        #expect(typed("1", "2", "3", "4", "5", "6", "7", "8").entry == "1234567")
+        #expect(typed("1", "0").discount == "10" && typed("2", ",").discount == "2" && typed("2", ",", "5").discount == "2.5" && typed("0").discount == "" && typed("1", "0", "1").discount == nil && typed().discount == nil)
+        var pad = typed("3")
+        pad.multiply()
+        #expect(pad.times == 3 && pad.entry.isEmpty && !pad.canMultiply && !typed("0").canMultiply && !typed("1", ",").canMultiply)
+        pad.clear()
+        #expect(pad.isEmpty)
+    }
+
+    @Test func quantityAndDiscountGoToTheServer() {
+        var cart = CashCart()
+        cart.add(product(1), quantity: 3); cart.add(product(1), quantity: 2); cart.discount(product(1).id, percent: "10")
+        #expect(cart.body?["items"] == [["productId": .string(product(1).id), "quantity": "5", "discountPercent": "10"]])
+        cart.discount(product(1).id, percent: "")
+        #expect(cart.body?["items"] == [["productId": .string(product(1).id), "quantity": "5"]])
+        #expect(CashProduct.only("p-2", in: [product(1), product(2)])?.id == product(2).id && CashProduct.only("P", in: [product(1), product(2)]) == nil && CashProduct.only("x", in: [product(1)]) != nil)
+    }
+
+    @Test func productsWithoutGroupComeLast() async throws {
+        let fake = FakeServer { _ in HTTPResponse(status: 200, headers: [:], body: Data(#"{"value":[{"id":"g1","name":"Zubehör"}],"ungrouped":true}"#.utf8)) }
+        #expect(try await client(fake).cashProductGroups().map(\.id) == ["g1", CashGroup.none])
+    }
+
     @Test func aPackageShowsOneSum() throws {
         let preview = try Wire.decoder().decode(CashPreview.self, from: Data(#"{"net":"25.00","tax":"4.75","gross":"29.75","needsCustomer":false,"lines":[{"item":0,"gross":"10.25"},{"item":1,"gross":"9.50"},{"item":1,"gross":"10.00"}]}"#.utf8))
         #expect(preview.gross(of: 0) == "10.25" && Quantity.decimal(preview.gross(of: 1)) == Decimal(string: "19.5"))

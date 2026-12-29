@@ -66,6 +66,23 @@ describe("Übungsbetrieb", () => {
     expect((await till.get(`${C}/products/${router}/serials`)).body.value.map((x: any) => x.number)).toEqual(["KR-1", "KR-2"]);
   });
 
+  test("Artikeltasten nach Warengruppe, auch ohne Warengruppe; leere Gruppen und fremde Mandanten fehlen", async () => {
+    const { tenant_id: tenant } = await one("SELECT tenant_id FROM product WHERE id = $1", cable), group = (await one("INSERT INTO product_group (tenant_id, name) VALUES ($1, 'Ladenkabel') RETURNING id", tenant)).id;
+    const names = async (c = till) => (await c.get(`${C}/product-groups`)).body.value.map((g: any) => g.name);
+    expect(await names()).not.toContain("Ladenkabel");
+    await one("UPDATE product SET group_id = $2 WHERE id = $1", cable, group);
+    expect(await names()).toContain("Ladenkabel");
+    expect(await names(other)).not.toContain("Ladenkabel");
+    expect((await till.get(`${C}/product-groups`)).body.ungrouped).toBe(true);
+    expect((await till.get(`${C}/products?groupId=${group}`)).body.value).toMatchObject([{ id: cable, groupId: group, gross: "11.90" }]);
+    expect((await other.get(`${C}/products?groupId=${group}`)).body.value).toEqual([]);
+    const rest = (await till.get(`${C}/products?groupId=none`)).body.value;
+    expect(rest.map((x: any) => x.id)).toEqual(expect.arrayContaining([router, service]));
+    expect(rest.every((x: any) => x.groupId === null)).toBe(true);
+    expect((await till.get(`${C}/products?groupId=alles`)).status).toBe(400);
+    expect((await technician.get(`${C}/product-groups`)).status).toBe(403);
+  });
+
   test("Ein Übungsverkauf rechnet vollständig, bucht aber nichts und ist gekennzeichnet", async () => {
     const before = [await count("invoice"), await count("sales_document"), await count("stock_movement"), await count("payment"), await count("journal_entry"), await count("business_partner")], id = randomUUID();
     const body = { items: [{ productId: cable, quantity: "2", discountPercent: "10" }, { productId: service, quantity: "1" }], tendered: "50.00" };

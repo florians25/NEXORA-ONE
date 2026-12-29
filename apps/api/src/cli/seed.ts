@@ -108,6 +108,11 @@ export async function seed(ownerUrl: string | undefined, appUrl: string, storage
   await seedProjects(db, principals.nord, principals.technician, ids, create);
   await seedControlling(db, principals.nord, principals.technician, ids, create);
   await seedWorkflow(db, principals.nord, principals.technician, cashRegister);
+  // Warengruppen für die Artikeltasten der Kasse
+  await db.asPrincipal(principals.nord, async (c) => {
+    for (const [name, filter] of [["Ersatzteile", "material_type = 'spare'"], ["Werkstatt", "(kind <> 'goods' OR material_type = 'consumable')"], ["Netzwerk und Zubehör", "name ~ '^(Access Point|Patchkabel|SSD)'"]] as const)
+      await c.query(`WITH g AS (INSERT INTO product_group (tenant_id, name) VALUES ($1, $2) RETURNING id) UPDATE product SET group_id = g.id FROM g WHERE group_id IS NULL AND ${filter}`, [principals.nord.tenantId, name]);
+  });
   // Registrierkasse im Übungsbetrieb; für den Echtbetrieb fehlt mit Absicht die TSE
   await db.asPrincipal(principals.nord, (c) => c.query("INSERT INTO cash_register (tenant_id, code, name, serial_number) VALUES ($1, 'DEMO', 'Ladentheke', 'NX-DEMO-0000000000A1')", [principals.nord.tenantId]));
   await db.pool.end();

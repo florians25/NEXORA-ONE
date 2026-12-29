@@ -1,5 +1,5 @@
-import { Button, Header, HeaderGlobalAction, HeaderGlobalBar, HeaderNavigation } from "@carbon/react";
-import { Logout } from "@carbon/icons-react";
+import { Button, Header, HeaderGlobalAction, HeaderGlobalBar } from "@carbon/react";
+import { Calendar, Document, Logout, Receipt, Settings, ShoppingCart } from "@carbon/icons-react";
 import { request } from "nexora/ui/service/Api";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { Card, Note } from "#portal/components/base";
@@ -23,9 +23,10 @@ export const NoAccess = () => <main className="nx-entry"><div className="nx-entr
 
 export interface PageProps { register: Register; reload: () => Promise<void> }
 const PAGES = [["sale", SalePage], ["invoice", InvoicePage], ["receipts", ReceiptsPage], ["day", DayPage]] as const;
+const ICONS: Record<string, typeof Receipt> = { sale: ShoppingCart, invoice: Document, receipts: Receipt, day: Calendar, setup: Settings };
 const place = () => window.location.hash.replace(/^#\//, "") || "sale";
 
-/** Rahmen: eine Kopfzeile mit den Aufgaben, darunter die ganze Breite für die Arbeit */
+/** Rahmen: schmale Kopfzeile, die ganze Fläche für die Arbeit und unten die Leiste mit den Funktionen */
 export function App() {
   const [registers, setRegisters] = useState<Register[]>(), [chosen, setChosen] = useState(() => recall("register", "")), [page, setPage] = useState(place);
   const load = useCallback(async () => { try { setRegisters(await api.registers()); } catch (e) { showError(e); } }, []);
@@ -52,17 +53,25 @@ export function App() {
   return <>
     <Header aria-label={`${session().tenant.name} ${t("por.appTitle")}`} className="cds--g100 pos-header">
       <a href="#/sale" className="cds--header__name nx-brand"><img src={`${import.meta.env.BASE_URL}logo.svg`} alt="" width="28" height="28"/><span className="nx-brand-text"><strong>{session().tenant.name}</strong><span>{register ? `${register.code} ${register.name}` : t("por.appTitle")}</span></span></a>
-      <HeaderNavigation aria-label={t("pos.nav")}>{[...PAGES.map(([key]) => key as string), ...(may("cash.manage") ? ["setup"] : [])].map((key) => <li key={key}><a href={`#/${key}`} className="cds--header__menu-item" aria-current={page === key ? "page" : undefined}><span>{t(`pos.page.${key}`)}</span></a></li>)}</HeaderNavigation>
-      <HeaderGlobalBar><span className="pos-person">{session().displayName}</span><HeaderGlobalAction aria-label={t("signOut")} tooltipAlignment="end" onClick={() => void signOut()}><Logout size={20}/></HeaderGlobalAction></HeaderGlobalBar>
+      <HeaderGlobalBar><span className="pos-person">{session().displayName}</span><Clock/><HeaderGlobalAction aria-label={t("signOut")} tooltipAlignment="end" onClick={() => void signOut()}><Logout size={20}/></HeaderGlobalAction></HeaderGlobalBar>
     </Header>
     <main className="cds--content pos-main">
       <MaintenanceStrip/>
       {register?.mode === "training" && !setup && <div className="pos-training"><strong>{t("pos.training")}</strong> {t("pos.trainingHint")}</div>}
       <ErrorBoundary key={page}>{content}</ErrorBoundary>
     </main>
+    <div className="pos-bar">
+      <nav aria-label={t("pos.nav")}>{[...PAGES.map(([key]) => key as string), ...(may("cash.manage") ? ["setup"] : [])].map((key) => { const Icon = ICONS[key]!; return <a key={key} href={`#/${key}`} aria-current={page === key ? "page" : undefined}><Icon size={20}/>{t(`pos.page.${key}`)}</a>; })}</nav>
+      <div id="saleActions"/>
+    </div>
   </>;
 }
 
+function Clock() {
+  const [now, setNow] = useState(() => new Date().toISOString());
+  useEffect(() => { const timer = setInterval(() => { setNow(new Date().toISOString()); }, 10_000); return () => { clearInterval(timer); }; }, []);
+  return <span className="pos-person">{dayTime(now)}</span>;
+}
 function Closed({ register: r, reload }: PageProps) {
   const [busy, setBusy] = useState(false);
   const open = async () => { setBusy(true); if (await run(() => api.open(r.id))) await reload(); setBusy(false); };

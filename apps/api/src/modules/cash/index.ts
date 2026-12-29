@@ -135,19 +135,23 @@ export async function cashPlugin(app: FastifyInstance, { db, config, odata }: { 
   // ── Suche an der Kasse ──
   const query = { type: "object", additionalProperties: false, properties: { q: string(100) } } as const, textOf = (req: { query: unknown }) => ((req.query as { q?: string }).q ?? "").trim();
   const like = (q: string) => `%${q.replace(/[\\%_]/g, "\\$&")}%`;
-  app.get("/api/v1/cash/products", { config: sellRight, schema: { tags, summary: "Artikel für die Kasse mit Bruttopreis; ohne Suchtext die meistverkauften", description: "Der Bruttopreis gilt für Kunden ohne eigene Preise. Verbindlich ist der Betrag der Vorschau.", querystring: query } }, async (req) => db.asPrincipal(staff(req), async (c) => {
-    const q = textOf(req), on = today(), small = await smallBusinessOn(c, on);
+  app.get("/api/v1/cash/products", { config: sellRight, schema: { tags, summary: "Artikel für die Kasse mit Bruttopreis; ohne Suchtext die meistverkauften", description: "Der Bruttopreis gilt für Kunden ohne eigene Preise. Verbindlich ist der Betrag der Vorschau.", querystring: { type: "object", additionalProperties: false, properties: { q: string(100), groupId: { anyOf: [uuid, { type: "string", const: "none" }], description: "nur diese Warengruppe, nach Namen; none = Artikel ohne Warengruppe" } } } } }, async (req) => db.asPrincipal(staff(req), async (c) => {
+    const q = textOf(req), group = (req.query as { groupId?: string }).groupId ?? null, on = today(), small = await smallBusinessOn(c, on);
     const rows = (await c.query(
-      `SELECT p.id, p.number, p.name, p.unit, p.tax_class, p.sales_price::text, p.tracking, p.stocked, p.gtin, CASE WHEN p.stocked THEN (SELECT available::text FROM stock_product_list s WHERE s.id = p.id) END AS available FROM product p
-       WHERE p.active AND ($1 = '' OR p.gtin = $1 OR p.number ILIKE $2 OR p.name ILIKE $2 OR p.manufacturer_number ILIKE $2)
-       ORDER BY p.gtin = $1 DESC, lower(p.number) = lower($1) DESC, (SELECT count(*) FROM cash_receipt_line l WHERE l.product_id = p.id AND l.created_at > now() - interval '180 days') DESC, coalesce((SELECT s.available > 0 FROM stock_product_list s WHERE s.id = p.id AND p.stocked), false) DESC, p.stocked, lower(p.name), p.id LIMIT 40`, [q, like(q)])).rows;
+      `SELECT p.id, p.number, p.name, p.unit, p.tax_class, p.sales_price::text, p.tracking, p.stocked, p.gtin, p.group_id, CASE WHEN p.stocked THEN (SELECT available::text FROM stock_product_list s WHERE s.id = p.id) END AS available FROM product p
+       WHERE p.active AND ($1 = '' OR p.gtin = $1 OR p.number ILIKE $2 OR p.name ILIKE $2 OR p.manufacturer_number ILIKE $2) AND ($3::text IS NULL OR coalesce(p.group_id::text, 'none') = $3)
+       ORDER BY CASE WHEN $3::text IS NOT NULL THEN lower(p.name) END, p.gtin = $1 DESC, lower(p.number) = lower($1) DESC, (SELECT count(*) FROM cash_receipt_line l WHERE l.product_id = p.id AND l.created_at > now() - interval '180 days') DESC, coalesce((SELECT s.available > 0 FROM stock_product_list s WHERE s.id = p.id AND p.stocked), false) DESC, p.stocked, lower(p.name), p.id LIMIT CASE WHEN $3::text IS NULL THEN 40 ELSE 120 END`, [q, like(q), group])).rows;
     const value = [];
     for (const r of rows) {
       const price = await priceFor(c, { id: r.id, sales_price: r.sales_price }, null, "1", on), rate = small ? "0" : taxRateOn(r.tax_class as TaxClass, on);
-      value.push({ id: r.id, number: r.number, name: r.name, unit: r.unit, gtin: r.gtin, serial: r.tracking === "serial", available: r.available, gross: round(multiply([price.net, `1${rate.length > 1 ? `.${rate}` : `.0${rate}`}`], 4)) });
+      value.push({ id: r.id, number: r.number, name: r.name, unit: r.unit, gtin: r.gtin, groupId: r.group_id, serial: r.tracking === "serial", available: r.available, gross: round(multiply([price.net, `1${rate.length > 1 ? `.${rate}` : `.0${rate}`}`], 4)) });
     }
     return { value };
   }));
+  app.get("/api/v1/cash/product-groups", { config: sellRight, schema: { tags, summary: "Warengruppen mit aktiven Artikeln, für die Artikeltasten", description: "ungrouped: Es gibt aktive Artikel ohne Warengruppe." } }, async (req) => db.asPrincipal(staff(req), async (c) => ({
+    value: (await c.query("SELECT g.id, g.name FROM product_group g WHERE g.active AND EXISTS (SELECT 1 FROM product p WHERE p.group_id = g.id AND p.active) ORDER BY lower(g.name), g.id")).rows,
+    ungrouped: (await c.query("SELECT EXISTS (SELECT 1 FROM product WHERE active AND group_id IS NULL) AS some")).rows[0].some as boolean,
+  })));
   app.get("/api/v1/cash/products/:id/serials", { config: sellRight, schema: { tags, summary: "Verfügbare Exemplare eines Artikels", params: idParams } }, async (req) => ({ value: await db.asPrincipal(staff(req), async (c) =>
     (await c.query("SELECT s.number, l.code AS location FROM stock_serial s JOIN stock_location l ON l.id = s.location_id WHERE s.product_id = $1 AND s.state = 'available' AND s.owner_id IS NULL AND s.status = 'in_stock' ORDER BY s.number LIMIT 200", [idOf(req)])).rows) }));
   app.get("/api/v1/cash/customers", { config: sellRight, schema: { tags, summary: "Kunden für die Kasse", querystring: query } }, async (req) => ({ value: await db.asPrincipal(staff(req), async (c) => {

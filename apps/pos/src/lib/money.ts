@@ -20,3 +20,8 @@ export function likely(gross: string): string[] {
 }
 /** Scheine und Münzen in Cent */
 export const COINS = [20000, 10000, 5000, 2000, 1000, 500, 200, 100, 50, 20, 10, 5, 2, 1];
+/** Ziffernblock: hängt die Taste an, solange es eine Zahl mit höchstens zwei Nachkommastellen bleibt */
+export function pressed(entry: string, key: string): string {
+  const next = key === "," ? `${entry || "0"},` : /^0?$/.test(entry) ? key.replace("00", "0") : entry + key;
+  return /^\d{1,7}(,\d{0,2})?$/.test(next) ? next : entry;
+}

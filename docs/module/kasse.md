@@ -5,6 +5,7 @@ Registrierkasse für den Laden: am PC im Browser und auf dem iPad. **Noch nie mi
 ## Umfang
 
 - **Verkaufen**: Artikel suchen oder scannen, Menge, Nachlass und Seriennummer, bar mit Rückgeld oder Karte. Nur angelegte Artikel. Der Verkauf bucht Lagerabgang, Rechnung und Zahlung in einem Schritt.
+- **Aufbau wie an einer Ladenkasse**, am PC und am iPad gleich: links Bon und Ziffernblock, in der Mitte die Warengruppen, rechts die Artikeltasten mit Karte und Bar, unten die Funktionen. Erst Zahl, dann Taste: `3` `×` und Artikel = drei Stück; `10` `%` = Rabatt auf die markierte Zeile; Ziffern und `Art.-Nr.` = Artikel über seine Nummer; `50` und `Bar` = Kunde gibt 50 €. Storno entfernt die markierte Zeile. Die Warengruppen pflegen Sie am Artikel; ohne Gruppe steht er unter „Weitere Artikel“.
 - **Rechnung bezahlen**: offene Rechnungen ganz oder teilweise bar oder mit Karte.
 - **Bon** mit allen Angaben nach § 6 KassenSichV und QR-Code: auf dem Bildschirm, als PDF in 80 oder 58 mm und für Bondrucker (ESC/POS).
 - **Belege**: suchen, noch einmal drucken, stornieren. Ein Storno ist ein eigener Gegenbeleg mit Stornorechnung; Geld und Ware gehen zurück.
