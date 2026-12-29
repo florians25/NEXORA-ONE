@@ -4,6 +4,7 @@ import Fragment from "sap/ui/core/Fragment";
 import type Control from "sap/ui/core/Control";
 import contractFormatter from "../model/contractFormatter";
 import { request } from "../service/Api";
+import { foldCard } from "../service/foldCard";
 import type BaseController from "./BaseController";
 
 interface Activity { state: string; contractId: string | null; contractNumber: string | null; account: { name: string; unit: string; free: string } | null; rate: string | null }
@@ -41,6 +42,8 @@ export default class CoverageCard {
 		const view = this.owner.getView()!, host = view.byId(this.host) as VBox;
 		const content = await Fragment.load({ id: view.createId("coverage"), name: "nexora.web.fragment.ContractCoverage", controller: this as never }) as Control;
 		host.addItem(content);
+		// In der schmalen Spalte des Tickets steht nur die Überschrift mit dem Ergebnis, die Sätze auf Wunsch
+		if (host.hasStyleClass("nxCard") && content.isA("sap.m.VBox")) foldCard(this.owner, "coverage", content as VBox, false);
 		host.setVisible(true);
 		return content;
 	}

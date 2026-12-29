@@ -46,8 +46,8 @@ function joinSections(view: View, page: ObjectPageLayout) {
 
 /** Kopfzeile: der wichtigste Schritt, Bearbeiten und eine weitere Aktion bleiben sichtbar, der Rest steht im Menü „…“ */
 const SHOWN = 3;
-function calmActions(buttons: Control[]) {
-	const visible = buttons.filter((b) => b.getVisible() && b.isA("sap.m.Button")) as Button[];
+export function calmActions(buttons: Control[]) {
+	const visible = buttons.filter((b) => b.getVisible() && b.isA("sap.m.Button") && !!(b as Button).getText()) as Button[];
 	const rank = (b: Button) => (b.getType() === "Emphasized" ? 0 : b.getId().endsWith("--edit") ? 1 : b.getType() === "Transparent" ? 3 : 2);
 	const first = [...visible].sort((a, b) => rank(a) - rank(b)).slice(0, visible.length === SHOWN + 1 ? SHOWN + 1 : SHOWN);
 	for (const b of visible) {

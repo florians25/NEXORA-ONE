@@ -12,6 +12,7 @@ import JSONModel from "sap/ui/model/json/JSONModel";
 import formatter from "../model/formatter";
 import knowledgeFormatter from "../model/knowledgeFormatter";
 import { ApiError, request } from "../service/Api";
+import { foldCard } from "../service/foldCard";
 import type BaseController from "./BaseController";
 
 interface Data {
@@ -55,7 +56,7 @@ export default class TicketExtras {
 			if (!show) return;
 			this.model.setData({ ...data, agents: [{ id: "", name: "–" }, ...data.agents], can: rights, found: [] });
 			const content = await (this.content ??= this.create());
-			if (!section.getItems().includes(content)) section.addItem(content);
+			if (!content.getParent()?.isA("sap.m.Panel")) { section.addItem(content); foldCard(this.view, "extras", section, !!data.order || data.articles.length > 0); }
 		} catch (e) { this.view.showError(e); }
 	}
 	private async create() {
