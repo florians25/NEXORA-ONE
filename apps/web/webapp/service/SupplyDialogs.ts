@@ -6,6 +6,7 @@ import { toDecimal, toInput } from "../model/supplyFormatter";
 import type { Agreement, Billable, Inbound, Inquiry, PurchaseOrder, Receivable, SupplierInvoice } from "../model/supplyTypes";
 import { ApiError, request } from "./Api";
 import { printLabels } from "./labels";
+import { block } from "./formBlocks";
 import { berlinDay } from "./dates";
 import linesEditor, { lineOptions, type LineField, type Product } from "./LinesEditor";
 import orderFormatter from "../model/orderFormatter";
@@ -63,12 +64,13 @@ export default class SupplyDialogs {
 			if (serial) serials = await this.serialsAt(product.id, preset.fromLocationId, [preset.fromState ?? "available"]);
 		}))) return false;
 		const states = this.options("pur.state.", ["available", "blocked", "defective"]), incoming = "${r>/kind} === 'opening' || ${r>/kind} === 'custody_in'";
-		const fields: Field[] = [
+		const fields: Field[] = [...block("mb.movement", [
 			{ name: "kind", label: "pur.posting.kind", type: "select", options: this.options("pur.kind.", ["transfer", "state_change", "opening", "loss", "scrap", "custody_in", "custody_out"]) },
 			{ name: "fromLocationId", label: "pur.from", type: "select", options: places, required: true, visible: `!(${incoming})` },
 			{ name: "fromState", label: "pur.fromState", type: "select", options: states, visible: `!(${incoming})` },
 			{ name: "toLocationId", label: "pur.to", type: "select", options: places, required: true, visible: `${incoming} || \${r>/kind} === 'transfer'` },
-			{ name: "toState", label: "pur.toState", type: "select", options: states, visible: `${incoming} || \${r>/kind} === 'transfer' || \${r>/kind} === 'state_change'` },
+			{ name: "toState", label: "pur.toState", type: "select", options: states, visible: `${incoming} || \${r>/kind} === 'transfer' || \${r>/kind} === 'state_change'` }
+		]), ...block("mb.goods", [
 			...(serial ? [
 				{ name: "picked", label: "pur.serials", type: "multi", options: serials, required: true, visible: `!(${incoming})` } satisfies Field,
 				{ name: "serials", label: "pur.serials", type: "area", scan: true, required: true, hint: "pur.serialsHint", visible: incoming } satisfies Field
@@ -77,7 +79,7 @@ export default class SupplyDialogs {
 			{ name: "ownerId", label: "pur.owner", type: "partner", required: true, visible: "${r>/kind} === 'custody_in' || ${r>/kind} === 'custody_out'" },
 			...(this.may("purchase.read") ? [{ name: "unitCost", label: "pur.unitCost", type: "number", visible: "${r>/kind} === 'opening'" } satisfies Field] : []),
 			{ name: "reason", label: "pur.reason", type: "area", hint: "pur.reasonHint" }
-		];
+		])];
 		return this.done(openRecord(this.owner, {
 			title: `${this.text("pur.posting")}: ${product.name}`, saveText: this.text("pur.book"), fields,
 			data: { kind: preset.kind ?? "transfer", fromLocationId: preset.fromLocationId ?? "", fromState: preset.fromState ?? "available", toLocationId: "", toState: preset.fromState ?? "available", quantity: "", picked: preset.serials ?? [], serials: "", batch: "", expiresOn: "", ownerId: "", partnerName: "", unitCost: "", reason: "" },
@@ -169,16 +171,17 @@ export default class SupplyDialogs {
 				supplierId: order?.supplierId ?? preset.supplierId ?? "", contactId: order?.contactId ?? "", expectedOn: order?.expectedOn ?? "", paymentTermId: order?.paymentTermId ?? "", note: order?.note ?? "", internalNote: order?.internalNote ?? "",
 				purpose: preset.purpose ?? "stock", repairId: preset.repairId ?? "", direct: !!order?.shipPartnerId, salesDocumentId: order?.salesDocumentId ?? preset.salesDocumentId ?? "", shipSiteId: order?.shipSiteId ?? start?.siteId ?? "", shipPartnerId: order?.shipPartnerId ?? start?.partnerId ?? ""
 			},
-			fields: [
+			fields: [...block("mb.order", [
 				...(order ? [] : [
 					{ name: "purpose", label: "pur.purpose", type: "select", options: purposes, required: true },
 					{ name: "salesDocumentId", label: "pur.salesOrder", type: "select", options: sales, required: true, visible: forOrder }, { name: "repairId", label: "pur.purpose.repair", type: "select", options: repairs, required: true, visible: "${r>/purpose} === 'repair'" }
 				] satisfies Field[]),
-				{ name: "supplierId", label: "pur.supplier", type: "select", options: suppliers, required: true }, { name: "contactId", label: "contact", type: "select", options: contacts }, { name: "expectedOn", label: "pur.expectedOn", type: "date" },
-				{ name: "paymentTermId", label: "paymentTerm", type: "select", options: terms }, { name: "note", label: "pur.noteSupplier", type: "area" }, { name: "internalNote", label: "pur.internalNote", type: "area" },
+				{ name: "supplierId", label: "pur.supplier", type: "select", options: suppliers, required: true }, { name: "contactId", label: "contact", type: "select", options: contacts }
+			]), ...block("mb.terms", [
+				{ name: "expectedOn", label: "pur.expectedOn", type: "date" }, { name: "paymentTermId", label: "paymentTerm", type: "select", options: terms },
 				{ name: "direct", label: "pur.direct", type: "check", hint: "pur.directHint", visible: forOrder }, ...(order ? [{ name: "salesDocumentId", label: "pur.salesOrder", type: "select", options: sales, required: true, visible: direct } satisfies Field] : []),
 				{ name: "shipSiteId", label: "pur.shipSite", type: "select", options: sites, visible: `${forOrder} && ${direct}` }
-			],
+			]), ...block("mb.notes", [{ name: "note", label: "pur.noteSupplier", type: "area" }, { name: "internalNote", label: "pur.internalNote", type: "area" }])],
 			changed: async (name, model) => {
 				if (name === "supplierId") { model.setProperty("/contactId", ""); model.setProperty("/options/contactId", (await partner(model.getProperty("/supplierId") as string)).contacts); }
 				if (name === "salesDocumentId") {
@@ -215,11 +218,12 @@ export default class SupplyDialogs {
 		const saved = await this.done(openRecord(this.owner, {
 			title: a ? `${this.text("pur.rv.edit")}: ${a.number}` : this.text("pur.rv.create"), saveText: this.text(a ? "save" : "create"),
 			data: { supplierId: a?.supplierId ?? "", validFrom: a?.validFrom ?? berlinDay(), validTo: a?.validTo ?? "", supplierReference: a?.supplierReference ?? "", note: a?.note ?? "", internalNote: a?.internalNote ?? "" },
-			fields: [
+			fields: [...block("mb.agreement", [
 				...(draft ? [{ name: "supplierId", label: "pur.supplier", type: "select", options: a ? suppliers : [NONE, ...suppliers], required: true }, { name: "validFrom", label: "pur.rv.validFrom", type: "date", required: true }] satisfies Field[] : []),
-				{ name: "validTo", label: "pur.rv.validTo", type: "date", hint: "pur.rv.unlimitedHint" }, { name: "supplierReference", label: "pur.rv.supplierReference", maxLength: 100 },
+				{ name: "validTo", label: "pur.rv.validTo", type: "date", hint: "pur.rv.unlimitedHint" }, { name: "supplierReference", label: "pur.rv.supplierReference", maxLength: 100 }
+			]), ...block("mb.notes", [
 				...(draft ? [{ name: "note", label: "pur.noteSupplier", type: "area" } satisfies Field] : []), { name: "internalNote", label: "pur.internalNote", type: "area" }
-			],
+			])],
 			save: async (v) => {
 				for (const field of ["supplierId", "validFrom"]) if (!v[field]) throw this.invalid(field);
 				const head = { supplierId: v.supplierId, validFrom: v.validFrom, validTo: v.validTo || null, supplierReference: v.supplierReference, note: v.note, internalNote: v.internalNote };
@@ -300,14 +304,15 @@ export default class SupplyDialogs {
 		const saved = await this.done(openRecord(this.owner, {
 			title: inquiry ? `${this.text("pur.inq.edit")}: ${inquiry.number}` : this.text("pur.inq.create"), saveText: this.text(inquiry ? "save" : "create"),
 			data: { purpose: preset.purpose ?? "stock", order: preset.purpose === "order" ? preset.sourceId : "", repair: preset.purpose === "repair" ? preset.sourceId : "", supplierIds: [], dueOn: inquiry?.dueOn ?? "", neededOn: inquiry?.neededOn ?? "", note: inquiry?.note ?? "" },
-			fields: [
+			fields: [...block("mb.inquiry", [
 				...(free ? [
 					{ name: "purpose", label: "pur.inq.for", type: "select", options: purposes, required: true },
 					{ name: "order", label: "pur.salesOrder", type: "select", options: orders, required: true, visible: "${r>/purpose} === 'order'" }, { name: "repair", label: "pur.purpose.repair", type: "select", options: repairs, required: true, visible: "${r>/purpose} === 'repair'" }
 				] satisfies Field[] : []),
-				...(inquiry ? [] : [{ name: "supplierIds", label: "pur.inq.suppliers", type: "multi", options: suppliers, required: true } satisfies Field]),
+				...(inquiry ? [] : [{ name: "supplierIds", label: "pur.inq.suppliers", type: "multi", options: suppliers, required: true } satisfies Field])
+			]), ...block("mb.terms", [
 				{ name: "dueOn", label: "pur.inq.dueOn", type: "date" }, { name: "neededOn", label: "pur.inq.neededOn", type: "date" }, { name: "note", label: "pur.noteSupplier", type: "area" }
-			],
+			])],
 			save: async (v) => {
 				const head = { dueOn: v.dueOn || null, neededOn: v.neededOn || null, note: v.note };
 				if (inquiry) { await request("PUT", `${R}/purchase/inquiries/${inquiry.id}`, head, etag(inquiry.version)); return; }
@@ -429,7 +434,7 @@ export default class SupplyDialogs {
 	}
 	private info(i: { productNumber: string | null; salesNumber?: string | null }) { return [i.productNumber, i.salesNumber].filter(Boolean).join(" · "); }
 	private shipmentFields(): Field[] {
-		return [{ name: "expectedOn", label: "pur.expectedOn", type: "date" }, { name: "supplierNote", label: "pur.supplierNote", maxLength: 100 }, { name: "carrier", label: "pur.carrier", maxLength: 100 }, { name: "trackingNumber", label: "pur.trackingNumber", maxLength: 100 }, { name: "packages", label: "pur.packages", type: "number" }, { name: "note", label: "pur.remark" }];
+		return [...block("mb.arrival", [{ name: "expectedOn", label: "pur.expectedOn", type: "date" }, { name: "supplierNote", label: "pur.supplierNote", maxLength: 100 }, { name: "note", label: "pur.remark" }]), ...block("mb.shipping", [{ name: "carrier", label: "pur.carrier", maxLength: 100 }, { name: "trackingNumber", label: "pur.trackingNumber", maxLength: 100 }, { name: "packages", label: "pur.packages", type: "number" }])];
 	}
 	private shipmentData(d?: Inbound): Values { return { expectedOn: d?.expectedOn ?? "", supplierNote: d?.supplierNote ?? "", carrier: d?.carrier ?? "", trackingNumber: d?.trackingNumber ?? "", packages: d?.packages ? String(d.packages) : "", note: d?.note ?? "" }; }
 	private shipment(v: Values) { return { expectedOn: v.expectedOn || null, supplierNote: v.supplierNote, carrier: v.carrier, trackingNumber: v.trackingNumber, packages: Number.parseInt(v.packages as string, 10) || null, note: v.note }; }
@@ -462,7 +467,7 @@ export default class SupplyDialogs {
 	/** Aus einem Exemplar beim Kunden ein Gerät machen */
 	async asset(serial: { id: string; name: string }): Promise<boolean> {
 		return this.done(openRecord(this.owner, {
-			title: this.text("pur.asset.create"), saveText: this.text("create"), data: { name: serial.name, type: "other" },
+			title: this.text("pur.asset.create"), saveText: this.text("create"), page: false, data: { name: serial.name, type: "other" },
 			fields: [{ name: "name", label: "name", required: true }, { name: "type", label: "assetType", type: "select", options: this.options("ciType.", ["workstation", "server", "network", "printer", "mobile", "other"]) }],
 			save: (v) => request("POST", `${R}/stock/serials/${serial.id}/asset`, { name: v.name, type: v.type })
 		}));
@@ -509,9 +514,10 @@ export default class SupplyDialogs {
 				items: invoice?.items.map((i) => ({ ...i, orderItemId: i.orderItemId ?? "", quantity: toInput(i.quantity), unitPrice: toInput(i.unitPrice, 2), netAmount: toInput(i.netAmount, 2), taxRate: toInput(i.taxRate), costCenterId: i.costCenterId ?? "", serviceFrom: i.serviceFrom ?? "", serviceTo: i.serviceTo ?? "", productId: i.productId ?? "", orderItemIdOptions: itemOptions() })) ?? (open().length ? open().map(from) : [blank()])
 			},
 			fields: [
-				{ name: "kind", label: "pur.invoiceKind", type: "select", options: this.options("pur.invoiceKind.", ["invoice", "credit_note"]) }, { name: "supplierId", label: "pur.supplier", type: "select", options: suppliers, required: true }, { name: "supplierNumber", label: "pur.supplierInvoiceNumber", required: true, maxLength: 100 },
-				{ name: "invoiceDate", label: "pur.invoiceDate", type: "date", required: true }, { name: "receivedOn", label: "pur.receivedOn", type: "date", required: true }, { name: "dueOn", label: "pur.dueOn", type: "date" },
-				{ name: "correctsId", label: "pur.corrects", type: "select", options: invoices, visible: "${r>/kind} === 'credit_note'" }, { name: "netTotal", label: "pur.netTotal", type: "number", required: true }, { name: "taxTotal", label: "pur.taxTotal", type: "number", required: true }, { name: "grossTotal", label: "pur.grossTotal", type: "number", required: true }
+				...block("mb.invoice", [{ name: "kind", label: "pur.invoiceKind", type: "select", options: this.options("pur.invoiceKind.", ["invoice", "credit_note"]) }, { name: "supplierId", label: "pur.supplier", type: "select", options: suppliers, required: true }, { name: "supplierNumber", label: "pur.supplierInvoiceNumber", required: true, maxLength: 100 },
+				{ name: "correctsId", label: "pur.corrects", type: "select", options: invoices, visible: "${r>/kind} === 'credit_note'" }]),
+				...block("mb.dates", [{ name: "invoiceDate", label: "pur.invoiceDate", type: "date", required: true }, { name: "receivedOn", label: "pur.receivedOn", type: "date", required: true }, { name: "dueOn", label: "pur.dueOn", type: "date" }]),
+				...block("mb.sums", [{ name: "netTotal", label: "pur.netTotal", type: "number", required: true }, { name: "taxTotal", label: "pur.taxTotal", type: "number", required: true }, { name: "grossTotal", label: "pur.grossTotal", type: "number", required: true }])
 			],
 			changed: async (name, model) => {
 				if (name !== "supplierId") return;

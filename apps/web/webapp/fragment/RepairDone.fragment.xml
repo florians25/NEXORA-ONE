@@ -1,0 +1,7 @@
+<uxap:ObjectPageSection xmlns="sap.m" xmlns:uxap="sap.uxap" titleUppercase="false" title="{i18n>rep.workSummary}"><uxap:subSections><uxap:ObjectPageSubSection>
+	<uxap:actions><Button id="workDone" text="{= ${d>/workSummary} ? ${i18n>mb.work.edit} : ${i18n>mb.work.add} }" press=".onWorkDone" visible="{= !!${d>/write} &amp;&amp; ${d>/status} !== 'registered' &amp;&amp; !${d>/settled} }"/></uxap:actions>
+	<uxap:blocks><VBox renderType="Bare">
+		<Text id="workText" text="{d>/workSummary}" renderWhitespace="true" visible="{= !!${d>/workSummary} }"/>
+		<Text class="nxMuted" text="{i18n>mb.work.none}" visible="{= !${d>/workSummary} }"/>
+	</VBox></uxap:blocks>
+</uxap:ObjectPageSubSection></uxap:subSections></uxap:ObjectPageSection>

@@ -10,7 +10,7 @@
 					<Button icon="sap-icon://edit" type="Transparent" tooltip="{i18n>sal.price.edit}" press=".onEditPrice" visible="{= !!${session>/can/sales_write} }"/>
 				</ColumnListItem></items>
 			</Table>
-			<VBox renderType="Bare" class="nxCard nxStack">
+			<VBox renderType="Bare" class="mbBlock nxStack">
 				<Title text="{i18n>sal.priceCheck}" level="H3"/>
 				<Text class="nxMuted" text="{i18n>sal.priceCheckHint}"/>
 				<FlexBox wrap="Wrap" alignItems="End" class="nxTiles">

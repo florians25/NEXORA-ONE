@@ -4,6 +4,7 @@ import type { Loan, Movement, OldPart, Part, Repair } from "../model/repairTypes
 import { toDecimal, toInput } from "../model/supplyFormatter";
 import { request } from "../service/Api";
 import linesEditor, { type LineField } from "../service/LinesEditor";
+import { block } from "../service/formBlocks";
 import { printLabels } from "../service/labels";
 import { etag, splitSerials } from "../service/SupplyDialogs";
 import { newId } from "../service/Timer";
@@ -95,8 +96,8 @@ export default abstract class RepairParts extends SupplyBase {
 		const parts = [{ key: "", text: "–" }, ...this.repair().parts.map((x) => ({ key: x.id, text: x.name }))];
 		void this.after(openRecord(this, {
 			title: this.text("rep.addOldPart"), data: { partId: "", name: "", serialNumber: "", condition: "", hasData: false, disposition: "dispose", returnDueOn: "", depositAmount: "" },
-			fields: [{ name: "partId", label: "rep.replacedBy", type: "select", options: parts }, { name: "name", label: "name", required: true }, { name: "serialNumber", label: "serialNumber", maxLength: 100 }, { name: "condition", label: "rep.condition" }, { name: "hasData", label: "rep.hasData", type: "check", hint: "rep.hasDataHint" },
-				{ name: "disposition", label: "rep.dispositionLabel", type: "select", options: this.dispositions() }, { name: "returnDueOn", label: "rep.returnDueOn", type: "date", visible: "${r>/disposition} === 'supplier'" }, { name: "depositAmount", label: "rep.deposit", type: "number", visible: "${r>/disposition} === 'supplier'" }],
+			fields: [...block("rep.oldPart", [{ name: "name", label: "name", required: true }, { name: "partId", label: "rep.replacedBy", type: "select", options: parts }, { name: "serialNumber", label: "serialNumber", maxLength: 100 }, { name: "condition", label: "rep.condition" }, { name: "hasData", label: "rep.hasData", type: "check", hint: "rep.hasDataHint" }]),
+				...block("mb.whereTo", [{ name: "disposition", label: "rep.dispositionLabel", type: "select", options: this.dispositions() }, { name: "returnDueOn", label: "rep.returnDueOn", type: "date", visible: "${r>/disposition} === 'supplier'" }, { name: "depositAmount", label: "rep.deposit", type: "number", visible: "${r>/disposition} === 'supplier'" }])],
 			save: (v) => this.post(`repairs/${this.key}/old-parts`, { ...(v.partId ? { partId: v.partId } : {}), name: v.name, serialNumber: v.serialNumber, condition: v.condition, hasData: v.hasData, disposition: v.disposition, returnDueOn: v.returnDueOn || null, depositAmount: v.depositAmount ? toDecimal(v.depositAmount) : null })
 		}));
 	}
@@ -131,8 +132,9 @@ export default abstract class RepairParts extends SupplyBase {
 		void this.after(openRecord(this, {
 			title: this.text("rep.exchangeDo"), saveText: this.text("rep.exchangeDo"),
 			data: { hint: this.text("rep.exchangeHint", [o.serialNumber]), newSerial: o.rmas.find((r) => r.replacementSerial)?.replacementSerial ?? "", manufacturer: o.manufacturer, model: o.model, reason: "", consentBy: "", dataMigrated: false, moveContracts: true, warrantyUntil: "" },
-			fields: [{ name: "hint", label: "rep.note", type: "strip" }, { name: "newSerial", label: "rep.newSerial", required: true, maxLength: 100, hint: "rep.scanHint" }, { name: "manufacturer", label: "manufacturer", maxLength: 100 }, { name: "model", label: "assetModel", maxLength: 100 }, { name: "reason", label: "pur.reason", required: true }, { name: "consentBy", label: "rep.consentBy", required: true },
-				{ name: "dataMigrated", label: "rep.dataMigrated", type: "check" }, { name: "moveContracts", label: "rep.moveContracts", type: "check" }, { name: "warrantyUntil", label: "warrantyUntil", type: "date" }],
+			fields: [{ name: "hint", label: "rep.note", type: "strip" }, ...block("mb.newDevice", [{ name: "newSerial", label: "rep.newSerial", required: true, maxLength: 100, hint: "rep.scanHint" }, { name: "manufacturer", label: "manufacturer", maxLength: 100 }, { name: "model", label: "assetModel", maxLength: 100 }, { name: "warrantyUntil", label: "warrantyUntil", type: "date" }]),
+				...block("mb.consent", [{ name: "reason", label: "pur.reason", required: true }, { name: "consentBy", label: "rep.consentBy", required: true },
+				{ name: "dataMigrated", label: "rep.dataMigrated", type: "check" }, { name: "moveContracts", label: "rep.moveContracts", type: "check" }])],
 			save: (v) => {
 				for (const k of ["newSerial", "reason", "consentBy"]) if (!(v[k] as string).trim()) throw this.supply.invalid(k);
 				return this.post(`repairs/${o.id}/exchange`, { newSerial: v.newSerial, manufacturer: v.manufacturer, model: v.model, reason: v.reason, consentBy: v.consentBy, dataMigrated: v.dataMigrated, moveContracts: v.moveContracts, warrantyUntil: v.warrantyUntil || null });

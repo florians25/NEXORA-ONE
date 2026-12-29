@@ -1,12 +1,13 @@
 import Button from "sap/m/Button";
-import Dialog from "sap/m/Dialog";
 import List from "sap/m/List";
 import MessageToast from "sap/m/MessageToast";
 import StandardListItem from "sap/m/StandardListItem";
+import FormPage from "../control/FormPage";
 import type BaseController from "../controller/BaseController";
 import { openRecord } from "../controller/RecordDialog";
 import { toDecimal, toInput } from "../model/supplyFormatter";
 import { request } from "./Api";
+import { block } from "./formBlocks";
 import linesEditor from "./LinesEditor";
 import { etag } from "./SupplyDialogs";
 
@@ -26,10 +27,10 @@ function edit(owner: BaseController, t?: RepairTemplate): Promise<boolean> {
 			parts: (t?.parts ?? []).map((p) => ({ ...p, quantity: toInput(p.quantity) }))
 		},
 		fields: [
-			{ name: "hint", label: "rep.note", type: "strip", hint: "info" }, { name: "name", label: "name", required: true, maxLength: 100 }, { name: "flatPrice", label: "rep.flatPrice", type: "number", hint: "rep.tpl.flatHint" },
-			{ name: "diagnosis", label: "rep.diagnosis", type: "area", maxLength: 10_000 }, { name: "workSummary", label: "rep.workSummary", type: "area", maxLength: 10_000 },
-			{ name: "diagnosisChecks", label: "rep.tpl.diagnosisChecks", type: "area", maxLength: 5000, hint: "rep.tpl.checksHint" }, { name: "qualityChecks", label: "rep.tpl.qualityChecks", type: "area", maxLength: 5000, hint: "rep.tpl.checksHint" },
-			{ name: "active", label: "status", type: "check", hint: "itm.activeHint" }
+			{ name: "hint", label: "rep.note", type: "strip", hint: "info" },
+			...block("general", [{ name: "name", label: "name", required: true, maxLength: 100 }, { name: "flatPrice", label: "rep.flatPrice", type: "number", hint: "rep.tpl.flatHint" }, { name: "active", label: "status", type: "check", hint: "mb.selectable" }]),
+			...block("rep.findings", [{ name: "diagnosis", label: "rep.diagnosis", type: "area", maxLength: 10_000 }, { name: "workSummary", label: "rep.workSummary", type: "area", maxLength: 10_000 }]),
+			...block("rep.checks", [{ name: "diagnosisChecks", label: "rep.tpl.diagnosisChecks", type: "area", maxLength: 5000, hint: "rep.tpl.checksHint" }, { name: "qualityChecks", label: "rep.tpl.qualityChecks", type: "area", maxLength: 5000, hint: "rep.tpl.checksHint" }])
 		],
 		extra: [linesEditor(owner, {
 			path: "parts", title: "rep.parts", heading: "{r>product}", removable: true, fields: [{ name: "product", label: "pur.product", type: "product", required: true, wide: true, hint: "pur.productHint" }, { name: "quantity", label: "pur.quantity", type: "number", required: true }],
@@ -59,10 +60,10 @@ export async function manageTemplates(owner: BaseController): Promise<void> {
 	});
 	const change = async (t?: RepairTemplate) => { if (await edit(owner, t)) { MessageToast.show(owner.text("saved")); await load(); } };
 	if (!(await load())) return;
-	const dialog: Dialog = new Dialog({
-		title: owner.text("rep.templates"), contentWidth: "36rem", content: [list], beginButton: new Button({ text: owner.text("rep.tpl.add"), icon: "sap-icon://add", press: () => void change() }),
-		endButton: new Button({ text: owner.text("close"), press: () => dialog.close() }), afterClose: () => dialog.destroy()
-	});
-	owner.getView()!.addDependent(dialog);
-	dialog.open();
+	const page: FormPage = new FormPage({
+		title: owner.text("rep.templates"), content: [list], beginButton: new Button({ text: owner.text("rep.tpl.add"), icon: "sap-icon://add", type: "Emphasized", press: () => void change() }),
+		endButton: new Button({ text: owner.text("close"), press: () => page.close() }), afterClose: () => page.destroy()
+	} as object);
+	owner.getView()!.addDependent(page);
+	page.open();
 }

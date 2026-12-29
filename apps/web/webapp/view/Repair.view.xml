@@ -1,4 +1,4 @@
-<mvc:View controllerName="nexora.web.controller.Repair" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:uxap="sap.uxap" xmlns:nx="nexora.web.control">
+<mvc:View controllerName="nexora.web.controller.Repair" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:uxap="sap.uxap" xmlns:core="sap.ui.core" xmlns:nx="nexora.web.control">
 	<uxap:ObjectPageLayout useIconTabBar="true" id="page" visible="{= ${d>/state} === 'ready' }" upperCaseAnchorBar="false">
 		<uxap:headerTitle>
 			<uxap:ObjectPageDynamicHeaderTitle>
@@ -20,7 +20,7 @@
 		</uxap:headerTitle>
 		<uxap:headerContent>
 			<VBox renderType="Bare" class="nxStack purHead">
-				<VBox renderType="Bare" class="repProgress"><Label id="progressLabel" text="{i18n>rep.progress}"/><ProgressIndicator percentValue="{d>/progress}" displayValue="{path: 'd>/status', formatter: '.rf.status'}" state="{path: 'd>/status', formatter: '.rf.statusState'}" ariaLabelledBy="progressLabel" width="100%"/></VBox>
+				<HBox id="steps" renderType="Bare" class="repSteps" visible="{= ${d>/status} !== 'cancelled' }" items="{path: 'd>/steps', templateShareable: false}"><Text text="{d>name}"><customData><core:CustomData key="state" value="{d>state}" writeToDom="true"/></customData></Text></HBox>
 				<VBox renderType="Bare" class="nxKpis">
 					<nx:Kpi label="{i18n>rep.toBill}" value="{path: 'd>/net', formatter: '.of.money'}" hint="{path: 'd>/billing', formatter: '.rf.billing'}"/>
 					<nx:Kpi label="{i18n>rep.approvedLimit}" value="{path: 'd>/approval/limit', formatter: '.of.money'}" hint="{= ${d>/approval/overBudget} ? ${i18n>rep.overBudget} : ${d>/approval/authorised} ? ${i18n>rep.authorised} : ${i18n>rep.notAuthorised} }" state="{= ${d>/approval/overBudget} ? 'Error' : ${d>/approval/authorised} ? 'Success' : 'Warning' }"/>
@@ -33,10 +33,8 @@
 					<ObjectStatus title="{i18n>rep.toCollect}" text="{d>/pickup}" visible="{= !!${d>/pickup} }"/>
 					<ObjectStatus title="{i18n>rep.outcomeLabel}" text="{path: 'd>/outcome', formatter: '.rf.outcome'}" state="{path: 'd>/outcome', formatter: '.rf.outcomeState'}" visible="{= !!${d>/outcome} }"/>
 				</FlexBox>
-				<VBox renderType="Bare" class="nxStack" visible="{= !!${d>/rework} }"><MessageStrip id="rework" type="Information" showIcon="true" text="{d>/rework}"/>
-					<HBox renderType="Bare" wrap="Wrap" class="nxChips"><Button id="reworkSet" text="{= ${d>/reworkOf} ? ${i18n>rep.reworkUndo} : ${i18n>rep.reworkSet} }" press=".onRework" visible="{= !!${d>/editable} }"/><Button id="reworkOpen" text="{i18n>rep.reworkOpen}" type="Transparent" press=".onOpenRework"/></HBox></VBox>
-				<VBox renderType="Bare" class="nxStack" visible="{= !!${d>/overrunWarn} }"><MessageStrip id="overrun" type="Warning" showIcon="true" text="{d>/overrunWarn}"/>
-					<HBox renderType="Bare" class="nxChips"><Button id="overrunInform" text="{i18n>est.over.inform}" press=".onOverrunInformed" visible="{= !!${d>/write} }"/></HBox></VBox>
+				<HBox renderType="Bare" wrap="Wrap" class="mbNote" visible="{= !!${d>/rework} }"><MessageStrip id="rework" type="Information" showIcon="true" text="{d>/rework}"/><Button id="reworkSet" text="{= ${d>/reworkOf} ? ${i18n>rep.reworkUndo} : ${i18n>rep.reworkSet} }" press=".onRework" visible="{= !!${d>/editable} }"/><Button id="reworkOpen" text="{i18n>rep.reworkOpen}" type="Transparent" press=".onOpenRework"/></HBox>
+				<HBox renderType="Bare" wrap="Wrap" class="mbNote" visible="{= !!${d>/overrunWarn} }"><MessageStrip id="overrun" type="Warning" showIcon="true" text="{d>/overrunWarn}"/><Button id="overrunInform" text="{i18n>est.over.inform}" press=".onOverrunInformed" visible="{= !!${d>/write} }"/></HBox>
 				<MessageStrip id="overrunInformed" type="Information" showIcon="true" text="{d>/overrunInformed}" visible="{= !!${d>/overrunInformed} }"/>
 				<MessageStrip id="reach" type="Warning" showIcon="true" text="{d>/reach}" visible="{= !!${d>/reach} }"/>
 				<MessageStrip id="missing" type="Information" showIcon="true" text="{d>/missing}" visible="{= !!${d>/missing} &amp;&amp; !!${d>/write} }"/>

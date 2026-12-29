@@ -4,6 +4,7 @@ import { openRecord, type Field, type Option, type Values } from "../controller/
 import { toDecimal, toInput } from "../model/supplyFormatter";
 import type { Repair } from "../model/repairTypes";
 import { request } from "./Api";
+import { block } from "./formBlocks";
 import linesEditor, { type LineField } from "./LinesEditor";
 import { etag, NONE } from "./SupplyDialogs";
 
@@ -41,17 +42,26 @@ export default class RepairDialogs {
 		const billing = (kind: string) => "${r>/billing} === '" + kind + "'";
 		return [
 			{ name: "hint", label: "rep.note", type: "strip" },
-			{ name: "partnerId", label: "customer", type: "partner", required: true, visible: "!!${r>/free}" }, { name: "ciId", label: "rep.device", type: "select", visible: "!!${r>/deviceFree}" },
-			{ name: "deviceName", label: "rep.deviceName", required: true }, { name: "manufacturer", label: "manufacturer", maxLength: 100 }, { name: "model", label: "assetModel", maxLength: 100 }, { name: "serialNumber", label: "serialNumber", maxLength: 100 },
-			{ name: "serialMissingReason", label: "rep.serialMissing", maxLength: 300, visible: "!${r>/serialNumber}" }, { name: "symptom", label: "rep.symptom", type: "area", required: true, maxLength: 5000 }, { name: "condition", label: "rep.condition", type: "area", maxLength: 5000 },
-			{ name: "accessories", label: "rep.accessories", maxLength: 2000, hint: "rep.accessoriesHint" }, { name: "backupDuty", label: "rep.backupDuty", type: "select", options: [NONE, ...this.options("rep.backup.", ["customer", "provider", "not_needed"])] },
-			{ name: "accessDuty", label: "rep.accessDuty", type: "select", options: [NONE, ...this.options("rep.access.", ["not_needed", "customer_present", "on_request", "vault"])] }, { name: "vaultReference", label: "rep.vaultReference", maxLength: 300, hint: "rep.vaultHint", visible: "${r>/accessDuty} === 'vault'" },
-			{ name: "contactId", label: "contact", type: "select" }, { name: "siteId", label: "site", type: "select" }, { name: "ownerName", label: "rep.ownerName", hint: "rep.ownerHint" }, { name: "priority", label: "priority", type: "select", options: this.options("priority.", ["1", "2", "3", "4"]) },
-			{ name: "assigneeId", label: "rep.assignee", type: "select" }, { name: "storagePlace", label: "rep.storagePlace", maxLength: 100 }, { name: "desiredOn", label: "rep.desiredOn", type: "date" }, { name: "promisedOn", label: "rep.promisedOn", type: "date" },
-			{ name: "billing", label: "rep.billingLabel", type: "select", options: this.options("rep.billing.", ["effort", "flat", "warranty", "contract", "goodwill"]) }, { name: "contractId", label: "rep.contract", type: "select", visible: billing("contract") }, { name: "flatPrice", label: "rep.flatPrice", type: "number", required: true, visible: billing("flat") },
-			{ name: "billingReason", label: "rep.billingReason", required: true, visible: billing("goodwill") }, { name: "budgetLimit", label: "rep.budgetLimit", type: "number", hint: "rep.budgetHint" },
-			...(isNew ? [{ name: "receive", label: "rep.receiveNow", type: "check", hint: "rep.receiveHint" } satisfies Field] : [{ name: "diagnosisFee", label: "rep.diagnosisFee", type: "number" } satisfies Field, { name: "feeCredited", label: "rep.feeCredited", type: "check", hint: "rep.feeCreditedHint" } satisfies Field]),
-			{ name: "internalNote", label: "rep.internalNote", type: "area", maxLength: 5000 }
+			...block("mb.customerDevice", [
+				{ name: "partnerId", label: "customer", type: "partner", required: true, visible: "!!${r>/free}" }, { name: "ciId", label: "rep.device", type: "select", visible: "!!${r>/deviceFree}" },
+				{ name: "deviceName", label: "rep.deviceName", required: true }, { name: "manufacturer", label: "manufacturer", maxLength: 100 }, { name: "model", label: "assetModel", maxLength: 100 }, { name: "serialNumber", label: "serialNumber", maxLength: 100 },
+				{ name: "serialMissingReason", label: "rep.serialMissing", maxLength: 300, visible: "!${r>/serialNumber}" }, { name: "contactId", label: "contact", type: "select" }, { name: "siteId", label: "site", type: "select" }, { name: "ownerName", label: "rep.ownerName", hint: "rep.ownerHint" }
+			]),
+			...block("mb.faultState", [
+				{ name: "symptom", label: "rep.symptom", type: "area", required: true, maxLength: 5000 }, { name: "condition", label: "rep.condition", type: "area", maxLength: 5000 }, { name: "accessories", label: "rep.accessories", maxLength: 2000, hint: "rep.accessoriesHint" },
+				{ name: "backupDuty", label: "rep.backupDuty", type: "select", options: [NONE, ...this.options("rep.backup.", ["customer", "provider", "not_needed"])] },
+				{ name: "accessDuty", label: "rep.accessDuty", type: "select", options: [NONE, ...this.options("rep.access.", ["not_needed", "customer_present", "on_request", "vault"])] }, { name: "vaultReference", label: "rep.vaultReference", maxLength: 300, hint: "rep.vaultHint", visible: "${r>/accessDuty} === 'vault'" }
+			]),
+			...block("mb.schedule", [
+				{ name: "promisedOn", label: "rep.promisedOn", type: "date" }, { name: "desiredOn", label: "rep.desiredOn", type: "date" }, { name: "assigneeId", label: "rep.assignee", type: "select" }, { name: "priority", label: "priority", type: "select", options: this.options("priority.", ["1", "2", "3", "4"]) },
+				{ name: "storagePlace", label: "rep.storagePlace", maxLength: 100 }, ...(isNew ? [{ name: "receive", label: "rep.receiveNow", type: "check", hint: "rep.receiveHint" } satisfies Field] : [])
+			]),
+			...block("mb.billing", [
+				{ name: "billing", label: "rep.billingLabel", type: "select", options: this.options("rep.billing.", ["effort", "flat", "warranty", "contract", "goodwill"]) }, { name: "contractId", label: "rep.contract", type: "select", visible: billing("contract") }, { name: "flatPrice", label: "rep.flatPrice", type: "number", required: true, visible: billing("flat") },
+				{ name: "billingReason", label: "rep.billingReason", required: true, visible: billing("goodwill") }, { name: "budgetLimit", label: "rep.budgetLimit", type: "number", hint: "rep.budgetHint" },
+				...(isNew ? [] : [{ name: "diagnosisFee", label: "rep.diagnosisFee", type: "number" } satisfies Field, { name: "feeCredited", label: "rep.feeCredited", type: "check", hint: "rep.feeCreditedHint" } satisfies Field]),
+				{ name: "internalNote", label: "rep.internalNote", type: "area", maxLength: 5000 }
+			])
 		];
 	}
 	private body(v: Values): Values {
@@ -101,10 +111,10 @@ export default class RepairDialogs {
 			title: this.text("rep.batch"), saveText: this.text("rep.batch.save"), wide: true,
 			data: { partnerId: "", partnerName: "", deviceType: "workstation", managed: false, backupDuty: "", accessDuty: "", storagePlace: "", promisedOn: "", openTicket: this.may("ticket.create"), receive: true, items: [{ ...blank }], hint: this.text("rep.batch.hint") },
 			fields: [
-				{ name: "hint", label: "rep.note", type: "strip", hint: "info" }, { name: "partnerId", label: "customer", type: "partner", required: true }, { name: "deviceType", label: "assetType", type: "select", options: this.options("ciType.", ["workstation", "mobile", "printer", "network", "server", "other"]) },
-				{ name: "backupDuty", label: "rep.backupDuty", type: "select", options: [NONE, ...this.options("rep.backup.", ["customer", "provider", "not_needed"])] }, { name: "accessDuty", label: "rep.accessDuty", type: "select", options: [NONE, ...this.options("rep.access.", ["not_needed", "customer_present", "on_request"])] },
-				{ name: "storagePlace", label: "rep.storagePlace", maxLength: 100 }, { name: "promisedOn", label: "rep.promisedOn", type: "date" },
-				...(this.may("ticket.create") ? [{ name: "openTicket", label: "ticket", type: "check", hint: "rep.batch.ticket" } satisfies Field] : []), { name: "receive", label: "rep.receiveNow", type: "check", hint: "rep.receiveHint" }
+				{ name: "hint", label: "rep.note", type: "strip", hint: "info" },
+				...block("mb.customerSchedule", [{ name: "partnerId", label: "customer", type: "partner", required: true }, { name: "promisedOn", label: "rep.promisedOn", type: "date" }, { name: "storagePlace", label: "rep.storagePlace", maxLength: 100 }]),
+				...block("mb.forAll", [{ name: "deviceType", label: "assetType", type: "select", options: this.options("ciType.", ["workstation", "mobile", "printer", "network", "server", "other"]) }, { name: "backupDuty", label: "rep.backupDuty", type: "select", options: [NONE, ...this.options("rep.backup.", ["customer", "provider", "not_needed"])] }, { name: "accessDuty", label: "rep.accessDuty", type: "select", options: [NONE, ...this.options("rep.access.", ["not_needed", "customer_present", "on_request"])] }]),
+				...block("mb.next", [...(this.may("ticket.create") ? [{ name: "openTicket", label: "ticket", type: "check", hint: "rep.batch.ticket" } satisfies Field] : []), { name: "receive", label: "rep.receiveNow", type: "check", hint: "rep.receiveHint" }])
 			],
 			// Gleiche Geräte stehen oft nebeneinander: die nächste Zeile übernimmt alles bis auf Seriennummer und Fehler
 			extra: [linesEditor(this.owner, { path: "items", title: "rep.batch.devices", heading: "{r>deviceName}", fields, removable: true, changed: (_name, line) => { last = line; }, add: { text: this.text("rep.batch.add"), line: () => ({ ...last, serialNumber: "", symptom: "" }) } })],

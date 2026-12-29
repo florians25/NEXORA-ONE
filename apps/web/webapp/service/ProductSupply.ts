@@ -20,6 +20,7 @@ import orderFormatter from "../model/orderFormatter";
 import supplyFormatter, { toDecimal, toInput } from "../model/supplyFormatter";
 import type { StockProduct } from "../model/supplyTypes";
 import { request } from "./Api";
+import { block } from "./formBlocks";
 import SupplyDialogs, { etag } from "./SupplyDialogs";
 
 interface Tier { minQuantity: string; price: string }
@@ -96,10 +97,11 @@ export default class ProductSupply {
 				note: o?.note ?? "", standing: o?.blocked ? "blocked" : (o ? o.preferred : !all.length) ? "main" : "usable", takePrice: false, tiers: (o?.tiers ?? []).map((t) => ({ minQuantity: toInput(t.minQuantity), price: toInput(t.price, 2) }))
 			},
 			fields: [
-				...(o ? [] : [{ name: "supplierId", label: "pur.supplier", type: "select" as const, options: suppliers, required: true }]), { name: "standing", label: "pur.supplier.standing", type: "select", options: ["main", "usable", "blocked"].map((key) => ({ key, text: text(`pur.supplier.${key}`) })) },
-				{ name: "supplierNumber", label: "pur.supplierNumber", maxLength: 100 }, { name: "supplierName", label: "pur.supplierName", maxLength: 200 }, { name: "price", label: "pur.unitPrice", type: "number", required: true, hint: "pur.basePriceHint" }, { name: "validTo", label: "pur.priceValidTo", type: "date" },
-				{ name: "minimumQuantity", label: "pur.minimumQuantity", type: "number", required: true }, { name: "packSize", label: "pur.packSize", type: "number", required: true, hint: "pur.packHint" }, { name: "leadDays", label: "pur.leadDays", type: "number" }, { name: "website", label: "pur.supplierWebsite", maxLength: 500 }, { name: "note", label: "pur.internalNote", type: "area" },
-				...(this.may("product.write") ? [{ name: "takePrice", label: "pur.takePrice", type: "check" as const, hint: "pur.takePriceHint" }] : [])
+				...block("pur.supplier", [...(o ? [] : [{ name: "supplierId", label: "pur.supplier", type: "select" as const, options: suppliers, required: true }]), { name: "standing", label: "pur.supplier.standing", type: "select", options: ["main", "usable", "blocked"].map((key) => ({ key, text: text(`pur.supplier.${key}`) })) },
+				{ name: "supplierNumber", label: "pur.supplierNumber", maxLength: 100 }, { name: "supplierName", label: "pur.supplierName", maxLength: 200 }, { name: "website", label: "pur.supplierWebsite", maxLength: 500 }]),
+				...block("mb.terms", [{ name: "price", label: "pur.unitPrice", type: "number", required: true, hint: "pur.basePriceHint" }, { name: "validTo", label: "pur.priceValidTo", type: "date" },
+				{ name: "minimumQuantity", label: "pur.minimumQuantity", type: "number", required: true }, { name: "packSize", label: "pur.packSize", type: "number", required: true, hint: "pur.packHint" }, { name: "leadDays", label: "pur.leadDays", type: "number" }]), ...block("mb.notes", [{ name: "note", label: "pur.internalNote", type: "area" },
+				...(this.may("product.write") ? [{ name: "takePrice", label: "pur.takePrice", type: "check" as const, hint: "pur.takePriceHint" }] : [])])
 			],
 			extra: [tierTable(this.owner)],
 			save: (v) => {
