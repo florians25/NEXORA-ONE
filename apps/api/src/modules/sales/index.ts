@@ -18,6 +18,7 @@ import {
 } from "./documents.ts";
 import { renderSalesDocument } from "./pdf.ts";
 import { informSales } from "../repair/overrun.ts";
+import { dropOrder } from "../supply/core.ts";
 import { portalQuoteRoutes } from "./portal.ts";
 import { loadProduct, priceFor, productLines, today } from "./pricing.ts";
 import { productImportPlugin } from "./product-import.ts";
@@ -202,7 +203,10 @@ export async function salesPlugin(app: FastifyInstance, { db, config, model }: {
       tags, summary: "Auftrag abschließen, stornieren oder wieder öffnen; verlangt If-Match", params: idParams,
       body: { type: "object", additionalProperties: false, required: ["status"], properties: { status: { type: "string", enum: ["open", "completed", "cancelled"] }, reason: { type: "string", maxLength: 2000 } } },
     },
-  }, command("order", async (c, _p, d, body: { status: SalesOrderStatus; reason?: string }) => changeOrderStatus(c, d, body.status, body.reason ?? "")));
+  }, command("order", async (c, p, d, body: { status: SalesOrderStatus; reason?: string }) => {
+    await changeOrderStatus(c, d, body.status, body.reason ?? "");
+    if (body.status === "cancelled") await dropOrder(c, p, d.id);
+  }));
   app.post("/api/v1/sales/documents/:id/service-orders", {
     config: { permission: "order.write" },
     schema: {

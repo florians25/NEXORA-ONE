@@ -23,5 +23,11 @@ export async function announceArrival(c: Client, p: Principal, receiptId: string
     `SELECT DISTINCT s.document_id AS id FROM goods_receipt_item i JOIN purchase_order_item o ON o.id = i.order_item_id JOIN sales_item_supply s ON s.id = o.sales_item_id
      WHERE i.receipt_id = $1 AND NOT EXISTS (SELECT 1 FROM sales_item_supply x WHERE x.document_id = s.document_id AND x.open > x.reserved)
        AND EXISTS (SELECT 1 FROM sales_item_supply x WHERE x.document_id = s.document_id AND x.reserved > 0)`, [receiptId]);
-  for (const o of orders.rows) for (const t of (await c.query(TICKETS, [o.id])).rows) await send(t, `tickets/${t.id}`);
+  for (const o of orders.rows) {
+    const told = new Set<string>();
+    for (const t of (await c.query(TICKETS, [o.id])).rows) { told.add(t.assignee_id); await send(t, `tickets/${t.id}`); }
+    // Ohne Ticket erfährt es, wer den Auftrag verantwortet
+    const d = (await c.query("SELECT number, title, owner_id AS assignee_id FROM sales_document WHERE id = $1 AND status = 'open' AND owner_id IS NOT NULL", [o.id])).rows[0];
+    if (d && !told.has(d.assignee_id)) await send(d, `sales-orders/${o.id}`);
+  }
 }

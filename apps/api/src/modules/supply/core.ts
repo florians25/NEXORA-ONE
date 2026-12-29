@@ -322,3 +322,10 @@ export const noteSchema = { type: "string", maxLength: 2000 } as const;
 export const nullableUuid = { type: ["string", "null"], format: "uuid" } as const;
 export const nullableDay = { type: ["string", "null"], format: "date" } as const;
 export { uuid };
+
+/** Nach dem Storno eines Kundenauftrags: zurückgelegte Ware wird frei, offene Bedarfe entfallen, Lieferentwürfe nur für ihn werden verworfen. */
+export async function dropOrder(c: Client, p: Principal, orderId: string) {
+  await c.query("UPDATE delivery SET status = 'cancelled' WHERE sales_document_id = $1 AND kind = 'delivery' AND status IN ('draft', 'picked') AND NOT EXISTS (SELECT 1 FROM delivery_order o WHERE o.delivery_id = delivery.id AND o.sales_document_id <> $1)", [orderId]);
+  for (const { id: salesItemId } of (await c.query("SELECT id FROM sales_item WHERE document_id = $1", [orderId])).rows) for (const r of await openReservations(c, { salesItemId })) await releaseReservation(c, p, r);
+  await c.query("UPDATE purchase_request SET status = 'cancelled' WHERE status = 'open' AND sales_item_id IN (SELECT id FROM sales_item WHERE document_id = $1)", [orderId]);
+}
