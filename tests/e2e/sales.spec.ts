@@ -20,7 +20,7 @@ const press = (scope: Page | Locator, name: string) => scope.getByRole("button",
 /** Kopfaktionen liegen bei wenig Platz im Überlaufmenü. */
 async function action(page: Page, name: string) {
   const button = page.getByRole("button", { name, exact: true }).filter({ visible: true }).first();
-  const more = page.locator(".sapUxAPObjectPageHeaderTitle, .sapFDynamicPageTitle").filter({ visible: true }).getByRole("button", { name: "Zusätzliche Optionen" });
+  const more = page.locator(".sapFDynamicPageTitle").filter({ visible: true }).getByRole("button", { name: "Zusätzliche Optionen" });
   await expect(button.or(more).first()).toBeVisible();
   if (!(await button.isVisible())) await more.click();
   await button.click();

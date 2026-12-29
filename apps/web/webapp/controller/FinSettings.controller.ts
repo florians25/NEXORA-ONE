@@ -68,9 +68,9 @@ export default class FinSettings extends FinanceBase {
 		this.after(this.ask({
 			title: this.text("fin.tab.invoice"), numbers: ["priorTurnover"], data: { ...Object.fromEntries(names.map((n) => [n, s[n]])), priorTurnover: input(s.priorTurnover as string | null) },
 			fields: [
-				{ name: "contactName", label: "fin.contactName" }, { name: "contactPhone", label: "phone", maxLength: 50 }, { name: "contactEmail", label: "email", maxLength: 254 }, { name: "defaultFormat", label: "fin.format", type: "select", options: this.options("fin.format.", ["zugferd", "xrechnung", "xrechnung_ubl", "pdf"]) },
-				{ name: "invoiceIntro", label: "fin.intro", type: "area" }, { name: "invoiceClosing", label: "fin.closing", type: "area" }, { name: "legalFooter", label: "fin.legalFooter", type: "area", maxLength: 500, hint: "fin.legalFooterHint" }, { name: "defaultNotice", label: "fin.defaultNotice", type: "check", hint: "fin.defaultNoticeHint" },
-				{ name: "creditorId", label: "fin.creditorId", maxLength: 35 }, { name: "priorTurnover", label: this.text("fin.priorTurnover", [String(s.priorTurnoverYear)]), type: "number", hint: "fin.priorTurnoverHint" }
+				{ name: "contactName", group: "mc.g.contact", label: "fin.contactName" }, { name: "contactPhone", label: "phone", maxLength: 50 }, { name: "contactEmail", label: "email", maxLength: 254 }, { name: "defaultFormat", group: "mc.g.invoicing", label: "fin.format", type: "select", options: this.options("fin.format.", ["zugferd", "xrechnung", "xrechnung_ubl", "pdf"]) },
+				{ name: "invoiceIntro", group: "mc.g.texts", label: "fin.intro", type: "area" }, { name: "invoiceClosing", label: "fin.closing", type: "area" }, { name: "legalFooter", label: "fin.legalFooter", type: "area", maxLength: 500, hint: "fin.legalFooterHint" }, { name: "defaultNotice", label: "fin.defaultNotice", type: "check", hint: "fin.defaultNoticeHint" },
+				{ name: "creditorId", group: "mc.g.more", label: "fin.creditorId", maxLength: 35 }, { name: "priorTurnover", label: this.text("fin.priorTurnover", [String(s.priorTurnoverYear)]), type: "number", hint: "fin.priorTurnoverHint" }
 			] as Field[],
 			save: (v) => this.save({ ...Object.fromEntries(names.map((n) => [n, v[n]])), priorTurnover: v.priorTurnover || null, priorTurnoverYear: s.priorTurnoverYear })
 		}));
@@ -78,7 +78,7 @@ export default class FinSettings extends FinanceBase {
 	onAddBank() {
 		this.after(this.ask({
 			title: this.text("fin.addAccount"), data: { name: "", holder: "", iban: "", bic: "", bankName: "", isDefault: false },
-			fields: [{ name: "name", label: "name", required: true, maxLength: 100 }, { name: "holder", label: "fin.holder", required: true, maxLength: 70 }, { name: "iban", label: "fin.iban", required: true }, { name: "bic", label: "fin.bic" }, { name: "bankName", label: "fin.bankName", maxLength: 100 }, { name: "isDefault", label: "fin.standard", type: "check", hint: "fin.useAsDefault" }],
+			fields: [{ name: "name", group: "mc.g.account", label: "name", required: true, maxLength: 100 }, { name: "holder", label: "fin.holder", required: true, maxLength: 70 }, { name: "iban", label: "fin.iban", required: true }, { name: "bic", label: "fin.bic" }, { name: "bankName", group: "mc.g.more", label: "fin.bankName", maxLength: 100 }, { name: "isDefault", label: "fin.standard", type: "check", hint: "fin.useAsDefault" }],
 			save: (v) => request("POST", `${F}/bank-accounts`, { name: v.name, holder: v.holder, iban: v.iban, bic: v.bic, bankName: v.bankName, isDefault: v.isDefault })
 		}));
 	}

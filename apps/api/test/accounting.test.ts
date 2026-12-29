@@ -184,6 +184,7 @@ describe("Mit Buchführung", () => {
     const made = await accounting.call("POST", A, { name: "Server", purchasedOn: start, inServiceOn: start, cost: candidate.netAmount, residual: "0.00", method: "linear", months: 24, assetAccountId: equipment.id, expenseAccountId: expense.id, invoiceItemId: candidate.id });
     expect(made.status, JSON.stringify(made.body)).toBe(201);
     expect((await accounting.get(`${F}/supplier-invoices/${id}/accounts`)).body.items[0]).toMatchObject({ assetNumber: made.body.number, fixedAsset: true });
+    expect((await accounting.get(`/api/v1/document-flow/supplier_invoice/${id}`)).body.nodes).toContainEqual(expect.objectContaining({ depth: 1, type: "fixed_asset", id: made.body.id, number: made.body.number, title: "Server" }));
     expect(code(await accounting.call("POST", A, { name: "Doppelt", purchasedOn: start, inServiceOn: start, cost: "1.00", method: "none", invoiceItemId: candidate.id }))).toBe("DUPLICATE");
     // Der Tisch ohne Konto wird für diesen Test ausgemustert
     await sys.owner.query("ALTER TABLE fixed_asset DISABLE TRIGGER fixed_asset_guard");

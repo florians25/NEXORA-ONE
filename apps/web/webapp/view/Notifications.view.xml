@@ -1,4 +1,4 @@
-<mvc:View controllerName="nexora.web.controller.Notifications" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:core="sap.ui.core" xmlns:f="sap.f">
+<mvc:View controllerName="nexora.web.controller.Notifications" class="mcFlat" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:core="sap.ui.core" xmlns:f="sap.f">
 	<f:DynamicPage id="page">
 		<f:title><f:DynamicPageTitle>
 			<f:heading><Title text="{i18n>comm.notifications}" level="H1"/></f:heading>

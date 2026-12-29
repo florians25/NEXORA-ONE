@@ -115,6 +115,7 @@ export class SetupTable {
 			title: row ? this.config.columns[0].text(row) : this.owner.text(add), data,
 			fields: [...list, ...(active === false ? [] : [{ name: "Active", label: "status", type: "check" as const, hint: "itm.activeHint" }])],
 			...(this.config.extra ? { extra: this.config.extra() } : {}),
+			...(list.length > 4 ? { page: true } : {}),
 			save: (d) => {
 				if (save) return save(d, row);
 				const payload = { ...body(d, !row), ...(active === false ? {} : { Active: !!d.Active }) };

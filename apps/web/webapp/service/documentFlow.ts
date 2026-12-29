@@ -1,23 +1,20 @@
+import type VBox from "sap/m/VBox";
+import type Control from "sap/ui/core/Control";
 import type BaseController from "../controller/BaseController";
 import type ResourceBundle from "sap/base/i18n/ResourceBundle";
 import type ResourceModel from "sap/ui/model/resource/ResourceModel";
-import type ObjectPageLayout from "sap/uxap/ObjectPageLayout";
-import type ObjectPageSection from "sap/uxap/ObjectPageSection";
 import HashChanger from "sap/ui/core/routing/HashChanger";
 import type { MapEdge, MapNode } from "../control/ServiceMap";
 import orderFormatter from "../model/orderFormatter";
 import { request } from "./Api";
-import { addToFiles } from "./documents";
 
 interface Node { key: string; type: string; variant: string | null; id: string | null; depth: number; number: string; title: string; status: string; date: string | null; amount: string | null; route: string | null; readable: boolean }
 interface Edge { from: string; to: string; items: { fromItemId: string | null; toItemId: string | null; quantity: string | null }[] }
 
 /** Textpräfix der Statuswerte je Belegtyp. Die Bezeichnung des Typs steht unter `flow.<typ>`. Weitere Module melden sich hier an. */
-const STATUS: Record<string, string> = { project: "prj.status.", quote: "sal.status.", order: "sal.status.", service_order: "order.status.", ticket: "ticketStatus.", delivery: "pur.delivery.", purchase_order: "pur.po.", inbound_delivery: "pur.inbound.", supplier_inquiry: "pur.inq.status.", purchase_agreement: "pur.rv.state.", supplier_invoice: "pur.invoice.", invoice: "fin.status.", contract: "con.status.", einvoice_inbound: "fin.inbound.", repair: "rep.status.", payment: "fin.payment.", lead: "sal.leadStatus.", opportunity: "ma.chance.", asset: "status.", serial: "pur.serial." };
+const STATUS: Record<string, string> = { project: "prj.status.", quote: "sal.status.", order: "sal.status.", service_order: "order.status.", ticket: "ticketStatus.", delivery: "pur.delivery.", purchase_order: "pur.po.", inbound_delivery: "pur.inbound.", supplier_inquiry: "pur.inq.status.", purchase_agreement: "pur.rv.state.", supplier_invoice: "pur.invoice.", invoice: "fin.status.", contract: "con.status.", einvoice_inbound: "fin.inbound.", repair: "rep.status.", payment: "fin.payment.", problem: "itm.state.", change: "itm.state.", major: "itm.state.", dunning: "mc.dunning.", billing_run: "con.run.", fixed_asset: "acc.status.", lead: "sal.leadStatus.", opportunity: "ma.chance.", asset: "status.", serial: "pur.serial." };
 export const FLOW_ICONS: Record<string, string> = {
-	ticket: "headset", repair: "wrench", service_order: "technical-object", project: "project-definition-triangle", quote: "sales-quote", order: "sales-order", delivery: "shipping-status", purchase_order: "cart", inbound_delivery: "inbox",
-	supplier_invoice: "receipt", invoice: "monitor-payments", contract: "document-text", asset: "laptop", lead: "lead", opportunity: "opportunity",
-	serial: "bar-code", product: "product", goods_receipt: "inventory", supplier_inquiry: "request", purchase_agreement: "document", payment: "payment-approval", einvoice_inbound: "email"
+	ticket: "headset", repair: "wrench", service_order: "technical-object", project: "project-definition-triangle", quote: "sales-quote", order: "sales-order", delivery: "shipping-status", purchase_order: "cart", inbound_delivery: "inbox", supplier_invoice: "receipt", invoice: "monitor-payments", contract: "document-text", asset: "laptop", lead: "lead", opportunity: "opportunity", payment: "payment-approval", dunning: "notification", billing_run: "synchronize", fixed_asset: "building", problem: "sys-help", change: "journey-change", major: "alert", serial: "bar-code", product: "product", goods_receipt: "inventory", supplier_inquiry: "request", purchase_agreement: "document", einvoice_inbound: "email"
 };
 /** Bezeichnung von Art und Status eines Vorgangs */
 export function flowTexts(owner: BaseController, n: { type: string; variant: string | null; status: string }) {
@@ -48,11 +45,10 @@ export async function loadDocumentFlow(owner: BaseController, type: string, id: 
 	const edges: MapEdge[] = flow.edges.map((e) => ({ source: e.from, target: e.to, directed: true, label: e.items.length ? owner.text("flow.items", [String(e.items.length)]) : "" }));
 	owner.setJson("flow", { rows, related: rows.filter((r) => r.depth !== 0).map((r) => ({ ...r, icon: `sap-icon://${FLOW_ICONS[r.type] ?? "document"}`, heading: r.readable ? [r.number, r.title].filter(Boolean).join(" · ") : owner.text("flow.hidden") })), nodes, edges, truncated: flow.truncated, empty: flow.nodes.length < 2 });
 }
-/** Hängt den Abschnitt „Belegfluss“ an eine Objektseite; geladen wird er danach mit `loadDocumentFlow`. */
+/** Stellt den Belegfluss in den Platz `filesHost`; geladen wird er danach mit `loadDocumentFlow`. */
 export async function addFlowSection(owner: BaseController) {
 	owner.setJson("flow", { rows: [], related: [], nodes: [], edges: [], empty: true });
-	const section = await owner.loadFragment({ name: "nexora.web.fragment.DocumentFlow", addToDependents: false }) as ObjectPageSection;
-	if (!addToFiles(owner, section)) (owner.byId("page") as ObjectPageLayout).addSection(section);
+	(owner.byId("filesHost") as VBox).addItem(await owner.loadFragment({ name: "nexora.web.fragment.DocumentFlow", addToDependents: false }) as Control);
 }
 export function openFlowNode(owner: BaseController, key: string) {
 	const route = (owner.json("flow").getProperty("/rows") as Node[]).find((n) => n.key === key)?.route;

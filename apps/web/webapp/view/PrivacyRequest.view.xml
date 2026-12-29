@@ -1,27 +1,25 @@
 <mvc:View controllerName="nexora.web.controller.PrivacyRequest" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:core="sap.ui.core" xmlns:f="sap.f" xmlns:form="sap.ui.layout.form">
 	<IllustratedMessage visible="{= ${d>/state} === 'missing' }" illustrationType="sapIllus-PageNotFound" title="{i18n>notFoundTitle}" description="{i18n>notFoundText}"/>
-	<f:DynamicPage id="page" visible="{= ${d>/state} !== 'missing' }">
+	<f:DynamicPage id="page" backgroundDesign="List" preserveHeaderStateOnScroll="false" visible="{= ${d>/state} !== 'missing' }">
 		<f:title><f:DynamicPageTitle>
 			<f:heading><Title text="{path: 'd>/x/kind', formatter: '.df.request'}: {d>/x/personName}" level="H1"/></f:heading>
-			<f:snappedContent><Text text="{d>/x/number}"/></f:snappedContent><f:expandedContent><HBox renderType="Bare" wrap="Wrap" class="nxRow"><Text text="{d>/x/number}"/>
-				<ObjectStatus text="{path: 'd>/x/status', formatter: '.df.requestStatus'}" state="{path: 'd>/x/status', formatter: '.df.requestStatusState'}"/>
-				<ObjectStatus title="{i18n>doc.due}" text="{path: 'd>/x/dueOn', formatter: '.df.day'} {parts: ['d>/x/daysLeft', 'd>/x/status'], formatter: '.df.left'}" state="{parts: ['d>/x/daysLeft', 'd>/x/status'], formatter: '.df.leftState'}"/>
-				<ObjectStatus title="{i18n>doc.identityLabel}" text="{path: 'd>/x/identityStatus', formatter: '.df.identity'}" state="{path: 'd>/x/identityStatus', formatter: '.df.identityState'}"/>
-			</HBox></f:expandedContent>
+			<f:breadcrumbs><Breadcrumbs><Link text="{i18n>doc.privacy}" press=".onBack"/></Breadcrumbs></f:breadcrumbs>
+			<f:content><ObjectStatus text="{path: 'd>/x/status', formatter: '.df.requestStatus'}" state="{path: 'd>/x/status', formatter: '.df.requestStatusState'}"/></f:content>
 			<f:actions><Button id="closeCase" text="{i18n>doc.closeCase}" type="Emphasized" press=".onClose" visible="{= !!${d>/open} }"/><Button text="{i18n>doc.checkIdentity}" press=".onIdentity" visible="{= !!${d>/open} }"/><Button text="{i18n>doc.extend}" press=".onExtend" visible="{= !!${d>/mayExtend} }"/><Button text="{i18n>edit}" press=".onEdit" visible="{= !!${d>/open} }"/></f:actions>
 		</f:DynamicPageTitle></f:title>
-		<f:content><VBox renderType="Bare" class="nxStack" busy="{= ${d>/state} === 'loading' }" busyIndicatorDelay="400">
-			<VBox renderType="Bare" class="nxCard"><form:SimpleForm title="{i18n>details}" layout="ResponsiveGridLayout" labelSpanL="4" labelSpanM="4" labelSpanS="12" columnsXL="2" columnsL="2" columnsM="1">
-				<core:Title text="{i18n>doc.requestTitle}"/>
-				<Label text="{i18n>doc.receivedOn}"/><Text text="{path: 'd>/x/receivedOn', formatter: '.df.day'} ({path: 'd>/x/channel', formatter: '.df.channel'})"/><Label text="{i18n>description}"/><Text text="{path: 'd>/x/description', formatter: '.df.orDash'}" renderWhitespace="true"/>
-				<Label text="{i18n>assignee}"/><Text text="{path: 'd>/x/assigneeName', formatter: '.df.orDash'}"/><Label text="{i18n>doc.extended}" visible="{= !!${d>/x/extendedOn} }"/><Text text="{path: 'd>/x/extendedOn', formatter: '.df.day'}: {d>/x/extensionReason}" visible="{= !!${d>/x/extendedOn} }"/>
-				<Label text="{i18n>doc.answer}" visible="{= !!${d>/x/answer} }"/><Text text="{d>/x/answer}" visible="{= !!${d>/x/answer} }"/>
-				<core:Title text="{i18n>doc.personTitle}"/>
-				<Label text="{i18n>doc.personName}"/><Text text="{d>/x/personName}"/><Label text="{i18n>email}"/><Text text="{path: 'd>/x/email', formatter: '.df.orDash'}"/>
-				<Label text="{i18n>doc.assigned}"/><HBox renderType="Bare" wrap="Wrap" alignItems="Center" class="nxRow"><Text text="{path: 'd>/person', formatter: '.df.orDash'}"/><Button text="{i18n>doc.assignPerson}" type="Transparent" press=".onAssign" visible="{= !!${d>/open} }"/><Button text="{i18n>doc.unassign}" type="Transparent" press=".onUnassign" visible="{= !!${d>/open} &amp;&amp; !!${d>/person} }"/></HBox>
-				<Label text="{i18n>doc.identityLabel}"/><Text text="{= ${d>/x/identityMethod} ? ${d>/x/identityMethod} + ' (' + ${d>/x/identityByName} + ')' : '–' }"/>
-			</form:SimpleForm></VBox>
-			<MessageStrip type="Information" showIcon="true" text="{i18n>doc.unknownPerson}" visible="{= !!${d>/unassigned} }"/>
+		<f:header><f:DynamicPageHeader pinnable="false"><VBox renderType="Bare" class="nxStack">
+			<HBox id="steps" renderType="Bare" class="nxPath" items="{path: 'd>/steps', templateShareable: false}"><Text text="{d>name}"><customData><core:CustomData key="state" value="{d>state}" writeToDom="true"/></customData></Text></HBox>
+			<FlexBox wrap="Wrap" class="nxTiles nxFacts">
+				<ObjectAttribute title="{i18n>number}" text="{d>/x/number}"/>
+				<ObjectStatus title="{i18n>doc.due}" text="{path: 'd>/x/dueOn', formatter: '.df.day'} {parts: ['d>/x/daysLeft', 'd>/x/status'], formatter: '.df.left'}" state="{parts: ['d>/x/daysLeft', 'd>/x/status'], formatter: '.df.leftState'}"/>
+				<ObjectStatus title="{i18n>doc.identityLabel}" text="{path: 'd>/x/identityStatus', formatter: '.df.identity'}" state="{path: 'd>/x/identityStatus', formatter: '.df.identityState'}"/>
+				<ObjectAttribute title="{i18n>assignee}" text="{path: 'd>/x/assigneeName', formatter: '.df.orDash'}"/>
+			</FlexBox>
+		</VBox></f:DynamicPageHeader></f:header>
+		<f:content>
+			<VBox renderType="Bare" class="nxWorkHost" busy="{= ${d>/state} === 'loading' }" busyIndicatorDelay="400"><VBox renderType="Bare" class="nxWork">
+				<VBox id="main" renderType="Bare" class="nxStack nxWorkMain">
+					<MessageStrip type="Information" showIcon="true" text="{i18n>doc.unknownPerson}" visible="{= !!${d>/unassigned} }"/>
 			<MessageStrip type="Information" showIcon="true" text="{i18n>doc.nothingStored}" visible="{= !!${d>/nothing} }"/>
 			<Table id="lines" autoPopinMode="true" visible="{= ${d>/lines/length} > 0 }" ariaLabelledBy="linesTitle" items="{path: 'd>/lines', templateShareable: false}">
 				<headerToolbar><OverflowToolbar><Title id="linesTitle" text="{= ${d>/x/erasedAt} ? ${i18n>doc.erasureResult} : ${i18n>doc.erasurePreview} }" level="H2"/><ToolbarSpacer/><Button id="erase" text="{i18n>doc.erase}" type="Reject" press=".onErase" visible="{= !!${d>/mayErase} }"/></OverflowToolbar></headerToolbar>
@@ -34,7 +32,27 @@
 				<columns><Column importance="High"><Text text="{i18n>doc.requestedBy}"/></Column><Column importance="High"><Text text="{i18n>status}"/></Column><Column importance="Medium"><Text text="{i18n>doc.available}"/></Column><Column importance="High" width="4rem" popinDisplay="WithoutHeader"><core:InvisibleText text="{i18n>actions}"/></Column></columns>
 				<items><ColumnListItem vAlign="Middle"><Text text="{d>createdByName}, {path: 'd>createdAt', formatter: '.df.dateTime'}"/><ObjectStatus text="{path: 'd>status', formatter: '.df.job'}" state="{path: 'd>status', formatter: '.df.jobState'}"/><Text text="{path: 'd>expiresAt', formatter: '.df.dateTime'}"/><HBox><Button icon="sap-icon://download" type="Transparent" tooltip="{i18n>doc.download}: {d>fileName}" press=".onDownloadExport" visible="{= ${d>status} === 'ready' }"/></HBox></ColumnListItem></items>
 			</Table>
-			<core:Fragment fragmentName="nexora.web.fragment.PrvEvents" type="XML"/>
-		</VBox></f:content>
+					<core:Fragment fragmentName="nexora.web.fragment.PrvEvents" type="XML"/>
+				</VBox>
+				<VBox id="side" renderType="Bare" class="nxStack nxWorkSide">
+					<VBox id="requestCard" renderType="Bare" class="nxCard"><Title id="requestCardTitle" text="{i18n>doc.requestTitle}" level="H2"/>
+						<form:SimpleForm layout="ResponsiveGridLayout" labelSpanXL="5" labelSpanL="5" labelSpanM="5" labelSpanS="5" columnsXL="1" columnsL="1" columnsM="1" backgroundDesign="Transparent" ariaLabelledBy="requestCardTitle">
+							<Label text="{i18n>doc.receivedOn}"/><Text text="{path: 'd>/x/receivedOn', formatter: '.df.day'} ({path: 'd>/x/channel', formatter: '.df.channel'})"/>
+							<Label text="{i18n>description}"/><Text text="{path: 'd>/x/description', formatter: '.df.orDash'}" renderWhitespace="true"/>
+							<Label text="{i18n>doc.extended}" visible="{= !!${d>/x/extendedOn} }"/><Text text="{path: 'd>/x/extendedOn', formatter: '.df.day'}: {d>/x/extensionReason}" visible="{= !!${d>/x/extendedOn} }"/>
+							<Label text="{i18n>doc.answer}" visible="{= !!${d>/x/answer} }"/><Text text="{d>/x/answer}" visible="{= !!${d>/x/answer} }"/>
+						</form:SimpleForm>
+					</VBox>
+					<VBox id="personCard" renderType="Bare" class="nxCard"><Title id="personCardTitle" text="{i18n>doc.personTitle}" level="H2"/>
+						<form:SimpleForm layout="ResponsiveGridLayout" labelSpanXL="5" labelSpanL="5" labelSpanM="5" labelSpanS="5" columnsXL="1" columnsL="1" columnsM="1" backgroundDesign="Transparent" ariaLabelledBy="personCardTitle">
+							<Label text="{i18n>doc.personName}"/><Text text="{d>/x/personName}"/>
+							<Label text="{i18n>email}"/><Text text="{path: 'd>/x/email', formatter: '.df.orDash'}"/>
+							<Label text="{i18n>doc.assigned}"/><HBox renderType="Bare" wrap="Wrap" alignItems="Center" class="nxRow"><Text text="{path: 'd>/person', formatter: '.df.orDash'}"/><Button text="{i18n>doc.assignPerson}" type="Transparent" press=".onAssign" visible="{= !!${d>/open} }"/><Button text="{i18n>doc.unassign}" type="Transparent" press=".onUnassign" visible="{= !!${d>/open} &amp;&amp; !!${d>/person} }"/></HBox>
+							<Label text="{i18n>doc.identityLabel}"/><Text text="{= ${d>/x/identityMethod} ? ${d>/x/identityMethod} + ' (' + ${d>/x/identityByName} + ')' : '–' }"/>
+						</form:SimpleForm>
+					</VBox>
+				</VBox>
+			</VBox></VBox>
+		</f:content>
 	</f:DynamicPage>
 </mvc:View>

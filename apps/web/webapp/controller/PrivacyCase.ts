@@ -1,5 +1,10 @@
+import type VBox from "sap/m/VBox";
+import type DynamicPage from "sap/f/DynamicPage";
+import type Control from "sap/ui/core/Control";
 import type { Versioned } from "./FinanceBase";
 import { request } from "../service/Api";
+import { foldCard } from "../service/foldCard";
+import { calmActions } from "../service/tidyPages";
 import DocBase, { P } from "./DocBase";
 import { match } from "./FinanceBase";
 import type { AskOptions } from "./FinanceBase";
@@ -12,8 +17,9 @@ export default abstract class PrivacyCase<T extends Versioned & { status: string
 	protected abstract path: "requests" | "incidents";
 	protected id = "";
 
-	protected start(route: string) {
+	protected start(route: string, cards: string[]) {
 		this.setJson("d", { state: "loading" });
+		for (const id of cards) foldCard(this, `${route}-${id}`, this.byId(id) as VBox, true);
 		this.onRoute(route, ({ id }) => { this.id = id; this.json("d").setData({ state: "loading" }); void this.load(); });
 	}
 	protected current() { return this.json("d").getProperty("/x") as T; }
@@ -26,6 +32,7 @@ export default abstract class PrivacyCase<T extends Versioned & { status: string
 			try {
 				const x = await request<T>("GET", `${P}/${this.path}/${id}`), more = await this.extend(x);
 				if (id === this.id) this.json("d").setData({ state: "ready", x, open: x.status === "open", ...more });
+				calmActions((this.byId("page") as DynamicPage).getTitle().getActions() as Control[]);
 			} catch (e) {
 				if ((e as { status?: number }).status !== 404) throw e;
 				this.json("d").setData({ state: "missing" });

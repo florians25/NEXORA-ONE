@@ -1,4 +1,4 @@
-<mvc:View controllerName="nexora.web.controller.ItsmSettings" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:core="sap.ui.core" xmlns:f="sap.f" xmlns:form="sap.ui.layout.form">
+<mvc:View controllerName="nexora.web.controller.ItsmSettings" class="mcFlat" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:core="sap.ui.core" xmlns:f="sap.f" xmlns:form="sap.ui.layout.form">
 	<f:DynamicPage id="page">
 		<f:title><f:DynamicPageTitle><f:heading><Title text="{i18n>itm.settings}" level="H1"/></f:heading></f:DynamicPageTitle></f:title>
 		<f:content>

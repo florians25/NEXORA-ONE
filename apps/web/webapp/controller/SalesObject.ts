@@ -1,7 +1,5 @@
 import type { Button$PressEvent } from "sap/m/Button";
 import type { Route$PatternMatchedEvent } from "sap/ui/core/routing/Route";
-import type ObjectPageLayout from "sap/uxap/ObjectPageLayout";
-import type ObjectPageSection from "sap/uxap/ObjectPageSection";
 import { ApiError } from "../service/Api";
 import { addFlowSection } from "../service/documentFlow";
 import type { NextStep } from "../service/related";
@@ -14,24 +12,23 @@ import SalesBase, { isId, type Row } from "./SalesBase";
  */
 export default abstract class SalesObject extends SalesBase {
 	protected id = "";
-	private work: WorkPage | undefined;
+	private workPage: WorkPage | undefined;
 	/** Liefert die Daten der Seite; `null`, wenn das Objekt nicht existiert. */
 	protected abstract fetch(id: string): Promise<object>;
 	/** Bezug neuer Aktivitäten dieser Seite */
 	protected activityOf(): Record<string, string> { return {}; }
 	protected shown(): void { /* für abgeleitete Seiten */ }
 
-	/** Seite mit Abschnitten */
-	protected start(routes: string[], sections: [permission: string, fragment: string][]) {
+	/** Seite, die ihre Bereiche selbst füllt */
+	protected start(routes: string[]) {
 		this.setJson("o", { state: "loading" });
-		this.setJson("flow", { rows: [], nodes: [], edges: [], empty: true });
-		this.listen(routes, this.addSections(sections));
+		this.listen(routes, Promise.resolve());
 	}
 	/** Seite mit Reitern: `cards` sind die Gruppen rechts, `parts` die Fragmente nach Recht mit ihrem Platz. Mit `steps` gehört die Seite zum Belegfluss. */
 	protected startWork(routes: string[], cards: string[], parts: [permission: string, fragment: string, host: string][], steps?: NextStep[]) {
 		this.setJson("o", { state: "loading" });
-		this.work = new WorkPage(this, routes[0], cards, steps);
-		this.listen(routes, this.addParts(this.work, parts, !!steps));
+		this.workPage = new WorkPage(this, routes[0], cards, steps);
+		this.listen(routes, this.addParts(this.workPage, parts, !!steps));
 	}
 	private listen(routes: string[], ready: Promise<void>) {
 		for (const route of routes) this.router().getRoute(route)!.attachPatternMatched(async (event: Route$PatternMatchedEvent) => {
@@ -41,11 +38,6 @@ export default abstract class SalesObject extends SalesBase {
 			await ready;
 			await this.load();
 		});
-	}
-	private async addSections(sections: [string, string][]) {
-		const page = this.byId("page") as ObjectPageLayout;
-		for (const [permission, name] of sections)
-			if (permission.split("|").some((x) => this.may(x))) page.addSection(await this.loadFragment({ name: `nexora.web.fragment.${name}`, addToDependents: false }) as ObjectPageSection);
 	}
 	private async addParts(work: WorkPage, parts: [string, string, string][], flow: boolean) {
 		await work.fill(parts);
@@ -59,7 +51,7 @@ export default abstract class SalesObject extends SalesBase {
 			const data = await this.fetch(id);
 			if (id !== this.id) return;
 			this.json("o").setData({ ...data, state: "ready" });
-			this.work?.show(id);
+			this.workPage?.show(id);
 			this.shown();
 		} catch (e) {
 			if (id !== this.id) return;

@@ -1,4 +1,5 @@
 import type { Versioned } from "./FinanceBase";
+import { pathSteps } from "../service/shownTab";
 import PrivacyCase from "./PrivacyCase";
 import { toInstant, toLocal } from "./RecordDialog";
 
@@ -14,10 +15,12 @@ interface Incident extends Versioned {
 export default class PrivacyIncident extends PrivacyCase<Incident> {
 	protected path = "incidents" as const;
 
-	onInit() { this.start("privacyIncident"); }
+	onInit() { this.start("privacyIncident", ["incidentCard", "assessmentCard"]); }
 	protected extend(x: Incident) {
 		const open = x.status === "open", decided = x.decision !== "open" && x.notifySubjects !== "open";
+		const reported = !!x.reportedAt, silent = x.decision === "no_report";
 		return Promise.resolve({
+			steps: pathSteps(this, "mc.incident.", ["known", "assessed", "decided", "reported", "closed"], !open ? 4 : reported ? 3 : x.decision !== "open" ? 2 : x.risk !== "unknown" ? 1 : 0, silent ? ["reported"] : [], open ? "current" : "done"),
 			mayDecide: open && x.risk !== "unknown", needsRisk: open && x.risk === "unknown", mayReport: open && x.decision === "report" && !x.reportedAt, mayNotify: open && x.notifySubjects === "yes" && !x.subjectsNotifiedAt,
 			mayClose: open && decided && (x.decision === "no_report" || !!x.reportedAt) && (x.notifySubjects === "no" || !!x.subjectsNotifiedAt),
 			// Die Uhr hält mit der Meldung oder der Entscheidung gegen eine Meldung an
@@ -35,9 +38,9 @@ export default class PrivacyIncident extends PrivacyCase<Incident> {
 				data: { title: x.title, description: x.description, role: x.role, knownAt: toLocal(x.knownAt), occurredAt: x.occurredAt ? toLocal(x.occurredAt) : "", categories: x.categories, affectedGroups: x.affectedGroups, affectedCount: x.affectedCount === null ? "" : String(x.affectedCount), dataCategories: x.dataCategories, consequences: x.consequences, measures: x.measures, risk: x.risk, assigneeId: x.assigneeId ?? "" },
 				numbers: ["affectedCount"],
 				fields: [
-					{ name: "title", label: "doc.title", required: true }, { name: "description", label: "description", type: "area", maxLength: 10000 }, { name: "role", label: "doc.roleLabel", type: "select", required: true, options: this.options("doc.role.", ["controller", "processor"]) },
-					{ name: "knownAt", label: "doc.knownAt", type: "datetime", required: true }, { name: "occurredAt", label: "doc.occurredAt", type: "datetime" }, { name: "categories", label: "doc.breachLabel", type: "multi", options: this.options("doc.breach.", ["confidentiality", "integrity", "availability"]) },
-					area("affectedGroups"), { name: "affectedCount", label: "doc.f.affectedCount", type: "number" }, area("dataCategories"), area("consequences", 5000), area("measures", 5000), { name: "risk", label: "doc.riskLabel", type: "select", required: true, options: this.options("doc.risk.", ["unknown", "none", "risk", "high"]) }, { name: "assigneeId", label: "assignee", type: "select", options: people }
+					{ name: "title", group: "mc.g.incident", label: "doc.title", required: true }, { name: "description", label: "description", type: "area", maxLength: 10000 }, { name: "role", label: "doc.roleLabel", type: "select", required: true, options: this.options("doc.role.", ["controller", "processor"]) },
+					{ name: "knownAt", label: "doc.knownAt", type: "datetime", required: true }, { name: "occurredAt", label: "doc.occurredAt", type: "datetime" }, { name: "categories", group: "mc.g.affected", label: "doc.breachLabel", type: "multi", options: this.options("doc.breach.", ["confidentiality", "integrity", "availability"]) },
+					area("affectedGroups"), { name: "affectedCount", label: "doc.f.affectedCount", type: "number" }, area("dataCategories"), area("consequences", 5000), area("measures", 5000), { name: "risk", group: "mc.g.classification", label: "doc.riskLabel", type: "select", required: true, options: this.options("doc.risk.", ["unknown", "none", "risk", "high"]) }, { name: "assigneeId", label: "assignee", type: "select", options: people }
 				],
 				save: (v) => this.change({
 					title: v.title, description: v.description ?? "", role: v.role, occurredAt: toInstant(v.occurredAt) ?? null, categories: v.categories ?? [], affectedGroups: v.affectedGroups ?? "", affectedCount: v.affectedCount ? Number(v.affectedCount) : null, dataCategories: v.dataCategories ?? "", consequences: v.consequences ?? "", measures: v.measures ?? "",

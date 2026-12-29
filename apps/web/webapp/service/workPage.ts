@@ -1,10 +1,8 @@
 import type IconTabBar from "sap/m/IconTabBar";
 import type IconTabFilter from "sap/m/IconTabFilter";
-import Title from "sap/m/Title";
 import type VBox from "sap/m/VBox";
 import type DynamicPage from "sap/f/DynamicPage";
 import type Control from "sap/ui/core/Control";
-import type ObjectPageSection from "sap/uxap/ObjectPageSection";
 import type BaseController from "../controller/BaseController";
 import { foldCard } from "./foldCard";
 import { addRelated, type NextStep } from "./related";
@@ -40,13 +38,7 @@ export class WorkPage {
 		const mine = this.owner.session().permissions;
 		for (const [permission, name, host] of parts) {
 			if (permission && !permission.split("|").some((p) => mine.includes(p))) continue;
-			const part = await this.owner.loadFragment({ name: `nexora.web.fragment.${name}`, addToDependents: false }) as Control, box = this.owner.byId(host) as VBox;
-			if (!part.isA("sap.uxap.ObjectPageSection")) { box.addItem(part); continue; }
-			// Bereich, den auch Seiten mit Abschnitten nutzen
-			const section = part as ObjectPageSection, title = section.getBindingInfo("title") as { parts: { path: string }[] };
-			box.addItem(new Title({ text: this.owner.text(title.parts[0].path), level: "H2" }));
-			for (const sub of section.getSubSections()) for (const block of sub.removeAllBlocks() as unknown as Control[]) box.addItem(block);
-			section.destroy();
+			(this.owner.byId(host) as VBox).addItem(await this.owner.loadFragment({ name: `nexora.web.fragment.${name}`, addToDependents: false }) as Control);
 		}
 	}
 	/** Nach dem Laden der Daten */

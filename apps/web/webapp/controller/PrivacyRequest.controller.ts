@@ -6,6 +6,7 @@ import { request } from "../service/Api";
 import { download } from "../service/documents";
 import { D, P } from "./DocBase";
 import type { List, Versioned } from "./FinanceBase";
+import { pathSteps } from "../service/shownTab";
 import PrivacyCase from "./PrivacyCase";
 
 interface Line { key: string; count: number; treatment: string; reason: string; years: number | null; basis: string }
@@ -23,13 +24,16 @@ export default class PrivacyRequest extends PrivacyCase<Request> {
 	protected path = "requests" as const;
 	private poll: ReturnType<typeof setTimeout>;
 
-	onInit() { this.start("privacyRequest"); }
+	onInit() { this.start("privacyRequest", ["requestCard", "personCard"]); }
 	protected async extend(x: Request) {
 		clearTimeout(this.poll);
 		if (x.exports.some((e) => e.status === "queued")) this.poll = setTimeout(() => { if (this.getView()?.getDomRef()?.getClientRects().length) void this.load(); }, 2000);
 		const known = !!(x.contactId || x.userId || x.partnerId || x.email), open = x.status === "open";
 		const lines = x.erasure ?? (open && known ? (await request<List<Line>>("GET", `${P}/requests/${x.id}/preview`)).value : []);
+		const checked = x.identityStatus === "verified", worked = x.erasedAt || x.exports.length > 0, ended = !open && x.status !== "answered";
 		return {
+			steps: ended ? pathSteps(this, "doc.requestStatus.", ["open", x.status], 1, [], "ended")
+				: pathSteps(this, "mc.request.", ["received", "identity", "work", "answered"], !open ? 3 : worked ? 2 : checked ? 1 : 0, [...(checked ? [] : ["identity"]), ...(worked ? [] : ["work"])], open ? "current" : "done"),
 			lines, known, unassigned: open && !(x.contactId || x.userId || x.partnerId), person: [x.person.contact, x.person.user, x.person.partner].filter(Boolean).join(", "), nothing: open && known && !lines.length,
 			mayExtend: open && !x.extendedOn && x.daysLeft >= 0, ready: open && known && x.identityStatus === "verified", mayErase: open && known && x.identityStatus === "verified" && x.kind === "erasure" && !x.erasedAt
 		};

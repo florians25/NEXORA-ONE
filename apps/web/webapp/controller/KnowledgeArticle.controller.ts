@@ -5,6 +5,8 @@ import type { Route$PatternMatchedEvent } from "sap/ui/core/routing/Route";
 import fileFormatter from "nexora/ui/model/fileFormatter";
 import knowledgeFormatter from "../model/knowledgeFormatter";
 import { ApiError, request } from "../service/Api";
+import type VBox from "sap/m/VBox";
+import { foldCard } from "../service/foldCard";
 import BaseController from "./BaseController";
 
 const K = "/api/v1/knowledge/articles";
@@ -19,6 +21,7 @@ export default class KnowledgeArticle extends BaseController {
 
 	onInit() {
 		this.setJson("m", { state: "loading", tags: [], headings: [], files: [], related: [], tickets: [] });
+		for (const id of ["tocCard", "fileCard", "relatedCard", "ticketCard"]) foldCard(this, `article-${id}`, this.byId(id) as VBox, true);
 		this.router().getRoute("article")!.attachPatternMatched((event: Route$PatternMatchedEvent) => {
 			this.id = (event.getParameter("arguments") as { id: string }).id;
 			void this.load();

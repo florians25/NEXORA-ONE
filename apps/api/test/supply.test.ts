@@ -149,7 +149,7 @@ describe("Abnahmefall 13.3: fünf Geräte mit Seriennummer", () => {
     expect((await mara.get(`${R}/stock/assets/${known}/origin`)).status).toBe(403);
     expect((await ok(sued.get(`${R}/stock/assets/${known}/origin`), 200)).value).toEqual([]);
     // Zusammenhang am Stammsatz: nur direkt verbundene Vorgänge; das Gerät selbst taucht im Belegfluss der Lieferung nicht auf
-    const flow = async (who: TestClient, type: string, id: string) => (await ok(who.get(`${R}/document-flow/${type}/${id}`), 200)).nodes.map((n: any) => [n.depth, n.type, n.number]);
+    const flow = async (who: TestClient, type: string, id: string) => (await ok(who.get(`${R}/document-flow/${type}/${id}`), 200)).nodes.map((n: { depth: number; type: string; number: string }) => [n.depth, n.type, n.number]);
     const ticket = await ok(nord.call("POST", `${O}/Tickets`, { PartnerID: bakery, Type: "incident", Title: "Kasse druckt nicht", Description: "Test" }));
     await ok(nord.call("POST", `${O}/TicketItems`, { TicketID: ticket.ID, CiID: known }));
     expect(await flow(nord, "asset", known)).toEqual([[-1, "delivery", view.number], [-1, "serial", "VB-1"], [0, "asset", expect.any(String)], [1, "ticket", ticket.Number]]);

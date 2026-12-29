@@ -36,20 +36,20 @@ export default class Privacy extends DocTabs {
 	// ── Anfragen und Vorfälle ──
 	onRequest() {
 		void this.ask({
-			title: this.text("doc.newRequest"), data: { kind: "access", personName: "", email: "", receivedOn: this.today(), channel: "email", description: "" },
+			title: this.text("doc.newRequest"), page: true, data: { kind: "access", personName: "", email: "", receivedOn: this.today(), channel: "email", description: "" },
 			fields: [
-				{ name: "kind", label: "doc.requestKind", type: "select", required: true, options: this.options("doc.request.", KINDS) }, { name: "personName", label: "doc.personName", required: true }, { name: "email", label: "email" },
-				{ name: "receivedOn", label: "doc.receivedOn", type: "date", required: true }, { name: "channel", label: "doc.channelLabel", type: "select", required: true, options: this.options("doc.channel.", CHANNELS) }, { name: "description", label: "description", type: "area", maxLength: 5000 }
+				{ name: "kind", group: "mc.g.request", label: "doc.requestKind", type: "select", required: true, options: this.options("doc.request.", KINDS) }, { name: "personName", label: "doc.personName", required: true }, { name: "email", label: "email" },
+				{ name: "receivedOn", group: "mc.g.receipt", label: "doc.receivedOn", type: "date", required: true }, { name: "channel", label: "doc.channelLabel", type: "select", required: true, options: this.options("doc.channel.", CHANNELS) }, { name: "description", label: "description", type: "area", maxLength: 5000 }
 			],
 			save: async (v) => { const { id } = await request<{ id: string }>("POST", `${P}/requests`, v.email ? pick(v, ["kind", "personName", "email", "receivedOn", "channel", "description"]) : pick(v, ["kind", "personName", "receivedOn", "channel", "description"])); this.router().navTo("privacyRequest", { id }); }
 		});
 	}
 	onIncident() {
 		void this.ask({
-			title: this.text("doc.newIncident"), data: { hint: this.text("doc.clockHint"), title: "", role: "controller", knownAt: toLocal(Date.now()), occurredAt: "", description: "" },
+			title: this.text("doc.newIncident"), page: true, data: { hint: this.text("doc.clockHint"), title: "", role: "controller", knownAt: toLocal(Date.now()), occurredAt: "", description: "" },
 			fields: [
-				{ name: "hint", label: "fin.important", type: "strip" }, { name: "title", label: "doc.title", required: true }, { name: "knownAt", label: "doc.knownAt", type: "datetime", required: true }, { name: "occurredAt", label: "doc.occurredAt", type: "datetime" },
-				{ name: "role", label: "doc.roleLabel", type: "select", required: true, options: this.options("doc.role.", ["controller", "processor"]) }, { name: "description", label: "description", type: "area", maxLength: 10000 }
+				{ name: "hint", label: "fin.important", type: "strip" }, { name: "title", group: "mc.g.incident", label: "doc.title", required: true }, { name: "knownAt", label: "doc.knownAt", type: "datetime", required: true }, { name: "occurredAt", label: "doc.occurredAt", type: "datetime" },
+				{ name: "role", group: "mc.g.classification", label: "doc.roleLabel", type: "select", required: true, options: this.options("doc.role.", ["controller", "processor"]) }, { name: "description", label: "description", type: "area", maxLength: 10000 }
 			],
 			save: async (v) => { const { id } = await request<{ id: string }>("POST", `${P}/incidents`, { title: v.title, role: v.role, description: v.description ?? "", knownAt: toInstant(v.knownAt), occurredAt: toInstant(v.occurredAt) ?? null }); this.router().navTo("privacyIncident", { id }); }
 		});
@@ -71,8 +71,8 @@ export default class Privacy extends DocTabs {
 	private editProcessing(x?: Processing) {
 		const area = (name: string): Field => ({ name, label: `doc.f.${name}`, type: "area", maxLength: 1000 });
 		this.register("processing", this.text(x ? "doc.editProcessing" : "doc.newProcessing"), [
-			{ name: "name", label: "name", required: true }, { name: "role", label: "doc.roleLabel", type: "select", required: true, options: this.options("doc.role.", ["controller", "processor"]) }, area("purpose"), { name: "legalBasis", label: "doc.f.legalBasis", maxLength: 1000 }, area("dataSubjects"), area("dataCategories"), area("recipients"), area("retention"), area("measures"),
-			{ name: "contact", label: "doc.f.contact", maxLength: 500 }, { name: "status", label: "status", type: "select", options: this.options("doc.entry.", ["draft", "active", "ended"]) }, { name: "nextReviewOn", label: "doc.nextReview", type: "date" }
+			{ name: "name", group: "mc.g.basics", label: "name", required: true }, { name: "role", label: "doc.roleLabel", type: "select", required: true, options: this.options("doc.role.", ["controller", "processor"]) }, area("purpose"), { name: "legalBasis", label: "doc.f.legalBasis", maxLength: 1000 }, area("dataSubjects"), area("dataCategories"), area("recipients"), area("retention"), area("measures"),
+			{ name: "contact", group: "mc.g.state", label: "doc.f.contact", maxLength: 500 }, { name: "status", label: "status", type: "select", options: this.options("doc.entry.", ["draft", "active", "ended"]) }, { name: "nextReviewOn", label: "doc.nextReview", type: "date" }
 		], { role: "controller", status: "draft" }, x);
 	}
 	onNewProcessing() { this.editProcessing(); }
@@ -92,9 +92,9 @@ export default class Privacy extends DocTabs {
 	}
 	private editProcessor(x?: Processor) {
 		this.register("processors", this.text(x ? "doc.editProcessor" : "doc.newProcessor"), [
-			{ name: "name", label: "name", required: true }, { name: "service", label: "doc.f.service", maxLength: 500 }, { name: "dataCategories", label: "doc.f.dataCategories", type: "area", maxLength: 1000 }, { name: "country", label: "doc.f.country", hint: "doc.countryHint", maxLength: 2 },
+			{ name: "name", label: "name", required: true }, { name: "service", label: "doc.f.service", maxLength: 500 }, { name: "dataCategories", label: "doc.f.dataCategories", type: "area", maxLength: 1000 }, { name: "country", group: "mc.g.place", label: "doc.f.country", hint: "doc.countryHint", maxLength: 2 },
 			{ name: "thirdCountry", label: "doc.f.thirdCountry", type: "check", hint: "doc.thirdCountryHint" }, { name: "transferBasis", label: "doc.f.transferBasis", type: "select", visible: "!!${r>/thirdCountry}", options: [{ key: "", text: "–" }, ...this.options("doc.transfer.", ["adequacy", "scc", "bcr", "exception"])] },
-			{ name: "transferNote", label: "doc.f.transferNote", type: "area", visible: "!!${r>/thirdCountry}", maxLength: 1000 }, { name: "contractSignedOn", label: "doc.f.contractSignedOn", type: "date" }, { name: "status", label: "status", type: "select", options: this.options("doc.entry.", ["planned", "active", "ended"]) }, { name: "nextReviewOn", label: "doc.nextReview", type: "date" }
+			{ name: "transferNote", label: "doc.f.transferNote", type: "area", visible: "!!${r>/thirdCountry}", maxLength: 1000 }, { name: "contractSignedOn", group: "mc.g.state", label: "doc.f.contractSignedOn", type: "date" }, { name: "status", label: "status", type: "select", options: this.options("doc.entry.", ["planned", "active", "ended"]) }, { name: "nextReviewOn", label: "doc.nextReview", type: "date" }
 		], { country: "DE", thirdCountry: false, status: "planned" }, x);
 	}
 	onNewProcessor() { this.editProcessor(); }
@@ -111,8 +111,8 @@ export default class Privacy extends DocTabs {
 		this.after(this.ask({
 			title: this.text("doc.newConsent"), data: { personName: "", email: "", partnerId: "", purpose: "", wording: "", channel: "web", evidence: "", grantedOn: this.today() },
 			fields: [
-				{ name: "personName", label: "doc.personName", required: true }, { name: "email", label: "email" }, { name: "partnerId", label: "customer", type: "partner" }, { name: "purpose", label: "doc.f.purpose", required: true, maxLength: 300 }, { name: "wording", label: "doc.wording", type: "area", required: true, maxLength: 5000 },
-				{ name: "channel", label: "doc.channelLabel", type: "select", required: true, options: this.options("doc.channel.", [...CHANNELS, "web"]) }, { name: "evidence", label: "doc.proof", maxLength: 1000 }, { name: "grantedOn", label: "doc.grantedOn", type: "date", required: true }
+				{ name: "personName", group: "mc.g.person", label: "doc.personName", required: true }, { name: "email", label: "email" }, { name: "partnerId", label: "customer", type: "partner" }, { name: "purpose", group: "mc.g.consent", label: "doc.f.purpose", required: true, maxLength: 300 }, { name: "wording", label: "doc.wording", type: "area", required: true, maxLength: 5000 },
+				{ name: "channel", group: "mc.g.receipt", label: "doc.channelLabel", type: "select", required: true, options: this.options("doc.channel.", [...CHANNELS, "web"]) }, { name: "evidence", label: "doc.proof", maxLength: 1000 }, { name: "grantedOn", label: "doc.grantedOn", type: "date", required: true }
 			],
 			save: (v) => request("POST", `${P}/consents`, { ...pick(v, names), ...(v.email ? { email: v.email } : {}), ...(v.partnerId ? { partnerId: v.partnerId } : {}) })
 		}));

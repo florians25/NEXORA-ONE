@@ -1,4 +1,4 @@
-<mvc:View controllerName="nexora.web.controller.Search" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:core="sap.ui.core" xmlns:f="sap.f">
+<mvc:View controllerName="nexora.web.controller.Search" class="mcFlat" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:core="sap.ui.core" xmlns:f="sap.f">
 	<f:DynamicPage id="page">
 		<f:title><f:DynamicPageTitle><f:heading><Title text="{= ${s>/term} ? ${i18n>search.for} + ' „' + ${s>/term} + '“' : ${i18n>search.title} }" level="H1" wrapping="true"/></f:heading></f:DynamicPageTitle></f:title>
 		<f:header><f:DynamicPageHeader pinnable="false"><VBox renderType="Bare">

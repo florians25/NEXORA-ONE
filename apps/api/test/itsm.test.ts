@@ -764,6 +764,24 @@ describe("Wiederkehrend, abgetrennt, nachgefasst, geplant", () => {
     expect((await settings({ followupDays: null, followupCloseDays: null })).body.followupDays).toBeNull();
   });
 
+  test("Belegfluss verbindet Ticket, Major Incident, Problem und Change; ohne Leserecht bleibt nur die Art", async () => {
+    const t = await ticket(), problem = await create("Problems", { Title: "Ursache im Netz", Description: "x" }), other = await ticket();
+    expect((await tech.call("POST", `${I}/problems/${problem.ID}/links`, { ticketIds: [t.ID] })).status).toBe(204);
+    const change = await create("Changes", { Type: "normal", Title: "Switch tauschen", Description: "x" });
+    expect((await tech.call("POST", `${I}/changes/${change.ID}/links`, { problemIds: [problem.ID] })).status).toBe(204);
+    const major = (await tech.call("POST", `${I}/majors`, { title: "Netz gestört", ticketIds: [other.ID] })).body;
+    expect((await tech.call("POST", `${I}/majors/${major.id}/links`, { problemIds: [problem.ID] })).status).toBe(204);
+    const flow = async (type: string, id: string, client = owner) => (await get(`/api/v1/document-flow/${type}/${id}`, client)).nodes.map((n: Json) => [n.depth, n.type, n.id, n.readable]);
+    expect(await flow("ticket", t.ID)).toEqual([[0, "ticket", t.ID, true], [1, "problem", problem.ID, true], [2, "change", change.ID, true]]);
+    expect((await flow("problem", problem.ID)).filter((n: Json) => n[0] !== -2)).toEqual(expect.arrayContaining([[-1, "ticket", t.ID, true], [-1, "major", major.id, true], [1, "change", change.ID, true]]));
+    expect(await flow("change", change.ID)).toContainEqual([-1, "problem", problem.ID, true]);
+    expect((await get(`/api/v1/document-flow/problem/${problem.ID}`)).nodes.find((n: Json) => n.depth === 0)).toMatchObject({ number: problem.Number, title: "Ursache im Netz", status: "new", route: `problems/${problem.ID}` });
+    // Buchhaltung darf keine Probleme lesen, Kunden keinen Belegfluss
+    const books = await sys.login("buchhaltung@nordlicht.example");
+    for (const c of [books, mara]) expect((await c.get(`/api/v1/document-flow/problem/${problem.ID}`)).status).toBe(403);
+    expect((await sued.get(`/api/v1/document-flow/problem/${problem.ID}`)).status).toBe(404);
+  });
+
   test("Geplanter Aufwand steht neben der gebuchten Zeit und bleibt für Kunden unsichtbar", async () => {
     const t = await ticket({ EstimatedMinutes: 90 });
     expect((await tech.call("PATCH", `${O}/Tickets(${t.ID})`, { EstimatedMinutes: 0 }, any)).status).toBe(422);

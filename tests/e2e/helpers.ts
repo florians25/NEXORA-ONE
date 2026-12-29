@@ -68,6 +68,7 @@ const TABS: [string, string[]][] = [
   ["Verlauf und Reparaturen", ["Verlauf", "Reparatur und Wartung", "Herkunft aus dem Lager"]], ["Abhängigkeiten", ["Beziehungen", "Service-Map", "Auswirkung bei Ausfall", "Service Management"]],
   ["Zeiten und Material", ["Zeiten", "Material"]], ["Abrechnung", ["Positionen", "Vertragsdeckung", "Abrechnung", "Kosten und Marge"]], ["Guthaben und Leistungen", ["Guthaben und Kontingente", "Leistungen"]],
   ["Meilensteine und Budget", ["Meilensteine und Raten", "Budget"]], ["Vorgänge und Zeiten", ["Vorgänge und Zeiten", "Zeiten"]], ["Risiken und Berichte", ["Risiken und Änderungen", "Statusberichte"]],
+  ["Risiko und Planung", ["Risiko und Auswirkung", "Planung und Kalender", "Planung"]],
   ["Dateien und Verlauf", ["Fotos", "Fotos und Dateien", "Dokumente", "Belegfluss", "Vertragsverlauf", "Historie", "Dateien und Fassungen"]]
 ];
 /** Abschnitt einer Detailseite öffnen; bei wenig Platz steht sein Reiter im Überlauf */
@@ -90,7 +91,7 @@ export async function openSection(page: Page, name: string) {
 /** Aktion in der Kopfzeile; seltene stehen im Menü „…“ */
 export async function headerAction(page: Page, name: string | RegExp) {
   const button = page.getByRole("button", { name, exact: typeof name === "string" }).filter({ visible: true }).first();
-  const more = page.locator(".sapUxAPObjectPageHeaderTitle, .sapFDynamicPageTitle").filter({ visible: true }).getByRole("button", { name: "Zusätzliche Optionen" });
+  const more = page.locator(".sapFDynamicPageTitle").filter({ visible: true }).getByRole("button", { name: "Zusätzliche Optionen" });
   await expect(button.or(more).first()).toBeVisible();
   if (!(await button.isVisible())) await more.first().click();
   await button.click();

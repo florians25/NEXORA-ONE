@@ -1,4 +1,4 @@
-<mvc:View controllerName="nexora.web.controller.KnowledgeFaq" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:f="sap.f" xmlns:nx="nexora.web.control">
+<mvc:View controllerName="nexora.web.controller.KnowledgeFaq" class="mcFlat" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:f="sap.f" xmlns:nx="nexora.web.control">
 	<f:DynamicPage id="page">
 		<f:title>
 			<f:DynamicPageTitle>

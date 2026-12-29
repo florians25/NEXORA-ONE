@@ -5,7 +5,6 @@ import type DynamicPageTitle from "sap/f/DynamicPageTitle";
 import type { Router$RouteMatchedEvent } from "sap/ui/core/routing/Router";
 import type ManagedObject from "sap/ui/base/ManagedObject";
 import type View from "sap/ui/core/mvc/View";
-import type ObjectPageDynamicHeaderTitle from "sap/uxap/ObjectPageDynamicHeaderTitle";
 import type BaseController from "../controller/BaseController";
 import { typeOf } from "../model/searchFormatter";
 import { request } from "./Api";
@@ -35,7 +34,7 @@ export default class Favorites {
 	private star(view: View): ToggleButton | undefined {
 		const known = this.stars.get(view.getId());
 		if (known) return known;
-		const title = view.findAggregatedObjects(true, (c: ManagedObject) => c.isA(["sap.uxap.ObjectPageDynamicHeaderTitle", "sap.f.DynamicPageTitle"]) as boolean)[0] as DynamicPageTitle | ObjectPageDynamicHeaderTitle | undefined;
+		const title = view.findAggregatedObjects(true, (c: ManagedObject) => c.isA("sap.f.DynamicPageTitle") as boolean)[0] as DynamicPageTitle | undefined;
 		if (!title) return undefined;
 		const star = new ToggleButton(view.createId("favorite"), { type: "Transparent", visible: false, press: (event) => void this.toggle(event) });
 		title.insertAction(star, 0);

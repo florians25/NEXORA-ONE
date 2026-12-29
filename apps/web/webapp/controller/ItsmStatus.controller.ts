@@ -100,8 +100,8 @@ export default class ItsmStatus extends ItsmBase {
 		if (await openRecord(this, {
 			title: e.title,
 			fields: [
-				{ name: "title", label: "itm.sp.title", required: true }, ...(e.kind === "incident" ? [{ name: "severity", label: "itm.sp.severity", type: "select" as const, options: enumOptions(this, "itm.sev.", ["degraded", "partial", "major"]) }] : []),
-				{ name: "startsAt", label: "itm.begin", type: "datetime" }, { name: "endsAt", label: "itm.end", type: "datetime" }, { name: "componentIds", label: "itm.sp.components", type: "multi", options: components }, ...this.audience(partners)
+				{ name: "title", group: "mc.g.message", label: "itm.sp.title", required: true }, ...(e.kind === "incident" ? [{ name: "severity", label: "itm.sp.severity", type: "select" as const, options: enumOptions(this, "itm.sev.", ["degraded", "partial", "major"]) }] : []),
+				{ name: "startsAt", group: "mc.g.timeServices", label: "itm.begin", type: "datetime" }, { name: "endsAt", label: "itm.end", type: "datetime" }, { name: "componentIds", label: "itm.sp.components", type: "multi", options: components }, ...this.audience(partners)
 			],
 			data: { title: e.title, severity: e.severity, startsAt: toLocal(e.startsAt), endsAt: e.endsAt ? toLocal(e.endsAt) : "", published: e.published, general: e.general, public: !!e.public, componentIds: e.components.map((k) => k.id), partnerIds: e.partners.map((p) => p.id) },
 			save: (d) => request("PUT", `/api/v1/itsm/status-events/${e.id}`, {

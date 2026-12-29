@@ -78,7 +78,7 @@ export default class Component extends UIComponent {
 		this.setModel(new ODataModel({ serviceUrl: "/odata/v4/", operationMode: "Server", autoExpandSelect: true, earlyRequests: true }));
 		await this.rootControlLoaded();
 		this.getRouter().attachBypassed(() => void this.getTargets()!.display("notFound"));
-		tidyPages(this);
+		tidyPages();
 		this.getRouter().initialize();
 		void startMaintenance(true);
 	}

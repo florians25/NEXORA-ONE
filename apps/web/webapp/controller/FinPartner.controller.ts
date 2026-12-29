@@ -5,6 +5,8 @@ import type Switch from "sap/m/Switch";
 import type Event from "sap/ui/base/Event";
 import type Control from "sap/ui/core/Control";
 import { request } from "../service/Api";
+import type VBox from "sap/m/VBox";
+import { foldCard } from "../service/foldCard";
 import FinanceBase, { F, match, type Versioned } from "./FinanceBase";
 
 interface VatCheck { result: "valid" | "differs" | "invalid" | "refused" | "unavailable"; nameMatch: string; streetMatch: string; postalCodeMatch: string; cityMatch: string; createdAt: string; createdBy: string; vatId: string; statusCode: string; requestId: string }
@@ -20,6 +22,7 @@ export default class FinPartner extends FinanceBase {
 
 	onInit() {
 		this.setJson("p", { accounts: [], mandates: [] });
+		for (const id of ["relatedLinks", "invoicingCard", "taxCard"]) foldCard(this, `fin-partner-${id}`, this.byId(id) as VBox, true);
 		this.onRoute("finPartner", (args) => { this.id = args.id; void this.load(); });
 	}
 	private data() { return this.json("p").getData() as FinPartnerData; }
@@ -53,17 +56,19 @@ export default class FinPartner extends FinanceBase {
 	}
 	private after(saved: Promise<boolean>) { void saved.then((ok) => { if (ok) this.toast(); void this.load(); }); }
 	onStatement() { void this.openFile(`${F}/partners/${this.json("p").getProperty("/id") as string}/statement`); }
+	onOverview() { this.router().navTo("finOverview"); }
+	onOpenItems() { this.router().navTo("finOpenItems", { "?query": { q: this.data().name } }); }
 	onPartner() { this.router().navTo("partner", { id: this.id }); }
 	onEdit() {
 		const p = this.data();
 		this.after(this.ask({
 			title: this.text("fin.finances"), data: { ...p, business: p.business === null ? "" : String(p.business), invoiceFormat: p.invoiceFormat ?? "", vatCheckedOn: p.vatCheckedOn ?? this.today(), hint: this.text("fin.vatHint") },
 			fields: [
-				{ name: "business", label: "fin.recipientType", type: "select", options: [{ key: "", text: this.text("fin.auto") }, { key: "true", text: this.text("fin.business") }, { key: "false", text: this.text("fin.consumer") }] },
+				{ name: "business", group: "mc.g.tax", label: "fin.recipientType", type: "select", options: [{ key: "", text: this.text("fin.auto") }, { key: "true", text: this.text("fin.business") }, { key: "false", text: this.text("fin.consumer") }] },
 				{ name: "vatStatus", label: "fin.vatCheck", type: "select", options: this.options("fin.vat.", ["unchecked", "confirmed", "invalid"]) }, { name: "vatCheckedOn", label: "fin.vatCheckedOn", type: "date", visible: "${r>/vatStatus} !== 'unchecked'" },
 				{ name: "vatNote", label: "fin.vatNote", hint: "fin.vatNoteHint", maxLength: 1000 }, { name: "evidence", label: "fin.evidence", type: "area", hint: "fin.evidenceHint" }, { name: "hint", label: "fin.important", type: "strip" },
-				{ name: "invoiceFormat", label: "fin.format", type: "select", options: [{ key: "", text: this.text("fin.standard") }, ...this.options("fin.format.", ["zugferd", "xrechnung", "xrechnung_ubl", "pdf"])], hint: "fin.formatHint" }, { name: "invoiceEmail", label: "fin.invoiceEmail", maxLength: 254 },
-				{ name: "dunningBlocked", label: "fin.dunning", type: "check", hint: "fin.dunningBlocked" }, { name: "dunningNote", label: "fin.dunningNote", visible: "${r>/dunningBlocked}" }
+				{ name: "invoiceFormat", group: "mc.g.invoicing", label: "fin.format", type: "select", options: [{ key: "", text: this.text("fin.standard") }, ...this.options("fin.format.", ["zugferd", "xrechnung", "xrechnung_ubl", "pdf"])], hint: "fin.formatHint" }, { name: "invoiceEmail", label: "fin.invoiceEmail", maxLength: 254 },
+				{ name: "dunningBlocked", group: "mc.g.dunning", label: "fin.dunning", type: "check", hint: "fin.dunningBlocked" }, { name: "dunningNote", label: "fin.dunningNote", visible: "${r>/dunningBlocked}" }
 			],
 			save: (v) => request("PUT", `${F}/partners/${this.id}`, {
 				business: v.business === "" ? null : v.business === "true", vatStatus: v.vatStatus, vatCheckedOn: v.vatStatus === "unchecked" ? null : v.vatCheckedOn || null, vatNote: v.vatNote, evidence: v.evidence, invoiceFormat: v.invoiceFormat || null, invoiceEmail: v.invoiceEmail, dunningBlocked: v.dunningBlocked, dunningNote: v.dunningBlocked ? v.dunningNote : ""
@@ -80,7 +85,7 @@ export default class FinPartner extends FinanceBase {
 	onAddMandate() {
 		this.after(this.ask({
 			title: this.text("fin.addMandate"), data: { reference: "", scheme: "CORE", signedOn: this.today(), holder: this.data().name, iban: "", bic: "" },
-			fields: [{ name: "reference", label: "fin.mandateReference", required: true, maxLength: 35 }, { name: "scheme", label: "fin.scheme", type: "select", options: [{ key: "CORE", text: "CORE" }, { key: "B2B", text: "B2B" }] }, { name: "signedOn", label: "fin.signedOn", type: "date", required: true }, { name: "holder", label: "fin.holder", required: true, maxLength: 70 }, { name: "iban", label: "fin.iban", required: true }, { name: "bic", label: "fin.bic" }],
+			fields: [{ name: "reference", group: "mc.g.mandate", label: "fin.mandateReference", required: true, maxLength: 35 }, { name: "scheme", label: "fin.scheme", type: "select", options: [{ key: "CORE", text: "CORE" }, { key: "B2B", text: "B2B" }] }, { name: "signedOn", label: "fin.signedOn", type: "date", required: true }, { name: "holder", group: "mc.g.account", label: "fin.holder", required: true, maxLength: 70 }, { name: "iban", label: "fin.iban", required: true }, { name: "bic", label: "fin.bic" }],
 			save: (v) => request("POST", `${F}/partners/${this.id}/mandates`, { reference: v.reference, scheme: v.scheme, signedOn: v.signedOn, holder: v.holder, iban: v.iban, bic: v.bic })
 		}));
 	}

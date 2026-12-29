@@ -1,6 +1,5 @@
 import type { Button$PressEvent } from "sap/m/Button";
 import type { Input$SuggestEvent } from "sap/m/Input";
-import type ObjectPageSection from "sap/uxap/ObjectPageSection";
 import type { ListItemBase$PressEvent } from "sap/m/ListItemBase";
 import { showDecimal } from "../model/salesFormatter";
 import { request } from "../service/Api";
@@ -12,7 +11,6 @@ import { editPrice, editProduct, editProductDetails, typeOf } from "./ProductFor
 import { openRecord, type Option } from "./RecordDialog";
 import type { Row } from "./SalesBase";
 import SalesObject from "./SalesObject";
-import { addToFiles } from "../service/documents";
 import { addFlowSection, loadDocumentFlow } from "../service/documentFlow";
 import { RecordExtras } from "../service/recordExtras";
 import { addRelated } from "../service/related";
@@ -36,7 +34,7 @@ export default class Product extends SalesObject {
 			{ id: "request", text: this.text("pur.request.create"), model: "o", path: "/mayRequest", press: () => this.onRequest() },
 			{ id: "toStock", text: this.text("mb.product.stock"), model: "o", path: "/mayStock", press: () => this.router().navTo("stockProduct", { id: this.id }) }
 		]);
-		this.start(["product"], []);
+		this.start(["product"]);
 		this.parts = this.place();
 	}
 	/** Bereiche mit geschützten Bindungen erst laden, wenn das Recht besteht. */
@@ -44,7 +42,7 @@ export default class Product extends SalesObject {
 		await addFlowSection(this);
 		for (const [allowed, fragment, host] of [[this.may("sales.internal"), "ProductPrices", "pricesHost"], [this.may("repair.read"), "ProductSpare", "spareHost"], [this.may("stock.read") || this.may("purchase.read"), "ProductSupply", "goodsHost"], [this.may("sales.read"), "ProductUsage", "usageHost"]] as const)
 			if (allowed) await this.work.place(fragment, host);
-		if (this.may("audit.read")) addToFiles(this, await this.loadFragment({ name: "nexora.web.fragment.OrderHistory", addToDependents: false }) as ObjectPageSection);
+		if (this.may("audit.read")) await this.work.place("OrderHistory", "filesHost");
 	}
 	protected async fetch(id: string) {
 		await this.parts;

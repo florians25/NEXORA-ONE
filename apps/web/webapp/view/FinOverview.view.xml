@@ -1,4 +1,4 @@
-<mvc:View controllerName="nexora.web.controller.FinOverview" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:f="sap.f" xmlns:nx="nexora.web.control" xmlns:app="http://schemas.sap.com/sapui5/extension/sap.ui.core.CustomData/1">
+<mvc:View controllerName="nexora.web.controller.FinOverview" class="mcFlat" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:f="sap.f" xmlns:nx="nexora.web.control" xmlns:app="http://schemas.sap.com/sapui5/extension/sap.ui.core.CustomData/1">
 	<f:DynamicPage id="page">
 		<f:title>
 			<f:DynamicPageTitle>
@@ -19,7 +19,7 @@
 				<FlexBox id="kpis" class="nxKpis" renderType="Bare" items="{path: 'd>/kpis', templateShareable: false}">
 					<nx:Kpi label="{d>label}" value="{d>value}" hint="{d>hint}" state="{d>state}" press=".onKpi"/>
 				</FlexBox>
-				<VBox renderType="Bare" class="nxCockpit">
+				<VBox renderType="Bare" class="nxCockpit mcHalf">
 					<VBox renderType="Bare" class="nxCard">
 						<HBox renderType="Bare" class="nxCardHead"><Title text="{i18n>fin.liquidity}" level="H2"/></HBox>
 						<Text class="nxMuted" text="{i18n>fin.liquidityHint}"/>
@@ -38,8 +38,8 @@
 					<VBox renderType="Bare" class="nxCard">
 						<HBox renderType="Bare" class="nxCardHead"><Title id="dueTitle" text="{i18n>fin.nextDue}" level="H2"/></HBox>
 						<List ariaLabelledBy="dueTitle" noDataText="{i18n>fin.nothingDue}" items="{path: 'd>/due', templateShareable: false}">
-							<CustomListItem><HBox renderType="Bare" justifyContent="SpaceBetween" alignItems="Center" class="sapUiSmallMarginTopBottom nxRow">
-								<VBox class="nxGrow"><Link text="{d>number}" visible="{= !!${d>invoiceId} }" press=".onOpenInvoice" app:id="{d>invoiceId}"/><Text text="{d>number}" visible="{= !${d>invoiceId} }"/><Text text="{d>partnerName}"/>
+							<CustomListItem><HBox renderType="Bare" justifyContent="SpaceBetween" alignItems="Center" class="sapUiTinyMarginTopBottom nxRow">
+								<VBox class="nxGrow"><HBox renderType="Bare" wrap="Wrap" class="mcInline"><Link text="{d>number}" visible="{= !!${d>invoiceId} }" press=".onOpenInvoice" app:id="{d>invoiceId}"/><Text text="{d>number}" visible="{= !${d>invoiceId} }"/><Text text="{d>partnerName}"/></HBox>
 									<ObjectStatus text="{path: 'd>dueOn', formatter: '.ff.day'} {path: 'd>days', formatter: '.ff.overdue'}" state="{= ${d>days} > 0 ? 'Error' : 'None' }"/></VBox>
 								<VBox alignItems="End"><ObjectNumber number="{path: 'd>open', formatter: '.ff.money'}"/><Text class="nxMuted" text="{= ${d>side} === 'receivable' ? ${i18n>fin.receivable} : ${i18n>fin.payable} }"/></VBox>
 							</HBox></CustomListItem>

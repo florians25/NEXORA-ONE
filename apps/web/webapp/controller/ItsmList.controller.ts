@@ -57,8 +57,8 @@ export default class ItsmList extends ItsmBase {
 		let id = "";
 		if (await openRecord(this, {
 			title: this.text("itm.license.create"),
-			fields: [{ name: "PartnerID", label: "customer", type: "select", options: partners, required: true }, { name: "Name", label: "name", required: true }, { name: "Vendor", label: "manufacturer", maxLength: 100 }, { name: "Metric", label: "itm.metric", type: "select", options: enumOptions(this, "itm.metric.", ["user", "device"]) },
-				{ name: "Quantity", label: "itm.quantity", type: "number", required: true }, { name: "ExpiresOn", label: "expiresOn", type: "date" }, { name: "AutoRenew", label: "itm.renewal", type: "check", hint: "itm.autoRenew" }, { name: "SecretReference", label: "secretReference", hint: "secretReferenceHint", maxLength: 300 }, { name: "Notes", label: "assetNotes", type: "area", maxLength: 5000 }],
+			fields: [{ name: "PartnerID", group: "mc.g.license", label: "customer", type: "select", options: partners, required: true }, { name: "Name", label: "name", required: true }, { name: "Vendor", label: "manufacturer", maxLength: 100 }, { name: "Metric", label: "itm.metric", type: "select", options: enumOptions(this, "itm.metric.", ["user", "device"]) },
+				{ name: "Quantity", group: "mc.g.scope", label: "itm.quantity", type: "number", required: true }, { name: "ExpiresOn", label: "expiresOn", type: "date" }, { name: "AutoRenew", label: "itm.renewal", type: "check", hint: "itm.autoRenew" }, { name: "SecretReference", group: "mc.g.more", label: "secretReference", hint: "secretReferenceHint", maxLength: 300 }, { name: "Notes", label: "assetNotes", type: "area", maxLength: 5000 }],
 			data: { PartnerID: "", Name: "", Vendor: "", Metric: "user", Quantity: "1", ExpiresOn: "", AutoRenew: false, SecretReference: "", Notes: "" },
 			save: async (d) => { id = await this.send("Licenses", undefined, { PartnerID: orNull(d.PartnerID), Name: d.Name, Vendor: d.Vendor, Metric: d.Metric, Quantity: Number(d.Quantity), ExpiresOn: orNull(d.ExpiresOn), AutoRenew: d.AutoRenew, SecretReference: d.SecretReference, Notes: d.Notes }); }
 		})) { this.toast(); this.router().navTo("license", { id }); }

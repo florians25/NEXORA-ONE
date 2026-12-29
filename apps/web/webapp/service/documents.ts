@@ -6,8 +6,6 @@ import MessageToast from "sap/m/MessageToast";
 import type VBox from "sap/m/VBox";
 import type Control from "sap/ui/core/Control";
 import HashChanger from "sap/ui/core/routing/HashChanger";
-import type ObjectPageLayout from "sap/uxap/ObjectPageLayout";
-import type ObjectPageSection from "sap/uxap/ObjectPageSection";
 import { ensureConfirmed } from "nexora/ui/service/stepUp";
 import type BaseController from "../controller/BaseController";
 import FilePreview from "../control/FilePreview";
@@ -73,11 +71,11 @@ const send = (id: string, file: File, note = "") => request("POST", `${D}/${id}/
 export const keywords = (value: unknown) => String(value ?? "").split(",").map((k) => k.trim()).filter(Boolean);
 export function documentFields(owner: BaseController, classes: { key: string; text: string }[], partner: boolean): Field[] {
 	return [
-		{ name: "title", label: "doc.title", required: true }, { name: "classKey", label: "doc.class", type: "select", required: true, options: classes },
+		{ name: "title", group: "mc.g.file", label: "doc.title", required: true }, { name: "classKey", label: "doc.class", type: "select", required: true, options: classes },
 		...(partner ? [{ name: "partnerId", label: "customer", type: "partner" as const }] : []),
-		{ name: "documentDate", label: "doc.date", type: "date", required: true }, { name: "retentionFrom", label: "doc.retentionFrom", type: "date" },
+		{ name: "documentDate", group: "mc.g.dates", label: "doc.date", type: "date", required: true }, { name: "retentionFrom", label: "doc.retentionFrom", type: "date" },
 		{ name: "visibility", label: "doc.visibility", type: "select", options: ["internal", "customer"].map((key) => ({ key, text: owner.text(`doc.visibility.${key}`) })) },
-		{ name: "keywords", label: "doc.keywords", hint: "doc.keywordsHint", maxLength: 500 }, { name: "description", label: "description", type: "area", maxLength: 5000 }
+		{ name: "keywords", group: "mc.g.more", label: "doc.keywords", hint: "doc.keywordsHint", maxLength: 500 }, { name: "description", label: "description", type: "area", maxLength: 5000 }
 	];
 }
 export const documentBody = (v: Values) => ({
@@ -131,22 +129,11 @@ interface Section { type: string; id: string; partnerId: () => string | null }
 const sections = new WeakMap<BaseController, Section>();
 const allowed = (owner: BaseController) => owner.session().permissions.includes("document.read");
 
-/** Seiten mit Reitern statt Abschnitten haben einen Platz `filesHost`; dorthin kommt nur der Inhalt des Abschnitts. */
-export function addToFiles(owner: BaseController, section: ObjectPageSection): boolean {
-	const host = owner.byId("filesHost") as VBox | undefined;
-	if (!host) return false;
-	for (const part of section.getSubSections()) for (const block of part.removeAllBlocks() as unknown as Control[]) host.addItem(block);
-	section.destroy();
-	return true;
-}
-/** Hängt den Abschnitt an eine Objektseite, `back` Abschnitte vor das Ende; geladen wird er danach mit `loadDocumentSection`. */
-export async function addDocumentSection(owner: BaseController, back = 0) {
+/** Dokumente und Belegfluss stehen im Platz `filesHost` der Detailseite; geladen werden sie danach mit `loadDocumentSection`. */
+export async function addDocumentSection(owner: BaseController) {
 	if (!allowed(owner)) return;
 	owner.setJson("docs", { value: [], count: 0, loading: true });
-	const section = await owner.loadFragment({ name: "nexora.web.fragment.DocSection", addToDependents: false }) as ObjectPageSection;
-	if (addToFiles(owner, section)) return;
-	const page = owner.byId("page") as ObjectPageLayout;
-	page.insertSection(section, page.getSections().length - back);
+	(owner.byId("filesHost") as VBox).addItem(await owner.loadFragment({ name: "nexora.web.fragment.DocSection", addToDependents: false }) as Control);
 }
 /** `type` ist ein verknüpfbarer Typ oder "partner" für alle Dateien eines Kunden. */
 export async function loadDocumentSection(owner: BaseController, type: string, id: string, partnerId: () => string | null) {

@@ -155,11 +155,11 @@ export default class FinQuick extends QuickReceipts {
 			title: this.text(rule ? "qb.ruleEdit" : "qb.ruleNew"), saveText: this.text("save"), numbers: ["amountMin", "amountMax"],
 			data: { name: "", direction: "out", counterparty: "", purpose: "", iban: "", amountMin: "", amountMax: "", accountId: accounts[0]?.id ?? "", taxKey: "", costCenterId: "", text: "", auto: false, active: true, ...data },
 			fields: [
-				{ name: "name", label: "name", required: true, maxLength: 100 }, select("direction", "qb.direction", this.options("qb.", ["out", "in"])),
-				{ name: "counterparty", label: "fin.counterparty", maxLength: 200, hint: "qb.wordHint" }, { name: "purpose", label: "qb.purpose", maxLength: 200 }, { name: "iban", label: "fin.iban", maxLength: 50 },
+				{ name: "name", group: "mc.g.rule", label: "name", required: true, maxLength: 100 }, select("direction", "qb.direction", this.options("qb.", ["out", "in"])),
+				{ name: "counterparty", group: "mc.g.recognise", label: "fin.counterparty", maxLength: 200, hint: "qb.wordHint" }, { name: "purpose", label: "qb.purpose", maxLength: 200 }, { name: "iban", label: "fin.iban", maxLength: 50 },
 				{ name: "amountMin", label: "qb.amountMin", type: "number" }, { name: "amountMax", label: "qb.amountMax", type: "number" },
 				select("accountId", "qb.category", accounts.map((a) => ({ key: a.id, text: `${a.name} (${a.number})` }))), select("taxKey", "acc.taxKey", this.page().getProperty("/taxKeys") as Field["options"]), select("costCenterId", "acc.costCenter", this.page().getProperty("/centers") as Field["options"]),
-				{ name: "text", label: "fin.postingText", maxLength: 200 }, { name: "auto", label: "qb.ruleAuto", type: "check", hint: "qb.ruleAutoHint" }, ...(rule ? [{ name: "active", label: "qb.ruleActive", type: "check" } as Field] : [])
+				{ name: "text", group: "mc.g.more", label: "fin.postingText", maxLength: 200 }, { name: "auto", label: "qb.ruleAuto", type: "check", hint: "qb.ruleAutoHint" }, ...(rule ? [{ name: "active", label: "qb.ruleActive", type: "check" } as Field] : [])
 			],
 			save: (v) => {
 				const body = { name: v.name, direction: v.direction, counterparty: v.counterparty, purpose: v.purpose, iban: v.iban, amountMin: v.amountMin || null, amountMax: v.amountMax || null, accountId: v.accountId, taxKey: v.taxKey, costCenterId: v.costCenterId || null, text: v.text, auto: v.auto, active: v.active };

@@ -1,9 +1,9 @@
-<mvc:View controllerName="nexora.web.controller.System" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:f="sap.f" xmlns:form="sap.ui.layout.form" xmlns:nx="nexora.web.control">
+<mvc:View controllerName="nexora.web.controller.System" class="mcFlat" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:f="sap.f" xmlns:form="sap.ui.layout.form" xmlns:nx="nexora.web.control">
 	<f:DynamicPage id="page">
 		<f:title><f:DynamicPageTitle>
 			<f:heading><Title text="{i18n>ops.title}" level="H1"/></f:heading>
 			<f:snappedContent><Text text="{i18n>ops.hint}"/></f:snappedContent><f:expandedContent><Text text="{i18n>ops.hint}"/></f:expandedContent>
-			<f:actions><Button id="refresh" icon="sap-icon://refresh" type="Transparent" tooltip="{i18n>refresh}" press=".onRefresh"/></f:actions>
+			<f:actions><Button id="refresh" icon="sap-icon://refresh" type="Transparent" tooltip="{i18n>con.refresh}" press=".onRefresh"/></f:actions>
 		</f:DynamicPageTitle></f:title>
 		<f:content><VBox renderType="Bare" class="nxStack" busy="{d>/loading}" busyIndicatorDelay="400">
 			<MessageStrip type="Error" showIcon="true" text="{i18n>ops.failed}" visible="{d>/failed}"/>

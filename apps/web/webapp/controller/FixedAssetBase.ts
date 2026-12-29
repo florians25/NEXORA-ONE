@@ -23,19 +23,19 @@ export default abstract class FixedAssetBase extends AccountingBase {
 		const { accounts, costCenters, active } = choices!, fixed = !!a && Number(a.depreciated) !== 0, own = (x: Account) => x.role === "";
 		const group = (id: string) => accounts.filter((x) => x.reportGroup === id && own(x));
 		const fields: Field[] = [
-			...(fixed ? [{ name: "hint", label: "fin.important", type: "strip" as const }] : []),
-			{ name: "name", label: "name", required: true, maxLength: 200 }, ...(fixed ? [] : [{ name: "cost", label: "acc.cost", type: "number" as const, required: true }]),
-			{ name: "serialNumber", label: "acc.serial", maxLength: 100 }, ...(fixed ? [] : [{ name: "purchasedOn", label: "acc.purchasedOn", type: "date" as const, required: true }]),
-			{ name: "location", label: "acc.location", maxLength: 200 }, ...(fixed ? [] : [{ name: "inServiceOn", label: "acc.inService", type: "date" as const, required: true }]),
-			...(fixed ? [] : [{ name: "method", label: "acc.method", type: "select" as const, options: this.options("acc.method.", ["linear", "immediate", "none"]) }, { name: "months", label: "acc.usefulMonths", type: "number" as const, hint: "acc.usefulHint", visible: "${r>/method} === 'linear'" }, { name: "residual", label: "acc.residual", type: "number" as const, hint: "acc.residualHint" }]),
+			{ name: "hint", label: "fin.important", type: "strip" },
+			{ name: "name", group: "mc.g.basics", label: "name", required: true, maxLength: 200 }, ...(fixed ? [] : [{ name: "cost", label: "acc.cost", type: "number" as const, required: true }]),
+			...(fixed ? [] : [{ name: "purchasedOn", label: "acc.purchasedOn", type: "date" as const, required: true }]),
+			...(fixed ? [] : [{ name: "inServiceOn", label: "acc.inService", type: "date" as const, required: true }]),
+			...(fixed ? [] : [{ name: "method", group: "mc.g.depreciation", label: "acc.method", type: "select" as const, options: this.options("acc.method.", ["linear", "immediate", "none"]) }, { name: "months", label: "acc.usefulMonths", type: "number" as const, hint: "mc.ph.months", visible: "${r>/method} === 'linear'" }, { name: "residual", label: "acc.residual", type: "number" as const, hint: "mc.ph.zero" }]),
 			...(active ? [...(fixed && a.assetAccountId ? [] : [{ name: "assetAccountId", label: "acc.assetAccount", type: "select" as const, options: this.accountOptions(accounts, (x) => x.type === "asset" && own(x), this.text("acc.none")) }]), { name: "expenseAccountId", label: "acc.expenseAccount", type: "select" as const, options: this.accountOptions(accounts, (x) => x.type === "expense" && own(x), this.text("acc.none")) }] : []),
-			{ name: "costCenterId", label: "acc.costCenter", type: "select", options: this.centerOptions(costCenters) }, { name: "description", label: "description", type: "area", maxLength: 2000 }
+			{ name: "costCenterId", group: "mc.g.assignment", label: "acc.costCenter", type: "select", options: this.centerOptions(costCenters) }, { name: "location", label: "acc.location", maxLength: 200 }, { name: "serialNumber", label: "acc.serial", maxLength: 100 }, { name: "description", label: "description", type: "area", maxLength: 2000 }
 		];
 		let saved: Asset | undefined;
 		await openRecord(this, {
 			title: a ? `${a.number} ${a.name}` : this.text("acc.assetNew"), wide: true, fields,
-			data: a ? { ...a, hint: this.text("acc.assetFixed"), cost: input(a.cost), residual: Number(a.residual) ? input(a.residual) : "", months: a.months ? String(a.months) : "", assetAccountId: a.assetAccountId ?? "", expenseAccountId: a.expenseAccountId ?? "", costCenterId: a.costCenterId ?? "" }
-				: { name: "", cost: "", serialNumber: "", location: "", purchasedOn: this.today(), inServiceOn: this.today(), method: "linear", months: "", residual: "", assetAccountId: group("fixed_assets")[0]?.id ?? "", expenseAccountId: group("depreciation")[0]?.id ?? "", costCenterId: "", description: "", ...start },
+			data: a ? { ...a, hint: this.text(fixed ? "acc.assetFixed" : "mc.asset.hint"), cost: input(a.cost), residual: Number(a.residual) ? input(a.residual) : "", months: a.months ? String(a.months) : "", assetAccountId: a.assetAccountId ?? "", expenseAccountId: a.expenseAccountId ?? "", costCenterId: a.costCenterId ?? "" }
+				: { hint: this.text("mc.asset.hint"), name: "", cost: "", serialNumber: "", location: "", purchasedOn: this.today(), inServiceOn: this.today(), method: "linear", months: "", residual: "", assetAccountId: group("fixed_assets")[0]?.id ?? "", expenseAccountId: group("depreciation")[0]?.id ?? "", costCenterId: "", description: "", ...start },
 			save: async (v) => {
 				const errors: { code: string; message: string; target: string }[] = [], body: Values = {}, bad = (target: string, key: string) => errors.push({ code: "INVALID_VALUE", message: this.text(key), target });
 				for (const f of fields) {

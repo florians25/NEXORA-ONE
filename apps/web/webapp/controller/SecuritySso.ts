@@ -25,15 +25,16 @@ export default class SecuritySso {
 		const t = (key: string) => this.host.text(key);
 		return [
 			...(existing ? [] : [
-				{ name: "kind", label: "sec.sso.kind", type: "select", required: true, options: [{ key: "entra", text: t("sec.sso.entra") }, { key: "oidc", text: t("sec.sso.oidc") }] },
+				{ name: "kind", group: "mc.g.basics", label: "sec.sso.kind", type: "select", required: true, options: [{ key: "entra", text: t("sec.sso.entra") }, { key: "oidc", text: t("sec.sso.oidc") }] },
 				{ name: "directoryId", label: "sec.sso.directory", required: true, visible: "${r>/kind} === 'entra'", maxLength: 36 }, { name: "issuer", label: "sec.sso.issuer", required: true, visible: "${r>/kind} === 'oidc'", hint: "sec.sso.issuerHint", maxLength: 500 }
 			] as Field[]),
-			{ name: "name", label: "name", required: true, maxLength: 60 }, { name: "clientId", label: "sec.sso.clientId", required: true },
+			{ name: "name", label: "name", required: true, maxLength: 60 }, { name: "clientId", group: "mc.g.connection", label: "sec.sso.clientId", required: true },
 			{ name: "clientSecret", label: "sec.sso.clientSecret", required: !existing, maxLength: 500, ...(existing ? { hint: "sec.sso.secretKept" } : {}) },
 			{ name: "trustMfa", label: "sec.sso.trust", type: "check", hint: "sec.sso.trustHint" }
 		];
 	}
 	onAdd = () => void this.changed(openRecord(this.host, {
+		page: true,
 		title: this.host.text("sec.sso.add"), fields: this.fields(), data: { kind: "entra", directoryId: "", issuer: "", name: "Microsoft", clientId: "", clientSecret: "", trustMfa: false },
 		save: (v: Values) => request("POST", P, { kind: v.kind, name: v.name, clientId: v.clientId, clientSecret: v.clientSecret, trustMfa: v.trustMfa, ...(v.kind === "entra" ? { directoryId: String(v.directoryId).trim() || undefined } : { issuer: v.issuer }) })
 	}));

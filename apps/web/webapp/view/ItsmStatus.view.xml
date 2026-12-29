@@ -1,4 +1,4 @@
-<mvc:View controllerName="nexora.web.controller.ItsmStatus" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:core="sap.ui.core" xmlns:f="sap.f">
+<mvc:View controllerName="nexora.web.controller.ItsmStatus" class="mcFlat" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:core="sap.ui.core" xmlns:f="sap.f">
 	<f:DynamicPage id="page">
 		<f:title>
 			<f:DynamicPageTitle>
@@ -11,7 +11,7 @@
 		</f:title>
 		<f:content>
 			<VBox id="body" renderType="Bare" class="nxStack" busy="{= ${s>/state} === 'loading' }">
-				<HBox renderType="Bare" class="nxCard itmOverall" alignItems="Center" visible="{= ${s>/state} === 'ready' }">
+				<HBox renderType="Bare" class="itmOverall" alignItems="Center" visible="{= ${s>/state} === 'ready' }">
 					<core:Icon src="{= ${s>/overall} === 'operational' ? 'sap-icon://sys-enter-2' : ${s>/overall} === 'maintenance' ? 'sap-icon://wrench' : 'sap-icon://alert' }" color="{= ${s>/overall} === 'operational' ? 'Positive' : ${s>/overall} === 'major' ? 'Negative' : ${s>/overall} === 'maintenance' ? 'Neutral' : 'Critical' }" size="1.75rem" decorative="true"/>
 					<Title id="overall" level="H2" wrapping="true" text="{parts: [{value: 'itm.overall.'}, 's>/overall'], formatter: '.itm.text'}"/>
 				</HBox>

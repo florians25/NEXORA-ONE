@@ -13,9 +13,6 @@ import TextArea from "sap/m/TextArea";
 import VBox from "sap/m/VBox";
 import type Control from "sap/ui/core/Control";
 import ObjectStatus from "sap/m/ObjectStatus";
-import type ObjectPageLayout from "sap/uxap/ObjectPageLayout";
-import ObjectPageSection from "sap/uxap/ObjectPageSection";
-import ObjectPageSubSection from "sap/uxap/ObjectPageSubSection";
 import type BaseController from "../controller/BaseController";
 import { type Approval, approvalDialog, type ApprovalDetail, stageList } from "../controller/WfApprovalDialog";
 import { type Field, openRecord } from "../controller/RecordDialog";
@@ -40,15 +37,12 @@ export class RecordExtras {
 	private readonly object: string;
 	private readonly changed: () => unknown;
 	private readonly host: VBox = new VBox({ renderType: "Bare" }).addStyleClass("nxStack");
-	private readonly section: ObjectPageSection | undefined;
 	private id = "";
 
-	/** `place` ist die Kennung eines Bereichs der Ansicht oder "page" für eine Objektseite */
+	/** `place` ist die Kennung eines Bereichs der Ansicht */
 	constructor(owner: BaseController, object: string, place: string, changed: () => unknown = () => undefined) {
 		this.owner = owner; this.object = object; this.changed = changed;
-		if (place !== "page") { (owner.byId(place) as VBox).addItem(this.host); return; }
-		this.section = new ObjectPageSection(owner.createId("wfExtras"), { title: owner.text("wf.extras"), visible: false, subSections: [new ObjectPageSubSection({ blocks: [this.host] })] });
-		(owner.byId("page") as ObjectPageLayout).addSection(this.section);
+		(owner.byId(place) as VBox).addItem(this.host);
 	}
 	private t(key: string, args?: string[]) { return this.owner.text(key, args); }
 	private may(p: string | undefined) { return !!p && this.owner.session().permissions.includes(p); }
@@ -70,7 +64,7 @@ export class RecordExtras {
 		} catch (e) { this.owner.showError(e); }
 	}
 	hide() { this.id = ""; this.show(false); }
-	private show(visible: boolean) { this.host.setVisible(visible); this.section?.setVisible(visible); }
+	private show(visible: boolean) { this.host.setVisible(visible); }
 	private card(title: string, buttons: Control[], items: Control[]) {
 		return new VBox({ renderType: "Bare", items: [new HBox({ renderType: "Bare", items: [new Title({ text: this.t(title), level: "H2" }), new HBox({ items: buttons })] }).addStyleClass("nxCardHead"), ...items] }).addStyleClass("nxCard nxStack");
 	}

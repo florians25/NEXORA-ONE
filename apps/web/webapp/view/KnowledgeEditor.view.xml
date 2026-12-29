@@ -1,4 +1,4 @@
-<mvc:View controllerName="nexora.web.controller.KnowledgeEditor" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:core="sap.ui.core" xmlns:f="sap.f" xmlns:l="sap.ui.layout" xmlns:form="sap.ui.layout.form" xmlns:u="sap.ui.unified" xmlns:nx="nexora.web.control" xmlns:app="http://schemas.sap.com/sapui5/extension/sap.ui.core.CustomData/1">
+<mvc:View controllerName="nexora.web.controller.KnowledgeEditor" class="mcFlat" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:core="sap.ui.core" xmlns:f="sap.f" xmlns:l="sap.ui.layout" xmlns:form="sap.ui.layout.form" xmlns:u="sap.ui.unified" xmlns:nx="nexora.web.control" xmlns:app="http://schemas.sap.com/sapui5/extension/sap.ui.core.CustomData/1">
 	<f:DynamicPage id="page" busy="{m>/loading}">
 		<f:dependents><core:CommandExecution command="Save" execute=".onSave"/></f:dependents>
 		<f:title>
@@ -18,7 +18,7 @@
 		</f:title>
 		<f:header>
 			<f:DynamicPageHeader pinnable="false">
-				<HBox wrap="Wrap" class="nxTiles">
+				<HBox wrap="Wrap" class="nxFacts">
 					<ObjectStatus title="{i18n>status}" text="{path: 'm>/status', formatter: '.kb.status'}" state="{path: 'm>/status', formatter: '.kb.statusState'}"/>
 					<ObjectAttribute title="{i18n>kb.version}" text="{path: 'm>/latestNo', formatter: '.kb.version'}"/>
 					<ObjectAttribute title="{i18n>kb.publishedVersion}" text="{path: 'm>/publishedNo', formatter: '.kb.version'}"/>

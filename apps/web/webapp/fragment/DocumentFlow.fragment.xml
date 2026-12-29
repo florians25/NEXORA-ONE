@@ -1,5 +1,4 @@
-<core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core" xmlns:uxap="sap.uxap" xmlns:nx="nexora.web.control">
-	<uxap:ObjectPageSection id="flowSection" titleUppercase="false" title="{i18n>flow.title}"><uxap:subSections><uxap:ObjectPageSubSection><uxap:blocks>
+<core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core" xmlns:nx="nexora.web.control">
 		<VBox renderType="Bare" class="nxStack">
 			<Text class="nxMuted" text="{i18n>flow.none}" visible="{= !!${flow>/empty} }"/>
 			<nx:ServiceMap nodes="{flow>/nodes}" edges="{flow>/edges}" label="{i18n>flow.title}" nodePress=".onFlowNode" visible="{= !${flow>/empty} }"/>
@@ -16,5 +15,4 @@
 				</ColumnListItem></items>
 			</Table>
 		</VBox>
-	</uxap:blocks></uxap:ObjectPageSubSection></uxap:subSections></uxap:ObjectPageSection>
 </core:FragmentDefinition>

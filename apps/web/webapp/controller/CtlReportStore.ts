@@ -45,9 +45,9 @@ export class CtlReportStore {
 		if (await openRecord(this.owner, {
 			title: this.text("ctl.scheduleOf", [report.name]), data: { frequency: s?.frequency ?? "monthly", weekday: s?.frequency === "weekly" ? String(s.day) : "1", day: s?.frequency === "monthly" ? String(s.day) : "1", format: s?.format ?? "xlsx", active: s?.active ?? true, recipients: s?.recipients ?? [this.owner.session().id] },
 			fields: [
-				{ name: "frequency", label: "ctl.frequency", type: "select", options: options("ctl.freq.", ["weekly", "monthly"]) }, { name: "weekday", label: "ctl.weekday", type: "select", options: options("ctl.wd.", ["1", "2", "3", "4", "5", "6", "7"]), visible: weekly },
+				{ name: "frequency", group: "mc.g.rhythm", label: "ctl.frequency", type: "select", options: options("ctl.freq.", ["weekly", "monthly"]) }, { name: "weekday", label: "ctl.weekday", type: "select", options: options("ctl.wd.", ["1", "2", "3", "4", "5", "6", "7"]), visible: weekly },
 				{ name: "day", label: "ctl.dayOfMonth", type: "number", hint: "ctl.dayHint", visible: "${r>/frequency} === 'monthly'" }, ...(report.kind === "monthly" ? [] : [{ name: "format", label: "ctl.format", type: "select" as const, options: options("ctl.format.", ["xlsx", "csv", "pdf"]) }]),
-				{ name: "recipients", label: "ctl.recipients", type: "multi", options: people, required: true }, { name: "active", label: "status", type: "check", hint: "ctl.scheduleActive" }
+				{ name: "recipients", group: "mc.g.recipients", label: "ctl.recipients", type: "multi", options: people, required: true }, { name: "active", label: "status", type: "check", hint: "ctl.scheduleActive" }
 			],
 			save: (v) => request("PUT", `${C}/reports/${report.id}/schedule`, { frequency: v.frequency, day: Number(v.frequency === "weekly" ? v.weekday : v.day), format: report.kind === "monthly" ? "pdf" : v.format, active: v.active, recipients: v.recipients }, { "If-Match": report.etag })
 		})) await this.owner.refresh();

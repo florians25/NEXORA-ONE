@@ -1,4 +1,4 @@
-<mvc:View controllerName="nexora.web.controller.Knowledge" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:core="sap.ui.core" xmlns:f="sap.f" xmlns:card="sap.f.cards" xmlns:grid="sap.ui.layout.cssgrid">
+<mvc:View controllerName="nexora.web.controller.Knowledge" class="mcFlat" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:core="sap.ui.core" xmlns:f="sap.f" xmlns:nx="nexora.web.control" xmlns:app="http://schemas.sap.com/sapui5/extension/sap.ui.core.CustomData/1" xmlns:grid="sap.ui.layout.cssgrid">
 	<f:DynamicPage id="page">
 		<f:title>
 			<f:DynamicPageTitle>
@@ -34,20 +34,19 @@
 					</List>
 				</VBox>
 				<VBox visible="{= !${m>/searching} }" renderType="Bare" class="nxStack">
-					<HBox wrap="Wrap" class="nxTiles" visible="{= !!${m>/editorial} }">
-						<GenericTile header="{i18n>kb.status.draft}" frameType="OneByHalf" press=".onTile" app:status="draft" xmlns:app="http://schemas.sap.com/sapui5/extension/sap.ui.core.CustomData/1"><TileContent><NumericContent value="{m>/editorial/draft}" withMargin="false"/></TileContent></GenericTile>
-						<GenericTile header="{i18n>kb.status.review}" frameType="OneByHalf" press=".onTile" app:status="review" xmlns:app="http://schemas.sap.com/sapui5/extension/sap.ui.core.CustomData/1"><TileContent><NumericContent value="{m>/editorial/review}" withMargin="false"/></TileContent></GenericTile>
-						<GenericTile header="{i18n>kb.due}" frameType="OneByHalf" press=".onTile" app:status="due" xmlns:app="http://schemas.sap.com/sapui5/extension/sap.ui.core.CustomData/1"><TileContent><NumericContent value="{m>/editorial/due}" withMargin="false" valueColor="{= ${m>/editorial/due} > 0 ? 'Critical' : 'Neutral' }"/></TileContent></GenericTile>
-					</HBox>
-					<Title text="{i18n>kb.categories}" level="H2"/>
-					<grid:CSSGrid gridTemplateColumns="repeat(auto-fill, minmax(min(16rem, 100%), 1fr))" gridGap="1rem" items="{path: 'm>/categories', templateShareable: false}">
-						<f:Card><f:header><card:Header title="{m>name}" subtitle="{m>countText}" iconSrc="sap-icon://education" press=".onOpenCategory"/></f:header></f:Card>
-					</grid:CSSGrid>
-					<grid:CSSGrid gridTemplateColumns="repeat(auto-fit, minmax(min(22rem, 100%), 1fr))" gridGap="1rem">
-						<List noDataText="{i18n>kb.empty}" items="{path: 'm>/recent', templateShareable: false}"><headerToolbar><Toolbar><Title text="{i18n>kb.recent}" level="H3"/></Toolbar></headerToolbar>
+					<FlexBox renderType="Bare" class="nxKpis" visible="{= !!${m>/editorial} }">
+						<nx:Kpi label="{i18n>kb.status.draft}" value="{m>/editorial/draft}" press=".onTile" app:status="draft"/>
+						<nx:Kpi label="{i18n>kb.status.review}" value="{m>/editorial/review}" press=".onTile" app:status="review"/>
+						<nx:Kpi label="{i18n>kb.due}" value="{m>/editorial/due}" state="{= ${m>/editorial/due} > 0 ? 'Warning' : 'None' }" press=".onTile" app:status="due"/>
+					</FlexBox>
+					<grid:CSSGrid gridTemplateColumns="repeat(auto-fit, minmax(min(20rem, 100%), 1fr))" gridGap="1.5rem">
+						<List id="categories" ariaLabelledBy="categoriesTitle" noDataText="{i18n>kb.empty}" items="{path: 'm>/categories', templateShareable: false}"><headerToolbar><Toolbar><Title id="categoriesTitle" text="{i18n>kb.categories}" level="H2"/></Toolbar></headerToolbar>
+							<items><StandardListItem title="{m>name}" info="{m>countText}" icon="sap-icon://education" type="Navigation" press=".onOpenCategory"/></items>
+						</List>
+						<List noDataText="{i18n>kb.empty}" items="{path: 'm>/recent', templateShareable: false}"><headerToolbar><Toolbar><Title text="{i18n>kb.recent}" level="H2"/></Toolbar></headerToolbar>
 							<items><StandardListItem title="{m>title}" description="{m>summary}" type="Navigation" press=".onOpen" wrapping="true"/></items>
 						</List>
-						<List noDataText="{i18n>kb.empty}" items="{path: 'm>/helpful', templateShareable: false}"><headerToolbar><Toolbar><Title text="{i18n>kb.helpfulList}" level="H3"/></Toolbar></headerToolbar>
+						<List noDataText="{i18n>kb.empty}" items="{path: 'm>/helpful', templateShareable: false}"><headerToolbar><Toolbar><Title text="{i18n>kb.helpfulList}" level="H2"/></Toolbar></headerToolbar>
 							<items><StandardListItem title="{m>title}" description="{m>summary}" type="Navigation" press=".onOpen" wrapping="true"/></items>
 						</List>
 					</grid:CSSGrid>

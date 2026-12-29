@@ -14,7 +14,15 @@ import type ListBinding from "sap/ui/model/ListBinding";
 import { ApiError, request } from "../service/Api";
 import { sendAnyway } from "../service/undeliverable";
 import FinanceBase, { F, I, decimal, input, match, type List, type OpenItem } from "./FinanceBase";
+import type VBox from "sap/m/VBox";
+import type DynamicPage from "sap/f/DynamicPage";
+import type Control from "sap/ui/core/Control";
 import { addFlowSection, loadDocumentFlow } from "../service/documentFlow";
+import { addDocumentSection, loadDocumentSection } from "../service/documents";
+import { foldCard } from "../service/foldCard";
+import { addRelated } from "../service/related";
+import { pathSteps, shownTab } from "../service/shownTab";
+import { calmActions } from "../service/tidyPages";
 import type { Field, Option, Values } from "./RecordDialog";
 
 interface Item {
@@ -43,32 +51,43 @@ export default class FinInvoice extends FinanceBase {
 		this.setJson("v", { state: "", items: [], issues: [], checks: [], totals: { discount: "0.00", groups: [] } });
 		this.setJson("t", {});
 		this.setJson("p", { rows: [] });
-		const section = addFlowSection(this);
+		const sections = (async () => { await addDocumentSection(this); await addFlowSection(this); })();
+		addRelated(this, 0, [{ id: "openDunning", text: this.text("mc.inv.dunning"), model: "v", path: "/mayDun", press: () => { this.router().navTo("finDunning", {}); } }]);
+		for (const id of ["addressCard", "termsCard", "textsCard"]) foldCard(this, `invoice-${id}`, this.byId(id) as VBox, true);
 		this.onRoute("finInvoice", (args) => {
 			this.id = args.id;
-			void this.load();
-			void this.run(async () => { await section; await loadDocumentFlow(this, "invoice", args.id); });
+			void sections.then(() => this.load());
 		});
 	}
 	private inv() { return this.json("v").getData() as Invoice; }
 	private async load() {
-		try { this.show(await request<Invoice>("GET", `${I}/${this.id}`)); }
+		try {
+			const inv = await request<Invoice>("GET", `${I}/${this.id}`);
+			this.show(inv);
+			void loadDocumentSection(this, "invoice", inv.id, () => inv.partnerId);
+		}
 		catch (e) { if ((e as ApiError).status === 404 || (e as ApiError).status === 400) this.json("v").setProperty("/state", "missing"); else this.showError(e); }
+	}
+	/** Entwurf, festgeschrieben, versendet, bezahlt; Testbelege und Korrekturen haben keinen eigenen Weg */
+	private steps(inv: Invoice) {
+		if (inv.status === "test" || inv.correctsId) return [];
+		const names = ["draft", "issued", "sent", "paid"], sent = inv.mails.length > 0, paid = inv.openItem?.open === "0.00";
+		if (inv.related.some((r) => r.kind === "cancellation" && r.status === "issued")) return pathSteps(this, "mc.step.", ["draft", "issued", "cancelled"], 2, [], "ended");
+		return pathSteps(this, "mc.step.", names, inv.status === "draft" ? 0 : paid ? 3 : sent ? 2 : 1, sent ? [] : ["sent"], paid ? "done" : "current");
 	}
 	private show(inv: Invoice) {
 		const t = (key: string, args?: string[]) => this.text(key, args), kind = t(`fin.kind.${inv.kind}`), draft = inv.status === "draft" && this.may("invoice.write");
-		const open = inv.openItem?.open;
+		const open = inv.openItem?.open, late = !!open && open !== "0.00" && inv.openItem!.dueOn < this.today();
 		this.json("v").setData({
-			...inv, state: "ready", heading: inv.number ? `${kind} ${inv.number}` : `${kind} (${t("fin.status.draft")})`, draft, mayIssue: draft && this.may("invoice.issue"), late: !!inv.openItem && inv.openItem.dueOn < this.today(),
+			...inv, state: "ready", tab: shownTab(this, "v", inv.id, "items"), steps: this.steps(inv), heading: inv.number ? `${kind} ${inv.number}` : `${kind} (${t("fin.status.draft")})`, draft, mayIssue: draft && this.may("invoice.issue"), late, mayDun: late && this.may("finance.read"),
 			mayPay: !!open && open !== "0.00" && this.may("finance.write"), mayCorrect: inv.status === "issued" && !inv.correctsId && this.may("invoice.issue"),
 			formatText: t(`fin.format.${inv.format}`), methodText: t(`fin.method.${inv.paymentMethod}`), discountText: inv.discountDays ? t("fin.cashDiscountText", [this.ff.percent(inv.termsDiscountPercent), String(inv.discountDays)]) : "–", noteRows: inv.notes.map((text) => ({ text })),
 			items: inv.items.map((x) => ({ ...x, info: [x.kind !== "deduction" && this.ff.period(x.serviceFrom, x.serviceTo), x.description.split("\n")[0]].filter(Boolean).join(" · ") })),
-			chain: [
-				...inv.related.map((r) => ({ title: `${t(`fin.kind.${r.kind}`)} ${r.number ?? ""}`, text: `${t(`fin.status.${r.status}`)}, ${this.ff.day(r.date)}`, info: this.ff.money(r.gross), open: true, route: "finInvoice", id: r.id }))
-			],
 			paymentRows: inv.payments.map((p) => ({ title: `${t(`fin.payment.${p.kind}`)}, ${this.ff.day(p.paidOn)}`, info: this.ff.money(p.amount), text: [p.reference, p.discount !== "0.00" && `${t("fin.discountTaken")} ${this.ff.money(p.discount)}`, p.writeOff !== "0.00" && `${t("fin.writeOff")} ${this.ff.money(p.writeOff)}`, p.note].filter(Boolean).join(" · ") })),
 			mailRows: inv.mails.map((m) => ({ title: m.recipient, text: `${this.ff.dateTime(m.createdAt)} · ${t(`fin.mail.${m.status}`)}${m.detail ? ` · ${m.detail}` : ""}`, info: m.bounce ? `${t(`mbx.bounce.${m.bounce}`)}${m.bounceCode ? ` (${m.bounceCode})` : ""}` : "", infoState: m.bounce === "delayed" ? "Warning" : "Error" }))
 		});
+		calmActions((this.byId("page") as DynamicPage).getTitle().getActions() as Control[]);
+		void this.run(() => loadDocumentFlow(this, "invoice", inv.id, Object.fromEntries(inv.items.map((x) => [x.id, x.name]))));
 	}
 	/** Jede Änderung liefert den neu gerechneten Beleg zurück; bei einem Konflikt wird der Stand neu geladen. */
 	private async change(method: string, path: string, body?: object) { this.show(await request<Invoice>(method, `${I}/${this.id}${path}`, body, match(this.inv()))); }
@@ -91,9 +110,9 @@ export default class FinInvoice extends FinanceBase {
 	onEditHead() {
 		const { correctsId } = this.inv(), nothing = (v: unknown) => (v === "" ? null : v);
 		this.edit(this.text("fin.editHead"), [
-			{ name: "title", label: "fin.subject" }, ...(correctsId ? [{ name: "correctionReason", label: "fin.reason", type: "area" as const, required: true }] : [{ name: "kind", label: "fin.kind", type: "select" as const, options: this.options("fin.kind.", ["invoice", "advance", "partial", "final"]) }]),
-			{ name: "date", label: "fin.date", type: "date", hint: "fin.dateHint" }, { name: "orderReference", label: "fin.orderReference", maxLength: 100 }, { name: "buyerReference", label: "fin.buyerReference", maxLength: 100, hint: "fin.buyerReferenceHint" },
-			{ name: "format", label: "fin.format", type: "select", options: this.options("fin.format.", ["zugferd", "xrechnung", "xrechnung_ubl", "pdf"]) }, { name: "shipToCountry", label: "fin.shipToCountry", maxLength: 2, hint: "fin.shipToHint" }
+			{ name: "title", group: "mc.g.document", label: "fin.subject" }, ...(correctsId ? [{ name: "correctionReason", label: "fin.reason", type: "area" as const, required: true }] : [{ name: "kind", label: "fin.kind", type: "select" as const, options: this.options("fin.kind.", ["invoice", "advance", "partial", "final"]) }]),
+			{ name: "date", label: "fin.date", type: "date", hint: "fin.dateHint" }, { name: "orderReference", group: "mc.g.references", label: "fin.orderReference", maxLength: 100 }, { name: "buyerReference", label: "fin.buyerReference", maxLength: 100, hint: "fin.buyerReferenceHint" },
+			{ name: "format", group: "mc.g.dispatch", label: "fin.format", type: "select", options: this.options("fin.format.", ["zugferd", "xrechnung", "xrechnung_ubl", "pdf"]) }, { name: "shipToCountry", label: "fin.shipToCountry", maxLength: 2, hint: "fin.shipToHint" }
 		], ["title", correctsId ? "correctionReason" : "kind", "date", "orderReference", "buyerReference", "format", "shipToCountry"], (v) => ({ ...v, date: nothing(v.date), shipToCountry: nothing(String(v.shipToCountry).toUpperCase()) }));
 	}
 	onEditTerms() {
@@ -105,8 +124,8 @@ export default class FinInvoice extends FinanceBase {
 				mandates = (await request<{ mandates: { id: string; reference: string; scheme: string; status: string }[] }>("GET", `${F}/partners/${inv.partnerId}`)).mandates.filter((m) => m.status === "active").map((m) => ({ key: m.id, text: `${m.reference} (${m.scheme})` }));
 			}))) return;
 			this.edit(this.text("fin.editTerms"), [
-				{ name: "netDays", label: "fin.netDays", type: "number", required: true }, { name: "discountDays", label: "fin.discountDays", type: "number" }, { name: "termsDiscountPercent", label: "fin.cashDiscountPercent", type: "number" }, { name: "discountPercent", label: "fin.discountPercent", type: "number" },
-				{ name: "paymentMethod", label: "fin.paymentMethod", type: "select", options: this.options("fin.method.", ["transfer", "direct_debit"]) }, { name: "bankAccountId", label: "fin.bankAccount", type: "select", options: [none, ...accounts] },
+				{ name: "netDays", group: "mc.g.due", label: "fin.netDays", type: "number", required: true }, { name: "discountDays", label: "fin.discountDays", type: "number" }, { name: "termsDiscountPercent", label: "fin.cashDiscountPercent", type: "number" }, { name: "discountPercent", label: "fin.discountPercent", type: "number" },
+				{ name: "paymentMethod", group: "mc.g.payment", label: "fin.paymentMethod", type: "select", options: this.options("fin.method.", ["transfer", "direct_debit"]) }, { name: "bankAccountId", label: "fin.bankAccount", type: "select", options: [none, ...accounts] },
 				{ name: "mandateId", label: "fin.mandate", type: "select", options: [none, ...mandates], visible: "${r>/paymentMethod} === 'direct_debit'" }
 			], ["netDays", "discountDays", "termsDiscountPercent", "discountPercent", "paymentMethod", "bankAccountId", "mandateId"], (v) => ({
 				...v, netDays: this.days(v.netDays, "netDays"), discountDays: this.days(v.discountDays || "0", "discountDays"), termsDiscountPercent: v.termsDiscountPercent || "0", discountPercent: v.discountPercent || "0", bankAccountId: v.bankAccountId || null, mandateId: v.paymentMethod === "direct_debit" && v.mandateId ? v.mandateId : null
@@ -131,8 +150,8 @@ export default class FinInvoice extends FinanceBase {
 		void this.ask({
 			title: this.text(item ? "fin.editItem" : "fin.addItem"), data: old, numbers,
 			fields: [
-				{ name: "name", label: "fin.service", required: true }, { name: "description", label: "fin.description", type: "area", maxLength: 4000 }, { name: "quantity", label: "fin.quantity", type: "number", required: true }, { name: "unit", label: "fin.unit", type: "select", options: units },
-				{ name: "unitPrice", label: "fin.unitPriceNet", type: "number", required: true }, { name: "discountPercent", label: "fin.discountPercent", type: "number" }, { name: "serviceFrom", label: "fin.serviceFrom", type: "date" }, { name: "serviceTo", label: "fin.serviceTo", type: "date" },
+				{ name: "name", group: "mc.g.service", label: "fin.service", required: true }, { name: "description", label: "fin.description", type: "area", maxLength: 4000 }, { name: "quantity", group: "mc.g.price", label: "fin.quantity", type: "number", required: true }, { name: "unit", label: "fin.unit", type: "select", options: units },
+				{ name: "unitPrice", label: "fin.unitPriceNet", type: "number", required: true }, { name: "discountPercent", label: "fin.discountPercent", type: "number" }, { name: "serviceFrom", group: "mc.g.timeTax", label: "fin.serviceFrom", type: "date" }, { name: "serviceTo", label: "fin.serviceTo", type: "date" },
 				{ name: "taxClass", label: "fin.taxClass", type: "select", options: this.options("fin.class.", ["standard", "reduced", "exempt"]) }, { name: "supply", label: "fin.supply", type: "select", options: this.options("fin.supply.", ["service", "electronic", "onsite", "construction", "goods", "goods_13b"]) }
 			],
 			save: async (v) => {
@@ -257,5 +276,7 @@ export default class FinInvoice extends FinanceBase {
 			if (await this.recordPayment(item, accounts)) { this.toast(); void this.load(); }
 		})();
 	}
-	onChain(event: ListItemBase$PressEvent) { const { route, id } = this.row<{ route: string; id: string }>(event, "v"); this.router().navTo(route, { id }); }
+	/** Abgezogene Abschlagsrechnung öffnen */
+	onChain(event: ListItemBase$PressEvent) { const { number } = this.row<{ number: string }>(event, "v"), id = this.inv().related.find((r) => r.number === number)?.id; if (id) this.router().navTo("finInvoice", { id }); }
+	onRelease() { this.router().navTo("finSettings", {}); }
 }

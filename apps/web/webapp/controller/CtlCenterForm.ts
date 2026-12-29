@@ -14,11 +14,11 @@ export function centerForm(text: (key: string) => string, lists: CenterLists, ce
 		title: text(center ? "ctl.center.edit" : "ctl.center.add"),
 		data: { code: center?.code ?? "", name: center?.name ?? "", kind: center?.kind ?? "main", parentId: center?.parentId ?? "", responsibleId: center?.responsibleId ?? "", validFrom: center?.validFrom ?? "", validTo: center?.validTo ?? "", active: center?.active ?? true, note: center?.note ?? "" },
 		fields: [
-			{ name: "code", label: "ctl.center.code", required: true, maxLength: 20 }, { name: "name", label: "name", required: true, maxLength: 100 },
+			{ name: "code", group: "mc.g.basics", label: "ctl.center.code", required: true, maxLength: 20 }, { name: "name", label: "name", required: true, maxLength: 100 },
 			{ name: "kind", label: "ctl.center.kind", type: "select", options: ["main", "auxiliary"].map((key) => ({ key, text: text(`ctl.center.${key}`) })) },
-			{ name: "parentId", label: "ctl.center.parent", type: "select", options: [{ key: "", text: text("ctl.none") }, ...lists.value.filter((x) => !below.has(x.id)).map((x) => ({ key: x.id, text: `${x.code} ${x.name}` }))] },
+			{ name: "parentId", group: "mc.g.assignment", label: "ctl.center.parent", type: "select", options: [{ key: "", text: text("ctl.none") }, ...lists.value.filter((x) => !below.has(x.id)).map((x) => ({ key: x.id, text: `${x.code} ${x.name}` }))] },
 			{ name: "responsibleId", label: "ctl.center.responsible", type: "select", options: [{ key: "", text: text("ctl.nobody") }, ...people.map((p) => ({ key: p.id, text: p.name }))] },
-			{ name: "validFrom", label: "ctl.validFrom", type: "date" }, { name: "validTo", label: "ctl.validTo", type: "date" }, { name: "active", label: "status", type: "check", hint: "ctl.center.active" }, { name: "note", label: "ctl.note", type: "area", maxLength: 500 }
+			{ name: "validFrom", group: "mc.g.validity", label: "ctl.validFrom", type: "date" }, { name: "validTo", label: "ctl.validTo", type: "date" }, { name: "active", label: "status", type: "check", hint: "ctl.center.active" }, { name: "note", label: "ctl.note", type: "area", maxLength: 500 }
 		],
 		save: async (v) => {
 			const body = { code: v.code, name: v.name, kind: v.kind, parentId: v.parentId || null, responsibleId: v.responsibleId || null, validFrom: v.validFrom || null, validTo: v.validTo || null, active: v.active, note: v.note ?? "" };
