@@ -137,4 +137,4 @@ BEGIN
 END $$;
 GRANT SELECT, INSERT, UPDATE, DELETE ON ticket_macro TO nexora_app;
 GRANT SELECT, INSERT, UPDATE ON task_outbox, task_escalation TO nexora_app;
-GRANT SELECT, INSERT, DELETE ON task_pin TO nexora_app;
+GRANT SELECT, INSERT, UPDATE, DELETE ON task_pin TO nexora_app;

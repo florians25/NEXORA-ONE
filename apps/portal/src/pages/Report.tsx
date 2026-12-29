@@ -45,7 +45,7 @@ export function ReportPage({ query }: PageProps) {
     <div className="nx-filter"><Show value={months} onValue={(v) => { go("report", { months: v === "12" ? "" : v }, true); }} options={["3", "6", "12"].map((id) => ({ id, name: t("por.report.last", [id]) }))}/></div>
     {m.tickets && <>
       <Card title={t("por.report.tickets")}>
-        <div className="nx-figures"><Facts row items={[[t("por.report.received"), String(m.tickets.received), "report--received"], [t("por.report.resolved"), String(m.tickets.resolved)], [t("por.report.open"), String(m.tickets.open)], [t("por.report.median"), m.tickets.medianMinutes !== null && time(m.tickets.medianMinutes)]]}/></div>
+        <div className="nx-figures"><Facts row items={[[t("por.report.received"), String(m.tickets.received), "report--received"], [t("por.report.resolved"), String(m.tickets.resolved)], [t("por.report.stillOpen"), String(m.tickets.open)], [t("por.report.median"), m.tickets.medianMinutes !== null && time(m.tickets.medianMinutes)]]}/></div>
         <Months items={m.tickets.months}/>
         <Muted>{t("por.report.kinds", [m.tickets.incidents, m.tickets.requests])}</Muted>
       </Card>

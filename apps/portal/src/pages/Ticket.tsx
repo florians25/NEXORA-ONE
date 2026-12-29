@@ -1,5 +1,5 @@
 import { Button, RadioButton, RadioButtonGroup } from "@carbon/react";
-import { Attachment as AttachmentIcon, Chat, Checkmark, CloseOutline, Send, Star, StarFilled } from "@carbon/icons-react";
+import { Attachment as AttachmentIcon, Chat, Checkmark, CloseOutline, DocumentPdf, Send, WarningAlt, Star, StarFilled } from "@carbon/icons-react";
 import { request } from "nexora/ui/service/Api";
 import { readDraft, writeDraft } from "nexora/ui/service/drafts";
 import { useState } from "react";
@@ -8,6 +8,7 @@ import { Chosen, DropZone, FileList, FileName } from "../components/Files";
 import { Dialog, LongText, PickFiles } from "../components/form";
 import { useFiles, type Attachment } from "../components/useFiles";
 import { announce, run } from "../lib/feedback";
+import { openTab } from "../lib/open";
 import { dateTime, day, ticketStatus } from "../lib/format";
 import { lookup, t } from "../lib/i18n";
 import { may, session } from "../lib/session";
@@ -24,10 +25,11 @@ interface Entry { at: string; actor: string; text: string; kind: "own" | "team" 
 interface Extras { order: { serviceName: string; answers: { label: string; display: string }[] } | null; articles: { id: string; title: string }[] }
 interface Rating { possible: boolean; rating: { score: number; comment: string } | null }
 interface Approval { id: string; question: string; status: "open" | "approved" | "declined"; note: string; contactName: string | null; askedByName: string; askedAt: string; decidedByName: string; decidedAt: string | null; canDecide: boolean }
+interface Urgent { possible: boolean; open: { at: string; name: string } | null }
 interface Reason { action: string; status: string }
 
 async function load(id: string) {
-  const [ticket, transitions, timeline, devices, extras, rating, custom, approvals] = await Promise.all([
+  const [ticket, transitions, timeline, devices, extras, rating, custom, approvals, urgent] = await Promise.all([
     request<Data>("GET", `${O}/Tickets(${id})?$expand=Site($select=Name),Messages,Request`),
     request<{ value: string[] }>("GET", `/api/v1/tickets/${id}/transitions`),
     request<{ value: Event[] }>("GET", `/api/v1/tickets/${id}/timeline`),
@@ -36,11 +38,12 @@ async function load(id: string) {
     request<Rating>("GET", `/api/v1/portal/tickets/${id}/rating`),
     request<{ fields: { label: string; type: string; value: string }[] }>("GET", `/api/v1/custom-values/ticket/${id}`),
     request<{ value: Approval[] }>("GET", `/api/v1/portal/tickets/${id}/approvals`),
+    request<Urgent>("GET", `/api/v1/portal/tickets/${id}/escalation`),
   ]);
   const open = approvals.value.filter((a) => a.status === "open");
   const { Status: status } = ticket, can = (to: string) => transitions.value.includes(to), create = may("ticket.create");
   return {
-    ticket, extras, rating, approvals: approvals.value, events: timeline.value, devices: devices.value.flatMap((d) => d.Ci ?? []), fields: custom.fields.filter((f) => f.value),
+    ticket, extras, rating, urgent, approvals: approvals.value, events: timeline.value, devices: devices.value.flatMap((d) => d.Ci ?? []), fields: custom.fields.filter((f) => f.value),
     canReply: !FINAL.includes(status) && create, canWithdraw: can("cancelled"),
     todo: status === "resolved" && can("closed") ? "confirm" : status === "approval" && can("in_progress") ? "approval" : status === "waiting" && ticket.WaitReason === "customer" && create && !open.length ? "answer" : "",
   };
@@ -127,10 +130,11 @@ export function TicketPage({ id }: PageProps) {
     await page.reload();
   };
 
-  return <Page page={page}>{({ ticket, extras, rating, approvals, events, devices, fields, canReply, canWithdraw, todo }) => <>
+  return <Page page={page}>{({ ticket, extras, rating, urgent, approvals, events, devices, fields, canReply, canWithdraw, todo }) => <>
     <Back to="#/tickets">{t("por.backToTickets")}</Back>
     <div><h1>{ticket.Title}</h1><Meta><Status id="ticket--status" {...ticketStatus(ticket.Status, ticket.WaitReason)}/><Muted>{ticket.Number}</Muted><Muted>{lookup("por.type.", ticket.Type)}</Muted></Meta></div>
     <Steps {...progress(ticket.Status, events)}/>
+    {urgent.open && <p className="nx-hint">{t("por.urgent.open", [urgent.open.name, dateTime(urgent.open.at)])}</p>}
     <Approvals id={id} items={approvals} onDone={page.reload}/>
     {todo && <Card attention title={t(`por.waiting.${todo}`)}>
       {todo === "confirm" && <Prose>{ticket.Resolution}</Prose>}
@@ -163,12 +167,16 @@ export function TicketPage({ id }: PageProps) {
           {devices.length > 0 && <div><Muted id="ticket--devices">{t("por.title.devices")}</Muted><ul role="list" aria-labelledby="ticket--devices">{devices.map((d) => <li key={d.ID}><a className="cds--link" href={`#/devices/${d.ID}`}>{d.Name}</a></li>)}</ul></div>}
           {extras.order && <Facts items={[[t("por.orderedService"), extras.order.serviceName], ...extras.order.answers.map((a): [string, string] => [a.label, a.display])]}/>}
           <Facts items={fields.map((f) => [f.label, custom(f)])}/>
+          <Actions>
+            <Button kind="ghost" renderIcon={DocumentPdf} onClick={() => { openTab(`/api/v1/portal/tickets/${id}/report.pdf`); }}>{t("por.ticket.pdf")}</Button>
+            {urgent.possible && <Button kind="ghost" renderIcon={WarningAlt} onClick={() => { setReason({ action: "urgent", status: "" }); }}>{t("por.do.urgent")}</Button>}
+          </Actions>
           {canWithdraw && <Button kind="danger--ghost" renderIcon={CloseOutline} onClick={() => { setReason({ action: "withdraw", status: "cancelled" }); }}>{t("por.do.withdraw")}</Button>}
         </Card>
         {extras.articles.length > 0 && <Card><List title={t("por.articles")} items={extras.articles} to={(a) => `#/knowledge/${a.id}`}>{(a) => a.title}</List></Card>}
       </div>
     </div>
-    {reason && <ReasonDialog reason={reason} onClose={() => { setReason(undefined); }} send={async (note) => { await change(reason.status, note); }} onDone={async () => { setReason(undefined); announce(t(`por.done.${reason.action}`)); await page.reload(); }}/>}
+    {reason && <ReasonDialog reason={reason} onClose={() => { setReason(undefined); }} send={async (note) => { await (reason.action === "urgent" ? request("POST", `/api/v1/portal/tickets/${id}/escalation`, { reason: note }) : change(reason.status, note)); }} onDone={async () => { setReason(undefined); announce(t(`por.done.${reason.action}`)); await page.reload(); }}/>}
   </>}</Page>;
 }
 

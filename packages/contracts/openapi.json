@@ -3860,6 +3860,18 @@
                     "type": "string",
                     "maxLength": 10000,
                     "description": "interne Ursache, nur Incident"
+                  },
+                  "outcome": {
+                    "type": "string",
+                    "enum": [
+                      "fixed",
+                      "workaround",
+                      "advice",
+                      "no_fault",
+                      "third_party",
+                      "no_response"
+                    ],
+                    "description": "Abschlussart beim Lösen, nur intern"
                   }
                 }
               }
@@ -14855,6 +14867,505 @@
         }
       }
     },
+    "/api/v1/tickets/{id}/macros": {
+      "get": {
+        "summary": "Makros für dieses Ticket mit ausgefülltem Text und ihren Wirkungen; passende Kategorie zuerst",
+        "tags": [
+          "tickets"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/tickets/{id}/macros/{macroId}": {
+      "post": {
+        "summary": "Makro ausführen, alle Schritte zusammen; verlangt If-Match. Mit body ersetzt der übergebene Text den des Makros",
+        "tags": [
+          "tickets"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [],
+                "properties": {
+                  "body": {
+                    "type": "string",
+                    "maxLength": 10000
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "macroId",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/tickets/{id}/extras": {
+      "get": {
+        "summary": "Geplante und zurückgehaltene Nachrichten, angeheftete Nachrichten und Eskalationen",
+        "tags": [
+          "tickets"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/tickets/{id}/outbox": {
+      "post": {
+        "summary": "Antwort an den Kunden für später planen. Schreibt er vorher oder ist das Ticket dann gelöst, wird sie zurückgehalten",
+        "tags": [
+          "tickets"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "body",
+                  "sendAt"
+                ],
+                "properties": {
+                  "body": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 10000
+                  },
+                  "sendAt": {
+                    "type": "string",
+                    "format": "date-time"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/ticket-outbox/{id}": {
+      "patch": {
+        "summary": "Geplante Nachricht ändern oder zurückgehaltene neu planen; verlangt If-Match",
+        "tags": [
+          "tickets"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "body",
+                  "sendAt"
+                ],
+                "properties": {
+                  "body": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 10000
+                  },
+                  "sendAt": {
+                    "type": "string",
+                    "format": "date-time"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      },
+      "delete": {
+        "summary": "Geplante oder zurückgehaltene Nachricht verwerfen; verlangt If-Match",
+        "tags": [
+          "tickets"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/tickets/{id}/pins/{messageId}": {
+      "put": {
+        "summary": "Nachricht für das Team oben anheften",
+        "tags": [
+          "tickets"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "messageId",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      },
+      "delete": {
+        "summary": "Nachricht lösen",
+        "tags": [
+          "tickets"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "messageId",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/tickets/{id}/escalation": {
+      "post": {
+        "summary": "Ticket mit Grund eskalieren; informiert Zuständige, Beobachter und das Team",
+        "tags": [
+          "tickets"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "reason"
+                ],
+                "properties": {
+                  "reason": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 2000
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/ticket-escalations/{id}/end": {
+      "post": {
+        "summary": "Eskalation beenden; verlangt If-Match",
+        "tags": [
+          "tickets"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [],
+                "properties": {
+                  "note": {
+                    "type": "string",
+                    "maxLength": 2000
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/tickets/{id}/report.pdf": {
+      "get": {
+        "summary": "Ticketbericht als PDF mit Meldung, Verlauf und Lösung; interne Notizen nur mit internal=true",
+        "tags": [
+          "tickets"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ]
+            },
+            "in": "query",
+            "name": "internal",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/portal/tickets/{id}/report.pdf": {
+      "get": {
+        "summary": "Eigenes Anliegen mit Verlauf und Lösung als PDF",
+        "tags": [
+          "portal"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/portal/tickets/{id}/escalation": {
+      "get": {
+        "summary": "Ob der Kunde zu diesem Anliegen dringend nachgehakt hat und ob er es kann",
+        "tags": [
+          "portal"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      },
+      "post": {
+        "summary": "Dringend nachhaken; der Grund steht auch als Nachricht im Verlauf",
+        "tags": [
+          "portal"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "reason"
+                ],
+                "properties": {
+                  "reason": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 2000
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
     "/api/v1/tickets/{id}/presence": {
       "post": {
         "summary": "Meldet, dass das Ticket offen ist oder jemand schreibt, und liefert, wer es gerade noch offen hat",
@@ -15276,6 +15787,18 @@
                       "format": "uuid"
                     },
                     "description": "nur bei interner Notiz: diese Personen werden Beobachter und erhalten den Hinweis"
+                  },
+                  "outcome": {
+                    "type": "string",
+                    "enum": [
+                      "fixed",
+                      "workaround",
+                      "advice",
+                      "no_fault",
+                      "third_party",
+                      "no_response"
+                    ],
+                    "description": "nur beim Lösen: Abschlussart"
                   },
                   "minutes": {
                     "type": "integer",
@@ -48403,6 +48926,8 @@
                 "itsm_alert",
                 "itsm_expiry",
                 "itsm_status",
+                "ticket_escalated",
+                "ticket_held",
                 "ola_overdue",
                 "einvoice_received",
                 "follow_up_due",
@@ -48554,6 +49079,8 @@
                 "itsm_alert",
                 "itsm_expiry",
                 "itsm_status",
+                "ticket_escalated",
+                "ticket_held",
                 "ola_overdue",
                 "einvoice_received",
                 "follow_up_due",

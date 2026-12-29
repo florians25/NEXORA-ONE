@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { devices, expect, type Locator, type Page, test } from "@playwright/test";
-import { exclusive, expectClean, heading, login, problems, unique, watch, mask, popinRules, headerAction } from "./helpers.ts";
+import { exclusive, expectClean, heading, login, problems, unique, watch, mask, popinRules, headerAction, openSection } from "./helpers.ts";
 
 watch();
 const F = "/api/v1/finance";
@@ -85,12 +85,13 @@ test("Ohne Freigabe entsteht nur ein gekennzeichneter Testbeleg", async ({ page 
   // Entwurf ändern und verwerfen
   await page.goto(`/#/finance/invoices/${id}`);
   await expect(heading(page, "Rechnung (Entwurf)")).toBeVisible();
+  await openSection(page, "Daten");
   await press(page, "Zahlungsbedingungen");
   const terms = dialog(page, "Zahlungsbedingungen");
   await fill(terms, "Zahlungsziel (Tage)", "30");
   await press(terms, "Sichern");
   await expect(terms).toBeHidden();
-  await press(page, "Verwerfen");
+  await headerAction(page, "Verwerfen");
   await press(page.getByRole("alertdialog"), "Verwerfen");
   await expect(heading(page, "Ausgangsrechnungen")).toBeVisible();
   expectClean(page);
@@ -272,6 +273,7 @@ test("Finanzangaben des Partners pflegen und Steuerfall dokumentiert entscheiden
   await expect(tax.getByText("Von Hand entschieden")).toBeVisible();
   await press(tax, "Entscheidung zurücknehmen");
   await expect(tax).toBeHidden();
+  await openSection(page, "Daten");
   await page.getByRole("link", { name: "Finanzangaben" }).click();
   await expect(heading(page, "Bäckerei Lindental GmbH")).toBeVisible();
   await press(page, "Bankverbindung anlegen");

@@ -26,6 +26,7 @@ test("Portal bis Lösung: Kunde meldet, Technik antwortet und löst, Kunde best�
   await tech.goto(url);
   await tech.getByRole("button", { name: "Bearbeitung starten" }).click();
   await expect(tech.getByRole("button", { name: "Warten", exact: true })).toBeVisible();
+  await openSection(tech, "Verlauf");
   await tech.getByRole("option", { name: "Interne Notiz" }).click();
   await tech.getByRole("textbox", { name: "Interne Notiz" }).fill("Grafiktreiber verdächtig");
   await tech.getByRole("button", { name: "Notiz speichern" }).click();
@@ -140,14 +141,14 @@ test("Serviceanliegen ohne Gerät: Vorlage, Person in Kopie, antworten und löse
     await page.getByRole("option", { name: /Passwort/ }).first().click();
     await expect(form.getByRole("textbox", { name: /^Kurz in einem Satz|^Betreff|^Titel/ })).toHaveValue(/Passwort/);
     await form.getByRole("textbox", { name: /^Kurz in einem Satz|^Betreff|^Titel/ }).fill(subject);
-    await form.getByRole("combobox", { name: "Kunde" }).fill("Bäckerei Lindental");
+    await form.getByRole("textbox", { name: "Kunde" }).pressSequentially("Lindental");
     await page.getByRole("option", { name: /Bäckerei Lindental/ }).first().click();
     await form.getByRole("button", { name: "Anlegen", exact: true }).click();
     await expect(heading(page, subject)).toBeVisible();
   };
   await create(title);
   await openSection(page, "Checkliste");
-  await openSection(page, "Verlauf");
+  await openSection(page, "Daten");
   await page.getByRole("button", { name: "Person hinzufügen" }).click();
   const add = mask(page, "Person hinzufügen");
   await choose(page, add, "Ansprechpartner", "Neue Person anlegen");
@@ -156,9 +157,10 @@ test("Serviceanliegen ohne Gerät: Vorlage, Person in Kopie, antworten und löse
   await add.getByRole("checkbox", { name: "E-Mails in Kopie" }).click();
   await add.getByRole("button", { name: "Sichern" }).click();
   const people = page.getByRole("list", { name: "Weitere Personen" });
-  await expect(people.getByText(word)).toBeVisible();
+  await expect(people.getByText(word).first()).toBeVisible();
   await expect(people.getByRole("checkbox", { name: "E-Mails in Kopie" })).toBeChecked();
 
+  await openSection(page, "Verlauf");
   await page.getByRole("textbox", { name: "Nachricht" }).fill(`${word} neu verbunden und Passwort gesetzt.`);
   await page.getByRole("spinbutton", { name: "Arbeitszeit in Minuten" }).fill("15");
   await accessible();
@@ -170,6 +172,7 @@ test("Serviceanliegen ohne Gerät: Vorlage, Person in Kopie, antworten und löse
 
   await create(`Zugang zu ${word} gesperrt`);
   const solved = page.getByRole("list", { name: /^Schon einmal gelöst/ });
+  await openSection(page, "Daten");
   await expect(solved.getByRole("link", { name: title })).toBeVisible();
   await solved.getByRole("button", { name: /In die Antwort übernehmen/ }).first().click();
   await expect(page.getByRole("textbox", { name: "Nachricht" })).toHaveValue(new RegExp(`${word} neu verbunden`));
@@ -177,7 +180,8 @@ test("Serviceanliegen ohne Gerät: Vorlage, Person in Kopie, antworten und löse
   await page.getByRole("menuitem", { name: "Senden und auf Kunden warten" }).click();
   await expect(page.getByText("Wartet auf Kunden").filter({ visible: true }).first()).toBeVisible();
   await expect(page.getByRole("textbox", { name: "Nachricht" })).toHaveValue("");
-  await page.getByRole("button", { name: "Angebot erstellen" }).first().click();
+  await page.getByRole("button", { name: /^Folgevorgang anlegen/ }).click();
+  await page.getByRole("menuitem", { name: "Angebot erstellen" }).click();
   await expect(page).toHaveURL(/#\/quotes\/[0-9a-f-]{36}/);
   expectClean(page);
 });

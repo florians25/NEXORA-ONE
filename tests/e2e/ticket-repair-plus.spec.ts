@@ -27,7 +27,6 @@ test("Ticket: Aufwand planen, Nachricht abtrennen, Wiederholung und Nachfassen e
   const t = await call<{ ID: string }>(page, "POST", "/odata/v4/Tickets", { Type: "incident", PartnerID: bakery, Title: title, Description: "Seit heute" });
   await call(page, "POST", "/odata/v4/TicketMessages", { TicketID: t.ID, Body: extra });
   await page.goto(`/#/tickets/${t.ID}`);
-  await openSection(page, "Verlauf");
   await expect(page.getByText("Nicht geplant, 0 min gebucht")).toBeVisible();
   await page.getByRole("button", { name: "Aufwand planen" }).click();
   await dialog(page, "Aufwand").getByRole("textbox", { name: "Geplante Stunden" }).fill("1,5");
@@ -36,13 +35,16 @@ test("Ticket: Aufwand planen, Nachricht abtrennen, Wiederholung und Nachfassen e
   await shot(page, "ticket");
   await accessible(page);
 
+  await openSection(page, "Verlauf");
   const said = page.getByRole("listitem").filter({ hasText: extra });
-  await said.getByRole("button", { name: "Als neues Ticket abtrennen" }).click();
+  await said.getByRole("button", { name: "Aktionen zur Nachricht" }).click();
+  await page.getByRole("menuitem", { name: "Als neues Ticket abtrennen" }).click();
   const split = dialog(page, "Als neues Ticket abtrennen");
   await expect(split.getByRole("textbox", { name: /^Titel|^Betreff/ })).toHaveValue(extra);
   await shot(page, "split");
   await split.getByRole("button", { name: "Anlegen" }).click();
   await expect(page.getByRole("heading", { name: extra }).first()).toBeVisible();
+  await openSection(page, "Daten");
   await expect(page.getByText(title).first()).toBeVisible(); // verwandtes Ticket
 
   await page.goto("/#/itsm-settings/recurring");
@@ -159,6 +161,7 @@ test("Wareneingang für eine Reparatur bietet gleich die Aufkleber für die Teil
   await print.getByRole("button", { name: "Abbrechen" }).click();
   await expect(page.getByRole("button", { name: "Teile-Aufkleber drucken" })).toBeVisible();
   // Die Zeile nennt die Reparatur, das Ticket steht unter „Zusammenhang“
+  await openSection(page, "Positionen");
   await expect(page.getByRole("link", { name: /^für RA-\d+/ })).toBeVisible();
   await expect(page.getByRole("listitem").filter({ hasText: String(ticket.Number) })).toBeVisible();
   await shot(page, "receipt");

@@ -62,7 +62,7 @@ export const mask = (page: Page, name?: string | RegExp) => name === undefined
 /** Reiter, unter denen ein Abschnitt stehen kann (siehe service/tidyPages.ts und die Ansichten mit `tabs`) */
 const TABS: [string, string[]][] = [
   ["Leistungsnachweise", []],
-  ["Daten", ["Überblick", "Gerät", "Laufzeiten", "Einzelheiten", "Zusammenfassung", "Annahme und Befund", "Prüfungen", "Stammdaten", "Ansprechpartner", "Standorte", "Interne Angaben", "Übersicht", "Termine", "Aufgaben und Checkliste"]],
+  ["Daten", ["Überblick", "Gerät", "Laufzeiten", "Einzelheiten", "Zusammenfassung", "Annahme und Befund", "Prüfungen", "Stammdaten", "Ansprechpartner", "Standorte", "Interne Angaben", "Übersicht", "Termine", "Aufgaben und Checkliste", "Eigene Felder und Abläufe"]],
   ["Teile und Arbeit", ["Ausgeführte Arbeiten", "Teile", "Arbeit und Kosten"]], ["Technik und Benutzer", ["Herkunft aus dem Lager"]], ["Hersteller und Rückgabe", ["Hersteller und Austausch", "Altteile und Rückgabe"]],
   ["Service", ["Tickets", "Aufträge", "Projekte", "Arbeitszeitblatt"]], ["Vertrieb und Verträge", ["Vertrieb", "Verträge"]], ["Inventar", ["Geräte"]],
   ["Verlauf und Reparaturen", ["Verlauf", "Reparatur und Wartung"]], ["Abhängigkeiten", ["Beziehungen", "Service-Map", "Auswirkung bei Ausfall", "Service Management"]],
@@ -125,4 +125,9 @@ export async function exclusive<T>(name: string, fn: () => Promise<T>): Promise<
 }
 
 /** OpenUI5 setzt Spalten, die unter die Zeile rutschen, in eine Zeile mit role="none"; axe meldet das (docs/module/oberflaeche.md). Nur dann entfällt die Regel. */
-export const popinRules = async (page: Page) => ((await page.locator("[id$=tblPopinHead]").count()) ? ["aria-required-children"] : []);
+export const popinRules = async (page: Page) => {
+  const heads = page.locator("[id$=tblPopinHead]");
+  // Tabellen ordnen ihre Spalten kurz nach dem Zeichnen noch einmal neu
+  if (!(await heads.count())) await heads.first().waitFor({ state: "attached", timeout: 500 }).catch(() => undefined);
+  return (await heads.count()) ? ["aria-required-children"] : [];
+};

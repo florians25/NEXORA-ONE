@@ -187,9 +187,12 @@ export default class TicketFunctions {
 		]);
 	}
 
-	report(source: Control) {
-		const { view } = this, open = (query: string) => { window.open(`/api/v1/tickets/${this.ticket.id}/report.pdf${query}`, "_blank", "noopener"); };
-		this.menu(source, [{ text: view.text("tf.reportCustomer"), icon: "pdf-attachment", press: () => { open(""); } }, { text: view.text("tf.reportInternal"), icon: "locked", press: () => { open("?internal=true"); } }]);
+	async report() {
+		const { view } = this, { id } = this.ticket;
+		await openRecord(view, {
+			title: view.text("tf.report"), saveText: view.text("tf.reportOpen"), data: { internal: false }, fields: [{ name: "internal", label: "tf.reportNotes", type: "check", hint: "tf.reportInternal" }],
+			save: (v) => { window.open(`/api/v1/tickets/${id}/report.pdf${v.internal ? "?internal=true" : ""}`, "_blank", "noopener"); return Promise.resolve(); }
+		});
 	}
 	private menu(source: Control, entries: { text: string; icon?: string; press: () => void }[]) {
 		const menu = new Menu({ items: entries.map((e) => { const item = new MenuItem({ press: e.press, ...(e.icon ? { icon: `sap-icon://${e.icon}` } : {}) }); item.setText(e.text); return item; }), closed: () => setTimeout(() => menu.destroy()) });

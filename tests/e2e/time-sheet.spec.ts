@@ -24,7 +24,10 @@ test("Arbeitszeitblatt in der Kundenakte: Monat wählen, Eintrag ergänzen, PDF,
   await month.fill("02.2025");
   await month.press("Enter");
   await expect(page.getByText("In diesem Monat gibt es keine Zeiten für diesen Kunden.")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Per E-Mail senden" })).toBeDisabled();
+  // Der Versand steht bei wenig Platz im Menü der Leiste; ohne Zeiten ist er gesperrt
+  const sendButton = async () => { const b = page.getByRole("button", { name: "Per E-Mail senden" }); if (!(await b.isVisible())) await page.locator("[id$=timeSheet], .nxWorkMain").getByRole("button", { name: "Zusätzliche Optionen" }).filter({ visible: true }).last().click(); return b; };
+  await expect(await sendButton()).toBeDisabled();
+  await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "Voriger Monat" }).click();
   await expect(month).toHaveValue("01.2025");
   await page.getByRole("button", { name: "Nächster Monat" }).click();
@@ -53,7 +56,7 @@ test("Arbeitszeitblatt in der Kundenakte: Monat wählen, Eintrag ergänzen, PDF,
   await page.getByRole("button", { name: "PDF herunterladen" }).click();
   expect((await file).suggestedFilename()).toMatch(/^AZ-.+-2025-02\.pdf$/);
 
-  await page.getByRole("button", { name: "Per E-Mail senden" }).click();
+  await (await sendButton()).click();
   const send = mask(page, "Arbeitszeitblatt 02.2025");
   await send.getByRole("textbox", { name: "E-Mail-Adresse" }).fill("buero@lindental.example");
   await send.getByRole("button", { name: "Senden", exact: true }).click();

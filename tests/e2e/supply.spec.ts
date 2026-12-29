@@ -8,11 +8,13 @@ watch();
 
 async function accessible(page: Page, frameworkParts: string[] = []) {
   await page.waitForLoadState("networkidle", { timeout: 3_000 }).catch(() => undefined);
-  const scan = new AxeBuilder({ page }).disableRules(await popinRules(page));
-  for (const part of frameworkParts) scan.exclude(part);
-  scan.withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]);
   // Solange eine Tabelle lädt, hat sie noch keine Zeilen; bleibende Befunde fallen auch nach der Wiederholung auf
-  await expect.poll(async () => (await scan.analyze()).violations.map((v) => `${v.id} ${v.nodes.map((n) => n.target.join(" ")).slice(0, 3).join(" | ")}`), { timeout: 12_000 }).toEqual([]);
+  const scan = async () => {
+    const axe = new AxeBuilder({ page }).disableRules(await popinRules(page)).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]);
+    for (const part of frameworkParts) axe.exclude(part);
+    return axe.analyze();
+  };
+  await expect.poll(async () => (await scan()).violations.map((v) => `${v.id} ${v.nodes.map((n) => n.target.join(" ")).slice(0, 3).join(" | ")}`), { timeout: 12_000 }).toEqual([]);
 }
 const dialog = (page: Page, name: string | RegExp) => mask(page, name);
 const id = async (page: Page, set: string, filter = "") => {
@@ -153,6 +155,7 @@ test("Bestellen, Ware annehmen, Serienakte ansehen", async ({ page }) => {
   const approve = dialog(page, "Freigeben");
   await expect(approve.getByText(/eigenen Beleg/)).toBeVisible();
   await approve.getByRole("button", { name: "Freigeben" }).click();
+  await openSection(page, "Daten");
   await expect(page.getByText(/eigene Freigabe/)).toBeVisible();
   await page.getByRole("button", { name: "Als bestellt festhalten" }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Als bestellt festhalten" }).click();
@@ -167,6 +170,7 @@ test("Bestellen, Ware annehmen, Serienakte ansehen", async ({ page }) => {
   await expect(receipt).toBeHidden();
   await expect(page).toHaveURL(/stock\/receipts\//);
   await accessible(page);
+  await openSection(page, "Positionen");
   await page.getByRole("link", { name: serial }).click();
   await expect(heading(page, serial)).toBeVisible();
   await expect(page.getByText("im Lager").first()).toBeVisible();
@@ -226,7 +230,8 @@ test("Kundenauftrag beliefern, Übergabe bestätigen, Ware zurücknehmen", async
   expect(pdf.headers()["content-type"]).toContain("application/pdf");
   await accessible(page);
 
-  await headAction(page, "Rücknahme erfassen");
+  await page.getByRole("button", { name: /^Folgevorgang anlegen/ }).click();
+  await page.getByRole("menuitem", { name: "Rücknahme erfassen" }).click();
   const back = dialog(page, /^Rücknahme erfassen/);
   await back.getByRole("textbox", { name: "Rückgabemenge" }).fill("1");
   await back.getByRole("button", { name: "Buchen" }).click();
@@ -288,10 +293,11 @@ test("Verdeckte Inventur mit Differenz", async ({ page }) => {
   await expect(page.getByText("verdeckt", { exact: true }).first()).toBeVisible();
   await accessible(page);
   const row = page.getByRole("row", { name: /SSD/ }).first();
-  await row.getByRole("textbox").first().fill("1");
-  await row.getByRole("textbox").first().press("Tab");
-  await row.getByRole("textbox").last().fill("Ein Stück fehlt");
-  await row.getByRole("textbox").last().press("Tab");
+  const counted = row.getByRole("textbox", { name: /^Zählmenge/ }), reason = page.getByRole("textbox", { name: /^Begründung/ }).first();
+  await counted.fill("1");
+  await counted.press("Tab");
+  await reason.fill("Ein Stück fehlt");
+  await reason.press("Tab");
   await page.getByRole("button", { name: "Sichern" }).click();
   await expect(row.getByText("verdeckt", { exact: true })).toHaveCount(0);
   await page.getByRole("button", { name: "Differenzen buchen" }).click();
@@ -310,7 +316,8 @@ test("Seiten von Einkauf und Lager sind barrierefrei", async ({ page }) => {
   ] as const) {
     await page.goto(`/#/${path}`);
     await expect(heading(page, name)).toBeVisible();
-    await accessible(page);
+    // „Mehr“ unter langen Listen benennt OpenUI5 anders, als es beschriftet ist
+    await accessible(page, ["[id$=related-trigger]"]);
   }
   expectClean(page);
 });
@@ -319,6 +326,7 @@ test("Rechte: Techniker sieht Bestand ohne Einkaufspreise und keinen Einkauf", a
   await login(page, "technik@nordlicht.example");
   await page.goto(`/#/stock/products/${await id(page, "StockProducts", "Number eq 'ART-100001'")}`);
   await expect(heading(page, "Notebook ProLine 14")).toBeVisible();
+  await openSection(page, "Bestand");
   await expect(page.getByText("Bestand je Lagerort").first()).toBeVisible();
   await expect(page.getByText("Lieferanten und Preise")).toHaveCount(0);
   await expect(page.getByRole("treeitem", { name: "Einkauf", exact: true })).toHaveCount(0);
@@ -347,7 +355,8 @@ test("Anlieferung anmelden, teilen, vereinnahmen; Restmenge am Auftrag schließe
   await page.goto(`/#/purchase/orders/${order}`);
   await openSection(page, "Eingänge und Rechnungen");
   await expect(page.getByText("AD-LS-8902").first()).toBeVisible();
-  await headAction(page, "Anlieferung anmelden");
+  await page.getByRole("button", { name: /^Folgevorgang anlegen/ }).click();
+  await page.getByRole("menuitem", { name: "Anlieferung anmelden" }).click();
   const form = dialog(page, /^Anlieferung anmelden/);
   await expect(form.getByRole("textbox", { name: "Angekündigt" })).toHaveValue("1"); // eines ist schon angekündigt
   await form.getByRole("textbox", { name: "Lieferscheinnummer" }).fill("AD-LS-8960");
@@ -381,6 +390,7 @@ test("Anlieferung anmelden, teilen, vereinnahmen; Restmenge am Auftrag schließe
   await rest.getByRole("textbox", { name: "Nicht mehr liefern" }).fill("1");
   await rest.getByRole("button", { name: "Restmenge schließen" }).click();
   await expect(rest).toBeHidden();
+  await openSection(page, "Positionen");
   await expect(page.getByText(/1 entfällt/)).toBeVisible();
   await page.getByRole("button", { name: "Geschlossene Menge wieder öffnen" }).click();
   const again = dialog(page, /^Geschlossene Menge/);
@@ -399,7 +409,8 @@ test("Anlieferung anmelden, teilen, vereinnahmen; Restmenge am Auftrag schließe
 test("Bestellen für einen Kundenauftrag oder eine Reparatur: Fehlendes steht schon in der Bestellung", async ({ page }) => {
   await login(page, "inhaber@nordlicht.example");
   await page.goto(`/#/stock/fulfilment/${await id(page, "Fulfilments", "Number eq 'KA-100002'")}`);
-  await page.getByRole("button", { name: "Fehlendes bestellen" }).click();
+  await page.getByRole("button", { name: /^Folgevorgang anlegen/ }).click();
+  await page.getByRole("menuitem", { name: "Fehlendes bestellen" }).click();
   const form = dialog(page, "Bestellung anlegen");
   await expect(form.getByRole("combobox", { name: /^Bestellt für/ })).toHaveText("Kundenauftrag");
   await choose(page, form, "Lieferant", /^Alpen Distribution/);
@@ -668,6 +679,7 @@ test("Rahmenvereinbarung: Gesamtmenge vereinbaren, abschließen und in Teilen ab
   await lines.getByRole("textbox", { name: "Menge" }).press("Tab");
   await page.getByRole("button", { name: "Positionen speichern", exact: true }).click();
   await expect(page.getByText("Gesichert").first()).toBeVisible();
+  await openSection(page, "Daten");
   await page.getByRole("link", { name: /RV-/ }).first().click();
   await expect(page).toHaveURL(/purchase\/agreements\//);
   await openSection(page, "Positionen");

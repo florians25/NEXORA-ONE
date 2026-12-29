@@ -16,6 +16,11 @@ Warteschlangen, Regeln, Major Incidents, Probleme, Changes, Statusseite, Service
 | Kolleg:innen informieren | Aus einer internen Notiz heraus; die Personen werden Beobachter. |
 | Nächstes Ticket | Übernimmt das dringendste freie Ticket der eigenen Warteschlangen und aus keiner Warteschlange: zuerst nach Frist, dann Priorität und Alter. Zwei Personen erhalten nie dasselbe. |
 | Antwortvorlagen mit Folge | Eine Vorlage kann „Auf Kunden warten“ oder „Ticket lösen“ vorschlagen; die Folge steht vor dem Senden auf dem Knopf. |
+| Makros | Antworten, Status, Abschlussart, Zuweisung, Priorität, Tag und Checkliste in einem Schritt; verwaltet unter ITSM-Einstellungen, Vorlagen. |
+| Geplant senden | „Senden und …“, „Zum Termin senden“; geplante und zurückgehaltene Nachrichten stehen über dem Verlauf. |
+| Eskalation | Mit Grund durch das Team oder durch den Kunden („Dringend nachhaken“); eigene Ansicht „Eskaliert“ in der Liste. |
+| Verlauf | Suche, Zitieren in die Antwort, Anheften (steht auf „Daten“), Abtrennen; alles im Menü der Nachricht. |
+| Ticketbericht | PDF mit Meldung, Verlauf und Lösung, auf Wunsch mit internen Notizen; im Kundenportal ohne. |
 | Schon einmal gelöst | Gelöste Tickets mit ähnlichem Betreff (eigene des Kunden zuerst) und frühere Anliegen der Person; die Lösung wandert mit einem Klick in die Antwort. Nur für das Team. |
 | Angebot aus dem Ticket | Legt einen Angebotsentwurf für den Kunden an und verknüpft beide. |
 | Vorlagen für häufige Anliegen | Beim Anlegen und in der Telefonannahme wählbar: Betreff, Leitfragen, Einordnung, Checkliste. Zwölf übliche (Passwort, Eintritt, Austritt, Phishing …) lassen sich unter Service Management → Einstellungen übernehmen und danach frei ändern. |
@@ -42,7 +47,7 @@ Warteschlangen, Regeln, Major Incidents, Probleme, Changes, Statusseite, Service
 
 ## Datenmodell
 
-`ticket_schedule` (Migration `0070_ticket_repair_plus.sql`) · `service_call` · `follow_up` · `task_watcher` · `task_contact` (Migration `0092_ticket_people.sql`) · `task_presence` · `task_approval` · `task_external` (Migration `0094_ticket_teamwork.sql`) · `ticket_template` · `itsm_settings` · `ticket_queue` · `ticket_queue_member` · `ola_clock` · `ticket_tag` · `task_tag` · `task_relation` · `task_step` · `step_template` · `reply_template` · `assignment_rule` · `assignment_log` · `problem` · `change_template` · `change_request` · `maintenance_window` · `major_incident` · `itsm_link` · `itsm_journal` · `status_component` · `status_event` · `status_event_scope` · `status_event_update` · `status_subscription` · `ticket_rating` · `license` · `license_assignment` · `ci_template` · `event_source` · `event_alert` · `event_delivery` · `telephony_source` · `telephony_extension` · `live_call`.
+`ticket_macro` · `task_outbox` · `task_escalation` · `task_pin` (Migration `0096_ticket_functions.sql`) · `ticket_schedule` (Migration `0070_ticket_repair_plus.sql`) · `service_call` · `follow_up` · `task_watcher` · `task_contact` (Migration `0092_ticket_people.sql`) · `task_presence` · `task_approval` · `task_external` (Migration `0094_ticket_teamwork.sql`) · `ticket_template` · `itsm_settings` · `ticket_queue` · `ticket_queue_member` · `ola_clock` · `ticket_tag` · `task_tag` · `task_relation` · `task_step` · `step_template` · `reply_template` · `assignment_rule` · `assignment_log` · `problem` · `change_template` · `change_request` · `maintenance_window` · `major_incident` · `itsm_link` · `itsm_journal` · `status_component` · `status_event` · `status_event_scope` · `status_event_update` · `status_subscription` · `ticket_rating` · `license` · `license_assignment` · `ci_template` · `event_source` · `event_alert` · `event_delivery` · `telephony_source` · `telephony_extension` · `live_call`.
 
 `task` erhält Warteschlange, übergeordnetes Ticket, führendes Ticket, Tags, Zähler für Wiedereröffnung und Weitergabe sowie das Ergebnis der beiden Fristen bei der Lösung.
 
@@ -52,6 +57,9 @@ Warteschlangen, Regeln, Major Incidents, Probleme, Changes, Statusseite, Service
 | --- | --- |
 | Warteschlange, Tags, Checkliste, Verknüpfungen, Major Incident, Statusmeldungen | `ticket.write` |
 | Antworten mit Folge, weitere Personen, frühere Lösung übernehmen | `ticket.write`; Zeit mitbuchen zusätzlich `time.track`, neue Person `partner.write` |
+| Makro ausführen, Antwort planen, eskalieren, anheften | `ticket.write`; Makros verwalten `tenant.write` |
+| Dringend nachhaken im Portal | `ticket.create` |
+| Ticketbericht | `ticket.internal`; im Portal `ticket.read` und nie mit internen Notizen |
 | Kunden um Freigabe bitten, Entscheidung eintragen, Dritte fragen, zurückstellen, nächstes Ticket | `ticket.write` |
 | Freigabe im Portal entscheiden | die gefragte Person, sonst `ticket.approve` |
 | Angebot aus dem Ticket | `sales.write` |
@@ -68,6 +76,10 @@ Die Datenbank gibt externen Benutzern aus den internen Tabellen keine Zeile hera
 
 ## Entscheidungen
 
+- **Makros** wirken ganz oder gar nicht. Vor dem Ausführen zeigt der Dialog jede Wirkung, der Text bleibt änderbar.
+- **Geplant senden:** Schreibt der Kunde vorher, ist das Ticket dann gelöst oder die Person nicht mehr aktiv, geht nichts hinaus; die Nachricht bleibt am Ticket stehen und es kommt ein Hinweis. Ein Termin sendet genau einmal. Dateien lassen sich nicht planen.
+- **Eskalation:** höchstens eine offene je Ticket, sie endet spätestens mit der Lösung. Der Grund des Teams ist intern; der Kunde sieht nur, dass er selbst nachgehakt hat. Hinweise gehen an Zuständige, Beobachter und das Team der Warteschlange, sonst an alle, die Tickets bearbeiten.
+- **Abschlussart** ist freiwillig, intern und steht in der Qualitätsauswertung.
 - **Problem und Change** sind eigene Tabellen statt einer weiteren Art von `task`: Sie können mehrere Kunden betreffen, haben keine Kundenfrist und sind für Kunden nie sichtbar.
 - **Risiko** ist Auswirkung mal Eintrittswahrscheinlichkeit. Kritikalität, Zahl und Kunden der verknüpften und davon abhängigen Geräte können die eigene Einschätzung nur verschärfen. Alle Gründe stehen am Change.
 - **Genehmigung:** Hat eine zweite Person `change.approve`, darf niemand den eigenen Change genehmigen. In Betrieben mit nur einer berechtigten Person bleibt die eigene Genehmigung möglich und steht im Verlauf.

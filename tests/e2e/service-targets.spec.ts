@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
-import { expectClean, login, portalLogin, unique, watch, mask, popinRules, openSection } from "./helpers.ts";
+import { expectClean, login, portalLogin, unique, watch, mask, popinRules } from "./helpers.ts";
 
 watch();
 test.slow();
@@ -135,7 +135,6 @@ test("Interne Fristen: Ziel an der Warteschlange, Stand am Ticket und Auswertung
     return ((await (await fetch("/odata/v4/Tickets", { method: "POST", headers: { "X-CSRF-Token": token, "Content-Type": "application/json" }, body: JSON.stringify(body) })).json()) as { ID: string }).ID;
   }, { queue, title });
   await page.goto(`/#/tickets/${id}`);
-  await openSection(page, "Verlauf");
   await expect(page.getByText(/^Weitergabe oder Lösung bis/)).toBeVisible();
   await expect(page.getByText(/^(Übernahme bis|Rechtzeitig übernommen)/)).toBeVisible();
   await page.getByText(/^Weitergabe oder Lösung bis/).scrollIntoViewIfNeeded();

@@ -7,12 +7,12 @@
 				<DatePicker id="sheetMonth" width="9rem" value="{ts>/month}" valueFormat="yyyy-MM" displayFormat="MM.yyyy" change=".times.onMonth" ariaLabelledBy="sheetMonthLabel"/>
 				<core:InvisibleText id="sheetMonthLabel" text="{i18n>ts.month}"/>
 				<Button icon="sap-icon://navigation-right-arrow" type="Transparent" tooltip="{i18n>wt.next}" press=".times.onNext"/>
-				<CheckBox id="sheetReminder" text="{i18n>ts.reminder}" selected="{path: 'ts>/reminder', mode: 'OneWay'}" select=".times.onReminder" enabled="{= !${ui>/edit} }" visible="{= !!${session>/can/time_approve} }"/>
 				<ToolbarSpacer/>
 				<Button text="{i18n>ts.add}" press=".times.onAdd" visible="{= !!${session>/can/time_approve} }"/>
-				<Button text="{i18n>ts.pdf}" press=".times.onPdf"/>
+				<Button text="{i18n>ts.pdf}" press=".times.onPdf"><layoutData><OverflowToolbarLayoutData priority="NeverOverflow"/></layoutData></Button>
 				<Button text="{i18n>report.mail}" press=".times.onSend" enabled="{= ${ts>/value}.length > 0 }" visible="{= !!${session>/can/time_approve} }"/>
 			</OverflowToolbar>
+			<CheckBox id="sheetReminder" text="{i18n>ts.reminder}" selected="{path: 'ts>/reminder', mode: 'OneWay'}" select=".times.onReminder" enabled="{= !${ui>/edit} }" visible="{= !!${session>/can/time_approve} }"/>
 			<MessageStrip id="sheetDue" type="Information" showIcon="true" text="{ts>/dueText}" visible="{= !!${ts>/dueText} }"><link><Link text="{i18n>ts.dueShow}" press=".times.onDue" visible="{= ${ts>/due} !== ${ts>/month} }"/></link></MessageStrip>
 			<MessageStrip id="sheetHint" type="Warning" showIcon="true" text="{ts>/hint}" visible="{= !!${ts>/hint} }"/>
 			<Table id="sheetRows" contextualWidth="Auto" autoPopinMode="true" noDataText="{i18n>ts.none}" growing="true" growingThreshold="50" ariaLabelledBy="sheetRowsTitle" items="{path: 'ts>/value', templateShareable: false}">

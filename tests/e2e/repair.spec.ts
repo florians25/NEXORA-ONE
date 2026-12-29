@@ -107,16 +107,15 @@ test("Annahme, Diagnose, Freigabe im Portal, Reparatur, Endprüfung und Übergab
   await checks.getByRole("button", { name: "Sichern" }).click();
   await page.getByRole("row", { name: /Testdruck/ }).getByRole("button", { name: "Bestanden" }).click();
   await expect(page.getByRole("row", { name: /Testdruck/ }).getByRole("button", { name: "Bestanden" })).toBeHidden();
-  await page.getByRole("button", { name: "Fertig melden" }).click();
-  await status(page, "Abholbereit");
-  // Rechnung direkt aus der Reparatur; beide Vorgänge verweisen aufeinander
-  const number = (await page.getByRole("heading", { level: 1 }).filter({ visible: true }).textContent())!.split(" ")[0]!;
-  await openSection(page, "Rechnung");
-  await expect(page.getByText(/^Noch nichts zu berechnen/)).toBeVisible();
+  // Nach „Abholbereit“ sind die Kosten fest
   const token = (await page.request.get("/api/v1/me", { headers: { "X-CSRF-Token": "Fetch" } })).headers()["x-csrf-token"]!;
   const charge = await page.request.post(`/api/v1/repairs/${id}/charges`, { headers: { "x-csrf-token": token, origin: new URL(page.url()).origin, "if-match": "*" }, data: { kind: "external", name: "Druckkopf instand setzen", amount: "80" } });
   expect(charge.ok(), await charge.text()).toBe(true);
   await page.reload();
+  await page.getByRole("button", { name: "Fertig melden" }).click();
+  await status(page, "Abholbereit");
+  // Rechnung direkt aus der Reparatur; beide Vorgänge verweisen aufeinander
+  const number = (await page.getByRole("heading", { level: 1 }).filter({ visible: true }).textContent())!.split(" ")[0]!;
   await openSection(page, "Rechnung");
   await accessible(page);
   await page.getByRole("button", { name: "Rechnung erstellen" }).filter({ visible: true }).last().click();
@@ -162,7 +161,8 @@ test("Tafel, Liste und Rücksprung; Reparatur vom Gerät aus", async ({ page }) 
   await meter.getByRole("textbox", { name: /^Zählerstand/ }).fill("1200");
   await meter.getByRole("button", { name: "Sichern" }).click();
   await expect(page.getByText(`1.200 ${unit}`).first()).toBeVisible();
-  await page.getByRole("button", { name: "Reparatur anlegen" }).click();
+  await page.getByRole("button", { name: /^Folgevorgang anlegen/ }).click();
+  await page.getByRole("menuitem", { name: "Reparatur anlegen" }).click();
   await expect(dialog(page, "Reparatur anlegen").getByRole("textbox", { name: /^Gerätebezeichnung/ })).not.toHaveValue("");
   expectClean(page);
 });

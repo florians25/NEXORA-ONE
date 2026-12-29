@@ -35,7 +35,11 @@ async function createOrder(page: Page, title: string) {
 const farDay = () => {
   const d = new Date();
   d.setDate(d.getDate() + 30 + Math.floor(Math.random() * 20_000));
-  while (d.getDay() === 0 || d.getDay() === 6) d.setDate(d.getDate() + 1);
+  // Dienstag oder Mittwoch im Februar: nie ein Feiertag
+  d.setMonth(1, 10);
+  while (d.getDay() !== 2 && d.getDay() !== 3) d.setDate(d.getDate() + 1);
+  if (Math.random() < 0.5) d.setDate(d.getDate() - 7);
+  if (d < new Date()) d.setDate(d.getDate() + 364);
   return d;
 };
 const german = (d: Date, time: string) => `${["So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"][d.getDay()]}., ${String(d.getDate()).padStart(2, "0")}.${String(d.getMonth() + 1).padStart(2, "0")}.${d.getFullYear()} ${time}`;

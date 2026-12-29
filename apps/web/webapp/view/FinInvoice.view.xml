@@ -30,6 +30,7 @@
 		<f:content>
 			<VBox renderType="Bare" class="nxWorkHost"><VBox renderType="Bare" class="nxWork">
 				<VBox id="main" renderType="Bare" class="nxStack nxWorkMain">
+					<MessageStrip type="Warning" showIcon="true" visible="{= ${v>/status} === 'test' }" text="{i18n>fin.testHint}"/>
 					<IconTabBar id="tabs" headerMode="Inline" expandable="false" backgroundDesign="Transparent" class="nxTabs" selectedKey="{v>/tab}"><items>
 <IconTabFilter key="data" text="{i18n>tab.data}"><VBox id="side" renderType="Bare" class="nxStack nxWorkSide nxData">
 					<VBox id="addressCard" renderType="Bare" class="nxCard"><HBox renderType="Bare"><Title text="{i18n>fin.addressee}" level="H2"/><Button id="editHead" text="{i18n>fin.editHead}" type="Transparent" press=".onEditHead" visible="{= !!${v>/draft} }"/></HBox>
@@ -61,7 +62,6 @@
 
 						<IconTabFilter key="items" text="{i18n>fin.items}" count="{= ${v>/items/length} || '' }"><VBox renderType="Bare" class="nxStack">
 					<MessageStrip type="Warning" showIcon="true" visible="{= !!${v>/draft} &amp;&amp; !${v>/released} }" text="{i18n>fin.lockedInvoice}"><link><Link text="{i18n>mc.inv.release}" press=".onRelease" visible="{= !!${session>/can/finance_read} }"/></link></MessageStrip>
-					<MessageStrip type="Warning" showIcon="true" visible="{= ${v>/status} === 'test' }" text="{i18n>fin.testHint}"/>
 					<MessageStrip type="Information" showIcon="true" visible="{= !!${v>/correctionReason} }" text="{i18n>fin.reason}: {v>/correctionReason}"/>
 					<core:Fragment fragmentName="nexora.web.fragment.FinIssues" type="XML"/>
 					<VBox renderType="Bare" class="mcItems"><Table id="items" class="salLines" contextualWidth="Auto" noDataText="{i18n>fin.noItems}" ariaLabelledBy="itemsTitle" items="{path: 'v>/items', templateShareable: false}">

@@ -21,11 +21,10 @@
 					<Button id="ownState" text="{i18n>tk.ownState}" press=".onOwnState" ariaHasPopup="Dialog" visible="{= !!${t>/ownStates} }"/>
 					<Button id="assignMe" text="{i18n>tk.assignMe}" press=".onAssignMe" visible="{= !!${t>/assignable} }"/>
 					<Button id="edit" text="{i18n>edit}" press=".onEdit" visible="{= !!${t>/editable} }"/>
-					<Button id="macros" text="{i18n>tf.macros}" icon="sap-icon://media-play" type="Transparent" press=".onMacros" ariaHasPopup="Menu" visible="{= !!${t>/editable} &amp;&amp; !!${t>/internal} }"/>
 					<Button id="escalate" text="{= ${t>/EscalatedAt} ? ${i18n>tf.endEscalation} : ${i18n>tf.escalate} }" type="Transparent" press=".onEscalate" ariaHasPopup="Dialog" visible="{= !!${t>/editable} &amp;&amp; !!${t>/internal} &amp;&amp; ${t>/Status} !== 'resolved' }"/>
 					<Button id="askApproval" text="{i18n>tt.ask}" type="Transparent" press=".onAskApproval" ariaHasPopup="Dialog" visible="{= !!${t>/canFollow} }"/>
 					<Button id="askExternal" text="{i18n>tt.external}" type="Transparent" press=".onAskExternal" ariaHasPopup="Dialog" visible="{= !!${t>/editable} }"/>
-					<Button id="ticketReport" text="{i18n>tf.report}" type="Transparent" press=".onReport" ariaHasPopup="Menu" visible="{= !!${t>/internal} }"/>
+					<Button id="ticketReport" text="{i18n>tf.report}" type="Transparent" press=".onReport" ariaHasPopup="Dialog" visible="{= !!${t>/internal} }"/>
 					<Button id="copyTicket" text="{i18n>dsk.copy}" type="Transparent" press=".onCopy" visible="{= !!${t>/internal} &amp;&amp; !!${session>/can/ticket_create} }"/>
 					<Button id="toCancelled" text="{t>/labels/cancelled}" type="Transparent" press=".onStatus" app:to="cancelled" visible="{= !!${t>/can/cancelled} }"/>
 				</f:actions>
@@ -105,6 +104,7 @@
 									<TextArea id="reply" ariaLabelledBy="replyLabel" value="{reply>/Body}" valueLiveUpdate="true" liveChange=".onDraft" rows="3" growing="true" growingMaxLines="16" width="100%" maxLength="10000" placeholder="{= ${reply>/Visibility} === 'internal' ? ${i18n>replyInternalHint} : ${i18n>replyPublicHint} }"/>
 									<HBox renderType="Bare" alignItems="Center" wrap="Wrap" class="nxRow nxComposerBar">
 										<core:Fragment fragmentName="nexora.ui.fragment.AttachmentComposer" type="XML"/>
+										<Button id="macros" text="{i18n>tf.macros}" icon="sap-icon://media-play" type="Transparent" press=".onMacros" ariaHasPopup="Menu" visible="{= !!${t>/internal} }"/>
 										<HBox id="spent" renderType="Bare" alignItems="Center" class="nxRow" visible="{= ${spent>/activities/length} > 0 &amp;&amp; !!${t>/canFollow} &amp;&amp; ${reply>/Body}.trim().length > 0 }">
 											<core:Icon src="sap-icon://history" decorative="true"/>
 											<Input id="spentMinutes" width="5.5rem" type="Number" value="{spent>/minutes}" valueLiveUpdate="true" placeholder="{i18n>tw.minutes}" description="" ariaLabelledBy="spentLabel" maxLength="3"/>

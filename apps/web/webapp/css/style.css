@@ -730,3 +730,6 @@ button.nxKpi:focus-visible { outline: 2px solid var(--sapContent_FocusColor); ou
 .nxWork .nxRail .sapMCLI > .sapMLIBContent > .sapMVBox { gap: 0.25rem; }
 .nxReported > .sapMText { font-size: 0.9375rem; line-height: 1.375rem; }
 .nxRelStep { align-self: flex-start; margin-top: 0.25rem; }
+
+/* Zugeklappt liegt das Menü am Telefon nur außerhalb des Bildes; Vorleser und Tastatur sollen es dann auch nicht finden */
+.sapTntToolPage-LayoutS .sapTntToolPageAsideCollapsed > .sapTntToolPageAside { visibility: hidden; }

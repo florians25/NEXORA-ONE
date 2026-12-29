@@ -8,7 +8,10 @@ CREATE TABLE task_presence (
   user_id uuid NOT NULL,
   writing boolean NOT NULL DEFAULT false,
   seen_at timestamptz NOT NULL DEFAULT now(),
+  -- Das Zusammenführen von Partnern verlangt eine Kennung je Zeile
+  id uuid NOT NULL DEFAULT gen_random_uuid(),
   PRIMARY KEY (tenant_id, task_id, user_id),
+  UNIQUE (tenant_id, id),
   FOREIGN KEY (tenant_id, partner_id, task_id) REFERENCES task (tenant_id, partner_id, id) ON DELETE CASCADE,
   FOREIGN KEY (tenant_id, user_id) REFERENCES membership (tenant_id, user_id) ON DELETE CASCADE
 );
