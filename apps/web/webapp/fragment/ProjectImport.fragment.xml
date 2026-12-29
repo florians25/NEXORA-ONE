@@ -1,6 +1,6 @@
-<core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core" xmlns:u="sap.ui.unified">
-	<Dialog id="projectImport" title="{i18n>prj.file.import}" contentWidth="52rem" draggable="true">
-		<content><VBox renderType="Bare" class="nxStack sapUiSmallMargin">
+<core:FragmentDefinition xmlns="sap.m" xmlns:nx="nexora.web.control" xmlns:core="sap.ui.core" xmlns:u="sap.ui.unified">
+	<nx:FormPage id="projectImport" title="{i18n>prj.file.import}">
+		<nx:content><VBox renderType="Bare" class="nxStack sapUiSmallMargin">
 			<Text text="{i18n>prj.file.hint}"/>
 			<u:FileUploader id="planFile" fileType="csv,txt" sameFilenameAllowed="true" placeholder="{i18n>import.browse}" width="100%" change=".onPlanFile"/>
 			<MessageStrip type="{= ${import>/count} > 0 ? 'Success' : 'Error' }" showIcon="true" text="{import>/summary}" visible="{= !!${import>/summary} }"/>
@@ -9,8 +9,8 @@
 				<columns><Column width="4.5rem"><Text text="{i18n>import.line}"/></Column><Column><Text text="{i18n>prj.item.name}"/></Column><Column width="9rem"><Text text="{i18n>prj.file.kind}"/></Column><Column minScreenWidth="Tablet" demandPopin="true"><Text text="{i18n>import.notes}"/></Column></columns>
 				<items><ColumnListItem><Text text="{import>line}"/><Text text="{= ${import>name} || '–' }"/><Text text="{import>kindText}"/><ObjectStatus text="{import>detail}" state="Error" visible="{= !!${import>detail} }"/></ColumnListItem></items>
 			</Table>
-		</VBox></content>
-		<beginButton><Button core:require="{formatMessage: 'sap/base/strings/formatMessage'}" id="runPlanImport" type="Emphasized" text="{parts: ['i18n>prj.file.run', 'import>/count'], formatter: 'formatMessage'}" enabled="{= ${import>/count} > 0 }" press=".onPlanImportRun"/></beginButton>
-		<endButton><Button text="{i18n>cancel}" press=".onCloseDialog"/></endButton>
-	</Dialog>
+		</VBox></nx:content>
+		<nx:beginButton><Button core:require="{formatMessage: 'sap/base/strings/formatMessage'}" id="runPlanImport" type="Emphasized" text="{parts: ['i18n>prj.file.run', 'import>/count'], formatter: 'formatMessage'}" enabled="{= ${import>/count} > 0 }" press=".onPlanImportRun"/></nx:beginButton>
+		<nx:endButton><Button text="{i18n>cancel}" press=".onCloseDialog"/></nx:endButton>
+	</nx:FormPage>
 </core:FragmentDefinition>

@@ -1,11 +1,11 @@
 import { randomUUID } from "node:crypto";
 import { expect, type Locator, type Page, test } from "@playwright/test";
-import { exclusive, expectClean, heading, internal, login, openSection, portalLogin, unique, watch } from "./helpers.ts";
+import { exclusive, expectClean, heading, internal, login, openSection, portalLogin, unique, watch, mask } from "./helpers.ts";
 import { Desk } from "./portal.arrange.ts";
 
 watch();
 const R = "/api/v1", O = "/odata/v4";
-const dialog = (page: Page, name: string | RegExp) => page.getByRole("dialog", { name });
+const dialog = (page: Page, name: string | RegExp) => mask(page, name);
 const press = (page: Page | Locator, name: string | RegExp) => page.getByRole("button", { name, exact: typeof name === "string" }).filter({ visible: true }).first().click();
 const SIGNATURE = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==";
 type Row = { ID: string } & Record<string, string>;

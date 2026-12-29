@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
-import { expectClean, login, portalLogin, unique, watch } from "./helpers.ts";
+import { expectClean, login, portalLogin, unique, watch, mask } from "./helpers.ts";
 
 watch();
 test.slow();
@@ -14,7 +14,7 @@ const axe = async (page: Page) => {
   const { violations } = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"]).analyze();
   expect(violations.map((v) => [v.id, v.nodes.map((n) => n.target.join(" ")).slice(0, 4)])).toEqual([]);
 };
-const dialog = (page: Page) => page.getByRole("dialog").last();
+const dialog = (page: Page) => mask(page).last();
 /** Vorbereitung über die Schnittstelle, mit derselben Anmeldung wie im Browser */
 async function caller(page: Page) {
   const token = (await page.request.get("/api/v1/me", { headers: { "X-CSRF-Token": "Fetch" } })).headers()["x-csrf-token"]!;
@@ -145,7 +145,7 @@ test("Wartungsplan: Qualifikation in der Planliste, am erzeugten Auftrag und als
   await page.getByRole("option", { name: skill }).click();
   await page.keyboard.press("Tab");
   await dialog(page).getByRole("button", { name: "Sichern" }).click();
-  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(mask(page)).toHaveCount(0);
   await expect(page.getByRole("row", { name: new RegExp(title) }).getByText(`Verlangt: ${skill}`)).toBeVisible();
   await shot(page, "planliste");
   await axe(page);

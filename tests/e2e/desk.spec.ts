@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
-import { expectClean, heading, login, unique, watch } from "./helpers.ts";
+import { expectClean, heading, login, unique, watch, mask } from "./helpers.ts";
 
 watch();
 const box = (page: Page, name: RegExp) => page.getByRole("textbox", { name });
@@ -69,10 +69,10 @@ test("Telefonannahme: neuer Anrufer, Vorlage, Ticket; beim zweiten Anruf erkannt
   await expect(row).toBeVisible();
   await accessible(page);
   await row.getByRole("button", { name: "Nicht erreicht" }).click();
-  await page.getByRole("dialog").getByRole("button", { name: "Sichern" }).click();
+  await mask(page).getByRole("button", { name: "Sichern" }).click();
   await expect(row.getByText("Vergebliche Versuche: 1")).toBeVisible();
   await row.getByRole("button", { name: "Erledigt" }).click();
-  await page.getByRole("dialog").getByRole("button", { name: "Erledigt" }).click();
+  await mask(page).getByRole("button", { name: "Erledigt" }).click();
   await expect(row).toHaveCount(0);
   await page.getByRole("tab", { name: "Anrufe" }).click();
   await expect(page.getByRole("row").filter({ hasText: company }).first()).toBeVisible();
@@ -92,7 +92,7 @@ test("Ticket kopieren, beobachten und Wiedervorlage anlegen", async ({ page }) =
   await watching.click();
   await expect(watching).toHaveAttribute("aria-pressed", "true");
   await page.getByRole("button", { name: "Rückruf oder Wiedervorlage anlegen" }).click();
-  const dialog = page.getByRole("dialog");
+  const dialog = mask(page);
   await box(page, /^Anliegen/).fill(reminder);
   await dialog.getByRole("button", { name: "Sichern" }).click();
   await expect(page.getByText(reminder)).toBeVisible();

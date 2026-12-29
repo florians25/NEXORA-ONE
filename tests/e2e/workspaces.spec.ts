@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
-import { expectClean, heading, login, unique, watch } from "./helpers.ts";
+import { expectClean, heading, login, unique, watch, mask } from "./helpers.ts";
 
 watch();
 const call = (page: Page, method: string, url: string, body?: object, headers: Record<string, string> = {}) => page.evaluate(async ([method, url, body, headers]) => {
@@ -29,7 +29,7 @@ test("Startseite: Kennzahl führt zur gefilterten Liste, Bereiche lassen sich au
   const cards = page.getByRole("heading", { level: 2 });
   await expect(cards.filter({ hasText: "Auslastung im Team" })).toBeVisible();
   await page.getByRole("button", { name: "Startseite anpassen" }).click();
-  const dialog = page.getByRole("dialog");
+  const dialog = mask(page);
   await dialog.getByRole("row", { name: /Auslastung im Team/ }).or(dialog.getByRole("option", { name: /Auslastung im Team/ })).or(dialog.getByRole("listitem").filter({ hasText: "Auslastung im Team" })).first().getByRole("checkbox").click();
   await dialog.getByRole("button", { name: "OK", exact: true }).click();
   await expect(cards.filter({ hasText: "Auslastung im Team" })).toHaveCount(0);
@@ -66,7 +66,7 @@ test("Board: Status über Menü und durch Ziehen ändern, Pflichtangaben werden 
   await page.mouse.move(from.x + 90, from.y + 50, { steps: 5 });
   await page.mouse.move(to.x + 40, to.y + 120, { steps: 10 });
   await page.mouse.up();
-  const dialog = page.getByRole("dialog");
+  const dialog = mask(page);
   await dialog.getByRole("textbox", { name: "Lösung" }).fill("Kabel getauscht");
   await dialog.getByRole("button", { name: "Lösen" }).click();
   await expect(card("Gelöst")).toBeVisible();
@@ -100,8 +100,8 @@ test("Mehrfachaktion meldet je Ticket das Ergebnis", async ({ page }) => {
   await call(page, "PATCH", `/odata/v4/Tickets(${stale.ID})`, { Urgency: 2 }, { "If-Match": stale["@odata.etag"] });
   await page.getByRole("columnheader").getByRole("checkbox").first().click();
   await page.getByRole("button", { name: "Zuweisen" }).click();
-  await page.getByRole("dialog").getByRole("button", { name: "Anwenden auf 3" }).click();
-  const result = page.getByRole("dialog");
+  await mask(page).getByRole("button", { name: "Anwenden auf 3" }).click();
+  const result = mask(page);
   await expect(result.getByText("2 von 3 geändert")).toBeVisible();
   await expect(result.getByRole("listitem").filter({ hasText: "Nr2" })).toContainText("Nicht geändert");
   await result.getByRole("button", { name: "Schließen" }).click();
@@ -117,7 +117,7 @@ test("Ansicht speichern, als Standard setzen und löschen", async ({ page }) => 
   await expect(page.getByRole("heading", { name: /^Geräte \(\d/ })).toBeVisible();
   await views.click();
   await page.getByRole("button", { name: "Sichern als" }).click();
-  const dialog = page.getByRole("dialog").last();
+  const dialog = mask(page).last();
   await dialog.getByRole("textbox").first().fill(name);
   await dialog.getByRole("checkbox", { name: /Standard/ }).click();
   await dialog.getByRole("button", { name: "Sichern" }).click();
@@ -153,7 +153,7 @@ test("Ticket als Arbeitsplatz: zuweisen, Entwurf behalten, Gerät verknüpfen, V
   await expect(page.getByRole("textbox", { name: "Interne Notiz" })).toHaveValue("");
 
   await page.getByRole("button", { name: "Gerät verknüpfen" }).click();
-  const dialog = page.getByRole("dialog");
+  const dialog = mask(page);
   await dialog.getByText("Kassen-VM", { exact: true }).click();
   await dialog.getByRole("button", { name: "Auswählen" }).click();
   await expect(page.getByRole("listitem").filter({ hasText: "Kassen-VM" })).toBeVisible();

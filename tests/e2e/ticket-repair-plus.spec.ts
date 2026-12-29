@@ -1,10 +1,10 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
-import { choose, expectClean, heading, login, unique, watch } from "./helpers.ts";
+import { choose, expectClean, heading, login, unique, watch, mask } from "./helpers.ts";
 
 watch();
 
-const dialog = (page: Page, name: string | RegExp) => page.getByRole("dialog", { name });
+const dialog = (page: Page, name: string | RegExp) => mask(page, name);
 const shot = async (page: Page, name: string) => { if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}-${name}.png` }); };
 async function accessible(page: Page) {
   await page.waitForLoadState("networkidle", { timeout: 3_000 }).catch(() => undefined);
@@ -154,7 +154,7 @@ test("Wareneingang für eine Reparatur bietet gleich die Aufkleber für die Teil
   for (const step of ["submit", "order"]) await call(page, "POST", `/api/v1/purchase/orders/${orders[0]!.id}/${step}`);
   await page.goto(`/#/purchase/orders/${orders[0]!.id}`);
   await page.getByRole("button", { name: /Wareneingang/ }).first().click();
-  const receipt = page.getByRole("dialog").first();
+  const receipt = mask(page).first();
   await receipt.getByRole("button", { name: /Buchen|Sichern|Wareneingang/ }).last().click();
   const print = dialog(page, "Etiketten drucken (1)");
   await expect(print).toBeVisible();

@@ -1,7 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { createServer } from "node:http";
 import { expect, test } from "@playwright/test";
-import { heading, login, unique, watch } from "./helpers.ts";
+import { heading, login, unique, watch, mask } from "./helpers.ts";
 
 watch();
 
@@ -16,18 +16,18 @@ test("Telefonanlage: einrichten, Anruf in der Kopfzeile übernehmen, über die A
     await login(page, "inhaber@nordlicht.example");
     await page.goto("/#/itsm-settings/telephony");
     await page.getByRole("button", { name: "Anlage anbinden" }).click();
-    const dialog = page.getByRole("dialog");
+    const dialog = mask(page);
     await dialog.getByRole("textbox", { name: "Name" }).fill(name);
     await dialog.getByRole("textbox", { name: "Adresse zum Wählen" }).fill(`http://127.0.0.1:${port}/calls`);
     await page.keyboard.press("Tab");
     await expect(dialog.getByRole("textbox", { name: "Inhalt" })).toHaveAttribute("placeholder", "Mit den Platzhaltern {extension} und {number}");
     await dialog.getByRole("textbox", { name: "Inhalt" }).fill('{"from":"{extension}","to":"{number}"}');
     await dialog.getByRole("button", { name: "Sichern" }).click();
-    const address = page.getByRole("dialog", { name: "Schlüssel" }).getByRole("textbox", { name: "Adresse" });
+    const address = mask(page, "Schlüssel").getByRole("textbox", { name: "Adresse" });
     await expect(address).toHaveValue(/key=nxt_/);
     const url = new URL(await address.inputValue());
     if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}key.png` });
-    await page.getByRole("dialog", { name: "Schlüssel" }).getByRole("button", { name: "Schließen" }).click();
+    await mask(page, "Schlüssel").getByRole("button", { name: "Schließen" }).click();
     await page.getByRole("button", { name: "Durchwahl zuordnen" }).click();
     await dialog.getByRole("textbox", { name: "Durchwahl" }).fill(extension);
     for (const [field, value] of [["Telefonanlage", name], ["Person", "Kim Petersen"]] as const) {

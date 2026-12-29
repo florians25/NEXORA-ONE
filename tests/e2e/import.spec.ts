@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
+import { mask } from "./helpers";
 
 const PASSWORD = "Demo-Zugang-2026!";
 
@@ -26,7 +27,7 @@ test("Import: fehlerhafte Zeile, korrigierte Datei, importieren und exportieren"
   await login(page, "inhaber@suedwind.example");
   await page.goto("/#/partners");
   await page.getByRole("button", { name: "Importieren", exact: true }).click();
-  const dialog = page.getByRole("dialog");
+  const dialog = mask(page);
   // Über den Dateidialog wie ein Mensch: der FileUploader leert beim Öffnen seinen Wert
   const upload = async (email: string) => {
     const chooser = page.waitForEvent("filechooser");
@@ -46,7 +47,7 @@ test("Import: fehlerhafte Zeile, korrigierte Datei, importieren und exportieren"
   await upload(`zweite-${id}@import.example`);
   await expect(dialog.getByText("2 Zeilen: 2 in Ordnung, 0 mögliche Dubletten, 0 fehlerhaft")).toBeVisible();
   await dialog.getByRole("button", { name: "2 Einträge importieren" }).click();
-  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(mask(page)).toHaveCount(0);
   await expect(page.getByRole("gridcell", { name }).or(page.getByRole("cell", { name })).first()).toBeVisible();
 
   const download = page.waitForEvent("download");
@@ -92,7 +93,7 @@ test("Datenübernahme: offene Posten prüfen, berichtigen, übernehmen und zurü
   await expect(run.getByText("Übernommen")).toBeVisible();
 
   await run.getByText(`posten-${id}.csv`).click();
-  const origin = page.getByRole("dialog");
+  const origin = mask(page);
   await expect(origin.getByText(number)).toBeVisible();
   await origin.getByRole("button", { name: "Schließen" }).click();
   await page.goto(`/#/finance/open-items?q=${number}`);
@@ -100,7 +101,7 @@ test("Datenübernahme: offene Posten prüfen, berichtigen, übernehmen und zurü
 
   await page.goto("/#/takeover");
   await run.getByRole("button", { name: "Zurücknehmen" }).click();
-  const dialog = page.getByRole("dialog");
+  const dialog = mask(page);
   await dialog.getByRole("textbox", { name: "Begründung" }).fill("Falsche Datei");
   await dialog.getByRole("button", { name: "Zurücknehmen" }).click();
   await expect(run.getByText("Zurückgenommen")).toBeVisible();
@@ -131,7 +132,7 @@ test("Datenübernahme: Angebot, Ticket und Vertragsguthaben sind übernommen und
     await page.getByRole("button", { name: "Jetzt übernehmen" }).click();
     await expect(page.getByRole("row").filter({ hasText: `${kind}-${id}.csv` }).getByText("Übernommen")).toBeVisible();
     await page.getByRole("row").filter({ hasText: `${kind}-${id}.csv` }).getByText(`${kind}-${id}.csv`).click();
-    await page.getByRole("dialog").getByRole("link").first().click();
+    await mask(page).getByRole("link").first().click();
   };
   await login(page, "inhaber@nordlicht.example");
 

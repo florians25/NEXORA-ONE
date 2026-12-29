@@ -1,6 +1,6 @@
 import { AxeBuilder } from "@axe-core/playwright";
 import { expect, type Locator, type Page, test } from "@playwright/test";
-import { expectClean, heading, login, openSection, portalLogin, problems, unique, watch } from "./helpers.ts";
+import { expectClean, heading, login, openSection, portalLogin, problems, unique, watch, mask } from "./helpers.ts";
 
 watch();
 
@@ -9,7 +9,7 @@ async function accessible(page: Page) {
   const { violations } = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();
   expect(violations.map((v) => `${v.id} ${v.nodes.map((n) => n.target.join(" ")).slice(0, 3).join(" | ")}`)).toEqual([]);
 }
-const dialog = (page: Page, name: string | RegExp) => page.getByRole("dialog", { name });
+const dialog = (page: Page, name: string | RegExp) => mask(page, name);
 /** Erst wenn der Dialog den Fokus hat, ist er fertig geöffnet; vorher holt UI5 ihn ins erste Feld zurück. */
 const ready = (form: Locator) => expect(form.locator(":focus")).toHaveCount(1);
 async function fill(form: Locator, label: string, value: string) {
@@ -150,7 +150,7 @@ test("Kostenvoranschlag: anlegen, PDF-Vorschau, versenden und als Angebot übern
   await expect(page.getByText("Der Kostenvoranschlag wartet auf die Antwort des Kunden.")).toBeVisible();
   await accessible(page);
   await action(page, "Als Angebot übernehmen");
-  await press(page.getByRole("alertdialog").or(page.getByRole("dialog")).filter({ hasText: "Die Preise gelten darin als fest" }), "Als Angebot übernehmen");
+  await press(page.getByRole("alertdialog").or(mask(page)).filter({ hasText: "Die Preise gelten darin als fest" }), "Als Angebot übernehmen");
   await expect(page.getByText(/^AN-\d+/).filter({ visible: true }).first()).toBeVisible();
   await page.getByRole("tab", { name: "Belegfluss" }).click();
   await expect(page.getByRole("link", { name: /^KV-\d+, Kostenvoranschlag/ })).toBeVisible();
@@ -376,7 +376,7 @@ test("Materialpflege: Ersatzteil mit Lieferant, Staffelpreis und passendem Gerä
   await expect(page.getByText("50 %", { exact: true }).first()).toBeAttached();
 
   await press(page, "Geräte und Alternativen bearbeiten");
-  const fits = page.getByRole("dialog").last();
+  const fits = mask(page).last();
   await fits.getByRole("textbox", { name: "Hersteller" }).fill("Testmarke");
   await fits.getByRole("textbox", { name: "Modell" }).fill("T-100");
   await press(fits, "Sichern");

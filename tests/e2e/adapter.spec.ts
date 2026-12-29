@@ -1,25 +1,25 @@
 import AxeBuilder from "@axe-core/playwright";
 import { createServer } from "node:http";
 import { expect, type Page, test } from "@playwright/test";
-import { login, unique, watch } from "./helpers.ts";
+import { login, unique, watch, mask } from "./helpers.ts";
 
 watch();
 const axe = async (page: Page) => expect((await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze()).violations.map((v) => v.id)).toEqual([]);
 const shot = async (page: Page, name: string) => { if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}${name}.png` }); };
 const choose = async (page: Page, label: string, value: string | RegExp) => {
-  await page.getByRole("dialog").getByRole("combobox", { name: label, exact: true }).focus();
+  await mask(page).getByRole("combobox", { name: label, exact: true }).focus();
   await page.keyboard.press("F4");
   const option = page.getByRole("option", { name: value, exact: true });
   await option.click();
   await expect(option).toBeHidden();
 };
-const save = (page: Page) => page.getByRole("dialog").getByRole("button", { name: "Sichern" }).click();
+const save = (page: Page) => mask(page).getByRole("button", { name: "Sichern" }).click();
 
 test("Ereigniseingang: Alertmanager anbinden, Alarm wird ein Ticket", async ({ page, request, baseURL }) => {
   await login(page, "inhaber@nordlicht.example");
   await page.goto("/#/itsm-settings/events");
   await page.getByRole("button", { name: "Quelle anlegen" }).click();
-  const dialog = page.getByRole("dialog"), name = unique("Prometheus");
+  const dialog = mask(page), name = unique("Prometheus");
   await dialog.getByRole("textbox", { name: "Name" }).fill(name);
   await choose(page, "Art", "Prometheus Alertmanager");
   await choose(page, "Kunde der Quelle", /^Bäckerei Lindental GmbH/);
@@ -27,7 +27,7 @@ test("Ereigniseingang: Alertmanager anbinden, Alarm wird ein Ticket", async ({ p
   await shot(page, "source");
   await axe(page);
   await save(page);
-  const keys = page.getByRole("dialog", { name: "Schlüssel" }), address = await keys.getByRole("textbox", { name: "Adresse" }).inputValue(), key = await keys.getByRole("textbox", { name: "Schlüssel" }).inputValue();
+  const keys = mask(page, "Schlüssel"), address = await keys.getByRole("textbox", { name: "Adresse" }).inputValue(), key = await keys.getByRole("textbox", { name: "Schlüssel" }).inputValue();
   await expect(keys.getByText(/webhook_configs/)).toBeVisible();
   await shot(page, "key");
   await keys.getByRole("button", { name: "Schließen" }).click();
@@ -52,7 +52,7 @@ test("Geräteabgleich: Quelle anlegen, Vorschau ansehen, Auswahl übernehmen", a
     await login(page, "inhaber@nordlicht.example");
     await page.goto("/#/itsm-settings/devices");
     await page.getByRole("button", { name: "Gerätequelle anlegen" }).click();
-    const dialog = page.getByRole("dialog");
+    const dialog = mask(page);
     await dialog.getByRole("textbox", { name: "Name" }).first().fill(name);
     await choose(page, "Art", "Microsoft 365 (Intune)");
     await expect(dialog.getByRole("textbox", { name: "Verzeichnis-ID (Mandant)" })).toBeVisible();
@@ -71,7 +71,7 @@ test("Geräteabgleich: Quelle anlegen, Vorschau ansehen, Auswahl übernehmen", a
     await expect(row).toContainText("Täglich");
     await shot(page, "devices");
     await row.getByRole("button", { name: /Abrufen/ }).click();
-    const preview = page.getByRole("dialog", { name: /^Vorschau/ });
+    const preview = mask(page, /^Vorschau/);
     await expect(preview.getByText("Neu: 2 · Geändert: 0 · Unverändert: 0 · Fehlt in der Quelle: 0 · Nicht eindeutig: 2")).toBeVisible();
     await shot(page, "preview");
     await axe(page);
@@ -106,7 +106,7 @@ test("Wartung nach Grenzwert: Plan anlegen, Messwert löst einen Auftrag aus", a
   const { ID, Name, Partner } = await page.evaluate(async () => ((await (await fetch(`/odata/v4/ConfigurationItems?$select=ID,Name&$expand=Partner($select=Name)&$top=1&$orderby=Number&$filter=${encodeURIComponent("Type eq 'printer' and Present eq true and PartnerID ne null")}`)).json()) as { value: { ID: string; Name: string; Partner: { Name: string } }[] }).value[0]!);
   await page.goto("/#/workshop/maintenance?mode=plans");
   await page.getByRole("button", { name: "Wartungsplan anlegen" }).click();
-  const dialog = page.getByRole("dialog");
+  const dialog = mask(page);
   await dialog.getByPlaceholder("Kunden suchen").fill(Partner.Name);
   await page.getByRole("option", { name: new RegExp(Partner.Name) }).first().click();
   await dialog.getByRole("textbox", { name: "Titel" }).fill(title);

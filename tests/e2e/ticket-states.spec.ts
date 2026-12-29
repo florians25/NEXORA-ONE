@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
-import { login, unique, watch } from "./helpers.ts";
+import { login, unique, watch, mask } from "./helpers.ts";
 
 watch();
 test.setTimeout(80_000);
@@ -11,7 +11,7 @@ const axe = async (page: Page) => {
   expect(violations.map((v) => [v.id, v.nodes.map((n) => n.target.join(" ")).slice(0, 4)])).toEqual([]);
 };
 const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true }).filter({ visible: true });
-const dialog = (page: Page) => page.getByRole("dialog").last();
+const dialog = (page: Page) => mask(page).last();
 const choose = async (page: Page, label: string, option: RegExp) => {
   await dialog(page).getByRole("combobox", { name: label }).focus();
   await page.keyboard.press("F4");

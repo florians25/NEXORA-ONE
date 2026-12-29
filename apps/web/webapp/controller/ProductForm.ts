@@ -30,11 +30,11 @@ export async function editProduct(owner: SalesBase, existing?: Row): Promise<str
 	if (!(await owner.run(async () => { groups = await productGroups(); }))) return undefined;
 	const plain = ["Name", "Description", "Manufacturer", "ManufacturerNumber", "Gtin"], type = existing ? typeOf(existing) : "service";
 	const fields: Field[] = [
-		{ name: "Type", label: "sal.productKind", type: "select", options: PRODUCT_TYPES.map((key) => ({ key, text: owner.text(`sal.kind.${key}`) })) }, { name: "Name", label: "sal.product", required: true },
+		{ name: "Type", group: "masterData", label: "sal.productKind", type: "select", options: PRODUCT_TYPES.map((key) => ({ key, text: owner.text(`sal.kind.${key}`) })) }, { name: "Name", label: "sal.product", required: true },
 		{ name: "Description", label: "description", type: "area", maxLength: 5000, hint: "sal.productDescriptionHint" }, { name: "GroupID", label: "sal.group", type: "select", options: groups },
-		{ name: "UnitCode", label: "sal.unit", type: "select", options: UNITS.map(([key, text]) => ({ key, text })) }, { name: "SalesPrice", label: "sal.salesPrice", type: "number", required: true },
+		{ name: "UnitCode", label: "sal.unit", type: "select", options: UNITS.map(([key, text]) => ({ key, text })) }, { name: "SalesPrice", group: "mask.prices", label: "sal.salesPrice", type: "number", required: true },
 		...(costs ? [{ name: "PurchasePrice", label: "sal.purchasePrice", type: "number" as const, hint: "sal.unitCostHint" }] : []), { name: "TaxClass", label: "sal.taxClass", type: "select", options: taxClasses(owner) },
-		{ name: "PlannedMinutes", label: "sal.plannedMinutes", type: "number", hint: "sal.plannedHint", visible: "!!${r>/labor}" }, { name: "Construction", label: "sal.construction", type: "check", hint: "sal.constructionHint", visible: "!!${r>/labor}" },
+		{ name: "PlannedMinutes", group: "mask.stockDetails", label: "sal.plannedMinutes", type: "number", hint: "sal.plannedHint", visible: "!!${r>/labor}" }, { name: "Construction", label: "sal.construction", type: "check", hint: "sal.constructionHint", visible: "!!${r>/labor}" },
 		{ name: "ReverseChargeGoods", label: "sal.reverseCharge", type: "check", hint: "sal.reverseChargeHint", visible: "!!${r>/goods}" },
 		{ name: "Stocked", label: "sal.stocked", type: "check", hint: "sal.stockedHint", visible: "!!${r>/goods}" }, { name: "Tracking", label: "sal.trackingLabel", type: "select", options: ["none", "serial", "batch"].map((key) => ({ key, text: owner.text(`sal.tracking.${key}`) })), visible: "!!${r>/goods} && !!${r>/Stocked}" },
 		{ name: "Manufacturer", label: "sal.manufacturer", visible: "!!${r>/made}" }, { name: "ManufacturerNumber", label: "sal.manufacturerNumber", visible: "!!${r>/made}" }, { name: "Gtin", label: "sal.gtin", visible: "!!${r>/goods}", maxLength: 14 },

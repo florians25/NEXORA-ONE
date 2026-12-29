@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Locator, type Page, test } from "@playwright/test";
-import { expectClean, heading, login, portalLogin, unique, watch } from "./helpers.ts";
+import { expectClean, heading, login, portalLogin, unique, watch, mask } from "./helpers.ts";
 
 test.use({ viewport: { width: 1440, height: 1000 } });
 watch();
@@ -10,7 +10,7 @@ async function accessible(page: Page) {
   const { violations } = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();
   expect(violations.map((v) => `${v.id} ${v.nodes.map((n) => n.target.join(" ")).slice(0, 3).join(" | ")}`)).toEqual([]);
 }
-const dialog = (page: Page, name: string | RegExp) => page.getByRole("dialog", { name });
+const dialog = (page: Page, name: string | RegExp) => mask(page, name);
 const fill = (scope: Locator, label: string, value: string) => scope.getByRole("textbox", { name: new RegExp(`^${label}`) }).fill(value);
 const choose = async (page: Page, scope: Locator, label: string, option: string) => {
   await scope.getByRole("combobox", { name: new RegExp(`^${label}`) }).first().press("Alt+ArrowDown");
@@ -50,7 +50,7 @@ test("Vertrag anlegen, Position erfassen, aktivieren und abrechnen", async ({ pa
   await expect(page.getByText("99,00 €").filter({ visible: true }).first()).toBeVisible();
 
   await page.getByRole("button", { name: "Aktivieren" }).click();
-  await page.getByRole("alertdialog").or(page.getByRole("dialog")).getByRole("button", { name: "Aktivieren" }).click();
+  await page.getByRole("alertdialog").or(mask(page)).getByRole("button", { name: "Aktivieren" }).click();
   await expect(page.getByText("Aktiv", { exact: true }).filter({ visible: true }).first()).toBeVisible();
 
   await page.getByRole("button", { name: "Abrechnung vorbereiten" }).click();
@@ -59,7 +59,7 @@ test("Vertrag anlegen, Position erfassen, aktivieren und abrechnen", async ({ pa
   await expect(page.getByText(/noch ist nichts gebucht/i)).toBeVisible();
   await accessible(page);
   await page.getByRole("button", { name: "Freigeben und ausführen" }).click();
-  await page.getByRole("alertdialog").or(page.getByRole("dialog")).getByRole("button", { name: "Freigeben und ausführen" }).click();
+  await page.getByRole("alertdialog").or(mask(page)).getByRole("button", { name: "Freigeben und ausführen" }).click();
   await expect(page.getByText("Fertig", { exact: true }).filter({ visible: true }).first()).toBeVisible({ timeout: 40_000 });
   expectClean(page);
 });
@@ -84,7 +84,7 @@ test("Vertragsseite zeigt Konten, Perioden und Kosten; eine Zahlung wirkt erst n
   await expect(row).toContainText("Wartet auf Freigabe");
   expect(await free.innerText()).toBe(before);
   await row.getByRole("button", { name: "Freigeben" }).click();
-  await page.getByRole("alertdialog").or(page.getByRole("dialog")).getByRole("button", { name: "Freigeben" }).click();
+  await page.getByRole("alertdialog").or(mask(page)).getByRole("button", { name: "Freigeben" }).click();
   await expect(free).not.toHaveText(before);
   await expect(page.getByRole("row", { name: new RegExp(`Zahlung.*${receipt}`) }).last()).toContainText("+1.200,50 €");
   for (const [name, text] of [["Abrechnung", "Periodenkalender"], ["Leistungen", "Vereinbarte Leistungen"], ["Kosten und Marge", "Marge je Monat"], ["Vertragsverlauf", "Aktiviert"]]) {
@@ -105,7 +105,7 @@ test("Fremdkosten: Vorschlag übernehmen, Entwurf freigeben und zurücknehmen", 
   await accessible(page);
   await page.getByRole("button", { name: "Entwurf sichern" }).click();
   await page.getByRole("button", { name: "Freigeben" }).last().click();
-  await page.getByRole("alertdialog").or(page.getByRole("dialog")).getByRole("button", { name: "Freigeben" }).click();
+  await page.getByRole("alertdialog").or(mask(page)).getByRole("button", { name: "Freigeben" }).click();
   await expect(page.getByRole("button", { name: "Aufteilung zurücknehmen" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Aufteilen", exact: true })).toBeHidden();
   await page.getByRole("button", { name: "Aufteilung zurücknehmen" }).click();

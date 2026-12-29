@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { devices, expect, type Browser, type Page, test } from "@playwright/test";
-import { expectClean, heading, internal, login, portalLogin, problems, unique, watch } from "./helpers.ts";
+import { expectClean, heading, internal, login, portalLogin, problems, unique, watch, mask } from "./helpers.ts";
 import { Desk } from "./portal.arrange.ts";
 
 watch();
@@ -107,7 +107,7 @@ test("Melden mit Gerät, Standort und Foto; das Team sieht alles am Ticket", asy
   await page.getByRole("button", { name: "Absenden" }).click();
   await expect(heading(page, title)).toBeVisible();
   await page.getByRole("button", { name: "kasse.png" }).click();
-  await expect(page.getByRole("dialog").getByRole("img", { name: "kasse.png" })).toBeVisible();
+  await expect(mask(page).getByRole("img", { name: "kasse.png" })).toBeVisible();
   await accessible(page);
   await page.keyboard.press("Escape");
   await expect(page.getByRole("link", { name: "Kasse Filiale Potsdam" })).toBeVisible();
@@ -130,7 +130,7 @@ test("Genehmigen, ablehnen, widersprechen und zurückziehen", async ({ page, bas
   const status = page.locator("[id$=ticket--status]");
   const reason = async (button: string, text: string) => {
     await page.getByRole("button", { name: button }).click();
-    const dialog = page.getByRole("dialog");
+    const dialog = mask(page);
     await dialog.getByRole("button", { name: button }).click();
     await expect(dialog.getByRole("textbox")).toHaveAttribute("aria-invalid", "true"); // ohne Begründung geht es nicht
     problems.get(page)!.length = 0; // die 422 ist hier erwartet
@@ -209,7 +209,7 @@ test("Termin bestätigen und verschieben, Leistungsnachweis unterschreiben, nich
 
   await page.goto(`/portal/#/visits/${next}`);
   await page.getByRole("button", { name: "Anderen Termin vorschlagen" }).click();
-  const proposal = page.getByRole("dialog", { name: "Anderen Termin vorschlagen" });
+  const proposal = mask(page, "Anderen Termin vorschlagen");
   await proposal.getByRole("button", { name: "Vorschlag senden" }).click();
   await expect(proposal.getByLabel(/^Wunschtermin/)).toHaveAttribute("aria-invalid", "true");
   await proposal.getByLabel(/^Wunschtermin/).fill("2090-03-14T09:00");
@@ -221,7 +221,7 @@ test("Termin bestätigen und verschieben, Leistungsnachweis unterschreiben, nich
 
   await page.goto(`/portal/#/visits/${done}`);
   await page.getByRole("button", { name: "Leistung bestätigen" }).click();
-  const sign = page.getByRole("dialog");
+  const sign = mask(page);
   await expect(sign.getByRole("textbox", { name: "Name" })).toHaveValue("Mara Lindental");
   await accessible(page);
   const box = (await sign.locator("canvas").boundingBox())!;
@@ -247,7 +247,7 @@ test("Portalbenutzer: einladen, anmelden, Aufgaben ändern, sperren", async ({ p
   await expect(page.getByText("nordlicht.example")).toHaveCount(0);
   await accessible(page);
   await page.getByRole("button", { name: "Benutzer einladen" }).click();
-  const form = page.getByRole("dialog");
+  const form = mask(page);
   await form.getByRole("textbox", { name: "Name" }).fill(name);
   await form.getByRole("textbox", { name: "E-Mail" }).fill("technik@nordlicht.example");
   await accessible(page);
@@ -259,7 +259,7 @@ test("Portalbenutzer: einladen, anmelden, Aufgaben ändern, sperren", async ({ p
   const url = await page.getByRole("textbox", { name: "Einmal-Link" }).inputValue();
   expect(new URL(url).pathname).toBe("/portal/");
   await accessible(page);
-  await page.getByRole("dialog").getByRole("button", { name: "Schließen" }).click();
+  await mask(page).getByRole("button", { name: "Schließen" }).click();
   const row = page.getByRole("list", { name: "Portalbenutzer" }).getByRole("listitem").filter({ hasText: email });
   await expect(row).toContainText("Eingeladen");
 
@@ -279,8 +279,8 @@ test("Portalbenutzer: einladen, anmelden, Aufgaben ändern, sperren", async ({ p
   await page.reload();
   await expect(row).toContainText("Aktiv");
   await row.getByRole("button", { name: "Aufgaben ändern" }).click();
-  await page.getByRole("dialog").getByRole("checkbox", { name: "Freigeber" }).press("Space");
-  await page.getByRole("dialog").getByRole("button", { name: "Sichern" }).click();
+  await mask(page).getByRole("checkbox", { name: "Freigeber" }).press("Space");
+  await mask(page).getByRole("button", { name: "Sichern" }).click();
   await expect(row).toContainText("Freigeber");
   await row.getByRole("button", { name: "Sperren" }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Sperren" }).click();
@@ -319,7 +319,7 @@ test("Kostenvoranschlag: als Schätzung gekennzeichnet, PDF und Annahme", async 
   const [pdf] = await Promise.all([page.waitForEvent("popup"), page.getByRole("button", { name: "Kostenvoranschlag als PDF" }).click()]);
   await pdf.close();
   await page.getByRole("button", { name: "Kostenvoranschlag annehmen" }).click();
-  const form = page.getByRole("dialog", { name: "Kostenvoranschlag annehmen" });
+  const form = mask(page, "Kostenvoranschlag annehmen");
   await expect(form).toContainText("auf Grundlage des Kostenvoranschlags KV-");
   await form.getByRole("button", { name: "Kostenvoranschlag annehmen" }).click();
   await expect(page.getByText(/Angenommen von/)).toBeVisible();
@@ -361,7 +361,7 @@ test("Angebot: optionale Positionen mit Summe vom Server, Annahme mit Name und P
   problems.get(page)!.length = 0;
 
   await page.getByRole("button", { name: "Angebot annehmen" }).click();
-  const dialog = page.getByRole("dialog", { name: "Angebot annehmen" });
+  const dialog = mask(page, "Angebot annehmen");
   await expect(dialog.getByText("178,56 €")).toBeVisible();
   await expect(dialog.getByText("Mit den optionalen Positionen: Ersatzgerät")).toBeVisible();
   const shown = await dialog.locator("[id$=checksum]").textContent();
@@ -383,8 +383,8 @@ test("Angebot: optionale Positionen mit Summe vom Server, Annahme mit Name und P
 
   await page.goto(`/portal/#/quotes/${no}`);
   await page.getByRole("button", { name: "Ablehnen" }).click();
-  await page.getByRole("dialog").getByRole("textbox", { name: /nicht gepasst/ }).fill("Dieses Jahr nicht");
-  await page.getByRole("dialog").getByRole("button", { name: "Angebot ablehnen" }).click();
+  await mask(page).getByRole("textbox", { name: /nicht gepasst/ }).fill("Dieses Jahr nicht");
+  await mask(page).getByRole("button", { name: "Angebot ablehnen" }).click();
   await expect(page.getByText(/Abgelehnt von Mara Lindental am/)).toBeVisible();
   await page.goto("/portal/#/quotes");
   await expect(page.getByRole("list", { name: "Frühere Angebote" }).getByRole("listitem").filter({ hasText: other })).toContainText("Abgelehnt");
@@ -473,11 +473,11 @@ test("Konto: Passwort mit zweitem Faktor geschützt, Benachrichtigungen, Sprache
   await expect(box).toBeChecked({ checked: !before });
   await page.getByRole("button", { name: "Passwort ändern" }).click();
   await accessible(page);
-  await page.getByRole("dialog").getByRole("button", { name: "Abbrechen" }).click();
+  await mask(page).getByRole("button", { name: "Abbrechen" }).click();
   await page.getByRole("button", { name: "Authenticator-App einrichten" }).click();
   await expect(page.getByRole("img", { name: "QR-Code für die Authenticator-App" })).toBeVisible();
   await accessible(page);
-  await page.getByRole("dialog").getByRole("button", { name: "Abbrechen" }).click();
+  await mask(page).getByRole("button", { name: "Abbrechen" }).click();
 
   await page.goto("/portal/#/notifications");
   await expect(heading(page, "Benachrichtigungen")).toBeVisible();

@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
-import { expectClean, login, portalLogin, unique, watch } from "./helpers.ts";
+import { expectClean, login, portalLogin, unique, watch, mask } from "./helpers.ts";
 
 watch();
 test.slow();
@@ -11,7 +11,7 @@ const axe = async (page: Page) => {
   expect(violations.map((v) => [v.id, v.nodes.map((n) => n.target.join(" ")).slice(0, 4)])).toEqual([]);
 };
 const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true }).filter({ visible: true });
-const dialog = (page: Page) => page.getByRole("dialog").last();
+const dialog = (page: Page) => mask(page).last();
 
 test("Öffentliche Statusseite: einschalten, veröffentlichen, ohne Anmeldung lesen, Adresse erneuern", async ({ page, browser }) => {
   const service = unique("Hosting"), title = unique("Webserver langsam"), hidden = unique("Nur für Kunden");

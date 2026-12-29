@@ -1,13 +1,13 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
-import { expectClean, field, heading, login, problems, unique, watch } from "./helpers.ts";
+import { expectClean, field, heading, login, problems, unique, watch, mask } from "./helpers.ts";
 
 watch();
 
 async function createPartner(page: Page, name: string) {
   await page.goto("/#/partners");
   await page.getByRole("button", { name: "Geschäftspartner anlegen" }).click();
-  const dialog = page.getByRole("dialog");
+  const dialog = mask(page);
   await dialog.getByRole("textbox", { name: "Firmenname" }).fill(name);
   await dialog.getByRole("textbox", { name: "Straße und Hausnummer" }).fill("Testweg 1");
   await dialog.getByRole("textbox", { name: "Postleitzahl" }).fill("10115");
@@ -36,7 +36,7 @@ test("Kunde: Feldfehler, anlegen, bearbeiten, Standort und Kontakt, Historie, Su
   const name = unique("Tischlerei Eiche");
   await page.goto("/#/partners");
   await page.getByRole("button", { name: "Geschäftspartner anlegen" }).click();
-  const dialog = page.getByRole("dialog");
+  const dialog = mask(page);
   await dialog.getByRole("textbox", { name: "USt-IdNr." }).fill("DE123");
   await dialog.getByRole("button", { name: "Anlegen", exact: true }).click();
   await expect(dialog.getByRole("textbox", { name: "Firmenname" })).toHaveAttribute("aria-invalid", "true");
@@ -54,9 +54,9 @@ test("Kunde: Feldfehler, anlegen, bearbeiten, Standort und Kontakt, Historie, Su
   await expect(page.getByText("Telefon: – → +49 30 123")).toBeVisible();
 
   await page.getByRole("button", { name: "Ansprechpartner hinzufügen" }).click();
-  await page.getByRole("dialog").getByRole("textbox", { name: "Nachname" }).fill("Ahorn");
-  await page.getByRole("dialog").getByRole("button", { name: "Sichern" }).click();
-  await expect(page.getByRole("dialog")).toBeHidden();
+  await mask(page).getByRole("textbox", { name: "Nachname" }).fill("Ahorn");
+  await mask(page).getByRole("button", { name: "Sichern" }).click();
+  await expect(mask(page)).toBeHidden();
   await expect(page.getByText("Ahorn", { exact: true }).first()).toBeVisible();
 
   await page.reload();
@@ -102,7 +102,7 @@ test("Benutzer einladen und über den Einmal-Link anmelden", async ({ page, brow
   await login(page, "inhaber@nordlicht.example");
   await page.goto("/#/users");
   await page.getByRole("button", { name: "Benutzer einladen" }).click();
-  const dialog = page.getByRole("dialog");
+  const dialog = mask(page);
   const email = `${unique("neu").replace(" ", "")}@nordlicht.example`;
   await dialog.getByRole("textbox", { name: "Name", exact: true }).fill("Noor Weber");
   await dialog.getByRole("textbox", { name: "E-Mail" }).fill(email);
@@ -158,7 +158,7 @@ test("Eigener Text je Belegart: hinterlegen und wieder entfernen", async ({ page
   await page.goto("/#/company");
   const row = page.getByRole("row").filter({ hasText: "Angebot" });
   await row.click();
-  const dialog = page.getByRole("dialog", { name: "Angebot" });
+  const dialog = mask(page, "Angebot");
   await dialog.getByRole("textbox", { name: "Schlusstext" }).fill("Wir freuen uns auf Ihren Auftrag.");
   await dialog.getByRole("button", { name: "Sichern" }).click();
   await expect(row).toContainText("Wir freuen uns auf Ihren Auftrag.");
@@ -173,7 +173,7 @@ test("Ein eben geöffneter Dialog holt den Fokus nicht aus dem schon gewählten 
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await login(page, "inhaber@nordlicht.example");
   await page.goto("/#/company");
-  const row = page.getByRole("row").filter({ hasText: "Auftragsbestätigung" }), dialog = page.getByRole("dialog", { name: "Auftragsbestätigung" });
+  const row = page.getByRole("row").filter({ hasText: "Auftragsbestätigung" }), dialog = mask(page, "Auftragsbestätigung");
   for (const _ of [1, 2]) {
     await expect(row).toBeVisible();
     // Sofort nach dem Erscheinen in das zweite Feld gehen, noch während sich der Dialog öffnet
@@ -213,13 +213,13 @@ for (const scheme of ["light", "dark"] as const)
         await expect(heading(page, title)).toBeVisible();
         if (open && open !== "row") {
           await page.getByRole("button", { name: open }).click();
-          await expect(page.getByRole("dialog")).toBeVisible();
+          await expect(mask(page)).toBeVisible();
         }
         // Der verborgene Rahmen des Datei-Uploads wird nie "networkidle", auch nicht auf den Seiten danach; darum steht diese Seite am Schluss, und dort zeigt das geladene Briefpapier das Ende an
         if (hash === "company") await expect(page.getByText(/^#[0-9a-f]{6}$/)).toBeVisible();
         else await page.waitForLoadState("networkidle");
         await scan(open === "Ticket anlegen" ? open : title);
-        if (open === "Ticket anlegen") await page.getByRole("dialog").getByRole("button", { name: "Abbrechen" }).click();
+        if (open === "Ticket anlegen") await mask(page).getByRole("button", { name: "Abbrechen" }).click();
       }
       expect(findings).toEqual([]);
     });

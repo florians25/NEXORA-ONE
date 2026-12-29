@@ -1,5 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
+import { mask } from "./helpers";
 
 const PASSWORD = "Demo-Zugang-2026!";
 const unique = (label: string) => `${label} ${Date.now().toString(36)}${Math.floor(Math.random() * 1000)}`;
@@ -31,7 +32,7 @@ async function accessible(page: Page) {
 async function createAsset(page: Page, name: string) {
   await page.goto("/#/assets");
   await page.getByRole("button", { name: "Gerät anlegen" }).click();
-  const dialog = page.getByRole("dialog");
+  const dialog = mask(page);
   // Nach dem Öffnen setzt der Dialog den Fokus auf das erste Feld; vorher Getipptes landet sonst dort
   await expect(dialog.getByRole("combobox", { name: "Kunde" })).toBeFocused();
   await dialog.getByRole("combobox", { name: "Kunde" }).fill("Bäckerei Lindental GmbH");
@@ -48,7 +49,7 @@ test("Geräte: anlegen, bearbeiten, Beziehung, Auswirkung, Filter in der URL", a
   await createAsset(page, guest);
 
   await page.getByRole("button", { name: "Bearbeiten" }).click();
-  const dialog = page.getByRole("dialog");
+  const dialog = mask(page);
   await dialog.getByRole("textbox", { name: "Seriennummer" }).fill("SN-E2E");
   await dialog.getByRole("button", { name: "Sichern" }).click();
   await expect(dialog).toBeHidden();

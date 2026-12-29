@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { devices, expect, type Locator, type Page, test } from "@playwright/test";
-import { expectClean, heading, login, openSection, portalLogin, unique, watch } from "./helpers.ts";
+import { expectClean, heading, login, openSection, portalLogin, unique, watch, mask } from "./helpers.ts";
 
 test.use({ viewport: { width: 1440, height: 1000 } });
 watch();
@@ -14,7 +14,7 @@ async function accessible(page: Page, narrow = false) {
   const { violations } = await scan.withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();
   expect(violations.map((v) => `${v.id} ${v.nodes.map((n) => n.target.join(" ")).slice(0, 3).join(" | ")}`)).toEqual([]);
 }
-const dialog = (page: Page, name: string | RegExp) => page.getByRole("dialog", { name });
+const dialog = (page: Page, name: string | RegExp) => mask(page, name);
 const fill = (scope: Locator, label: string, value: string) => scope.getByRole("textbox", { name: new RegExp(`^${label}`) }).fill(value);
 const choose = async (page: Page, scope: Locator, label: string, option: string) => {
   await scope.getByRole("combobox", { name: new RegExp(`^${label}`) }).first().press("Alt+ArrowDown");

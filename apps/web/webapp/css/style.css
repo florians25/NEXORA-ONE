@@ -280,7 +280,14 @@ button.nxKpi:focus-visible { outline: 2px solid var(--sapContent_FocusColor); ou
 @media (max-width: 800px) { .nxFinMatch { grid-template-columns: minmax(0, 1fr); } }
 /* Einkauf und Lager: Positionskarten in Dialogen, Suche, Kopfbereich */
 .purLines { display: flex; flex-direction: column; }
-.purLine { border-top: 1px solid var(--sapGroup_ContentBorderColor); padding: 0.375rem 0 0.625rem; }
+.purLine { border-top: 1px solid var(--sapGroup_ContentBorderColor); padding: 0.5rem 0 0.625rem; display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 0.75rem; align-items: center; }
+.purLine > .sapMTitle { grid-column: 1; }
+.purLine > .purGrid { grid-column: 1; grid-row: 2; }
+.purLine > .sapMBtn { grid-column: 2; grid-row: 1 / span 2; }
+.purLine.purNamed { grid-template-columns: 1.5rem minmax(0, 1fr) auto; }
+.purNamed > .sapMTitle { color: var(--sapContent_LabelColor); }
+.purNamed > .purGrid { grid-column: 2; grid-row: 1; }
+.purNamed > .sapMBtn { grid-column: 3; grid-row: 1; }
 .purGrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(9.5rem, 100%), 1fr)); gap: 0.25rem 1rem; align-items: start; }
 .purCell { min-width: 0; }
 .purCell .sapMInputBase, .purCell .sapMSlt { width: 100%; }
@@ -477,3 +484,37 @@ button.nxKpi:focus-visible { outline: 2px solid var(--sapContent_FocusColor); ou
 /* Auf dem Blau gewählter Zeilen reicht der Kontrast von Nebentext, grauem, blauem und grünem Status sonst nicht */
 .sapMLIB.sapMLIBSelected .sapMObjectIdentifierText .sapMText,
 .sapMLIB.sapMLIBSelected :is(.sapMObjStatusNone, .sapMObjStatusInformation, .sapMObjStatusSuccess) .sapMObjStatusText { color: var(--sapTextColor); text-shadow: none; }
+
+/* ── Eingabeseiten ── */
+.nxFormHost { display: none; }
+.nxFormHost.nxFormOpen { display: block; position: absolute; inset: 0; z-index: 2; }
+.nxFormHost.nxFormOpen, .nxFormLayer { background: var(--sapTile_Background); }
+.sapMNav:has(~ .nxFormOpen) { visibility: hidden; }
+.nxFormLayer { position: absolute; inset: 0; }
+.nxFormBelow { visibility: hidden; }
+.nxMask { height: 100%; display: flex; flex-direction: column; }
+.nxMaskHead { flex: none; display: flex; align-items: center; gap: 0.5rem; padding: 0.75rem 1.5rem 0.75rem 1rem; background: var(--sapObjectHeader_Background); border-bottom: 1px solid var(--sapObjectHeader_BorderColor); }
+.nxMaskTitle { margin: 0; font: 700 1.25rem/1.4 var(--sapFontHeaderFamily, var(--sapFontFamily)); color: var(--sapTitleColor); outline: none; }
+.nxMaskNote { margin: 0; color: var(--sapContent_LabelColor); font-size: 0.875rem; }
+.nxMaskBody { flex: 1 1 0; min-height: 0; overflow: auto; padding: 1rem 1.5rem 2rem; }
+.nxMaskSheet { max-width: 90rem; display: flex; flex-direction: column; gap: 1rem; }
+.nxMaskSheet > .sapUiForm, .nxMaskSheet > .purEditor, .nxMaskSheet > .sapMList, .nxMaskSheet > .nxStack { margin: 0; box-sizing: border-box; }
+.nxMaskSheet > .purEditor { padding: 1rem; border-top: 1px solid var(--sapGroup_ContentBorderColor); }
+.nxMask .sapMCb, .sapMDialog .sapUiForm .sapMCb { max-width: 100%; }
+.nxMaskSheet > .sapUiForm, .nxMaskSheet > .sapUiForm > *, .sapUxAPObjectPageLayout .sapUiForm, .sapUxAPObjectPageLayout .sapUiForm > * { background: transparent; }
+.nxMaskSheet .sapUiFormTitle { font-weight: 700; }
+.nxMaskFoot { flex: none; display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 0.5rem; padding: 0.5rem 1.5rem; background: var(--sapPageFooter_Background); border-top: 1px solid var(--sapPageFooter_BorderColor); }
+.sapTntToolPageMain { position: relative; }
+@media (max-width: 599px) { .nxMaskHead, .nxMaskBody { padding-left: 0.5rem; padding-right: 0.5rem; } }
+
+/* ── Detailseiten: leere Angaben, Fenster ── */
+.nxEmpty.nxEmpty { display: none; }
+.sapMDialog .sapMDialogTitleGroup .sapMDialogTitle, .sapMDialog > header .sapMTitle { font-weight: 700; }
+.nxMaskStrip.sapMMsgStrip { margin: 0; }
+.sapMDialog .nxMaskStrip.sapMMsgStrip { margin: 1rem 1rem 0; width: auto; }
+/* Inhalt der Detailseiten: eine ruhige Fläche, Themen durch Linien getrennt */
+.sapUxAPObjectPageLayout.sapUxAPObjectPageLayout, .sapUxAPObjectPageLayout .sapUxAPObjectPageWrapper { background: var(--sapTile_Background); }
+.sapUxAPObjectPageSubSection + .sapUxAPObjectPageSubSection { border-top: 1px solid var(--sapGroup_ContentBorderColor); }
+.sapUxAPObjectPageSubSectionTitle.sapUxAPObjectPageSubSectionTitle { font-weight: 700; font-size: 1rem; }
+.sapUxAPObjectPageSubSection .sapUxAPObjectPageSubSectionHeaderToolbar.sapMTB.sapMTB { background: transparent; }
+.sapUxAPObjectPageLayout .sapUiFormTitle { font-weight: 700; }

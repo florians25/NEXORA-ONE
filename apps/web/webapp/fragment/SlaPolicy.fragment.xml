@@ -1,7 +1,7 @@
-<core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core" xmlns:form="sap.ui.layout.form" xmlns:app="http://schemas.sap.com/sapui5/extension/sap.ui.core.CustomData/1">
-	<Dialog id="slaPolicy" title="{i18n>slaPolicy}" contentWidth="52rem">
-		<content>
-			<form:SimpleForm editable="true" layout="ResponsiveGridLayout" labelSpanL="5" labelSpanM="5" labelSpanS="12" columnsL="2" columnsM="2">
+<core:FragmentDefinition xmlns="sap.m" xmlns:nx="nexora.web.control" xmlns:core="sap.ui.core" xmlns:form="sap.ui.layout.form" xmlns:app="http://schemas.sap.com/sapui5/extension/sap.ui.core.CustomData/1">
+	<nx:FormPage id="slaPolicy" title="{i18n>slaPolicy}">
+		<nx:content>
+			<form:SimpleForm editable="true" layout="ColumnLayout" columnsXL="2" labelSpanL="5" labelSpanM="5" labelSpanS="12" columnsL="2" columnsM="2">
 				<core:Title text="{i18n>general}"/>
 				<Label text="{i18n>name}" required="true"/><Input value="{policy>/name}" app:field="name" maxLength="100"/>
 				<Label text="{i18n>defaultPolicy}"/><CheckBox text="{i18n>defaultPolicyHint}" selected="{policy>/isDefault}" editable="{= !${policy>/wasDefault} }" wrapping="true"/>
@@ -27,8 +27,8 @@
 				<Label text="{i18n>priority.3}"/><Input type="Number" value="{policy>/resolutionMinutes/2}"/>
 				<Label text="{i18n>priority.4}"/><Input type="Number" value="{policy>/resolutionMinutes/3}"/>
 			</form:SimpleForm>
-		</content>
-		<beginButton><Button id="savePolicy" text="{i18n>save}" type="Emphasized" press=".onSavePolicy"/></beginButton>
-		<endButton><Button text="{i18n>cancel}" press=".onCloseDialog"/></endButton>
-	</Dialog>
+		</nx:content>
+		<nx:beginButton><Button id="savePolicy" text="{i18n>save}" type="Emphasized" press=".onSavePolicy"/></nx:beginButton>
+		<nx:endButton><Button text="{i18n>cancel}" press=".onCloseDialog"/></nx:endButton>
+	</nx:FormPage>
 </core:FragmentDefinition>

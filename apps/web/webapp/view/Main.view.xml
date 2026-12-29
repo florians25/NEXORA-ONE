@@ -165,6 +165,6 @@
 				</tnt:NavigationList>
 			</tnt:SideNavigation>
 		</tnt:sideContent>
-		<tnt:mainContents><NavContainer id="pages"/></tnt:mainContents>
+		<tnt:mainContents><NavContainer id="pages"/><nx:FormHost/></tnt:mainContents>
 	</tnt:ToolPage>
 </mvc:View>

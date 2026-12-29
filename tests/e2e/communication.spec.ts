@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Browser, type Page } from "@playwright/test";
-import { expectClean, field, heading, internal, login, portalLogin, problems, unique, watch } from "./helpers.ts";
+import { expectClean, field, heading, internal, login, portalLogin, problems, unique, watch, mask } from "./helpers.ts";
 
 watch();
 const second = async (browser: Browser) => (await browser.newContext({ locale: "de-DE" })).newPage();
@@ -51,14 +51,14 @@ test("Dateien und Glocke: Kunde hängt an, Technik wird benachrichtigt, Internes
     await tech.reload();
     await expect(bell).toHaveAccessibleName(/\d+ ungelesen/);
     await bell.click();
-    await expect(tech.getByRole("dialog").getByText(new RegExp(title)).first()).toBeVisible({ timeout: 2000 });
+    await expect(mask(tech).getByText(new RegExp(title)).first()).toBeVisible({ timeout: 2000 });
   }).toPass({ timeout: 25_000 });
-  await tech.getByRole("dialog").getByText(new RegExp(title)).first().click();
+  await mask(tech).getByText(new RegExp(title)).first().click();
   await expect(heading(tech, title)).toBeVisible();
   expect(tech.url()).toBe(new URL(url, page.url()).href);
 
   await files(tech).getByRole("link", { name: "Foto Büro.png" }).click();
-  await expect(tech.getByRole("dialog").getByRole("img", { name: "Foto Büro.png" })).toBeVisible();
+  await expect(mask(tech).getByRole("img", { name: "Foto Büro.png" })).toBeVisible();
   await tech.keyboard.press("Escape");
 
   // Ablegen mit der Maus; ohne Häkchen bleibt die Datei intern
@@ -132,7 +132,7 @@ test("Einstellungen: Versandart, Vorlage mit Vorschau, Eskalation, Aufgaben", as
 
   await page.getByRole("tab", { name: "Eskalation" }).click();
   await page.getByRole("button", { name: "Stufe hinzufügen" }).click();
-  const dialog = page.getByRole("dialog");
+  const dialog = mask(page);
   await dialog.getByRole("spinbutton").fill("45");
   await page.keyboard.press("Tab");
   await dialog.getByRole("button", { name: "Sichern" }).click();
@@ -240,14 +240,14 @@ for (const scheme of ["light", "dark"] as const)
     }
     await page.goto("/#/communication/escalation");
     await page.getByRole("button", { name: "Stufe hinzufügen" }).click();
-    await expect(page.getByRole("dialog")).toBeVisible();
+    await expect(mask(page)).toBeVisible();
     await scan("Stufe");
     await page.keyboard.press("Escape");
     await page.goto("/#/notifications");
     await expect(heading(page, "Benachrichtigungen")).toBeVisible();
     await scan("Benachrichtigungen");
     await bellOf(page).click();
-    await expect(page.getByRole("dialog")).toBeVisible();
+    await expect(mask(page)).toBeVisible();
     await scan("Glocke");
     expect(findings).toEqual([]);
   });
@@ -342,9 +342,9 @@ test("Rückläufer: Ticket, Ansprechpartner und Postausgang zeigen sie, vor dem 
   };
   await page.goto("/#/communication/outgoing");
   await page.getByRole("row").filter({ hasText: "Adresse unzustellbar" }).click();
-  await expect(page.getByRole("dialog").getByText("5.1.1 · 550 User unknown")).toBeVisible();
+  await expect(mask(page).getByText("5.1.1 · 550 User unknown")).toBeVisible();
   await axe();
-  await page.getByRole("dialog").getByRole("button", { name: "Schließen" }).click();
+  await mask(page).getByRole("button", { name: "Schließen" }).click();
 
   const ticket = (await get("/odata/v4/Tickets?$filter=Status eq 'new' or Status eq 'open'&$top=1")).value[0] ?? (await get("/odata/v4/Tickets?$top=1")).value[0]!;
   await page.goto(`/#/tickets/${ticket.ID}`);
@@ -355,7 +355,7 @@ test("Rückläufer: Ticket, Ansprechpartner und Postausgang zeigen sie, vor dem 
   const row = page.locator("[id$=contacts-tblBody] tr").filter({ hasText: email });
   await expect(row.getByText("Unzustellbar")).toBeVisible();
   await row.click();
-  const dialog = page.getByRole("dialog");
+  const dialog = mask(page);
   await expect(dialog.getByText("als unzustellbar gemeldet (5.1.1)")).toBeVisible();
   await axe();
   await dialog.getByRole("button", { name: "Adresse ist wieder erreichbar" }).click();

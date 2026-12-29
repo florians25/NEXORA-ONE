@@ -1,7 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
-import { choose, expectClean, login, openSection, unique, watch } from "./helpers.ts";
+import { choose, expectClean, login, openSection, unique, watch, mask } from "./helpers.ts";
 
 watch();
 test.setTimeout(60_000);
@@ -12,7 +12,7 @@ const axe = async (page: Page) => {
   expect(violations.map((v) => [v.id, v.nodes.map((n) => n.target.join(" ")).slice(0, 4)])).toEqual([]);
 };
 const button = (page: Page, name: string | RegExp) => page.getByRole("button", { name, exact: true }).filter({ visible: true });
-const dialog = (page: Page) => page.getByRole("dialog").last();
+const dialog = (page: Page) => mask(page).last();
 const photo = (name: string) => ({ name, mimeType: "image/jpeg", buffer: readFileSync(new URL("../../apps/api/test/fixtures/kassenbon.jpg", import.meta.url)) });
 /** Legt einen Auftrag über die Schnittstelle an */
 async function makeOrder(page: Page, title: string): Promise<string> {
@@ -45,7 +45,7 @@ test("Fotos vorher und nachher, Leistungsnachweis erstellen und per E-Mail sende
     await dialog(page).getByRole("textbox", { name: "Beschriftung" }).fill(caption);
     if (phase === "Vorher") { await shot(page, "add"); await axe(page); }
     await button(page, "Hochladen").click();
-    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await expect(mask(page)).toHaveCount(0);
   };
   await add(["a.jpg"], "Vorher", "Alter Switch");
   await add(["b.jpg", "c.jpg"], "Nachher", "Neuer Switch");
@@ -81,7 +81,7 @@ test("Fotos vorher und nachher, Leistungsnachweis erstellen und per E-Mail sende
     await expect(recipient).toHaveValue("technik@lindental.example");
     await button(page, "Abbrechen").click();
   }
-  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(mask(page)).toHaveCount(0);
   await shot(page, "sent");
   await axe(page);
 });
@@ -92,11 +92,11 @@ test("Kalender-Abo einrichten, abrufen und beenden", async ({ page, request }) =
   await button(page, "Termine im Kalender").click();
   await expect(dialog(page).getByText(/Noch nicht eingerichtet|Eingerichtet am/)).toBeVisible();
   // Reste eines abgebrochenen Laufs
-  if (await button(page, "Abo beenden").isVisible()) { await button(page, "Abo beenden").click(); await expect(page.getByRole("dialog")).toHaveCount(0); await button(page, "Termine im Kalender").click(); }
+  if (await button(page, "Abo beenden").isVisible()) { await button(page, "Abo beenden").click(); await expect(mask(page)).toHaveCount(0); await button(page, "Termine im Kalender").click(); }
   await shot(page, "calendar");
   await axe(page);
   await button(page, "Abo einrichten").click();
-  await expect(page.getByRole("dialog", { name: "Adresse für Ihren Kalender" })).toBeVisible();
+  await expect(mask(page, "Adresse für Ihren Kalender")).toBeVisible();
   const url = await dialog(page).getByRole("textbox").inputValue();
   expect(url).toMatch(/\/api\/v1\/calendar\.ics\?key=[\w-]{43}$/);
   await shot(page, "address");
@@ -107,7 +107,7 @@ test("Kalender-Abo einrichten, abrufen und beenden", async ({ page, request }) =
   await button(page, "Termine im Kalender").click();
   await expect(dialog(page).getByText(/zuletzt abgerufen/)).toBeVisible();
   await button(page, "Abo beenden").click();
-  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(mask(page)).toHaveCount(0);
   expect((await request.get(path)).status()).toBe(404);
   expectClean(page);
 });

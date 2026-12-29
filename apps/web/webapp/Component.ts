@@ -13,6 +13,7 @@ import { ApiError, request } from "./service/Api";
 import { showMaintenance } from "./service/MaintenanceNotice";
 import { keepDialogFocus } from "./service/dialogFocus";
 import { nameSuggestionLists } from "./service/suggestions";
+import { tidyPages } from "./service/tidyPages";
 
 /**
  * @namespace nexora.web
@@ -77,6 +78,7 @@ export default class Component extends UIComponent {
 		this.setModel(new ODataModel({ serviceUrl: "/odata/v4/", operationMode: "Server", autoExpandSelect: true, earlyRequests: true }));
 		await this.rootControlLoaded();
 		this.getRouter().attachBypassed(() => void this.getTargets()!.display("notFound"));
+		tidyPages(this);
 		this.getRouter().initialize();
 		void startMaintenance(true);
 	}

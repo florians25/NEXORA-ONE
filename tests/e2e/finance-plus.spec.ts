@@ -1,7 +1,7 @@
 import { localDay } from "@nexora/domain";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
-import { choose, login, portalLogin, unique, watch } from "./helpers.ts";
+import { choose, login, portalLogin, unique, watch, mask } from "./helpers.ts";
 
 watch();
 async function accessible(page: Page) {
@@ -24,7 +24,7 @@ test("Eingangsrechnung ohne Steuer: Steuerschuld prüfen und entscheiden", async
   expect(made.status, JSON.stringify(made.body)).toBe(201);
   await page.goto(`/#/purchase/invoices/${made.body.id as string}`);
   await page.getByRole("button", { name: "Steuerschuld prüfen" }).click();
-  const form = page.getByRole("dialog", { name: /Steuerschuld prüfen/ });
+  const form = mask(page, /Steuerschuld prüfen/);
   await expect(form.getByText("Auf dieser Rechnung steht keine Umsatzsteuer.")).toBeVisible();
   await accessible(page);
   await choose(page, form, "Steuerschuld", "Keine Steuerschuld");
@@ -39,7 +39,7 @@ test("Fakturavorrat: Teilmenge abtrennen und wieder zusammenführen; Kontoauszug
   await page.goto("/#/finance/billables");
   const joins = page.getByRole("link", { name: "Zusammenführen" });
   await page.getByRole("link", { name: "Teilen" }).first().click();
-  const form = page.getByRole("dialog", { name: /Nur einen Teil abrechnen/ });
+  const form = mask(page, /Nur einen Teil abrechnen/);
   await form.getByRole("textbox", { name: "Menge, die jetzt berechnet wird" }).fill("0,25");
   await accessible(page);
   await form.getByRole("button", { name: "Teilen" }).click();

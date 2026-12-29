@@ -1,6 +1,6 @@
-<core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core">
-	<Dialog id="projectItem" title="{path: 'i>/kind', formatter: '.pf.kind'}: {i>/name}" contentWidth="46rem" class="sapUiContentPadding" afterClose=".onItemClosed">
-		<content><VBox renderType="Bare" class="nxStack">
+<core:FragmentDefinition xmlns="sap.m" xmlns:nx="nexora.web.control" xmlns:core="sap.ui.core">
+	<nx:FormPage id="projectItem" title="{path: 'i>/kind', formatter: '.pf.kind'}: {i>/name}" afterClose=".onItemClosed">
+		<nx:content><VBox renderType="Bare" class="nxStack">
 			<VBox renderType="Bare" class="nxTotals">
 				<ObjectStatus title="{i18n>status}" text="{path: 'i>/status', formatter: '.pf.itemStatus'}" state="{path: 'i>/status', formatter: '.pf.itemState'}"/><ObjectAttribute title="{i18n>prj.start}" text="{path: 'i>/start', formatter: '.pf.day'}"/><ObjectAttribute title="{i18n>prj.end}" text="{path: 'i>/end', formatter: '.pf.day'}"/>
 				<ObjectAttribute title="{i18n>prj.progress}" text="{path: 'i>/progress', formatter: '.pf.percent'}"/><ObjectAttribute title="{i18n>prj.assignee}" text="{= ${i>/assignee} || '–' }" visible="{i>/leaf}"/>
@@ -16,14 +16,14 @@
 				<columns><Column importance="High" width="8rem"><Text text="{i18n>prj.dep.direction}"/></Column><Column importance="High"><Text text="{i18n>prj.item.name}"/></Column><Column importance="Medium"><Text text="{i18n>prj.dep.type}"/></Column><Column importance="High" width="4rem" popinDisplay="WithoutHeader"><core:InvisibleText text="{i18n>actions}"/></Column></columns>
 				<items><ColumnListItem vAlign="Middle"><Text text="{i>direction}"/><Text text="{i>name}"/><Text text="{i>typeText}"/><Button icon="sap-icon://decline" type="Transparent" tooltip="{i18n>prj.dep.remove}: {i>name}" press=".onRemoveDependency" visible="{i>mayWrite}"/></ColumnListItem></items>
 			</Table>
-		</VBox></content>
-		<buttons>
+		</VBox></nx:content>
+		<nx:buttons>
 			<Button id="itemReport" text="{i18n>prj.report}" type="Emphasized" press=".onReportItem" visible="{i>/mayReport}"/>
 			<Button id="itemTrack" text="{i18n>timer.start}" press=".onTrackItem" visible="{i>/mayTrack}"/>
 			<Button id="itemAccept" text="{i18n>prj.acceptance.record}" press=".onAcceptItem" visible="{i>/mayAccept}"/>
 			<Button id="itemEdit" text="{i18n>edit}" press=".onEditItem" visible="{i>/mayWrite}"/>
 			<Button id="itemMore" text="{i18n>prj.do.more}" press=".onItemMenu" ariaHasPopup="Menu" visible="{i>/mayWrite}"/>
 			<Button text="{i18n>time.close}" press=".onCloseItem"/>
-		</buttons>
-	</Dialog>
+		</nx:buttons>
+	</nx:FormPage>
 </core:FragmentDefinition>

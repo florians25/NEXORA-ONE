@@ -1,7 +1,6 @@
 import Button from "sap/m/Button";
 import CheckBox from "sap/m/CheckBox";
 import DatePicker from "sap/m/DatePicker";
-import HBox from "sap/m/HBox";
 import Input from "sap/m/Input";
 import type { Input$SuggestEvent } from "sap/m/Input";
 import Label from "sap/m/Label";
@@ -54,7 +53,7 @@ export interface LinesOptions {
 export interface Product { ID: string; Number: string; Name: string; Unit: string; Tracking: string; Available: number }
 
 /**
- * Bearbeitung von Positionen in einem Dialog. Jede Position ist eine Karte mit beschrifteten Feldern:
+ * Bearbeitung von Positionen in einem Dialog. Jede Position ist eine Zeile mit Nummer, beschrifteten Feldern und Löschen:
  * das bricht auf dem Telefon um, ohne dass Spalten verrutschen.
  */
 export default function linesEditor(owner: BaseController, options: LinesOptions): Control {
@@ -110,17 +109,18 @@ export default function linesEditor(owner: BaseController, options: LinesOptions
 			path: root, templateShareable: false,
 			factory: (_id: string, context: Context) => {
 				const index = Number(context.getPath().split("/").pop());
-				const head = new HBox({ renderType: "Bare", alignItems: "Center", justifyContent: "SpaceBetween", items: [
-					new Title({ text: options.heading, level: "H4", titleStyle: "H6", wrapping: true }),
-					...(options.removable ? [new Button({ icon: "sap-icon://delete", type: "Transparent", tooltip: text("pur.removeLine"), press: (event) => {
+				// Steht die Bezeichnung schon als Feld in der Zeile, genügt die Nummer
+				const named = options.fields.some((f) => f.type !== "info" && f.name === /^\{= \$\{r>(\w+)\} \|\||^\{r>(\w+)\}$/.exec(options.heading)?.slice(1).find(Boolean));
+				const head = new Title({ text: named ? String(index + 1) : options.heading, level: "H4", titleStyle: "H6", wrapping: true });
+				const remove = options.removable ? [new Button({ icon: "sap-icon://delete", type: "Transparent", tooltip: text("pur.removeLine"), press: (event) => {
 						const at = (event.getSource() as Control).getBindingContext("r") as Context, model = at.getModel() as JSONModel;
 						model.setProperty(`/${options.path}`, (model.getProperty(`/${options.path}`) as object[]).filter((x) => x !== at.getObject()));
-					} })] : [])
-				] });
+				} })] : [];
 				const grid = new VBox({ renderType: "Bare", items: options.fields.map((f) => cell(f, index)) });
 				grid.addStyleClass("purGrid");
-				const card = new VBox({ renderType: "Bare", items: [head, grid] });
+				const card = new VBox({ renderType: "Bare", items: [head, grid, ...remove] });
 				card.addStyleClass("purLine");
+				if (named) card.addStyleClass("purNamed");
 				return card;
 			}
 		}

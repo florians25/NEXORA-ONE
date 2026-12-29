@@ -17,6 +17,8 @@ import Item from "sap/ui/core/Item";
 import ListItem from "sap/ui/core/ListItem";
 import SimpleForm from "sap/ui/layout/form/SimpleForm";
 import JSONModel from "sap/ui/model/json/JSONModel";
+import CoreTitle from "sap/ui/core/Title";
+import FormPage from "../control/FormPage";
 import ScanButton from "../control/ScanButton";
 import { request } from "../service/Api";
 import { scanInto } from "../service/camera";
@@ -36,6 +38,8 @@ export interface Field {
 	hint?: string;
 	/** Textfeld mit Kamerascan: je Code eine Zeile */
 	scan?: boolean;
+	/** Beginnt auf Eingabeseiten einen neuen Block mit dieser Überschrift (i18n-Schlüssel) */
+	group?: string;
 	/** Beschriftung aus Daten statt aus den Texten */
 	caption?: string;
 }
@@ -51,8 +55,10 @@ export interface RecordOptions {
 	changed?: (name: string, model: JSONModel) => void | Promise<void>;
 	remove?: { text: string; action: () => Promise<unknown> };
 	extra?: Control[];
-	/** Breite Dialoge zeigen die Felder zweispaltig */
+	/** Viele Felder oder Positionen: als Eingabeseite mit mehreren Spalten */
 	wide?: boolean;
+	/** Eingabeseite (true) oder Fenster (false) erzwingen; ohne Angabe entscheidet der Umfang, Anlagen sind immer Seiten */
+	page?: boolean;
 }
 
 /** Ortszeit für Datumsfelder "yyyy-MM-ddTHH:mm" */
@@ -124,11 +130,14 @@ export function openRecord(owner: BaseController, options: RecordOptions): Promi
 		}
 	};
 	model.setProperty("/options", { ...(options.data.options as object | undefined), ...Object.fromEntries(options.fields.filter((f) => f.options).map((f) => [f.name, f.options])) });
-	// Das zweispaltige Formular nimmt nur Eingabefelder auf: Hinweise stehen dort über dem Formular
-	const strips = options.wide ? options.fields.filter((f) => f.type === "strip").map((f) => control(f).addStyleClass("sapUiSmallMargin")) : [];
-	const content = options.fields.filter((f) => !options.wide || f.type !== "strip").flatMap((f) => {
+	const create = options.saveText === text("create");
+	const page = FormPage.possible() && (options.page ?? (!!options.wide || create || options.fields.filter((f) => f.type !== "strip").length > 7));
+	const columns = page || !!options.wide;
+	// Das mehrspaltige Formular nimmt nur Eingabefelder auf: Hinweise stehen dort über dem Formular
+	const strips = columns ? options.fields.filter((f) => f.type === "strip").map((f) => control(f).addStyleClass("nxMaskStrip")) : [];
+	const content = options.fields.filter((f) => !columns || f.type !== "strip").flatMap((f) => {
 		const field = control(f);
-		return [new Label({ text: f.caption ?? text(f.label), wrapping: true, required: f.required ?? false, labelFor: field, ...(f.visible ? { visible: `{= ${f.visible} }` as const } : {}) }), field,
+		return [...(f.group && columns ? [new CoreTitle({ text: text(f.group) })] : []), new Label({ text: f.caption ?? text(f.label), wrapping: true, required: f.required ?? false, labelFor: field, ...(f.visible ? { visible: `{= ${f.visible} }` as const } : {}) }), field,
 			...(f.scan ? [new ScanButton({ text: text("scan.open"), press: () => void scanInto(owner, () => (model.getProperty(`/${f.name}`) as string) ?? "", (value) => model.setProperty(`/${f.name}`, value)) })] : [])];
 	});
 
@@ -140,16 +149,18 @@ export function openRecord(owner: BaseController, options: RecordOptions): Promi
 			saved = true;
 			dialog.close();
 		};
-		const dialog: Dialog = new Dialog({
-			title: options.title, contentWidth: options.wide ? "78rem" : "40rem",
-			content: [...strips, new SimpleForm({ editable: true, visible: content.length > 0, layout: options.wide ? "ColumnLayout" : "ResponsiveGridLayout", labelSpanXL: 12, labelSpanL: 12, labelSpanM: 12, labelSpanS: 12, columnsXL: options.wide ? 2 : 1, columnsL: options.wide ? 2 : 1, columnsM: options.wide ? 2 : 1, content }), ...(options.extra ?? [])],
-			buttons: [
-				new Button({ text: options.saveText ?? text("save"), type: "Emphasized", press: () => void act(() => options.save(model.getData() as Values, model)) }),
-				...(options.remove ? [new Button({ text: options.remove.text, press: () => void act(options.remove!.action) })] : []),
-				new Button({ text: text("cancel"), press: () => dialog.close() })
-			],
-			afterClose: () => { clearTimeout(timer); dialog.destroy(); resolve(saved); }
+		const groups = options.fields.filter((f) => f.group).length, short = options.fields.length < 5;
+		const form = new SimpleForm({
+			editable: true, visible: content.length > 0, layout: columns ? "ColumnLayout" : "ResponsiveGridLayout", labelSpanXL: 12, labelSpanL: 12, labelSpanM: 12, labelSpanS: 12,
+			columnsXL: columns ? Math.min(Math.max(groups, 2), 3) : 1, columnsL: columns ? 2 : 1, columnsM: columns ? 2 : 1, content
 		});
+		const buttons = [
+			new Button({ text: options.saveText ?? text("save"), type: "Emphasized", press: () => void act(() => options.save(model.getData() as Values, model)) }),
+			...(options.remove ? [new Button({ text: options.remove.text, press: () => void act(options.remove!.action) })] : []),
+			new Button({ text: text("cancel"), press: () => dialog.close() })
+		];
+		const settings = { title: options.title, content: [...strips, form, ...(options.extra ?? [])], buttons, afterClose: () => { clearTimeout(timer); dialog.destroy(); resolve(saved); } };
+		const dialog: Dialog | FormPage = page ? new FormPage(settings as object) : new Dialog({ ...settings, contentWidth: options.wide ? "78rem" : short ? "32rem" : "40rem" });
 		dialog.setModel(model, "r");
 		owner.getView()!.addDependent(dialog);
 		dialog.open();

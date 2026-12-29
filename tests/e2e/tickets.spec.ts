@@ -1,5 +1,5 @@
 import { expect, test, type Browser } from "@playwright/test";
-import { expectClean, heading, internal, login, portalLogin, unique, watch } from "./helpers.ts";
+import { expectClean, heading, internal, login, portalLogin, unique, watch, mask } from "./helpers.ts";
 
 watch();
 const second = async (browser: Browser) => (await browser.newContext({ locale: "de-DE" })).newPage();
@@ -34,8 +34,8 @@ test("Portal bis Lösung: Kunde meldet, Technik antwortet und löst, Kunde best�
   await tech.getByRole("button", { name: "Senden" }).click();
   await expect(tech.getByText("Wir schalten uns auf.")).toBeVisible();
   await tech.getByRole("button", { name: "Lösen", exact: true }).click();
-  await tech.getByRole("dialog").getByRole("textbox", { name: "Lösung" }).fill("Treiber zurückgesetzt");
-  await tech.getByRole("dialog").getByRole("button", { name: "Lösen" }).click();
+  await mask(tech).getByRole("textbox", { name: "Lösung" }).fill("Treiber zurückgesetzt");
+  await mask(tech).getByRole("button", { name: "Lösen" }).click();
   await expect(tech.getByText("Eingehalten").first()).toBeAttached();
 
   await page.reload();
@@ -54,7 +54,7 @@ test("Service Desk: Ticket für Kunden anlegen, filtern, warten, veralteten Stan
   await login(page, "inhaber@nordlicht.example");
   await page.goto("/#/tickets");
   await page.getByRole("button", { name: "Ticket anlegen" }).click();
-  const form = page.getByRole("dialog");
+  const form = mask(page);
   await expect(form.getByRole("option", { name: "Etwas funktioniert nicht" })).toBeFocused(); // Dialog ist fertig geöffnet
   await form.getByRole("option", { name: "Ich brauche etwas" }).click();
   // Der Dialog setzt nach der Öffnungsanimation den Fokus; bis dahin kann eine sehr schnelle Eingabe verloren gehen
@@ -80,7 +80,7 @@ test("Service Desk: Ticket für Kunden anlegen, filtern, warten, veralteten Stan
   await expect(page.getByRole("alertdialog")).toContainText("von jemand anderem geändert");
   await page.getByRole("alertdialog").getByRole("button", { name: "Schließen" }).click();
   await page.getByRole("button", { name: "Warten", exact: true }).click();
-  await page.getByRole("dialog").getByRole("button", { name: "Warten", exact: true }).click();
+  await mask(page).getByRole("button", { name: "Warten", exact: true }).click();
   await expect(page.getByText("Wartet auf Kunden").filter({ visible: true }).first()).toBeVisible();
   await expect(page.getByText("Angehalten").filter({ visible: true }).first()).toBeVisible();
 
@@ -98,7 +98,7 @@ test("Servicevereinbarung: Zeiten prüfen, sichern und dem Kunden zuordnen", asy
   await login(page, "inhaber@suedwind.example");
   await page.goto("/#/service");
   await page.getByRole("button", { name: "Vereinbarung hinzufügen" }).click();
-  const dialog = page.getByRole("dialog");
+  const dialog = mask(page);
   await dialog.getByRole("textbox", { name: "Name" }).fill(name);
   await dialog.getByRole("textbox", { name: "Montag" }).fill("17:00-8:00");
   await dialog.getByRole("button", { name: "Sichern" }).click();

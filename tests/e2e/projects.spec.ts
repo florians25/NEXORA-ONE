@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { AxeBuilder } from "@axe-core/playwright";
 import { expect, type Locator, type Page, test } from "@playwright/test";
-import { expectClean, heading, login, portalLogin, unique, watch } from "./helpers.ts";
+import { expectClean, heading, login, portalLogin, unique, watch, mask } from "./helpers.ts";
 import { Desk } from "./portal.arrange.ts";
 
 watch();
@@ -12,7 +12,7 @@ async function accessible(page: Page) {
   const { violations } = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();
   expect(violations.map((v) => `${v.id} ${v.nodes.map((n) => n.target.join(" ")).slice(0, 3).join(" | ")}`)).toEqual([]);
 }
-const dialog = (page: Page, name: string | RegExp) => page.getByRole("dialog", { name });
+const dialog = (page: Page, name: string | RegExp) => mask(page, name);
 const ready = (form: Locator) => expect(form.locator(":focus")).toHaveCount(1);
 async function fill(form: Locator, label: string, value: string) {
   await ready(form);
@@ -28,7 +28,7 @@ const press = (scope: Page | Locator, name: string | RegExp) => scope.getByRole(
 async function add(page: Page, kind: string, name: string, more?: (form: Locator) => Promise<void>) {
   await press(page, "Hinzufügen");
   await page.getByRole("menuitem", { name: kind, exact: true }).click();
-  const form = page.getByRole("dialog").last();
+  const form = mask(page).last();
   await fill(form, "Vorgang", name);
   await more?.(form);
   await press(form, /^(Anlegen|Sichern)$/);
@@ -110,7 +110,7 @@ test("Festpreisprojekt: planen, Balkenplan mit Tastatur, starten, melden, abnehm
     await plan.getByRole("button", { name }).click();
     const open = dialog(page, new RegExp(`^(Aufgabe|Meilenstein): ${name}$`));
     await press(open, "Stand melden");
-    const report = page.getByRole("dialog").last();
+    const report = mask(page).last();
     await choose(page, report, "Status", "Erledigt");
     await press(report, SAVE);
     await expect(open.getByText("Erledigt")).toBeVisible();

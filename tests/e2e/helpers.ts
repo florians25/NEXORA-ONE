@@ -55,16 +55,40 @@ export async function portalLogin(page: Page, user: string, password = PASSWORD)
 export const internal = (page: Page) => `/#/tickets/${/tickets\/([0-9a-f-]{36})/.exec(page.url())![1]}`;
 export const heading = (page: Page, name: string) => page.getByRole("heading", { name, level: 1 });
 export const field = (page: Page, label: string) => page.getByRole("textbox", { name: new RegExp(`^${label}:?$`) });
-/** Abschnitt einer Objektseite öffnen; bei wenig Platz steht er im Überlauf „+n“ */
+/** Offene Eingabe: Fenster oder Eingabeseite */
+export const mask = (page: Page, name?: string | RegExp) => name === undefined
+  ? page.locator("[role=dialog], .nxMask").filter({ visible: true })
+  : page.getByRole("dialog", { name }).or(page.locator(".nxMask").filter({ has: page.getByRole("heading", { level: 1, name }) }));
+/** Reiter, unter denen ein Abschnitt stehen kann (siehe service/tidyPages.ts) */
+const TABS: [string, string[]][] = [
+  ["Überblick", ["Annahme und Befund", "Prüfungen", "Stammdaten", "Ansprechpartner", "Standorte", "Interne Angaben", "Übersicht", "Termine", "Aufgaben und Checkliste"]],
+  ["Teile und Arbeit", ["Teile", "Arbeit und Kosten"]], ["Hersteller und Rückgabe", ["Hersteller und Austausch", "Altteile und Rückgabe"]],
+  ["Service", ["Tickets", "Aufträge", "Projekte", "Arbeitszeitblatt"]], ["Vertrieb und Verträge", ["Vertrieb", "Verträge"]],
+  ["Verlauf und Reparaturen", ["Verlauf", "Reparatur und Wartung", "Herkunft aus dem Lager"]], ["Abhängigkeiten", ["Beziehungen", "Service-Map", "Auswirkung bei Ausfall", "Service Management"]],
+  ["Zeiten und Material", ["Zeiten", "Material"]], ["Abrechnung", ["Positionen", "Vertragsdeckung", "Abrechnung", "Kosten und Marge"]], ["Guthaben und Leistungen", ["Guthaben und Kontingente", "Leistungen"]],
+  ["Meilensteine und Budget", ["Meilensteine und Raten", "Budget"]], ["Risiken und Berichte", ["Risiken und Änderungen", "Statusberichte"]],
+  ["Dateien und Verlauf", ["Fotos", "Fotos und Dateien", "Dokumente", "Belegfluss", "Vertragsverlauf", "Historie", "Leistungsnachweise"]]
+];
+/** Abschnitt einer Objektseite öffnen; bei wenig Platz steht sein Reiter im Überlauf „+n“ */
 export async function openSection(page: Page, name: string) {
-  const tab = page.getByRole("tab", { name, exact: true }), more = page.getByRole("navigation", { name: "Abschnittsnavigationsleiste" }).getByRole("button", { name: /^\+\d+$/ });
+  const groups = TABS.filter(([, parts]) => parts.includes(name)).map(([title]) => title);
+  const tab = [name, ...groups].map((n) => page.getByRole("tab", { name: n, exact: true })).reduce((a, b) => a.or(b)).first();
+  const more = page.getByRole("navigation", { name: "Abschnittsnavigationsleiste" }).getByRole("button", { name: /^\+\d+$/ });
   // Die Leiste misst sich nach dem Laden neu: Ein Abschnitt kann aus dem Überlauf in die Leiste rücken, während das Menü aufgeht
   await expect(async () => {
     await expect(tab.or(more).first()).toBeVisible({ timeout: 3_000 });
     if (await tab.isVisible()) return tab.click({ timeout: 3_000 });
     await more.click({ timeout: 3_000 });
-    try { await page.getByRole("menuitem", { name, exact: true }).click({ timeout: 2_000 }); } catch (e) { await page.keyboard.press("Escape"); throw e; }
+    try { await [name, ...groups].map((n) => page.getByRole("menuitem", { name: n, exact: true })).reduce((a, b) => a.or(b)).first().click({ timeout: 2_000 }); } catch (e) { await page.keyboard.press("Escape"); throw e; }
   }).toPass({ timeout: 30_000 });
+}
+/** Aktion in der Kopfzeile; seltene stehen im Menü „…“ */
+export async function headerAction(page: Page, name: string | RegExp) {
+  const button = page.getByRole("button", { name, exact: typeof name === "string" }).filter({ visible: true }).first();
+  const more = page.locator(".sapUxAPObjectPageHeaderTitle, .sapFDynamicPageTitle").filter({ visible: true }).getByRole("button", { name: "Zusätzliche Optionen" });
+  await expect(button.or(more).first()).toBeVisible();
+  if (!(await button.isVisible())) await more.first().click();
+  await button.click();
 }
 
 /** Wählt in einem Listenfeld; der Klick wird wiederholt, bis die Liste wirklich offen ist. */

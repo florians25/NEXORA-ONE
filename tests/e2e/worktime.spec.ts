@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
-import { expectClean, heading, login, problems, watch } from "./helpers.ts";
+import { expectClean, heading, login, problems, watch, mask } from "./helpers.ts";
 
 watch();
 const axe = async (page: Page) => {
@@ -55,7 +55,7 @@ test("Nachtragen, korrigieren, bestätigen, abschließen, wieder öffnen", async
   await login(page, "technik@nordlicht.example");
   await page.goto(`/#/worktime?month=${month}`);
   await button(page, "Zeit nachtragen").click();
-  const dialog = page.getByRole("dialog");
+  const dialog = mask(page);
   await expect(dialog.getByText("Kommen")).toBeVisible();
   await axe(page);
   await button(page, "Sichern").click();
@@ -161,7 +161,7 @@ test("Halber Urlaubstag: nur ein Tag, in der Liste mit Tageshälfte", async ({ p
   await login(page, "inhaber@nordlicht.example");
   await page.goto("/#/field-service");
   await page.locator('[id$="--absences"]').getByRole("button", { name: "Hinzufügen" }).click();
-  const dialog = page.getByRole("dialog"), last = dialog.locator("label", { hasText: "Letzter Tag" });
+  const dialog = mask(page), last = dialog.locator("label", { hasText: "Letzter Tag" });
   await expect(last).toBeVisible();
   const choose = async (label: string, option: string) => {
     await dialog.getByRole("combobox", { name: label }).focus();
@@ -191,7 +191,7 @@ test("Halber Urlaubstag: nur ein Tag, in der Liste mit Tageshälfte", async ({ p
 
 /** Auswahl im Dialog per Tastatur */
 async function pick(page: Page, label: string, option: string) {
-  await page.getByRole("dialog").getByRole("combobox", { name: label }).focus();
+  await mask(page).getByRole("combobox", { name: label }).focus();
   await page.keyboard.press("F4");
   await page.getByRole("option", { name: option, exact: true }).click();
   await expect(page.getByRole("listbox")).toHaveCount(0);
@@ -202,7 +202,7 @@ test("Stundenweise Abwesenheit: von–bis an einem Tag, Überschneidung wird abg
   await page.goto("/#/field-service");
   // Ein Tag, den die übrigen Prüfungen nicht nutzen
   const friday = new Date(tuesday.getTime() + 3 * 86_400_000), day = `${String(friday.getUTCDate()).padStart(2, "0")}.${month.slice(5)}.${month.slice(0, 4)}`;
-  const dialog = page.getByRole("dialog"), field = (name: string) => dialog.locator(`xpath=.//*[contains(@class,"sapMLabel")][.//bdi[starts-with(text(),"${name}")]]/following::input[1]`);
+  const dialog = mask(page), field = (name: string) => dialog.locator(`xpath=.//*[contains(@class,"sapMLabel")][.//bdi[starts-with(text(),"${name}")]]/following::input[1]`);
   const open = async (from: string, to: string) => {
     await page.locator('[id$="--absences"]').getByRole("button", { name: "Hinzufügen" }).click();
     await pick(page, "Person", "Alex Brandt");
@@ -233,7 +233,7 @@ test("Stundenweise Abwesenheit: von–bis an einem Tag, Überschneidung wird abg
 test("Obergrenze und Verfall: ab Werk aus, in Worten eingestellt, mit Vorwarnung im Konto", async ({ page }) => {
   await login(page, "inhaber@nordlicht.example");
   await page.goto("/#/field-service");
-  const line = page.locator('[id$="--schedules"]').getByRole("row").filter({ hasText: "Alle" }), dialog = page.getByRole("dialog");
+  const line = page.locator('[id$="--schedules"]').getByRole("row").filter({ hasText: "Alle" }), dialog = mask(page);
   await expect(line).not.toContainText("Überstunden");
   await line.click();
   await expect(dialog.getByText("Die Regel ist rechtlich ungeprüft.")).toHaveCount(0);

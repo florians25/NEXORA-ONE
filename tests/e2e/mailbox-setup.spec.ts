@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
-import { login, watch } from "./helpers.ts";
+import { login, watch, mask } from "./helpers.ts";
 
 watch();
 const shot = async (page: Page, name: string) => { if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}-${name}.png` }); };
@@ -11,7 +11,7 @@ test("Postfach einrichten: Anbieter erkannt, unbekannter Server verständlich ge
   await login(page, "inhaber@nordlicht.example");
   await page.goto("/#/communication/outgoing");
   await page.getByRole("button", { name: "Postfach einrichten" }).click();
-  const form = page.getByRole("dialog", { name: "Postfach einrichten" }), field = (name: RegExp) => form.getByRole("textbox", { name });
+  const form = mask(page, "Postfach einrichten"), field = (name: RegExp) => form.getByRole("textbox", { name });
   await expect(form.getByText(/zuerst der Testbetrieb/)).toBeVisible();
   await expect(field(/^Server für den Versand/)).toHaveCount(0);
   await field(/^E-Mail-Adresse/).fill("beispiel@gmx.de");
@@ -57,7 +57,7 @@ test("Postfach prüfen: Ergebnis in Sätzen, Vorschläge zum Übernehmen", async
     { key: "spf", state: "ok", code: "ok", value: "firma.example" }, { key: "dkim", state: "ok", code: "ok", value: "firma.example" }, { key: "dmarc", state: "error", code: "missing", value: "firma.example" }] } }));
   await page.goto("/#/communication/outgoing");
   await page.getByRole("button", { name: "Postfach prüfen" }).click();
-  const result = page.getByRole("dialog", { name: "Ergebnis der Prüfung" });
+  const result = mask(page, "Ergebnis der Prüfung");
   for (const text of [/Kunden erhalten noch nichts/, "Nach 4 Sekunden im Postfach angekommen.", /fehlt der DMARC-Eintrag/, /Nur Nachrichten, die mx.firma.example für echt hält/]) await expect(result.getByText(text)).toBeVisible();
   await accessible(page);
   await shot(page, "check");

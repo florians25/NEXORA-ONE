@@ -1,7 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { devices, expect, type Page, test } from "@playwright/test";
 import { randomUUID } from "node:crypto";
-import { expectClean, heading, login, problems, unique, watch } from "./helpers.ts";
+import { expectClean, heading, login, problems, unique, watch, mask } from "./helpers.ts";
 import { Desk } from "./portal.arrange.ts";
 
 watch();
@@ -14,7 +14,7 @@ async function accessible(page: Page, frameworkParts: string[] = []) {
   // Solange eine Tabelle lädt, hat sie noch keine Zeilen; bleibende Befunde fallen auch nach der Wiederholung auf
   await expect.poll(async () => (await scan.analyze()).violations.map((v) => `${v.id} ${v.nodes.map((n) => n.target.join(" ")).slice(0, 3).join(" | ")}`), { timeout: 12_000 }).toEqual([]);
 }
-const dialog = (page: Page, name: string | RegExp) => page.getByRole("dialog", { name });
+const dialog = (page: Page, name: string | RegExp) => mask(page, name);
 const id = async (page: Page, set: string, filter = "") => {
   const { value } = await (await page.request.get(`/odata/v4/${set}?$top=1${filter ? `&$filter=${encodeURIComponent(filter)}` : ""}`)).json() as { value: { ID: string }[] };
   return value[0]!.ID;

@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { devices, expect, type Locator, type Page, test } from "@playwright/test";
-import { expectClean, login, openSection, portalLogin, unique, watch } from "./helpers.ts";
+import { expectClean, login, openSection, portalLogin, unique, watch, mask } from "./helpers.ts";
 import { Desk } from "./portal.arrange.ts";
 
 watch();
@@ -35,14 +35,14 @@ test("Kostenvoranschlag: Link erstellen, ohne Anmeldung auf dem Telefon untersch
   await openSection(page, "Voranschläge");
   await page.getByRole("button", { name: "Unterschrift einholen" }).click();
   await page.getByRole("menuitem", { name: "Link zum Unterschreiben" }).click();
-  const create = page.getByRole("dialog", { name: "Link zum Unterschreiben" });
+  const create = mask(page, "Link zum Unterschreiben");
   await create.getByRole("textbox", { name: /^Empfänger/ }).fill("Mara Lindental");
   const mail = create.getByRole("checkbox", { name: "Per E-Mail senden" });
   if (await mail.isChecked()) await mail.click();
   await accessible(page);
   await create.getByRole("button", { name: "Link erstellen" }).click();
   await expect(page.getByRole("button", { name: "Link kopieren" })).toBeVisible();
-  const link = await page.getByRole("dialog").getByRole("textbox").inputValue();
+  const link = await mask(page).getByRole("textbox").inputValue();
   expect(link).toContain("/portal/");
   await accessible(page);
   await page.getByRole("button", { name: "Schließen" }).click();
@@ -82,7 +82,7 @@ test("Angebot vor Ort unterschreiben lassen", async ({ page, baseURL }) => {
   await page.goto(`/#/quotes/${id}`);
   await page.getByRole("button", { name: "Unterschrift einholen" }).click();
   await page.getByRole("menuitem", { name: "Hier unterschreiben lassen" }).click();
-  const dialog = page.getByRole("dialog", { name: "Hier unterschreiben lassen" });
+  const dialog = mask(page, "Hier unterschreiben lassen");
   await dialog.getByRole("textbox", { name: /^Name des Unterzeichners/ }).fill("Mara Lindental");
   await expect(dialog.getByText(/Endbetrag 119,00/)).toBeVisible();
   await dialog.getByRole("checkbox", { name: /Schulung/ }).click();
@@ -102,7 +102,7 @@ test("Angebot im Portal mit Unterschrift annehmen", async ({ page, baseURL }) =>
   await portalLogin(page, "mara@lindental.example");
   await page.goto(`/portal/#/quotes/${id}`);
   await page.getByRole("button", { name: "Annehmen" }).click();
-  const dialog = page.getByRole("dialog");
+  const dialog = mask(page);
   await draw(page, dialog);
   await accessible(page);
   await dialog.getByRole("button", { name: /annehmen|beauftragen/i }).click();
@@ -119,7 +119,7 @@ test("RMA: anlegen, Begleitschein öffnen, Übersicht", async ({ page, baseURL }
   await page.goto(`/#/workshop/repairs/${id}`);
   await openSection(page, "Hersteller und Austausch");
   await page.getByRole("button", { name: "RMA-Vorgang anlegen" }).click();
-  const dialog = page.getByRole("dialog", { name: "RMA-Vorgang anlegen" });
+  const dialog = mask(page, "RMA-Vorgang anlegen");
   await expect(dialog.getByRole("textbox", { name: /^Gegenstand/ })).toHaveValue(device); // aus der Reparatur übernommen
   await dialog.getByRole("textbox", { name: /^Fehlerbeschreibung/ }).fill("Kein Bild");
   await accessible(page);

@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
-import { expectClean, heading, login, openSection, problems, watch } from "./helpers.ts";
+import { expectClean, heading, login, openSection, problems, watch, mask } from "./helpers.ts";
 
 watch();
 
@@ -31,7 +31,7 @@ test("Arbeitszeitblatt in der Kundenakte: Monat wählen, Eintrag ergänzen, PDF,
   await expect(month).toHaveValue("02.2025");
 
   await page.getByRole("button", { name: "Eintrag ergänzen" }).click();
-  const add = page.getByRole("dialog", { name: "Eintrag ergänzen" });
+  const add = mask(page, "Eintrag ergänzen");
   await add.getByRole("textbox", { name: "Leistung" }).fill("Sonderschicht Serverumzug");
   await add.getByRole("textbox", { name: /^Arbeit:?$/ }).fill("1:30");
   await add.getByRole("textbox", { name: /^Von:?$/ }).fill("8:00");
@@ -42,7 +42,7 @@ test("Arbeitszeitblatt in der Kundenakte: Monat wählen, Eintrag ergänzen, PDF,
   await expect(page.getByText("08:00 – 09:30")).toBeVisible();
 
   await page.getByRole("button", { name: "Eintrag bearbeiten" }).click();
-  const edit = page.getByRole("dialog", { name: "Eintrag bearbeiten" });
+  const edit = mask(page, "Eintrag bearbeiten");
   await edit.getByRole("textbox", { name: /^Arbeit:?$/ }).fill("1,25");
   await edit.getByRole("button", { name: "Sichern" }).click();
   await expect(page.getByRole("heading", { name: "1:15 Stunden Arbeit, 0:00 Stunden Anfahrt" })).toBeVisible();
@@ -54,7 +54,7 @@ test("Arbeitszeitblatt in der Kundenakte: Monat wählen, Eintrag ergänzen, PDF,
   expect((await file).suggestedFilename()).toMatch(/^AZ-.+-2025-02\.pdf$/);
 
   await page.getByRole("button", { name: "Per E-Mail senden" }).click();
-  const send = page.getByRole("dialog", { name: "Arbeitszeitblatt 02.2025" });
+  const send = mask(page, "Arbeitszeitblatt 02.2025");
   await send.getByRole("textbox", { name: "E-Mail-Adresse" }).fill("buero@lindental.example");
   await send.getByRole("button", { name: "Senden" }).click();
   // Je nach Betriebsart der Installation: aufgezeichnet oder verständlich abgelehnt

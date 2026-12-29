@@ -1,11 +1,11 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
-import { choose, heading, login, unique, watch } from "./helpers.ts";
+import { choose, heading, login, unique, watch, mask } from "./helpers.ts";
 
 watch();
 
 const printed = (page: Page, kind: string) => page.waitForRequest((r) => r.method() === "HEAD" && r.url().includes(`/api/v1/labels/${kind}?`));
-const labelDialog = (page: Page) => page.getByRole("dialog", { name: /^Etiketten drucken/ });
+const labelDialog = (page: Page) => mask(page, /^Etiketten drucken/);
 
 test("Annahmeetikett: Größe wählen, drucken, sofort drucken nach der nächsten Annahme, Etikett scannen", async ({ page }) => {
   await login(page, "technik@nordlicht.example");
@@ -13,7 +13,7 @@ test("Annahmeetikett: Größe wählen, drucken, sofort drucken nach der nächste
 
   const intake = async (device: string) => {
     await page.getByRole("button", { name: "Reparatur anlegen" }).click();
-    const form = page.getByRole("dialog", { name: "Reparatur anlegen" });
+    const form = mask(page, "Reparatur anlegen");
     await form.getByRole("textbox", { name: /^Kunde/ }).fill("Bäckerei");
     await page.getByRole("option", { name: /Lindental/ }).first().click();
     await form.getByRole("textbox", { name: /^Gerätebezeichnung/ }).fill(device);

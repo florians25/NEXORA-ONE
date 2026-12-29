@@ -1,5 +1,5 @@
 <mvc:View controllerName="nexora.web.controller.Order" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:core="sap.ui.core" xmlns:form="sap.ui.layout.form" xmlns:uxap="sap.uxap" xmlns:app="http://schemas.sap.com/sapui5/extension/sap.ui.core.CustomData/1">
-	<uxap:ObjectPageLayout id="page" visible="{= ${o>/state} === 'ready' }" upperCaseAnchorBar="false">
+	<uxap:ObjectPageLayout useIconTabBar="true" id="page" visible="{= ${o>/state} === 'ready' }" upperCaseAnchorBar="false">
 		<uxap:dependents><core:CommandExecution command="Edit" execute=".onEdit"/></uxap:dependents>
 		<uxap:headerTitle>
 			<uxap:ObjectPageDynamicHeaderTitle>

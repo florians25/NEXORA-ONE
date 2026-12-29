@@ -1,9 +1,9 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
-import { choose, expectClean, login, problems, unique, watch } from "./helpers.ts";
+import { choose, expectClean, login, problems, unique, watch, mask } from "./helpers.ts";
 
 watch();
-const dialog = (page: Page, name: string | RegExp) => page.getByRole("dialog", { name });
+const dialog = (page: Page, name: string | RegExp) => mask(page, name);
 async function accessible(page: Page) {
   await page.waitForLoadState("networkidle", { timeout: 3_000 }).catch(() => undefined);
   const { violations } = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();
@@ -68,7 +68,7 @@ test("Fremdgerät: annehmen, reparieren, Ticket lösen und beim zweiten Mal wied
   await expect(page.getByText(/Fremdgerät · erster Vorgang/)).toBeVisible();
   await accessible(page);
   await page.getByRole("link", { name: "Ticket lösen" }).click();
-  const resolve = page.getByRole("dialog").filter({ has: page.getByRole("textbox", { name: /^Lösung/ }) });
+  const resolve = mask(page).filter({ has: page.getByRole("textbox", { name: /^Lösung/ }) });
   await expect(resolve.getByRole("textbox", { name: /^Lösung/ })).toHaveValue("Displaykabel erneuert");
   await resolve.getByRole("button", { name: "Lösen" }).click();
   await expect(page.getByText("Lösung: Displaykabel erneuert")).toBeVisible();

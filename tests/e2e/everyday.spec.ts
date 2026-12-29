@@ -1,7 +1,7 @@
 import { localDay } from "@nexora/domain";
 import AxeBuilder from "@axe-core/playwright";
 import { devices, expect, type Page, test } from "@playwright/test";
-import { expectClean, heading, login, unique, watch } from "./helpers.ts";
+import { expectClean, heading, login, unique, watch, mask } from "./helpers.ts";
 
 // Liefermeldung durch Lieferanten, eigene Geräte, Auslagen und Abfrage der USt-IdNr.
 watch();
@@ -32,7 +32,7 @@ test("Lieferant meldet eine Teillieferung über den Link, die Bestellung zeigt s
   await page.goto(`/#/purchase/orders/${id}`);
   await page.getByRole("button", { name: "Weitere Optionen" }).or(page.getByRole("button", { name: "Zusätzliche Optionen" })).filter({ visible: true }).first().click();
   await page.getByRole("button", { name: "Link für den Lieferanten" }).or(page.getByRole("menuitem", { name: "Link für den Lieferanten" })).filter({ visible: true }).first().click();
-  const dialog = page.getByRole("dialog", { name: "Link für den Lieferanten" });
+  const dialog = mask(page, "Link für den Lieferanten");
   await expect(dialog.getByText("Er sieht die Positionen, aber keine Preise")).toBeVisible();
   const url = await dialog.getByRole("textbox").inputValue();
   expect(url).toMatch(/\/portal\/#\/delivery\/[\w-]{43}$/);
@@ -74,7 +74,7 @@ test("Eigenes Gerät ohne Kunde anlegen und in der Liste finden", async ({ page 
   await login(page, "technik@nordlicht.example");
   await page.goto("/#/assets?managed=own");
   await page.getByRole("button", { name: "Gerät anlegen" }).click();
-  const dialog = page.getByRole("dialog", { name: "Gerät anlegen" }), name = unique("Messkoffer");
+  const dialog = mask(page, "Gerät anlegen"), name = unique("Messkoffer");
   const own = dialog.getByRole("checkbox", { name: "Eigenes Gerät" });
   if (!(await own.isChecked())) await own.click();
   await expect(dialog.getByRole("combobox", { name: "Kunde" })).toHaveCount(0);
@@ -108,7 +108,7 @@ test("Auslage einreichen, erstatten und zurücknehmen", async ({ page }) => {
   await expect(mine).toBeVisible();
   await accessible(page);
   await mine.getByRole("button", { name: "Erstatten" }).click();
-  const dialog = page.getByRole("dialog", { name: /^Auslagen erstatten: Kim Petersen/ });
+  const dialog = mask(page, /^Auslagen erstatten: Kim Petersen/);
   const amount = dialog.getByRole("textbox", { name: /Parkschein/ }).first();
   await amount.fill("abc");
   await dialog.getByRole("button", { name: "Erstatten" }).click();
@@ -121,7 +121,7 @@ test("Auslage einreichen, erstatten und zurücknehmen", async ({ page }) => {
   await expect(done).toContainText("Überweisung");
   await shot(page, "auslagen");
   await done.getByRole("button", { name: "Zurücknehmen" }).click();
-  const why = page.getByRole("dialog", { name: "Zurücknehmen" });
+  const why = mask(page, "Zurücknehmen");
   await why.getByRole("textbox").fill("Falscher Betrag");
   await why.getByRole("button", { name: "Zurücknehmen" }).click();
   await expect(page.getByText("Zurückgenommen: Falscher Betrag").filter({ visible: true }).first()).toBeVisible();

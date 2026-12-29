@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { devices, expect, type Locator, type Page, test } from "@playwright/test";
-import { exclusive, expectClean, heading, login, problems, unique, watch } from "./helpers.ts";
+import { exclusive, expectClean, heading, login, problems, unique, watch, mask } from "./helpers.ts";
 
 watch();
 const F = "/api/v1/finance";
@@ -13,7 +13,7 @@ async function accessible(page: Page, parts: string[] = []) {
   const { violations } = await scan.withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();
   expect(violations.map((v) => `${v.id} ${v.nodes.map((n) => n.target.join(" ")).slice(0, 3).join(" | ")}`)).toEqual([]);
 }
-const dialog = (page: Page, name: string | RegExp) => page.getByRole("dialog", { name });
+const dialog = (page: Page, name: string | RegExp) => mask(page, name);
 const fill = (scope: Locator, label: string, value: string) => scope.getByRole("textbox", { name: label, exact: true }).fill(value);
 const press = (page: Page | Locator, name: string | RegExp) => page.getByRole("button", { name, exact: typeof name === "string" }).filter({ visible: true }).first().click();
 /** Ruft die Schnittstelle mit der Anmeldung des Browsers auf */

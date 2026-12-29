@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Locator, type Page, test } from "@playwright/test";
-import { expectClean, heading, login, openSection, unique, watch } from "./helpers.ts";
+import { expectClean, heading, login, openSection, unique, watch, mask } from "./helpers.ts";
 import { Desk } from "./portal.arrange.ts";
 
 /** Wege von einem Modul ins andere: jeder Test beginnt auf der einen Seite und endet auf der anderen. */
@@ -11,7 +11,7 @@ watch();
 
 const R = "/api/v1", O = "/odata/v4", OWNER = "inhaber@nordlicht.example";
 interface Rows { value: { ID: string }[] }
-const dialog = (page: Page, name: string | RegExp) => page.getByRole("dialog", { name });
+const dialog = (page: Page, name: string | RegExp) => mask(page, name);
 const id = async (desk: Desk, set: string, filter: string) => (await desk.get<Rows>(`${O}/${set}?$top=1&$filter=${encodeURIComponent(filter)}`)).value[0]!.ID;
 const today = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Berlin" }).format(Date.now());
 async function choose(page: Page, scope: Locator, label: string, option: string | RegExp) {
@@ -167,7 +167,7 @@ test("Dokument an der Reparatur ablegen, öffnen und zur Reparatur zurück", asy
   const chooser = page.waitForEvent("filechooser");
   await page.getByRole("button", { name: "Dokument ablegen" }).click();
   await (await chooser).setFiles({ name: "beleg.txt", mimeType: "text/plain", buffer: Buffer.from("Kaufbeleg Tablet") });
-  const form = page.getByRole("dialog");
+  const form = mask(page);
   await form.getByRole("textbox", { name: /^Titel|^Bezeichnung/ }).fill(title);
   await form.getByRole("button", { name: /Ablegen|Sichern/ }).click();
   const row = page.locator("[id$='--documentTable']").getByRole("row", { name: new RegExp(title) });
@@ -192,7 +192,7 @@ test("Eigenes Feld am Projekt anlegen und pflegen", async ({ page, baseURL }) =>
   await openSection(page, "Eigene Felder und Abläufe");
   await sound(page, "projekt-felder");
   await page.locator("[id$='--wfExtras']").getByRole("button", { name: "Eigene Felder ändern" }).click();
-  const form = page.getByRole("dialog").last();
+  const form = mask(page).last();
   await form.getByRole("textbox", { name: new RegExp(key) }).fill("Halle 2");
   await form.getByRole("button", { name: "Sichern" }).click();
   await expect(page.getByText("Halle 2").first()).toBeAttached();

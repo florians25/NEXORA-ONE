@@ -1,13 +1,13 @@
 import { AxeBuilder } from "@axe-core/playwright";
 import { expect, type Locator, type Page, test } from "@playwright/test";
-import { expectClean, heading, login, portalLogin, unique, watch } from "./helpers.ts";
+import { expectClean, heading, login, portalLogin, unique, watch, mask } from "./helpers.ts";
 
 watch();
 test.use({ actionTimeout: 15_000 });
 
 const OWNER = "inhaber@nordlicht.example", C = "/api/v1/controlling";
 const press = (scope: Page | Locator, name: string | RegExp) => scope.getByRole("button", { name, exact: true }).filter({ visible: true }).first().click();
-const dialog = (page: Page, name: string | RegExp) => page.getByRole("dialog", { name });
+const dialog = (page: Page, name: string | RegExp) => mask(page, name);
 const ready = (form: Locator) => expect(form.locator(":focus")).toHaveCount(1);
 const text = (form: Locator, label: string) => form.getByRole("textbox", { name: new RegExp(`^${label}`) });
 const number = (value: string) => Number(value.replace(/[^\d,-]/g, "").replace(",", "."));

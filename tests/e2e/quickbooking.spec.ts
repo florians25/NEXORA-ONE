@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { devices, expect, type FileChooser, type Locator, type Page, test } from "@playwright/test";
-import { expectClean, heading, login, watch } from "./helpers.ts";
+import { expectClean, heading, login, watch, mask } from "./helpers.ts";
 
 // Eigener Mandant: Selbsttätiges Buchen griffe sonst in die Kontoumsätze anderer Abläufe
 watch();
@@ -38,11 +38,11 @@ test("Buchführung einschalten, Umsatz mit einem Klick buchen, Regel anlegen, Re
   await expect(page.getByText("Ohne Buchführung lassen sich hier nur")).toBeVisible();
   await page.goto("/#/finance/ledger");
   await press(page, "Buchführung einschalten");
-  await press(page.getByRole("dialog"), "Buchführung einschalten");
+  await press(mask(page), "Buchführung einschalten");
   await expect(page.getByRole("button", { name: "Buchen", exact: true })).toBeVisible();
 
   await statement(page, [["-59,50", "Funknetz AG", "Mobilfunk Mai"], ["-59,50", "Funknetz AG", "Mobilfunk Juni"], ["-20,00", "Post", "Briefmarken"]]);
-  await press(page.getByRole("alertdialog").or(page.getByRole("dialog")), "OK");
+  await press(page.getByRole("alertdialog").or(mask(page)), "OK");
   await accessible(page);
   const may = row(page, "Mobilfunk Mai");
   await press(may, "Buchen");
@@ -56,16 +56,16 @@ test("Buchführung einschalten, Umsatz mit einem Klick buchen, Regel anlegen, Re
   await expect(june.getByText("Wie zuletzt")).toBeVisible();
   await press(june, /^Aktionen/);
   await page.getByRole("menuitem", { name: "Regel daraus anlegen" }).click();
-  const form = page.getByRole("dialog", { name: "Regel anlegen" });
+  const form = mask(page, "Regel anlegen");
   await expect(form.getByRole("textbox", { name: "Gegenseite" })).toHaveValue("Funknetz AG");
   await form.getByRole("checkbox", { name: "Automatisch buchen" }).click();
   await accessible(page);
   await press(form, "Sichern");
   await expect(june.getByText("Regel Funknetz AG")).toBeVisible();
   await press(page, "Alle eindeutigen buchen (1)");
-  await press(page.getByRole("alertdialog").or(page.getByRole("dialog")), "Alle eindeutigen buchen");
+  await press(page.getByRole("alertdialog").or(mask(page)), "Alle eindeutigen buchen");
   await expect(page.getByText("1 Umsätze nach Regel gebucht")).toBeVisible();
-  await press(page.getByRole("alertdialog").or(page.getByRole("dialog")), "OK");
+  await press(page.getByRole("alertdialog").or(mask(page)), "OK");
   await expect(june).toHaveCount(0);
 
   // Gleich nach dem Einlesen
@@ -73,7 +73,7 @@ test("Buchführung einschalten, Umsatz mit einem Klick buchen, Regel anlegen, Re
   await expect(page.getByRole("switch")).toHaveAttribute("aria-checked", "true");
   await statement(page, [["-59,50", "Funknetz AG", "Mobilfunk Juli"]]);
   await expect(page.getByText("1 davon wurden gleich gebucht.")).toBeVisible();
-  await press(page.getByRole("alertdialog").or(page.getByRole("dialog")), "OK");
+  await press(page.getByRole("alertdialog").or(mask(page)), "OK");
 
   // Zurücknehmen
   await page.goto("/#/finance/quick?tab=recent");
@@ -81,7 +81,7 @@ test("Buchführung einschalten, Umsatz mit einem Klick buchen, Regel anlegen, Re
   await expect(july.getByText("Automatisch · Funknetz AG")).toBeVisible();
   await accessible(page);
   await press(july, /Stornieren$/);
-  await press(page.getByRole("alertdialog").or(page.getByRole("dialog")), "Stornieren");
+  await press(page.getByRole("alertdialog").or(mask(page)), "Stornieren");
   await expect(july).toHaveCount(0);
   await page.goto("/#/finance/quick?tab=rules");
   await expect(row(page, "Funknetz AG").getByText("Automatisch")).toBeVisible();
@@ -103,7 +103,7 @@ test("Barbeleg erfassen: Pflichtfelder, Steueranteil, nächster Beleg", async ({
   await expect(page.getByText("Gerade gebucht (1)")).toBeVisible();
   await expect(page.getByRole("textbox", { name: "Betrag brutto" })).toHaveValue("");
   await row(page, "Bürobedarf").click();
-  const entry = page.getByRole("dialog");
+  const entry = mask(page);
   await expect(entry.getByText("Kasse")).toBeVisible();
   await expect(entry.getByText("1,90").first()).toBeVisible();
   expectClean(page);
@@ -114,7 +114,7 @@ async function upload(page: Page, files: Parameters<FileChooser["setFiles"]>[0])
   const chooser = page.waitForEvent("filechooser");
   await press(page, "Belege hochladen");
   await (await chooser).setFiles(files);
-  await press(page.getByRole("dialog", { name: "Foto zuschneiden" }), "Hochladen");
+  await press(mask(page, "Foto zuschneiden"), "Hochladen");
 }
 test("Beleg: Foto ablegen, gelesene Werte prüfen, auf zwei Konten bar buchen, an der Buchung ansehen", async ({ page }) => {
   test.setTimeout(70_000);
@@ -125,7 +125,7 @@ test("Beleg: Foto ablegen, gelesene Werte prüfen, auf zwei Konten bar buchen, a
   await expect(bon.getByText("93,82")).toBeVisible({ timeout: 30_000 });
   await accessible(page);
   await press(bon, "Buchen");
-  const form = page.getByRole("dialog", { name: /^Beleg BL-\d+ buchen$/ });
+  const form = mask(page, /^Beleg BL-\d+ buchen$/);
   await expect(form.getByRole("textbox", { name: "Aussteller" })).toHaveValue("Bürowelt Hansen GmbH");
   await expect(form.getByRole("textbox", { name: "Belegnummer" })).toHaveValue("4711-0815");
   await expect(form.getByText("Mit Karte oder Überweisung bezahlt?")).toBeVisible();
@@ -152,11 +152,11 @@ test("Beleg: Foto ablegen, gelesene Werte prüfen, auf zwei Konten bar buchen, a
   await page.locator('[id$="--receiptState"]').click();
   await page.getByRole("option", { name: "Gebucht", exact: true }).click();
   await bon.click();
-  const entry = page.getByRole("dialog", { name: /^Buchung/ }).or(page.getByRole("dialog").filter({ hasText: "Reisekosten" }));
+  const entry = mask(page, /^Buchung/).or(mask(page).filter({ hasText: "Reisekosten" }));
   await expect(entry.getByText("63,82").or(entry.getByText("53,63")).first()).toBeVisible();
   await accessible(page);
   await entry.getByRole("link", { name: /kassenbon\.jpg/ }).click();
-  await expect(page.getByRole("dialog").getByRole("img", { name: /kassenbon/ })).toBeVisible();
+  await expect(mask(page).getByRole("img", { name: /kassenbon/ })).toBeVisible();
   await page.goto("/#/documents?q=Druckerpapier");
   await expect(row(page, "kassenbon.jpg").or(row(page, "Bürowelt Hansen GmbH")).first()).toBeVisible();
   expectClean(page);
@@ -166,11 +166,11 @@ test("Kontoumsatz ohne Beleg aufteilen; Beleg verwerfen und wieder öffnen; dies
   test.setTimeout(70_000);
   await enter(page);
   await statement(page, [["-100,00", "Baumarkt Nord", "Werkzeug und Blumen"]]);
-  await press(page.getByRole("alertdialog").or(page.getByRole("dialog")), "OK");
+  await press(page.getByRole("alertdialog").or(mask(page)), "OK");
   const split = row(page, "Werkzeug und Blumen");
   await press(split, /^Aktionen/);
   await page.getByRole("menuitem", { name: "Auf mehrere Konten aufteilen" }).click();
-  const form = page.getByRole("dialog", { name: "Umsatz aufteilen" });
+  const form = mask(page, "Umsatz aufteilen");
   for (const [i, [account, amount]] of ([["Bürobedarf", "60"], ["Reisekosten", "40"]] as const).entries()) {
     await choose(form.getByRole("combobox", { name: "Kategorie" }).nth(i), account);
     await form.getByRole("textbox", { name: "Betrag brutto" }).nth(i).fill(amount);
@@ -190,7 +190,7 @@ test("Kontoumsatz ohne Beleg aufteilen; Beleg verwerfen und wieder öffnen; dies
   await expect(empty.getByText("Betrag nicht erkannt")).toBeVisible({ timeout: 30_000 });
   await press(empty, /^Aktionen/);
   await page.getByRole("menuitem", { name: "Verwerfen" }).click();
-  const why = page.getByRole("dialog", { name: "Verwerfen" });
+  const why = mask(page, "Verwerfen");
   await why.getByRole("textbox").fill("Nicht lesbar");
   await press(why, "Verwerfen");
   await expect(empty).toHaveCount(0);
@@ -218,7 +218,7 @@ test("Eingereichter Beleg nennt Person, Zweck und Zahlweise und verlangt bei Aus
   const bon = row(page, note);
   await expect(bon.getByText("Betrag nicht erkannt")).toBeVisible({ timeout: 30_000 });
   await press(bon, "Buchen");
-  const form = page.getByRole("dialog", { name: /^Beleg BL-\d+ buchen$/ });
+  const form = mask(page, /^Beleg BL-\d+ buchen$/);
   await expect(form.getByText(new RegExp(`selbst ausgelegt · ${note}`))).toBeVisible();
   await expect(form.getByText(/^Selbst ausgelegt: Wird das Geld überwiesen/)).toBeVisible();
   await accessible(page); // vor den Feldfehlern: deren Verweis beanstandet axe bei OpenUI5 immer, siehe portal.spec.ts
@@ -243,7 +243,7 @@ test.describe("Smartphone", () => {
     await expect(page.getByRole("button", { name: "Foto aufnehmen" })).toBeVisible();
     // Schmal rutschen die Schaltflächen in eine eigene Tabellenzeile
     await press(page, "Buchen");
-    await expect(page.getByRole("dialog").getByRole("textbox", { name: "Aussteller" })).toBeVisible();
+    await expect(mask(page).getByRole("textbox", { name: "Aussteller" })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
     expectClean(page);
   });

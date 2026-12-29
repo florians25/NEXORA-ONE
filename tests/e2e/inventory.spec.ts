@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
-import { expectClean, heading, login, portalLogin, unique, watch } from "./helpers.ts";
+import { expectClean, heading, login, portalLogin, unique, watch, mask } from "./helpers.ts";
 
 watch();
 
@@ -33,7 +33,7 @@ async function choose(page: Page, scope: ReturnType<Page["getByRole"]>, label: s
   await page.getByRole("option", { name: option }).first().click();
 }
 async function sign(page: Page) {
-  const pad = page.getByRole("dialog").locator("canvas");
+  const pad = mask(page).locator("canvas");
   await pad.scrollIntoViewIfNeeded();
   const box = (await pad.boundingBox())!;
   await page.mouse.move(box.x + 20, box.y + 40);
@@ -49,7 +49,7 @@ test("Gerät: Inventardaten, technische Daten, Ausgabe mit Unterschrift, gesamme
   const k = await customer(page, [{ Name: "Notebook Ausgabe", Status: "stock" }]), device = k.items[0]!;
   await page.goto(`/#/assets/${device.ID}`);
   await expect(heading(page, "Notebook Ausgabe")).toBeVisible();
-  const dialog = page.getByRole("dialog");
+  const dialog = mask(page);
 
   await page.getByRole("button", { name: "Bearbeiten", exact: true }).click();
   await dialog.getByRole("textbox", { name: /^Anschaffungswert/ }).fill("1.249,90");
@@ -107,7 +107,7 @@ test("Inventur: scannen, unbekanntes Gerät, fehlend, Abschluss übernimmt die A
   await page.goto(`/#/assets?partner=${k.id}`);
   await expect(page.getByRole("heading", { name: k.name })).toBeVisible();
   await page.getByRole("button", { name: "Inventur starten" }).click();
-  const dialog = page.getByRole("dialog");
+  const dialog = mask(page);
   await dialog.getByRole("button", { name: "Inventur starten" }).click();
   await expect(page.getByRole("heading", { name: /^Inventur IV-/, level: 1 })).toBeVisible();
 
@@ -160,12 +160,12 @@ test("Inventar eines Kunden: Kennzahlen, Filter, Sammelaktion, Bericht", async (
   await expect(page.getByRole("heading", { name: "Geräte (2)" })).toBeVisible();
   await page.getByRole("columnheader").getByRole("checkbox").first().click();
   await page.getByRole("button", { name: "Auswahl ändern" }).click();
-  const dialog = page.getByRole("dialog");
+  const dialog = mask(page);
   await choose(page, dialog, "Was ändern", "Person");
   await choose(page, dialog, "Person", "Pia Prüfung");
   await dialog.getByRole("button", { name: "Weiter" }).click();
   await expect(page.getByText("2 von 2 geändert")).toBeVisible();
-  await page.getByRole("dialog").getByRole("button", { name: "Schließen" }).click();
+  await mask(page).getByRole("button", { name: "Schließen" }).click();
   await expect(page.getByRole("heading", { name: "Geräte (0)" })).toBeVisible();
   const [report] = await Promise.all([page.context().waitForEvent("request", (r) => r.url().includes("/inventory/report?")), page.getByRole("button", { name: "Bericht (PDF)" }).click()]);
   expect(new URL(report.url()).searchParams.get("partnerId")).toBe(k.id);
@@ -183,7 +183,7 @@ test("Kundenportal: Inventar sehen, neue Person melden", async ({ page }) => {
   await shot(page, "portal-geraet");
   await accessible(page);
   await page.getByRole("button", { name: "Änderung melden" }).click();
-  const dialog = page.getByRole("dialog");
+  const dialog = mask(page);
   await dialog.getByRole("textbox", { name: "Name der Person" }).fill("Jonas Lindental");
   await accessible(page);
   await dialog.getByRole("button", { name: "Melden", exact: true }).click();

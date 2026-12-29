@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
-import { expectClean, field, heading, internal, login, portalLogin, unique, watch } from "./helpers.ts";
+import { expectClean, field, heading, internal, login, portalLogin, unique, watch, mask } from "./helpers.ts";
 
 // Kleine Lücken im Alltag: Dateien unter ihrer Nachricht, Angebot als Datei, Exemplare beim Teilen, alte Nummern, letzter Arbeitstag, Erreichbarkeit
 watch();
@@ -47,7 +47,7 @@ test("Datei steht direkt unter ihrer Nachricht, im Portal und intern", async ({ 
   await shot(tech, "ticket");
   await accessible(tech);
   await row.getByRole("link", { name: file }).click();
-  await expect(tech.getByRole("dialog").getByRole("img", { name: file })).toBeVisible();
+  await expect(mask(tech).getByRole("img", { name: file })).toBeVisible();
   await tech.keyboard.press("Escape");
   expectClean(page);
 });
@@ -69,7 +69,7 @@ test("Lieferantenangebot als Datei an der Anfrage; die Suche findet die Anfrage"
   await shot(page, "inquiry");
   await accessible(page);
   await row.getByRole("link", { name: "Angebot Alpen.png" }).click();
-  await expect(page.getByRole("dialog").getByRole("img", { name: /^Angebot/ })).toBeVisible();
+  await expect(mask(page).getByRole("img", { name: /^Angebot/ })).toBeVisible();
   await page.keyboard.press("Escape");
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(page.getByRole("link", { name: "Angebot Alpen.png" })).toBeVisible();
@@ -90,7 +90,7 @@ test("Lieferung teilen: Seriennummern anklicken, die Menge folgt", async ({ page
   await page.route(`**/api/v1/deliveries/${ID}/split`, (route) => { sent = route.request().postDataJSON() as typeof sent; return route.fulfill({ status: 201, json: { id: ID } }); });
   await page.goto(`/#/stock/deliveries/${ID}`);
   await page.getByRole("button", { name: "Teilen", exact: true }).click();
-  const split = page.getByRole("dialog", { name: /^Teilen/ }), amount = split.getByRole("textbox", { name: "Neue Lieferung" }), serials = split.getByRole("combobox", { name: /Seriennummern/ });
+  const split = mask(page, /^Teilen/), amount = split.getByRole("textbox", { name: "Neue Lieferung" }), serials = split.getByRole("combobox", { name: /Seriennummern/ });
   await expect(amount).not.toBeEditable();
   for (const n of ["SN-1", "SN-3"]) { await serials.press("F4"); await page.getByRole("option", { name: n }).click(); }
   await expect(amount).toHaveValue("2");
@@ -124,15 +124,15 @@ test("Letzter Arbeitstag: eintragen, sehen, zurücknehmen", async ({ page }) => 
     const button = page.getByRole("button", { name: "Einstellungen", exact: true }).filter({ visible: true }).first(), more = page.getByRole("button", { name: /^(Weitere|Zusätzliche) Optionen$/ }).filter({ visible: true }).first();
     await expect(button.or(more).first()).toBeVisible();
     if (await button.isVisible()) await button.click(); else { await more.click(); await page.getByRole("button", { name: "Einstellungen", exact: true }).or(page.getByRole("menuitem", { name: "Einstellungen", exact: true })).filter({ visible: true }).first().click(); }
-    return page.getByRole("dialog").getByRole("textbox", { name: /^Letzter Arbeitstag/ });
+    return mask(page).getByRole("textbox", { name: /^Letzter Arbeitstag/ });
   };
   await (await open()).fill("31.12.2099");
   await shot(page, "worktime");
   await accessible(page);
-  await page.getByRole("dialog").getByRole("button", { name: "Sichern" }).click();
+  await mask(page).getByRole("button", { name: "Sichern" }).click();
   await expect(page.getByText("Letzter Arbeitstag: 31.12.2099")).toBeVisible();
   await (await open()).fill("");
-  await page.getByRole("dialog").getByRole("button", { name: "Sichern" }).click();
+  await mask(page).getByRole("button", { name: "Sichern" }).click();
   await expect(page.getByText("Letzter Arbeitstag: 31.12.2099")).toBeHidden();
   expectClean(page);
 });

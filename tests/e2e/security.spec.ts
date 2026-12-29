@@ -1,7 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { createHash } from "node:crypto";
 import { expect, type Page, test } from "@playwright/test";
-import { expectClean, heading, login, PASSWORD, portalLogin, problems, unique, watch } from "./helpers.ts";
+import { expectClean, heading, login, PASSWORD, portalLogin, problems, unique, watch, mask } from "./helpers.ts";
 import { Desk } from "./portal.arrange.ts";
 
 // Die Regeln gelten für den ganzen Mandanten: nacheinander, und nur für eigene Rollen und Zugänge
@@ -55,7 +55,7 @@ test("Passkey hinzufügen, damit anmelden, umbenennen und entfernen", async ({ p
   await page.goto("/#/profile");
   await expect(page.getByRole("heading", { name: "Passkeys" })).toBeVisible();
   await addPasskey(page, "Laptop Büro");
-  const codes = page.getByRole("dialog", { name: "Wiederherstellungscodes" });
+  const codes = mask(page, "Wiederherstellungscodes");
   await expect(codes.getByRole("textbox", { name: "Wiederherstellungscodes" })).toHaveValue(/(\S+\n){9}\S+/);
   await accessible(page);
   await codes.getByRole("button", { name: "Ich habe die Codes gesichert" }).click();
@@ -114,7 +114,7 @@ test("Rolle aus einer Standardrolle, Wirkungsvorschau, Pflicht mit abgelaufener 
   await expect(page.getByRole("checkbox", { name: "Tickets ansehen" })).toHaveCount(0);
   await accessible(page);
   await page.getByRole("button", { name: "Wirkung prüfen und sichern" }).click();
-  const effect = page.getByRole("dialog", { name: "Wirkung auf vorhandene Zugänge" });
+  const effect = mask(page, "Wirkung auf vorhandene Zugänge");
   await expect(effect.getByRole("row", { name: /Test Person/ })).toContainText("Bestand bewegen");
   await accessible(page);
   await shot(page, "wirkung");
@@ -165,7 +165,7 @@ test("Heikle Aktion fragt erneut nach dem Passwort und läuft danach weiter", as
   await accessible(page);
   await shot(page, "uebersicht");
   await page.getByRole("button", { name: "Sichern", exact: true }).click();
-  const dialog = page.getByRole("dialog", { name: "Bitte bestätigen" });
+  const dialog = mask(page, "Bitte bestätigen");
   await dialog.getByRole("textbox", { name: "Passwort" }).fill("falsch");
   await dialog.getByRole("button", { name: "Bestätigen" }).click();
   await expect(dialog.getByRole("textbox", { name: "Passwort" })).toBeVisible();
@@ -184,7 +184,7 @@ test("Firmenanmeldung anlegen, Domäne eintragen, entfernen", async ({ page }) =
   await login(page, "inhaber@nordlicht.example");
   await page.goto("/#/security/sso");
   await page.getByRole("button", { name: "Firmenanmeldung anlegen" }).click();
-  const dialog = page.getByRole("dialog", { name: "Firmenanmeldung anlegen" });
+  const dialog = mask(page, "Firmenanmeldung anlegen");
   await dialog.getByRole("textbox", { name: "Verzeichnis-ID (Mandant)" }).fill("11111111-2222-4333-8444-555555555555");
   await dialog.getByRole("textbox", { name: "Name" }).fill(name);
   await dialog.getByRole("textbox", { name: "Anwendungs-ID (Client)" }).fill("nexora-test");
@@ -193,7 +193,7 @@ test("Firmenanmeldung anlegen, Domäne eintragen, entfernen", async ({ page }) =
   await expect(page.getByRole("heading", { name })).toBeVisible();
   await page.getByRole("button", { name: "Domäne hinzufügen" }).last().click();
   await page.getByRole("textbox", { name: "Domäne" }).fill("nordlicht.example");
-  await page.getByRole("dialog").getByRole("button", { name: "Sichern" }).click();
+  await mask(page).getByRole("button", { name: "Sichern" }).click();
   await expect(page.getByText("Noch nicht bestätigt").first()).toBeVisible();
   await accessible(page);
   await shot(page, "firmenanmeldung");

@@ -4,7 +4,7 @@ import { join } from "node:path";
 import AxeBuilder from "@axe-core/playwright";
 import { devices, expect, test, type Page } from "@playwright/test";
 import QRCode from "qrcode";
-import { expectClean, heading, login, unique, watch } from "./helpers.ts";
+import { expectClean, heading, login, unique, watch, mask } from "./helpers.ts";
 
 // Chromium spielt statt der Kamera eine Videodatei ab; Zugriff, Bild und Erkennung laufen wie mit echter Kamera.
 watch();
@@ -41,7 +41,7 @@ test("Inventur beim Kunden: Gerät mit der Kamera zählen, derselbe Code zählt 
   await page.goto(`/#/inventory/counts/${count.id}`);
   const open = page.getByRole("button", { name: "Mit der Kamera scannen" }).filter({ visible: true });
   await open.click();
-  const dialog = page.getByRole("dialog", { name: "Mit der Kamera scannen" });
+  const dialog = mask(page, "Mit der Kamera scannen");
   await expect(dialog.getByText(/Notebook Empfang/)).toBeVisible({ timeout: 15_000 });
   await shot(page, "inventur");
   await accessible(page);
@@ -58,11 +58,11 @@ test("Seriennummern sammeln sich beim Einbuchen im Textfeld, jede nur einmal", a
   const { value } = await api<{ value: { ID: string }[] }>(page, "GET", "/odata/v4/StockProducts?$select=ID&$filter=Tracking eq 'serial'&$top=1");
   await page.goto(`/#/stock/products/${value[0]!.ID}`);
   await page.getByRole("button", { name: "Bestand buchen" }).filter({ visible: true }).click();
-  const form = page.getByRole("dialog", { name: /^Bestand buchen/ });
+  const form = mask(page, /^Bestand buchen/);
   await form.getByRole("combobox", { name: "Art der Buchung" }).press("F4");
   await page.getByRole("option", { name: "Anfangsbestand" }).click();
   await form.getByRole("button", { name: "Mit der Kamera scannen" }).click();
-  const scan = page.getByRole("dialog", { name: "Mit der Kamera scannen" });
+  const scan = mask(page, "Mit der Kamera scannen");
   await expect(scan.getByText(`${serial} übernommen, 1 insgesamt`)).toBeVisible({ timeout: 15_000 });
   await scan.getByRole("button", { name: "Fertig" }).click();
   await expect(form.getByRole("textbox", { name: "Seriennummern" })).toHaveValue(serial);
@@ -76,9 +76,9 @@ test("Verweigerte Kamera wird erklärt", async ({ page }) => {
   await page.goto("/#/workshop/repairs");
   await page.evaluate(() => { navigator.mediaDevices.getUserMedia = () => Promise.reject(new DOMException("", "NotAllowedError")); });
   await page.getByRole("button", { name: "Mit der Kamera scannen" }).filter({ visible: true }).click();
-  await expect(page.getByRole("dialog").getByText(/^Der Browser darf die Kamera nicht benutzen/)).toBeVisible();
-  await page.getByRole("dialog").getByRole("button", { name: "Abbrechen" }).click();
-  await expect(page.getByRole("dialog")).toBeHidden();
+  await expect(mask(page).getByText(/^Der Browser darf die Kamera nicht benutzen/)).toBeVisible();
+  await mask(page).getByRole("button", { name: "Abbrechen" }).click();
+  await expect(mask(page)).toBeHidden();
   expectClean(page);
 });
 
@@ -112,7 +112,7 @@ test("Belegfoto zuschneiden und drehen, ohne Änderung bleibt das Original", asy
     const chooser = page.waitForEvent("filechooser");
     await page.getByRole("button", { name: "Belege hochladen" }).filter({ visible: true }).click();
     await (await chooser).setFiles({ name: "bon.png", mimeType: "image/png", buffer: photo });
-    const dialog = page.getByRole("dialog", { name: "Foto zuschneiden" });
+    const dialog = mask(page, "Foto zuschneiden");
     await expect(dialog).toBeVisible();
     return dialog;
   };

@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page, type Route } from "@playwright/test";
-import { expectClean, field, login, portalLogin, problems, watch } from "./helpers.ts";
+import { expectClean, field, login, portalLogin, problems, watch, mask } from "./helpers.ts";
 
 watch();
 const axe = async (page: Page) => { expect((await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"]).analyze()).violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`)).toEqual([]); };
@@ -99,7 +99,7 @@ test("Kundenportal: gelbe Warnung, Wartefenster mit erhaltenen Eingaben, Bitte u
   await page.unroute("**/api/v1/maintenance");
   await page.route(API, away("MAINTENANCE"));
   await lookAgain(page);
-  const dialog = page.getByRole("dialog", { name: "Das Kundenportal wird gewartet" });
+  const dialog = mask(page, "Das Kundenportal wird gewartet");
   await expect(dialog).toContainText("Ihre Eingaben bleiben erhalten");
   await page.keyboard.press("Escape");
   await expect(dialog).toBeVisible();
@@ -127,7 +127,7 @@ test("Kundenportal: Störung beim Absenden – nichts doppelt, Hinweis zum Wiede
   let writes = 0;
   await page.route(API, (r) => { if (r.request().method() !== "GET") writes++; return away("UNAVAILABLE")(r); });
   await send.click();
-  const dialog = page.getByRole("dialog", { name: "Das Kundenportal ist gerade nicht erreichbar" });
+  const dialog = mask(page, "Das Kundenportal ist gerade nicht erreichbar");
   await expect(dialog).toBeVisible();
   await shot(page, "portal-stoerung");
   await page.unroute(API);

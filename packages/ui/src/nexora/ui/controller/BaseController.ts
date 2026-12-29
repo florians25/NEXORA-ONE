@@ -62,7 +62,7 @@ export default class BaseController extends Controller {
 	}
 
 	/** Führt eine Aktion mit Wartezustand aus und zeigt Fehler an. Liefert false bei Misserfolg. */
-	async run(action: () => Promise<unknown>, dialog?: Dialog): Promise<boolean> {
+	async run(action: () => Promise<unknown>, dialog?: Control): Promise<boolean> {
 		const delay = dialog?.getBusyIndicatorDelay();
 		const release = () => { if (dialog) { dialog.setBusy(false); dialog.setBusyIndicatorDelay(delay!); } else BusyIndicator.hide(); };
 		if (dialog) {
@@ -107,7 +107,7 @@ export default class BaseController extends Controller {
 	}
 	onCloseDialog(event: { getSource(): Control }) {
 		let control = event.getSource() as unknown as Control | null;
-		while (control && !(control.isA("sap.m.Dialog") as boolean)) control = (control as Control).getParent() as Control | null;
+		while (control && !(control.isA(["sap.m.Dialog", "nexora.web.control.FormPage"]) as boolean)) control = (control as Control).getParent() as Control | null;
 		(control as Dialog | null)?.close();
 	}
 

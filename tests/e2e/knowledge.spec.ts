@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { type Browser, expect, type Page, test } from "@playwright/test";
-import { expectClean, field, heading, internal, login, portalLogin, problems, unique, watch } from "./helpers.ts";
+import { expectClean, field, heading, internal, login, portalLogin, problems, unique, watch, mask } from "./helpers.ts";
 
 watch();
 /** Zweiter Benutzer mit derselben Fehlerüberwachung wie die erste Seite. */
@@ -75,7 +75,7 @@ test("Wissen: Artikel schreiben, sicher anzeigen, freigeben; Kunde findet, liest
   await expect(customer.getByRole("link", { name: "Drucker neu verbinden" })).toBeVisible();
   await page.goto("/#/tickets");
   await page.getByRole("button", { name: "Ticket anlegen" }).click();
-  const form = page.getByRole("dialog");
+  const form = mask(page);
   await expect(form.getByRole("textbox", { name: "Betreff" })).toBeVisible();
   await expect(async () => {
     await form.getByRole("textbox", { name: "Betreff" }).fill("");

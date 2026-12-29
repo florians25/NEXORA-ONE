@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
-import { expectClean, heading, login, problems, unique, watch } from "./helpers.ts";
+import { expectClean, heading, login, problems, unique, watch, mask } from "./helpers.ts";
 
 watch();
 
@@ -93,8 +93,8 @@ test("Paar als verschieden vermerken und wieder öffnen; Belege verhindern das Z
   await page.goto("/#/partner-duplicates");
   const row = page.getByRole("row", { name: new RegExp(`${name}.*${name}`) });
   await row.getByRole("button", { name: "Kein Duplikat" }).click();
-  await page.getByRole("dialog").getByRole("textbox", { name: "Begründung" }).fill("Vater und Sohn");
-  await page.getByRole("dialog").getByRole("button", { name: "Sichern" }).click();
+  await mask(page).getByRole("textbox", { name: "Begründung" }).fill("Vater und Sohn");
+  await mask(page).getByRole("button", { name: "Sichern" }).click();
   await expect(row).toHaveCount(0);
   await page.goto("/#/partner-duplicates?show=distinct");
   await expect(row).toContainText("Vater und Sohn");

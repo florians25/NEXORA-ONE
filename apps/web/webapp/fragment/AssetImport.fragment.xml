@@ -1,6 +1,6 @@
-<core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core" xmlns:u="sap.ui.unified">
-	<Dialog id="itemImport" title="{i18n>itm.import.title}" contentWidth="56rem" draggable="true">
-		<content>
+<core:FragmentDefinition xmlns="sap.m" xmlns:nx="nexora.web.control" xmlns:core="sap.ui.core" xmlns:u="sap.ui.unified">
+	<nx:FormPage id="itemImport" title="{i18n>itm.import.title}">
+		<nx:content>
 			<VBox class="sapUiSmallMargin">
 				<Text text="{i18n>itm.import.hint}" class="sapUiSmallMarginBottom"/>
 				<u:FileUploader id="itemImportFile" fileType="csv,txt" sameFilenameAllowed="true" placeholder="{i18n>import.browse}" width="100%" change=".onFile"/>
@@ -28,8 +28,8 @@
 					</items>
 				</Table>
 			</VBox>
-		</content>
-		<beginButton><Button core:require="{formatMessage: 'sap/base/strings/formatMessage'}" id="runItemImport" type="Emphasized" text="{parts: ['i18n>import.run', 'itemImport>/count'], formatter: 'formatMessage'}" enabled="{= ${itemImport>/count} > 0 }" press=".onRun"/></beginButton>
-		<endButton><Button text="{i18n>cancel}" press=".onClose"/></endButton>
-	</Dialog>
+		</nx:content>
+		<nx:beginButton><Button core:require="{formatMessage: 'sap/base/strings/formatMessage'}" id="runItemImport" type="Emphasized" text="{parts: ['i18n>import.run', 'itemImport>/count'], formatter: 'formatMessage'}" enabled="{= ${itemImport>/count} > 0 }" press=".onRun"/></nx:beginButton>
+		<nx:endButton><Button text="{i18n>cancel}" press=".onClose"/></nx:endButton>
+	</nx:FormPage>
 </core:FragmentDefinition>

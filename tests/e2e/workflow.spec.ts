@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Locator, type Page, test } from "@playwright/test";
-import { expectClean, heading, login, portalLogin, unique, watch } from "./helpers.ts";
+import { expectClean, heading, login, portalLogin, unique, watch, mask } from "./helpers.ts";
 
 watch();
 test.slow();
@@ -23,7 +23,7 @@ const list = async (page: Page, url: string) => (await api(page, "GET", url)).va
 const partner = async (page: Page) => (await list(page, "/odata/v4/BusinessPartners?$filter=contains(Name,'Lindental')&$select=ID"))[0]!.ID;
 const ticket = async (page: Page, Title: string) => api(page, "POST", "/odata/v4/Tickets", { Type: "incident", PartnerID: await partner(page), Title, Description: "Beispiel für den Test, Rückruf unter 040 5550199", Impact: 2, Urgency: 2 });
 const go = async (page: Page, hash: string) => { await page.evaluate((h) => { location.hash = `#/${h}`; }, hash); };
-const dialog = (page: Page) => page.getByRole("dialog").last();
+const dialog = (page: Page) => mask(page).last();
 const select = async (scope: Page | Locator, page: Page, name: string | RegExp, option: string) => {
   const wanted = page.getByRole("option", { name: option, exact: true }).filter({ visible: true });
   // Während ein Dialog noch aufgeht, verpufft der erste Klick

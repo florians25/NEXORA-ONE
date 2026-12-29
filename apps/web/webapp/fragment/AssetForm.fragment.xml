@@ -1,7 +1,7 @@
-<core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core" xmlns:form="sap.ui.layout.form" xmlns:app="http://schemas.sap.com/sapui5/extension/sap.ui.core.CustomData/1">
+<core:FragmentDefinition xmlns="sap.m" xmlns:nx="nexora.web.control" xmlns:core="sap.ui.core" xmlns:form="sap.ui.layout.form" xmlns:app="http://schemas.sap.com/sapui5/extension/sap.ui.core.CustomData/1">
 	<!-- Anlegen und Bearbeiten; Daten liegen im JSON-Modell "ci", gesendet wird über request() mit If-Match -->
-	<Dialog id="assetDialog" initialFocus="assetPartner" title="{= ${ci>/ID} ? ${i18n>editAsset} : ${i18n>createAsset} }" contentWidth="46rem">
-		<content>
+	<nx:FormPage id="assetDialog" initialFocus="assetPartner" title="{= ${ci>/ID} ? ${i18n>editAsset} : ${i18n>createAsset} }">
+		<nx:content>
 			<MessageStrip type="Warning" showIcon="true" visible="{= !!${ci>/duplicate} }" text="{i18n>serialDuplicate} {ci>/duplicate}" class="sapUiSmallMargin"/>
 			<form:SimpleForm editable="true" layout="ResponsiveGridLayout" labelSpanL="12" labelSpanM="12" labelSpanS="12" columnsL="2" columnsM="2" singleContainerFullSize="false">
 				<Label text="{i18n>own.whose}" labelFor="assetOwn" visible="{= !${ci>/ID} }"/><CheckBox id="assetOwn" text="{i18n>own.device}" selected="{ci>/own}" select=".onOwn" visible="{= !${ci>/ID} }"/>
@@ -33,8 +33,8 @@
 				<Label text="{i18n>assetNotes}" visible="{= !!${session>/can/ci_internal} }"/><TextArea value="{ci>/Notes}" rows="3" width="100%" app:field="Notes" visible="{= !!${session>/can/ci_internal} }"/>
 				<Label text="{i18n>secretReference}" visible="{= !!${session>/can/ci_internal} }"/><Input value="{ci>/SecretReference}" app:field="SecretReference" placeholder="{i18n>secretReferenceHint}" visible="{= !!${session>/can/ci_internal} }"/>
 			</form:SimpleForm>
-		</content>
-		<beginButton><Button id="saveAsset" text="{i18n>save}" type="Emphasized" press=".onSaveAsset"/></beginButton>
-		<endButton><Button text="{i18n>cancel}" press=".onCloseDialog"/></endButton>
-	</Dialog>
+		</nx:content>
+		<nx:beginButton><Button id="saveAsset" text="{i18n>save}" type="Emphasized" press=".onSaveAsset"/></nx:beginButton>
+		<nx:endButton><Button text="{i18n>cancel}" press=".onCloseDialog"/></nx:endButton>
+	</nx:FormPage>
 </core:FragmentDefinition>

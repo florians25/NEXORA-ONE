@@ -1,7 +1,7 @@
 import { createHmac } from "node:crypto";
 import AxeBuilder from "@axe-core/playwright";
 import { type Browser, expect, type Locator, type Page, test } from "@playwright/test";
-import { expectClean, heading, login, portalLogin, problems, unique, watch } from "./helpers.ts";
+import { expectClean, heading, login, portalLogin, problems, unique, watch, mask } from "./helpers.ts";
 
 watch();
 test.slow();
@@ -42,7 +42,7 @@ const select = async (scope: Page | Locator, page: Page, name: string, option: s
   await scope.getByRole("combobox", { name }).click({ force: true });
   await page.getByRole("option", { name: option, exact: true }).filter({ visible: true }).click();
 };
-const dialog = (page: Page) => page.getByRole("dialog").last();
+const dialog = (page: Page) => mask(page).last();
 const choose = async (page: Page, text: string) => {
   const box = dialog(page);
   await box.getByRole("searchbox").fill(text);
@@ -228,7 +228,7 @@ test("Change: planen, Konflikt erkennen, genehmigen, umsetzen und prüfen", asyn
   await dialog(page).getByRole("button", { name: /Auswählen/ }).click();
   await expect(page.getByRole("heading", { name: "Geräte (1)" })).toBeAttached();
   await page.getByRole("button", { name: "Zur Genehmigung geben" }).click();
-  if (await page.getByRole("dialog").isVisible()) await dialog(page).getByRole("button", { name: "Zur Genehmigung geben" }).click();
+  if (await mask(page).isVisible()) await dialog(page).getByRole("button", { name: "Zur Genehmigung geben" }).click();
   await expect(page.getByText("In Genehmigung").first()).toBeAttached();
   await expect(page.getByRole("button", { name: "Genehmigen", exact: true })).toHaveCount(0);
 
@@ -240,7 +240,7 @@ test("Change: planen, Konflikt erkennen, genehmigen, umsetzen und prüfen", asyn
 
   await page.reload();
   await page.getByRole("button", { name: "Umsetzung beginnen" }).click();
-  if (await page.getByRole("dialog").isVisible()) await dialog(page).getByRole("button", { name: "Umsetzung beginnen" }).click();
+  if (await mask(page).isVisible()) await dialog(page).getByRole("button", { name: "Umsetzung beginnen" }).click();
   await page.getByRole("button", { name: "Umsetzung beenden" }).click();
   await dialog(page).getByRole("button", { name: "Umsetzung beenden" }).click();
   await page.getByRole("button", { name: "Abschließen" }).click();

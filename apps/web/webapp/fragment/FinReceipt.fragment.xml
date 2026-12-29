@@ -1,5 +1,5 @@
 <core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core" xmlns:form="sap.ui.layout.form" xmlns:nx="nexora.web.control" xmlns:app="http://schemas.sap.com/sapui5/extension/sap.ui.core.CustomData/1">
-	<Dialog id="receiptDialog" title="{r>/title}" contentWidth="{= ${r>/src} ? '84rem' : '56rem' }" resizable="true" busy="{r>/saving}" class="rcDialog">
+	<nx:FormPage id="receiptDialog" title="{r>/title}" busy="{r>/saving}" class="rcDialog">
 		<FlexBox renderType="Bare" class="rcSplit">
 			<VBox renderType="Bare" class="rcFile" visible="{= !!${r>/src} }"><nx:FilePreview src="{= ${r>/src} ? ${r>/src} + '?inline=true' : '' }" mimeType="{r>/receipt/mimeType}" label="{r>/receipt/fileName}"/></VBox>
 			<VBox renderType="Bare" class="nxStack rcForm">
@@ -37,6 +37,6 @@
 				</VBox>
 			</VBox>
 		</FlexBox>
-		<buttons><Button id="receiptSave" text="{= ${r>/paid}.startsWith('entry:') ? ${i18n>rc.attach} : ${i18n>fin.book} }" type="Emphasized" press=".onDraftSave"/><Button text="{i18n>cancel}" press=".onCloseDialog"/></buttons>
-	</Dialog>
+		<nx:buttons><Button id="receiptSave" text="{= ${r>/paid}.startsWith('entry:') ? ${i18n>rc.attach} : ${i18n>fin.book} }" type="Emphasized" press=".onDraftSave"/><Button text="{i18n>cancel}" press=".onCloseDialog"/></nx:buttons>
+	</nx:FormPage>
 </core:FragmentDefinition>

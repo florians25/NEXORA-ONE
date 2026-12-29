@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { devices, expect, type Locator, type Page, test } from "@playwright/test";
-import { expectClean, field, heading, login, problems, unique, watch } from "./helpers.ts";
+import { expectClean, field, heading, login, problems, unique, watch, mask } from "./helpers.ts";
 
 watch();
 
@@ -14,7 +14,7 @@ async function accessible(page: Page, frameworkParts: string[] = []) {
   const real = violations.filter((v) => !(v.id === "label-content-name-mismatch" && v.nodes.every((n) => String(n.target).includes("tile"))));
   expect(real.map((v) => `${v.id} ${v.nodes.map((n) => n.target.join(" ")).slice(0, 3).join(" | ")}`)).toEqual([]);
 }
-const dialog = (page: Page, name: string | RegExp) => page.getByRole("dialog", { name });
+const dialog = (page: Page, name: string | RegExp) => mask(page, name);
 const fill = (scope: Locator, label: string, value: string) => scope.getByRole("textbox", { name: new RegExp(`^${label}`) }).fill(value);
 const saved = (page: Page) => expect(page.locator(".sapMMessageToast").last()).toBeVisible();
 

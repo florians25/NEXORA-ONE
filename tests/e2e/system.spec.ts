@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
-import { expectClean, heading, login, watch } from "./helpers.ts";
+import { expectClean, heading, login, watch, mask } from "./helpers.ts";
 
 watch();
 async function axe(page: Page) {
@@ -61,7 +61,7 @@ test("Löschfrist: Anzahl sehen, einschalten, ausschalten", async ({ page }) => 
   await expect(row).toContainText("Keine Löschung");
   await axe(page); await shot(page, "fristen-hell");
   await row.getByRole("button", { name: /Frist festlegen/ }).click();
-  const dialog = page.getByRole("dialog");
+  const dialog = mask(page);
   await dialog.getByRole("textbox", { name: /Löschen nach Tagen/ }).fill("14");
   await dialog.getByRole("button", { name: "Anzahl prüfen" }).click();
   await expect(page.getByText(/Derzeit ist nichts älter als 14 Tage|endgültig gelöscht/)).toBeVisible();
