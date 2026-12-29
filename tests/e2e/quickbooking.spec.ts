@@ -97,6 +97,8 @@ test("Barbeleg erfassen: Pflichtfelder, Steueranteil, nächster Beleg", async ({
   await press(page, "Buchen und nächste");
   await expect(page.getByRole("textbox", { name: "Betrag brutto" })).toHaveAttribute("aria-invalid", "true");
   await page.getByRole("textbox", { name: "Betrag brutto" }).fill("11,90");
+  // Entnahmen und Abhebungen laufen über Konten mit fester Aufgabe und müssen wählbar bleiben
+  for (const account of ["Kasse", "Privatentnahmen"]) await choose(page.getByRole("combobox", { name: "Kategorie" }), account);
   await choose(page.getByRole("combobox", { name: "Kategorie" }), "Bürobedarf");
   await expect(page.getByText(/Netto 10,00.*Steuer 1,90/)).toBeVisible();
   await press(page, "Buchen und nächste");

@@ -26,7 +26,7 @@ const TRANSACTION = `SELECT t.id, t.version, t.bank_account_id AS "bankAccountId
   FROM bank_transaction t JOIN bank_account a ON a.id = t.bank_account_id`;
 
 /** Aufgeteilte Buchungen taugen nicht als Vorlage für ein einzelnes Konto. Steuer und Bank tragen eine Rolle, freie Konten nicht. */
-export const UNSPLIT = "(SELECT count(*) FROM journal_line s JOIN ledger_account f ON f.id = s.account_id WHERE s.entry_id = e.id AND f.role IN ('', 'purchase')) <= 1";
+export const UNSPLIT = "(SELECT count(*) FROM journal_line s JOIN ledger_account f ON f.id = s.account_id WHERE s.entry_id = e.id AND f.role IN ('', 'purchase', 'cash', 'private_in', 'private_out')) <= 1";
 
 /** Wie Umsätze derselben Gegenseite zuletzt gebucht wurden */
 async function lastBookings(c: Client): Promise<Map<string, Target>> {

@@ -16,9 +16,11 @@ const id = async (desk: Desk, set: string, filter: string) => (await desk.get<Ro
 const today = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Berlin" }).format(Date.now());
 async function choose(page: Page, scope: Locator, label: string, option: string | RegExp) {
   const wanted = page.getByRole("option", { name: option }).filter({ visible: true }).first();
+  // Per Taste: Ein Klick träfe die Fußleiste, wenn das Feld gerade darunter liegt. Nur öffnen, wenn zu; F4 schließt sonst wieder.
+  const box = scope.getByRole("combobox", { name: new RegExp(`^${label}`) }).first();
   await expect(async () => {
-    if (!(await wanted.isVisible())) await scope.getByRole("combobox", { name: new RegExp(`^${label}`) }).first().click({ force: true });
-    await expect(wanted).toBeVisible({ timeout: 1_000 });
+    if ((await box.getAttribute("aria-expanded")) !== "true") await box.press("F4", { timeout: 2_000 });
+    await expect(wanted).toBeVisible({ timeout: 3_000 });
   }).toPass();
   await wanted.click();
 }
