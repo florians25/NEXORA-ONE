@@ -229,12 +229,14 @@ button.nxKpi:focus-visible { outline: 2px solid var(--sapContent_FocusColor); ou
 .salIconCell { display: flex; gap: 0.625rem; align-items: flex-start; }
 .salIconCell > .sapUiIcon { flex: none; margin-top: 0.125rem; }
 .salLine { display: flex; flex-direction: column; min-width: 0; }
-.salLineTop { display: flex; gap: 0.75rem; align-items: baseline; min-width: 0; }
+.salLineTop { display: flex; flex-wrap: wrap; column-gap: 0.75rem; align-items: baseline; min-width: 0; }
 .salLineTop > .sapMText { flex: 0 1 auto; min-width: 0; }
-.salLineTop > .nxMuted { flex: 1 1 0; font-size: var(--sapFontSmallSize); }
+/* Reicht der Platz neben der Bezeichnung nicht, stehen Lieferant und Hinweise darunter */
+.salLineTop > .nxMuted { flex: 1 1 12rem; font-size: var(--sapFontSmallSize); }
+.salLineTop > .nxMuted:empty { display: none; }
 .salLineTop > .sapMObjStatus { flex: none; }
 .salLineSum { display: none; }
-@media (max-width: 599px) { .salLineTop { flex-wrap: wrap; row-gap: 0; } .salLineSum { display: block; } .salLineTop > .nxMuted { display: none; } }
+@media (max-width: 599px) { .salLineTop { row-gap: 0; } .salLineSum { display: block; } .salLineTop > .nxMuted { display: none; } }
 .salLines .salNo.sapMText { color: var(--sapContent_LabelColor); font-variant-numeric: tabular-nums; }
 .salLines .sapMListTblCell { padding-top: 0.125rem; padding-bottom: 0.125rem; vertical-align: middle; }
 .salLines .sapMInputBase { margin: 0; }
@@ -596,7 +598,7 @@ button.nxKpi:focus-visible { outline: 2px solid var(--sapContent_FocusColor); ou
 .nxWorkSide .nxFold > .sapMPanel > .sapMPanelContent > .sapMLnk { padding-block: 0.25rem; }
 /* Rechnungspositionen richten sich nach der Breite der Spalte, nicht des Fensters */
 .mcItems { container-type: inline-size; }
-@container (max-width: 759.9px) { .mcItems .salLineTop { flex-wrap: wrap; row-gap: 0; } .mcItems .salLineSum { display: block; } .mcItems .salLineTop > .nxMuted { display: none; } }
+@container (max-width: 759.9px) { .mcItems .salLineTop { row-gap: 0; } .mcItems .salLineSum { display: block; } .mcItems .salLineTop > .nxMuted { display: none; } }
 /* Offene Schritte dunkel: Beschriftungsfarbe allein hat zu wenig Kontrast auf der Fläche */
 .nxPath.nxPath > .sapMText:is([data-state="open"], [data-state="skipped"]) { color: var(--sapTextColor); }
 .nxWorkMain .sapMListTbl:has(> tbody > .sapMListTblNoData, > tbody > tr[id$="-nodata"]) > thead { display: none; }

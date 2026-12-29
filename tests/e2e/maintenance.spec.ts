@@ -17,7 +17,7 @@ test("Ankündigung: gelbe Leiste in der Anwendung und schon bei der Anmeldung", 
   await notice(page, { state: "planned", at: new Date(Date.now() + 15 * 60_000).toISOString(), text: "Neuer Server." });
   await page.goto("/");
   await expect(field(page, "E-Mail")).toBeVisible();
-  const strip = page.locator(".sapMMsgStripWarning").filter({ hasText: /Wartung um \d{2}:\d{2}: Nexora One ist dann einige Minuten nicht erreichbar.*Neuer Server\./ });
+  const strip = page.locator(".sapMMsgStripWarning").filter({ hasText: /Wartung um (\d{2}\.\d{2}\.\d{2}, )?\d{2}:\d{2}: Nexora One ist dann einige Minuten nicht erreichbar.*Neuer Server\./ });
   await expect(strip).toBeVisible();
   await login(page, "technik@nordlicht.example");
   await expect(strip).toBeVisible();
@@ -85,7 +85,7 @@ test("Lässt sich eine Seite nicht laden, erscheint eine Fehlerseite statt einer
 test("Kundenportal: gelbe Warnung, Wartefenster mit erhaltenen Eingaben, Bitte um Neuladen", async ({ page }) => {
   await notice(page, { state: "planned", at: new Date(Date.now() + 15 * 60_000).toISOString() });
   await page.goto("/portal/");
-  const strip = page.locator(".cds--inline-notification--warning").filter({ hasText: /Wartung um \d{2}:\d{2}: Das Kundenportal ist dann einige Minuten nicht erreichbar/ });
+  const strip = page.locator(".cds--inline-notification--warning").filter({ hasText: /Wartung um (\d{2}\.\d{2}\.\d{2}, )?\d{2}:\d{2}: Das Kundenportal ist dann einige Minuten nicht erreichbar/ });
   await expect(strip).toBeVisible();
   await axe(page);
   await shot(page, "portal-wartung-anmeldung");
