@@ -25,7 +25,7 @@
 		<f:content><VBox renderType="Bare" class="nxWorkHost"><VBox renderType="Bare" class="nxWork">
 				<VBox id="main" renderType="Bare" class="nxStack nxWorkMain"><IconTabBar id="tabs" headerMode="Inline" expandable="false" backgroundDesign="Transparent" class="nxTabs"><items>
 						<IconTabFilter key="items" text="{i18n>positions}" count="{= ${d>/items/length} || '' }"><VBox renderType="Bare" class="nxStack" id="tab-items">
-				<VBox renderType="Bare" class="nxStack"><Table id="items" autoPopinMode="true" contextualWidth="Auto" noDataText="{i18n>pur.noLines}" items="{path: 'd>/items', templateShareable: false}">
+				<VBox renderType="Bare" class="nxStack"><Table id="items" autoPopinMode="true" contextualWidth="Auto" noDataText="{i18n>pur.nothingToDeliver}" items="{path: 'd>/items', templateShareable: false}">
 					<headerToolbar><OverflowToolbar><Title text="{i18n>positions}" level="H2"/><ToolbarSpacer/></OverflowToolbar></headerToolbar>
 					<columns><Column importance="High"><Text text="{i18n>pur.product}"/></Column><Column importance="High" width="7rem" hAlign="End"><Text text="{i18n>pur.ordered}"/></Column><Column importance="Medium" width="7rem" hAlign="End"><Text text="{i18n>pur.delivered}"/></Column><Column importance="High" width="7rem" hAlign="End"><Text text="{i18n>pur.openQuantity}"/></Column><Column importance="Medium" width="7rem" hAlign="End"><Text text="{i18n>pur.dl.ready}"/></Column><Column importance="High" width="18rem"><Text text="{i18n>pur.standing}"/></Column></columns>
 					<items><ColumnListItem>

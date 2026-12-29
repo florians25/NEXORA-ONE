@@ -16,7 +16,7 @@ export function calmActions(buttons: Control[]) {
 }
 
 /** Angaben ohne Inhalt ausblenden: Beschriftung und Strich lenken nur ab. Felder zum Ausfüllen bleiben stehen. */
-const FORMS = ".mcFlat .sapUiForm, .nxWorkSide .sapUiForm";
+const FORMS = ".nxWorkMain .sapUiForm, .nxWorkSide .sapUiForm";
 function hideEmpty() {
 	for (const label of document.querySelectorAll<HTMLElement>(FORMS.split(", ").map((f) => `${f} .sapUiFormElementLbl`).join(", "))) {
 		const cells: Element[] = [];

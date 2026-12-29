@@ -91,7 +91,7 @@
 						<Text text="{parts: ['o>/Contact/FirstName', 'o>/Contact/LastName'], formatter: '.formatter.contactLine'}" visible="{= !!${o>/Contact} }"/>
 						<Link text="{= ${o>/Contact/Mobile} || ${o>/Contact/Phone} || ${o>/Partner/Phone} }" href="tel:{= ${o>/Contact/Mobile} || ${o>/Contact/Phone} || ${o>/Partner/Phone} }" visible="{= !!(${o>/Contact/Mobile} || ${o>/Contact/Phone} || ${o>/Partner/Phone}) }"/>
 					</VBox>
-					<VBox id="effortCard" renderType="Bare" class="nxCard" visible="{= !!${o>/internal} }"><Title text="{i18n>ma.effort}" level="H2"/>
+					<VBox id="effortCard" renderType="Bare" class="nxCard" visible="{= !!${o>/internal} }"><Title text="{i18n>ma.effortTitle}" level="H2"/>
 						<form:SimpleForm layout="ResponsiveGridLayout" labelSpanXL="5" labelSpanL="5" labelSpanM="5" labelSpanS="5" columnsXL="1" columnsL="1" columnsM="1" backgroundDesign="Transparent" ariaLabelledBy="title">
 							<Label text="{i18n>ma.timeUsed}"/><ObjectStatus id="effort" text="{parts: ['o>/workedSeconds'], formatter: '.of.clock'} {i18n>ma.of} {parts: ['o>/PlannedMinutes'], formatter: '.of.minutes'}" state="{= ${o>/workedSeconds} / 60 > ${o>/PlannedMinutes} ? 'Warning' : 'None' }"/>
 							<Label text="{i18n>ma.tasksDone}"/><Text text="{= ${o>/itemsTotal} > 0 ? ${o>/itemsDone} + ' / ' + ${o>/itemsTotal} : '–' }"/>
