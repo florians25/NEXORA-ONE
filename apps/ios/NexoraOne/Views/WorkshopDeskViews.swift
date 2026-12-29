@@ -3,12 +3,14 @@ import SwiftUI
 
 // ── Voranschlag schreiben ──
 
-/// Vorschlag aus erfasster Zeit, geplanten Teilen und Kosten; jede Zeile lässt sich ändern. Mit dem Ausstellen steht die Fassung fest.
+/// Vorschlag aus erfasster Zeit, geplanten Teilen und Kosten; Menge und Preis lassen sich ändern, Bezeichnungen kommen aus dem Artikel. Mit dem Ausstellen steht die Fassung fest.
 struct WriteEstimateView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     @State private var items: [EstimateItem]?
     @State private var note = ""
+    /// Zeile, für die gerade ein Artikel gesucht wird; eine neue steht noch nicht in der Liste
+    @State private var choosing: EstimateItem?
     let repairID: ObjectID
     let version: Int
     let done: @MainActor () async -> Void
@@ -18,7 +20,13 @@ struct WriteEstimateView: View {
             if items == nil { ProgressView().accessibilityLabel(L("state.loading")) }
             ForEach(Binding(get: { items ?? [] }, set: { items = $0 })) { $item in
                 Section {
-                    Field(L("estimate.item"), text: $item.name)
+                    if item.productId == nil {
+                        Text(L("estimate.missing", item.label)).foregroundStyle(Theme.wait)
+                        Button(L("material.search"), systemImage: "magnifyingglass") { choosing = item }.buttonStyle(.borderless)
+                    } else {
+                        LabeledContent(L("estimate.item"), value: item.name)
+                        Button(L("material.other")) { choosing = item }.buttonStyle(.borderless)
+                    }
                     HStack {
                         number(L("material.quantity"), $item.quantity)
                         Text(item.unit).foregroundStyle(.secondary)
@@ -32,7 +40,7 @@ struct WriteEstimateView: View {
                 }
             }
             if let items {
-                Section { Button(L("estimate.addItem"), systemImage: "plus") { self.items?.append(EstimateItem(unit: L("unit.piece"))) } }
+                Section { Button(L("estimate.addItem"), systemImage: "plus") { choosing = EstimateItem() } }
                 Section {
                     LabeledContent(L("estimate.net"), value: Format.euro("\(items.compactMap(\.net).reduce(0, +))")).bold()
                     Field(L("estimate.note"), text: $note, axis: .vertical).lineLimit(1...4)
@@ -40,6 +48,12 @@ struct WriteEstimateView: View {
             }
         }
         .task { if items == nil { _ = await model.attempt { items = try await model.api.estimateDraft(of: repairID) } } }
+        .sheet(item: $choosing) { line in
+            EstimateProductView { product in
+                choosing = nil
+                Task { await take(product, for: line) }
+            }
+        }
         .sheetActions(L("estimate.title"), confirm: L("estimate.issue"), isValid: items?.isEmpty == false && items?.allSatisfy(\.isComplete) == true) {
             guard let items else { return }
             guard await model.attempt({ try await model.api.issueEstimate(of: repairID, version: version, items: items, note: note.trimmingCharacters(in: .whitespacesAndNewlines)) }) else { return }
@@ -47,8 +61,30 @@ struct WriteEstimateView: View {
             await done()
         }
     }
+    private func take(_ product: Product, for line: EstimateItem) async {
+        _ = await model.attempt {
+            let proposed = try await model.api.estimateItem(of: repairID, product: product.id)
+            if let i = items?.firstIndex(where: { $0.id == line.id }) { items?[i].take(proposed) } else { items?.append(proposed) }
+        }
+    }
     private func number(_ title: String, _ value: Binding<String>) -> some View {
         HStack { Text(title); TextField(title, text: value).keyboardType(.decimalPad).multilineTextAlignment(.trailing) }
+    }
+}
+
+/// Artikel für eine Position des Voranschlags wählen
+private struct EstimateProductView: View {
+    @Environment(\.dismiss) private var dismiss
+    let onPick: @MainActor (Product) -> Void
+
+    var body: some View {
+        NavigationStack {
+            Form { ProductPicker(services: true, onPick: onPick) }
+                .navigationTitle(L("material.search"))
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar { ToolbarItem(placement: .cancellationAction) { Button(L("action.cancel")) { dismiss() } } }
+                .noticeBanner()
+        }
     }
 }
 

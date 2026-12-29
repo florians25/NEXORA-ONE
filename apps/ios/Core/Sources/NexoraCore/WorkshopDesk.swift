@@ -1,13 +1,18 @@
 import Foundation
 
-/// Voranschlag schreiben, Herstellervorgänge, Altteile und Leihgeräte. Alles hier verlangt eine Verbindung: Preise, Nummern und Bestand vergibt der Server.
-public struct EstimateItem: Codable, Sendable, Equatable, Identifiable {
+// Voranschlag schreiben, Herstellervorgänge, Altteile und Leihgeräte. Alles hier verlangt eine Verbindung: Preise, Nummern und Bestand vergibt der Server.
+
+/// Position eines neuen Voranschlags. Sie verweist immer auf einen angelegten Artikel; Name, Einheit und Steuer nimmt der Server aus ihm.
+public struct EstimateItem: Sendable, Equatable, Identifiable {
     public var id = UUID()
-    public var kind: String; public var name: String; public var quantity: String; public var unit: String; public var unitPrice: String; public var taxClass: String
-    private enum CodingKeys: String, CodingKey { case kind, name, quantity, unit, unitPrice, taxClass }
-    public init(kind: String = "flat", name: String = "", quantity: String = "1", unit: String = "Stk", unitPrice: String = "", taxClass: String = "standard") {
-        (self.kind, self.name, self.quantity, self.unit, self.unitPrice, self.taxClass) = (kind, name, quantity, unit, unitPrice, taxClass)
+    public var productId: ObjectID?; public var name: String; public var quantity: String; public var unit: String; public var unitPrice: String
+    /// Wofür der Vorschlag die Zeile ansetzt, solange noch kein Artikel gewählt ist
+    public var label: String
+    public init(productId: ObjectID? = nil, name: String = "", quantity: String = "1", unit: String = "", unitPrice: String = "", label: String = "") {
+        (self.productId, self.name, self.quantity, self.unit, self.unitPrice, self.label) = (productId, name, quantity, unit, unitPrice, label)
     }
+    /// Übernimmt einen anderen Artikel samt Einheit und Preis; die Menge bleibt.
+    public mutating func take(_ other: EstimateItem) { (productId, name, unit, unitPrice) = (other.productId, other.name, other.unit, other.unitPrice) }
     /// Kaufmännisch gerundeter Betrag der Zeile; nil, solange etwas fehlt
     public var net: Decimal? {
         guard let quantity = Quantity.normalized(quantity).flatMap(Quantity.decimal), let price = Quantity.price(unitPrice).flatMap(Quantity.decimal) else { return nil }
@@ -15,7 +20,7 @@ public struct EstimateItem: Codable, Sendable, Equatable, Identifiable {
         NSDecimalRound(&rounded, &raw, 2, .plain)
         return rounded
     }
-    public var isComplete: Bool { !name.trimmingCharacters(in: .whitespaces).isEmpty && net != nil }
+    public var isComplete: Bool { productId != nil && net != nil }
 }
 
 /// Herstellervorgang zu einer Reparatur
@@ -111,18 +116,24 @@ extension Quantity {
 }
 
 extension APIClient {
+    private struct ProposedItem: Decodable {
+        var productId: ObjectID?; var name: String; var label: String; var quantity: String; var unit: String; var unitPrice: String
+        var item: EstimateItem { EstimateItem(productId: productId, name: name, quantity: Quantity.editable(quantity), unit: unit, unitPrice: Quantity.editable(unitPrice), label: label) }
+    }
     public func estimateDraft(of repair: ObjectID) async throws -> [EstimateItem] {
-        struct Draft: Decodable { var items: [Item] }
-        struct Item: Decodable { var kind: String; var name: String; var quantity: String; var unit: String; var unitPrice: String; var taxClass: String }
-        return try await get(Draft.self, "/api/v1/repairs/\(repair)/estimate-draft").items.map {
-            EstimateItem(kind: $0.kind, name: $0.name, quantity: Quantity.editable($0.quantity), unit: $0.unit, unitPrice: Quantity.editable($0.unitPrice), taxClass: $0.taxClass)
-        }
+        struct Draft: Decodable { var items: [ProposedItem] }
+        return try await get(Draft.self, "/api/v1/repairs/\(repair)/estimate-draft").items.map(\.item)
+    }
+    /// Artikel als Position, mit Einheit und dem Preis des Kunden dieser Reparatur
+    public func estimateItem(of repair: ObjectID, product: ObjectID) async throws -> EstimateItem {
+        try await get(ProposedItem.self, "/api/v1/repairs/\(repair)/estimate-products/\(product)").item
     }
     /// Stellt eine unveränderliche Fassung aus; eine offene frühere wird ersetzt.
     public func issueEstimate(of repair: ObjectID, version: Int, items: [EstimateItem], note: String) async throws {
         let rows = try items.map { item -> JSONValue in
+            guard let product = item.productId else { throw InputError.required("productId") }
             guard let quantity = Quantity.normalized(item.quantity), let price = Quantity.price(item.unitPrice) else { throw InputError.quantity }
-            return ["kind": .string(item.kind), "name": .string(item.name.trimmingCharacters(in: .whitespacesAndNewlines)), "quantity": .string(quantity), "unit": .string(item.unit), "unitPrice": .string(price), "taxClass": .string(item.taxClass)]
+            return ["productId": .string(product), "quantity": .string(quantity), "unitPrice": .string(price)]
         }
         var body: [String: JSONValue] = ["items": .array(rows)]
         if !note.isEmpty { body["note"] = .string(note) }

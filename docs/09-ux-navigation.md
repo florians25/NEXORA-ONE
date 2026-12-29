@@ -20,7 +20,7 @@ Neue Bereiche erscheinen erst, wenn sie funktionieren. Es gibt keine ausgegraute
 
 **Muster.**
 - Listen: Suche und Filter oben, Zustand in der Adresse (als Lesezeichen speicherbar), Zeile öffnet das Objekt.
-- Objektseite: Abschnitte statt verschachtelter Reiter; Lesen ist Standard, „Bearbeiten“ schaltet um.
+- Detailseite: Weg des Belegs oben, wenige Reiter in der Mitte, Zusammenhang und Angaben rechts ([Aufbau](module/oberflaeche.md#aufbau-der-detailseiten)); Lesen ist Standard, „Bearbeiten“ schaltet um.
 - Fehler: am Feld, wenn zuordenbar, sonst als Meldung mit nächstem Schritt.
 - Konflikt: Nutzer entscheidet, ob der aktuelle Stand geladen wird; Eingaben gehen nie ungefragt verloren.
 - Tastatur: Strg+S sichern, Strg+E bearbeiten, Strg+Enter anlegen.

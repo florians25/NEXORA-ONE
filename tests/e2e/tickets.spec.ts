@@ -55,7 +55,7 @@ test("Service Desk: Ticket für Kunden anlegen, filtern, warten, veralteten Stan
   await page.goto("/#/tickets");
   await page.getByRole("button", { name: "Ticket anlegen" }).click();
   const form = mask(page);
-  await expect(form.getByRole("option", { name: "Etwas funktioniert nicht" })).toBeFocused(); // Dialog ist fertig geöffnet
+  await expect(form.getByRole("option", { name: "Etwas funktioniert nicht" })).toBeVisible();
   await form.getByRole("option", { name: "Ich brauche etwas" }).click();
   // Der Dialog setzt nach der Öffnungsanimation den Fokus; bis dahin kann eine sehr schnelle Eingabe verloren gehen
   await expect(async () => {

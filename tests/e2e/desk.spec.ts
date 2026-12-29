@@ -99,8 +99,9 @@ test("Ticket kopieren, beobachten und Wiedervorlage anlegen", async ({ page }) =
   const more = page.getByRole("button", { name: "Weitere Optionen" }).or(page.getByRole("button", { name: "Zusätzliche Optionen" })).first(), copy = page.getByRole("button", { name: "Kopieren" });
   if (!(await copy.isVisible())) await more.click();
   await copy.click();
-  await dialog.getByRole("textbox", { name: /^Betreff/ }).fill(`${title} zwei`);
-  await dialog.getByRole("button", { name: "Kopieren" }).click();
+  const copying = mask(page, "Ticket kopieren");
+  await copying.getByRole("textbox", { name: /^Betreff/ }).fill(`${title} zwei`);
+  await copying.getByRole("button", { name: "Kopieren" }).click();
   await expect(heading(page, `${title} zwei`)).toBeVisible();
   expectClean(page);
 });

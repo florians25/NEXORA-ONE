@@ -1,12 +1,12 @@
 import AxeBuilder from "@axe-core/playwright";
 import { devices, expect, type Page, test } from "@playwright/test";
-import { choose, expectClean, heading, login, portalLogin, problems, unique, watch, mask } from "./helpers.ts";
+import { choose, expectClean, heading, login, portalLogin, problems, unique, watch, mask, popinRules } from "./helpers.ts";
 
 watch();
 
 async function accessible(page: Page) {
   await page.waitForLoadState("networkidle", { timeout: 3_000 }).catch(() => undefined);
-  const { violations } = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();
+  const { violations } = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).disableRules(await popinRules(page)).analyze();
   expect(violations.map((v) => `${v.id} ${v.nodes.map((n) => n.target.join(" ")).slice(0, 3).join(" | ")}`)).toEqual([]);
 }
 const dialog = (page: Page, name: string | RegExp) => mask(page, name);
@@ -55,8 +55,23 @@ test("Annahme, Diagnose, Freigabe im Portal, Reparatur, Endprüfung und Übergab
   // Der nächste Schritt öffnet den Voranschlag
   await page.getByRole("button", { name: "Voranschlag senden" }).click();
   const estimate = dialog(page, /^Voranschlag erstellen/);
-  await estimate.getByRole("textbox", { name: /^Name/ }).first().fill("Druckkopf instand setzen");
-  await estimate.getByRole("textbox", { name: "Einzelpreis" }).first().fill("80");
+  // Nur angelegte Artikel: Die Arbeit kommt aus den Einstellungen, freien Text lehnt der Server ab
+  const article = estimate.getByRole("textbox", { name: /^Artikel/ }), price = estimate.getByRole("textbox", { name: /^Einzelpreis/ });
+  await expect(article.first()).toHaveValue("Werkstattarbeit");
+  await accessible(page);
+  await article.first().fill("Druckkopf instand setzen");
+  await article.first().press("Tab");
+  await estimate.getByRole("button", { name: "Voranschlag bereitstellen" }).click();
+  await expect(estimate.getByText(/Freier Text ist hier nicht möglich/).first()).toBeAttached();
+  await expect(article.first()).toHaveValue("");
+  problems.set(page, []);
+  // Auch Pauschalen sind Artikel; Einheit und Preis des Kunden kommen mit, der Preis bleibt änderbar
+  await article.first().fill("Einrichtung je");
+  await page.getByRole("option", { name: /Einrichtung je Arbeitsplatz/ }).click();
+  await expect(estimate.getByText("pauschal", { exact: true })).toBeVisible();
+  await expect(price.first()).not.toHaveValue("");
+  await estimate.getByRole("textbox", { name: "Zusatz zum Artikel" }).first().fill("Druckkopf instand setzen");
+  await price.first().fill("80");
   await estimate.getByRole("button", { name: "Voranschlag bereitstellen" }).click();
   await expect(estimate).toBeHidden();
   await status(page, "Wartet auf Freigabe");
@@ -67,6 +82,7 @@ test("Annahme, Diagnose, Freigabe im Portal, Reparatur, Endprüfung und Übergab
   await portalLogin(customer, "mara@lindental.example");
   await customer.goto(`/portal/#/repairs/${id}`);
   await expect(customer.getByRole("heading", { level: 1, name: device })).toBeVisible();
+  await expect(customer.getByText(/Einrichtung je Arbeitsplatz/)).toContainText("Druckkopf instand setzen");
   await accessible(customer);
   await customer.getByRole("button", { name: "Freigeben" }).click();
   const decide = dialog(customer, /^Freigeben/);

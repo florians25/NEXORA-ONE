@@ -20,7 +20,7 @@
 
   Tickets, Inventar, Artikel, Wiedervorlagen, Projekte und Verträge haben ihre bisherigen Aktionen.
 - **Tickets** als Tabelle, Board nach Status oder Liste mit Ticket daneben. Mehrfachaktionen für Zuständigkeit, Kategorie und Priorität mit Ergebnis je Ticket.
-- **Ticketseite** mit laufenden Fristen, gemeinsamem Verlauf aus Nachrichten und Wechseln, Kunde, Ansprechpartner, verknüpften Geräten und weiteren offenen Tickets, „Mir zuweisen“, Tastenkürzeln und lokalem Entwurf.
+- **Ticketseite** mit Statusweg und laufenden Fristen im Kopf, Verlauf als Gespräch (Kunde links, Team rechts, interne Notizen farbig), Reitern für Checkliste, Dateien, Aufträge und Zeiten sowie einklappbaren Themen rechts; dazu „Mir zuweisen“, Tastenkürzel und lokaler Entwurf.
 - **Kundenakte** mit Kennzahlen im Kopf und Geräteliste, **Gerät** mit Service-Map und gleichwertiger Liste.
 - **Listenbaustein** für Filterleiste, gespeicherte Ansichten, Spalten, Sortierung und Gruppierung; genutzt von allen großen Listen. Eigene Felder des Mandanten erscheinen dort als Filter, sobald es welche gibt (`customFields(this, "partner")`).
 - **Favoriten und Verlauf:** Der Stern steht im Kopf jeder Detailseite, deren Art die globale Suche kennt. `service/Favorites.ts` setzt ihn an einer Stelle für alle Seiten und vermerkt das Öffnen; die Startseite zeigt Favoriten (bis 100) und die zehn zuletzt geöffneten Datensätze.
@@ -30,6 +30,15 @@
 - **Kennzahlen** (`nx:Kpi` in einem Behälter mit `nxKpis`) stehen flach nebeneinander, getrennt durch feine Linien: ohne Kasten, farbigen Rand oder Schatten. Den Zustand zeigt nur die Farbe des Werts. Führt eine Kennzahl weiter, hat ihre Beschriftung die Linkfarbe.
 - **Bereiche** (`nxCard`) haben eine feine Linie und kleine Ecken, keinen Schatten.
 - **Belegpositionen** (`salLines`) belegen eine Zeile. Die Zeile führt in die Details, seltene Aktionen stehen im Menü der Zeile. Auf dem Telefon steht die Kurzfassung unter der Bezeichnung. Genutzt in Angeboten, Kostenvoranschlägen, Kundenaufträgen und Rechnungen.
+
+## Aufbau der Detailseiten
+
+- **Kopf:** Nummer und Name, Status, höchstens drei sichtbare Aktionen (`calmActions`), der Weg des Belegs als Leiste (`nxPath`) und eine Zeile Fakten.
+- **Mitte:** wenige Reiter; der erste zeigt, womit man arbeitet. Leere Nebentabellen erscheinen nicht, nur der Knopf zum Anlegen.
+- **Rechts** (Platz `side`): einklappbare Themen (`foldCard`, der Stand bleibt auf dem Gerät), zuoberst **Zusammenhang** (`addRelated`): alle verbundenen Vorgänge aus dem Belegfluss als Links und die nächsten sinnvollen Schritte. Rechnungsentwürfe erscheinen dort schon vor dem Festschreiben.
+- **Dateien und Belegfluss** kommen in den Platz `filesHost`; ältere Objektseiten erhalten sie als Abschnitt.
+- **Anlegen** geschieht auf einer eigenen Eingabeseite (`FormPage`), kurze Rückfragen bleiben Fenster.
+- **Filterleiste:** Die ersten fünf Filter stehen immer da, die übrigen hinter „Weitere Filter“. Ein gesetzter Filter bleibt sichtbar.
 
 ## Datenmodell (Migrationen 0008 und 0089)
 
@@ -125,4 +134,4 @@ Weitere Bausteine: `service/listBulk.ts` (Auswahl und Aktionen einer Liste), `se
 
 ## Bekannte Einschränkung der Barrierefreiheit
 
-Auf schmalen Breiten zeigt `sap.m.Table` ausgeblendete Spalten unter der Zeile. OpenUI5 1.148 setzt diese Zelle in eine Zeile mit `role="none"`; axe meldet dafür `aria-required-children` (gemessen bei 390, 900 und 1100 Pixeln). Das Markup stammt aus dem Framework und wird hier nicht überschrieben. Mit einem Screenreader ist es noch nicht geprüft.
+Auf schmalen Breiten zeigt `sap.m.Table` ausgeblendete Spalten unter der Zeile. OpenUI5 1.148 setzt diese Zelle in eine Zeile mit `role="none"`; axe meldet dafür `aria-required-children` (gemessen bei 390, 900 und 1100 Pixeln). Das Markup stammt aus dem Framework und wird hier nicht überschrieben. Mit einem Screenreader ist es noch nicht geprüft. Die Browsertests lassen die Regel nur aus, wenn eine solche Tabelle zu sehen ist (`popinRules`).

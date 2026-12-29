@@ -72,7 +72,8 @@ const TABS: [string, string[]][] = [
 /** Abschnitt einer Objektseite öffnen; bei wenig Platz steht sein Reiter im Überlauf „+n“ */
 export async function openSection(page: Page, name: string) {
   const groups = TABS.filter(([, parts]) => parts.includes(name)).map(([title]) => title);
-  const tab = [name, ...groups].map((n) => page.getByRole("tab", { name: n, exact: true })).reduce((a, b) => a.or(b)).first();
+  // Reiter nennen ihre Anzahl mit: „Voranschläge (2)“
+  const tab = [name, ...groups].map((n) => page.getByRole("tab", { name: new RegExp(`^${n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}( \\([\\d/]+\\))?$`) })).reduce((a, b) => a.or(b)).first();
   const more = page.getByRole("navigation", { name: "Abschnittsnavigationsleiste" }).getByRole("button", { name: /^\+\d+$/ });
   // Die Leiste misst sich nach dem Laden neu: Ein Abschnitt kann aus dem Überlauf in die Leiste rücken, während das Menü aufgeht
   await expect(async () => {
@@ -114,3 +115,6 @@ export async function exclusive<T>(name: string, fn: () => Promise<T>): Promise<
   }
   try { return await fn(); } finally { await rm(lock, { recursive: true, force: true }); }
 }
+
+/** OpenUI5 setzt Spalten, die unter die Zeile rutschen, in eine Zeile mit role="none"; axe meldet das (docs/module/oberflaeche.md). Nur dann entfällt die Regel. */
+export const popinRules = async (page: Page) => ((await page.locator("[id$=tblPopinHead]").count()) ? ["aria-required-children"] : []);
