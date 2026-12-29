@@ -85,6 +85,7 @@ test("Ticket: Warteschlange, Tag, Checkliste, Workaround, Unter-Ticket und Zusam
   await expect(page.getByRole("heading", { name: "Checkliste (1/4)" })).toBeVisible();
 
   // Bekannter Fehler wird vorgeschlagen, der Workaround landet in der Antwort
+  await openSection(page, "Verlauf");
   await page.getByRole("button", { name: "Workaround in Antwort einfügen" }).first().click();
   await expect(page.getByRole("textbox", { name: "Nachricht" })).toHaveValue(/Druckdienst an der Kasse neu starten/);
   await page.getByRole("button", { name: "Antwortvorlagen" }).click();

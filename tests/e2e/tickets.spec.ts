@@ -114,7 +114,6 @@ test("Servicevereinbarung: Zeiten prüfen, sichern und dem Kunden zuordnen", asy
   await page.goto("/#/partners");
   await page.getByRole("row", { name: /Autohaus Bergblick GmbH/ }).click();
   await page.getByRole("button", { name: "Bearbeiten" }).click();
-  await page.getByRole("tab", { name: "Interne Angaben" }).click();
   await page.getByRole("combobox", { name: "Servicevereinbarung" }).press("F4");
   await page.getByRole("option", { name }).click();
   await page.getByRole("button", { name: "Sichern" }).click();
