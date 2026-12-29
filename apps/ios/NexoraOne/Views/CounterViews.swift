@@ -1,5 +1,6 @@
 import NexoraCore
 import SwiftUI
+import UIKit
 
 /// Laden in voller Breite: links finden und handeln, rechts der gewählte Vorgang
 struct CounterWorkspace: View {
@@ -184,7 +185,8 @@ private struct CounterList: View {
         if !repairs.isEmpty { Section(title) { ForEach(repairs) { r in row(.repair(r.id)) { RepairLine(repair: r) } } } }
     }
     private func row(_ route: Route, @ViewBuilder _ label: () -> some View) -> some View {
-        Button { open(route) } label: { label() }
+        // Sonst verdeckt die Tastatur der Suche die Hälfte der geöffneten Akte
+        Button { UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil); open(route) } label: { label() }
             .listRowBackground(selected == route ? Theme.accent.opacity(0.14) : nil)
             .accessibilityAddTraits(selected == route ? .isSelected : [])
     }

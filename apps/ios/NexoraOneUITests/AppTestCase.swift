@@ -167,7 +167,7 @@ import XCTest
     /// Blättert, bis das Element antippbar ist: erst nach unten, dann nach oben.
     func reach(_ element: XCUIElement, in app: XCUIApplication) {
         _ = element.waitForExistence(timeout: 5)
-        for step in 0..<16 where !(element.exists && element.isHittable && !isBehindTabs(element, in: app) && !isBehindFloatingAction(element, in: app)) {
+        for step in 0..<16 where !(element.exists && element.isHittable && !isBehindTabs(element, in: app) && !isBehindFloatingAction(element, in: app) && !isBehindKeyboard(element, in: app)) {
             step < 8 ? app.swipeUp(velocity: .slow) : app.swipeDown(velocity: .slow)
             pause(0.6) // Ein Tipper in die auslaufende Bewegung hält sie nur an
         }
@@ -183,6 +183,12 @@ import XCTest
     private func isBehindFloatingAction(_ element: XCUIElement, in app: XCUIApplication) -> Bool {
         let action = app.buttons["floatingAction"].firstMatch
         return action.exists && action.isHittable && element.identifier != "floatingAction" && action.frame.insetBy(dx: 0, dy: -8).contains(CGPoint(x: element.frame.midX, y: element.frame.midY))
+    }
+
+    /// Die Vorschlagsleiste über der Tastatur zählt nicht zu deren Rahmen. Blättern blendet beide aus.
+    private func isBehindKeyboard(_ element: XCUIElement, in app: XCUIApplication) -> Bool {
+        let keyboard = app.keyboards.firstMatch
+        return keyboard.exists && keyboard.frame.height > 0 && element.frame.midY > keyboard.frame.minY - 60 && element.frame.midY < keyboard.frame.maxY
     }
 
     /// Unter der durchscheinenden Reiterleiste gilt ein Element als antippbar, der Tipper trifft aber den Reiter.
