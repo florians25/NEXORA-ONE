@@ -7,17 +7,18 @@ import { requirePrincipal } from "../auth.ts";
 import { linkDocuments } from "../erp.ts";
 import { lockOpen, TICKET_REF } from "../itsm/tickets.ts";
 import { create } from "../repair/intake.ts";
-import { idOf, idParams, uuid } from "../rest.ts";
+import { idOf, idParams, instant, uuid } from "../rest.ts";
 import { changeTicketStatus } from "../service-desk.ts";
 import { invalid } from "../supply/core.ts";
 import { recordTime } from "../time.ts";
+import { addFollowUp } from "./follow-ups.ts";
 import { STARTER_TEMPLATES } from "./starter-templates.ts";
 
 const object = (properties: object, required: string[] = []) => ({ type: "object", additionalProperties: false, required, properties }) as const;
 const internal = (p: Principal) => { if (p.partnerId) throw new AppError(403, "FORBIDDEN"); return p; };
 const need = (p: Principal, permission: string) => { if (!p.permissions.has(permission)) throw new AppError(403, "FORBIDDEN"); };
 
-interface ReplyInput { body: string; visibility?: "public" | "internal"; status?: "waiting" | "resolved" | "in_progress"; waitReason?: "customer" | "supplier" | "appointment"; minutes?: number; activityTypeId?: string; billable?: boolean }
+interface ReplyInput { body: string; visibility?: "public" | "internal"; status?: "waiting" | "resolved" | "in_progress"; waitReason?: "customer" | "supplier" | "appointment"; until?: string; informUserIds?: string[]; minutes?: number; activityTypeId?: string; billable?: boolean }
 
 /** Antwort, Statuswechsel und Arbeitszeit gelten zusammen oder gar nicht. */
 async function reply(odata: ODataService, c: Client, p: Principal, id: string, ifMatch: string | undefined, b: ReplyInput) {
@@ -26,9 +27,16 @@ async function reply(odata: ODataService, c: Client, p: Principal, id: string, i
   // Die Lösung liest der Kunde; eine interne Notiz kann sie nicht ersetzen
   if (b.status === "resolved" && visibility === "internal") throw invalid("visibility", "INVALID_VALUE");
   if (!!b.minutes !== !!b.activityTypeId) throw invalid(b.minutes ? "activityTypeId" : "minutes", "REQUIRED");
+  if (b.until && b.status !== "waiting") throw invalid("until", "INVALID_VALUE");
+  if (b.informUserIds?.length && visibility !== "internal") throw invalid("informUserIds", "INVALID_VALUE");
   const task = await lockOpen(c, id);
   if (!ifMatch) throw new AppError(428, "PRECONDITION_REQUIRED");
   if (ifMatch !== `W/"${task.version}"`) throw new AppError(412, "CONFLICT_VERSION");
+  if (b.informUserIds?.length) {
+    // Als Beobachter: Der Hinweis auf diese Notiz und alles Weitere erreicht sie wie die zuständige Person
+    if ((await c.query("SELECT count(*)::int AS n FROM agent WHERE id = ANY($1) AND active", [b.informUserIds])).rows[0].n !== b.informUserIds.length) throw invalid("informUserIds", "REFERENCE_INVALID");
+    await c.query("INSERT INTO task_watcher (tenant_id, partner_id, task_id, user_id) SELECT $1,$2,$3, x FROM unnest($4::uuid[]) x ON CONFLICT (tenant_id, task_id, user_id) DO NOTHING", [p.tenantId, task.partner_id, id, b.informUserIds]);
+  }
   let messageId: string | null = null;
   // Beim Lösen trägt die Lösung den Text; eine zweite Nachricht mit demselben Inhalt wäre doppelt
   if (b.status !== "resolved") messageId = await create(odata, c, p, "TicketMessages", { TicketID: id, Body: text, Visibility: visibility }, "");
@@ -40,6 +48,10 @@ async function reply(odata: ODataService, c: Client, p: Principal, id: string, i
       if (!allowed.includes(b.status) && now.status === "new") await changeTicketStatus(c, p, id, "*", { status: "in_progress" });
       await changeTicketStatus(c, p, id, "*", { status: b.status, ...(b.status === "waiting" ? { waitReason: b.waitReason ?? "customer" } : b.status === "resolved" ? { resolution: text } : {}) });
     }
+  }
+  if (b.until) {
+    if (new Date(b.until) <= new Date()) throw invalid("until", "DATE_PAST");
+    await addFollowUp(c, p, { kind: "reminder", subject: `Zurückgestellt: ${task.title as string}`.slice(0, 200), dueAt: b.until, assigneeId: (await c.query("SELECT assignee_id FROM task WHERE id = $1", [id])).rows[0].assignee_id, partnerId: task.partner_id as string, taskId: id, resumes: true });
   }
   if (b.minutes && b.activityTypeId) {
     need(p, "time.track");
@@ -72,6 +84,7 @@ export function ticketWorkRoutes(app: FastifyInstance, { db, odata }: { db: Data
   app.post("/api/v1/tickets/:id/reply", {
     config: write, schema: { tags, summary: "Antworten und dabei auf Wunsch den Status wechseln und Arbeitszeit buchen; verlangt If-Match. Beim Lösen wird der Text zur Lösung", params: idParams,
       body: object({ body: { type: "string", minLength: 1, maxLength: 10_000 }, visibility: { type: "string", enum: ["public", "internal"] }, status: { type: "string", enum: ["in_progress", "waiting", "resolved"] }, waitReason: { type: "string", enum: ["customer", "supplier", "appointment"] },
+        until: { ...instant, description: "nur beim Warten: ab dann läuft das Ticket von selbst weiter" }, informUserIds: { type: "array", maxItems: 20, uniqueItems: true, items: uuid, description: "nur bei interner Notiz: diese Personen werden Beobachter und erhalten den Hinweis" },
         minutes: { type: "integer", minimum: 1, maximum: 720 }, activityTypeId: uuid, billable: { type: "boolean" } }, ["body"]) },
   }, async (req, res) => {
     const p = internal(requirePrincipal(req));

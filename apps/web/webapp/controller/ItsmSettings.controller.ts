@@ -282,9 +282,9 @@ export default class ItsmSettings extends ItsmBase {
 	private templates(setup: (tab: string, config: Omit<SetupConfig, "write">) => void) {
 		setup("templates", {
 			id: "replyTable", set: "ReplyTemplates", query: "$expand=Category($select=Name)&$orderby=Name", title: "itm.replyTemplates", add: "itm.replyTemplate.add", remove: true,
-			columns: [{ label: "name", width: "16rem", text: (r) => r.Name as string, sub: (r) => this.name(r.Category) || this.text("itm.allCategories") }, { label: "itm.templateText", text: (r) => (r.Body as string).slice(0, 200) }], empty: { Name: "", Body: "", CategoryID: "" },
-			fields: async (row) => [{ name: "Name", label: "name", required: true, maxLength: 100 }, { name: "CategoryID", label: "itm.onlyCategory", type: "select", options: await choices("TicketCategories", true, row.CategoryID) }, { name: "Body", label: "itm.templateText", type: "area", required: true, maxLength: 10_000, hint: "itm.placeholders" }],
-			body: (d) => ({ Name: d.Name, Body: d.Body, CategoryID: orNull(d.CategoryID) })
+			columns: [{ label: "name", width: "16rem", text: (r) => r.Name as string, sub: (r) => this.name(r.Category) || this.text("itm.allCategories") }, { label: "itm.templateText", text: (r) => (r.Body as string).slice(0, 200), sub: (r) => (r.NextStatus ? this.text(`tt.next.${r.NextStatus as string}`) : "") }], empty: { Name: "", Body: "", CategoryID: "", NextStatus: "" },
+			fields: async (row) => [{ name: "Name", label: "name", required: true, maxLength: 100 }, { name: "CategoryID", label: "itm.onlyCategory", type: "select", options: await choices("TicketCategories", true, row.CategoryID) }, { name: "Body", label: "itm.templateText", type: "area", required: true, maxLength: 10_000, hint: "itm.placeholders" }, { name: "NextStatus", label: "tt.next", type: "select", options: ["", "waiting", "resolved"].map((key) => ({ key, text: this.text(`tt.next.${key || "none"}`) })) }],
+			body: (d) => ({ Name: d.Name, Body: d.Body, CategoryID: orNull(d.CategoryID), NextStatus: orNull(d.NextStatus) })
 		});
 		setup("templates", {
 			id: "stepTable", set: "StepTemplates", title: "itm.stepTemplates", add: "itm.stepTemplate.add", remove: true, columns: [{ label: "name", width: "16rem", text: (r) => r.Name as string }, { label: "itm.steps", text: (r) => r.Items as string }], empty: { Name: "", Items: "" },

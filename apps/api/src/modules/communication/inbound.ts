@@ -9,6 +9,7 @@ import { AppError } from "../../errors.ts";
 import type { Model } from "../../odata/edm.ts";
 import { ODataService } from "../../odata/service.ts";
 import { mailedInvoices, receiveMailed } from "../finance/inbound.ts";
+import { changeTicketStatus } from "../service-desk.ts";
 import { applyReport, readReport, type DeliveryReport } from "./bounce.ts";
 import { insertReply, isSupplierAddress, mentionedSupply, notifySupply, supplyTarget, type SupplyColumn, type SupplyTarget } from "./supplier-reply.ts";
 import { insertAttachment, storeFile, type StoredFile } from "./attachments.ts";
@@ -26,7 +27,7 @@ const PER_RUN = 50;
 
 export interface InboundContext { db: Database; config: Config; stores: Stores; storage: StorageConfig; model: Model }
 export interface Incoming { messageRef: string; from: string; fromName: string; subject: string; body: string; full: string; size: number; receivedAt: Date; email: Email | null; files: { name: string; content: Buffer }[]; report?: DeliveryReport | null }
-interface Decision { status: "accepted" | "review" | "ignored"; reason: string; partnerId?: string; taskId?: string; suggestedTaskId?: string; /** Einkaufsbeleg: angenommen heißt am Beleg abgelegt, sonst Vorschlag für die Prüfung */ supply?: SupplyTarget; automatic?: boolean }
+interface Decision { status: "accepted" | "review" | "ignored"; reason: string; partnerId?: string; taskId?: string; suggestedTaskId?: string; /** Antwort eines Dritten, den wir gefragt haben: nur intern */ external?: string; /** Einkaufsbeleg: angenommen heißt am Beleg abgelegt, sonst Vorschlag für die Prüfung */ supply?: SupplyTarget; automatic?: boolean }
 
 const bytes = (content: ArrayBuffer | Uint8Array | string) => (typeof content === "string" ? Buffer.from(content) : content instanceof Uint8Array ? Buffer.from(content) : Buffer.from(content));
 
@@ -112,6 +113,12 @@ async function decide(c: Client, s: MailSettings, config: Config, mail: Incoming
     `SELECT DISTINCT b.id, b.status FROM business_partner b WHERE b.merged_into_id IS NULL AND (lower(b.email) = $1
        OR EXISTS (SELECT 1 FROM contact k WHERE k.partner_id = b.id AND lower(k.email) = $1)
        OR EXISTS (SELECT 1 FROM membership m JOIN app_user u ON u.id = m.user_id WHERE m.partner_id = b.id AND m.active AND u.email = $1))`, [mail.from])).rows;
+  // Dritte, die wir zu genau diesem Ticket gefragt haben. Die Kennung in der Adresse ist der Nachweis, die Nummer im Betreff genügt nicht
+  const asked = token && token !== "invalid" ? (await c.query("SELECT x.id, t.id AS task_id, t.partner_id, t.status FROM task_external x JOIN task t ON t.id = x.task_id WHERE x.task_id = $1 AND x.email = $2", [token, mail.from])).rows[0] : null;
+  if (asked) {
+    const doubt = s.trusted_authserv && !isAuthenticated(mail, s.trusted_authserv) ? "not_authenticated" : await isBusy(c, mail.from) ? "rate" : FINAL_STATUSES.includes(asked.status as TicketStatus) ? "ticket_closed" : "";
+    return doubt ? { status: "review", reason: doubt, suggestedTaskId: asked.task_id } : { status: "accepted", reason: "", partnerId: asked.partner_id, taskId: asked.task_id, external: asked.id };
+  }
   const internal = (await c.query("SELECT 1 FROM membership m JOIN app_user u ON u.id = m.user_id WHERE m.partner_id IS NULL AND u.email = $1", [mail.from])).rowCount;
   // Antworten auf ein zusammengeführtes Ticket gehören zum führenden
   const task = token && token !== "invalid" ? (await c.query("SELECT id, partner_id, status FROM task WHERE id = coalesce((SELECT duplicate_of FROM task WHERE id = $1), $1)", [token])).rows[0] : null;
@@ -163,6 +170,19 @@ async function writeTicket(c: Client, p: Principal, ctx: InboundContext, mail: I
   }
   for (const file of files) await insertAttachment(c, p, ctx.storage, file, { partnerId, taskId, messageId, visibility: "public" });
   return { taskId, messageId };
+}
+
+/** Antwort eines Herstellers oder Dienstleisters: interne Notiz samt interner Dateien. Wartete das Ticket auf ihn, läuft es weiter. */
+async function writeExternal(c: Client, p: Principal, ctx: InboundContext, mail: Incoming, d: Decision, files: StoredFile[], skipped: string[]): Promise<string> {
+  await c.query("SELECT set_config('app.mail_sender', $1, true), set_config('app.mail_address', $2, true)", [mail.fromName || mail.from, mail.from]);
+  const text = [mail.body || "(ohne Text)", ...(skipped.length ? [`[Nicht übernommene Anhänge: ${skipped.join(", ")}]`] : [])].join("\n\n").slice(0, MAX_BODY);
+  const messageId = (await c.query("INSERT INTO task_message (tenant_id, partner_id, task_id, visibility, body) VALUES ($1,$2,$3,'internal',$4) RETURNING id", [p.tenantId, d.partnerId, d.taskId, text])).rows[0].id as string;
+  for (const file of files) await insertAttachment(c, p, ctx.storage, file, { partnerId: d.partnerId!, taskId: d.taskId!, messageId, visibility: "internal" });
+  await c.query("SELECT set_config('app.mail_sender', '', true), set_config('app.mail_address', '', true)");
+  await c.query("UPDATE task_external SET answered_at = now() WHERE id = $1", [d.external]);
+  if ((await c.query("SELECT 1 FROM task WHERE id = $1 AND status = 'waiting' AND wait_reason = 'supplier'", [d.taskId])).rowCount)
+    await changeTicketStatus(c, { ...p, permissions: new Set(["ticket.write"]) }, d.taskId!, "*", { status: "in_progress" });
+  return messageId;
 }
 
 const customer = (tenantId: string, partnerId: string): Principal =>
@@ -229,6 +249,21 @@ export async function receive(ctx: InboundContext, tenantId: string, mail: Incom
   if (decision.status === "accepted") {
     const { files, skipped } = await storeFiles(ctx, tenantId, mail);
     const p = customer(tenantId, decision.partnerId!);
+    if (decision.external) {
+      try {
+        const id = await ctx.db.asPrincipal(system, async (c) => {
+          const messageId = await writeExternal(c, system, ctx, mail, decision, files, skipped), id = await record(c, tenantId, mail, decision, { messageId });
+          if (!id) throw new AppError(409, "DUPLICATE");
+          await after(c);
+          return id;
+        });
+        return id ? "accepted" : "duplicate";
+      } catch (e) {
+        await dropFiles(ctx, files);
+        if (e instanceof AppError && e.code === "DUPLICATE") return "duplicate";
+        throw e;
+      }
+    }
     try {
       await ctx.db.asPrincipal(p, async (c) => {
         const written = await writeTicket(c, p, ctx, mail, decision.partnerId!, decision.taskId, files, skipped);

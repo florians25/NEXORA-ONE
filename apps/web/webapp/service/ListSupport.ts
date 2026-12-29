@@ -10,6 +10,7 @@ import MultiComboBox from "sap/m/MultiComboBox";
 import SearchField from "sap/m/SearchField";
 import Select from "sap/m/Select";
 import type Table from "sap/m/Table";
+import type HBox from "sap/m/HBox";
 import type Text from "sap/m/Text";
 import type Toolbar from "sap/m/Toolbar";
 import VariantItem from "sap/m/VariantItem";
@@ -381,7 +382,9 @@ export default class ListSupport {
 	}
 	/** Alle Spalten mit customData "key"; die übrigen bleiben immer sichtbar. */
 	private columns() {
-		return this.table().getColumns().filter((c) => c.data("key")).map((column: Column) => ({ column, key: column.data("key") as string, label: (column.getHeader() as Text).getText() }));
+		// Köpfe von Aktionsspalten stehen in einer Hülle, damit die Knöpfe darunter ihren eigenen Namen behalten
+		const label = (header: Control): string => (header.isA("sap.m.HBox") ? label((header as HBox).getItems()[0]!) : (header as Text).getText());
+		return this.table().getColumns().filter((c) => c.data("key")).map((column: Column) => ({ column, key: column.data("key") as string, label: label(column.getHeader()) }));
 	}
 	private visibleColumns() {
 		const known = new Set(this.columns().map((c) => c.key));

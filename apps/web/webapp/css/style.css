@@ -611,7 +611,7 @@ button.nxKpi:focus-visible { outline: 2px solid var(--sapContent_FocusColor); ou
 .nxComposer.nxNote { border-color: var(--sapCriticalBorderColor); background: var(--sapWarningBackground); }
 .nxComposer > .sapMSegB { align-self: flex-start; }
 .nxComposer .sapMInputBase, .nxComposer .sapMInputBaseContentWrapper { background: transparent; border-color: transparent; box-shadow: none; }
-.nxComposerBar > .sapMBtn:last-child { margin-inline-start: auto; }
+.nxComposerBar > .nxSend { margin-inline-start: auto; }
 .nxSay { gap: 0.625rem; align-items: flex-start; max-width: 85%; }
 .nxSay > .sapFAvatar { flex: none; margin-top: 0.125rem; }
 .nxBubble { min-width: 0; padding: 0.625rem 0.875rem; border-radius: 0.25rem 0.75rem 0.75rem; background: var(--sapNeutralBackground); }

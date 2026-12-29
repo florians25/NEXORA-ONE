@@ -21,6 +21,8 @@
 					<Button id="ownState" text="{i18n>tk.ownState}" press=".onOwnState" ariaHasPopup="Dialog" visible="{= !!${t>/ownStates} }"/>
 					<Button id="assignMe" text="{i18n>tk.assignMe}" press=".onAssignMe" visible="{= !!${t>/assignable} }"/>
 					<Button id="edit" text="{i18n>edit}" press=".onEdit" visible="{= !!${t>/editable} }"/>
+					<Button id="askApproval" text="{i18n>tt.ask}" type="Transparent" press=".onAskApproval" ariaHasPopup="Dialog" visible="{= !!${t>/canFollow} }"/>
+					<Button id="askExternal" text="{i18n>tt.external}" type="Transparent" press=".onAskExternal" ariaHasPopup="Dialog" visible="{= !!${t>/editable} }"/>
 					<Button id="copyTicket" text="{i18n>dsk.copy}" type="Transparent" press=".onCopy" visible="{= !!${t>/internal} &amp;&amp; !!${session>/can/ticket_create} }"/>
 					<Button id="toCancelled" text="{t>/labels/cancelled}" type="Transparent" press=".onStatus" app:to="cancelled" visible="{= !!${t>/can/cancelled} }"/>
 				</f:actions>
@@ -37,7 +39,7 @@
 				<FlexBox wrap="Wrap" class="nxTiles nxFacts">
 					<ObjectAttribute title="{i18n>number}" text="{t>/Number}"/>
 					<ObjectAttribute id="previousNumber" title="{i18n>tko.importedAs}" text="{i18n>tko.previousWas} {t>/PreviousNumber}" visible="{= !!${t>/PreviousNumber} }"/>
-					<ObjectStatus title="{i18n>status}" text="{parts: ['t>/Status', 't>/WaitReason', 't>/StateName'], formatter: '.formatter.ownStatus'}" state="{path: 't>/Status', formatter: '.formatter.ticketStatusState'}"/>
+					<ObjectStatus id="status" title="{i18n>status}" text="{parts: ['t>/Status', 't>/WaitReason', 't>/StateName'], formatter: '.formatter.ownStatus'}" state="{path: 't>/Status', formatter: '.formatter.ticketStatusState'}"/>
 					<ObjectStatus title="{i18n>priority}" text="{path: 't>/Priority', formatter: '.formatter.priority'}" state="{path: 't>/Priority', formatter: '.formatter.priorityState'}"/>
 					<ObjectAttribute title="{i18n>assignee}" visible="{= !!${t>/internal} }" text="{= ${t>/Assignee/DisplayName} || ${i18n>unassigned} }"/>
 					<ObjectAttribute title="{i18n>reportedAt}" text="{path: 't>/CreatedAt', formatter: '.formatter.dateTime'}"/>
@@ -69,13 +71,18 @@
 											<Select id="spentActivity" width="11rem" selectedKey="{spent>/activityId}" ariaLabelledBy="activityLabel" items="{path: 'spent>/activities', templateShareable: false}"><core:Item key="{spent>ID}" text="{spent>Name}"/></Select>
 											<core:InvisibleText id="spentLabel" text="{i18n>tw.spent}"/><core:InvisibleText id="activityLabel" text="{i18n>tw.activity}"/>
 										</HBox>
+										<MultiComboBox id="inform" width="16rem" placeholder="{i18n>tt.inform}" ariaLabelledBy="informLabel" selectedKeys="{spent>/inform}" visible="{= ${reply>/Visibility} === 'internal' &amp;&amp; ${spent>/agents/length} > 0 }" items="{path: 'spent>/agents', templateShareable: false}"><core:Item key="{spent>ID}" text="{spent>DisplayName}"/></MultiComboBox>
+										<core:InvisibleText id="informLabel" text="{i18n>tt.inform}"/>
 										<Text id="draftHint" class="nxMuted nxGrow" text="{i18n>tk.draftHint}" visible="{= ${reply>/Body}.trim().length > 0 }"/>
 										<Button id="discard" text="{i18n>tk.discardDraft}" type="Transparent" visible="{= ${reply>/Body}.trim().length > 0 }" press=".onDiscardDraft"/>
-										<MenuButton id="sendMore" text="{i18n>tw.sendMore}" visible="{= !!${t>/canFollow} }" enabled="{= ${reply>/Body}.trim().length > 0 }"><menu><Menu>
-											<MenuItem text="{= ${reply>/Visibility} === 'internal' ? ${i18n>tw.noteWait} : ${i18n>tw.sendWait} }" icon="sap-icon://pending" press=".onSendWait"/>
-											<MenuItem text="{i18n>tw.sendResolve}" icon="sap-icon://accept" press=".onSendResolve" enabled="{= ${reply>/Visibility} !== 'internal' }"/>
-										</Menu></menu></MenuButton>
-										<Button id="send" text="{= ${reply>/Visibility} === 'internal' ? ${i18n>saveNote} : ${i18n>send} }" type="Emphasized" enabled="{= ${reply>/Body}.trim().length > 0 }" press=".onSend"/>
+										<HBox renderType="Bare" alignItems="Center" class="nxRow nxSend">
+											<MenuButton id="sendMore" text="{i18n>tw.sendMore}" visible="{= !!${t>/canFollow} }" enabled="{= ${reply>/Body}.trim().length > 0 }"><menu><Menu>
+												<MenuItem text="{= ${reply>/Visibility} === 'internal' ? ${i18n>tw.noteWait} : ${i18n>tw.sendWait} }" icon="sap-icon://pending" press=".onSendWait"/>
+												<MenuItem text="{i18n>tt.later}" icon="sap-icon://date-time" press=".onSendLater"/>
+												<MenuItem text="{i18n>tw.sendResolve}" icon="sap-icon://accept" press=".onSendResolve" enabled="{= ${reply>/Visibility} !== 'internal' }"/>
+											</Menu></menu></MenuButton>
+											<Button id="send" text="{= ${reply>/Visibility} === 'internal' ? ${i18n>saveNote} : ${spent>/next} === 'waiting' ? ${i18n>tw.sendWait} : ${spent>/next} === 'resolved' ? ${i18n>tw.sendResolve} : ${i18n>send} }" type="Emphasized" enabled="{= ${reply>/Body}.trim().length > 0 }" press=".onSend"/>
+										</HBox>
 									</HBox>
 								</VBox>
 								<HBox renderType="Bare" justifyContent="End">

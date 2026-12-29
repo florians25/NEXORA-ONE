@@ -32,11 +32,13 @@ import { ApiError, request } from "../service/Api";
 import { historyRow, type HistoryEntry, type HistoryRow } from "../service/deviceHistory";
 import { type Draft, readDraft, writeDraft } from "../service/drafts";
 import TicketDesk from "./TicketDesk";
-import { openRecord } from "./RecordDialog";
+import { openRecord, toInstant } from "./RecordDialog";
 import TicketActions from "./TicketActions";
 import TicketAttachments, { type Attachment } from "./TicketAttachments";
 import CoverageCard from "./CoverageCard";
 import TicketPeople from "./TicketPeople";
+import TicketTeam from "./TicketTeam";
+import { berlinDay } from "../service/dates";
 import TicketExtras from "./TicketExtras";
 import TicketItsm from "./TicketItsm";
 import TicketWork from "./TicketWork.controller";
@@ -95,6 +97,7 @@ export default class Ticket extends TicketActions {
 			const old = (this.json("reply").getData() as Draft).Body.trim();
 			this.setReply({ Body: old ? `${old}\n\n${text}` : text, Visibility: "public" }); this.onDraft(); this.onFocusReply();
 		});
+		if (this.may("ticket.internal")) this.team = new TicketTeam(this, () => this.ticketChanged());
 		void this.loadActivities();
 		for (const route of ["ticket", "ticketSplit"])
 			this.router().getRoute(route)!.attachPatternMatched((event: Route$PatternMatchedEvent) => {
@@ -111,6 +114,7 @@ export default class Ticket extends TicketActions {
 
 	private desk: TicketDesk | undefined;
 	private people: TicketPeople | undefined;
+	private team: TicketTeam | undefined;
 	private deviceFold: Panel;
 
 	/** Lädt über JSON statt Bindung: welche Verknüpfungen erlaubt sind, hängt von den Rechten ab. */
@@ -154,6 +158,7 @@ export default class Ticket extends TicketActions {
 				void (this.desk ??= new TicketDesk(this, this.byId("side") as VBox)).load({ id, partnerId: ticket.PartnerID, phone: k?.Phone || k?.Mobile || "", person: k ? [k.FirstName, k.LastName].filter(Boolean).join(" ") : "", contactId: ticket.ContactID ?? null });
 			}
 			void this.people?.load({ id, partnerId: ticket.PartnerID, contactId: ticket.ContactID ?? null, open: editable });
+			void this.team?.load({ id, partnerId: ticket.PartnerID, number: ticket.Number, title: ticket.Title, open: editable });
 			if (internal) void this.loadMailProblems(id, (ticket as { Contact?: { Email: string } | null }).Contact?.Email);
 			void this.coverage.load("ticketId", id);
 			void this.itsm.load(id);
@@ -310,50 +315,70 @@ export default class Ticket extends TicketActions {
 	onDraft() {
 		const draft = this.json("reply").getData() as Draft;
 		(this.byId("composer") as VBox).toggleStyleClass("nxNote", draft.Visibility === "internal");
+		if (draft.Visibility === "internal" || !draft.Body.trim()) this.json("spent").setProperty("/next", "");
+		if (draft.Visibility !== "internal") this.json("spent").setProperty("/inform", []);
+		this.team?.typing(!!draft.Body.trim());
 		writeDraft(this.session().id, this.ticketId, draft);
 	}
 	onDiscardDraft() { this.setReply({ Body: "", Visibility: (this.json("reply").getData() as Draft).Visibility }); this.onDraft(); this.onFocusReply(); }
 	/** Tätigkeiten für die Zeit an der Antwort; die zuletzt gewählte bleibt auf diesem Gerät */
 	private async loadActivities() {
-		this.setJson("spent", { minutes: "", activityId: "", activities: [] });
+		this.setJson("spent", { minutes: "", activityId: "", activities: [], next: "", inform: [], agents: [] });
+		if (this.may("ticket.internal") && this.may("ticket.write")) try {
+			const { value } = await request<{ value: { ID: string; DisplayName: string }[] }>("GET", `${O}/Agents?$select=ID,DisplayName&$filter=Active eq true&$orderby=DisplayName`);
+			this.json("spent").setProperty("/agents", value.filter((a) => a.ID !== this.session().id));
+		} catch (e) { this.showError(e); }
 		if (!this.may("time.track") || !this.may("ticket.write")) return;
 		try {
 			const { value } = await request<{ value: { ID: string; Name: string }[] }>("GET", `${O}/ActivityTypes?$select=ID,Name&$filter=Active eq true&$orderby=Name`);
 			let last = "";
 			try { last = localStorage.getItem(ACTIVITY) ?? ""; } catch { /* gesperrter Speicher */ }
-			this.json("spent").setData({ minutes: "", activities: value, activityId: value.some((x) => x.ID === last) ? last : value[0]?.ID ?? "" });
+			this.json("spent").setProperty("/activityId", value.some((x) => x.ID === last) ? last : value[0]?.ID ?? "");
+			this.json("spent").setProperty("/activities", value);
 		} catch (e) { this.showError(e); }
 	}
 	private resetReply(id: string) {
 		writeDraft(this.session().id, id, EMPTY());
 		if (id !== this.ticketId) return;
 		this.json("reply").setProperty("/Body", "");
-		this.json("spent").setProperty("/minutes", "");
+		for (const [name, value] of Object.entries({ minutes: "", next: "", inform: [] })) this.json("spent").setProperty(`/${name}`, value);
+		this.team?.typing(false);
 	}
 	onSendWait() { void this.sendWith("waiting"); }
 	onSendResolve() { void this.sendWith("resolved"); }
+	/** Bis zum gewählten Zeitpunkt wartet das Ticket, danach läuft es von selbst weiter */
+	async onSendLater() {
+		let until = "";
+		if (await openRecord(this, {
+			title: this.text("tt.later"), saveText: this.text("tt.laterDo"), data: { until: `${berlinDay(1)}T09:00` }, fields: [{ name: "until", label: "tt.until", type: "datetime", required: true }],
+			save: (v) => { until = toInstant(v.until) ?? ""; if (new Date(until) <= new Date()) throw new ApiError(422, "VALIDATION", this.text("tt.past")); return Promise.resolve(); }
+		})) await this.sendWith("waiting", until);
+	}
+	onAskApproval() { void this.team?.ask(); }
+	onAskExternal() { void this.team?.askExternal(); }
 	/** Antwort, Status und Zeit in einem Schritt; ändert sich das Ticket inzwischen, bleibt der Entwurf stehen */
-	private async sendWith(status?: string) {
+	private async sendWith(status?: string, until?: string) {
 		const id = this.ticketId, { "@odata.etag": etag } = this.ticket(), reply = { ...(this.json("reply").getData() as Draft) };
-		const { minutes, activityId } = this.json("spent").getData() as { minutes: string; activityId: string }, spent = Number(minutes || 0);
+		const { minutes, activityId, inform } = this.json("spent").getData() as { minutes: string; activityId: string; inform: string[] }, spent = Number(minutes || 0);
 		if (!Number.isInteger(spent) || spent < 0 || spent > 720) { MessageToast.show(this.text("tw.minutesInvalid")); return; }
 		const visibility = status === "resolved" ? "public" : reply.Visibility;
 		if (!(await this.act(id, async () => {
 			const { messageId } = await request<{ messageId: string | null }>("POST", `/api/v1/tickets/${id}/reply`, {
-				body: reply.Body, visibility, ...(status ? { status } : {}), ...(spent ? { minutes: spent, activityTypeId: activityId } : {})
+				body: reply.Body, visibility, ...(status ? { status } : {}), ...(until ? { until } : {}), ...(visibility === "internal" && inform.length ? { informUserIds: inform } : {}), ...(spent ? { minutes: spent, activityTypeId: activityId } : {})
 			}, { "If-Match": etag! });
 			if (id === this.ticketId) this.files.sendPending(messageId ?? "", visibility);
 		}))) return;
 		if (spent) try { localStorage.setItem(ACTIVITY, activityId); } catch { /* gesperrter Speicher */ }
 		this.resetReply(id);
-		MessageToast.show(this.text(status === "resolved" ? "tw.sentResolved" : status === "waiting" ? "tw.sentWaiting" : "saved"));
+		MessageToast.show(until ? this.text("tt.laterDone", [this.formatter.dateTime(until)]) : this.text(status === "resolved" ? "tw.sentResolved" : status === "waiting" ? "tw.sentWaiting" : "saved"));
 		await this.ticketChanged();
 	}
 	async onSend() {
 		const id = this.ticketId;
 		const reply = { ...(this.json("reply").getData() as Draft) };
 		if (!reply.Body.trim() || !this.json("t").getProperty("/canReply")) return;
-		if (Number(this.json("spent").getProperty("/minutes") || 0)) { await this.sendWith(); return; }
+		const { minutes, next, inform } = this.json("spent").getData() as { minutes: string; next: string; inform: string[] };
+		if (Number(minutes || 0) || next || inform.length) { await this.sendWith(next || undefined); return; }
 		if (!(await this.act(id, async () => {
 			const { ID } = await request<{ ID: string }>("POST", `${O}/Tickets(${id})/Messages`, reply);
 			if (id === this.ticketId) this.files.sendPending(ID, reply.Visibility);

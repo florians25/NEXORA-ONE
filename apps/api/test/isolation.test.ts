@@ -121,7 +121,7 @@ test("ITSM: Vorgänge, Vorlagen und Protokolle bleiben im Mandanten und für Kun
   const own = (await sys.owner.query("SELECT id, tenant_id FROM business_partner WHERE name = 'Bäckerei Lindental GmbH'")).rows[0];
   const internal = ["home_tile", "itsm_settings", "letterhead", "paper_text", "ticket_queue", "ticket_queue_member", "ticket_tag", "ticket_state", "task_tag", "task_relation", "task_contact", "task_step", "step_template", "reply_template", "assignment_rule", "assignment_log", "problem", "change_template", "change_request", "maintenance_window",
     "major_incident", "itsm_link", "itsm_journal", "license", "license_assignment", "ci_template", "ci_lifecycle", "ci_holder", "ci_protocol", "ci_protocol_item", "ci_count", "ci_count_item", "ci_count_list", "event_source", "event_alert", "event_delivery",
-    "staff_manager", "approval_delegate", "approval_policy", "approval_stage", "workflow", "workflow_version", "workflow_run", "workflow_run_step", "workflow_endpoint", "workflow_delivery", "approval_request", "approval_request_stage", "approval_decision", "custom_field_version", "ai_settings", "ai_request", "notice_settings", "appointment_notice", "ci_reminder", "ticket_template", "service_call", "follow_up", "task_watcher", "telephony_source", "telephony_extension", "live_call",
+    "staff_manager", "approval_delegate", "approval_policy", "approval_stage", "workflow", "workflow_version", "workflow_run", "workflow_run_step", "workflow_endpoint", "workflow_delivery", "approval_request", "approval_request_stage", "approval_decision", "custom_field_version", "ai_settings", "ai_request", "notice_settings", "appointment_notice", "ci_reminder", "ticket_template", "service_call", "follow_up", "task_watcher", "task_presence", "task_approval", "task_external", "telephony_source", "telephony_extension", "live_call",
     "delivery_closure", "delivery_rule", "inbound_delivery", "inbound_delivery_item", "inbound_delivery_list",
     "supplier_inquiry", "supplier_inquiry_item", "supplier_inquiry_supplier", "supplier_inquiry_price", "supplier_inquiry_list", "supplier_inquiry_reference", "supply_mail", "supply_reply", "supply_reply_file", "supply_reply_open",
     "purchase_agreement", "purchase_agreement_item", "purchase_agreement_progress", "purchase_agreement_list",
@@ -158,7 +158,7 @@ test("Jede Tabelle mit Mandantenbezug ist geschützt: RLS, Trennung, zusammenges
   expect(tables.length).toBeGreaterThan(15);
   expect(tables.filter((t) => !t.rls).map((t) => t.name)).toEqual([]);
   // Bewusst ohne Audit: das Protokoll selbst, technische Zähler (auch der Lesestand des Postfachs), Anmeldetoken, persönliche Ansichten und Hinweise
-  const unaudited = ["audit_event", "auth_token", "mail_cursor", "notification", "number_range", "session", "user_shortcut"];
+  const unaudited = ["audit_event", "auth_token", "mail_cursor", "notification", "number_range", "session", "task_presence", "user_shortcut"];
   expect(tables.filter((t) => !t.audit && !unaudited.includes(t.name)).map((t) => t.name)).toEqual([]);
 
   const tenant = (await sys.owner.query("SELECT tenant_id, user_id FROM membership m JOIN app_user u ON u.id = m.user_id WHERE u.email = 'inhaber@suedwind.example'")).rows[0];

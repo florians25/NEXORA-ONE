@@ -67,6 +67,7 @@ test("Geräte: anlegen, bearbeiten, Beziehung, Auswirkung, Filter in der URL", a
 
   await row.click();
   await expect(heading(page, host)).toBeVisible();
+  await openSection(page, "Abhängigkeiten");
   await expect(page.getByRole("listitem").filter({ hasText: guest })).toContainText("Ebene 1");
   await accessible(page);
 

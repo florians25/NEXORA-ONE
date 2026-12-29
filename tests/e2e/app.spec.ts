@@ -63,6 +63,7 @@ test("Kunde: Feldfehler, anlegen, bearbeiten, Standort und Kontakt, Historie, Su
 
   await page.reload();
   await expect(heading(page, name)).toBeVisible();
+  await openSection(page, "Stammdaten");
   await expect(field(page, "Telefon")).toHaveValue("+49 30 123");
 
   await page.getByRole("searchbox", { name: "Alles durchsuchen" }).fill(name.slice(-9));

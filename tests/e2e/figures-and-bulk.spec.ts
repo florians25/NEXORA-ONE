@@ -235,7 +235,7 @@ test("Mehrfachaktionen: Reparaturen, Bestellungen und Rechnungen, ohne Festschre
   await expect(page.getByRole("alertdialog")).toContainText("Entwürfe haben noch kein festes PDF");
   await page.keyboard.press("Escape");
   await button(page, "Per E-Mail senden").click();
-  await page.getByRole("alertdialog").getByRole("button", { name: "Senden" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Senden", exact: true }).click();
   await expect(dialog(page)).toContainText("0 von 1 an den Postausgang übergeben");
   await expect(dialog(page)).toContainText("nur bei festgeschriebenen Rechnungen");
   await button(page, "Schließen").click();

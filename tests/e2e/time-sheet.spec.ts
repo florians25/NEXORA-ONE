@@ -56,7 +56,7 @@ test("Arbeitszeitblatt in der Kundenakte: Monat wählen, Eintrag ergänzen, PDF,
   await page.getByRole("button", { name: "Per E-Mail senden" }).click();
   const send = mask(page, "Arbeitszeitblatt 02.2025");
   await send.getByRole("textbox", { name: "E-Mail-Adresse" }).fill("buero@lindental.example");
-  await send.getByRole("button", { name: "Senden" }).click();
+  await send.getByRole("button", { name: "Senden", exact: true }).click();
   // Je nach Betriebsart der Installation: aufgezeichnet oder verständlich abgelehnt
   const off = page.getByRole("alertdialog").getByText("Der E-Mail-Versand ist ausgeschaltet."), sent = page.getByRole("link", { name: /^AZ-.+-2025-02/ }).first();
   await expect(off.or(sent)).toBeVisible();

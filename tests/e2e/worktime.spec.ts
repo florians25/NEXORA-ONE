@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
-import { expectClean, heading, login, problems, watch, mask, popinRules } from "./helpers.ts";
+import { expectClean, heading, login, problems, watch, mask, popinRules, headerAction } from "./helpers.ts";
 
 watch();
 const axe = async (page: Page) => {
@@ -87,7 +87,7 @@ test("Nachtragen, korrigieren, bestätigen, abschließen, wieder öffnen", async
   await page.getByRole("alertdialog").getByRole("button", { name: "Monat bestätigen" }).click();
   await expect(page.getByText(/^Bestätigt von Alex Brandt/)).toBeVisible();
   await shot(page, "bestaetigt");
-  const [download] = await Promise.all([page.waitForEvent("download"), button(page, "Als CSV laden").click()]);
+  const [download] = await Promise.all([page.waitForEvent("download"), headerAction(page, "Als CSV laden")]);
   expect(download.suggestedFilename()).toBe(`arbeitszeit-${month}.csv`);
   expect(await readFile((await download.path())!, "utf8")).toContain("Alex Brandt;");
 
@@ -258,7 +258,7 @@ test("Obergrenze und Verfall: ab Werk aus, in Worten eingestellt, mit Vorwarnung
   // Konto mit vielen alten Stunden: Der Anfangssaldo verfällt zuerst, der Rest liegt über der Obergrenze
   await page.goto("/#/worktime?user=all");
   await page.getByRole("row").filter({ hasText: "Alex Brandt" }).click();
-  await button(page, "Einstellungen").click();
+  await headerAction(page, "Einstellungen");
   const opening = dialog.getByRole("textbox", { name: "Anfangssaldo in Stunden" });
   await opening.fill("+900:00");
   await button(page, "Sichern").click();

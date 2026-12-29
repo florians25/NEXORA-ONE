@@ -23,10 +23,11 @@ interface Event { at: string; actor: string; status: { old: string; new: string 
 interface Entry { at: string; actor: string; text: string; kind: "own" | "team" | "event"; id?: string }
 interface Extras { order: { serviceName: string; answers: { label: string; display: string }[] } | null; articles: { id: string; title: string }[] }
 interface Rating { possible: boolean; rating: { score: number; comment: string } | null }
+interface Approval { id: string; question: string; status: "open" | "approved" | "declined"; note: string; contactName: string | null; askedByName: string; askedAt: string; decidedByName: string; decidedAt: string | null; canDecide: boolean }
 interface Reason { action: string; status: string }
 
 async function load(id: string) {
-  const [ticket, transitions, timeline, devices, extras, rating, custom] = await Promise.all([
+  const [ticket, transitions, timeline, devices, extras, rating, custom, approvals] = await Promise.all([
     request<Data>("GET", `${O}/Tickets(${id})?$expand=Site($select=Name),Messages,Request`),
     request<{ value: string[] }>("GET", `/api/v1/tickets/${id}/transitions`),
     request<{ value: Event[] }>("GET", `/api/v1/tickets/${id}/timeline`),
@@ -34,12 +35,14 @@ async function load(id: string) {
     request<Extras>("GET", `/api/v1/tickets/${id}/catalog`),
     request<Rating>("GET", `/api/v1/portal/tickets/${id}/rating`),
     request<{ fields: { label: string; type: string; value: string }[] }>("GET", `/api/v1/custom-values/ticket/${id}`),
+    request<{ value: Approval[] }>("GET", `/api/v1/portal/tickets/${id}/approvals`),
   ]);
+  const open = approvals.value.filter((a) => a.status === "open");
   const { Status: status } = ticket, can = (to: string) => transitions.value.includes(to), create = may("ticket.create");
   return {
-    ticket, extras, rating, events: timeline.value, devices: devices.value.flatMap((d) => d.Ci ?? []), fields: custom.fields.filter((f) => f.value),
+    ticket, extras, rating, approvals: approvals.value, events: timeline.value, devices: devices.value.flatMap((d) => d.Ci ?? []), fields: custom.fields.filter((f) => f.value),
     canReply: !FINAL.includes(status) && create, canWithdraw: can("cancelled"),
-    todo: status === "resolved" && can("closed") ? "confirm" : status === "approval" && can("in_progress") ? "approval" : status === "waiting" && ticket.WaitReason === "customer" && create ? "answer" : "",
+    todo: status === "resolved" && can("closed") ? "confirm" : status === "approval" && can("in_progress") ? "approval" : status === "waiting" && ticket.WaitReason === "customer" && create && !open.length ? "answer" : "",
   };
 }
 /** Vier Stationen; die Genehmigung erscheint nur, wenn es eine gab. Abgelehnt und zurückgezogen haben keinen Fortschritt. */
@@ -79,6 +82,29 @@ function RatingCard({ id, data, onDone }: { id: string; data: Rating; onDone: ()
   </Card>;
 }
 
+/** Offene Bitte um Freigabe mit Ja und Nein; Entschiedenes bleibt nachlesbar */
+function Approvals({ id, items, onDone }: { id: string; items: Approval[]; onDone: () => Promise<void> }) {
+  const [declining, setDeclining] = useState<Approval>();
+  const decide = (a: Approval, approved: boolean, note = "") => request("POST", `/api/v1/portal/tickets/${id}/approvals/${a.id}/decision`, { approved, note });
+  const approve = async (a: Approval) => {
+    if (await run(() => decide(a, true))) announce(t("por.done.approve"));
+    await onDone();
+  };
+  const past = items.filter((a) => a.status !== "open");
+  return <>
+    {items.filter((a) => a.status === "open").map((a) => <Card key={a.id} attention title={t("por.waiting.ticket_approval")}>
+      <Prose>{a.question}</Prose>
+      <Muted>{t("por.approval.asked", [a.askedByName, dateTime(a.askedAt)])}</Muted>
+      {a.canDecide ? <Actions>
+        <Button renderIcon={Checkmark} onClick={() => void approve(a)}>{t("por.do.approve")}</Button>
+        <Button kind="tertiary" onClick={() => { setDeclining(a); }}>{t("por.do.reject")}</Button>
+      </Actions> : <p>{a.contactName ? t("por.approval.other", [a.contactName]) : t("por.approval.nobody")}</p>}
+    </Card>)}
+    {past.length > 0 && <Card><List title={t("por.approval.past")} items={past}>{(a) => <><Prose>{a.question}</Prose><Muted>{[t(`por.approval.${a.status}`), a.decidedByName, dateTime(a.decidedAt!), a.note].filter(Boolean).join(" · ")}</Muted></>}</List></Card>}
+    {declining && <ReasonDialog reason={{ action: "reject", status: "" }} onClose={() => { setDeclining(undefined); }} send={async (note) => { await decide(declining, false, note); }} onDone={async () => { setDeclining(undefined); announce(t("por.done.reject")); await onDone(); }}/>}
+  </>;
+}
+
 export function TicketPage({ id }: PageProps) {
   const page = usePage(() => load(id), { id, title: ({ ticket }) => `${ticket.Number}: ${ticket.Title}` });
   const files = useFiles(id, page.state === "ready");
@@ -101,10 +127,11 @@ export function TicketPage({ id }: PageProps) {
     await page.reload();
   };
 
-  return <Page page={page}>{({ ticket, extras, rating, events, devices, fields, canReply, canWithdraw, todo }) => <>
+  return <Page page={page}>{({ ticket, extras, rating, approvals, events, devices, fields, canReply, canWithdraw, todo }) => <>
     <Back to="#/tickets">{t("por.backToTickets")}</Back>
     <div><h1>{ticket.Title}</h1><Meta><Status id="ticket--status" {...ticketStatus(ticket.Status, ticket.WaitReason)}/><Muted>{ticket.Number}</Muted><Muted>{lookup("por.type.", ticket.Type)}</Muted></Meta></div>
     <Steps {...progress(ticket.Status, events)}/>
+    <Approvals id={id} items={approvals} onDone={page.reload}/>
     {todo && <Card attention title={t(`por.waiting.${todo}`)}>
       {todo === "confirm" && <Prose>{ticket.Resolution}</Prose>}
       <p>{t(`por.todo.${todo}`)}</p>

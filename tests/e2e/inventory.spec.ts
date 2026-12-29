@@ -84,6 +84,7 @@ test("Gerät: Inventardaten, technische Daten, Ausgabe mit Unterschrift, gesamme
   await dialog.getByRole("button", { name: "Zurücknehmen", exact: true }).click();
   await expect(dialog).toBeHidden();
   await expect(page.getByText("Keine Geräte zugeordnet")).toBeVisible();
+  await openSection(page, "Verlauf");
   await expect(page.getByRole("link", { name: /UP-\d+ \(PDF\)/ })).toHaveCount(2);
 
   await page.goto(`/#/assets/${device.ID}`);
