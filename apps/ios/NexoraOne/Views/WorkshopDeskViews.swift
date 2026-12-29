@@ -124,7 +124,7 @@ struct RmasView: View {
             Text(r.reason).font(.subheadline)
             NavigationLink { DocumentView(title: L("rma.paper")) { try await model.api.rmaPaper(r.id) } } label: { Label(L("rma.paper"), systemImage: "doc.text") }
             if model.workspace?.snapshot.may("repair.write") == true, !r.transitions.isEmpty {
-                Menu(L("rma.next")) { ForEach(r.transitions, id: \.self) { to in Button(L("rma.step.\(to)")) { move = Move(rma: r, to: to) } } }
+                Menu { ForEach(r.transitions, id: \.self) { to in Button(L("rma.step.\(to)")) { move = Move(rma: r, to: to) } } } label: { MenuRow(L("rma.next")) }
             }
         }
     }

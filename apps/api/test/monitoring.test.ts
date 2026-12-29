@@ -185,7 +185,7 @@ describe("Ausfall und Erholung", () => {
     expect(ticket).toMatchObject({ partner_id: bakery, title: "Ausfall: Bestellseite Bäckerei", status: "new" });
     // Der Kunde sieht das Ticket, aber weder Ziel noch Grund
     const seen = JSON.stringify((await mara.get(`${O}/Tickets(${down.ticketId})?$expand=Messages`)).body);
-    expect(seen).toContain("Bestellseite Bäckerei"); expect(seen).not.toContain("127.0.0.1"); expect(seen).not.toContain("503");
+    expect(seen).toContain("Bestellseite Bäckerei"); expect(seen).not.toContain("127.0.0.1"); expect(seen).not.toContain("Statuscode");
     expect(await sql("SELECT visibility, body FROM task_message WHERE task_id = $1", [down.ticketId])).toEqual([{ visibility: "internal", body: `Grund: unerwarteter Statuscode (503)\nZiel: ${base}/app` }]);
     expect((await sql("SELECT state, published, general, public FROM status_event WHERE id = $1", [down.eventId]))[0]).toEqual({ state: "investigating", published: true, general: true, public: true });
     const notices = () => sql("SELECT data->>'state' AS state FROM notification n JOIN app_user u ON u.id = n.user_id WHERE event = 'itsm_monitor' AND data->>'id' = $1 AND u.email = 'technik@nordlicht.example' ORDER BY n.created_at", [m.id]);

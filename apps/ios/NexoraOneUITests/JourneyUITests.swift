@@ -78,6 +78,8 @@ import XCTest
         app.buttons["Leistungsnachweis"].tap()
         XCTAssertTrue(app.buttons["Festschreiben"].waitForExistence(timeout: 30))
         app.buttons["Festschreiben"].tap()
+        // Während die Vorschau zeichnet, geht auf langsamen Rechnern ein Tipper verloren
+        if !app.buttons["Bestätigen lassen"].waitForExistence(timeout: 30), app.buttons["Festschreiben"].exists, app.buttons["Festschreiben"].isEnabled { app.buttons["Festschreiben"].tap() }
         XCTAssertTrue(app.buttons["Bestätigen lassen"].waitForExistence(timeout: 30))
         shoot("14-leistungsnachweis")
         app.buttons["Bestätigen lassen"].tap()

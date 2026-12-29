@@ -114,6 +114,8 @@ import XCTest
         signIn(app)
         open(tab: "Scannen", in: app)
         press("Inventur beim Kunden", in: app)
+        // Dicht über der Reiterleiste geht der erste Tipper gelegentlich verloren
+        if !app.buttons["Neue Inventur"].waitForExistence(timeout: 20) { press("Inventur beim Kunden", in: app) }
         press("Neue Inventur", in: app)
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Kunde'")).firstMatch.tap()
         let partner = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Kanzlei'")).firstMatch

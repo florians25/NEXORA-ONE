@@ -135,7 +135,7 @@ struct RepairView: View {
                     }
                 }
                 if !r.otherSteps.isEmpty {
-                    Menu(L("repair.otherStep")) { ForEach(r.otherSteps) { step in Button(L(r.needsOutcome(step.to) ? "repair.withoutRepair" : "repair.step.\(step.to)")) { go(r, step) } } }.disabled(isWorking)
+                    Menu { ForEach(r.otherSteps) { step in Button(L(r.needsOutcome(step.to) ? "repair.withoutRepair" : "repair.step.\(step.to)")) { go(r, step) } } } label: { MenuRow(L("repair.otherStep")) }.disabled(isWorking)
                 }
             }
         }

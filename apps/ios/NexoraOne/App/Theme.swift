@@ -56,6 +56,13 @@ struct CompactLabelStyle: LabelStyle {
 }
 extension LabelStyle where Self == CompactLabelStyle { static var compact: CompactLabelStyle { CompactLabelStyle() } }
 
+/// Beschriftung eines Menüs in einer Liste: Die ganze Zeile nimmt den Tipper an, nicht nur das Wort
+struct MenuRow: View {
+    let text: String
+    init(_ text: String) { self.text = text }
+    var body: some View { Text(text).frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle()) }
+}
+
 /// Status immer als Symbol und Text, nie allein über Farbe
 struct StatusLabel: View {
     let text: String

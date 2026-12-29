@@ -121,8 +121,13 @@ import XCTest
     /// Wählt aus einem Menü. Blättern wie in `press` würde es wieder schließen.
     func pick(_ entry: String, from menu: String, in app: XCUIApplication) {
         let item = app.buttons[entry].firstMatch
-        for _ in 0..<3 where !item.exists {
-            press(menu, in: app)
+        for attempt in 0..<3 where !item.exists {
+            // Der zweite Anlauf tippt auf die Beschriftung statt in die Mitte der Zeile
+            if attempt == 1 {
+                let label = app.staticTexts[menu].firstMatch
+                reach(label, in: app)
+                label.tap()
+            } else { press(menu, in: app) }
             _ = item.waitForExistence(timeout: 30)
         }
         XCTAssertTrue(item.exists, "Im Menü fehlt: \(entry)")

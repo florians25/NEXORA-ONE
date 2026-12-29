@@ -102,7 +102,7 @@ import XCTest
         app.buttons["tile.412024"].tap()
         XCTAssertTrue(app.buttons["line.412024"].waitForExistence(timeout: 20))
         app.buttons["key.less"].tap()
-        for key in ["1", "00", "00", "5", "number"] { app.buttons["key.\(key)"].tap() }
+        for key in ["4", "1", "2", "00", "5", "number"] { app.buttons["key.\(key)"].tap() }
         XCTAssertTrue(app.buttons["line.412005"].waitForExistence(timeout: 20))
         for key in ["1", "0", "discount"] { app.buttons["key.\(key)"].tap() }
         XCTAssertTrue(app.buttons.matching(NSPredicate(format: "identifier == 'line.412005' AND label CONTAINS '10 % Rabatt'")).firstMatch.waitForExistence(timeout: 20))
