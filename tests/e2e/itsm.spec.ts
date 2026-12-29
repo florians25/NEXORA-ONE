@@ -1,7 +1,7 @@
 import { createHmac } from "node:crypto";
 import AxeBuilder from "@axe-core/playwright";
 import { type Browser, expect, type Locator, type Page, test } from "@playwright/test";
-import { expectClean, heading, login, portalLogin, problems, unique, watch, mask } from "./helpers.ts";
+import { expectClean, heading, login, openSection, portalLogin, problems, unique, watch, mask } from "./helpers.ts";
 
 watch();
 test.slow();
@@ -161,12 +161,17 @@ test("Major Incident: ausrufen, Kunden informieren, gesammelt lösen, Kunde bewe
   await dialog(page).getByRole("textbox", { name: "Betreff" }).fill(title);
   await dialog(page).getByRole("button", { name: "Major Incident ausrufen" }).click();
   await expect(heading(page, title)).toBeVisible();
+  await openSection(page, "Verknüpfungen");
   await page.getByRole("button", { name: "Tickets verknüpfen" }).click();
   await choose(page, `${title} Filiale`);
   await dialog(page).getByRole("button", { name: /Auswählen/ }).click();
   await expect(page.getByRole("heading", { name: "Tickets (2)" })).toBeAttached();
-  await expect(page.getByRole("heading", { name: "Betroffene Kunden (2)" })).toBeAttached();
+  // Dieselben Vorgänge stehen rechts im Zusammenhang und führen zum Ticket
+  await expect(page.getByRole("listitem").filter({ hasText: `${title} Filiale` })).toBeVisible();
+  await openSection(page, "Betroffene Kunden");
+  await expect(page.getByRole("heading", { name: "Betroffene Kunden (2)" })).toBeVisible();
 
+  await openSection(page, "Verlauf");
   await page.getByRole("option", { name: "Kunden informieren" }).click();
   await page.getByRole("textbox", { name: /Geht als Antwort/ }).fill("Der Anbieter arbeitet an der Leitung.");
   await page.getByRole("button", { name: "Kunden informieren" }).click();
@@ -222,6 +227,7 @@ test("Change: planen, Konflikt erkennen, genehmigen, umsetzen und prüfen", asyn
   // Die erste, ungefilterte Antwort kommt absichtlich nach der Suche an und darf deren Ergebnis nicht ersetzen
   let early = true;
   await page.route(/ConfigurationItems/, async (route) => { if (early) { early = false; await new Promise((done) => setTimeout(done, 1500)); await route.fulfill({ json: { value: [] } }); } else await route.continue(); });
+  await openSection(page, "Verknüpfungen");
   await page.getByRole("button", { name: "Geräte verknüpfen" }).click();
   await choose(page, "Warenwirtschaftsserver");
   await page.waitForTimeout(1600);

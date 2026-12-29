@@ -448,6 +448,9 @@ describe("Belegfluss", () => {
     expect(seen.nodes[0]).toMatchObject({ type: "order", readable: false, id: null, number: "", title: "", route: null });
     expect(JSON.stringify(seen)).not.toContain(o.id);
     expect(seen.edges[0].items).toEqual([]);
+    // Ein Verweis auf einen Beleg, den es nicht gibt, ist keine fehlende Berechtigung: Er erscheint nicht
+    await sys.owner.query("INSERT INTO document_flow (tenant_id, from_type, from_id, to_type, to_id) SELECT tenant_id, 'service_order', gen_random_uuid(), 'service_order', id FROM service_order WHERE id = $1", [service]);
+    expect((await technician.get(`${R}/document-flow/service_order/${service}`)).body.nodes.map((x: { type: string }) => x.type)).toEqual(["order", "service_order"]);
     expect((await owner.get(`${R}/document-flow/unbekannt/${o.id}`)).status).toBe(404);
     expect((await sued.get(`${R}/document-flow/order/${o.id}`)).status).toBe(404);
   });

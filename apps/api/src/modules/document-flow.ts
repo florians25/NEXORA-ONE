@@ -110,6 +110,8 @@ export async function documentFlow(c: Client, p: Principal, type: string, id: st
     const { rows } = await c.query(
       `SELECT t.id, ${t.number} AS number, ${t.title} AS title, ${t.status} AS status, ${t.variant ?? "NULL"} AS variant, (${t.date})::text AS date, ${amount} AS amount FROM ${t.table} t WHERE t.id = ANY($1) AND ${t.where ?? "true"}`, [group.map((x) => x.id)]);
     for (const row of rows) details.set(`${name}:${row.id}`, row);
+    // Mit Leserecht unauffindbar heißt: Den Beleg gibt es nicht mehr. Ein Verweis ins Leere ist keine fehlende Berechtigung.
+    for (const x of group) if (x.depth !== 0 && !details.has(`${name}:${x.id}`)) found.delete(`${name}:${x.id}`);
   }
   // Ohne Leserecht bleibt auch die Kennung verborgen; ein laufender Schlüssel genügt für die Kanten
   const keys = new Map([...found.keys()].map((k, i) => [k, details.has(k) ? k : `hidden:${i}`]));
