@@ -12,7 +12,6 @@ import type ObjectPageSection from "sap/uxap/ObjectPageSection";
 /** Welche Abschnitte sich einen Reiter teilen: Überschrift des Reiters → Überschriften der Abschnitte (Textschlüssel) */
 const FILES = ["photo.title", "rep.files", "doc.nav", "flow.title", "con.history", "history"];
 const TABS: Record<string, Record<string, string[]>> = {
-	Repair: { "tab.overview": ["rep.intakeFindings", "rep.checks"], "tab.partsWork": ["rep.workSummary", "rep.parts", "rep.work"], "tab.makerReturn": ["rep.outside", "rep.returnSection"], "tab.files": FILES },
 	Partner: { "tab.overview": ["masterData", "contacts", "sites", "internalData"], "tab.service": ["tickets", "orders", "prj.nav", "ts.title"], "tab.salesContracts": ["sal.title", "con.nav"], "tab.files": FILES },
 	Asset: { "tab.overview": ["masterData", "internalData"], "tab.history": ["fd.history", "rep.assetSection", "pur.asset.origin"], "tab.dependencies": ["relations", "ci.map", "ciImpact", "itm.processes"], "tab.files": FILES },
 	Order: { "tab.overview": ["order.overview", "appointments", "order.checklist"], "tab.timesMaterial": ["order.times", "pur.material"], "tab.billing": ["positions", "con.coverageTitle"], "tab.files": ["reports", ...FILES] },

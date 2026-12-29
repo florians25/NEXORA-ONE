@@ -6,13 +6,16 @@ import MessageBox from "sap/m/MessageBox";
 import MessageToast from "sap/m/MessageToast";
 import type Control from "sap/ui/core/Control";
 import type VBox from "sap/m/VBox";
-import type ObjectPageLayout from "sap/uxap/ObjectPageLayout";
-import type ObjectPageSection from "sap/uxap/ObjectPageSection";
+import type DynamicPage from "sap/f/DynamicPage";
 import type { Repair as Doc, Transition } from "../model/repairTypes";
 import { toDecimal } from "../model/supplyFormatter";
 import { request } from "../service/Api";
 import { addDocumentSection, loadDocumentSection } from "../service/documents";
 import { informOverrun, overrunTexts } from "../service/estimateOverrun";
+import { foldCard } from "../service/foldCard";
+import { billing, createInvoice } from "../service/repairInvoice";
+import { calmActions } from "../service/tidyPages";
+import { addRelated } from "../service/related";
 import { reachText } from "../service/undeliverable";
 import { signatureText } from "../service/Signing";
 import { describe, loadTemplates, type RepairTemplate } from "../service/RepairTemplates";
@@ -22,7 +25,6 @@ import { R } from "./OrderBase";
 import { openRecord, type Field, type Option } from "./RecordDialog";
 import RepairService from "./RepairService";
 
-const SECTIONS = ["RepairIntake", "RepairChecks", "RepairEstimates", "RepairDone", "RepairParts", "RepairWork", "RepairOutside", "RepairReturn", "RepairFiles", "RepairHistory"];
 /** Diese Schritte verlangen eine Begründung. */
 const NEEDS_NOTE = ["cancelled"], SETTLED = ["ready", "handed_over", "closed", "cancelled"];
 
@@ -40,12 +42,14 @@ export default class Repair extends RepairService {
 
 	onInit() {
 		const sections = this.addSections();
+		addRelated(this, 0);
+		for (const id of ["deviceCard", "moneyCard", "intakeCard"]) foldCard(this, `repair-${id}`, this.byId(id) as VBox, true);
 		this.page("repair", "repairs", async (o: Doc) => {
 			await sections;
 			const next = o.transitions.find((t) => t.to === this.following(o));
 			const settled = SETTLED.includes(o.status), write = this.may("repair.write");
 			return {
-				...overrunTexts(this, o.overrun), steps: this.steps(o),
+				...overrunTexts(this, o.overrun), ...billing(this, o, settled), tab: this.shownTab(o.id), steps: this.steps(o),
 				estimates: o.estimates.map((e) => ({ ...e, signatureText: signatureText(this, e.signature) })), parts: o.parts.map((x) => ({ ...x, ...this.partStanding(x) })), mayBuy: write && !settled && this.may("purchase.write") && o.parts.some((x) => Number(x.missing) > 0 && Number(x.requested) > 0 && !x.orders.length), settled, write, editable: write && !settled, partsEditable: write && !settled && o.status !== "registered", next: write && next ? next.to : "", nextOpen: !!next && (!next.issues.length || next.to === "waiting_approval" || asksWork(next)), nextText: next ? this.text(`rep.do.${next.to}`) : "", moreSteps: write && o.transitions.length > 1,
 				missing: next?.issues.length && !asksWork(next) ? this.text("rep.missingFor", [this.rf.status.call(this, next.to), next.issues.map((i) => this.text(`rep.issue.${i}`)).join(" · ")]) : "",
 				pickup: o.status === "ready" ? [this.rf.readySince.call(this, o.finishedAt), o.pickupReminders ? this.text("rep.remindedTimes", [String(o.pickupReminders), this.formatter.dateTime(o.pickupRemindedAt!)]) : ""].filter(Boolean).join(", ") : "",
@@ -54,7 +58,7 @@ export default class Repair extends RepairService {
 			};
 		}, "repair");
 		const load = this.reload;
-		this.reload = async () => { await load(); if (this.json("d").getProperty("/state") === "ready") { void loadDocumentSection(this, "repair", this.key, () => this.repair().partnerId); void this.showReach(); } };
+		this.reload = async () => { await load(); if (this.json("d").getProperty("/state") === "ready") { calmActions((this.byId("page") as DynamicPage).getTitle().getActions() as Control[]); void loadDocumentSection(this, "repair", this.key, () => this.repair().partnerId); void this.showReach(); } };
 	}
 	private async showReach() {
 		const id = this.key, text = ["closed", "cancelled"].includes(this.repair().status) ? "" : await reachText(this, "repairId", id);
@@ -74,13 +78,21 @@ export default class Repair extends RepairService {
 		if (["diagnosis", "waiting_approval"].includes(o.status)) return o.approval.authorised && !o.approval.overBudget ? (short ? "parts" : "in_repair") : o.status === "diagnosis" ? "waiting_approval" : "in_repair";
 		return ({ registered: "received", received: "diagnosis", parts: "in_repair", in_repair: "quality", external: "in_repair", quality: "ready", ready: "handed_over", handed_over: "closed" } as Record<string, string | undefined>)[o.status];
 	}
+	private tabOf = "";
+	/** Beim Neuladen bleibt der Reiter, eine andere Reparatur beginnt im Überblick */
+	private shownTab(id: string) { const same = this.tabOf === id; this.tabOf = id; return same ? (this.json("d").getProperty("/tab") as string | undefined) ?? "overview" : "overview"; }
 	private async addSections() {
-		const page = this.byId("page") as ObjectPageLayout;
-		for (const [i, name] of SECTIONS.entries()) page.insertSection(await this.loadFragment({ name: `nexora.web.fragment.${name}`, addToDependents: false }) as ObjectPageSection, i);
 		await addDocumentSection(this);
 		// Kosten und Ergebnis nur mit Recht laden und binden
 		if (this.may("sales.internal")) (this.byId("costs") as VBox).addItem(await this.loadFragment({ name: "nexora.web.fragment.RepairCosts", addToDependents: false }) as Control);
 	}
+	/** Entwurf aus allen offenen Positionen dieser Reparatur; geprüft und ausgestellt wird er auf der Rechnungsseite */
+	async onCreateInvoice() {
+		const id = await createInvoice(this, this.repair());
+		if (id) this.router().navTo("finInvoice", { id });
+		else await this.reload();
+	}
+	onOpenInvoice(event: { getSource(): unknown }) { const id = this.row<{ invoiceId: string }>(event.getSource() as Control).invoiceId; if (id) this.router().navTo("finInvoice", { id }); }
 	onNavBack() { this.router().navTo("repairs"); }
 	onEdit() { void this.after(this.forms.edit(this.repair())); }
 	async onTemplate() {
