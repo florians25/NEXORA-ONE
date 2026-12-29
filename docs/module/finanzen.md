@@ -21,7 +21,7 @@ Dieses Modul trifft keine Steuer- oder Rechtsentscheidung. Echte Rechnungen blei
 - **Teilmengen im Fakturavorrat**: „Teilen“ lässt eine Zeile mit der gewünschten Menge stehen und legt den Rest als eigene offene Zeile an, „Zusammenführen“ macht das rückgängig. Ein verworfener Entwurf führt nicht von selbst zusammen.
 - **Kontoauszug** als PDF mit allen offenen Belegen zum heutigen Tag: im Kundenportal unter „Rechnungen“ und bei den Finanzangaben des Partners; ohne Mahnvermerke.
 - **E-Rechnung zur Bestellung**: Beim Übernehmen ordnet das System Positionen über Bestell-, Artikel-, Hersteller- und EAN-Nummer oder den genauen Namen zu. Mehrdeutiges bleibt offen und wird im Einkauf von Hand zugeordnet.
-- **Oberfläche**: Finanzübersicht, Rechnungsliste und Objektseite mit Belegfluss, Fakturavorrat, offene Posten, Zahlungsabgleich, Zahlläufe, Mahnwesen, E-Rechnungseingang, Buchführung, Finanzangaben je Partner, Einstellungen.
+- **Oberfläche**: Finanzübersicht, Rechnungsliste und Detailseite mit Zusammenhang, Fakturavorrat, offene Posten, Zahlungsabgleich, Zahlläufe, Mahnwesen, E-Rechnungseingang, Buchführung, Finanzangaben je Partner, Einstellungen.
 - **Kundenportal**: nur die Endpunkte `/api/v1/portal/invoices` und `/api/v1/portal/open-items` mit fester Spaltenliste.
 
 ## Datenmodell (Migrationen `0012`, `0036`, `0038`)

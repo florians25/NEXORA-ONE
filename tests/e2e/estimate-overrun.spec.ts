@@ -91,7 +91,8 @@ test("Reparatur: Aufwand über dem Voranschlag, Hinweis in der Glocke, Kunde inf
 test("Kundenauftrag aus Kostenvoranschlag: Warnung am Auftrag und am Voranschlag, Schwelle unter Firmendaten", async ({ page }) => {
   await login(page, "inhaber@nordlicht.example");
   const call = await caller(page), title = unique("Umzug Kasse");
-  const line = (name: string, unitPrice: string) => ({ kind: "item", name, quantity: "1", unitPrice });
+  const productId = (await call("GET", `${O}/Products?$select=ID&$filter=${encodeURIComponent("Name eq 'Werkstattarbeit'")}`)).value[0].ID as string;
+  const line = (name: string, unitPrice: string) => ({ kind: "item", productId, name, quantity: "1", unitPrice });
   const quote = (await call("POST", `${O}/SalesDocuments`, { PartnerID: await bakery(call), Title: title, Estimate: true })).ID as string;
   await call("PUT", `${R}/sales/documents/${quote}/items`, { items: [line("Umzug", "400")] });
   await call("POST", `${R}/sales/documents/${quote}/send`, {});

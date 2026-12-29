@@ -57,7 +57,7 @@
 										<suggestionItems><core:ListItem key="{l>ID}" text="{l>Name}" additionalText="{l>Number}"/></suggestionItems>
 									</Input>
 									<core:InvisibleText id="productLabel" text="{i18n>sal.addProduct}"/>
-									<Button id="addFree" type="Transparent" text="{i18n>sal.addFree}" press=".onLineAddFree"/><Button id="addText" type="Transparent" text="{i18n>sal.addText}" press=".onLineAddText"/>
+									<Button id="addFree" type="Transparent" text="{i18n>sal.addFree}" press=".onLineAddFree" visible="{= !${o>/estimate} }"/><Button id="addText" type="Transparent" text="{i18n>sal.addText}" press=".onLineAddText"/>
 									<Button class="salEnd" text="{i18n>sal.reprice}" icon="sap-icon://refresh" type="Transparent" press=".onLineReprice" enabled="{= ${l>/rows/length} > 0 }"/>
 								</FlexBox>
 								<Table id="lines" class="nxForm salLines" noDataText="{i18n>sal.noItems}" ariaLabelledBy="linesTitle" items="{path: 'l>/rows', templateShareable: false}">

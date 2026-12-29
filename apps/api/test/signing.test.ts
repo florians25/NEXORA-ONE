@@ -51,7 +51,8 @@ async function estimate() {
 }
 async function quote(estimated = false) {
   const q = await ok(sales.call("POST", `${O}/SalesDocuments`, { PartnerID: bakery, Title: "Neues Netz", Estimate: estimated }), 201);
-  const saved = (await ok(sales.call("PUT", `${R}/sales/documents/${q.ID}/items`, { items: [{ kind: "item", name: "Switch", quantity: "1", unitPrice: "300" }, { kind: "item", name: "Montage am Abend", quantity: "1", unitPrice: "50", optional: true }] }, { "if-match": q["@odata.etag"] }))).document;
+  const productId = estimated ? (await sys.owner.query("SELECT p.id FROM product p JOIN business_partner b ON b.tenant_id = p.tenant_id WHERE b.id = $1 AND p.name = 'Werkstattarbeit'", [bakery])).rows[0].id : null;
+  const saved = (await ok(sales.call("PUT", `${R}/sales/documents/${q.ID}/items`, { items: [{ kind: "item", productId, name: "Switch", quantity: "1", unitPrice: "300" }, { kind: "item", productId, name: "Montage am Abend", quantity: "1", unitPrice: "50", optional: true }] }, { "if-match": q["@odata.etag"] }))).document;
   await ok(sales.call("POST", `${R}/sales/documents/${q.ID}/send`, {}, { "if-match": `W/"${saved.version}"` }));
   return { id: q.ID as string, view: async () => ok(sales.get(`${R}/sales/documents/${q.ID}`)) as Promise<Json> };
 }

@@ -33,6 +33,8 @@ const view = async (id: string, by = sales): Promise<Doc> => (await by.get(`${R}
 async function draft(items: object[], more: object = {}): Promise<Doc> {
   const created = await sales.call("POST", `${O}/SalesDocuments`, { PartnerID: bakery, Title: "Testangebot", ...more });
   expect(created.status, JSON.stringify(created.body)).toBe(201);
+  // Kostenvoranschläge nehmen nur angelegte Artikel
+  if ("Estimate" in more) items = items.map((x) => ({ productId: hourId, ...x }));
   const saved = await sales.call("PUT", `${R}/sales/documents/${created.body.ID}/items`, { items }, { "if-match": created.body["@odata.etag"] });
   expect(saved.status, JSON.stringify(saved.body)).toBe(200);
   return saved.body.document;
@@ -192,6 +194,15 @@ describe("Kostenvoranschlag", () => {
     expect(text).not.toMatch(/Dieses Angebot|Gesamtbetrag/);
     const other = await sent([item("Fest")]);
     expect(await pdf(`${R}/sales/files/${other.files[0].id}/pdf`)).not.toMatch(/Kostenvoranschlag|649/);
+  });
+  test("nur angelegte Artikel: freier Text wird abgelehnt, übernommene freie Positionen sperren den Versand", async () => {
+    const d = await draft([item("Umzug"), { kind: "text", name: "Hinweis" }], { Estimate: true });
+    const refused = await sales.call("PUT", `${R}/sales/documents/${d.id}/items`, { items: [item("Frei erfunden")] }, tag(d));
+    expect([refused.status, refused.body.error.details[0]]).toEqual([422, expect.objectContaining({ code: "ESTIMATE_PRODUCT_REQUIRED", target: "items/0/productId" })]);
+    const taken = await view((await post(await draft([item("Freie Arbeit")]), "copy", { estimate: true })).body.id), stopped = await post(taken, "send");
+    expect([stopped.status, stopped.body.error.details[0].code]).toEqual([422, "ESTIMATE_PRODUCT_REQUIRED"]);
+    const fixed = await sales.call("PUT", `${R}/sales/documents/${taken.id}/items`, { items: [item("Technikerstunde", { productId: hourId })] }, tag(taken));
+    expect((await post(fixed.body.document, "send")).status).toBe(200);
   });
   test("Fassung behält die Form, Übernahme als Angebot steht im Belegfluss", async () => {
     const d = await sent([item("A"), item("Wahl", { optional: true })], { Estimate: true });

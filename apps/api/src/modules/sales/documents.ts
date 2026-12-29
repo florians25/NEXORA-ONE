@@ -143,6 +143,8 @@ export async function saveItems(c: Client, p: Principal, d: DocumentRow, input: 
     const line = complete(x), old = x.id ? before.get(x.id) : undefined;
     const product = line.productId ? await loadProduct(c, line.productId) : null;
     if (d.kind === "order") line.optional = old?.optional ?? false;
+    // Kostenvoranschlag nur aus dem Artikelstamm; übernommene freie Positionen bleiben bis zum Versand stehen
+    if (d.estimate && line.kind === "item" && !product && (!old || old.product_id)) issues.push({ field: `items/${index}/productId`, code: "ESTIMATE_PRODUCT_REQUIRED" });
     if (product?.kind === "bundle" && (await c.query("SELECT 1 FROM product_component x JOIN product a ON a.id = x.product_id WHERE x.bundle_id = $1 AND a.stocked", [product.id])).rowCount)
       issues.push({ field: `items/${index}/productId`, code: "BUNDLE_RESOLVE" });
     // Ohne Recht auf interne Angaben bleiben die Kosten, wie sie sind
@@ -224,6 +226,7 @@ export async function sendQuote(c: Client, p: Principal, d: DocumentRow) {
   if (d.status !== "draft") throw new AppError(409, "TRANSITION_INVALID");
   await assertSendable(c, d);
   if (d.valid_until! < today()) assertValid([{ field: "ValidUntil", code: "INVALID_VALUE" }]);
+  if (d.estimate) assertValid((await loadItems(c, d.id)).flatMap((i, n) => (i.kind === "item" && !i.product_id ? [{ field: `items/${n}/productId`, code: "ESTIMATE_PRODUCT_REQUIRED" }] : [])));
   const family = await lockFamily(c, d);
   if (family.some((f) => f.status === "accepted")) throw new AppError(409, "STATE_INVALID");
   const file = await storeFile(c, p, d);
