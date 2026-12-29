@@ -3,7 +3,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { devices, expect, type Page, test } from "@playwright/test";
 import { expectClean, heading, login, unique, watch, mask, popinRules, openSection } from "./helpers.ts";
 
-// Liefermeldung durch Lieferanten, eigene Geräte, Auslagen und Abfrage der USt-IdNr.
+// Liefermeldung durch Lieferanten, eigene Geräte und Auslagen
 watch();
 const SHOT = process.env.SHOT;
 const shot = async (page: Page, name: string) => { if (SHOT) await page.screenshot({ path: `${SHOT}-${name}.png`, fullPage: true }); };
@@ -127,24 +127,5 @@ test("Auslage einreichen, erstatten und zurücknehmen", async ({ page }) => {
   await why.getByRole("button", { name: "Zurücknehmen" }).click();
   await expect(page.getByText("Zurückgenommen: Falscher Betrag").filter({ visible: true }).first()).toBeVisible();
   await expect(mine).toBeVisible();
-  expectClean(page);
-});
-
-test("USt-IdNr. abfragen: Ergebnis in Worten und Verlauf", async ({ page }) => {
-  await login(page, "inhaber@nordlicht.example");
-  const partner = (await api<{ value: { ID: string }[] }>(page, "GET", "/odata/v4/BusinessPartners?$select=ID&$filter=Name eq 'Alpen Distribution GmbH'")).value[0]!.ID;
-  // Der Browsertest fragt nie bei der Behörde an: Die Antwort des eigenen Servers wird hier vorgegeben
-  const check = { id: "1", result: "differs", vatId: "ATU12345678", statusCode: "evatr-0000", requestId: "abc", nameMatch: "A", streetMatch: "B", postalCodeMatch: "A", cityMatch: "B", createdAt: new Date().toISOString(), createdBy: "Kim Petersen" };
-  let asked = false;
-  await page.route(`**/api/v1/finance/partners/${partner}`, async (route) => { const answer = await route.fetch(); await route.fulfill({ response: answer, json: { ...await answer.json(), vatId: "ATU12345678", vatChecks: asked ? [check] : [] } }); });
-  await page.route("**/vat-check", (route) => { asked = true; return route.fulfill({ status: 201, json: check }); });
-  await page.goto(`/#/finance/partners/${partner}`);
-  await page.getByRole("button", { name: "USt-IdNr. abfragen" }).click();
-  const answer = page.getByRole("alertdialog");
-  await expect(answer).toContainText("Gültig, aber abweichend: Straße, Ort");
-  await answer.getByRole("button").first().click();
-  await expect(page.getByRole("row").filter({ hasText: "ATU12345678" })).toContainText("abweichend");
-  await accessible(page);
-  await shot(page, "ust");
   expectClean(page);
 });

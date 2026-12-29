@@ -34,7 +34,7 @@ Priorität: **M** = Muss für den ersten produktiven Einsatz, **S** = Soll, **K*
 | E-02 | ERP | Einkauf, Wareneingang, Lager, Drei-Wege-Abgleich, Lieferantenanfrage mit Angebotsvergleich, Versand per E-Mail, Rahmenvereinbarung mit Abrufen, Liefermeldung durch Lieferanten ✅; Bewertung offen (13, 13.1) | S | 4 | 🟡 |
 | B-01 | Billing | Verträge, Abos, idempotente Abrechnungsläufe (12) | M | 4 | ✅ |
 | B-02 | Billing | Vertragsguthaben mit Aufladung durch Zahlungseingang, Fremdkosten (12.1) | M | 4 | ✅ |
-| N-01 | Finance | Steuerentscheidung, Rechnungen, Korrekturen (14), Abfrage der USt-IdNr. ✅; Bauleistungen nach § 13b und fachliche Freigabe offen | M | 4 | 🟡 |
+| N-01 | Finance | Steuerentscheidung, Rechnungen, Korrekturen (14) ✅; Bauleistungen nach § 13b und fachliche Freigabe offen | M | 4 | 🟡 |
 | N-02 | Finance | E-Rechnung senden und empfangen, offizielle Prüfung auch in der Docker-Installation (15) | M | 4 | ✅ |
 | N-03 | Finance | Offene Posten, Zahlungsabgleich, Mahnwesen, DATEV-Export (16) ✅; Import bei DATEV und Bank ungeprüft | M | 4 | 🟡 |
 | N-04 | Finance | Doppelte Buchführung, Kostenstellen, Controlling (16) ✅; Anlagen und USt-Vorbereitung ✅; Belegfoto mit Texterkennung ✅; Profitcenter, amtliche Voranmeldung und Bestandsbewertung offen | K | 5 | 🟡 |

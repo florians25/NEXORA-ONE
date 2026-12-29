@@ -17,7 +17,6 @@ import { paymentRoutes } from "./payments.ts";
 import { quickBookingRoutes } from "./quickbooking.ts";
 import { receiptHandlers, receiptRoutes } from "./receipts.ts";
 import { settingsRoutes } from "./settings.ts";
-import { vatCheckRoutes } from "./vat-check.ts";
 import { runCheck } from "./validator.ts";
 import type { JobHandler } from "../communication/jobs.ts";
 import type { Stores } from "../communication/storage.ts";
@@ -36,7 +35,6 @@ export async function financePlugin(app: FastifyInstance, { db, config, stores }
     return Array.isArray(body?.issues) ? { ...body, issues: body.issues.map((i) => ({ ...i, message: message(i.code, pickLang(req.headers["accept-language"])) })) } : payload;
   });
   settingsRoutes(app, { db, config });
-  vatCheckRoutes(app, { db, config });
   invoiceRoutes(app, { db, config });
   paymentRoutes(app, { db });
   quickBookingRoutes(app, { db });

@@ -16,7 +16,6 @@ Nur Offenes, Reihenfolge = Priorität; Erledigtes steht in [STATUS](../STATUS.md
 
 | Nr. | Aufgabe | Fertig, wenn |
 |---|---|---|
-| 6 | USt-IdNr.-Abfrage am echten Dienst des BZSt prüfen (N-01); gegen Ersatzserver umgesetzt | Ergebnis mit Zeitpunkt und Nachweis am Partner; Ausfall des Dienstes blockiert nicht still |
 | 7 | Datenübernahme mit echten Dateien eines Altsystems prüfen (C-04) | Probelauf und Import mit einem echten Export |
 | 11 | Kamerascan im Web auf echten Telefonen prüfen, auch in Safari (gebaut und mit nachgestellter Kamera getestet) | Etikett mit Android und iPhone im Browser gelesen |
 | 12 | Adapter an echten Systemen prüfen: Alertmanager, Grafana oder Uptime Kuma, Geräteabgleich mit Microsoft 365 (X-01, R-01); gebaut und gegen Ersatzserver getestet | mindestens ein Adapter gegen ein echtes System geprüft |

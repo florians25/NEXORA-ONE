@@ -122,10 +122,7 @@ Erzeugtes UBL wurde am 28.12.2026 geprüft: 12 von 12 eigenen Fällen (`packages
 - **Mahnungen**: keine automatische Gebühr, keine Pauschale. Zinsen nur, wenn eingeschaltet.
 - **Übernommene Posten** aus einem Altsystem haben keine Rechnung und keine Buchung, siehe [Datenübernahme](datenuebernahme.md).
 - **Buchführung**: Belege in einem geschlossenen Monat landen im ersten offenen Monat. Bei Istversteuerung bleibt die Steuer bis zur Zahlung auf einem Zwischenkonto.
-- **USt-IdNr.**: „USt-IdNr. abfragen“ in den Finanzangaben des Partners fragt Nummern anderer EU-Staaten über die Schnittstelle eVatR des Bundeszentralamts für Steuern ab, nur auf Knopfdruck. Dafür gehen eigene und fremde USt-IdNr., Firmenname und Anschrift an `api.evatr.vies.bzst.de`. Jede Abfrage bleibt unveränderlich mit Zeitpunkt, Ergebnis und Vorgangsnummer stehen (`vat_check`).
-  - Bestätigt wird der Partner nur, wenn die Nummer gültig ist und keine Angabe abweicht. Ungültig hebt die Bestätigung auf. Bei Abweichung, Ablehnung oder Ausfall bleibt der Stand, und die Seite sagt es.
-  - Deutsche Nummern bestätigt das Amt nicht.
-  - **Nur gegen einen Ersatzserver getestet.** Feldnamen und Statuscodes stammen aus zwei freien Bibliotheken ([evatr-php](https://github.com/rechtlogisch/evatr-php), [evatr](https://github.com/qqilihq/evatr)); die amtliche Beschreibung war aus der Entwicklungsumgebung nicht erreichbar. Vor dem Einsatz mit einer echten Nummer prüfen.
+- **USt-IdNr.**: Die Nummer wird ohne Formatprüfung gespeichert, und die Anwendung fragt nirgends an. Nur für Kunden in anderen EU-Staaten zählt sie steuerlich: Eine Rechnung ohne Umsatzsteuer verlangt in den Finanzangaben des Partners „Bestätigt“ mit Prüfdatum. Geprüft wird außerhalb, etwa beim Bundeszentralamt für Steuern. Ältere Abfragen (`vat_check`) bleiben als Nachweis lesbar.
 - **Demodaten**: Die erfundene Freigabe wird am Ende widerrufen, auch der Demomandant ist gesperrt.
 
 ## Offen

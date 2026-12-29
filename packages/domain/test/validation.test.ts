@@ -1,12 +1,7 @@
 import { expect, test } from "vitest";
-import { isCountryCode, isEmail, isPlausibleVatId, normalizeVatId, ROLE_TEMPLATES, validateAddress, validatePartner, validatePassword } from "../src/index.ts";
+import { isCountryCode, isEmail, normalizeVatId, ROLE_TEMPLATES, validateAddress, validatePartner, validatePassword } from "../src/index.ts";
 
 test("USt-IdNr.: Format und deutsche Prüfziffer", () => {
-  expect(isPlausibleVatId("DE136695976")).toBe(true);
-  expect(isPlausibleVatId("DE136695975")).toBe(false);
-  expect(isPlausibleVatId("ATU12345678")).toBe(true);
-  expect(isPlausibleVatId("US123456789")).toBe(false);
-  expect(isPlausibleVatId("")).toBe(false);
   expect(normalizeVatId(" de 136.695-976 ")).toBe("DE136695976");
 });
 

@@ -38,7 +38,7 @@ Regelstand `2027-01.2` in `packages/domain/src/tax-decision.ts`. Tests: `package
 | Schlussrechnung mit Abzug der Teilentgelte | § 14 Abs. 5 UStG | 01.01.2004 | sekundär | getestet |
 | Übernommene offene Posten: Steuer bei Zahlung (Istversteuerung), Skonto und Ausbuchung nach dem Satz aus der Datei | §§ 13, 17, 20 UStG | – | ungeprüft | kein neuer Beleg und keine Erlösbuchung; Behandlung mit der Steuerberatung klären; `takeover.test.ts` |
 | Entstehung bei Anzahlung, Änderung der Bemessungsgrundlage | §§ 13, 17 UStG | – | ungeprüft | Behandlung mit der Steuerberatung klären |
-| USt-IdNr. | § 18e UStG | – | ungeprüft | Format geprüft (`validation.test.ts`); Abfrage beim BZSt (eVatR) mit unveränderlichem Nachweis, nur gegen Ersatzserver getestet (`vat-check.test.ts`); anderes Ergebnis trägt ein Mensch ein |
+| USt-IdNr. | § 18e UStG | – | ungeprüft | Keine Prüfung durch die Anwendung (auf Wunsch entfernt); das Ergebnis trägt ein Mensch ein, ohne „Bestätigt“ keine steuerfreie Leistung an EU-Unternehmer (`finance.test.ts`) |
 | Rechnungsabgrenzung | § 250 HGB | – | ungeprüft | nicht umgesetzt, nur bei Bilanzierung |
 
 In Angebot und Auftrag ist die Steuer nur eine Vorschau ([Vertrieb](module/vertrieb.md)). Das Vertragsmodul bucht keine Umsatzsteuer ([Verträge](module/vertraege.md)).

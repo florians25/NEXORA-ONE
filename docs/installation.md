@@ -325,7 +325,6 @@ Tägliche Sicherung dabei abschalten: `./nexora install --no-autobackup`.
   Vorher wird nichts versendet. Die Firewall des Servers muss ausgehend Port 465 oder 587 und 993 erlauben.
   Nach einem Wechsel der Domain die Einstellungen dort neu sichern: bis dahin ruhen Versand und Abruf. So
   verschickt auch eine Testkopie der Datenbank unter anderer Adresse nichts.
-- **USt-IdNr. abfragen:** ausgehend `https://api.evatr.vies.bzst.de` erlauben und die eigene USt-IdNr. in den Finanzeinstellungen hinterlegen.
 - **Anhänge** liegen im Volume `files` und sind Teil der Sicherung. Größte Datei: `ATTACHMENT_MAX_MB` (Standard 25).
 - **S3-Speicher** (optional): `S3_ENDPOINT`, `S3_REGION`, `S3_BUCKET`, `S3_ACCESS_KEY`, `S3_SECRET_KEY`. `./nexora`
   sichert diese Dateien mit und braucht dafür örtlich Platz für einen Abgleich und je Sicherung eine weitere Kopie. Bei sehr

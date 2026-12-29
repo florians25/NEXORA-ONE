@@ -4,7 +4,7 @@
 			<f:DynamicPageTitle>
 				<f:breadcrumbs><Breadcrumbs><Link text="{i18n>fin.title}" press=".onOverview"/></Breadcrumbs></f:breadcrumbs>
 				<f:heading><Title text="{p>/name}" level="H1" wrapping="true"/></f:heading>
-				<f:actions><Button id="vatCheck" text="{i18n>vat.ask}" press=".onVatCheck" visible="{= !!${session>/can/finance_write} &amp;&amp; !!${p>/vatForeign} }"/><Button text="{i18n>edit}" type="Emphasized" press=".onEdit" visible="{= !!${session>/can/finance_write} }"/><Button id="statement" text="{i18n>fin.statement}" press=".onStatement"/></f:actions>
+				<f:actions><Button text="{i18n>edit}" type="Emphasized" press=".onEdit" visible="{= !!${session>/can/finance_write} }"/><Button id="statement" text="{i18n>fin.statement}" press=".onStatement"/></f:actions>
 			</f:DynamicPageTitle>
 		</f:title>
 		<f:header><f:DynamicPageHeader pinnable="false"><VBox renderType="Bare" class="nxStack">

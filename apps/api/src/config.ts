@@ -50,7 +50,6 @@ export interface Config {
   /** Ziele für Webhooks und KI im eigenen Netz als "host:port"; nur der Betreiber trägt sie ein */
   outboundPrivateHosts?: Set<string>;
   /** Ersatzserver für die Abfrage von USt-IdNrn.; nur Tests setzen ihn, im Betrieb gilt die Adresse des Bundeszentralamts */
-  evatrUrl?: string | undefined;
   /** Ersatzserver für die TSE; nur Tests setzen ihn, im Betrieb gilt die Adresse des Anbieters */
   tseUrl?: string | undefined;
   /** Abweichende Adresse der Claude-API, z. B. ein eigenes Gateway */

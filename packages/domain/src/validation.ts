@@ -11,35 +11,8 @@ export const FEDERAL_STATES = [
   "DE-NI", "DE-NW", "DE-RP", "DE-SL", "DE-SN", "DE-ST", "DE-SH", "DE-TH",
 ] as const;
 
-// Strukturprüfung der USt-IdNr. Eine Gültigkeitsbestätigung liefert ausschließlich BZSt/VIES.
-const VAT_PATTERNS: Record<string, RegExp> = {
-  AT: /^ATU\d{8}$/, BE: /^BE[01]\d{9}$/, BG: /^BG\d{9,10}$/, CY: /^CY\d{8}[A-Z]$/,
-  CZ: /^CZ\d{8,10}$/, DE: /^DE[1-9]\d{8}$/, DK: /^DK\d{8}$/, EE: /^EE\d{9}$/,
-  EL: /^EL\d{9}$/, ES: /^ES[A-Z0-9]\d{7}[A-Z0-9]$/, FI: /^FI\d{8}$/, FR: /^FR[A-Z0-9]{2}\d{9}$/,
-  HR: /^HR\d{11}$/, HU: /^HU\d{8}$/, IE: /^IE(\d{7}[A-W][A-I]?|\d[A-Z+*]\d{5}[A-W])$/,
-  IT: /^IT\d{11}$/, LT: /^LT(\d{9}|\d{12})$/, LU: /^LU\d{8}$/, LV: /^LV\d{11}$/,
-  MT: /^MT\d{8}$/, NL: /^NL[A-Z0-9+*]{12}$/, PL: /^PL\d{10}$/, PT: /^PT\d{9}$/,
-  RO: /^RO\d{2,10}$/, SE: /^SE\d{12}$/, SI: /^SI\d{8}$/, SK: /^SK\d{10}$/, XI: /^XI(\d{9}|\d{12}|GD\d{3}|HA\d{3})$/,
-};
-
 export function normalizeVatId(value: string): string {
   return value.replace(/[\s.\-/]/g, "").toUpperCase();
-}
-
-/** Prüfziffer nach ISO 7064 MOD 11,10. */
-function germanCheckDigit(digits: string): boolean {
-  let product = 10;
-  for (const ch of digits.slice(0, 8)) {
-    const sum = (Number(ch) + product) % 10 || 10;
-    product = (sum * 2) % 11;
-  }
-  return (11 - product) % 10 === Number(digits[8]);
-}
-
-export function isPlausibleVatId(vatId: string): boolean {
-  const pattern = VAT_PATTERNS[vatId.slice(0, 2)];
-  if (!pattern?.test(vatId)) return false;
-  return !vatId.startsWith("DE") || germanCheckDigit(vatId.slice(2));
 }
 
 export function isEmail(value: string): boolean {
@@ -73,7 +46,6 @@ export function validatePartner(p: Data): Issue[] {
   if (!p.IsCustomer && !p.IsSupplier && !p.IsProspect) issues.push({ field: "IsCustomer", code: "ROLE_REQUIRED" });
   if (text(p, "Email") && !isEmail(text(p, "Email"))) issues.push({ field: "Email", code: "INVALID_EMAIL" });
   if (text(p, "Website") && !isWebUrl(text(p, "Website"))) issues.push({ field: "Website", code: "INVALID_URL" });
-  if (text(p, "VatID") && !isPlausibleVatId(text(p, "VatID"))) issues.push({ field: "VatID", code: "INVALID_VAT_ID" });
   return issues;
 }
 

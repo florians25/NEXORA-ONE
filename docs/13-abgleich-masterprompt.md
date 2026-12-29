@@ -52,7 +52,7 @@ Pfade ohne Verzeichnis: Tests `*.test.ts` in `apps/api/test` oder `packages/doma
 | Partner, Kontakte, Standorte, Kundenakte, Leads, Pipeline, Wiedervorlagen, Segmente, Preislisten, Nummernkreise, Geschäftsjahr, Kostenstellen | erfüllt | 0001, 0009, 0010; `sales.test.ts`, `workspaces.test.ts` |
 | Dubletten | erfüllt | Hinweis beim Anlegen, Dublettenliste, Zusammenführen mit Vorschau, `partner-merge.test.ts`; nicht rückgängig zu machen |
 | Import und Export | erfüllt | CSV mit Probelauf für Partner, Geräte und Artikel; seit 26.12.2026 auch offene Posten, Verträge und Bestände (0051, `takeover.test.ts`) |
-| USt-IdNr. | teilweise | Formatprüfung, Abfrage beim BZSt mit Nachweis; nur gegen Ersatzserver getestet, nicht gegen den echten Dienst |
+| USt-IdNr. | manuell | Ergebnis der Prüfung trägt ein Mensch ein; Formatprüfung und Abfrage beim BZSt auf Wunsch entfernt |
 
 ## 6 ITSM
 
@@ -288,7 +288,7 @@ Reihenfolge nach Nutzen für den ersten echten Betrieb. Größe: klein = eng beg
 | 9 | ~~OAuth 2 für Microsoft 365 und Google, Rückläufer auswerten~~ erledigt; Prüfung mit echtem Konto offen | 6, 17 | mittel |
 | 10 | ~~Globale Suche; Favoriten für alle wichtigen Objekte~~ erledigt | 4 | mittel |
 | 11 | ~~Löschfristen für Mails, Löschungen nach Restore wiederholen~~ erledigt; Personendaten im Änderungsprotokoll zu klären | 18 | mittel |
-| 12 | ✅ USt-IdNr. beim BZSt abfragen, mit Nachweis; Probe am echten Dienst offen | 5, 14 | mittel |
+| 12 | ➖ USt-IdNr. beim BZSt abfragen: gebaut und auf Wunsch wieder entfernt | 5, 14 | mittel |
 | 13 | ✅ Import von Altdaten: offene Posten, Verträge, Bestände (seit 26.12.2026) | 5, 20 | mittel |
 | 14 | ✅ Arbeitszeit getrennt erfassen, Ruhe- und Höchstzeiten prüfen | 10 | groß |
 | 15 | ~~Geschäftspartner zusammenführen~~ erledigt | 5 | groß |

@@ -1,5 +1,5 @@
 import type { FastifyInstance } from "fastify";
-import { isEmail, isPlausibleVatId, normalizeVatId, validateAddress, type Issue } from "@nexora/domain";
+import { isEmail, normalizeVatId, validateAddress, type Issue } from "@nexora/domain";
 import { portalUrl, type Config } from "../config.ts";
 import { audit, type Client, type Database, type Principal } from "../db.ts";
 import { AppError, assertValid } from "../errors.ts";
@@ -191,6 +191,5 @@ function validateTenant(t: Record<string, unknown>): Issue[] {
   const issues = address.map((i) => ({ ...i, field: lower(i.field) }));
   if (!t.name) issues.push({ field: "name", code: "REQUIRED" });
   if (t.email && !isEmail(String(t.email))) issues.push({ field: "email", code: "INVALID_EMAIL" });
-  if (t.vatId && !isPlausibleVatId(String(t.vatId))) issues.push({ field: "vatId", code: "INVALID_VAT_ID" });
   return issues;
 }

@@ -1,6 +1,3 @@
-import type Button from "sap/m/Button";
-import MessageBox from "sap/m/MessageBox";
-import MessageToast from "sap/m/MessageToast";
 import type Switch from "sap/m/Switch";
 import type Event from "sap/ui/base/Event";
 import type Control from "sap/ui/core/Control";
@@ -30,7 +27,7 @@ export default class FinPartner extends FinanceBase {
 		return this.run(async () => {
 			const p = await request<FinPartnerData>("GET", `${F}/partners/${this.id}`), outdated = p.vatStatus !== "unchecked" && !p.vatCurrent;
 			this.json("p").setData({
-				...p, vatForeign: !!p.vatId && !/^\s*DE/i.test(p.vatId), vatChecks: p.vatChecks.map((x) => ({ ...x, resultText: this.vatResult(x), resultState: { valid: "Success", invalid: "Error" }[x.result as string] ?? "Warning" })), businessText: this.text(p.business === null ? (p.kind === "person" ? "fin.consumerAuto" : "fin.businessAuto") : p.business ? "fin.business" : "fin.consumer"), formatText: p.invoiceFormat ? this.text(`fin.format.${p.invoiceFormat}`) : this.text("fin.standard"),
+				...p, vatChecks: p.vatChecks.map((x) => ({ ...x, resultText: this.vatResult(x), resultState: { valid: "Success", invalid: "Error" }[x.result as string] ?? "Warning" })), businessText: this.text(p.business === null ? (p.kind === "person" ? "fin.consumerAuto" : "fin.businessAuto") : p.business ? "fin.business" : "fin.consumer"), formatText: p.invoiceFormat ? this.text(`fin.format.${p.invoiceFormat}`) : this.text("fin.standard"),
 				vatText: outdated ? this.text("fin.vatOutdated", [p.vatCheckedId]) : [this.text(`fin.vat.${p.vatStatus}`), p.vatCheckedOn && this.ff.day(p.vatCheckedOn)].filter(Boolean).join(", "), vatState: outdated || p.vatStatus === "invalid" ? "Error" : p.vatStatus === "confirmed" ? "Success" : "None"
 			});
 		});
@@ -41,18 +38,6 @@ export default class FinPartner extends FinanceBase {
 		if (x.result === "differs") return this.text("vat.differs", [differs.join(", ")]);
 		if (x.result === "valid") return this.text(x.nameMatch === "A" ? "vat.valid" : x.nameMatch === "D" ? "vat.validHidden" : "vat.validSimple");
 		return this.text(`vat.${x.result}`);
-	}
-	/** Fragt beim Bundeszentralamt an; ohne Auskunft bleibt der bisherige Stand */
-	async onVatCheck() {
-		const button = this.byId("vatCheck") as Button;
-		button.setBusy(true);
-		let done: VatCheck | undefined;
-		await this.run(async () => { done = await request<VatCheck>("POST", `${F}/partners/${this.id}/vat-check`); });
-		button.setBusy(false);
-		if (!done) return;
-		await this.load();
-		const text = this.vatResult(done);
-		if (done.result === "valid") MessageToast.show(text); else MessageBox[done.result === "invalid" ? "error" : "warning"](text);
 	}
 	private after(saved: Promise<boolean>) { void saved.then((ok) => { if (ok) this.toast(); void this.load(); }); }
 	onStatement() { void this.openFile(`${F}/partners/${this.json("p").getProperty("/id") as string}/statement`); }
