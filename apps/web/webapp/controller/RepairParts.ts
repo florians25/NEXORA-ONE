@@ -25,17 +25,7 @@ export default abstract class RepairParts extends SupplyBase {
 	private readonly dispositions = () => this.options("rep.disposition.", ["customer", "supplier", "dispose", "keep"]);
 	private readonly states = () => this.options("pur.state.", ["available", "blocked", "defective"]);
 
-	/** Was mit einem Teil ist, in Worten */
-	protected partStanding(x: Part): { standing: string; standingState: string } {
-		const missing = Number(x.missing), q = this.sf.quantity(x.missing);
-		if (!missing) return Number(x.reserved) ? { standing: this.text("rep.part.ready"), standingState: "Success" } : { standing: this.text("rep.part.used"), standingState: "None" };
-		const placed = x.orders.find((o) => o.status === "ordered") ?? x.orders[0];
-		if (placed) return { standing: this.text(placed.expectedOn ? "rep.part.expected" : "rep.part.ordered", [q, placed.number, placed.expectedOn ? this.of.day(placed.expectedOn) : ""]), standingState: "Information" };
-		return { standing: this.text(Number(x.requested) ? "rep.part.requested" : "rep.part.missing", [q]), standingState: "Warning" };
-	}
-	async onInquireParts() { const id = await this.supply.inquiry(undefined, { purpose: "repair", sourceId: this.key }); if (id) this.router().navTo("supplierInquiry", { id }); }
-	async onBuyParts() { const id = await this.supply.purchaseOrder(undefined, { purpose: "repair", repairId: this.key }); if (id) this.router().navTo("purchaseOrder", { id }); }
-	async onAddPart() {
+	protected async addPart() {
 		const o = this.repair();
 		let matching: Compatible[] = [];
 		if (o.manufacturer && o.model && !(await this.run(async () => { matching = (await request<{ value: Compatible[] }>("GET", `${R}/spare-parts/compatible?${new URLSearchParams({ manufacturer: o.manufacturer, model: o.model }).toString()}`)).value; }))) return;
@@ -53,18 +43,17 @@ export default abstract class RepairParts extends SupplyBase {
 			}
 		}));
 	}
-	onEditPart(event: Button$PressEvent) {
-		const x = this.row<Part>(event.getSource());
+	protected editPart(x: Part) {
 		void this.after(openRecord(this, {
 			title: x.name, data: { quantity: toInput(x.quantity), unitPrice: toInput(x.unitPrice, 2) }, fields: [{ name: "quantity", label: "pur.quantity", type: "number", required: true }, { name: "unitPrice", label: "pur.unitPrice", type: "number" }],
 			save: (v) => request("PATCH", `${R}/repair-parts/${x.id}`, { quantity: toDecimal(v.quantity), ...(v.unitPrice ? { unitPrice: toDecimal(v.unitPrice) } : {}) }, etag(x.version)),
 			...(/^0(\.0+)?$/.test(x.issued) ? { remove: { text: this.text("rep.removePart"), action: () => request("DELETE", `${R}/repair-parts/${x.id}`, undefined, etag(x.version)) } } : {})
 		}));
 	}
-	onPartLabel(event: Button$PressEvent) { void printLabels(this, "repair-parts", [this.row<Part>(event.getSource()).id]); }
-	onCoverPart(event: Button$PressEvent) { const x = this.row<Part>(event.getSource()); void this.change(() => this.post(`repair-parts/${x.id}/cover`)); }
-	async onIssuePart(event: Button$PressEvent) {
-		const x = this.row<Part>(event.getSource()), operationId = newId();
+	protected labelPart(x: Part) { void printLabels(this, "repair-parts", [x.id]); }
+	protected coverPart(x: Part) { void this.change(() => this.post(`repair-parts/${x.id}/cover`)); }
+	protected async issuePart(x: Part) {
+		const operationId = newId();
 		let sources: Source[] = [], open = "1";
 		if (!(await this.run(async () => { const r = await request<{ open: string; value: Source[] }>("GET", `${R}/repair-parts/${x.id}/sources`); sources = r.value; open = r.open; }))) return;
 		if (!sources.length) { this.showError(new Error(this.text("rep.noSource"))); return; }

@@ -146,6 +146,25 @@ export async function repairPartRoutes(app: FastifyInstance, { db }: { db: Datab
       return { ...done, version: await touch(c, order.id) };
     })));
   });
+  app.post("/api/v1/repairs/:id/parts/issue-ready", {
+    config: write, schema: meta("Alles entnehmen, was für die Reparatur bereitliegt, in einem Schritt; die operationId macht Wiederholungen unschädlich", { params: idParams, body: op({}) }),
+  }, async (req, reply) => {
+    const p = requirePrincipal(req), { operationId } = req.body as { operationId: string };
+    requirePermission(p, "stock.write");
+    return reply.code(201).send(await db.asPrincipal(p, (c) => once(c, p, operationId, "repair.issue_ready", { order: idOf(req) }, async () => {
+      const order = await lockRepair(c, idOf(req), null);
+      requireOpen(order);
+      const ready = (await c.query(
+        `SELECT s.id AS part, r.location_id, b.number AS batch, sum(r.open_quantity)::text AS quantity, array_remove(array_agg(n.number ORDER BY n.number), NULL) AS serials FROM repair_part_state s JOIN stock_reservation r ON r.repair_order_id = s.order_id AND r.product_id = s.product_id AND r.open_quantity > 0
+         LEFT JOIN stock_serial n ON n.id = r.serial_id LEFT JOIN stock_batch b ON b.id = r.batch_id WHERE s.order_id = $1 GROUP BY s.id, s.name, r.location_id, b.number ORDER BY s.name, s.id, r.location_id, b.number`, [order.id])).rows;
+      if (!ready.length) throw new AppError(409, "PARTS_NOT_READY");
+      for (const [i, r] of ready.entries()) {
+        const { part } = await lockPart(c, r.part, null);
+        await issuePart(c, p, order, part, { operationId: `${operationId}:${i}`, quantity: r.quantity, locationId: r.location_id, ...(r.serials.length ? { serials: r.serials } : {}), ...(r.batch ? { batch: { number: r.batch } } : {}) });
+      }
+      return { issued: ready.length, version: await touch(c, order.id) };
+    })));
+  });
   app.post("/api/v1/repairs/:id/parts/return", {
     config: write, schema: meta("Entnommenes Teil zurücklegen", { params: idParams, body: op({ movementId: uuid, quantity: quantitySchema, locationId: uuid, state: { type: "string", enum: ["available", "blocked", "defective"] }, reason: noteSchema }, ["movementId", "quantity", "locationId"]) }),
   }, async (req, reply) => {

@@ -397,6 +397,7 @@ const MESSAGES: Record<string, [de: string, en: string]> = {
   COUNTER_ISSUE_RIGHT: ["Ihnen fehlt das Recht, Rechnungen festzuschreiben. Die Buchhaltung schließt den Entwurf ab.", "You are not allowed to issue invoices. Accounting will complete the draft."],
   COUNTER_DRAFT_GONE: ["Der Verkauf ist gebucht, sein Rechnungsentwurf wurde aber inzwischen verworfen.", "The sale is recorded, but its draft invoice has since been discarded."],
   PRODUCT_NOT_STOCKED: ["Dieser Artikel wird nicht im Lager geführt.", "This product is not kept in stock."],
+  PARTS_NOT_READY: ["Es liegt noch nichts bereit. Bitte zuerst bestellen oder den Wareneingang buchen.", "Nothing is ready yet. Please order the parts or post the goods receipt first."],
   MOVEMENT_REVERSED: ["Diese Bewegung wurde bereits zurückgebucht.", "This movement has already been reversed."],
   LOCATION_MISSING: ["Es fehlt ein aktiver Lagerort dieser Art. Bitte zuerst anlegen.", "An active location of this kind is missing. Please create one first."],
   QUANTITY_EXCEEDED: ["Die Menge übersteigt die offene Menge.", "The quantity exceeds the open quantity."],

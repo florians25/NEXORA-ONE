@@ -410,6 +410,34 @@ export async function placePurchaseOrder(c: Client, p: Principal, orderId: strin
 
 /** Bedarf `q` steht in einer laufenden Lieferantenanfrage */
 export const IN_INQUIRY = "EXISTS (SELECT 1 FROM supplier_inquiry_item ii JOIN supplier_inquiry iq ON iq.id = ii.inquiry_id WHERE ii.id = q.inquiry_item_id AND iq.status IN ('draft', 'open'))";
+/** Fasst offene Bedarfe je Lieferant zu Bestellentwürfen zusammen; `chosen` nennt den gewählten Lieferanten, sonst gilt der vorgemerkte. */
+export async function collectRequests(c: Client, p: Principal, ids: string[], chosen: (requestId: string) => string | null | undefined): Promise<{ id: string; number: string }[]> {
+  const requests = (await c.query(`SELECT id, product_id, name, quantity::text, unit, supplier_id, sales_item_id, needed_on::text, ${IN_INQUIRY} AS asked FROM purchase_request q WHERE id = ANY($1::uuid[]) AND status = 'open' ORDER BY created_at, id FOR UPDATE`, [ids])).rows;
+  if (requests.length !== new Set(ids).size) throw new AppError(409, "STATE_INVALID");
+  if (requests.some((r) => r.asked)) throw new AppError(409, "REQUEST_IN_INQUIRY");
+  const groups = new Map<string, ItemInput[]>();
+  for (const r of requests) {
+    const supplier = chosen(r.id) ?? r.supplier_id;
+    if (!supplier) throw invalid("supplierId", "REQUIRED");
+    const items = groups.get(supplier) ?? [];
+    groups.set(supplier, items);
+    // Gleiche Artikel ohne Kundenbezug werden eine Position; Bedarfe für Aufträge bleiben getrennt nachvollziehbar
+    const same = r.product_id && !r.sales_item_id ? items.find((i) => i.productId === r.product_id && !i.salesItemId) : undefined;
+    if (same) { same.quantity = add(same.quantity, r.quantity); same.requestIds!.push(r.id); }
+    else items.push({ productId: r.product_id, name: r.name, unit: r.unit, quantity: r.quantity, salesItemId: r.sales_item_id, expectedOn: r.needed_on, requestIds: [r.id] });
+  }
+  const orders: { id: string; number: string }[] = [];
+  for (const [supplierId, items] of groups) {
+    for (const i of items) if (i.productId && !i.salesItemId) {
+      const offer = (await c.query("SELECT minimum_quantity::text AS minimum, pack_size::text AS pack FROM product_supplier WHERE product_id = $1 AND supplier_id = $2", [i.productId, supplierId])).rows[0];
+      if (offer) i.quantity = orderQuantity(i.quantity, offer.minimum, offer.pack);
+    }
+    await useAgreements(c, supplierId, items);
+    orders.push(await createPurchaseOrder(c, p, { supplierId, items }));
+  }
+  return orders;
+}
+
 interface Need { productId: string | null; name: string; unit: string; quantity: string; uncovered: string; salesItemId: string | null; requestIds: string[]; expectedOn: string | null }
 /** Gemeldeter Bedarf und, beim Kundenauftrag, was darüber hinaus fehlt. Was gerade angefragt wird, zählt nicht. */
 export const purchaseNeeds = async (c: Client, kind: "order" | "repair", id: string): Promise<Need[]> => (await c.query(kind === "repair"
@@ -491,30 +519,7 @@ export async function purchasingPlugin(app: FastifyInstance, { db, config }: { d
   }, async (req, reply) => {
     const p = requirePrincipal(req), { operationId, ...b } = req.body as { operationId: string; ids: string[]; supplierId?: string | null };
     return reply.code(201).send(await db.asPrincipal(p, (c) => once(c, p, operationId, "purchase.collect", b, async () => {
-      const requests = (await c.query(`SELECT id, product_id, name, quantity::text, unit, supplier_id, sales_item_id, needed_on::text, ${IN_INQUIRY} AS asked FROM purchase_request q WHERE id = ANY($1::uuid[]) AND status = 'open' ORDER BY created_at, id FOR UPDATE`, [b.ids])).rows;
-      if (requests.length !== new Set(b.ids).size) throw new AppError(409, "STATE_INVALID");
-      if (requests.some((r) => r.asked)) throw new AppError(409, "REQUEST_IN_INQUIRY");
-      const groups = new Map<string, ItemInput[]>();
-      for (const r of requests) {
-        const supplier = b.supplierId ?? r.supplier_id;
-        if (!supplier) throw invalid("supplierId", "REQUIRED");
-        const items = groups.get(supplier) ?? [];
-        groups.set(supplier, items);
-        // Gleiche Artikel ohne Kundenbezug werden eine Position; Bedarfe für Aufträge bleiben getrennt nachvollziehbar
-        const same = r.product_id && !r.sales_item_id ? items.find((i) => i.productId === r.product_id && !i.salesItemId) : undefined;
-        if (same) { same.quantity = add(same.quantity, r.quantity); same.requestIds!.push(r.id); }
-        else items.push({ productId: r.product_id, name: r.name, unit: r.unit, quantity: r.quantity, salesItemId: r.sales_item_id, expectedOn: r.needed_on, requestIds: [r.id] });
-      }
-      const orders = [];
-      for (const [supplierId, items] of groups) {
-        for (const i of items) if (i.productId && !i.salesItemId) {
-          const offer = (await c.query("SELECT minimum_quantity::text AS minimum, pack_size::text AS pack FROM product_supplier WHERE product_id = $1 AND supplier_id = $2", [i.productId, supplierId])).rows[0];
-          if (offer) i.quantity = orderQuantity(i.quantity, offer.minimum, offer.pack);
-        }
-        await useAgreements(c, supplierId, items);
-        orders.push(await createPurchaseOrder(c, p, { supplierId, items }));
-      }
-      return { orders };
+      return { orders: await collectRequests(c, p, b.ids, () => b.supplierId) };
     })));
   });
 

@@ -45,6 +45,10 @@ Warteschlangen, Regeln, Major Incidents, Probleme, Changes, Statusseite, Service
 
 **Datenschutz:** Rufnummer, Name und Notiz eines Anrufs stehen nicht im Änderungsprotokoll. Die Löschfrist „Anrufe und erledigte Rückrufe“ ist je Mandant einstellbar. Kennzahlen gelten für das Team, nicht je Person.
 
+### Teile am Ticket
+
+Auch ohne Reparatur lässt sich Material direkt am Ticket beschaffen. „Teil hinzufügen“ legt einen Kundenauftrag zum Ticket an, reserviert vorhandene Ware und meldet den Rest als Bedarf. Bestellen, Wareneingang und Übergabe laufen im selben Reiter; die Übergabe erzeugt Lieferschein, Lagerabgang und Abrechnungsposition. Teile aus Serviceaufträgen und Reparaturen zum Ticket stehen mit in der Liste, soweit sie über den Belegfluss verbunden sind.
+
 ## Datenmodell
 
 `ticket_macro` · `task_outbox` · `task_escalation` · `task_pin` (Migration `0096_ticket_functions.sql`) · `ticket_schedule` (Migration `0070_ticket_repair_plus.sql`) · `service_call` · `follow_up` · `task_watcher` · `task_contact` (Migration `0092_ticket_people.sql`) · `task_presence` · `task_approval` · `task_external` (Migration `0094_ticket_teamwork.sql`) · `ticket_template` · `itsm_settings` · `ticket_queue` · `ticket_queue_member` · `ola_clock` · `ticket_tag` · `task_tag` · `task_relation` · `task_step` · `step_template` · `reply_template` · `assignment_rule` · `assignment_log` · `problem` · `change_template` · `change_request` · `maintenance_window` · `major_incident` · `itsm_link` · `itsm_journal` · `status_component` · `status_event` · `status_event_scope` · `status_event_update` · `status_subscription` · `ticket_rating` · `license` · `license_assignment` · `ci_template` · `event_source` · `event_alert` · `event_delivery` · `telephony_source` · `telephony_extension` · `live_call`.

@@ -733,3 +733,10 @@ button.nxKpi:focus-visible { outline: 2px solid var(--sapContent_FocusColor); ou
 
 /* Zugeklappt liegt das Menü am Telefon nur außerhalb des Bildes; Vorleser und Tastatur sollen es dann auch nicht finden */
 .sapTntToolPage-LayoutS .sapTntToolPageAsideCollapsed > .sapTntToolPageAside { visibility: hidden; }
+
+/* Teile: Bedarf, Bestellt, Da, Eingebaut als schmale Leiste in der Zeile */
+.nxFlowSteps { gap: 0.25rem; margin-bottom: 0.25rem; max-width: 20rem; }
+.nxFlowSteps > .sapMText { flex: 1 1 0; min-width: 0; padding-top: 0.25rem; border-top: 3px solid var(--sapGroup_TitleBorderColor); font-size: 0.75rem; line-height: 1rem; color: var(--sapContent_LabelColor); }
+.nxFlowSteps > .sapMText[data-state="done"] { border-color: var(--sapPositiveElementColor); }
+.nxFlowSteps > .sapMText[data-state="current"] { border-color: var(--sapInformativeElementColor); color: var(--sapTextColor); font-weight: 600; }
+.nxFlowOrder { gap: 0 0.5rem; margin-top: 0.125rem; }

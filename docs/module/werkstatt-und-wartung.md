@@ -24,6 +24,10 @@
 - **Oberfläche**: Werkstatttafel, Listen, Reparaturseite, Wartungskalender, Ersatzteile, Auswertung mit Einzelnachweis, Historie am Gerät.
 - **Kundenportal**: Stand der Reparatur, Voranschlag, Löschfreigabe, Belege und freigegebene Fotos.
 
+### Teile von Bedarf bis Einbau
+
+Der Reiter „Teile“ zeigt je Teil Menge, Stand (Bedarf, Bestellt, Da, Eingebaut), die Bestellung mit Lieferant und Termin sowie den einen nächsten Schritt: bestellen, Wareneingang buchen oder einbauen. „Bestellen“ sammelt alle offenen Teile, schlägt je Teil den Lieferanten mit Preis und Lieferzeit vor und legt eine Bestellung je Lieferant an. „Bereitliegendes einbauen“ bucht alles Reservierte in einem Schritt ab. Ohne Freigabe des Kunden lehnt der Server das Einbauen ab. Grundlage ist `GET /api/v1/parts-flow`; eigene Tabellen gibt es dafür nicht.
+
 ## Datenmodell (Migration `0017_repair.sql`)
 
 | Bereich | Tabellen |

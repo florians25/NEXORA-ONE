@@ -24,6 +24,7 @@ import RepairDialogs from "../service/RepairDialogs";
 import { etag, NONE } from "../service/SupplyDialogs";
 import { R } from "./OrderBase";
 import { openRecord, type Field, type Option } from "./RecordDialog";
+import PartsFlow from "./PartsFlow";
 import RepairService from "./RepairService";
 
 /** Diese Schritte verlangen eine Begründung. */
@@ -40,10 +41,14 @@ const asksWork = (t?: Transition) => t?.to === "quality" && t.issues.length === 
  */
 export default class Repair extends RepairService {
 	private readonly forms = new RepairDialogs(this);
+	private flow: PartsFlow | undefined;
 
 	onInit() {
 		const sections = this.addSections();
 		addRelated(this, 0);
+		if (this.may("stock.read")) this.flow = new PartsFlow(this, this.byId("partsHost") as VBox, () => this.reload(), {
+			parts: () => this.repair().parts, add: () => void this.addPart(), issue: (x) => void this.issuePart(x), edit: (x) => { this.editPart(x); }, cover: (x) => { this.coverPart(x); }, label: (x) => { this.labelPart(x); }
+		});
 		for (const id of ["deviceCard", "moneyCard", "intakeCard"]) foldCard(this, `repair-${id}`, this.byId(id) as VBox, true);
 		this.page("repair", "repairs", async (o: Doc) => {
 			await sections;
@@ -51,7 +56,7 @@ export default class Repair extends RepairService {
 			const settled = SETTLED.includes(o.status), write = this.may("repair.write");
 			return {
 				...overrunTexts(this, o.overrun), ...billing(this, o, settled), tab: shownTab(this, "d", o.id), steps: this.steps(o),
-				estimates: o.estimates.map((e) => ({ ...e, signatureText: signatureText(this, e.signature) })), parts: o.parts.map((x) => ({ ...x, ...this.partStanding(x) })), mayBuy: write && !settled && this.may("purchase.write") && o.parts.some((x) => Number(x.missing) > 0 && Number(x.requested) > 0 && !x.orders.length), settled, write, editable: write && !settled, partsEditable: write && !settled && o.status !== "registered", next: write && next ? next.to : "", nextOpen: !!next && (!next.issues.length || next.to === "waiting_approval" || asksWork(next)), nextText: next ? this.text(`rep.do.${next.to}`) : "", moreSteps: write && o.transitions.length > 1,
+				estimates: o.estimates.map((e) => ({ ...e, signatureText: signatureText(this, e.signature) })), settled, write, editable: write && !settled, partsEditable: write && !settled && o.status !== "registered", next: write && next ? next.to : "", nextOpen: !!next && (!next.issues.length || next.to === "waiting_approval" || asksWork(next)), nextText: next ? this.text(`rep.do.${next.to}`) : "", moreSteps: write && o.transitions.length > 1,
 				missing: next?.issues.length && !asksWork(next) ? this.text("rep.missingFor", [this.rf.status.call(this, next.to), next.issues.map((i) => this.text(`rep.issue.${i}`)).join(" · ")]) : "",
 				pickup: o.status === "ready" ? [this.rf.readySince.call(this, o.finishedAt), o.pickupReminders ? this.text("rep.remindedTimes", [String(o.pickupReminders), this.formatter.dateTime(o.pickupRemindedAt!)]) : ""].filter(Boolean).join(", ") : "",
 				rework: o.reworkOf ? this.text("rep.reworkOf", [o.reworkOf.number]) : o.reworkCandidate && write ? this.text("rep.reworkHint", [this.formatter.day(o.reworkCandidate.finishedOn), o.reworkCandidate.number]) : "",
@@ -59,7 +64,7 @@ export default class Repair extends RepairService {
 			};
 		}, "repair");
 		const load = this.reload;
-		this.reload = async () => { await load(); if (this.json("d").getProperty("/state") === "ready") { calmActions((this.byId("page") as DynamicPage).getTitle().getActions() as Control[]); void loadDocumentSection(this, "repair", this.key, () => this.repair().partnerId); void this.showReach(); } };
+		this.reload = async () => { await load(); if (this.json("d").getProperty("/state") === "ready") { calmActions((this.byId("page") as DynamicPage).getTitle().getActions() as Control[]); void loadDocumentSection(this, "repair", this.key, () => this.repair().partnerId); void this.showReach(); void this.flow?.load({ kind: "repair", id: this.key, editable: !!this.json("d").getProperty("/partsEditable") }); } };
 	}
 	private async showReach() {
 		const id = this.key, text = ["closed", "cancelled"].includes(this.repair().status) ? "" : await reachText(this, "repairId", id);

@@ -37,6 +37,7 @@ import { openRecord, toInstant } from "./RecordDialog";
 import TicketActions from "./TicketActions";
 import TicketAttachments, { type Attachment } from "./TicketAttachments";
 import CoverageCard from "./CoverageCard";
+import PartsFlow from "./PartsFlow";
 import TicketPeople from "./TicketPeople";
 import TicketFunctions from "./TicketFunctions";
 import TicketTeam from "./TicketTeam";
@@ -66,6 +67,7 @@ export default class Ticket extends TicketActions {
 	private ticketId = "";
 	private work: Promise<(ticketId: string) => void>;
 	private coverage = new CoverageCard(this, "coverageHost");
+	private parts: PartsFlow | undefined;
 	private extras = new TicketExtras(this, () => this.ticketChanged());
 	private itsm = new TicketItsm(this, () => this.ticketChanged());
 	private custom: RecordExtras;
@@ -104,6 +106,10 @@ export default class Ticket extends TicketActions {
 			changed: () => this.ticketChanged(), pinned: (ids) => { this.json("t").setProperty("/pins", ids); this.onShow(); },
 			reply: (text) => { const old = (this.json("reply").getData() as Draft).Body.trim(); this.setReply({ Body: old ? `${old}\n\n${text}` : text, Visibility: "public" }); this.onDraft(); this.onFocusReply(); }
 		});
+		if (this.may("ticket.internal") && this.may("stock.read")) {
+			this.parts = new PartsFlow(this, this.byId("partsHost") as VBox, () => this.ticketChanged());
+			(this.byId("partsTab") as IconTabFilter).setVisible(true);
+		}
 		void this.loadActivities();
 		for (const route of ["ticket", "ticketSplit"])
 			this.router().getRoute(route)!.attachPatternMatched((event: Route$PatternMatchedEvent) => {
@@ -166,6 +172,7 @@ export default class Ticket extends TicketActions {
 				void (this.desk ??= new TicketDesk(this, this.byId("side") as VBox)).load({ id, partnerId: ticket.PartnerID, phone: k?.Phone || k?.Mobile || "", person: k ? [k.FirstName, k.LastName].filter(Boolean).join(" ") : "", contactId: ticket.ContactID ?? null });
 			}
 			void this.people?.load({ id, partnerId: ticket.PartnerID, contactId: ticket.ContactID ?? null, open: editable });
+			void this.parts?.load({ kind: "ticket", id, editable });
 			void this.functions?.load({ id, etag: ticket["@odata.etag"]!, open: editable });
 			void this.team?.load({ id, partnerId: ticket.PartnerID, number: ticket.Number, title: ticket.Title, open: editable });
 			if (internal) void this.loadMailProblems(id, (ticket as { Contact?: { Email: string } | null }).Contact?.Email);

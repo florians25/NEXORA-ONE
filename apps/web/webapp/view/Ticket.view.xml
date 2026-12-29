@@ -135,6 +135,7 @@
 							</VBox></IconTabFilter>
 							<IconTabFilter key="steps" id="stepsTab" text="{i18n>itm.checklist}" count="{t>/stepCount}" visible="false"><VBox id="steps" renderType="Bare" class="nxStack"/></IconTabFilter>
 							<IconTabFilter key="files" text="{i18n>comm.files}" count="{= ${files>/value/length} || '' }"><core:Fragment fragmentName="nexora.web.fragment.Attachments" type="XML"/></IconTabFilter>
+							<IconTabFilter key="parts" id="partsTab" text="{i18n>pf.tab}" count="{= ${pf>/lines/length} || '' }" visible="false"><VBox id="partsHost" renderType="Bare" class="nxStack"/></IconTabFilter>
 							<IconTabFilter key="work" id="workTab" text="{i18n>tk.workTab}" visible="false"><VBox id="workHost" renderType="Bare" class="nxStack"/></IconTabFilter>
 						</items>
 					</IconTabBar>

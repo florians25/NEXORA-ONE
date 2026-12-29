@@ -83,7 +83,7 @@ describe("Startseite", () => {
   });
   test("ohne Ticketrecht fehlen Anliegen, Geräte und Termine ganz", async () => {
     const res = await billing.get("/api/v1/portal/home");
-    expect([res.status, Object.keys(res.body).sort(), res.body.waiting]).toEqual([200, ["invoices", "waiting"], []]);
+    expect([res.status, Object.keys(res.body).sort(), res.body.waiting]).toEqual([200, ["accounts", "invoices", "provider", "waiting"], []]);
   });
   test("Rückfrage, Genehmigung und Lösung erscheinen als Aufgabe des Kunden", async () => {
     const report = async (type: string) => (await mara.call("POST", "/api/v1/portal/tickets", { type, title: `Vorgang ${type}`, description: "Bitte prüfen" })).body.id as string;
