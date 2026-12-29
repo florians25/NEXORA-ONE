@@ -4,7 +4,7 @@
 			<uxap:ObjectPageDynamicHeaderTitle>
 				<uxap:breadcrumbs><Breadcrumbs><Link text="{i18n>pur.nav.fulfilment}" press=".onNavBack"/></Breadcrumbs></uxap:breadcrumbs>
 				<uxap:heading><Title id="title" text="{d>/title}" level="H1" wrapping="true"/></uxap:heading>
-				<uxap:content><Text text="{d>/number}"/></uxap:content>
+				<uxap:content><HBox renderType="Bare" wrap="Wrap" class="nxRow"><Text text="{d>/number}"/><ObjectStatus text="{d>/stateText}" state="{d>/stateState}"/></HBox></uxap:content>
 				<uxap:actions>
 					<Button id="deliver" text="{i18n>pur.ff.deliver}" type="Emphasized" press=".onDeliver" visible="{= !!${d>/mayDeliver} }"/>
 					<Button id="reserve" text="{i18n>pur.ff.reserve}" press=".onReserve" visible="{= !!${d>/mayReserve} }"><layoutData><OverflowToolbarLayoutData priority="AlwaysOverflow"/></layoutData></Button>
@@ -18,7 +18,7 @@
 			</uxap:ObjectPageDynamicHeaderTitle>
 		</uxap:headerTitle>
 		<uxap:headerContent>
-			<VBox renderType="Bare" class="nxStack purHead"><FlexBox wrap="Wrap" class="nxTiles nxFacts"><ObjectAttribute title="{i18n>customer}" text="{d>/partnerName}" active="true" press=".onPartner"/><ObjectAttribute title="{i18n>pur.customerReference}" text="{d>/customerReference}" visible="{= !!${d>/customerReference} }"/><ObjectAttribute title="{i18n>pur.documentDate}" text="{path: 'd>/documentDate', formatter: '.of.day'}"/><ObjectAttribute title="{i18n>pur.wishedOn}" text="{path: 'd>/deliveryDate', formatter: '.of.day'}"/><ObjectStatus title="{i18n>status}" text="{d>/stateText}" state="{d>/stateState}"/></FlexBox><MessageStrip type="Information" showIcon="true" visible="{= !!${d>/completeOnly} }" text="{i18n>pur.ff.completeOnly}"/></VBox>
+			<VBox renderType="Bare" class="nxStack purHead"><FlexBox wrap="Wrap" class="nxTiles nxFacts"><ObjectAttribute title="{i18n>customer}" text="{d>/partnerName}" active="true" press=".onPartner"/><ObjectAttribute title="{i18n>pur.customerReference}" text="{d>/customerReference}" visible="{= !!${d>/customerReference} }"/><ObjectAttribute title="{i18n>pur.documentDate}" text="{path: 'd>/documentDate', formatter: '.of.day'}"/><ObjectAttribute title="{i18n>pur.wishedOn}" text="{path: 'd>/deliveryDate', formatter: '.of.day'}"/></FlexBox><MessageStrip type="Information" showIcon="true" visible="{= !!${d>/completeOnly} }" text="{i18n>pur.ff.completeOnly}"/></VBox>
 		</uxap:headerContent>
 		<uxap:sections>
 			<uxap:ObjectPageSection titleUppercase="false" showTitle="false" title="{i18n>positions}"><uxap:subSections><uxap:ObjectPageSubSection><uxap:blocks>

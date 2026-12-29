@@ -19,7 +19,7 @@
 		</VBox></uxap:headerContent>
 		<uxap:sections>
 			<uxap:ObjectPageSection titleUppercase="false" title="{i18n>sal.overview}"><uxap:subSections><uxap:ObjectPageSubSection><uxap:blocks>
-				<form:SimpleForm layout="ResponsiveGridLayout" labelSpanL="4" labelSpanM="4" labelSpanS="12" columnsXL="2" columnsL="2" columnsM="1">
+				<form:SimpleForm class="nxForm" layout="ResponsiveGridLayout" labelSpanL="12" labelSpanM="12" labelSpanS="12" columnsXL="2" columnsL="2" columnsM="2" singleContainerFullSize="false">
 					<core:Title text="{i18n>sal.masterData}"/>
 					<Label text="{i18n>description}"/><Text text="{= ${o>/Description} || '–' }" renderWhitespace="true"/>
 					<Label text="{i18n>sal.productKind}"/><Text text="{path: 'o>/type', formatter: '.sf.kind'}"/>
