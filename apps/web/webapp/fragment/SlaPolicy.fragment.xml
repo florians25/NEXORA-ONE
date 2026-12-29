@@ -1,7 +1,7 @@
 <core:FragmentDefinition xmlns="sap.m" xmlns:nx="nexora.web.control" xmlns:core="sap.ui.core" xmlns:form="sap.ui.layout.form" xmlns:app="http://schemas.sap.com/sapui5/extension/sap.ui.core.CustomData/1">
 	<nx:FormPage id="slaPolicy" title="{i18n>slaPolicy}">
 		<nx:content>
-			<form:SimpleForm editable="true" layout="ColumnLayout" columnsXL="2" labelSpanL="5" labelSpanM="5" labelSpanS="12" columnsL="2" columnsM="2">
+			<form:SimpleForm editable="true" layout="ColumnLayout" columnsXL="4" labelSpanL="12" labelSpanM="12" labelSpanS="12" columnsL="2" columnsM="2">
 				<core:Title text="{i18n>general}"/>
 				<Label text="{i18n>name}" required="true"/><Input value="{policy>/name}" app:field="name" maxLength="100"/>
 				<Label text="{i18n>defaultPolicy}"/><CheckBox text="{i18n>defaultPolicyHint}" selected="{policy>/isDefault}" editable="{= !${policy>/wasDefault} }" wrapping="true"/>
@@ -13,6 +13,11 @@
 				<Label text="{i18n>priority.2}"/><Input type="Number" value="{policy>/responseMinutes/1}"/>
 				<Label text="{i18n>priority.3}"/><Input type="Number" value="{policy>/responseMinutes/2}"/>
 				<Label text="{i18n>priority.4}"/><Input type="Number" value="{policy>/responseMinutes/3}"/>
+				<core:Title text="{i18n>resolutionTargetsMinutes}"/>
+				<Label text="{i18n>priority.1}"/><Input type="Number" value="{policy>/resolutionMinutes/0}"/>
+				<Label text="{i18n>priority.2}"/><Input type="Number" value="{policy>/resolutionMinutes/1}"/>
+				<Label text="{i18n>priority.3}"/><Input type="Number" value="{policy>/resolutionMinutes/2}"/>
+				<Label text="{i18n>priority.4}"/><Input type="Number" value="{policy>/resolutionMinutes/3}"/>
 				<core:Title text="{i18n>businessHours}"/>
 				<Label text="{i18n>weekday.1}"/><Input value="{policy>/days/1}" placeholder="{i18n>closed}" app:field="hours"/>
 				<Label text="{i18n>weekday.2}"/><Input value="{policy>/days/2}" placeholder="{i18n>closed}"/>
@@ -21,11 +26,6 @@
 				<Label text="{i18n>weekday.5}"/><Input value="{policy>/days/5}" placeholder="{i18n>closed}"/>
 				<Label text="{i18n>weekday.6}"/><Input value="{policy>/days/6}" placeholder="{i18n>closed}"/>
 				<Label text="{i18n>weekday.7}"/><Input value="{policy>/days/7}" placeholder="{i18n>closed}"/>
-				<core:Title text="{i18n>resolutionTargetsMinutes}"/>
-				<Label text="{i18n>priority.1}"/><Input type="Number" value="{policy>/resolutionMinutes/0}"/>
-				<Label text="{i18n>priority.2}"/><Input type="Number" value="{policy>/resolutionMinutes/1}"/>
-				<Label text="{i18n>priority.3}"/><Input type="Number" value="{policy>/resolutionMinutes/2}"/>
-				<Label text="{i18n>priority.4}"/><Input type="Number" value="{policy>/resolutionMinutes/3}"/>
 			</form:SimpleForm>
 		</nx:content>
 		<nx:beginButton><Button id="savePolicy" text="{i18n>save}" type="Emphasized" press=".onSavePolicy"/></nx:beginButton>

@@ -1,4 +1,4 @@
-<mvc:View controllerName="nexora.web.controller.KnowledgeArticle" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:f="sap.f" xmlns:l="sap.ui.layout" xmlns:nx="nexora.web.control">
+<mvc:View controllerName="nexora.web.controller.KnowledgeArticle" class="mcFlat" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:f="sap.f" xmlns:l="sap.ui.layout" xmlns:nx="nexora.web.control">
 	<VBox renderType="Bare" height="100%">
 		<IllustratedMessage visible="{= ${m>/state} === 'missing' }" illustrationType="sapIllus-PageNotFound" title="{i18n>notFoundTitle}" description="{i18n>notFoundText}"/>
 		<f:DynamicPage id="page" visible="{= ${m>/state} === 'ready' }">
@@ -11,7 +11,7 @@
 			</f:title>
 			<f:header>
 				<f:DynamicPageHeader pinnable="false">
-					<HBox wrap="Wrap" class="nxTiles">
+					<HBox wrap="Wrap" class="nxFacts">
 						<ObjectAttribute title="{i18n>number}" text="{m>/number}"/>
 						<ObjectAttribute title="{i18n>kb.version}" text="{path: 'm>/versionNo', formatter: '.kb.version'}"/>
 						<ObjectAttribute title="{i18n>kb.publishedAt}" text="{path: 'm>/publishedAt', formatter: '.formatter.dateTime'}"/>

@@ -24,12 +24,12 @@ export default abstract class FixedAssetBase extends AccountingBase {
 		const group = (id: string) => accounts.filter((x) => x.reportGroup === id && own(x));
 		const fields: Field[] = [
 			...(fixed ? [{ name: "hint", label: "fin.important", type: "strip" as const }] : []),
-			{ name: "name", label: "name", required: true, maxLength: 200 }, ...(fixed ? [] : [{ name: "cost", label: "acc.cost", type: "number" as const, required: true }]),
+			{ name: "name", group: "mc.g.basics", label: "name", required: true, maxLength: 200 }, ...(fixed ? [] : [{ name: "cost", label: "acc.cost", type: "number" as const, required: true }]),
 			{ name: "serialNumber", label: "acc.serial", maxLength: 100 }, ...(fixed ? [] : [{ name: "purchasedOn", label: "acc.purchasedOn", type: "date" as const, required: true }]),
 			{ name: "location", label: "acc.location", maxLength: 200 }, ...(fixed ? [] : [{ name: "inServiceOn", label: "acc.inService", type: "date" as const, required: true }]),
-			...(fixed ? [] : [{ name: "method", label: "acc.method", type: "select" as const, options: this.options("acc.method.", ["linear", "immediate", "none"]) }, { name: "months", label: "acc.usefulMonths", type: "number" as const, hint: "acc.usefulHint", visible: "${r>/method} === 'linear'" }, { name: "residual", label: "acc.residual", type: "number" as const, hint: "acc.residualHint" }]),
+			...(fixed ? [] : [{ name: "method", group: "mc.g.depreciation", label: "acc.method", type: "select" as const, options: this.options("acc.method.", ["linear", "immediate", "none"]) }, { name: "months", label: "acc.usefulMonths", type: "number" as const, hint: "acc.usefulHint", visible: "${r>/method} === 'linear'" }, { name: "residual", label: "acc.residual", type: "number" as const, hint: "acc.residualHint" }]),
 			...(active ? [...(fixed && a.assetAccountId ? [] : [{ name: "assetAccountId", label: "acc.assetAccount", type: "select" as const, options: this.accountOptions(accounts, (x) => x.type === "asset" && own(x), this.text("acc.none")) }]), { name: "expenseAccountId", label: "acc.expenseAccount", type: "select" as const, options: this.accountOptions(accounts, (x) => x.type === "expense" && own(x), this.text("acc.none")) }] : []),
-			{ name: "costCenterId", label: "acc.costCenter", type: "select", options: this.centerOptions(costCenters) }, { name: "description", label: "description", type: "area", maxLength: 2000 }
+			{ name: "costCenterId", group: "mc.g.assignment", label: "acc.costCenter", type: "select", options: this.centerOptions(costCenters) }, { name: "description", label: "description", type: "area", maxLength: 2000 }
 		];
 		let saved: Asset | undefined;
 		await openRecord(this, {

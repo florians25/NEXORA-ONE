@@ -72,11 +72,11 @@ const send = (id: string, file: File, note = "") => request("POST", `${D}/${id}/
 export const keywords = (value: unknown) => String(value ?? "").split(",").map((k) => k.trim()).filter(Boolean);
 export function documentFields(owner: BaseController, classes: { key: string; text: string }[], partner: boolean): Field[] {
 	return [
-		{ name: "title", label: "doc.title", required: true }, { name: "classKey", label: "doc.class", type: "select", required: true, options: classes },
+		{ name: "title", group: "mc.g.file", label: "doc.title", required: true }, { name: "classKey", label: "doc.class", type: "select", required: true, options: classes },
 		...(partner ? [{ name: "partnerId", label: "customer", type: "partner" as const }] : []),
-		{ name: "documentDate", label: "doc.date", type: "date", required: true }, { name: "retentionFrom", label: "doc.retentionFrom", type: "date" },
+		{ name: "documentDate", group: "mc.g.dates", label: "doc.date", type: "date", required: true }, { name: "retentionFrom", label: "doc.retentionFrom", type: "date" },
 		{ name: "visibility", label: "doc.visibility", type: "select", options: ["internal", "customer"].map((key) => ({ key, text: owner.text(`doc.visibility.${key}`) })) },
-		{ name: "keywords", label: "doc.keywords", hint: "doc.keywordsHint", maxLength: 500 }, { name: "description", label: "description", type: "area", maxLength: 5000 }
+		{ name: "keywords", group: "mc.g.more", label: "doc.keywords", hint: "doc.keywordsHint", maxLength: 500 }, { name: "description", label: "description", type: "area", maxLength: 5000 }
 	];
 }
 export const documentBody = (v: Values) => ({

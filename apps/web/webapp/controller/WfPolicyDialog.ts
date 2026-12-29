@@ -61,7 +61,7 @@ export function editPolicy(owner: WfBase, catalog: Catalog, p?: Policy): Promise
 	return openRecord(owner, {
 		title: p ? ManagedObject.escapeSettingsValue(p.name) as string : t("wf.addPolicy"), wide: true, extra: [box], data: { name: p?.name ?? "", binding: p?.binding ?? "document", object: p?.object ?? "purchase_order", measure: p?.measure ?? "amount", active: p?.active ?? true },
 		fields: [
-			{ name: "name", label: "name", required: true, maxLength: 100 }, { name: "binding", label: "wf.appliesTo", type: "select", options: enumOptions(owner, "wf.binding.", ["document", "workflow"]) }, { name: "object", label: "wf.document", type: "select", options: enumOptions(owner, "wf.doc.", ["quote", "purchase_order", "supplier_invoice"]), visible: document },
+			{ name: "name", group: "mc.g.basics", label: "name", required: true, maxLength: 100 }, { name: "binding", label: "wf.appliesTo", type: "select", options: enumOptions(owner, "wf.binding.", ["document", "workflow"]) }, { name: "object", label: "wf.document", type: "select", options: enumOptions(owner, "wf.doc.", ["quote", "purchase_order", "supplier_invoice"]), visible: document },
 			{ name: "measure", label: "wf.measure", type: "select", options: enumOptions(owner, "wf.measure.", ["amount", "discount"]), visible: `${document} && \${r>/object} === 'quote'` }, { name: "active", label: "status", type: "check", hint: "userActive" }
 		],
 		save: (d) => {

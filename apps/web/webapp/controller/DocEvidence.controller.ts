@@ -64,8 +64,8 @@ export default class DocEvidence extends DocTabs {
 		this.after(this.ask({
 			title: `${this.text("doc.newRule")}: ${k.name}`, numbers: ["years"], data: { hint: this.text("doc.ruleHint"), validFrom: this.today(), years: k.years ? String(k.years) : "", basis: k.basis, sourceUrl: k.sourceUrl, verification: "own", checkedOn: "", note: "" },
 			fields: [
-				{ name: "hint", label: "fin.important", type: "strip" }, { name: "validFrom", label: "doc.validFrom", type: "date", required: true }, { name: "years", label: "doc.yearsLabel", type: "number", hint: "doc.yearsHint" }, { name: "basis", label: "doc.basis", required: true, maxLength: 300 },
-				{ name: "sourceUrl", label: "doc.sourceUrl", maxLength: 500 }, { name: "verification", label: "doc.checked", type: "select", required: true, options: this.options("doc.verification.", ["official", "secondary", "own", "unchecked"]) }, { name: "checkedOn", label: "doc.checkedOn", type: "date" }, { name: "note", label: "fin.note", type: "area", maxLength: 500 }
+				{ name: "hint", label: "fin.important", type: "strip" }, { name: "validFrom", group: "mc.g.period", label: "doc.validFrom", type: "date", required: true }, { name: "years", label: "doc.yearsLabel", type: "number", hint: "doc.yearsHint" }, { name: "basis", group: "mc.g.legal", label: "doc.basis", required: true, maxLength: 300 },
+				{ name: "sourceUrl", label: "doc.sourceUrl", maxLength: 500 }, { name: "verification", label: "doc.checked", type: "select", required: true, options: this.options("doc.verification.", ["official", "secondary", "own", "unchecked"]) }, { name: "checkedOn", label: "doc.checkedOn", type: "date" }, { name: "note", group: "mc.g.more", label: "fin.note", type: "area", maxLength: 500 }
 			],
 			save: (v) => request("POST", `${D}/retention/rules`, { classId: k.id, validFrom: v.validFrom, years: v.years ? Number(v.years) : null, basis: v.basis, sourceUrl: v.sourceUrl ?? "", verification: v.verification, checkedOn: (v.checkedOn as string) || null, note: v.note ?? "" })
 		}));
@@ -79,9 +79,9 @@ export default class DocEvidence extends DocTabs {
 			this.after(this.ask({
 				title: this.text("doc.setHold"), data: { kind: "legal_hold", scope: "partner", classId: classes[0]?.id, partnerId: "", partnerName: "", until: "", reason: "" },
 				fields: [
-					{ name: "kind", label: "doc.holdKind", type: "select", required: true, options: this.options("doc.holdKind.", ["legal_hold", "extension"]) }, { name: "scope", label: "doc.holdScope", type: "select", required: true, options: this.options("doc.holdScope.", ["partner", "class", "all"]) },
+					{ name: "kind", group: "mc.g.hold", label: "doc.holdKind", type: "select", required: true, options: this.options("doc.holdKind.", ["legal_hold", "extension"]) }, { name: "scope", label: "doc.holdScope", type: "select", required: true, options: this.options("doc.holdScope.", ["partner", "class", "all"]) },
 					{ name: "partnerId", label: "customer", type: "partner", visible: "${r>/scope} === 'partner'" }, { name: "classId", label: "doc.class", type: "select", visible: "${r>/scope} === 'class'", options: classes.map((k) => ({ key: k.id, text: k.name })) },
-					{ name: "until", label: "doc.holdUntil", type: "date" }, { name: "reason", label: "fin.reason", type: "area", required: true, maxLength: 1000 }
+					{ name: "until", group: "mc.g.reason", label: "doc.holdUntil", type: "date" }, { name: "reason", label: "fin.reason", type: "area", required: true, maxLength: 1000 }
 				],
 				save: (v) => { const targetId = (v.scope === "partner" ? v.partnerId : v.scope === "class" ? v.classId : "") as string; return request("POST", `${D}/holds`, { kind: v.kind, scope: v.scope, ...(targetId ? { targetId } : {}), until: (v.until as string) || null, reason: v.reason }); }
 			}));

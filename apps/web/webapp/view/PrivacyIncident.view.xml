@@ -1,4 +1,4 @@
-<mvc:View controllerName="nexora.web.controller.PrivacyIncident" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:core="sap.ui.core" xmlns:f="sap.f" xmlns:form="sap.ui.layout.form" xmlns:nx="nexora.web.control">
+<mvc:View controllerName="nexora.web.controller.PrivacyIncident" class="mcFlat" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:core="sap.ui.core" xmlns:f="sap.f" xmlns:form="sap.ui.layout.form" xmlns:nx="nexora.web.control">
 	<IllustratedMessage visible="{= ${d>/state} === 'missing' }" illustrationType="sapIllus-PageNotFound" title="{i18n>notFoundTitle}" description="{i18n>notFoundText}"/>
 	<f:DynamicPage id="page" visible="{= ${d>/state} !== 'missing' }">
 		<f:title><f:DynamicPageTitle>

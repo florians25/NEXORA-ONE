@@ -1,4 +1,4 @@
-<mvc:View controllerName="nexora.web.controller.CtlDetail" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:core="sap.ui.core" xmlns:f="sap.f" xmlns:nx="nexora.web.control" xmlns:app="http://schemas.sap.com/sapui5/extension/sap.ui.core.CustomData/1">
+<mvc:View controllerName="nexora.web.controller.CtlDetail" class="mcFlat" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:core="sap.ui.core" xmlns:f="sap.f" xmlns:nx="nexora.web.control" xmlns:app="http://schemas.sap.com/sapui5/extension/sap.ui.core.CustomData/1">
 	<f:DynamicPage id="page">
 		<f:title><f:DynamicPageTitle><f:breadcrumbs><Breadcrumbs><Link text="{i18n>ctl.title}" press=".onCockpit"/></Breadcrumbs></f:breadcrumbs><f:heading><Title text="{d>/name}" level="H1" wrapping="true"/></f:heading><f:expandedContent><Text text="{d>/typeText} · {d>/rangeText}"/></f:expandedContent>
 			<f:actions><Button text="{i18n>ctl.toCustomer}" press=".onPartner" visible="{= !!${d>/partnerId} }"/><Button text="{i18n>ctl.toRecord}" press=".onRecord" visible="{= !!${d>/type} &amp;&amp; ${d>/type} !== 'user' }"/></f:actions></f:DynamicPageTitle></f:title>

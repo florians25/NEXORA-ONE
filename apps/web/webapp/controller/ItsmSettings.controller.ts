@@ -163,9 +163,9 @@ export default class ItsmSettings extends ItsmBase {
 				const [categories, partners, queues, agents, tags] = await Promise.all([choices("TicketCategories", true, row.CategoryID), this.partnerChoices([row.PartnerID as string]), choices("TicketQueues", true, row.SetQueueID), choices("Agents", true, row.SetAssigneeID), choices("TicketTags", true, row.SetTagID)]);
 				const none = { key: "", text: "–" };
 				return [
-					{ name: "Name", label: "name", required: true, maxLength: 100 }, { name: "Position", label: "itm.position", type: "number" },
-					{ name: "CategoryID", label: "category", type: "select", options: categories }, { name: "PartnerID", label: "customer", type: "select", options: [none, ...partners] }, { name: "Sender", label: "itm.rule.sender", hint: "itm.rule.senderHint", maxLength: 500 }, { name: "Keywords", label: "itm.rule.keywords", hint: "itm.rule.keywordsHint", maxLength: 1000 },
-					{ name: "SetQueueID", label: "itm.rule.setQueue", type: "select", options: queues }, { name: "SetAssigneeID", label: "itm.rule.setAssignee", type: "select", options: agents }, { name: "SetPriority", label: "itm.rule.setPriority", type: "select", options: [none, ...enumOptions(this, "priority.", [1, 2, 3, 4])] }, { name: "SetTagID", label: "itm.rule.setTag", type: "select", options: tags },
+					{ name: "Name", group: "mc.g.rule", label: "name", required: true, maxLength: 100 }, { name: "Position", label: "itm.position", type: "number" },
+					{ name: "CategoryID", group: "mc.g.when", label: "category", type: "select", options: categories }, { name: "PartnerID", label: "customer", type: "select", options: [none, ...partners] }, { name: "Sender", label: "itm.rule.sender", hint: "itm.rule.senderHint", maxLength: 500 }, { name: "Keywords", label: "itm.rule.keywords", hint: "itm.rule.keywordsHint", maxLength: 1000 },
+					{ name: "SetQueueID", group: "mc.g.then", label: "itm.rule.setQueue", type: "select", options: queues }, { name: "SetAssigneeID", label: "itm.rule.setAssignee", type: "select", options: agents }, { name: "SetPriority", label: "itm.rule.setPriority", type: "select", options: [none, ...enumOptions(this, "priority.", [1, 2, 3, 4])] }, { name: "SetTagID", label: "itm.rule.setTag", type: "select", options: tags },
 					{ name: "Stop", label: "itm.rule.order", type: "check", hint: "itm.rule.stop" }
 				];
 			},
@@ -265,9 +265,9 @@ export default class ItsmSettings extends ItsmBase {
 				row.Hours = hours(row.EstimatedMinutes ? Number(row.EstimatedMinutes) : null);
 				const [partners, categories, queues, agents, steps] = await Promise.all([this.partnerChoices([row.PartnerID as string]), choices("TicketCategories", true, row.CategoryID), choices("TicketQueues", true, row.QueueID), choices("Agents", true, row.AssigneeID), choices("StepTemplates", true, row.StepTemplateID)]);
 				return [
-					{ name: "PartnerID", label: "customer", type: "select", required: true, options: partners }, { name: "Title", label: "ticketTitle", required: true, maxLength: 200 }, { name: "Description", label: "description", type: "area", maxLength: 10_000, hint: "itm.sch.descriptionHint" },
-					{ name: "FirstOn", label: "itm.sch.first", type: "date", required: true }, { name: "Count", label: "itm.sch.count", type: "number", required: true, maxLength: 2 }, { name: "Unit", label: "itm.sch.unit", type: "select", options: enumOptions(this, "itm.sch.unit.", ["week", "month", "year"]) }, { name: "EndsOn", label: "itm.sch.ends", type: "date" },
-					{ name: "AssigneeID", label: "assignee", type: "select", options: agents }, { name: "QueueID", label: "itm.queue", type: "select", options: queues }, { name: "CategoryID", label: "category", type: "select", options: categories },
+					{ name: "PartnerID", group: "mc.g.ticket", label: "customer", type: "select", required: true, options: partners }, { name: "Title", label: "ticketTitle", required: true, maxLength: 200 }, { name: "Description", label: "description", type: "area", maxLength: 10_000, hint: "itm.sch.descriptionHint" },
+					{ name: "FirstOn", group: "mc.g.rhythm", label: "itm.sch.first", type: "date", required: true }, { name: "Count", label: "itm.sch.count", type: "number", required: true, maxLength: 2 }, { name: "Unit", label: "itm.sch.unit", type: "select", options: enumOptions(this, "itm.sch.unit.", ["week", "month", "year"]) }, { name: "EndsOn", label: "itm.sch.ends", type: "date" },
+					{ name: "AssigneeID", group: "mc.g.who", label: "assignee", type: "select", options: agents }, { name: "QueueID", label: "itm.queue", type: "select", options: queues }, { name: "CategoryID", label: "category", type: "select", options: categories },
 					{ name: "StepTemplateID", label: "itm.steps", type: "select", options: steps }, { name: "Hours", label: "itm.effort.hours", type: "number" }
 				];
 			},
@@ -296,8 +296,8 @@ export default class ItsmSettings extends ItsmBase {
 			empty: { Name: "", Type: "incident", Title: "", Questions: "", Solution: "", Impact: "3", Urgency: "3", CategoryID: "", QueueID: "", StepTemplateID: "" },
 			fields: async (row) => [
 				{ name: "Name", label: "name", required: true, maxLength: 100 }, { name: "Type", label: "ticketType", type: "select", options: enumOptions(this, "ticketType.", ["incident", "request"]) }, { name: "Title", label: "ticketTitle", required: true, maxLength: 200 },
-				{ name: "Questions", label: "dsk.questions", type: "area", maxLength: 5000, hint: "dsk.questionsHint" }, { name: "Solution", label: "dsk.usualSolution", type: "area", maxLength: 10_000 },
-				{ name: "Impact", label: "impact", type: "select", options: enumOptions(this, "impact.", [1, 2, 3]) }, { name: "Urgency", label: "urgency", type: "select", options: enumOptions(this, "urgency.", [1, 2, 3]) },
+				{ name: "Questions", group: "mc.g.texts", label: "dsk.questions", type: "area", maxLength: 5000, hint: "dsk.questionsHint" }, { name: "Solution", label: "dsk.usualSolution", type: "area", maxLength: 10_000 },
+				{ name: "Impact", group: "mc.g.classification", label: "impact", type: "select", options: enumOptions(this, "impact.", [1, 2, 3]) }, { name: "Urgency", label: "urgency", type: "select", options: enumOptions(this, "urgency.", [1, 2, 3]) },
 				{ name: "CategoryID", label: "category", type: "select", options: await choices("TicketCategories", true, row.CategoryID) }, { name: "QueueID", label: "itm.queue", type: "select", options: await choices("TicketQueues", true, row.QueueID) },
 				{ name: "StepTemplateID", label: "itm.steps", type: "select", options: await choices("StepTemplates", true, row.StepTemplateID) }
 			],
@@ -323,8 +323,8 @@ export default class ItsmSettings extends ItsmBase {
 			empty: { Name: "", Format: "nexora", PartnerID: "", QueueID: "", TicketSeverity: "3", AutoResolve: true, renew: false, hint: this.text("mon.unsignedHint") },
 			fields: async (row) => [
 				{ name: "Name", label: "name", required: true, maxLength: 100 }, ...(row.ID ? [] : [{ name: "Format", label: "mon.format", type: "select" as const, options: enumOptions(this, "mon.format.", ["nexora", "alertmanager", "grafana", "uptime_kuma"]) }]),
-				{ name: "hint", label: "mon.proof", type: "strip", hint: "warning", visible: "${r>/Format} !== 'nexora'" }, { name: "PartnerID", label: "itm.source.partner", type: "select", options: [{ key: "", text: this.text("itm.source.byDevice") }, ...await this.partnerChoices([row.PartnerID as string])] }, { name: "QueueID", label: "itm.queue", type: "select", options: await choices("TicketQueues", true, row.QueueID) },
-				{ name: "TicketSeverity", label: "itm.source.ticketFrom", type: "select", options: enumOptions(this, "itm.severity.", [1, 2, 3, 4]) }, { name: "AutoResolve", label: "itm.source.recovery", type: "check", hint: "itm.source.autoResolve" }, ...(row.ID ? [{ name: "renew", label: "itm.source.key", type: "check" as const, hint: "itm.source.renew" }] : [])
+				{ name: "hint", label: "mon.proof", type: "strip", hint: "warning", visible: "${r>/Format} !== 'nexora'" }, { name: "PartnerID", group: "mc.g.assignment", label: "itm.source.partner", type: "select", options: [{ key: "", text: this.text("itm.source.byDevice") }, ...await this.partnerChoices([row.PartnerID as string])] }, { name: "QueueID", label: "itm.queue", type: "select", options: await choices("TicketQueues", true, row.QueueID) },
+				{ name: "TicketSeverity", group: "mc.g.reaction", label: "itm.source.ticketFrom", type: "select", options: enumOptions(this, "itm.severity.", [1, 2, 3, 4]) }, { name: "AutoResolve", label: "itm.source.recovery", type: "check", hint: "itm.source.autoResolve" }, ...(row.ID ? [{ name: "renew", label: "itm.source.key", type: "check" as const, hint: "itm.source.renew" }] : [])
 			],
 			body: () => ({}),
 			save: async (d, row) => {
@@ -360,12 +360,12 @@ export default class ItsmSettings extends ItsmBase {
 				return [
 					{ name: "Name", label: "name", required: true, maxLength: 100 },
 					...(row.ID ? [] : [{ name: "Kind", label: "dev.kind", type: "select" as const, options: enumOptions(this, "dev.kind.", ["json", "intune"]) }, { name: "PartnerID", label: "customer", type: "select" as const, required: true, options: [{ key: "", text: "–" }, ...await this.partnerChoices()] }]),
-					{ name: "graphHint", label: "dev.setup", type: "strip", hint: "info", visible: graph }, { name: "DirectoryID", label: "dev.directory", required: true, maxLength: 100, visible: graph }, { name: "ClientID", label: "dev.client", required: true, maxLength: 100, visible: graph },
+					{ name: "graphHint", label: "dev.setup", type: "strip", hint: "info", visible: graph }, { name: "DirectoryID", group: "mc.g.connection", label: "dev.directory", required: true, maxLength: 100, visible: graph }, { name: "ClientID", label: "dev.client", required: true, maxLength: 100, visible: graph },
 					{ name: "Url", label: "dev.url", required: true, maxLength: 1000, hint: "dev.urlHint", visible: json }, { name: "AuthHeader", label: "dev.authHeader", maxLength: 60, visible: json },
 					{ name: "secret", label: "dev.secret", type: "secret", maxLength: 4000, hint: row.ID ? "dev.secretKeep" : "dev.secretHint" }, ...(row.ID ? [{ name: "clear", label: "dev.clear", type: "check" as const, hint: "dev.clearHint", visible: json }] : []),
 					{ name: "mapHint", label: "dev.mapping", type: "strip", hint: "info", visible: json }, { name: "ListPath", label: "dev.listPath", maxLength: 200, hint: "dev.listPathHint", visible: json },
 					...map.map((k): Field => ({ name: `Map${k}`, label: `dev.map.${k}`, maxLength: 200, required: k === "ID" || k === "Name", visible: json })),
-					{ name: "DeviceType", label: "dev.type", type: "select", options: enumOptions(this, "ciType.", CI_TYPES) },
+					{ name: "DeviceType", group: "mc.g.takeover", label: "dev.type", type: "select", options: enumOptions(this, "ciType.", CI_TYPES) },
 					{ name: "Refresh", label: "dev.refresh", type: "select", hint: "dev.refreshHint", options: enumOptions(this, "dev.refresh.", ["manual", "daily", "weekly"]) }
 				];
 			},

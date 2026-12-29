@@ -1,4 +1,4 @@
-<mvc:View controllerName="nexora.web.controller.ItsmRecord" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:core="sap.ui.core" xmlns:form="sap.ui.layout.form" xmlns:uxap="sap.uxap">
+<mvc:View controllerName="nexora.web.controller.ItsmRecord" class="mcFlat" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:core="sap.ui.core" xmlns:form="sap.ui.layout.form" xmlns:uxap="sap.uxap">
 	<!-- Eine Objektseite für Problem, Change und Major Incident; alle Daten liegen im JSON-Modell "p", unsichtbare Teile lösen daher keine Anfragen aus -->
 	<uxap:ObjectPageLayout useIconTabBar="true" id="page" visible="{= ${p>/state} === 'ready' }" upperCaseAnchorBar="false">
 		<uxap:dependents><core:CommandExecution command="Edit" execute=".onEdit"/></uxap:dependents>
@@ -9,32 +9,24 @@
 			</uxap:ObjectPageDynamicHeaderTitle>
 		</uxap:headerTitle>
 		<uxap:headerContent>
-			<FlexBox wrap="Wrap" class="nxTiles">
-				<VBox>
-					<ObjectAttribute title="{i18n>number}" text="{p>/record/Number}"/>
-					<ObjectStatus title="{i18n>status}" text="{parts: [{value: 'itm.state.'}, 'p>/record/Status'], formatter: '.itm.text'}" state="{path: 'p>/record/Status', formatter: '.itm.state'}"/>
-					<ObjectStatus title="{i18n>priority}" visible="{= ${p>/kind} === 'problem' }" text="{path: 'p>/record/Priority', formatter: '.formatter.priority'}" state="{path: 'p>/record/Priority', formatter: '.formatter.priorityState'}"/>
-					<ObjectStatus title="{i18n>itm.change.type}" visible="{= ${p>/kind} === 'change' }" text="{parts: [{value: 'itm.type.'}, 'p>/record/Type'], formatter: '.itm.text'}" state="{= ${p>/record/Type} === 'emergency' ? 'Error' : 'None' }"/>
-				</VBox>
-				<VBox>
-					<ObjectAttribute title="{i18n>assignee}" visible="{= ${p>/kind} !== 'major' }" text="{= ${p>/record/Assignee/DisplayName} || ${i18n>unassigned} }"/>
-					<ObjectAttribute title="{i18n>itm.major.manager}" visible="{= ${p>/kind} === 'major' }" text="{p>/record/Manager/DisplayName}"/>
-					<ObjectAttribute title="{i18n>category}" visible="{= ${p>/kind} === 'problem' }" text="{= ${p>/record/Category/Name} || '–' }"/>
-					<ObjectStatus title="{i18n>itm.risk}" visible="{= ${p>/kind} === 'change' }" text="{parts: [{value: 'itm.level.'}, 'p>/record/Risk'], formatter: '.itm.text'}" state="{path: 'p>/record/Risk', formatter: '.itm.riskState'}"/>
-					<ObjectStatus title="{i18n>approval}" visible="{= ${p>/kind} === 'change' }" text="{= ${p>/approvalText} || '–' }" state="{path: 'p>/record/Approval', formatter: '.itm.state'}"/>
-				</VBox>
-				<VBox visible="{= ${p>/kind} === 'change' }">
-					<ObjectAttribute title="{i18n>itm.planned}" text="{parts: ['p>/record/PlannedStart', 'p>/record/PlannedEnd'], formatter: '.itm.span'}"/>
-					<ObjectAttribute title="{i18n>itm.actual}" text="{parts: ['p>/record/ActualStart', 'p>/record/ActualEnd'], formatter: '.itm.span'}"/>
-					<ObjectStatus title="{i18n>itm.outcome}" visible="{= !!${p>/record/Outcome} }" text="{parts: [{value: 'itm.outcome.'}, 'p>/record/Outcome'], formatter: '.itm.text'}" state="{path: 'p>/record/Outcome', formatter: '.itm.state'}"/>
-				</VBox>
-				<VBox visible="{= ${p>/kind} === 'major' }">
-					<ObjectAttribute title="{i18n>itm.startedAt}" text="{path: 'p>/record/StartedAt', formatter: '.formatter.dateTime'}"/>
-					<ObjectAttribute title="{i18n>itm.duration}" text="{p>/duration}"/>
-				</VBox>
-				<ObjectNumber number="{p>/tickets/length}" unit="{i18n>tickets}"/>
-				<ObjectNumber visible="{= ${p>/kind} === 'major' }" number="{p>/partners/length}" unit="{i18n>itm.customers}"/>
-				<ObjectNumber visible="{= ${p>/conflicts/length} > 0 }" number="{p>/conflicts/length}" unit="{i18n>itm.conflicts}" state="Warning"/>
+			<FlexBox wrap="Wrap" class="nxFacts">
+				<ObjectStatus title="{i18n>status}" text="{parts: [{value: 'itm.state.'}, 'p>/record/Status'], formatter: '.itm.text'}" state="{path: 'p>/record/Status', formatter: '.itm.state'}"/>
+				<ObjectAttribute title="{i18n>number}" text="{p>/record/Number}"/>
+				<ObjectStatus title="{i18n>priority}" visible="{= ${p>/kind} === 'problem' }" text="{path: 'p>/record/Priority', formatter: '.formatter.priority'}" state="{path: 'p>/record/Priority', formatter: '.formatter.priorityState'}"/>
+				<ObjectStatus title="{i18n>itm.change.type}" visible="{= ${p>/kind} === 'change' }" text="{parts: [{value: 'itm.type.'}, 'p>/record/Type'], formatter: '.itm.text'}" state="{= ${p>/record/Type} === 'emergency' ? 'Error' : 'None' }"/>
+				<ObjectStatus title="{i18n>itm.risk}" visible="{= ${p>/kind} === 'change' }" text="{parts: [{value: 'itm.level.'}, 'p>/record/Risk'], formatter: '.itm.text'}" state="{path: 'p>/record/Risk', formatter: '.itm.riskState'}"/>
+				<ObjectStatus title="{i18n>approval}" visible="{= ${p>/kind} === 'change' &amp;&amp; !!${p>/approvalText} }" text="{p>/approvalText}" state="{path: 'p>/record/Approval', formatter: '.itm.state'}"/>
+				<ObjectAttribute title="{i18n>itm.planned}" visible="{= ${p>/kind} === 'change' &amp;&amp; !!${p>/record/PlannedStart} }" text="{parts: ['p>/record/PlannedStart', 'p>/record/PlannedEnd'], formatter: '.itm.span'}"/>
+				<ObjectAttribute title="{i18n>itm.actual}" visible="{= ${p>/kind} === 'change' &amp;&amp; !!${p>/record/ActualStart} }" text="{parts: ['p>/record/ActualStart', 'p>/record/ActualEnd'], formatter: '.itm.span'}"/>
+				<ObjectStatus title="{i18n>itm.outcome}" visible="{= ${p>/kind} === 'change' &amp;&amp; !!${p>/record/Outcome} }" text="{parts: [{value: 'itm.outcome.'}, 'p>/record/Outcome'], formatter: '.itm.text'}" state="{path: 'p>/record/Outcome', formatter: '.itm.state'}"/>
+				<ObjectAttribute title="{i18n>itm.startedAt}" visible="{= ${p>/kind} === 'major' }" text="{path: 'p>/record/StartedAt', formatter: '.formatter.dateTime'}"/>
+				<ObjectAttribute title="{i18n>itm.duration}" visible="{= ${p>/kind} === 'major' }" text="{p>/duration}"/>
+				<ObjectAttribute title="{i18n>assignee}" visible="{= ${p>/kind} !== 'major' }" text="{= ${p>/record/Assignee/DisplayName} || ${i18n>unassigned} }"/>
+				<ObjectAttribute title="{i18n>itm.major.manager}" visible="{= ${p>/kind} === 'major' }" text="{p>/record/Manager/DisplayName}"/>
+				<ObjectAttribute title="{i18n>category}" visible="{= ${p>/kind} === 'problem' &amp;&amp; !!${p>/record/Category/Name} }" text="{p>/record/Category/Name}"/>
+				<ObjectAttribute title="{i18n>tickets}" visible="{= ${p>/tickets/length} > 0 }" text="{p>/tickets/length}"/>
+				<ObjectAttribute title="{i18n>itm.customers}" visible="{= ${p>/kind} === 'major' &amp;&amp; ${p>/partners/length} > 0 }" text="{p>/partners/length}"/>
+				<ObjectStatus title="{i18n>itm.conflicts}" visible="{= ${p>/conflicts/length} > 0 }" text="{p>/conflicts/length}" state="Warning"/>
 			</FlexBox>
 		</uxap:headerContent>
 		<uxap:sections>
@@ -61,7 +53,7 @@
 			<uxap:ObjectPageSection id="risk" titleUppercase="false" title="{i18n>itm.riskAndImpact}" visible="{= ${p>/kind} === 'change' }"><uxap:subSections><uxap:ObjectPageSubSection><uxap:blocks>
 				<VBox renderType="Bare" class="nxStack">
 					<Text class="nxMuted" text="{i18n>itm.riskHint}"/>
-					<FlexBox wrap="Wrap" class="nxTiles">
+					<FlexBox wrap="Wrap" class="nxTiles mcRisk">
 						<VBox class="itmMatrixBox"><Label text="{i18n>itm.riskMatrix}"/><FlexBox id="riskMatrix" renderType="Bare"/></VBox>
 						<VBox renderType="Bare" class="nxStack">
 							<ObjectStatus title="{i18n>itm.assessedImpact}" text="{parts: [{value: 'itm.level.'}, 'p>/assessment/impact'], formatter: '.itm.text'}" state="{path: 'p>/assessment/impact', formatter: '.itm.riskState'}"/>

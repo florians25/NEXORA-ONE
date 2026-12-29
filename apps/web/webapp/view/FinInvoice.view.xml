@@ -1,4 +1,4 @@
-<mvc:View controllerName="nexora.web.controller.FinInvoice" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:core="sap.ui.core" xmlns:form="sap.ui.layout.form" xmlns:uxap="sap.uxap" xmlns:app="http://schemas.sap.com/sapui5/extension/sap.ui.core.CustomData/1">
+<mvc:View controllerName="nexora.web.controller.FinInvoice" class="mcFlat" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:core="sap.ui.core" xmlns:form="sap.ui.layout.form" xmlns:uxap="sap.uxap" xmlns:app="http://schemas.sap.com/sapui5/extension/sap.ui.core.CustomData/1">
 	<uxap:ObjectPageLayout useIconTabBar="true" id="page" visible="{= ${v>/state} === 'ready' }" upperCaseAnchorBar="false">
 		<uxap:headerTitle>
 			<uxap:ObjectPageDynamicHeaderTitle>
@@ -18,22 +18,16 @@
 			</uxap:ObjectPageDynamicHeaderTitle>
 		</uxap:headerTitle>
 		<uxap:headerContent>
-			<FlexBox wrap="Wrap" class="nxTiles">
-				<VBox>
-					<ObjectStatus title="{i18n>status}" text="{path: 'v>/status', formatter: '.ff.status'}" state="{path: 'v>/status', formatter: '.ff.statusState'}"/>
-					<ObjectAttribute title="{i18n>fin.kind}" text="{path: 'v>/kind', formatter: '.ff.kind'}"/>
-					<ObjectAttribute title="{i18n>fin.subject}" text="{v>/title}" visible="{= !!${v>/title} }"/>
-				</VBox>
-				<VBox>
-					<ObjectAttribute title="{i18n>customer}" text="{v>/partnerName}" active="{= !!${session>/can/partner_read} }" press=".onPartner"/>
-					<Link class="sapUiTinyMarginTop" text="{i18n>fin.finances}" press=".onOpenFinPartner" app:id="{v>/partnerId}" visible="{= !!${session>/can/finance_read} }"/>
-				</VBox>
-				<VBox>
-					<ObjectAttribute title="{i18n>fin.date}" text="{= ${v>/date} ? ${path: 'v>/date', formatter: '.ff.day'} : ${i18n>fin.dateOnIssue} }"/>
-					<ObjectStatus title="{i18n>fin.due}" text="{path: 'v>/dueOn', formatter: '.ff.day'}"/>
-				</VBox>
-				<VBox><ObjectNumber number="{path: 'v>/totals/gross', formatter: '.ff.money'}" unit="{i18n>fin.gross}"/>
-					<ObjectNumber visible="{= !!${v>/openItem} }" number="{path: 'v>/openItem/open', formatter: '.ff.money'}" unit="{i18n>fin.openAmount}" state="{= ${v>/openItem/open} === '0.00' ? 'Success' : ${v>/late} ? 'Error' : 'None' }"/></VBox>
+			<FlexBox wrap="Wrap" class="nxFacts">
+				<ObjectStatus title="{i18n>status}" text="{path: 'v>/status', formatter: '.ff.status'}" state="{path: 'v>/status', formatter: '.ff.statusState'}"/>
+				<ObjectAttribute title="{i18n>customer}" text="{v>/partnerName}" active="{= !!${session>/can/partner_read} }" press=".onPartner"/>
+				<ObjectAttribute title="{i18n>fin.subject}" text="{v>/title}" visible="{= !!${v>/title} }"/>
+				<ObjectAttribute title="{i18n>fin.kind}" text="{path: 'v>/kind', formatter: '.ff.kind'}" visible="{= ${v>/kind} !== 'invoice' }"/>
+				<ObjectAttribute title="{i18n>fin.date}" text="{= ${v>/date} ? ${path: 'v>/date', formatter: '.ff.day'} : ${i18n>fin.dateOnIssue} }"/>
+				<ObjectStatus title="{i18n>fin.due}" text="{path: 'v>/dueOn', formatter: '.ff.day'}" state="{= ${v>/late} ? 'Error' : 'None' }"/>
+				<ObjectNumber number="{path: 'v>/totals/gross', formatter: '.ff.money'}" unit="{i18n>fin.gross}"/>
+				<ObjectNumber visible="{= !!${v>/openItem} }" number="{path: 'v>/openItem/open', formatter: '.ff.money'}" unit="{i18n>fin.openAmount}" state="{= ${v>/openItem/open} === '0.00' ? 'Success' : ${v>/late} ? 'Error' : 'None' }"/>
+				<Link text="{i18n>fin.finances}" press=".onOpenFinPartner" app:id="{v>/partnerId}" visible="{= !!${session>/can/finance_read} }"/>
 			</FlexBox>
 		</uxap:headerContent>
 		<uxap:sections>
@@ -79,9 +73,8 @@
 					</Table>
 				</VBox>
 			</uxap:blocks></uxap:ObjectPageSubSection></uxap:subSections></uxap:ObjectPageSection>
-			<uxap:ObjectPageSection titleUppercase="false" title="{i18n>fin.details}"><uxap:subSections><uxap:ObjectPageSubSection><uxap:blocks>
+			<uxap:ObjectPageSection titleUppercase="false" title="{i18n>fin.details}"><uxap:subSections><uxap:ObjectPageSubSection><uxap:actions><Button visible="{= !!${v>/draft} }" id="editHead" text="{i18n>fin.editHead}" press=".onEditHead"/><Button visible="{= !!${v>/draft} }" id="editTerms" text="{i18n>fin.editTerms}" press=".onEditTerms"/><Button visible="{= !!${v>/draft} }" id="editTexts" text="{i18n>fin.editTexts}" press=".onEditTexts"/></uxap:actions><uxap:blocks>
 				<VBox renderType="Bare" class="nxStack">
-					<HBox wrap="Wrap" class="nxActions" visible="{= !!${v>/draft} }"><Button id="editHead" text="{i18n>fin.editHead}" press=".onEditHead"/><Button id="editTerms" text="{i18n>fin.editTerms}" press=".onEditTerms"/><Button id="editTexts" text="{i18n>fin.editTexts}" press=".onEditTexts"/></HBox>
 					<form:SimpleForm layout="ResponsiveGridLayout" labelSpanL="4" labelSpanM="4" labelSpanS="12" columnsXL="2" columnsL="2" columnsM="1">
 						<core:Title text="{i18n>fin.addressee}"/>
 						<Label text="{i18n>name}"/><Text text="{v>/buyer/name}"/>

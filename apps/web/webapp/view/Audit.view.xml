@@ -1,4 +1,4 @@
-<mvc:View controllerName="nexora.web.controller.Audit" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:core="sap.ui.core" xmlns:f="sap.f"
+<mvc:View controllerName="nexora.web.controller.Audit" class="mcFlat" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:core="sap.ui.core" xmlns:f="sap.f"
 	core:require="{DateTimeOffset: 'sap/ui/model/odata/type/DateTimeOffset'}">
 	<f:DynamicPage id="page">
 		<f:title><f:DynamicPageTitle><f:heading><Title text="{i18n>audit}" level="H1"/></f:heading><f:snappedContent><Text text="{i18n>auditHint}"/></f:snappedContent></f:DynamicPageTitle></f:title>

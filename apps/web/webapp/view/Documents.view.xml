@@ -1,4 +1,4 @@
-<mvc:View controllerName="nexora.web.controller.Documents" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:core="sap.ui.core" xmlns:f="sap.f" xmlns:nx="nexora.web.control" xmlns:app="http://schemas.sap.com/sapui5/extension/sap.ui.core.CustomData/1">
+<mvc:View controllerName="nexora.web.controller.Documents" class="mcFlat" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:core="sap.ui.core" xmlns:f="sap.f" xmlns:nx="nexora.web.control" xmlns:app="http://schemas.sap.com/sapui5/extension/sap.ui.core.CustomData/1">
 	<f:DynamicPage id="page">
 		<f:title><f:DynamicPageTitle>
 			<f:heading><Title text="{i18n>doc.nav}" level="H1"/></f:heading>
@@ -13,7 +13,6 @@
 				<VBox><Label text="{i18n>status}" labelFor="state"/><Select id="state" width="11rem" selectedKey="{d>/filter/state}" change=".onFilter" items="{path: 'd>/states', templateShareable: false}"><core:Item key="{d>key}" text="{d>text}"/></Select></VBox>
 				<VBox><Label text="{i18n>fin.from}" labelFor="from"/><DatePicker id="from" width="9rem" value="{d>/filter/from}" valueFormat="yyyy-MM-dd" displayFormat="medium" change=".onFilter"/></VBox>
 				<VBox><Label text="{i18n>fin.to}" labelFor="to"/><DatePicker id="to" width="9rem" value="{d>/filter/to}" valueFormat="yyyy-MM-dd" displayFormat="medium" change=".onFilter"/></VBox>
-				<VBox><Label text="{i18n>doc.sorting}" labelFor="sort"/><Select id="sort" width="11rem" selectedKey="{d>/filter/sort}" change=".onFilter" items="{path: 'd>/sorts', templateShareable: false}"><core:Item key="{d>key}" text="{d>text}"/></Select></VBox>
 				<Button text="{i18n>resetFilter}" type="Transparent" press=".onReset"/>
 			</FlexBox>
 		</f:DynamicPageHeader></f:header>
@@ -28,8 +27,9 @@
 				</HBox>
 				<MessageStrip type="Warning" showIcon="true" text="{i18n>doc.notScanned}" visible="{= ${d>/overview/scanning} === false }"/>
 				<MessageStrip type="Information" showIcon="true" text="{i18n>doc.narrowed}" visible="{= !!${d>/narrowed} }"><link><Link text="{i18n>doc.showAll}" press=".onReset"/></link></MessageStrip>
+				<core:InvisibleText id="sortLabel" text="{i18n>doc.sorting}"/>
 				<Table id="table" autoPopinMode="true" sticky="ColumnHeaders" busy="{d>/loading}" busyIndicatorDelay="400" noDataText="{= ${d>/loading} ? ${i18n>doc.loading} : ${i18n>doc.none} }" ariaLabelledBy="tableTitle" items="{path: 'd>/value', templateShareable: false}">
-					<headerToolbar><OverflowToolbar><Title id="tableTitle" text="{i18n>doc.hits} ({d>/count})" level="H2"/><ToolbarSpacer/><Text class="nxMuted" text="{i18n>doc.withoutText}: {d>/overview/withoutText}" visible="{= ${d>/overview/withoutText} > 0 }"/></OverflowToolbar></headerToolbar>
+					<headerToolbar><OverflowToolbar><Title id="tableTitle" text="{i18n>doc.hits} ({d>/count})" level="H2"/><ToolbarSpacer/><Text class="nxMuted" text="{i18n>doc.withoutText}: {d>/overview/withoutText}" visible="{= ${d>/overview/withoutText} > 0 }"/><Select id="sort" ariaLabelledBy="sortLabel" width="11rem" selectedKey="{d>/filter/sort}" change=".onFilter" items="{path: 'd>/sorts', templateShareable: false}"><core:Item key="{d>key}" text="{d>text}"/></Select></OverflowToolbar></headerToolbar>
 					<columns>
 						<Column importance="High" autoPopinWidth="16rem"><Text text="{i18n>doc.document}"/></Column><Column importance="Medium" width="11rem"><Text text="{i18n>doc.class}"/></Column><Column importance="Medium" width="11rem"><Text text="{i18n>customer}"/></Column>
 						<Column importance="Medium" width="7.5rem"><Text text="{i18n>doc.date}"/></Column><Column importance="Low" width="9rem"><Text text="{i18n>doc.retention}"/></Column>

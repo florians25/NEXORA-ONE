@@ -74,8 +74,8 @@ export default class ItsmLicense extends ItsmBase {
 		const { record } = this.data();
 		if (await openRecord(this, {
 			title: this.text("itm.license.edit"),
-			fields: [{ name: "Name", label: "name", required: true }, { name: "Vendor", label: "manufacturer", maxLength: 100 }, { name: "Quantity", label: "itm.quantity", type: "number", required: true }, { name: "ExpiresOn", label: "expiresOn", type: "date" }, { name: "AutoRenew", label: "itm.renewal", type: "check", hint: "itm.autoRenew" },
-				{ name: "SecretReference", label: "secretReference", hint: "secretReferenceHint", maxLength: 300 }, { name: "Notes", label: "assetNotes", type: "area", maxLength: 5000 }, { name: "Active", label: "status", type: "check", hint: "itm.activeHint" }],
+			fields: [{ name: "Name", group: "mc.g.license", label: "name", required: true }, { name: "Vendor", label: "manufacturer", maxLength: 100 }, { name: "Quantity", group: "mc.g.scope", label: "itm.quantity", type: "number", required: true }, { name: "ExpiresOn", label: "expiresOn", type: "date" }, { name: "AutoRenew", label: "itm.renewal", type: "check", hint: "itm.autoRenew" },
+				{ name: "SecretReference", group: "mc.g.more", label: "secretReference", hint: "secretReferenceHint", maxLength: 300 }, { name: "Notes", label: "assetNotes", type: "area", maxLength: 5000 }, { name: "Active", label: "status", type: "check", hint: "itm.activeHint" }],
 			data: { ...record, Quantity: String(record.Quantity), ExpiresOn: record.ExpiresOn ?? "" },
 			save: (d) => this.send("Licenses", record, { Name: d.Name, Vendor: d.Vendor, Quantity: Number(d.Quantity), ExpiresOn: orNull(d.ExpiresOn), AutoRenew: d.AutoRenew, SecretReference: d.SecretReference, Notes: d.Notes, Active: d.Active })
 		})) { this.toast(); await this.load(); }

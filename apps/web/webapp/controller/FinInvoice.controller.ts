@@ -91,9 +91,9 @@ export default class FinInvoice extends FinanceBase {
 	onEditHead() {
 		const { correctsId } = this.inv(), nothing = (v: unknown) => (v === "" ? null : v);
 		this.edit(this.text("fin.editHead"), [
-			{ name: "title", label: "fin.subject" }, ...(correctsId ? [{ name: "correctionReason", label: "fin.reason", type: "area" as const, required: true }] : [{ name: "kind", label: "fin.kind", type: "select" as const, options: this.options("fin.kind.", ["invoice", "advance", "partial", "final"]) }]),
-			{ name: "date", label: "fin.date", type: "date", hint: "fin.dateHint" }, { name: "orderReference", label: "fin.orderReference", maxLength: 100 }, { name: "buyerReference", label: "fin.buyerReference", maxLength: 100, hint: "fin.buyerReferenceHint" },
-			{ name: "format", label: "fin.format", type: "select", options: this.options("fin.format.", ["zugferd", "xrechnung", "xrechnung_ubl", "pdf"]) }, { name: "shipToCountry", label: "fin.shipToCountry", maxLength: 2, hint: "fin.shipToHint" }
+			{ name: "title", group: "mc.g.document", label: "fin.subject" }, ...(correctsId ? [{ name: "correctionReason", label: "fin.reason", type: "area" as const, required: true }] : [{ name: "kind", label: "fin.kind", type: "select" as const, options: this.options("fin.kind.", ["invoice", "advance", "partial", "final"]) }]),
+			{ name: "date", label: "fin.date", type: "date", hint: "fin.dateHint" }, { name: "orderReference", group: "mc.g.references", label: "fin.orderReference", maxLength: 100 }, { name: "buyerReference", label: "fin.buyerReference", maxLength: 100, hint: "fin.buyerReferenceHint" },
+			{ name: "format", group: "mc.g.dispatch", label: "fin.format", type: "select", options: this.options("fin.format.", ["zugferd", "xrechnung", "xrechnung_ubl", "pdf"]) }, { name: "shipToCountry", label: "fin.shipToCountry", maxLength: 2, hint: "fin.shipToHint" }
 		], ["title", correctsId ? "correctionReason" : "kind", "date", "orderReference", "buyerReference", "format", "shipToCountry"], (v) => ({ ...v, date: nothing(v.date), shipToCountry: nothing(String(v.shipToCountry).toUpperCase()) }));
 	}
 	onEditTerms() {
@@ -105,8 +105,8 @@ export default class FinInvoice extends FinanceBase {
 				mandates = (await request<{ mandates: { id: string; reference: string; scheme: string; status: string }[] }>("GET", `${F}/partners/${inv.partnerId}`)).mandates.filter((m) => m.status === "active").map((m) => ({ key: m.id, text: `${m.reference} (${m.scheme})` }));
 			}))) return;
 			this.edit(this.text("fin.editTerms"), [
-				{ name: "netDays", label: "fin.netDays", type: "number", required: true }, { name: "discountDays", label: "fin.discountDays", type: "number" }, { name: "termsDiscountPercent", label: "fin.cashDiscountPercent", type: "number" }, { name: "discountPercent", label: "fin.discountPercent", type: "number" },
-				{ name: "paymentMethod", label: "fin.paymentMethod", type: "select", options: this.options("fin.method.", ["transfer", "direct_debit"]) }, { name: "bankAccountId", label: "fin.bankAccount", type: "select", options: [none, ...accounts] },
+				{ name: "netDays", group: "mc.g.due", label: "fin.netDays", type: "number", required: true }, { name: "discountDays", label: "fin.discountDays", type: "number" }, { name: "termsDiscountPercent", label: "fin.cashDiscountPercent", type: "number" }, { name: "discountPercent", label: "fin.discountPercent", type: "number" },
+				{ name: "paymentMethod", group: "mc.g.payment", label: "fin.paymentMethod", type: "select", options: this.options("fin.method.", ["transfer", "direct_debit"]) }, { name: "bankAccountId", label: "fin.bankAccount", type: "select", options: [none, ...accounts] },
 				{ name: "mandateId", label: "fin.mandate", type: "select", options: [none, ...mandates], visible: "${r>/paymentMethod} === 'direct_debit'" }
 			], ["netDays", "discountDays", "termsDiscountPercent", "discountPercent", "paymentMethod", "bankAccountId", "mandateId"], (v) => ({
 				...v, netDays: this.days(v.netDays, "netDays"), discountDays: this.days(v.discountDays || "0", "discountDays"), termsDiscountPercent: v.termsDiscountPercent || "0", discountPercent: v.discountPercent || "0", bankAccountId: v.bankAccountId || null, mandateId: v.paymentMethod === "direct_debit" && v.mandateId ? v.mandateId : null
@@ -131,8 +131,8 @@ export default class FinInvoice extends FinanceBase {
 		void this.ask({
 			title: this.text(item ? "fin.editItem" : "fin.addItem"), data: old, numbers,
 			fields: [
-				{ name: "name", label: "fin.service", required: true }, { name: "description", label: "fin.description", type: "area", maxLength: 4000 }, { name: "quantity", label: "fin.quantity", type: "number", required: true }, { name: "unit", label: "fin.unit", type: "select", options: units },
-				{ name: "unitPrice", label: "fin.unitPriceNet", type: "number", required: true }, { name: "discountPercent", label: "fin.discountPercent", type: "number" }, { name: "serviceFrom", label: "fin.serviceFrom", type: "date" }, { name: "serviceTo", label: "fin.serviceTo", type: "date" },
+				{ name: "name", group: "mc.g.service", label: "fin.service", required: true }, { name: "description", label: "fin.description", type: "area", maxLength: 4000 }, { name: "quantity", group: "mc.g.price", label: "fin.quantity", type: "number", required: true }, { name: "unit", label: "fin.unit", type: "select", options: units },
+				{ name: "unitPrice", label: "fin.unitPriceNet", type: "number", required: true }, { name: "discountPercent", label: "fin.discountPercent", type: "number" }, { name: "serviceFrom", group: "mc.g.timeTax", label: "fin.serviceFrom", type: "date" }, { name: "serviceTo", label: "fin.serviceTo", type: "date" },
 				{ name: "taxClass", label: "fin.taxClass", type: "select", options: this.options("fin.class.", ["standard", "reduced", "exempt"]) }, { name: "supply", label: "fin.supply", type: "select", options: this.options("fin.supply.", ["service", "electronic", "onsite", "construction", "goods", "goods_13b"]) }
 			],
 			save: async (v) => {

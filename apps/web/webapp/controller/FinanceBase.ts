@@ -38,7 +38,9 @@ export interface OpenItem extends Versioned {
 	side: "receivable" | "payable"; kind: string; number: string; partnerId: string; partnerName: string; invoiceId: string | null; dueOn: string; discountOn: string | null; discountPercent: string; amount: string; open: string;
 	daysOverdue: number; dunningBlocked: boolean; dunningNote: string; paymentBlocked: boolean; inPaymentRun: boolean; hasAccount: boolean; mandate: string | null; imported: boolean;
 }
-export interface AskOptions { title: string; fields: Field[]; data?: Values; numbers?: string[]; saveText?: string; save: (values: Values) => Promise<unknown> }
+/** Mehr als fünf Angaben gehören auf eine Eingabeseite, wenige bleiben ein Fenster */
+const paged = (o: AskOptions) => o.page ?? o.fields.filter((f) => f.type !== "strip").length > 5;
+export interface AskOptions { title: string; fields: Field[]; data?: Values; numbers?: string[]; saveText?: string; page?: boolean; save: (values: Values) => Promise<unknown> }
 
 /**
  * Gemeinsames für alle Finanzseiten.
@@ -64,7 +66,7 @@ export default abstract class FinanceBase extends BaseController {
 	/** Dialog für wenige Angaben; Zahlenfelder werden als exakte Zeichenkette übergeben. */
 	protected ask(o: AskOptions): Promise<boolean> {
 		return openRecord(this, {
-			title: o.title, fields: o.fields, data: o.data ?? {}, ...(o.saveText ? { saveText: o.saveText } : {}),
+			title: o.title, fields: o.fields, data: o.data ?? {}, ...(o.saveText ? { saveText: o.saveText } : {}), ...(paged(o) ? { page: true } : {}),
 			save: async (values) => {
 				const errors: { code: string; message: string; target: string }[] = [], clean: Values = {};
 				for (const f of o.fields) {
@@ -137,9 +139,9 @@ export default abstract class FinanceBase extends BaseController {
 			title: this.text(credit ? "fin.recordRefund" : "fin.recordPayment"), saveText: this.text("fin.book"), numbers: ["amount", "discount", "writeOff"],
 			data: { paidOn: this.today(), amount: input(absolute), discount: "", writeOff: "", note: "", reference: item.number, bankAccountId: accounts[0]?.key ?? "" },
 			fields: [
-				{ name: "paidOn", label: "fin.paidOn", type: "date", required: true }, { name: "amount", label: "fin.amount", type: "number", required: true, hint: "fin.amountHint" },
+				{ name: "paidOn", group: "mc.g.payment", label: "fin.paidOn", type: "date", required: true }, { name: "amount", label: "fin.amount", type: "number", required: true, hint: "fin.amountHint" },
 				{ name: "bankAccountId", label: "fin.bankAccount", type: "select", options: [{ key: "", text: this.text("fin.noAccount") }, ...accounts] }, { name: "reference", label: "fin.reference" },
-				...(credit ? [] : [{ name: "discount", label: "fin.discountTaken", type: "number" as const }, { name: "writeOff", label: "fin.writeOff", type: "number" as const }, { name: "note", label: "fin.differenceReason" }])
+				...(credit ? [] : [{ name: "discount", group: "mc.g.difference", label: "fin.discountTaken", type: "number" as const }, { name: "writeOff", label: "fin.writeOff", type: "number" as const }, { name: "note", label: "fin.differenceReason" }])
 			],
 			save: async (v) => {
 				const amount = v.amount as string, due = total([absolute, negate((v.discount as string) || "0"), negate((v.writeOff as string) || "0")]);

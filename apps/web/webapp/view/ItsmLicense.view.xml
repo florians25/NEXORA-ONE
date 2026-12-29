@@ -1,4 +1,4 @@
-<mvc:View controllerName="nexora.web.controller.ItsmLicense" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:core="sap.ui.core" xmlns:form="sap.ui.layout.form" xmlns:uxap="sap.uxap">
+<mvc:View controllerName="nexora.web.controller.ItsmLicense" class="mcFlat" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:core="sap.ui.core" xmlns:form="sap.ui.layout.form" xmlns:uxap="sap.uxap">
 	<uxap:ObjectPageLayout useIconTabBar="true" id="page" visible="{= ${l>/state} === 'ready' }" upperCaseAnchorBar="false">
 		<uxap:dependents><core:CommandExecution command="Edit" execute=".onEdit"/></uxap:dependents>
 		<uxap:headerTitle><uxap:ObjectPageDynamicHeaderTitle>
@@ -6,10 +6,13 @@
 			<uxap:heading><Title id="title" text="{l>/record/Name}" level="H1" wrapping="true"/></uxap:heading>
 			<uxap:actions><Button id="assign" text="{= ${l>/record/Metric} === 'user' ? ${i18n>itm.assignUsers} : ${i18n>itm.assignDevices} }" type="Emphasized" press=".onAssign" visible="{= !!${session>/can/ci_write} }"/><Button id="edit" text="{i18n>edit}" press=".onEdit" visible="{= !!${session>/can/ci_write} }"/></uxap:actions>
 		</uxap:ObjectPageDynamicHeaderTitle></uxap:headerTitle>
-		<uxap:headerContent><FlexBox wrap="Wrap" class="nxTiles">
-			<VBox><ObjectAttribute title="{i18n>number}" text="{l>/record/Number}"/><ObjectAttribute title="{i18n>customer}" text="{l>/record/Partner/Name}" active="true" press=".onOpenPartner"/><ObjectAttribute title="{i18n>manufacturer}" text="{= ${l>/record/Vendor} || '–' }"/></VBox>
-			<VBox><ObjectStatus title="{i18n>status}" text="{= ${l>/record/Active} ? ${i18n>userActive} : ${i18n>userInactive} }" state="{= ${l>/record/Active} ? 'Success' : 'None' }"/><ObjectStatus title="{i18n>expiresOn}" text="{l>/expires}" state="{l>/expiresState}"/></VBox>
-			<VBox width="15rem"><Label id="usageLabel" text="{i18n>itm.usage}"/><ProgressIndicator ariaLabelledBy="usageLabel" percentValue="{= ${l>/record/Quantity} > 0 ? Math.min(100, 100 * ${l>/record/Assigned} / ${l>/record/Quantity}) : 0 }" displayValue="{l>/record/Assigned} / {l>/record/Quantity}" state="{= ${l>/record/Available} &lt; 0 ? 'Error' : ${l>/record/Available} === 0 ? 'Warning' : 'Success' }"/></VBox>
+		<uxap:headerContent><FlexBox wrap="Wrap" class="nxFacts">
+			<ObjectStatus title="{i18n>status}" text="{= ${l>/record/Active} ? ${i18n>userActive} : ${i18n>userInactive} }" state="{= ${l>/record/Active} ? 'Success' : 'None' }"/>
+			<ObjectAttribute title="{i18n>number}" text="{l>/record/Number}"/>
+			<ObjectAttribute title="{i18n>customer}" text="{l>/record/Partner/Name}" active="true" press=".onOpenPartner"/>
+			<ObjectAttribute title="{i18n>manufacturer}" text="{l>/record/Vendor}" visible="{= !!${l>/record/Vendor} }"/>
+			<ObjectStatus title="{i18n>expiresOn}" text="{l>/expires}" state="{l>/expiresState}"/>
+			<HBox renderType="Bare" alignItems="Center" class="mcUsage"><Label id="usageLabel" text="{i18n>itm.usage}" showColon="true"/><ProgressIndicator width="9rem" ariaLabelledBy="usageLabel" percentValue="{= ${l>/record/Quantity} > 0 ? Math.min(100, 100 * ${l>/record/Assigned} / ${l>/record/Quantity}) : 0 }" displayValue="{l>/record/Assigned} / {l>/record/Quantity}" state="{= ${l>/record/Available} &lt; 0 ? 'Error' : ${l>/record/Available} === 0 ? 'Warning' : 'Success' }"/></HBox>
 		</FlexBox></uxap:headerContent>
 		<uxap:sections>
 			<uxap:ObjectPageSection titleUppercase="false" title="{i18n>itm.assignments}"><uxap:subSections><uxap:ObjectPageSubSection><uxap:blocks><VBox renderType="Bare" class="nxStack">

@@ -67,6 +67,7 @@ const TABS: [string, string[]][] = [
   ["Verlauf und Reparaturen", ["Verlauf", "Reparatur und Wartung", "Herkunft aus dem Lager"]], ["Abhängigkeiten", ["Beziehungen", "Service-Map", "Auswirkung bei Ausfall", "Service Management"]],
   ["Zeiten und Material", ["Zeiten", "Material"]], ["Abrechnung", ["Positionen", "Vertragsdeckung", "Abrechnung", "Kosten und Marge"]], ["Guthaben und Leistungen", ["Guthaben und Kontingente", "Leistungen"]],
   ["Meilensteine und Budget", ["Meilensteine und Raten", "Budget"]], ["Risiken und Berichte", ["Risiken und Änderungen", "Statusberichte"]],
+  ["Risiko und Planung", ["Risiko und Auswirkung", "Planung und Kalender", "Planung"]], ["Verknüpfungen", ["Statusseite"]],
   ["Dateien und Verlauf", ["Fotos", "Fotos und Dateien", "Dokumente", "Belegfluss", "Vertragsverlauf", "Historie", "Leistungsnachweise"]]
 ];
 /** Abschnitt einer Objektseite öffnen; bei wenig Platz steht sein Reiter im Überlauf „+n“ */

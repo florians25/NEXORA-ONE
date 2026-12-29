@@ -1,4 +1,4 @@
-<mvc:View controllerName="nexora.web.controller.Communication" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:core="sap.ui.core" xmlns:f="sap.f">
+<mvc:View controllerName="nexora.web.controller.Communication" class="mcFlat" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:core="sap.ui.core" xmlns:f="sap.f">
 	<f:DynamicPage id="page">
 		<f:title><f:DynamicPageTitle><f:heading><Title text="{i18n>comm.title}" level="H1"/></f:heading></f:DynamicPageTitle></f:title>
 		<f:content>

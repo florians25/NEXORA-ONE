@@ -17,6 +17,7 @@ const TABS: Record<string, Record<string, string[]>> = {
 	Asset: { "tab.overview": ["masterData", "internalData"], "tab.history": ["fd.history", "rep.assetSection", "pur.asset.origin"], "tab.dependencies": ["relations", "ci.map", "ciImpact", "itm.processes"], "tab.files": FILES },
 	Order: { "tab.overview": ["order.overview", "appointments", "order.checklist"], "tab.timesMaterial": ["order.times", "pur.material"], "tab.billing": ["positions", "con.coverageTitle"], "tab.files": ["reports", ...FILES] },
 	Contract: { "tab.services": ["con.accounts", "con.services"], "tab.billing": ["con.billing", "con.costs"], "tab.files": FILES },
+	ItsmRecord: { "mc.tab.riskPlan": ["itm.riskAndImpact", "itm.planning"], "itm.links": ["itm.links", "itm.statusPage"] },
 	Project: { "tab.milestonesBudget": ["prj.milestoneSection", "prj.budget"], "tab.control": ["prj.control", "prj.reports"], "tab.files": FILES }
 };
 const keyOf = (section: ObjectPageSection) => (section.getBindingInfo("title") as { parts?: { path: string }[] } | undefined)?.parts?.[0]?.path ?? "";
@@ -57,7 +58,7 @@ function calmActions(buttons: Control[]) {
 }
 
 /** Angaben ohne Inhalt ausblenden: Beschriftung und Strich lenken nur ab. Felder zum Ausfüllen bleiben stehen. */
-const FORMS = ".sapUxAPObjectPageLayout .sapUiForm, .nxWorkSide .sapUiForm";
+const FORMS = ".sapUxAPObjectPageLayout .sapUiForm, .mcFlat .sapUiForm, .nxWorkSide .sapUiForm";
 function hideEmpty() {
 	for (const label of document.querySelectorAll<HTMLElement>(FORMS.split(", ").map((f) => `${f} .sapUiFormElementLbl`).join(", "))) {
 		const cells: Element[] = [];

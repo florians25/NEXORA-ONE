@@ -1,4 +1,4 @@
-<mvc:View controllerName="nexora.web.controller.FinBillables" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:core="sap.ui.core" xmlns:f="sap.f" xmlns:app="http://schemas.sap.com/sapui5/extension/sap.ui.core.CustomData/1">
+<mvc:View controllerName="nexora.web.controller.FinBillables" class="mcFlat" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:core="sap.ui.core" xmlns:f="sap.f" xmlns:app="http://schemas.sap.com/sapui5/extension/sap.ui.core.CustomData/1">
 	<f:DynamicPage id="page" showFooter="{= ${b>/count} > 0 }">
 		<f:title>
 			<f:DynamicPageTitle>
@@ -22,7 +22,7 @@
 					<VBox renderType="Bare" class="nxCard" visible="{= ${b>items/length} > 0 }">
 						<Table mode="{= !!${session>/can/invoice_write} ? 'MultiSelect' : 'None' }" autoPopinMode="true" selectionChange=".onSelect" includeItemInSelection="true" ariaLabelledBy="billableTable" items="{path: 'b>items', templateShareable: false}">
 							<headerToolbar><OverflowToolbar style="Clear"><Title text="{b>title}" level="H2"/><ToolbarSpacer/><Text text="{i18n>fin.openNet} {path: 'b>openNet', formatter: '.ff.money'}"/><Button text="{i18n>fin.finances}" type="Transparent" press=".onOpenFinPartner" app:id="{b>partnerId}" visible="{= !!${session>/can/finance_read} }"/></OverflowToolbar></headerToolbar>
-							<columns><Column importance="High"><Text text="{i18n>fin.service}"/></Column><Column importance="Medium" width="13rem"><Text text="{i18n>fin.servicePeriod}"/></Column><Column importance="Medium" width="8rem" hAlign="End"><Text text="{i18n>fin.quantity}"/></Column><Column importance="Low" width="8rem" hAlign="End"><Text text="{i18n>fin.unitPrice}"/></Column><Column importance="High" width="8rem" hAlign="End"><Text text="{i18n>fin.net}"/></Column><Column importance="High" width="9rem"><Text text="{i18n>status}"/></Column></columns>
+							<columns><Column importance="High"><Text text="{i18n>fin.service}"/></Column><Column importance="Medium" width="13rem"><Text text="{i18n>fin.servicePeriod}"/></Column><Column importance="Medium" width="8rem" hAlign="End"><Text text="{i18n>fin.quantity}"/></Column><Column importance="Low" width="8rem" hAlign="End"><Text text="{i18n>fin.unitPrice}"/></Column><Column importance="High" width="8rem" hAlign="End"><Text text="{i18n>fin.net}"/></Column><Column importance="High" width="9rem"><Text text="{i18n>status}"/></Column><Column importance="High" width="5rem" popinDisplay="WithoutHeader"><core:InvisibleText text="{i18n>fin.actions}"/></Column></columns>
 							<items><ColumnListItem selected="{b>selected}" type="Inactive">
 								<ObjectIdentifier title="{b>name}" text="{b>description}"/>
 								<Text text="{parts: ['b>serviceFrom', 'b>serviceTo'], formatter: '.ff.period'}"/>
@@ -30,15 +30,15 @@
 								<Text text="{path: 'b>unitPrice', formatter: '.ff.price'}" wrapping="false"/>
 								<Text text="{path: 'b>netAmount', formatter: '.ff.money'}" wrapping="false"/>
 								<VBox>
-									<Text text="{b>stateText}"/>
+									<ObjectStatus text="{b>stateText}" state="{= ${b>status} === 'blocked' ? 'Warning' : ${b>status} === 'drafted' ? 'Information' : 'None' }"/>
 									<Text class="nxMuted" text="{b>blockReason}" visible="{= !!${b>blockReason} }"/>
-									<FlexBox class="nxLinks" wrap="Wrap" renderType="Bare">
-										<Link text="{i18n>fin.openDraft}" visible="{= !!${b>invoiceId} }" press=".onOpenInvoice" app:id="{b>invoiceId}"/>
-										<Link text="{i18n>fin.split}" visible="{= ${b>status} === 'open' &amp;&amp; !!${session>/can/invoice_write} &amp;&amp; !${b>negative} }" press=".onSplit"/>
-										<Link text="{i18n>fin.join}" visible="{= ${b>parts} > 1 &amp;&amp; !!${session>/can/invoice_write} }" press=".onJoin"/>
-										<Link text="{= ${b>status} === 'blocked' ? ${i18n>fin.unblock} : ${i18n>fin.block} }" visible="{= ${b>status} !== 'drafted' &amp;&amp; !!${session>/can/invoice_write} }" press=".onBlock"/>
-									</FlexBox>
+									<Link text="{i18n>fin.openDraft}" visible="{= !!${b>invoiceId} }" press=".onOpenInvoice" app:id="{b>invoiceId}"/>
 								</VBox>
+								<MenuButton icon="sap-icon://overflow" type="Transparent" tooltip="{i18n>fin.actions}: {b>name}" visible="{= ${b>status} !== 'drafted' &amp;&amp; !!${session>/can/invoice_write} }"><menu><Menu><items>
+									<MenuItem text="{i18n>fin.split}" visible="{= ${b>status} === 'open' &amp;&amp; !${b>negative} }" press=".onSplit"/>
+									<MenuItem text="{i18n>fin.join}" visible="{= ${b>parts} > 1 }" press=".onJoin"/>
+									<MenuItem text="{= ${b>status} === 'blocked' ? ${i18n>fin.unblock} : ${i18n>fin.block} }" press=".onBlock"/>
+								</items></Menu></menu></MenuButton>
 							</ColumnListItem></items>
 						</Table>
 					</VBox>

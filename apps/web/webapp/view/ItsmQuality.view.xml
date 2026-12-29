@@ -1,8 +1,8 @@
-<mvc:View controllerName="nexora.web.controller.ItsmQuality" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:core="sap.ui.core" xmlns:f="sap.f" xmlns:nx="nexora.web.control">
+<mvc:View controllerName="nexora.web.controller.ItsmQuality" class="mcFlat" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:core="sap.ui.core" xmlns:f="sap.f" xmlns:nx="nexora.web.control">
 	<f:DynamicPage id="page">
 		<f:title><f:DynamicPageTitle><f:heading><Title text="{i18n>itm.quality}" level="H1"/></f:heading><f:actions><Button id="export" text="{i18n>export.action}" icon="sap-icon://download" press=".onExport"/><Button text="{i18n>itm.ratings}" icon="sap-icon://feedback" press=".onRatings"/></f:actions></f:DynamicPageTitle></f:title>
 		<f:header><f:DynamicPageHeader pinnable="false"><FlexBox wrap="Wrap" alignItems="End" class="nxTiles nxFilterBar">
-			<FlexBox id="period" wrap="Wrap" class="nxTiles"/>
+			<FlexBox id="period" wrap="Wrap" alignItems="End" class="nxTiles nxFilterBar mcPeriod"/>
 			<VBox><Label text="{i18n>itm.groupBy}" labelFor="group"/><Select id="group" selectedKey="{q>/group}" change=".onFilter"><core:Item key="month" text="{i18n>itm.month}"/><core:Item key="partner" text="{i18n>customer}"/><core:Item key="category" text="{i18n>category}"/></Select></VBox>
 			<VBox><Label text="{i18n>customer}" labelFor="partner"/><ComboBox id="partner" selectedKey="{q>/partnerId}" change=".onFilter" showClearIcon="true" items="{path: 'q>/partners', templateShareable: false}"><core:Item key="{q>key}" text="{q>text}"/></ComboBox></VBox>
 			<VBox><Label text="{i18n>category}" labelFor="category"/><Select id="category" selectedKey="{q>/categoryId}" change=".onFilter" items="{path: 'q>/categories', templateShareable: false}"><core:Item key="{q>key}" text="{q>text}"/></Select></VBox>

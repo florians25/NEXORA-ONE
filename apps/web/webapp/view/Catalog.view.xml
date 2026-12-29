@@ -1,4 +1,4 @@
-<mvc:View controllerName="nexora.web.controller.Catalog" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:f="sap.f" xmlns:card="sap.f.cards" xmlns:grid="sap.ui.layout.cssgrid">
+<mvc:View controllerName="nexora.web.controller.Catalog" class="mcFlat" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:f="sap.f" xmlns:core="sap.ui.core">
 	<f:DynamicPage id="page">
 		<f:title>
 			<f:DynamicPageTitle>
@@ -20,19 +20,15 @@
 					<items><IconTabFilter key="{m>id}" text="{m>name}" count="{m>count}"/></items>
 				</IconTabHeader>
 				<IllustratedMessage visible="{= !${m>/loading} &amp;&amp; ${m>/services}.length === 0 }" illustrationType="sapIllus-NoData" title="{i18n>cat.empty}" description="{i18n>cat.emptyHint}"/>
-				<grid:CSSGrid id="cards" gridTemplateColumns="repeat(auto-fill, minmax(min(19rem, 100%), 1fr))" gridGap="1rem" items="{path: 'm>/services', templateShareable: false}">
-					<f:Card>
-						<f:header><card:Header title="{m>name}" subtitle="{m>category}" iconSrc="{m>icon}" press=".onOpen"/></f:header>
-						<f:content>
-							<VBox class="sapUiSmallMargin nxService" renderType="Bare">
-								<Text text="{m>summary}" maxLines="3"/>
-								<ObjectAttribute title="{i18n>cat.duration}" text="{path: 'm>durationDays', targetType: 'any', formatter: '.kb.days'}"/>
-								<ObjectAttribute title="{i18n>cat.price}" text="{parts: ['m>price', 'm>priceNote'], formatter: '.kb.price'}" visible="{= !!${m>price} || !!${m>priceNote} }"/>
-								<Button text="{= ${session>/can/catalog_order} ? ${i18n>cat.order} : ${i18n>cat.details} }" press=".onOpen"/>
-							</VBox>
-						</f:content>
-					</f:Card>
-				</grid:CSSGrid>
+				<Table id="services" visible="{= ${m>/services}.length > 0 }" autoPopinMode="true" contextualWidth="Auto" ariaLabelledBy="servicesLabel" items="{path: 'm>/services', templateShareable: false}">
+					<columns><Column importance="High" width="2.5rem"><core:InvisibleText text="{i18n>cat.icon}"/></Column><Column importance="High"><Text text="{i18n>cat.service}"/></Column><Column importance="Low" width="13rem"><Text text="{i18n>category}"/></Column><Column importance="Medium" width="11rem"><Text text="{i18n>cat.duration}"/></Column><Column importance="Medium" width="17rem"><Text text="{i18n>cat.price}"/></Column><Column importance="High" width="8rem" hAlign="End"><core:InvisibleText text="{i18n>actions}"/></Column></columns>
+					<items><ColumnListItem vAlign="Middle" type="Navigation" press=".onOpen">
+						<core:Icon src="{m>icon}" size="1.25rem" decorative="true"/>
+						<ObjectIdentifier title="{m>name}" text="{m>summary}"/><Text text="{m>category}"/>
+						<Text text="{path: 'm>durationDays', targetType: 'any', formatter: '.kb.days'}"/><Text text="{parts: ['m>price', 'm>priceNote'], formatter: '.kb.price'}"/>
+						<Button text="{= ${session>/can/catalog_order} ? ${i18n>cat.order} : ${i18n>cat.details} }" press=".onOpen"/>
+					</ColumnListItem></items>
+				</Table><core:InvisibleText id="servicesLabel" text="{i18n>cat.title}"/>
 			</VBox>
 		</f:content>
 	</f:DynamicPage>

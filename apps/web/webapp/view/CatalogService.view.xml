@@ -1,4 +1,4 @@
-<mvc:View controllerName="nexora.web.controller.CatalogService" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:core="sap.ui.core" xmlns:f="sap.f">
+<mvc:View controllerName="nexora.web.controller.CatalogService" class="mcFlat" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:core="sap.ui.core" xmlns:f="sap.f">
 	<VBox renderType="Bare" height="100%">
 		<IllustratedMessage visible="{= ${m>/state} === 'missing' }" illustrationType="sapIllus-PageNotFound" title="{i18n>notFoundTitle}" description="{i18n>notFoundText}"/>
 		<f:DynamicPage id="page" visible="{= ${m>/state} === 'ready' }">
@@ -10,8 +10,8 @@
 			</f:title>
 			<f:header>
 				<f:DynamicPageHeader pinnable="false">
-					<HBox wrap="Wrap" class="nxTiles">
-						<core:Icon src="{m>/icon}" size="2.5rem" decorative="true"/>
+					<HBox wrap="Wrap" class="nxFacts">
+						<core:Icon src="{m>/icon}" size="1.25rem" decorative="true"/>
 						<ObjectAttribute title="{i18n>category}" text="{m>/category}"/>
 						<ObjectAttribute title="{i18n>cat.duration}" text="{path: 'm>/durationDays', targetType: 'any', formatter: '.kb.days'}"/>
 						<ObjectAttribute title="{i18n>cat.price}" text="{parts: ['m>/price', 'm>/priceNote'], formatter: '.kb.price'}" visible="{= !!${m>/price} || !!${m>/priceNote} }"/>

@@ -518,3 +518,36 @@ button.nxKpi:focus-visible { outline: 2px solid var(--sapContent_FocusColor); ou
 .sapUxAPObjectPageSubSectionTitle.sapUxAPObjectPageSubSectionTitle { font-weight: 700; font-size: 1rem; }
 .sapUxAPObjectPageSubSection .sapUxAPObjectPageSubSectionHeaderToolbar.sapMTB.sapMTB { background: transparent; }
 .sapUxAPObjectPageLayout .sapUiFormTitle { font-weight: 700; }
+
+/* Finanzen, Controlling, IT-Service, Wissen, Dokumente, Abläufe, Verwaltung: Abschnitte ohne Kästen, getrennt durch Abstand und Linie */
+.mcFlat .nxCard { background: transparent; border: 0; border-radius: 0; padding: 0; }
+.mcFlat .nxStack > .nxCard:not(:first-child), .mcFlat .nxStack > .nxCockpit > .nxCard { padding-top: 0.75rem; border-top: 1px solid var(--sapGroup_TitleBorderColor, #a8b2bd); }
+.mcFlat .nxCard .sapMListUl .sapMLIB { background: var(--sapList_Background); }
+.mcFlat .nxCard .sapMListUl .sapMLIB:hover { background: var(--sapList_Hover_Background); }
+.mcFlat .nxCard .sapMListUl > .sapMLIB { padding-inline: 1rem; }
+.mcFlat .nxCard > .sapMList > .sapMTB { padding-inline: 0; }
+.mcFlat .sapFDynamicPageContent > .nxStack, .mcFlat .sapMITBContent > .nxStack { gap: 1.25rem; }
+.mcFlat .nxStack .nxStack { gap: 0.5rem; }
+.mcFlat .nxCards { gap: 1.25rem 2.5rem; }
+/* Überschriften, Formulare und Reiter beginnen auf derselben Kante wie der Seitentitel */
+.mcFlat .sapMList > .sapMListHdr.sapMTB, .mcFlat .sapMPanel > .sapMPanelHdr, .mcFlat .sapUiForm > .sapUiFormTitle, .mcFlat .sapMPanel > .sapMPanelHeaderTB, .mcFlat .sapMPanelWrappingDiv > .sapMPanelHdr { padding-inline: 0; margin-inline: 0; }
+.mcFlat .sapMPanel, .mcFlat .sapMPanelContent { background: transparent; border: 0; }
+.mcFlat .sapMPanelContent { padding-inline: 0; }
+.mcFlat .nxMatrix table { font-size: var(--sapFontSize); }
+.mcFlat .nxMatrix td, .mcFlat .nxMatrix tbody tr > th:first-child { background: var(--sapList_Background); }
+.mcFlat .nxMatrix thead th, .mcFlat .nxMatrix thead tr > th:first-child { background: var(--sapList_HeaderBackground); }
+.mcFlat .nxFilterBar.nxTiles > .sapMFlexItem:has(> .mcPeriod) { margin: 0; }
+.mcFlat .nxFilterBar .mcPeriod { margin: 0; padding: 0; }
+.mcFlat .nxCockpit { gap: 1.5rem 2.5rem; }
+.mcFlat .mcHalf { grid-template-columns: repeat(auto-fit, minmax(min(34rem, 100%), 1fr)); }
+.mcInline { gap: 0 0.75rem; }
+.mcUsage { display: inline-flex; gap: 0.5rem; }
+.mcUsage .sapMPI { margin: 0; }
+/* Reiter liegen auf der Seite, nicht in einem eigenen Kasten */
+.mcFlat .sapMITB > .sapMITH, .mcFlat .sapMITBHead, .mcFlat .sapMITH { background: transparent; box-shadow: none; }
+.mcFlat .sapMITH { border-bottom: 1px solid var(--sapGroup_TitleBorderColor, #a8b2bd); }
+.mcFlat .sapMITBContainerContent, .mcFlat .sapMITBContent { background: transparent; border: 0; }
+.mcFlat .sapMITBContent { padding: 1rem 0; }
+.mcFlat .sapMITH .sapMITBFilter:first-child { margin-inline-start: 0; }
+/* Leere Tabelle: nur der Hinweis, keine Spaltenköpfe ohne Inhalt */
+.mcFlat .sapMListTbl:has(> tbody > .sapMListTblNoData, > tbody > tr[id$="-nodata"]) > thead { display: none; }
