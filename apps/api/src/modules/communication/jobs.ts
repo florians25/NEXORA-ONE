@@ -17,10 +17,11 @@ export interface JobContext { db: Database; config: Config; stores: Stores }
 /**
  * `tx`: Arbeit und Abschluss in einer Transaktion, also genau einmal.
  * `run`: Zugriff nach außen (E-Mail, Virenscanner). Nach einem Absturz kann der Schritt ein zweites Mal laufen.
+ * `aside`: wartet lange auf fremde Systeme und darf deshalb die übrigen Aufgaben nicht aufhalten.
  */
 export type JobHandler =
   | { tx: (c: Client, job: Job, context: JobContext) => Promise<void> }
-  | { run: (job: Job, context: JobContext) => Promise<void> };
+  | { run: (job: Job, context: JobContext) => Promise<void>; aside?: true };
 
 /** Wiederholen hilft nicht, z. B. bei abgelehntem Empfänger. */
 export class PermanentError extends Error {}
@@ -55,6 +56,7 @@ export class Worker {
   private timer: ReturnType<typeof setTimeout> | undefined;
   private active: Promise<unknown> = Promise.resolve();
   private stopped = true;
+  private aside = new Set<Promise<void>>();
   constructor(context: JobContext, handlers: Record<string, JobHandler>, log: Pick<FastifyBaseLogger, "error" | "warn" | "info">) {
     this.context = context;
     this.handlers = handlers;
@@ -96,17 +98,23 @@ export class Worker {
   /** Ein Durchlauf; liefert die Zahl bearbeiteter Aufgaben. */
   async tick(): Promise<number> {
     const { rows } = await this.context.db.pool.query<Job>("SELECT * FROM claim_jobs($1, $2::interval)", [BATCH, LEASE]);
-    await Promise.all(rows.map((job) => this.execute(job)));
+    await Promise.all(rows.map((job) => {
+      const handler = this.handlers[job.kind], work = this.execute(job);
+      if (!handler || !("aside" in handler)) return work;
+      const tracked: Promise<void> = work.catch((error: unknown) => { this.log.error({ reason: describe(error) }, "Aufgabenverteilung gestört"); }).finally(() => { this.aside.delete(tracked); });
+      this.aside.add(tracked);
+      return undefined;
+    }));
     return rows.length;
   }
   private async plan() {
-    await this.context.db.pool.query("SELECT schedule_jobs(), schedule_time_sheet_jobs(), schedule_contract_jobs(), schedule_sales_jobs(), schedule_itsm_jobs(), schedule_document_jobs(), schedule_repair_jobs(), schedule_controlling_jobs(), schedule_workflow_jobs(), schedule_notice_jobs(), schedule_operations_jobs(), schedule_desk_jobs(), schedule_knowledge_jobs(), schedule_device_jobs(), schedule_worktime_jobs()");
+    await this.context.db.pool.query("SELECT schedule_jobs(), schedule_time_sheet_jobs(), schedule_contract_jobs(), schedule_sales_jobs(), schedule_itsm_jobs(), schedule_document_jobs(), schedule_repair_jobs(), schedule_controlling_jobs(), schedule_workflow_jobs(), schedule_notice_jobs(), schedule_operations_jobs(), schedule_desk_jobs(), schedule_knowledge_jobs(), schedule_device_jobs(), schedule_worktime_jobs(), schedule_monitor_jobs()");
     await pulse(this.context.db);
   }
   /** Plant fällige Daueraufgaben und arbeitet, bis nichts mehr ansteht. */
   async drain() {
     await this.plan();
-    while (await this.tick());
+    do { await Promise.all(this.aside); } while (await this.tick() || this.aside.size);
   }
 
   start(intervalMs = 2000) {
@@ -128,6 +136,7 @@ export class Worker {
     this.stopped = true;
     clearTimeout(this.timer);
     await this.active;
+    await Promise.all(this.aside);
   }
 }
 

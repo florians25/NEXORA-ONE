@@ -16,6 +16,8 @@ const RULES: [methods: string[], path: string][] = [
   // Persönliche Links ohne Anmeldung
   [ANY, `/api/v1/(sign|supplier-notice)(/${NAME}){0,2}`],
   [READ, `/api/v1/public/status/${TOKEN}`],
+  // Lebenszeichen fremder Anwendungen: Die Adresse mit ihrem Geheimnis zeigt nach außen
+  [["GET", "POST"], `/api/v1/public/heartbeat/${TOKEN}`],
   // Anliegen
   [READ, "/odata/v4/Tickets"],
   [READ, `/odata/v4/Tickets\\(${ID}\\)(/Items)?`], [["POST"], `/odata/v4/Tickets\\(${ID}\\)/Messages`],

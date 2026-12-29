@@ -8,6 +8,7 @@ import { enqueue, type Job, type JobContext } from "../communication/jobs.ts";
 import { loadSettings } from "../communication/mail.ts";
 import { notify, pick, type Person } from "../communication/notify.ts";
 import { assertVersion, idOf, idParams, instant, uuid } from "../rest.ts";
+import { uptimeOf } from "./uptime.ts";
 
 const tags = ["itsm"];
 const ids = { type: "array", maxItems: 500, uniqueItems: true, items: uuid } as const;
@@ -27,6 +28,26 @@ const eventProperties = {
   title: { type: "string", minLength: 1, maxLength: 200 }, severity: { type: "string", enum: [...STATUS_SEVERITIES, "maintenance"] }, startsAt: instant, endsAt: { type: ["string", "null"], format: "date-time" },
   published: { type: "boolean" }, general: { type: "boolean", description: "für alle Kunden sichtbar" }, public: { type: "boolean", description: "auch auf der Statusseite ohne Anmeldung; nur für allgemein freigegebene Meldungen" }, componentIds: ids, partnerIds: ids,
 } as const;
+
+const announce = (c: Client, { tenantId }: Pick<Principal, "tenantId">, id: string, updateId: string) => enqueue(c, tenantId, "itsm.status", `itsm.status:${updateId}`, id, { updateId });
+const addUpdate = async (c: Client, { tenantId }: Pick<Principal, "tenantId">, id: string, state: string, text: string): Promise<string> =>
+  (await c.query("INSERT INTO status_event_update (tenant_id, event_id, state, body) VALUES ($1,$2,$3,$4) RETURNING id", [tenantId, id, state, text])).rows[0].id;
+
+/** Störung aus der eigenen Überwachung: sichtbar für genau die, die auch den Dienst sehen. */
+export async function openIncident(c: Client, p: Pick<Principal, "tenantId">, service: { id: string; partnerId: string | null; public: boolean }, startsAt: Date, title: string, text: string): Promise<string> {
+  const general = !service.partnerId;
+  const id: string = (await c.query("INSERT INTO status_event (tenant_id, kind, title, state, severity, starts_at, published, general, public) VALUES ($1,'incident',$2,'investigating','major',$3,true,$4,$5) RETURNING id", [p.tenantId, title, startsAt, general, general && service.public])).rows[0].id;
+  await c.query("INSERT INTO status_event_scope (tenant_id, event_id, component_id) VALUES ($1,$2,$3)", [p.tenantId, id, service.id]);
+  await announce(c, p, id, await addUpdate(c, p, id, "investigating", text));
+  return id;
+}
+/** Schließt sie wieder, falls das nicht schon jemand getan hat. */
+export async function resolveIncident(c: Client, p: Pick<Principal, "tenantId">, id: string, text: string) {
+  const { rows } = await c.query("UPDATE status_event SET state = 'resolved', ends_at = greatest(now(), starts_at) WHERE id = $1 AND NOT state = ANY($2) RETURNING published", [id, FINAL_STATUS_STATES]);
+  if (!rows[0]) return;
+  const update = await addUpdate(c, p, id, "resolved", text);
+  if (rows[0].published) await announce(c, p, id, update);
+}
 
 export function statusRoutes(app: FastifyInstance, { db }: { db: Database }) {
   const read = { permission: "ticket.internal" }, write = { permission: "ticket.write" };
@@ -49,9 +70,6 @@ export function statusRoutes(app: FastifyInstance, { db }: { db: Database }) {
   }
   /** Nicht veröffentlicht oder nur für einzelne Kunden heißt auch: nicht öffentlich */
   const isPublic = (b: Partial<EventBody>) => !!b.public && !!b.published && !!b.general;
-  const announce = (c: Client, p: Principal, id: string, updateId: string) => enqueue(c, p.tenantId, "itsm.status", `itsm.status:${updateId}`, id, { updateId });
-  const addUpdate = async (c: Client, p: Principal, id: string, state: string, text: string): Promise<string> =>
-    (await c.query("INSERT INTO status_event_update (tenant_id, event_id, state, body) VALUES ($1,$2,$3,$4) RETURNING id", [p.tenantId, id, state, text])).rows[0].id;
   const load = async (c: Client, id: string) => (await c.query(`${EVENT} WHERE e.id = $1`, [id])).rows[0];
 
   app.post("/api/v1/itsm/status-events", {
@@ -117,13 +135,13 @@ export function statusRoutes(app: FastifyInstance, { db }: { db: Database }) {
     return db.asPrincipal(p, (c) => elevated(c, p, async () => {
       const mine = p.partnerId;
       const components = (await c.query(`SELECT id, name, description FROM status_component WHERE active AND ($1::uuid IS NULL OR partner_id IS NULL OR partner_id = $1) ORDER BY position, lower(name)`, [mine])).rows;
-      const known = new Set(components.map((k) => k.id));
+      const known = new Set(components.map((k) => k.id)), uptime = await uptimeOf(c, [...known]);
       const events = (await c.query(
         `${EVENT} WHERE ${mine ? visibleTo("$1") : "e.published AND $1::uuid IS NULL"} AND (NOT e.state = ANY($2) OR coalesce(e.ends_at, e.updated_at) > now() - interval '30 days') ORDER BY (e.state = ANY($2)), e.starts_at DESC LIMIT 100`, [mine, FINAL_STATUS_STATES])).rows
         // Interne Verweise und andere betroffene Kunden bleiben intern
         .map((e) => ({ id: e.id, kind: e.kind, title: e.title, state: e.state, severity: e.severity, startsAt: e.startsAt, endsAt: e.endsAt, general: e.general, final: FINAL_STATUS_STATES.includes(e.state), components: e.components.filter((k: { id: string }) => known.has(k.id)), updates: e.updates }));
       const subscriptions = (await c.query("SELECT component_id FROM status_subscription WHERE user_id = $1", [p.userId])).rows.map((s) => s.component_id);
-      const list = components.map((k) => ({ ...k, state: componentState(events.filter((e) => e.components.some((x: { id: string }) => x.id === k.id))), subscribed: subscriptions.includes(k.id) }));
+      const list = components.map((k) => ({ ...k, state: componentState(events.filter((e) => e.components.some((x: { id: string }) => x.id === k.id))), uptime: uptime.get(k.id) ?? null, subscribed: subscriptions.includes(k.id) }));
       const byMail = (await c.query("SELECT email FROM notification_preference WHERE event = 'itsm_status' AND user_id = $1", [p.userId])).rows[0]?.email ?? false;
       return { overall: componentState(events), byMail, subscribedAll: subscriptions.includes(null), components: list, events };
     }));

@@ -12840,6 +12840,41 @@
                           "state": {
                             "type": "string",
                             "description": "wie overall"
+                          },
+                          "uptime": {
+                            "type": [
+                              "object",
+                              "null"
+                            ],
+                            "description": "nur bei Diensten, die Nexora selbst überwacht",
+                            "properties": {
+                              "percent": {
+                                "type": [
+                                  "number",
+                                  "null"
+                                ],
+                                "description": "Verfügbarkeit der letzten 90 Tage in Prozent"
+                              },
+                              "days": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "day": {
+                                      "type": "string",
+                                      "format": "date"
+                                    },
+                                    "percent": {
+                                      "type": [
+                                        "number",
+                                        "null"
+                                      ],
+                                      "description": "null: an diesem Tag nicht gemessen"
+                                    }
+                                  }
+                                }
+                              }
+                            }
                           }
                         }
                       }
@@ -12908,6 +12943,453 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "/api/v1/itsm/monitors": {
+      "get": {
+        "summary": "Überwachte Anwendungen mit Zustand und Verfügbarkeit",
+        "tags": [
+          "itsm"
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      },
+      "post": {
+        "summary": "Prüfung anlegen. Bei heartbeat enthält nur diese Antwort die Adresse für das Lebenszeichen",
+        "tags": [
+          "itsm"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "kind",
+                  "name"
+                ],
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "http",
+                      "tcp",
+                      "heartbeat"
+                    ]
+                  },
+                  "name": {
+                    "type": "string",
+                    "maxLength": 100,
+                    "minLength": 1
+                  },
+                  "target": {
+                    "type": "string",
+                    "maxLength": 1000,
+                    "description": "http: Adresse; tcp: name:port; heartbeat: leer"
+                  },
+                  "method": {
+                    "type": "string",
+                    "enum": [
+                      "GET",
+                      "HEAD"
+                    ]
+                  },
+                  "expectStatus": {
+                    "type": "string",
+                    "maxLength": 100,
+                    "description": "Codes und Bereiche, z. B. 200-299,401"
+                  },
+                  "mustContain": {
+                    "type": "string",
+                    "maxLength": 200,
+                    "description": "muss in den ersten 512 KB der Antwort vorkommen"
+                  },
+                  "mustNotContain": {
+                    "type": "string",
+                    "maxLength": 200
+                  },
+                  "timeoutSeconds": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 30
+                  },
+                  "intervalSeconds": {
+                    "type": "integer",
+                    "minimum": 60,
+                    "maximum": 2678400,
+                    "description": "http und tcp höchstens 3600; heartbeat bis 31 Tage"
+                  },
+                  "graceSeconds": {
+                    "type": "integer",
+                    "minimum": 60,
+                    "maximum": 86400,
+                    "description": "nur heartbeat: erlaubte Verspätung"
+                  },
+                  "attempts": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 10
+                  },
+                  "slowMs": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ],
+                    "minimum": 50,
+                    "maximum": 30000
+                  },
+                  "certDays": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 90
+                  },
+                  "partnerId": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uuid"
+                  },
+                  "componentId": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uuid",
+                    "description": "Dienst der Statusseite"
+                  },
+                  "openTicket": {
+                    "type": "boolean",
+                    "description": "nur mit Kunde"
+                  },
+                  "queueId": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uuid"
+                  },
+                  "publish": {
+                    "type": "boolean",
+                    "description": "Statusmeldung zum Dienst selbst veröffentlichen"
+                  },
+                  "active": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/itsm/monitors/{id}": {
+      "get": {
+        "summary": "Eine Prüfung mit Antwortzeiten der letzten 24 Stunden (je Viertelstunde), Tageswerten und Ausfällen",
+        "tags": [
+          "itsm"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      },
+      "put": {
+        "summary": "Prüfung ändern, pausieren oder fortsetzen; verlangt If-Match. Die Art steht fest",
+        "tags": [
+          "itsm"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "name"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "maxLength": 100,
+                    "minLength": 1
+                  },
+                  "target": {
+                    "type": "string",
+                    "maxLength": 1000,
+                    "description": "http: Adresse; tcp: name:port; heartbeat: leer"
+                  },
+                  "method": {
+                    "type": "string",
+                    "enum": [
+                      "GET",
+                      "HEAD"
+                    ]
+                  },
+                  "expectStatus": {
+                    "type": "string",
+                    "maxLength": 100,
+                    "description": "Codes und Bereiche, z. B. 200-299,401"
+                  },
+                  "mustContain": {
+                    "type": "string",
+                    "maxLength": 200,
+                    "description": "muss in den ersten 512 KB der Antwort vorkommen"
+                  },
+                  "mustNotContain": {
+                    "type": "string",
+                    "maxLength": 200
+                  },
+                  "timeoutSeconds": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 30
+                  },
+                  "intervalSeconds": {
+                    "type": "integer",
+                    "minimum": 60,
+                    "maximum": 2678400,
+                    "description": "http und tcp höchstens 3600; heartbeat bis 31 Tage"
+                  },
+                  "graceSeconds": {
+                    "type": "integer",
+                    "minimum": 60,
+                    "maximum": 86400,
+                    "description": "nur heartbeat: erlaubte Verspätung"
+                  },
+                  "attempts": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 10
+                  },
+                  "slowMs": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ],
+                    "minimum": 50,
+                    "maximum": 30000
+                  },
+                  "certDays": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 90
+                  },
+                  "partnerId": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uuid"
+                  },
+                  "componentId": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uuid",
+                    "description": "Dienst der Statusseite"
+                  },
+                  "openTicket": {
+                    "type": "boolean",
+                    "description": "nur mit Kunde"
+                  },
+                  "queueId": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uuid"
+                  },
+                  "publish": {
+                    "type": "boolean",
+                    "description": "Statusmeldung zum Dienst selbst veröffentlichen"
+                  },
+                  "active": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      },
+      "delete": {
+        "summary": "Prüfung samt Messwerten löschen; verlangt If-Match. Tickets und Statusmeldungen bleiben",
+        "tags": [
+          "itsm"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/itsm/monitors/{id}/token": {
+      "post": {
+        "summary": "Neue Adresse für das Lebenszeichen; die alte gilt sofort nicht mehr. Verlangt If-Match",
+        "tags": [
+          "itsm"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/itsm/monitors/{id}/check": {
+      "post": {
+        "summary": "Jetzt prüfen; zählt wie jeder andere Versuch",
+        "tags": [
+          "itsm"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/itsm/monitors/test": {
+      "post": {
+        "summary": "Ziel einmal prüfen, ohne etwas zu speichern",
+        "tags": [
+          "itsm"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "kind",
+                  "target"
+                ],
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "http",
+                      "tcp"
+                    ]
+                  },
+                  "target": {
+                    "type": "string",
+                    "maxLength": 1000,
+                    "description": "http: Adresse; tcp: name:port; heartbeat: leer"
+                  },
+                  "method": {
+                    "type": "string",
+                    "enum": [
+                      "GET",
+                      "HEAD"
+                    ]
+                  },
+                  "expectStatus": {
+                    "type": "string",
+                    "maxLength": 100,
+                    "description": "Codes und Bereiche, z. B. 200-299,401"
+                  },
+                  "mustContain": {
+                    "type": "string",
+                    "maxLength": 200,
+                    "description": "muss in den ersten 512 KB der Antwort vorkommen"
+                  },
+                  "mustNotContain": {
+                    "type": "string",
+                    "maxLength": 200
+                  },
+                  "timeoutSeconds": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 30
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Default Response"
           }
         }
       }
@@ -13604,6 +14086,78 @@
         "responses": {
           "200": {
             "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/public/heartbeat/{token}": {
+      "get": {
+        "summary": "Lebenszeichen einer überwachten Anwendung; ein mitgesendeter Inhalt wird verworfen",
+        "tags": [
+          "itsm"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 100
+            },
+            "in": "path",
+            "name": "token",
+            "required": true
+          }
+        ],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Lebenszeichen einer überwachten Anwendung; ein mitgesendeter Inhalt wird verworfen",
+        "tags": [
+          "itsm"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 100
+            },
+            "in": "path",
+            "name": "token",
+            "required": true
+          }
+        ],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    }
+                  }
+                }
+              }
+            }
           }
         }
       }
@@ -48021,6 +48575,7 @@
                 "itsm_change",
                 "itsm_major",
                 "itsm_alert",
+                "itsm_monitor",
                 "itsm_expiry",
                 "itsm_status",
                 "ola_overdue",
@@ -48172,6 +48727,7 @@
                 "itsm_change",
                 "itsm_major",
                 "itsm_alert",
+                "itsm_monitor",
                 "itsm_expiry",
                 "itsm_status",
                 "ola_overdue",

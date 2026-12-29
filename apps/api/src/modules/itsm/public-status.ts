@@ -7,6 +7,7 @@ import { AppError } from "../../errors.ts";
 import { requirePrincipal } from "../auth.ts";
 import { systemPrincipal } from "../communication/jobs.ts";
 import { assertVersion } from "../rest.ts";
+import { uptimeOf } from "./uptime.ts";
 
 // Statusseite ohne Anmeldung, ab Werk aus. Wer die Adresse kennt, sieht nur ausdrücklich öffentliche Dienste und Meldungen.
 // Das Geheimnis leitet der Server aus Kennung und Schlüssel ab, damit die Adresse jederzeit wieder angezeigt werden kann; gespeichert ist nur seine Prüfsumme.
@@ -16,11 +17,15 @@ const hashOf = (token: string) => createHash("sha256").update(token).digest("hex
 const SETTINGS = "SELECT version, status_page_enabled AS enabled, status_page_link AS link FROM itsm_settings";
 
 const str = { type: "string" } as const, time = { type: "string", format: "date-time" } as const, list = (properties: object) => ({ type: "array", items: { type: "object", properties } }) as const;
+const percent = (description: string) => ({ type: ["number", "null"], description }) as const;
 /** Zugleich Filter: Was hier nicht steht, verlässt den Server nicht. */
 const PUBLIC = {
   type: "object", properties: {
     company: str, overall: { ...str, description: "operational, maintenance, degraded, partial oder major" }, checkedAt: time,
-    components: list({ name: str, description: str, state: { ...str, description: "wie overall" } }),
+    components: list({
+      name: str, description: str, state: { ...str, description: "wie overall" },
+      uptime: { type: ["object", "null"], description: "nur bei Diensten, die Nexora selbst überwacht", properties: { percent: percent("Verfügbarkeit der letzten 90 Tage in Prozent"), days: list({ day: { type: "string", format: "date" }, percent: percent("null: an diesem Tag nicht gemessen") }) } },
+    }),
     events: list({
       kind: { ...str, description: "incident oder maintenance" }, title: str, state: { ...str, description: "investigating, identified, monitoring, resolved, scheduled, in_progress, completed oder cancelled" }, severity: str, startsAt: time, endsAt: { type: ["string", "null"], format: "date-time" }, final: { type: "boolean" },
       components: { type: "array", items: str }, updates: list({ state: str, body: str, at: time }),
@@ -30,6 +35,7 @@ const PUBLIC = {
 
 async function publicView(c: Client) {
   const components = (await c.query("SELECT id, name, description FROM status_component WHERE active AND public AND partner_id IS NULL ORDER BY position, lower(name)")).rows;
+  const uptime = await uptimeOf(c, components.map((k) => k.id as string));
   const events = (await c.query(
     `SELECT e.kind, e.title, e.state, e.severity, e.starts_at AS "startsAt", e.ends_at AS "endsAt", e.state = ANY($1) AS final,
        ARRAY(SELECT k.id FROM status_event_scope s JOIN status_component k ON k.id = s.component_id WHERE s.event_id = e.id AND k.active AND k.public AND k.partner_id IS NULL ORDER BY k.position, lower(k.name)) AS ids,
@@ -41,7 +47,7 @@ async function publicView(c: Client) {
      ORDER BY e.state = ANY($1), e.starts_at DESC LIMIT 50`, [FINAL_STATUS_STATES])).rows as { ids: string[]; kind: string; state: string; severity: string; endsAt: Date | null }[];
   return {
     company: (await c.query("SELECT name FROM tenant WHERE id = current_tenant()")).rows[0].name as string, checkedAt: new Date().toISOString(), overall: componentState(events),
-    components: components.map((k) => ({ name: k.name, description: k.description, state: componentState(events.filter((e) => e.ids.includes(k.id))) })),
+    components: components.map((k) => ({ name: k.name, description: k.description, state: componentState(events.filter((e) => e.ids.includes(k.id))), uptime: uptime.get(k.id) ?? null })),
     events: events.map(({ ids, ...e }) => ({ ...e, endsAt: e.endsAt?.toISOString() ?? null, components: components.filter((k) => ids.includes(k.id)).map((k) => k.name as string) })),
   };
 }

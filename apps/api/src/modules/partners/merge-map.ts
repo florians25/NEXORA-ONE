@@ -54,7 +54,7 @@ export const MERGE_RULES: Readonly<Record<string, MergeRule>> = {
   ci_count: { refs: P, fixed: "x.status = 'open'", open: "x.status = 'open'" }, ci_count_item: PART,
   event_source: PART, event_alert: PART, device_source: PART, device_link: PART,
   maintenance_window: PART, maintenance_plan: { refs: P, open: "x.active" }, maintenance_protocol: EVIDENCE,
-  status_component: PART, status_event_scope: { refs: P, unique: ["event_id", "component_id"], portal: true },
+  monitor: PART, status_component: PART, status_event_scope: { refs: P, unique: ["event_id", "component_id"], portal: true },
   // Zeilen des Partnerimports belegen, woraus dieser Partner entstand; Zeilen des Geräteimports folgen dem Gerät
   import_row: { refs: P, fixed: "x.ci_id IS NULL" },
 

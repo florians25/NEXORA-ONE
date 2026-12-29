@@ -2,6 +2,7 @@ import { lookup } from "node:dns/promises";
 import http from "node:http";
 import https from "node:https";
 import net from "node:net";
+import type { TLSSocket } from "node:tls";
 import type { Config } from "./config.ts";
 
 // Aufrufe an Adressen, die Mandanten selbst eintragen. Schutz gegen Zugriffe auf das eigene Netz (SSRF):
@@ -25,14 +26,14 @@ type Hosts = Pick<Config, "outboundPrivateHosts">;
 const portOf = (url: URL) => Number(url.port || (url.protocol === "https:" ? 443 : 80));
 const trusted = (url: URL, config: Hosts) => config.outboundPrivateHosts?.has(`${url.hostname.replace(/^\[|\]$/g, "")}:${portOf(url)}`) ?? false;
 
-/** Prüft die Schreibweise einer Adresse; das Netz dahinter prüft erst der Aufruf. */
-export function parseOutboundUrl(text: string, config: Hosts): URL | null {
+/** Prüft die Schreibweise einer Adresse; das Netz dahinter prüft erst der Aufruf. `plain` erlaubt http auch nach außen (nur für die Überwachung, die nichts Vertrauliches sendet). */
+export function parseOutboundUrl(text: string, config: Hosts, plain = false): URL | null {
   let url: URL;
   try { url = new URL(text.trim()); } catch { return null; }
   if (url.username || url.password || url.hash) return null;
   if (trusted(url, config)) return url.protocol === "http:" || url.protocol === "https:" ? url : null;
   const host = url.hostname.replace(/^\[|\]$/g, "");
-  if (url.protocol !== "https:" || (net.isIP(host) && isPrivateAddress(host)) || !(host.includes(".") || net.isIP(host))) return null;
+  if (!(url.protocol === "https:" || (plain && url.protocol === "http:")) || (net.isIP(host) && isPrivateAddress(host)) || !(host.includes(".") || net.isIP(host))) return null;
   return url;
 }
 export interface OutboundRequest { method?: string; headers?: Record<string, string>; body?: string; timeoutMs?: number; maxBytes?: number }
@@ -67,3 +68,93 @@ export async function outbound(config: Hosts, address: string | URL, request: Ou
     req.end(request.body);
   });
 }
+
+// ── Überwachung: nur erreichbar oder nicht. Dieselben Netzregeln, aber http, geprüfte Weiterleitungen und offene Verbindungen (TCP) sind erlaubt ──
+export type ProbeFailure = "blocked" | "dns" | "refused" | "connect" | "timeout" | "redirects" | "cert_expired" | "cert_name" | "cert_untrusted";
+export class ProbeError extends Error {
+  code: ProbeFailure; detail: string;
+  constructor(code: ProbeFailure, detail = "") { super(code); this.code = code; this.detail = detail; }
+}
+const REDIRECTS = [301, 302, 303, 307, 308], MAX_REDIRECTS = 3;
+const bare = (host: string) => host.replace(/^\[|\]$/g, "");
+function failure(e: NodeJS.ErrnoException): ProbeError {
+  const code = e.code ?? "";
+  if (code === "CERT_HAS_EXPIRED") return new ProbeError("cert_expired");
+  if (code === "ERR_TLS_CERT_ALTNAME_INVALID") return new ProbeError("cert_name");
+  if (/CERT|SIGNATURE|ISSUER/.test(code)) return new ProbeError("cert_untrusted", code);
+  return code === "ECONNREFUSED" ? new ProbeError("refused") : code === "ETIMEDOUT" ? new ProbeError("timeout") : new ProbeError("connect", code);
+}
+/** Löst auf und prüft jede Adresse; verbunden wird genau die geprüfte. */
+async function checkedAddress(host: string, exempt: boolean) {
+  const addresses = await lookup(host, { all: true }).catch(() => { throw new ProbeError("dns"); });
+  if (!addresses.length) throw new ProbeError("dns");
+  if (!exempt && addresses.some((a) => isPrivateAddress(a.address))) throw new ProbeError("blocked");
+  return addresses[0]!;
+}
+/** Eine Frist für alles zusammen, auch Namensauflösung und Weiterleitungen */
+async function within<T>(timeoutMs: number, work: (signal: AbortSignal) => Promise<T>): Promise<T> {
+  const stop = new AbortController();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([work(stop.signal), new Promise<never>((_, reject) => { timer = setTimeout(() => { reject(new ProbeError("timeout")); }, timeoutMs); })]);
+  } finally { clearTimeout(timer); stop.abort(); }
+}
+const portable = (port: number) => Number.isInteger(port) && port >= 1 && port <= 65_535;
+/** `name:port` oder `[IPv6]:port`; wie bei Webadressen nur öffentliche Ziele oder Ausnahmen des Betreibers. */
+export function parseTcpTarget(text: string, config: Hosts): { host: string; port: number; exempt: boolean } | null {
+  const found = /^(\[[0-9a-f:.]+\]|[a-z0-9._-]+):(\d{1,5})$/i.exec(text.trim());
+  if (!found) return null;
+  const host = bare(found[1]!), port = Number(found[2]);
+  if (!portable(port)) return null;
+  const exempt = config.outboundPrivateHosts?.has(`${host}:${port}`) ?? false;
+  return exempt || (net.isIP(host) ? !isPrivateAddress(host) : host.includes(".")) ? { host, port, exempt } : null;
+}
+export const probeTcp = (config: Hosts, target: string, timeoutMs: number): Promise<void> => within(timeoutMs, async (signal) => {
+  const t = parseTcpTarget(target, config);
+  if (!t) throw new ProbeError("blocked");
+  const address = await checkedAddress(t.host, t.exempt);
+  await new Promise<void>((resolve, reject) => {
+    if (signal.aborted) return;
+    const socket = net.connect({ host: address.address, port: t.port, family: address.family }, () => { socket.destroy(); resolve(); });
+    signal.addEventListener("abort", () => { socket.destroy(); });
+    socket.on("error", (e) => { reject(failure(e)); });
+  });
+});
+
+export interface HttpProbe { method: "GET" | "HEAD"; timeoutMs: number; /** höchstens so viel Text lesen; 0 = nur Kopfzeilen */ readBytes: number; /** Diese Antwort ist gemeint, auch wenn sie weiterleitet */ expects: (status: number) => boolean }
+export interface HttpProbeResult { status: number; text: string; certExpiresAt: Date | null }
+/** Ruft eine Webadresse ab. Das Zertifikat wird immer geprüft; gemeldet wird der früheste Ablauf auf dem Weg. */
+export const probeHttp = (config: Hosts, address: string, probe: HttpProbe): Promise<HttpProbeResult> => within(probe.timeoutMs, async (signal) => {
+  let next = address, certExpiresAt: Date | null = null;
+  for (let hop = 0; ; hop++) {
+    const url = parseOutboundUrl(next, config, true);
+    if (!url) throw new ProbeError("blocked");
+    const host = bare(url.hostname), target = await checkedAddress(host, trusted(url, config));
+    const res = await new Promise<{ status: number; location: string; text: string }>((resolve, reject) => {
+      if (signal.aborted) return;
+      const secure = url.protocol === "https:";
+      const req = (secure ? https : http).request({
+        host: target.address, family: target.family, port: portOf(url), path: `${url.pathname}${url.search}`, method: probe.method, agent: false, ...(net.isIP(host) ? {} : { servername: host }),
+        headers: { host: url.host, "user-agent": "NexoraOne", accept: "*/*", "accept-encoding": "identity" },
+      }, (answer) => {
+        if (secure) {
+          const until = new Date((answer.socket as TLSSocket).getPeerCertificate().valid_to);
+          if (!Number.isNaN(until.getTime()) && (!certExpiresAt || until < certExpiresAt)) certExpiresAt = until;
+        }
+        const status = answer.statusCode ?? 0, location = answer.headers.location ?? "", chunks: Buffer[] = [];
+        let size = 0;
+        const done = () => { resolve({ status, location, text: Buffer.concat(chunks).toString("utf8") }); req.destroy(); };
+        if (!probe.readBytes || (location && REDIRECTS.includes(status) && !probe.expects(status))) { done(); return; }
+        answer.on("data", (chunk: Buffer) => { chunks.push(chunk.subarray(0, probe.readBytes - size)); size += chunk.length; if (size >= probe.readBytes) done(); });
+        answer.on("end", done);
+        answer.on("error", (e) => { reject(failure(e)); });
+      });
+      signal.addEventListener("abort", () => { req.destroy(); });
+      req.on("error", (e) => { reject(failure(e)); });
+      req.end();
+    });
+    if (!res.location || !REDIRECTS.includes(res.status) || probe.expects(res.status)) return { status: res.status, text: res.text, certExpiresAt };
+    if (hop === MAX_REDIRECTS) throw new ProbeError("redirects");
+    try { next = new URL(res.location, url).href; } catch { throw new ProbeError("redirects"); }
+  }
+});
