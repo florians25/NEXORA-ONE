@@ -1,7 +1,7 @@
 import { localDay } from "@nexora/domain";
 import AxeBuilder from "@axe-core/playwright";
 import { devices, expect, type Page, test } from "@playwright/test";
-import { expectClean, heading, login, unique, watch, mask, popinRules } from "./helpers.ts";
+import { expectClean, heading, login, unique, watch, mask, popinRules, openSection } from "./helpers.ts";
 
 // Liefermeldung durch Lieferanten, eigene Geräte, Auslagen und Abfrage der USt-IdNr.
 watch();
@@ -62,6 +62,7 @@ test("Lieferant meldet eine Teillieferung über den Link, die Bestellung zeigt s
   await guest.context().close();
 
   await page.reload();
+  await openSection(page, "Eingänge und Rechnungen");
   await expect(page.getByText("Vom Lieferanten gemeldet").filter({ visible: true }).first()).toBeVisible();
   await accessible(page);
   await shot(page, "bestellung");

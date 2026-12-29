@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
-import { expectClean, field, heading, internal, login, portalLogin, unique, watch, mask, popinRules } from "./helpers.ts";
+import { expectClean, field, heading, internal, login, portalLogin, unique, watch, mask, popinRules, openSection, headerAction } from "./helpers.ts";
 
 // Kleine Lücken im Alltag: Dateien unter ihrer Nachricht, Angebot als Datei, Exemplare beim Teilen, alte Nummern, letzter Arbeitstag, Erreichbarkeit
 watch();
@@ -62,6 +62,7 @@ test("Lieferantenangebot als Datei an der Anfrage; die Suche findet die Anfrage"
   await page.getByText("Alpen Distribution").filter({ visible: true }).first().click();
   await expect(page).toHaveURL(new RegExp(`purchase/inquiries/${id}`));
   const row = page.locator("[id$='--suppliers']").getByRole("row", { name: /Alpen Distribution/ });
+  await openSection(page, "Lieferanten");
   const [chooser] = await Promise.all([page.waitForEvent("filechooser"), row.getByRole("button", { name: "Angebot als Datei ablegen" }).click()]);
   await chooser.setFiles({ name: "Angebot Alpen.png", mimeType: "image/png", buffer: PNG });
   await expect(row.getByRole("link", { name: "Angebot Alpen.png" })).toBeVisible();
@@ -88,7 +89,7 @@ test("Lieferung teilen: Seriennummern anklicken, die Menge folgt", async ({ page
   });
   await page.route(`**/api/v1/deliveries/${ID}/split`, (route) => { sent = route.request().postDataJSON() as typeof sent; return route.fulfill({ status: 201, json: { id: ID } }); });
   await page.goto(`/#/stock/deliveries/${ID}`);
-  await page.getByRole("button", { name: "Teilen", exact: true }).click();
+  await headerAction(page, "Teilen");
   const split = mask(page, /^Teilen/), amount = split.getByRole("textbox", { name: "Neue Lieferung" }), serials = split.getByRole("combobox", { name: /Seriennummern/ });
   await expect(amount).not.toBeEditable();
   for (const n of ["SN-1", "SN-3"]) { await serials.press("F4"); await page.getByRole("option", { name: n }).click(); }
@@ -108,6 +109,7 @@ test("Bisherige Kundennummer steht am Partner und wird gefunden", async ({ page 
   await page.goto(`/#/search?q=${old}`);
   await page.getByText(name).filter({ visible: true }).first().click();
   await expect(page).toHaveURL(new RegExp(ID));
+  await openSection(page, "Stammdaten");
   await expect(field(page, "Bisherige Nummer")).toHaveValue(old);
   await shot(page, "partner");
   await accessible(page);

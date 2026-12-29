@@ -517,6 +517,7 @@ test("Lieferantenanfrage: anfragen, Angebote erfassen, vergleichen und je Artike
   await accessible(page);
 
   const quote = async (supplier: RegExp, prices: string[], shipping: string) => {
+    await openSection(page, "Lieferanten");
     await page.locator("[id$='--suppliers']").getByRole("row", { name: supplier }).getByRole("button", { name: "Angebot erfassen" }).click();
     const offer = dialog(page, /^Angebot erfassen/), fields = offer.getByRole("textbox", { name: "Einzelpreis netto" });
     for (const [i, price] of prices.entries()) await fields.nth(i).fill(price);
@@ -667,7 +668,7 @@ test("Rahmenvereinbarung: Gesamtmenge vereinbaren, abschließen und in Teilen ab
   await lines.getByRole("textbox", { name: "Menge" }).press("Tab");
   await page.getByRole("button", { name: "Positionen speichern", exact: true }).click();
   await expect(page.getByText("Gesichert").first()).toBeVisible();
-  await page.getByRole("link", { name: /^RV-/ }).first().click();
+  await page.getByRole("link", { name: /RV-/ }).first().click();
   await expect(page).toHaveURL(/purchase\/agreements\//);
   await openSection(page, "Positionen");
   await expect(row.getByRole("gridcell").last()).toHaveText(/35/);

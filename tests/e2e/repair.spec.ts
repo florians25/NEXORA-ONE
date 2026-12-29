@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { devices, expect, type Page, test } from "@playwright/test";
-import { choose, expectClean, heading, login, portalLogin, problems, unique, watch, mask, popinRules } from "./helpers.ts";
+import { choose, expectClean, heading, login, portalLogin, problems, unique, watch, mask, popinRules, openSection } from "./helpers.ts";
 
 watch();
 
@@ -45,10 +45,9 @@ test("Annahme, Diagnose, Freigabe im Portal, Reparatur, Endprüfung und Übergab
   await page.getByRole("button", { name: "Diagnose beginnen" }).click();
   await status(page, "In Diagnose");
 
-  await page.getByRole("button", { name: "Befund", exact: true }).click();
+  await page.getByRole("button", { name: "Befund eintragen" }).click();
   const findings = dialog(page, "Befund");
   await findings.getByRole("textbox", { name: /^Diagnose/ }).fill("Druckkopf verschlissen");
-  await findings.getByRole("textbox", { name: /^Ausgeführte Arbeiten/ }).fill("Druckkopf gereinigt und justiert");
   await findings.getByRole("button", { name: "Sichern" }).click();
   await expect(findings).toBeHidden();
 
@@ -95,8 +94,13 @@ test("Annahme, Diagnose, Freigabe im Portal, Reparatur, Endprüfung und Übergab
   await expect(page.getByText("Freigabe liegt vor")).toBeVisible();
   // Die Zustimmung setzt die Reparatur von selbst fort
   await status(page, "In Reparatur");
+  // Fehlen die ausgeführten Arbeiten, fragt der Schritt gleich danach
   await page.getByRole("button", { name: "Zur Endprüfung" }).click();
+  const finish = dialog(page, "Zur Endprüfung");
+  await finish.getByRole("textbox", { name: /^Ausgeführte Arbeiten/ }).fill("Druckkopf gereinigt und justiert");
+  await finish.getByRole("button", { name: "Zur Endprüfung" }).click();
   await status(page, "Endprüfung");
+  await expect(page.getByText("Druckkopf gereinigt und justiert").filter({ visible: true }).first()).toBeVisible();
   await page.getByRole("button", { name: "Prüfungen hinzufügen" }).click();
   const checks = dialog(page, "Prüfungen hinzufügen");
   await checks.getByRole("textbox", { name: /^Prüfpunkt/ }).fill("Testdruck");
@@ -105,6 +109,18 @@ test("Annahme, Diagnose, Freigabe im Portal, Reparatur, Endprüfung und Übergab
   await expect(page.getByRole("row", { name: /Testdruck/ }).getByRole("button", { name: "Bestanden" })).toBeHidden();
   await page.getByRole("button", { name: "Fertig melden" }).click();
   await status(page, "Abholbereit");
+  // Rechnung direkt aus der Reparatur; beide Vorgänge verweisen aufeinander
+  const number = (await page.getByRole("heading", { level: 1 }).filter({ visible: true }).textContent())!.split(" ")[0]!;
+  await openSection(page, "Rechnung");
+  await accessible(page);
+  await page.getByRole("button", { name: "Rechnung erstellen" }).filter({ visible: true }).last().click();
+  await expect(page).toHaveURL(/finance\/invoices\/[0-9a-f-]{36}/);
+  await expect(page.getByText("Entwurf").filter({ visible: true }).first()).toBeVisible();
+  await page.getByRole("listitem").filter({ hasText: number }).filter({ visible: true }).first().click();
+  await expect(page).toHaveURL(new RegExp(`repairs/${id}`));
+  await openSection(page, "Rechnung");
+  await expect(page.getByRole("button", { name: "Rechnung erstellen" })).toHaveCount(0);
+  await openSection(page, "Überblick");
   await page.getByRole("button", { name: "Gerät übergeben" }).click();
   const handover = dialog(page, /^Übergabe/);
   await handover.getByRole("textbox", { name: /^Empfangen von/ }).fill("Mara Linden");
@@ -133,6 +149,7 @@ test("Tafel, Liste und Rücksprung; Reparatur vom Gerät aus", async ({ page }) 
   await expect(page).toHaveURL(/Kassenterminal/);
   const { ID } = await first(page, "ConfigurationItems", "SerialNumber ne ''");
   await page.goto(`/#/assets/${ID}`);
+  await openSection(page, "Reparatur und Wartung");
   await page.getByRole("button", { name: "Zählerstand erfassen" }).click();
   const unit = `Seiten ${Date.now().toString(36).slice(-5)}`, meter = dialog(page, /^Zählerstand erfassen/);
   await meter.getByRole("textbox", { name: /^Einheit/ }).fill(unit);
@@ -210,7 +227,7 @@ for (const scheme of ["light", "dark"] as const)
     await page.emulateMedia({ colorScheme: scheme });
     await login(page, "inhaber@nordlicht.example");
     const { value } = await (await page.request.get("/odata/v4/Repairs?$filter=DeviceName eq 'Kassenterminal K3'")).json() as { value: { ID: string }[] };
-    for (const [path, shown] of [["repairs", "Kassenterminal K3"], ["repairs?mode=table", "Belegscanner DS-20"], [`repairs/${value[0]!.ID}`, "Hauptplatine Kassenterminal K3"], ["maintenance", "In diesem Monat fällig"], ["maintenance?mode=orders", /^Wiederkehrende Aufträge \(\d/], ["maintenance?mode=plans", "Quartalswartung Server"], ["spare-parts", "Fixiereinheit MX 450"], ["analytics", "Häufige Fehler"]] as const) {
+    for (const [path, shown] of [["repairs", "Kassenterminal K3"], ["repairs?mode=table", "Belegscanner DS-20"], [`repairs/${value[0]!.ID}`, "Terminal startet nur nach mehreren Versuchen."], ["maintenance", "In diesem Monat fällig"], ["maintenance?mode=orders", /^Wiederkehrende Aufträge \(\d/], ["maintenance?mode=plans", "Quartalswartung Server"], ["spare-parts", "Fixiereinheit MX 450"], ["analytics", "Häufige Fehler"]] as const) {
       await page.goto(`/#/workshop/${path}`);
       await expect(page.getByRole("heading", { level: 1 }).filter({ visible: true })).toBeVisible();
       await expect(page.getByText(shown).filter({ visible: true }).first()).toBeVisible();
