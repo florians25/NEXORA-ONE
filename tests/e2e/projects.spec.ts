@@ -110,7 +110,7 @@ test("Festpreisprojekt: planen, Balkenplan mit Tastatur, starten, melden, abnehm
     await plan.getByRole("button", { name }).click();
     const open = dialog(page, new RegExp(`^(Aufgabe|Meilenstein): ${name}$`));
     await press(open, "Stand melden");
-    const report = mask(page).last();
+    const report = dialog(page, /^Stand melden/);
     await choose(page, report, "Status", "Erledigt");
     await press(report, SAVE);
     await expect(open.getByText("Erledigt")).toBeVisible();
@@ -285,8 +285,8 @@ for (const scheme of ["light", "dark"] as const) {
     await start();
     await desk.close();
     await page.emulateMedia({ colorScheme: scheme });
-    // Ohne umbrochene Tabellenspalten: deren Zeilen zeichnet OpenUI5 ohne Rolle
-    await page.setViewportSize({ width: 1600, height: 1000 });
+    // Ohne umbrochene Tabellenspalten: deren Zeilen zeichnet OpenUI5 ohne Rolle. Rechts steht die Spalte mit Zusammenhang und Rahmen
+    await page.setViewportSize({ width: 1920, height: 1000 });
     await login(page, "inhaber@nordlicht.example");
     await page.goto("/#/projects");
     await expect(heading(page, "Projekte")).toBeVisible();
@@ -329,7 +329,7 @@ test("Planstand festhalten und vergleichen, Plan herunterladen und in ein andere
   const start = berlin(7), { id } = await desk.send<{ id: string }>("POST", `${R}/projects`, { title, billingType: "internal", startDate: start }), { id: target } = await desk.send<{ id: string }>("POST", `${R}/projects`, { title: `${title} Kopie`, billingType: "internal", startDate: start });
   const { id: phase } = await desk.send<{ id: string }>("POST", `${R}/projects/${id}/items`, { kind: "phase", name: "Aufbau" });
   await desk.send("POST", `${R}/projects/${id}/items`, { kind: "task", name: task, parentId: phase, durationDays: 2, effortMinutes: 90 });
-  await page.setViewportSize({ width: 1600, height: 1000 }); // ohne umgebrochene Tabellen, siehe docs/module/oberflaeche.md
+  await page.setViewportSize({ width: 1920, height: 1000 }); // ohne umgebrochene Tabellen, siehe docs/module/oberflaeche.md
   await login(page, "inhaber@nordlicht.example");
   await page.goto(`/#/projects/${id}`);
   await expect(heading(page, title)).toBeVisible();

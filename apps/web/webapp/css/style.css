@@ -540,6 +540,14 @@ button.nxKpi:focus-visible { outline: 2px solid var(--sapContent_FocusColor); ou
 .nxWorkSide .sapMSLI.sapMLIB.sapMLIB { min-height: 0; }
 .nxWorkSide .sapMSLIDiv.sapMSLIDiv { padding-block: 0.25rem; }
 .nxWorkSide .sapMSLIDescription.sapMSLIDescription { padding-block: 0.125rem 0; }
+/* Breite Tabellen und Balkenplan: die rechte Spalte erst zeigen, wenn beides Platz hat, vorher steht sie als Spalten darunter */
+@container (min-width: 56rem) and (max-width: 69.99rem) {
+	.maWide > .nxWork { grid-template-columns: minmax(0, 1fr); }
+	.maWide .nxWorkSide.nxStack { display: grid; grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr)); gap: 0 2rem; align-items: start; border-inline-start: none; padding-inline-start: 0; }
+}
+.nxWorkSide .nxCard .sapMLnk { line-height: 1.5rem; }
+/* Kontrast der noch offenen Schritte, auch im dunklen Design */
+.nxPath.nxPath > .sapMText:is([data-state="open"], [data-state="skipped"]) { color: var(--sapTextColor); }
 .maFilters { display: flex; flex-wrap: wrap; align-items: flex-end; }
 /* Leere Tabellen und Listen: ein Satz genügt, ohne Spaltenköpfe */
 .sapMListTbl:has(> tbody > .sapMListTblRowNoData) > thead { display: none; }

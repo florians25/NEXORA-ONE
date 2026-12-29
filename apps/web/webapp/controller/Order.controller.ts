@@ -262,7 +262,7 @@ export default class Order extends OrderBase {
 
 	// ── Leistungsnachweis ──
 	onPreview() { this.open(`${R}/service-orders/${this.orderId}/report-preview`); }
-	onCreateReport() { void this.change(() => request("POST", `${R}/service-orders/${this.orderId}/reports`, undefined, { "If-Match": this.order()["@odata.etag"]! })); }
+	onCreateReport() { this.work.open("reports"); void this.change(() => request("POST", `${R}/service-orders/${this.orderId}/reports`, undefined, { "If-Match": this.order()["@odata.etag"]! })); }
 	onOpenReport(event: Button$PressEvent) { this.open(`${R}/service-reports/${this.row<Report>(event.getSource()).ID}/pdf`); }
 	onMailReport(event: Button$PressEvent) { void this.after(mailReport(this, this.row<Report>(event.getSource()), this.json("o").getProperty("/mailTo") as string)); }
 	onConfirmReport(event: Button$PressEvent) {

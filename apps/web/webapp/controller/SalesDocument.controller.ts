@@ -86,7 +86,7 @@ export default class SalesDocument extends SalesObject {
 		if (!items.length) return pathOf(steps, 0);
 		// Lagerware rechnet die Lieferung ab; sie ist mit der Ausführung erledigt
 		const waiting = items.some((i) => (i.stocked ? this.sf.share(i.delivered, i.quantity) < 100 : has(i.openSchedule) && has(i.openBilling)));
-		return pathOf(steps, waiting ? 1 : openBilling ? 2 : 3);
+		return waiting ? pathOf(steps, 1) : pathOf(steps, 2, openBilling ? "current" : "done");
 	}
 	/** Der nächste sinnvolle Schritt als Satz */
 	private hint(d: Doc): string {
