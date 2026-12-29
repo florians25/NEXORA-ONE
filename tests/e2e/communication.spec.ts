@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Browser, type Page } from "@playwright/test";
-import { expectClean, field, heading, internal, login, portalLogin, problems, unique, watch, mask } from "./helpers.ts";
+import { expectClean, field, heading, internal, login, portalLogin, problems, unique, watch, mask, openSection } from "./helpers.ts";
 
 watch();
 const second = async (browser: Browser) => (await browser.newContext({ locale: "de-DE" })).newPage();
@@ -57,6 +57,7 @@ test("Dateien und Glocke: Kunde hängt an, Technik wird benachrichtigt, Internes
   await expect(heading(tech, title)).toBeVisible();
   expect(tech.url()).toBe(new URL(url, page.url()).href);
 
+  await openSection(tech, "Dateien");
   await files(tech).getByRole("link", { name: "Foto Büro.png" }).click();
   await expect(mask(tech).getByRole("img", { name: "Foto Büro.png" })).toBeVisible();
   await tech.keyboard.press("Escape");

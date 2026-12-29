@@ -41,8 +41,7 @@ test("Datei steht direkt unter ihrer Nachricht, im Portal und intern", async ({ 
   await tech.goto(internal(page));
   const row = tech.getByRole("listitem").filter({ has: tech.getByRole("link", { name: file }) });
   await expect(row).toHaveCount(1);
-  // Die Zeile davor ist die Nachricht
-  expect(await row.evaluate((e) => e.previousElementSibling!.textContent)).toContain(said);
+  await expect(row).toContainText(said); // Datei und Nachricht in einer Blase
   await row.scrollIntoViewIfNeeded();
   await shot(tech, "ticket");
   await accessible(tech);
