@@ -353,6 +353,7 @@ Zuerst `./nexora doctor`, dann `./nexora status` und `./nexora logs app`.
 | Port belegt | siehe [Ports](#ports) |
 | Zertifikat wird nicht ausgestellt | DNS zeigt auf den Server? Ports 80/443 von außen offen? `./nexora logs proxy` |
 | Bauen bricht ab (Speicher) | Swap einrichten oder mehr RAM; `./nexora cleanup` entfernt alte Versionen |
+| Der Assistent reagiert nicht auf Tasten | mit Strg + C abbrechen und direkt starten: `sudo nexora install`; als reiner Text: `sudo env NEXORA_PLAIN=1 nexora install` |
 | „Datenbank ist neuer als diese Anwendung“ | `./nexora update` oder passende Sicherung zurückspielen |
 | Zugang verloren | `./nexora admin reset-access --email chef@meinefirma.de` |
 | „Volume existiert, aber infra/.env fehlt“ | die gesicherte `infra/.env` zurückkopieren |

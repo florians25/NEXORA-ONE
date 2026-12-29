@@ -36,11 +36,24 @@ printf 'PORTAL|%s|%s|%s|\n' "$portal_domain" "$portal_port" "$bind"
 """
 
 
-def run(answers, plain, busy="", npm=""):
+def piped(busy, npm, plain):
+    """Wie "curl … | sudo bash": das Programm kommt über die Eingabe, das Terminal sucht install.sh"""
+    terminal = re.search(r"^terminal\(\) \{.*?^\}", open(f"{ROOT}/install.sh").read(), re.S | re.M)[0]
+    script = f'BUSY="{busy}" NPM="{npm}" NEXORA_PLAIN={int(plain)}\n{terminal}\nmain() {{\nterminal\n{RUN}\n}}\nmain "$@"\n'
+    assert script.count("\nassistant\n") == 1
+    return script.replace("\nassistant\n", '\nassistant <"$TTY"\n')
+
+
+def run(answers, plain, busy="", npm="", sudo=False):
     """answers: Liste aus (Muster im Bild, Eingabe)"""
+    script = piped(busy, npm, plain) if sudo else ""
     pid, fd = pty.fork()
     if pid == 0:
         os.environ.update(BUSY=busy, NPM=npm, NEXORA_PLAIN="1" if plain else "0", TERM="xterm", LINES="30", COLUMNS="100", LC_ALL="C.UTF-8")
+        if sudo:
+            with tempfile.NamedTemporaryFile("w", suffix=".sh", delete=False) as f:
+                f.write(script)
+            os.execvp("bash", ["bash", "--norc", "-ic", 'cat "$1" | sudo bash -s -- "$2"; rm -f "$1"', "test", f.name, ROOT])
         os.execvp("bash", ["bash", "-c", RUN, "test", ROOT])
     seen, fresh, end = "", "", time.time() + 30
     answers = list(answers)
@@ -126,6 +139,14 @@ if shutil.which("whiptail"):
     expect("Dialoge: Ausprobieren", seen, rest, "ERGEBNIS|local||3000|Testfirma|Kim Beispiel|kim@example.org|1|")
     seen, rest = run([("Wie soll", "\t\t\r")], False)
     expect("Dialoge: Abbrechen", seen, rest, "ABGEBROCHEN: Abgebrochen. Es wurde nichts eingerichtet.")
+    if subprocess.run(["sudo", "-n", "true"], capture_output=True).returncode == 0:
+        # sudo reicht hier von sich aus keine Tasten weiter; so stand der Assistent einmal unbedienbar auf der Konsole
+        seen, rest = run([("Wie soll", "\x1b[B\x1b[B\t\r"), ("Port für die Anwendung", "\r"), ("Port für das Kundenportal", "\r")] + WER, False, sudo=True)
+        expect("Dialoge über curl | sudo bash", seen, rest, "ERGEBNIS|local||3000|Testfirma|Kim Beispiel|kim@example.org|1|")
+        seen, rest = run(LOKAL + FIRMA + ENDE, True, sudo=True)
+        expect("Text über curl | sudo bash", seen, rest, "ERGEBNIS|local||3000|")
+    else:
+        print("übersprungen: sudo ohne Passwort geht hier nicht")
 else:
     print("übersprungen: whiptail ist nicht installiert")
 

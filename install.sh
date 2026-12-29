@@ -11,6 +11,26 @@ say() { printf '%s\n' "$*"; }
 die() { printf 'FEHLER: %s\n' "$*" >&2; exit 1; }
 apt_get() { DEBIAN_FRONTEND=noninteractive apt-get -o DPkg::Lock::Timeout=300 -q "$@"; }
 
+# Terminal für Rückfragen. Bei "curl | sudo bash" gibt sudo dem Programm ein eigenes Terminal, reicht aber keine Tasten
+# dorthin weiter, weil die Eingabe eine Pipe ist (Vorgabe use_pty). Dann direkt das Terminal nehmen, in dem sudo selbst läuft.
+terminal() {
+  local pid=$$ name parent found="" fd link
+  if [ ! -t 0 ]; then
+    while [ "$pid" -gt 1 ] && [ -r "/proc/$pid/status" ]; do
+      name=$(awk '/^Name:/ { print $2 }' "/proc/$pid/status") parent=$(awk '/^PPid:/ { print $2 }' "/proc/$pid/status")
+      if [ "$name" = sudo ]; then
+        for fd in 2 1; do
+          link=$(readlink "/proc/$pid/fd/$fd" 2>/dev/null || true)
+          case $link in /dev/pts/* | /dev/tty*) found=$link; break ;; esac
+        done
+      elif [ -n "$found" ]; then break; fi
+      pid=$parent
+    done
+  fi
+  if [ -n "$found" ] && { : <"$found"; } 2>/dev/null; then TTY=$found; export NEXORA_DETACH=1; else TTY=/dev/tty; fi
+  { : <"$TTY"; } 2>/dev/null
+}
+
 packages() {
   local missing=() p
   for p in git curl ca-certificates whiptail; do
@@ -47,7 +67,7 @@ swap_setup() { # Beim Bauen braucht der Server rund 4 GB Speicher
   swap=$(awk '/^SwapTotal:/ { print int($2 / 1024) }' /proc/meminfo)
   [ $((ram + swap)) -lt 3600 ] && [ ! -e /swapfile ] || return 0
   answer=nein
-  if [ "$ASK" = 1 ]; then read -r -p "Der Server hat nur $ram MB Arbeitsspeicher. Eine Auslagerungsdatei mit 3 GB anlegen, damit die Installation sicher durchläuft? (ja/nein) [ja]: " answer </dev/tty || answer=nein; fi
+  if [ "$ASK" = 1 ]; then read -r -p "Der Server hat nur $ram MB Arbeitsspeicher. Eine Auslagerungsdatei mit 3 GB anlegen, damit die Installation sicher durchläuft? (ja/nein) [ja]: " answer <"$TTY" || answer=nein; fi
   case ${answer:-ja} in
     [jJ]*)
       if (umask 077; fallocate -l 3G /swapfile) && mkswap /swapfile >/dev/null && swapon /swapfile; then
@@ -63,7 +83,7 @@ main() {
   local dir=${NEXORA_DIR:-/opt/nexora} repo=${NEXORA_REPO:-https://github.com/florians25/nexora-one.git} only=0 args=() a id codename
   ASK=0
   # Über "curl | bash" ist die Eingabe schon belegt; gefragt wird deshalb direkt am Terminal
-  if { : </dev/tty; } 2>/dev/null; then ASK=1; fi
+  if terminal; then ASK=1; fi
   for a in "$@"; do
     case $a in
       --only-packages) only=1 ;;
@@ -92,6 +112,7 @@ main() {
 
   if [ -e "$dir/nexora" ]; then
     say "== Vorhandenes Verzeichnis $dir verwenden (abgebrochene Installation fortsetzen)"
+    [ ! -d "$dir/.git" ] || git -C "$dir" pull --quiet --ff-only 2>/dev/null || say "Hinweis: Der neueste Stand ließ sich nicht holen. Es geht mit dem vorhandenen weiter."
   else
     [ ! -e "$dir" ] || [ -z "$(ls -A "$dir")" ] || die "$dir ist nicht leer. Anderes Ziel wählen: NEXORA_DIR=/pfad"
     say "== Nexora One nach $dir holen"
@@ -100,7 +121,7 @@ main() {
   if [ ! -e /usr/local/bin/nexora ] || [ -L /usr/local/bin/nexora ]; then ln -sfn "$dir/nexora" /usr/local/bin/nexora
   else say "Hinweis: /usr/local/bin/nexora gehört einem anderen Programm. Aufruf hier: $dir/nexora"; fi
 
-  if [ "$ASK" = 1 ]; then "$dir/nexora" install ${args[@]+"${args[@]}"} </dev/tty
+  if [ "$ASK" = 1 ]; then "$dir/nexora" install ${args[@]+"${args[@]}"} <"$TTY"
   else "$dir/nexora" install ${args[@]+"${args[@]}"} </dev/null; fi
 }
 # Erst wenn alles übertragen ist, beginnt die Arbeit
