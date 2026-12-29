@@ -10,6 +10,7 @@ import { requirePrincipal } from "../auth.ts";
 import { enqueue } from "../communication/jobs.ts";
 import { assertDeliverable } from "../communication/bounce.ts";
 import { effectiveMode, loadSettings, queueMail } from "../communication/mail.ts";
+import { documentRoute } from "../document-flow.ts";
 import { joinBillable, linkDocuments, splitBillable } from "../erp.ts";
 import { syncTopUps } from "../contracts/topup.ts";
 import { nextNumber } from "../fields.ts";
@@ -17,7 +18,7 @@ import { assertVersion, day as dayType, idOf, idParams, uuid } from "../rest.ts"
 import { actorName, exactNumber, hash, loadBlob, oneOf, percent, sendBlob, storeBlob, string, today } from "./base.ts";
 import { loadIssuer, loadStyle } from "../letterhead.ts";
 import { day, euro, invoicePdf, invoiceXml, TITLES, type DocumentLine, type InvoiceDocument, type PartySnapshot, type SellerSnapshot } from "./documents.ts";
-import { postInvoiceEntry } from "./ledger.ts";
+import { ledgerStart, postInvoiceEntry } from "./ledger.ts";
 import { clearItems } from "./payments.ts";
 
 // Ausgangsrechnungen: Entwurf, Steuerentscheidung, Festschreibung mit Siegelkette, Folgebelege
@@ -385,7 +386,17 @@ export async function viewInvoice(c: Client, p: Principal, id: string) {
   const list = async (sql: string) => (await c.query(sql, [id])).rows;
   const open = (await c.query(`SELECT id, version, amount, open_amount AS open, due_on::text AS "dueOn", discount_on::text AS "discountOn", dunning_level AS "dunningLevel", dunning_blocked AS "dunningBlocked" FROM open_item WHERE invoice_id = $1`, [id])).rows[0] ?? null;
   const release = (await c.query("SELECT 1 FROM finance_release WHERE revoked_at IS NULL")).rowCount! > 0;
+  // Vorgänge, aus denen abgerechnet wird: der Bezug der Rechnung und die der übernommenen Leistungen
+  const sources = (await list(`SELECT DISTINCT type, id, label FROM (SELECT reference_type AS type, reference_id AS id, reference_label AS label FROM invoice WHERE id = $1 AND reference_id IS NOT NULL
+    UNION ALL SELECT b.reference_type, b.reference_id, b.reference_label FROM invoice_item x JOIN billable_item b ON b.id = x.billable_item_id WHERE x.invoice_id = $1 AND b.reference_id IS NOT NULL) s ORDER BY label LIMIT 50`))
+    .filter((s, i, all) => all.findIndex((x) => x.id === s.id) === i).map((s) => ({ ...s, route: documentRoute(p, s.type, s.id) }));
+  // Buchungen der Rechnung und ihrer Zahlungen; nur wer Finanzen lesen darf
+  const books = p.permissions.has("finance.read");
+  const entries = books ? await list(
+    `SELECT e.id, e.entry_no AS no, e.posted_on::text AS day, e.source_type AS source, e.text, (SELECT sum(l.debit)::text FROM journal_line l WHERE l.entry_id = e.id) AS total FROM journal_entry e
+     WHERE (e.source_type = 'invoice' AND e.source_id = $1) OR (e.source_type = 'payment' AND e.source_id IN (SELECT a.payment_id FROM payment_allocation a JOIN open_item o ON o.id = a.open_item_id WHERE o.invoice_id = $1)) ORDER BY e.entry_no`) : [];
   return {
+    sources, entries, ledger: books && (await ledgerStart(c)) !== null,
     id: inv.id, version: inv.version, number: inv.number, kind: inv.kind, status: inv.status, partnerId: inv.partner_id, title: inv.title, date: inv.day, effectiveDate: doc.date, dueOn: doc.dueOn, discountOn: doc.discountOn,
     reference: { type: inv.reference_type, id: inv.reference_id, label: inv.reference_label }, orderReference: inv.order_reference, buyerReference: inv.buyer_reference, format: inv.format, shipToCountry: inv.ship_to_country, netDays: inv.net_days, discountDays: inv.discount_days,
     termsDiscountPercent: inv.terms_discount_percent, discountPercent: inv.discount_percent, paymentMethod: inv.payment_method, bankAccountId: inv.bank_account_id, mandateId: inv.mandate_id, intro: inv.intro_text, closing: inv.closing_text, internalNote: inv.internal_note,
@@ -429,15 +440,15 @@ export function invoiceRoutes(app: FastifyInstance, { db, config }: { db: Databa
     return viewInvoice(c, p, id);
   });
 
-  app.get("/api/v1/finance/billables", { config: read, schema: { tags, summary: "Offener Fakturavorrat, nach Kunde und Bezug gebündelt", querystring: { type: "object", additionalProperties: false, properties: { referenceId: { ...uuid, description: "Nur Leistungen zu diesem Vorgang" } } } } }, async (req) => db.asPrincipal(requirePrincipal(req), async (c) => ({
+  app.get("/api/v1/finance/billables", { config: read, schema: { tags, summary: "Offener Fakturavorrat, nach Kunde und Bezug gebündelt", querystring: { type: "object", additionalProperties: false, properties: { referenceId: { ...uuid, description: "Nur Leistungen zu diesem Vorgang" } } } } }, async (req) => { const p = requirePrincipal(req); return db.asPrincipal(p, async (c) => ({
     value: (await c.query(
       `SELECT b.partner_id AS "partnerId", p.name AS "partnerName", b.reference_type AS "referenceType", b.reference_id AS "referenceId", b.reference_label AS "referenceLabel", count(*) FILTER (WHERE b.status = 'open')::int AS "openCount",
               count(*) FILTER (WHERE b.status = 'blocked')::int AS "blockedCount", count(*) FILTER (WHERE b.status = 'drafted')::int AS "draftedCount", coalesce(sum(b.net_amount) FILTER (WHERE b.status = 'open'), 0)::text AS "openNet", min(b.service_from)::text AS "from", max(b.service_to)::text AS "to",
               json_agg(json_build_object('id', b.id, 'name', b.name, 'description', b.description, 'serviceFrom', b.service_from, 'serviceTo', b.service_to, 'quantity', b.quantity::text, 'unit', b.unit, 'unitPrice', b.unit_price::text, 'discountPercent', b.discount_percent::text,
                 'netAmount', b.net_amount::text, 'taxClass', b.tax_class, 'status', b.status, 'blockReason', b.block_reason, 'version', b.version, 'parts', (SELECT count(*) FROM billable_item y WHERE y.status = 'open' AND b.status = 'open' AND coalesce(y.split_from, y.id) = coalesce(b.split_from, b.id)), 'invoiceId', (SELECT x.invoice_id FROM invoice_item x WHERE x.billable_item_id = b.id)) ORDER BY b.service_from, b.created_at) AS items
        FROM billable_item b JOIN business_partner p ON p.id = b.partner_id WHERE b.status IN ('open', 'blocked', 'drafted') AND ($1::uuid IS NULL OR b.reference_id = $1)
-       GROUP BY b.partner_id, p.name, b.reference_type, b.reference_id, b.reference_label ORDER BY lower(p.name), min(b.service_from) LIMIT 500`, [(req.query as { referenceId?: string }).referenceId ?? null])).rows,
-  })));
+       GROUP BY b.partner_id, p.name, b.reference_type, b.reference_id, b.reference_label ORDER BY lower(p.name), min(b.service_from) LIMIT 500`, [(req.query as { referenceId?: string }).referenceId ?? null])).rows.map((g) => ({ ...g, route: documentRoute(p, g.referenceType, g.referenceId) })),
+  })); });
   app.post("/api/v1/finance/billables/:id/block", {
     config: write, schema: { tags, summary: "Leistung sperren (mit Begründung) oder freigeben; verlangt If-Match", params: idParams, body: { type: "object", additionalProperties: false, required: ["reason"], properties: { reason: { ...string(500), description: "leer = freigeben" } } } },
   }, async (req, reply) => {

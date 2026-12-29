@@ -32,6 +32,11 @@ export interface DocumentType {
 const types = new Map<string, DocumentType>();
 /** Module melden ihre Belegtypen beim Laden an. */
 export function registerDocumentType(type: DocumentType) { types.set(type.type, type); }
+/** Adresse eines Vorgangs in der Oberfläche; null, wenn die Person ihn nicht öffnen darf oder es keine Seite gibt */
+export function documentRoute(p: Principal, type: string, id: string | null): string | null {
+  const known = types.get(type);
+  return id && known?.route && !p.partnerId && p.permissions.has(known.permission) ? known.route.replace("{id}", id) : null;
+}
 
 const sales = { table: "sales_document", permission: "sales.read", title: "t.title", status: "t.status", date: "t.document_date", amount: { column: "t.net_total", permission: "sales.read" } };
 registerDocumentType({ ...sales, type: "quote", number: "t.number || CASE WHEN t.revision > 1 THEN '-F' || t.revision ELSE '' END", where: "t.kind = 'quote'", variant: "CASE WHEN t.estimate THEN 'estimate' END", route: "quotes/{id}" });

@@ -33,7 +33,7 @@ const COUNTS: [key: string, permission: string, sql: string][] = [
   ["stockCounts", "stock.read", "stock_count WHERE status = 'open'"],
   ["finInvoices", "invoice.internal", "invoice WHERE status = 'draft'"],
   ["finBillables", "invoice.internal", "billable_item WHERE status = 'open'"],
-  ["finOpenItems", "finance.read", "open_item WHERE open_amount <> 0"],
+  ["finOpenItems", "finance.read", "open_item WHERE side = 'receivable' AND open_amount <> 0"],
   ["finBank", "finance.read", "bank_transaction WHERE status = 'open'"],
   ["finInbound", "purchase.read", "einvoice_inbound WHERE status = 'new'"],
   ["finQuick", "finance.read", "receipt WHERE discarded_at IS NULL AND NOT EXISTS (SELECT 1 FROM receipt_entry e WHERE e.receipt_id = receipt.id)"],

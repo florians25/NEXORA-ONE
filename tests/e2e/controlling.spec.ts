@@ -39,6 +39,8 @@ test("Cockpit: Kennzahl bis zum Originalbeleg, Summe der Belege stimmt überein"
   await page.getByRole("treeitem", { name: "Controlling" }).click();
   await page.getByRole("treeitem", { name: "Cockpit" }).click();
   await expect(heading(page, "Controlling")).toBeVisible();
+  // Vier Fragen, jede mit Betrag
+  for (const question of ["Was haben wir verdient?", "Was ist noch nicht berechnet?", "Was ist noch nicht bezahlt?", "Was kommt?"]) await expect(page.getByRole("row", { name: new RegExp(question.replace("?", "\\?")) }).getByText(/€$/).first()).toBeVisible();
   const row = page.getByRole("row").filter({ has: page.getByRole("link", { name: "Umsatz", exact: true }) });
   await expect(row).toBeVisible();
   await choose(page, page, "Zeitraum", "Laufendes Jahr");

@@ -49,8 +49,7 @@ import XCTest
         press("Zur Reparatur", in: app)
         press("Diagnose beginnen", in: app)
         // Kurzer Weg zur Abholung: ohne Reparatur zurück
-        press("Anderer Schritt", in: app)
-        press("Ohne Reparatur zurückgeben", in: app)
+        pick("Ohne Reparatur zurückgeben", from: "Anderer Schritt", in: app)
         write("Papier war falsch eingelegt", into: "Begründung", in: app)
         confirm("Sichern", in: app)
         XCTAssertTrue(app.buttons["Übergeben"].waitForExistence(timeout: 20))

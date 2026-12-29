@@ -2,13 +2,13 @@
 	<f:DynamicPage id="page">
 		<f:title><f:DynamicPageTitle>
 			<f:heading><Title text="{i18n>fin.ledger}" level="H1"/></f:heading>
-			<f:actions><Button text="{i18n>acc.post}" type="Emphasized" press=".onPost" visible="{= !!${l>/active} &amp;&amp; !!${session>/can/finance_write} }"/><Button text="{i18n>fin.exportDatev}" press=".onDatev" visible="{= !!${l>/active} }"/><Button text="{i18n>fin.exportAudit}" press=".onAudit"/></f:actions>
+			<f:actions><Button text="{i18n>acc.post}" type="Emphasized" press=".onPost" visible="{= !!${l>/active} &amp;&amp; !!${session>/can/finance_write} }"/><Button text="{i18n>fin.exportDatev}" press=".onDatev" visible="{= !!${l>/active} }"/><Button text="{i18n>fin.exportAudit}" press=".onAudit" visible="{= !!${l>/active} }"/></f:actions>
 		</f:DynamicPageTitle></f:title>
 		<f:header><f:DynamicPageHeader pinnable="false">
 			<FlexBox wrap="Wrap" alignItems="End" class="nxTiles"><core:InvisibleText id="tabLabel" text="{i18n>fin.view}"/>
 				<SegmentedButton id="tab" ariaLabelledBy="tabLabel" selectedKey="{l>/tab}" selectionChange=".onFilter" visible="{= !!${l>/active} }"><items><SegmentedButtonItem key="balances" width="7rem" text="{i18n>fin.balances}"/><SegmentedButtonItem key="journal" width="7rem" text="{i18n>fin.journal}"/><SegmentedButtonItem key="periods" width="7rem" text="{i18n>fin.periods}"/></items></SegmentedButton>
-				<VBox><Label text="{i18n>fin.from}" labelFor="from"/><DatePicker id="from" value="{l>/from}" valueFormat="yyyy-MM-dd" displayFormat="medium" change=".onFilter" width="10rem"/></VBox>
-				<VBox><Label text="{i18n>fin.to}" labelFor="to"/><DatePicker id="to" value="{l>/to}" valueFormat="yyyy-MM-dd" displayFormat="medium" change=".onFilter" width="10rem"/></VBox>
+				<VBox visible="{= !!${l>/active} }"><Label text="{i18n>fin.from}" labelFor="from"/><DatePicker id="from" value="{l>/from}" valueFormat="yyyy-MM-dd" displayFormat="medium" change=".onFilter" width="10rem"/></VBox>
+				<VBox visible="{= !!${l>/active} }"><Label text="{i18n>fin.to}" labelFor="to"/><DatePicker id="to" value="{l>/to}" valueFormat="yyyy-MM-dd" displayFormat="medium" change=".onFilter" width="10rem"/></VBox>
 			</FlexBox>
 		</f:DynamicPageHeader></f:header>
 		<f:content>

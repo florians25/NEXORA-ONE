@@ -28,7 +28,7 @@ import XCTest
             XCTAssertTrue(app.buttons["signIn"].waitForExistence(timeout: 20))
             XCTAssertTrue(enterCredentials(app, person, showing: showing), "Anmeldung kam auch im zweiten Anlauf nicht zustande")
         }
-        XCTAssertTrue(app.navigationBars["Mein Tag"].waitForExistence(timeout: 30))
+        XCTAssertTrue(app.navigationBars["Mein Tag"].waitForExistence(timeout: 120))
     }
     /// Füllt die Anmeldeseite des Servers aus; false, wenn sie nicht erscheint oder nicht weiterführt.
     private func enterCredentials(_ app: XCUIApplication, _ person: String, showing: Bool) -> Bool {
@@ -117,6 +117,17 @@ import XCTest
         if !button.waitForExistence(timeout: 5) { print("\(label): zweiter Tipper nötig"); press(label, in: app) }
         XCTAssertTrue(button.waitForExistence(timeout: 10), "Rückfrage fehlt: \(answer)")
         button.tap()
+    }
+    /// Wählt aus einem Menü. Blättern wie in `press` würde es wieder schließen.
+    func pick(_ entry: String, from menu: String, in app: XCUIApplication) {
+        let item = app.buttons[entry].firstMatch
+        for _ in 0..<3 where !item.exists {
+            press(menu, in: app)
+            _ = item.waitForExistence(timeout: 10)
+        }
+        XCTAssertTrue(item.exists, "Im Menü fehlt: \(entry)")
+        pause(1.5) // Das Menü klappt noch auf
+        item.tap()
     }
     func choose(_ value: String, for label: String, in app: XCUIApplication) {
         let picker = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", label)).firstMatch

@@ -1,5 +1,4 @@
 import type { Link$PressEvent } from "sap/m/Link";
-import type Event from "sap/ui/base/Event";
 import type Control from "sap/ui/core/Control";
 import { request } from "../service/Api";
 import FinanceBase, { F, total } from "./FinanceBase";
@@ -16,7 +15,7 @@ const BUCKETS = ["current", "d30", "d60", "d90", "older"];
  */
 export default class FinOverview extends FinanceBase {
 	onInit() {
-		this.setJson("d", { loading: true, kpis: [], due: [], aging: [], weekLabels: [], weekSeries: [], monthLabels: [], monthSeries: [], counts: {} });
+		this.setJson("d", { loading: true, todo: [], due: [], aging: [], weekLabels: [], weekSeries: [], monthLabels: [], monthSeries: [], counts: {} });
 		this.onRoute("finOverview", () => void this.load());
 	}
 	onRefresh() { void this.load(); }
@@ -24,22 +23,19 @@ export default class FinOverview extends FinanceBase {
 		this.json("d").setProperty("/loading", true);
 		await this.run(async () => {
 			const o = await request<Overview>("GET", `${F}/overview`), { money } = this.ff, t = (k: string, ...a: string[]) => this.text(k, a);
-			const kpi = (label: string, value: string, hint: string, to: string, state = "None") => ({ label: t(label), value, hint, to, state });
-			const late = (v: string) => (v === "0.00" || v === "0" ? "None" : "Error");
+			const task = (key: string, count: number, to: string, amount: string | null = null, state = "None") => ({ title: t(`fin.todo.${key}`), step: t(`fin.todo.${key}.step`), count, to, amount, state });
+			const late = (side: string) => o.buckets.filter((b) => b.side === side && b.bucket !== "current").reduce((n, b) => n + b.count, 0);
 			// Balken zeigen ganze Euro; genaue Beträge stehen in Listen und Kennzahlen
 			const euro = (v: string) => Math.max(0, Math.round(Number(v)));
 			const bucket = (side: string, key: string) => o.buckets.filter((b) => b.side === side && b.bucket === key).map((b) => b.total);
 			this.patch(this.json("d"), {
 				...o, loading: false,
 				smallText: o.smallBusiness ? t("fin.smallBusiness", money(o.smallBusiness.previousTurnover), money(o.smallBusiness.limits.previousYear), money(o.smallBusiness.currentTurnover), money(o.smallBusiness.limits.currentYear)) : "",
-				kpis: [
-					kpi("fin.receivables", money(o.receivable.open), t("fin.kpi.open"), "finOpenItems"), kpi("fin.kpi.overdue", money(o.receivable.overdue), t("fin.kpi.overdueHint"), "finOpenItems?due=overdue", late(o.receivable.overdue)),
-					kpi("fin.payables", money(o.payable.open), t("fin.kpi.payableHint", money(o.payable.overdue)), "finOpenItems?side=payable", late(o.payable.overdue)),
-					kpi("fin.kpi.bank", money(o.bank.total), o.bank.total === null ? t("fin.kpi.bankNone") : t("fin.kpi.bankHint", this.ff.day(o.bank.oldest)), "finBank"),
-					kpi("fin.billables", money(o.counts.billableNet), t("fin.kpi.billableHint", String(o.counts.billables)), "finBillables", o.counts.billables ? "Warning" : "None"),
-					kpi("fin.kpi.drafts", String(o.counts.drafts), t("fin.kpi.draftsHint"), "finInvoices?status=draft"), kpi("fin.kpi.transactions", String(o.counts.transactions), t("fin.kpi.transactionsHint"), "finBank", o.counts.transactions ? "Warning" : "None"),
-					...(this.may("purchase.read") ? [kpi("fin.kpi.inbound", String(o.counts.inbound), t("fin.kpi.inboundHint"), "finInbound", o.counts.inbound ? "Warning" : "None")] : [])
-				],
+				bankText: o.bank.total === null ? t("fin.kpi.bankNone") : `${money(o.bank.total)}, ${t("fin.kpi.bankHint", this.ff.day(o.bank.oldest))}`,
+				todo: [
+					task("overdue", late("receivable"), "finDunning", o.receivable.overdue, "Error"), task("billables", o.counts.billables, "finBillables", o.counts.billableNet), task("drafts", o.counts.drafts, "finInvoices?status=draft"), task("transactions", o.counts.transactions, "finBank"),
+					...(this.may("purchase.read") ? [task("inbound", o.counts.inbound, "finInbound"), task("supplier", o.counts.supplierInvoices, "supplierInvoices?status=received,review")] : []), task("payable", late("payable"), "finOpenItems?side=payable&due=overdue", o.payable.overdue, "Error")
+				].filter((x) => x.count > 0),
 				weekLabels: o.weeks.map((w) => this.ff.day(w.week).slice(0, 6)), monthLabels: o.revenue.map((m) => this.ff.month(m.month)),
 				weekSeries: [{ css: "nxFill1", label: t("fin.incoming"), values: o.weeks.map((w) => euro(w.incoming)) }, { css: "nxFill2", label: t("fin.outgoing"), values: o.weeks.map((w) => euro(w.outgoing)) }],
 				monthSeries: [{ css: "nxFill1", label: t("fin.revenueNet"), values: o.revenue.map((m) => euro(m.net)) }],
@@ -49,7 +45,10 @@ export default class FinOverview extends FinanceBase {
 		this.json("d").setProperty("/loading", false);
 	}
 	private go(to: string) { const [route, query] = to.split("?"); this.router().navTo(route, query ? { "?query": Object.fromEntries(new URLSearchParams(query)) } : {}); }
-	onKpi(event: Event<object, Control>) { this.go(event.getSource().getBindingContext("d")!.getProperty("to") as string); }
+	onTodo(event: { getSource(): Control }) { this.go(this.row<{ to: string }>(event, "d").to); }
+	onReceivables() { this.go("finOpenItems"); }
+	onPayables() { this.go("finOpenItems?side=payable"); }
+	onBank() { this.go("finBank"); }
 	onFinanceNavLink(event: Link$PressEvent) { this.go(String(event.getSource().data("to"))); }
 	onCreate() { this.router().navTo("finInvoices", { "?query": { newFor: "1" } }); }
 }

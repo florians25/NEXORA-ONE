@@ -28,6 +28,16 @@
 					</VBox>
 					<core:InvisibleText id="noticeLabel" text="{i18n>fin.selectNotice}"/><core:InvisibleText id="noticeItems" text="{i18n>fin.items}"/>
 				</VBox>
+				<Table id="overdue" visible="{= !${d>/run} }" autoPopinMode="true" noDataText="{i18n>fin.noOverdue}" ariaLabelledBy="overdueTitle" items="{path: 'd>/overdue', templateShareable: false}">
+					<headerToolbar><Toolbar><Title id="overdueTitle" text="{i18n>fin.overdueInvoices} ({d>/overdue/length}): {path: 'd>/overdueTotal', formatter: '.ff.money'}" level="H2"/></Toolbar></headerToolbar>
+					<columns><Column importance="High" width="9rem"><Text text="{i18n>number}"/></Column><Column importance="High"><Text text="{i18n>customer}"/></Column><Column importance="High" width="12rem"><Text text="{i18n>fin.due}"/></Column><Column importance="Medium" width="12rem"><Text text="{i18n>fin.lastReminder}"/></Column><Column importance="High" width="8rem" hAlign="End"><Text text="{i18n>fin.openAmount}"/></Column></columns>
+					<items><ColumnListItem>
+						<Link text="{d>number}" press=".onOpenInvoice" app:id="{d>invoiceId}" enabled="{= !!${d>invoiceId} }"/><Link text="{d>partnerName}" press=".onOpenFinPartner" app:id="{d>partnerId}" wrapping="true"/>
+						<VBox><Text text="{path: 'd>dueOn', formatter: '.ff.day'}"/><ObjectStatus state="Error" text="{path: 'd>daysOverdue', formatter: '.ff.overdue'}"/></VBox>
+						<VBox><Text text="{= ${d>dunningLevel} > 0 ? ${path: 'd>dunningLevel', formatter: '.ff.level'} : ${i18n>fin.notReminded} }"/><Text class="nxMuted" text="{path: 'd>lastDunnedOn', formatter: '.ff.dayOrEmpty'}" visible="{= !!${d>lastDunnedOn} }"/><ObjectStatus state="Warning" text="{i18n>fin.dunningBlocked}" visible="{= !!${d>dunningBlocked} }"/></VBox>
+						<Text text="{path: 'd>open', formatter: '.ff.money'}" wrapping="false"/>
+					</ColumnListItem></items>
+				</Table>
 				<Table id="table" autoPopinMode="true" noDataText="{i18n>fin.noDunning}" ariaLabelledBy="tableTitle" items="{path: 'd>/runs', templateShareable: false}">
 					<headerToolbar><Toolbar><Title id="tableTitle" text="{i18n>fin.dunningRuns} ({d>/runs/length})" level="H2"/></Toolbar></headerToolbar>
 					<columns><Column importance="High"><Text text="{i18n>number}"/></Column><Column importance="High"><Text text="{i18n>fin.day}"/></Column><Column importance="High"><Text text="{i18n>status}"/></Column><Column importance="Low" hAlign="End"><Text text="{i18n>fin.letters}"/></Column><Column importance="Medium" hAlign="End"><Text text="{i18n>fin.openAmount}"/></Column></columns>

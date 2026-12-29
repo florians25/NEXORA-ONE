@@ -119,13 +119,32 @@ test("Freigabe eintragen, festschreiben, Zahlung abgleichen, stornieren und Frei
   await press(release, "Freigabe eintragen");
   await expect(page.getByRole("heading", { name: "Festschreiben ist freigegeben" })).toBeVisible();
 
+  // Ein Schritt: festschreiben und senden; eine falsche Adresse verhindert beides
   await createInvoice(page, unique("Festschreiben"));
-  await press(page, "Festschreiben");
-  await press(page.getByRole("alertdialog"), "Festschreiben");
+  await press(page, "Festschreiben und senden");
+  const send = dialog(page, "Festschreiben und senden");
+  await expect(send.getByText(/unveränderlich/)).toBeVisible();
+  await fill(send, "Empfänger (E-Mail)", "keine-adresse");
+  await press(send, "Festschreiben und senden");
+  await expect(page.getByText("Bitte eine gültige E-Mail-Adresse eingeben.").first()).toBeVisible();
+  const problem = page.getByRole("alertdialog");
+  if (await problem.isVisible()) await press(problem, "Schließen");
+  await fill(send, "Empfänger (E-Mail)", "rechnung@lindental.example");
+  await press(send, "Festschreiben und senden");
+  await expect(send).toBeHidden();
+  // Ohne eingerichteten Versand bleibt die Rechnung festgeschrieben, und die Seite sagt es
+  const sent = page.getByText("Rechnung ist festgeschrieben", { exact: false }).first(), unsent = page.getByText(/festgeschrieben, aber noch nicht gesendet/);
+  await expect(sent.or(unsent)).toBeVisible();
+  if (await unsent.isVisible()) {
+    await press(page.getByRole("alertdialog"), "OK");
+    expect(problems.get(page)!.splice(0)).toEqual([expect.stringMatching(/^409 .*\/send$/)]);
+  }
   const title = page.getByRole("heading", { name: /^Rechnung RE-\d+$/, level: 1 });
   await expect(title).toBeVisible();
   const number = /RE-\d+/.exec((await title.textContent())!)![0], url = page.url();
   await expect(page.getByRole("button", { name: "Position hinzufügen" }).filter({ visible: true })).toHaveCount(0);
+  // Danach führt genau ein Knopf weiter: die Zahlung
+  await expect(page.getByRole("button", { name: "Zahlung erfassen" }).filter({ visible: true }).first()).toBeVisible();
 
   // Kontoauszug mit Teilzahlung einlesen und Vorschlag übernehmen
   const today = await page.evaluate(() => new Intl.DateTimeFormat("de-DE", { timeZone: "Europe/Berlin", day: "2-digit", month: "2-digit", year: "numeric" }).format(new Date()));
@@ -173,14 +192,41 @@ test("Freigabe eintragen, festschreiben, Zahlung abgleichen, stornieren und Frei
 test("Fakturavorrat zeigt eine Vorschau, ohne etwas anzulegen", async ({ page }) => {
   await login(page, "buchhaltung@nordlicht.example");
   await page.goto("/#/finance/billables");
+  await expect(page.getByRole("row", { name: /Anfahrt Zone 1/ })).toHaveCount(0);
+  await press(page, "Alle aufklappen");
   await page.getByRole("row", { name: /Anfahrt Zone 1/ }).getByRole("checkbox").click();
   await press(page, "Vorschau");
   const preview = dialog(page, /Vorschau/);
   await expect(preview.getByText(/46,41/)).toBeVisible();
-  await accessible(page);
+  // Die Liste dahinter ist gesperrt; am Dialogrand halb verdeckte Zeilen wertet axe sonst als zu kleines Ziel
+  await accessible(page, [".nxBillables"]);
   await preview.getByRole("button", { name: /Schließen|Abbrechen/ }).click();
   await expect(preview).toBeHidden();
   await expect(page.getByRole("row", { name: /Anfahrt Zone 1/ })).toBeVisible();
+  expectClean(page);
+});
+
+test("Mehrere Vorgänge eines Kunden werden zu einer Rechnung", async ({ page }) => {
+  await login(page, "buchhaltung@nordlicht.example");
+  const { body } = await api(page, "GET", `${F}/billables`);
+  const groups = (body as unknown as { value: { partnerId: string; partnerName: string; items: unknown[] }[] }).value;
+  const customer = groups.find((g) => groups.filter((o) => o.partnerId === g.partnerId).length > 1)!, mine = groups.filter((g) => g.partnerId === customer.partnerId);
+  await page.goto("/#/finance/billables");
+  const rows = page.getByRole("row", { name: new RegExp(customer.partnerName) });
+  await expect(rows).toHaveCount(mine.length);
+  for (const i of [0, 1]) await rows.nth(i).getByRole("checkbox").click();
+  await page.setViewportSize({ width: 1280, height: 3600 });
+  await accessible(page);
+  await press(page, "Rechnung aus Auswahl");
+  await expect(heading(page, "Rechnung (Entwurf)")).toBeVisible();
+  const id = page.url().split("/").pop()!, invoice = (await api(page, "GET", `/api/v1/invoices/${id}`)).body as unknown as { version: number; items: unknown[] };
+  expect(invoice.items.length).toBeGreaterThan(1);
+  // Verwerfen gibt alles in den Vorrat zurück
+  await headerAction(page, "Verwerfen");
+  await press(page.getByRole("alertdialog"), "Verwerfen");
+  await expect(heading(page, "Ausgangsrechnungen")).toBeVisible();
+  await page.goto("/#/finance/billables");
+  await expect(rows).toHaveCount(mine.length);
   expectClean(page);
 });
 

@@ -1,11 +1,15 @@
-<mvc:View controllerName="nexora.web.controller.CtlCockpit" class="mcFlat" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:core="sap.ui.core" xmlns:f="sap.f" xmlns:nx="nexora.web.control" xmlns:app="http://schemas.sap.com/sapui5/extension/sap.ui.core.CustomData/1">
+<mvc:View controllerName="nexora.web.controller.CtlCockpit" class="mcFlat" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:core="sap.ui.core" xmlns:f="sap.f" xmlns:app="http://schemas.sap.com/sapui5/extension/sap.ui.core.CustomData/1">
 	<f:DynamicPage id="page">
 		<f:title><f:DynamicPageTitle><f:heading><Title text="{i18n>ctl.title}" level="H1"/></f:heading><f:snappedContent><Text text="{d>/rangeText}"/></f:snappedContent><f:expandedContent><Text text="{d>/rangeText}"/></f:expandedContent>
 			<f:actions><Button id="monthly" text="{i18n>ctl.monthly}" icon="sap-icon://pdf-attachment" press=".onMonthly"/><Button icon="sap-icon://refresh" type="Transparent" tooltip="{i18n>hm.refresh}" press=".onRefresh"/></f:actions></f:DynamicPageTitle></f:title>
 		<f:header><f:DynamicPageHeader pinnable="false"><core:Fragment fragmentName="nexora.web.fragment.CtlFilter" type="XML"/></f:DynamicPageHeader></f:header>
 		<f:content>
 			<VBox renderType="Bare" class="nxStack" busy="{d>/loading}" busyIndicatorDelay="400">
-				<FlexBox id="kpis" class="nxKpis" renderType="Bare" items="{path: 'd>/kpis', templateShareable: false}"><nx:Kpi label="{d>label}" value="{d>value}" hint="{d>hint}" state="{d>state}" press=".onKpi"/></FlexBox>
+				<Table id="answers" class="nxAnswers" contextualWidth="Auto" autoPopinMode="true" ariaLabelledBy="answersLabel" items="{path: 'd>/answers', templateShareable: false}">
+					<columns><Column importance="High" width="15rem"><Text text="{i18n>ctl.answer.question}"/></Column><Column importance="High" width="9rem" hAlign="End"><Text text="{i18n>ctl.answer.amount}"/></Column><Column importance="Medium"><Text text="{i18n>ctl.answer.detail}"/></Column></columns>
+					<items><ColumnListItem type="Navigation" press=".onAnswer"><Text text="{d>question}" class="salStrong"/><ObjectNumber number="{d>value}" state="{d>state}"/><Text text="{d>detail}"/></ColumnListItem></items>
+				</Table>
+				<core:InvisibleText id="answersLabel" text="{i18n>ctl.answer.title}"/>
 				<VBox renderType="Bare" class="nxCard">
 					<HBox renderType="Bare" class="nxCardHead"><Title id="actionsTitle" text="{i18n>ctl.actions}" level="H2"/></HBox>
 					<List id="actions" ariaLabelledBy="actionsTitle" noDataText="{i18n>ctl.nothingToDo}" items="{path: 'd>/actions', templateShareable: false}">
@@ -33,7 +37,7 @@
 					</VBox>
 					<VBox renderType="Bare" class="nxCard" visible="{d>/hasPeople}">
 						<Table id="people" contextualWidth="Auto" autoPopinMode="true" popinLayout="GridSmall" ariaLabelledBy="peopleTitle" items="{path: 'd>/peopleRows', templateShareable: false}">
-							<headerToolbar><Toolbar><Title id="peopleTitle" text="{i18n>ctl.utilisation}" level="H2"/></Toolbar></headerToolbar>
+							<headerToolbar><Toolbar><Title id="peopleTitle" text="{i18n>ctl.utilisation}: {d>/teamText}" level="H2" wrapping="true"/></Toolbar></headerToolbar>
 							<columns><Column importance="High"><Text text="{i18n>time.person}"/></Column><Column importance="Medium" width="7rem" hAlign="End"><Text text="{i18n>ctl.billable}"/></Column><Column importance="Medium" width="6.5rem" hAlign="End"><Text text="{i18n>ctl.capacity}"/></Column><Column importance="High" width="5rem" hAlign="End"><Text text="{i18n>ctl.share}"/></Column></columns>
 							<items><ColumnListItem><VBox><Link text="{d>name}" enabled="{= !!${session>/can/controlling_rates} }" press=".onDetail" app:type="user" app:id="{d>id}"/></VBox><Text textAlign="End" text="{path: 'd>billable', formatter: '.cf.hours'}"/><Text textAlign="End" text="{path: 'd>capacity', formatter: '.cf.hours'}"/><ObjectNumber number="{path: 'd>percent', formatter: '.cf.percent'}"/></ColumnListItem></items>
 						</Table>

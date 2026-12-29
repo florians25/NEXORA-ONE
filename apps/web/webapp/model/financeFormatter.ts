@@ -30,6 +30,9 @@ export default {
 	kind: code("fin.kind."),
 	status: code("fin.status."),
 	statusState: (s: string | null) => (s === "issued" ? ValueState.Success : s === "test" ? ValueState.Warning : ValueState.Information),
+	/** Stand einer Rechnung in Listen; `status` bindet nur mit, was Sammelaktionen brauchen */
+	state: code("fin.state."),
+	stateColor: (s: string | null) => (s === "overdue" ? ValueState.Error : s === "paid" ? ValueState.Success : s === "test" ? ValueState.Warning : s === "draft" || s === "partial" ? ValueState.Information : ValueState.None),
 	treatment: code("fin.tax."),
 	review: code("fin.review."),
 	scheme: code("fin.scheme."),

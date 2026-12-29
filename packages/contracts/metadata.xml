@@ -1705,6 +1705,7 @@
         <Property Name="Number" Type="Edm.String" MaxLength="40"/>
         <Property Name="Kind" Type="Edm.String" Nullable="false" MaxLength="20"/>
         <Property Name="Status" Type="Edm.String" Nullable="false" MaxLength="20"/>
+        <Property Name="State" Type="Edm.String" Nullable="false" MaxLength="20"/>
         <Property Name="PartnerID" Type="Edm.Guid" Nullable="false"/>
         <Property Name="Title" Type="Edm.String" Nullable="false" MaxLength="200"/>
         <Property Name="InvoiceDate" Type="Edm.Date"/>
@@ -2937,6 +2938,7 @@
       <Annotations Target="nexora.Invoice/Number"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
       <Annotations Target="nexora.Invoice/Kind"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
       <Annotations Target="nexora.Invoice/Status"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
+      <Annotations Target="nexora.Invoice/State"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
       <Annotations Target="nexora.Invoice/PartnerID"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
       <Annotations Target="nexora.Invoice/Title"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
       <Annotations Target="nexora.Invoice/InvoiceDate"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
