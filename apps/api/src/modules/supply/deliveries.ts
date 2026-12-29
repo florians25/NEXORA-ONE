@@ -124,7 +124,7 @@ async function assertComplete(c: Client, documentId: string, lines: { salesItemI
     if (compare(lines.filter((l) => l.salesItemId === s.id).reduce((sum, l) => add(sum, l.quantity), "0"), s.open) < 0) throw new AppError(409, "COMPLETE_ONLY");
 }
 /** Ordnet eingegebene Positionen ihren Aufträgen zu und löst Nummern in Exemplare und Chargen auf. */
-async function resolveLines(c: Client, p: Principal, documentIds: string[], items: LineInput[], deliveryId: string | null = null): Promise<Line[]> {
+export async function resolveLines(c: Client, p: Principal, documentIds: string[], items: LineInput[], deliveryId: string | null = null): Promise<Line[]> {
   const lines: Line[] = [], used: Line[] = [];
   for (const [index, x] of items.entries()) {
     const supply = (await c.query(
@@ -231,6 +231,18 @@ async function splitDelivery(c: Client, p: Principal, deliveryId: string, ifMatc
   return insertDraft(c, p, { id: goOrders[0]!, partner_id: d.partner_id }, { ...old, ...b }, go, { from: d.id, status: d.status });
 }
 
+interface OrderHead { partnerId: string; contactId?: string | null | undefined; siteId?: string | null | undefined; title: string; customerReference?: string | undefined; paymentTermId: string | null; day: string }
+/** Legt im Hintergrund den Auftrag an, zu dem eine Lieferung oder ein Ladenverkauf gehört */
+export async function openOrder(c: Client, p: Principal, h: OrderHead, lines: ReturnType<typeof complete>[]): Promise<{ id: string; number: string; items: { id: string; quantity: string }[] }> {
+  const text = await paperText(c, "order"), number = await nextNumber(c, "sales_order");
+  const id = (await c.query(
+    `INSERT INTO sales_document (tenant_id, kind, number, partner_id, contact_id, site_id, title, status, document_date, delivery_date, customer_reference, payment_term_id, owner_id, intro, closing, from_delivery)
+     VALUES ($1,'order',$2,$3,$4,$5,$6,'open',$7,$7,$8,$9,$10,$11,$12,true) RETURNING id`,
+    [p.tenantId, number, h.partnerId, h.contactId ?? null, h.siteId ?? null, h.title, h.day, h.customerReference?.trim() ?? "", h.paymentTermId, p.userId, text.intro, text.closing])).rows[0].id as string;
+  await saveItems(c, p, await lockDocument(c, id, "order"), lines);
+  return { id, number, items: (await c.query("SELECT id, quantity::text FROM sales_item WHERE document_id = $1 ORDER BY position", [id])).rows };
+}
+
 interface DirectInput extends Head { partnerId: string; free?: boolean; customerReference?: string; items: { productId: string; quantity: string }[] }
 /**
  * Lieferung ohne vorherigen Kundenauftrag: Der Auftrag entsteht im Hintergrund mit den Preisen des Kunden. So laufen Bestand, Lieferschein,
@@ -248,13 +260,7 @@ async function directDelivery(c: Client, p: Principal, b: DirectInput): Promise<
     const price = b.free ? { unitPrice: "0", discountPercent: "0" } : await priceFor(c, product, b.partnerId, x.quantity, now);
     lines.push(complete({ kind: "item", productId: product.id, name: product.name, description: product.description, quantity: x.quantity, unit: product.unit, unitCode: product.unit_code, taxClass: product.tax_class, unitPrice: price.unitPrice, discountPercent: price.discountPercent }));
   }
-  const text = await paperText(c, "order"), number = await nextNumber(c, "sales_order");
-  const id = (await c.query(
-    `INSERT INTO sales_document (tenant_id, kind, number, partner_id, contact_id, site_id, title, status, document_date, delivery_date, customer_reference, payment_term_id, owner_id, intro, closing, from_delivery)
-     VALUES ($1,'order',$2,$3,$4,$5,$6,'open',$7,$7,$8,$9,$10,$11,$12,true) RETURNING id`,
-    [p.tenantId, number, b.partnerId, b.contactId ?? null, b.siteId ?? null, b.free ? "Lieferung ohne Berechnung" : "Lieferung ohne Auftrag", now, b.customerReference?.trim() ?? "", partner.payment_term_id, p.userId, text.intro, text.closing])).rows[0].id as string;
-  await saveItems(c, p, await lockDocument(c, id, "order"), lines);
-  const items = (await c.query("SELECT id, quantity::text FROM sales_item WHERE document_id = $1 ORDER BY position", [id])).rows as { id: string; quantity: string }[];
+  const { id, items } = await openOrder(c, p, { partnerId: b.partnerId, contactId: b.contactId, siteId: b.siteId, title: b.free ? "Lieferung ohne Berechnung" : "Lieferung ohne Auftrag", customerReference: b.customerReference, paymentTermId: partner.payment_term_id, day: now }, lines);
   const picked = await resolveLines(c, p, [id], items.map((i) => ({ salesItemId: i.id, quantity: i.quantity })));
   return { ...await insertDraft(c, p, { id, partner_id: b.partnerId }, b, picked), salesDocumentId: id };
 }

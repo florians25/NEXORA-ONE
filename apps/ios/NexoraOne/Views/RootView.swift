@@ -5,12 +5,15 @@ enum Route: Hashable {
     case order(ObjectID), ticket(ObjectID), repair(ObjectID), device(ObjectID), serial(ObjectID), product(ObjectID), count(ObjectID), stockCount(ObjectID), picking(ObjectID)
     /// Mit Lagerort: Vorschlag für eine neue Zählung
     case stockCounts(ObjectID?)
+    /// Laden: Arbeitsplatz am Tresen, ein Kunde mit seinen Vorgängen, das Ergebnis einer Annahme und eines Verkaufs
+    case counter, customer(CounterCustomer), received(ObjectID), sold(SaleResult)
     case repairs, batch, counts, stock, pickings, receipts
 }
 
 struct RootView: View {
-    enum Tab: Hashable { case today, orders, scan, tickets, more }
+    enum Tab: Hashable { case today, counter, orders, scan, tickets, more }
     @Environment(AppModel.self) private var model
+    @Environment(\.horizontalSizeClass) private var width
     @State private var tab = Tab.today
     @State private var ticketPath: [Route] = []
     @State private var scanPath: [Route] = []
@@ -18,9 +21,10 @@ struct RootView: View {
     private struct StoppedTimer: Identifiable { let id: ObjectID }
 
     var body: some View {
-        let timer = model.workspace?.snapshot.timer
+        let timer = model.workspace?.snapshot.timer, hasCounter = width == .regular && model.workspace?.snapshot.may("repair.read") == true
         TabView(selection: $tab) {
             Stack { TodayView() }.tabItem { Label(L("tab.today"), systemImage: "sun.max") }.tag(Tab.today)
+            if hasCounter { CounterWorkspace().tabItem { Label(L("counter.title"), systemImage: "storefront") }.tag(Tab.counter) }
             Stack { AppointmentsView() }.tabItem { Label(L("tab.orders"), systemImage: "calendar") }.tag(Tab.orders)
             NavigationStack(path: $scanPath) { ScanHubView(path: $scanPath).destinations().noticeBanner() }.tabItem { Label(L("tab.scan"), systemImage: "qrcode.viewfinder") }.tag(Tab.scan)
             NavigationStack(path: $ticketPath) { TicketsView().destinations().noticeBanner() }.tabItem { Label(L("tab.tickets"), systemImage: "tray.full") }.tag(Tab.tickets)
@@ -31,6 +35,8 @@ struct RootView: View {
             if #available(iOS 26, *), let timer { TimerBar(timer: timer) { tab = .today } onStop: { stopping = StoppedTimer(id: timer.id) } }
         }
         .sheet(item: $stopping) { StopTimerView(timerID: $0.id) }
+        // Wird das Fenster schmal, geht es im Reiter „Scannen“ einspaltig weiter
+        .onChange(of: hasCounter) { _, isShown in if !isShown, tab == .counter { (scanPath, tab) = ([.counter], .scan) } }
         .onChange(of: model.openTicket, initial: true) { _, id in
             guard let id else { return }
             tab = .tickets
@@ -46,7 +52,7 @@ private struct Stack<Content: View>: View {
 }
 
 extension View {
-    fileprivate func destinations() -> some View { navigationDestination(for: Route.self) { RouteView(route: $0) } }
+    func destinations() -> some View { navigationDestination(for: Route.self) { RouteView(route: $0) } }
 }
 
 struct RouteView: View {
@@ -62,6 +68,10 @@ struct RouteView: View {
         case .count(let id): CountView(id: id)
         case .stockCount(let id): StockCountView(id: id)
         case .stockCounts(let location): StockCountsView(location: location)
+        case .counter: CounterView()
+        case .customer(let customer): CounterCustomerView(customer: customer)
+        case .received(let id): ReceivedView(id: id)
+        case .sold(let result): SoldView(result: result)
         case .repairs: RepairsView()
         case .batch: BatchView()
         case .counts: CountsView()

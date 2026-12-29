@@ -31,5 +31,6 @@ export const ublCases: { name: string; invoice: EInvoice }[] = [
   { name: "Schlussrechnung mit Anzahlung", invoice: make([line("Projekt", "1", "1000"), line("Abzug RE-0", "-1", "300")], { deduction: true, discountPercent: "3", preceding: before, notes: ["Abgezogene Abschlagsrechnung RE-0 vom 01.11.2026"] }) },
   { name: "Korrektur 384", invoice: make([line("Wartung", "-2.000", "100", "S", "19", "5")], { typeCode: "384", dueOn: null, preceding: before, discountPercent: "10" }) },
   { name: "Gutschrift 381", invoice: make([line("Wartung", "2.000", "100")], { typeCode: "381", preceding: before }) },
+  { name: "Karte", invoice: make([line("Kabel", "2", "10")], { payment: { method: "card", iban: "", bic: "", holder: "" }, termsText: "Betrag mit Karte bezahlt." }) },
   { name: "Lastschrift", invoice: make([line("Wartung", "1", "100")], { payment: { method: "direct_debit", iban: "", bic: "", holder: "", creditorId: "DE98ZZZ09999999999", mandateReference: "M-1", debtorIban: "DE89370400440532013000" } }) },
 ];

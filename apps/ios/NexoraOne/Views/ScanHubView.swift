@@ -33,6 +33,7 @@ struct ScanHubView: View {
     @State private var isScanning = false
     @State private var isWorking = false
     @State private var isTakingIn = false
+    @Environment(\.horizontalSizeClass) private var width
     @State private var hits: [ScanHit] = []
     @State private var recent: [ScanHit] = []
     @Binding var path: [Route]
@@ -48,6 +49,8 @@ struct ScanHubView: View {
             } footer: { Text(L("scan.hint")) }
             if hits.count > 1 { Section(L("scan.hits")) { rows(hits) } }
             if may("repair.read") {
+                // In voller Breite hat der Laden einen eigenen Reiter
+                if width != .regular { Section { NavigationLink(value: Route.counter) { Label(L("counter.title"), systemImage: "storefront") } } footer: { Text(L("counter.hint")) } }
                 Section(L("shop.title")) {
                     NavigationLink(value: Route.repairs) { Label(L("shop.repairs"), systemImage: "stethoscope") }
                     if may("repair.write") {
@@ -79,18 +82,14 @@ struct ScanHubView: View {
         }
     }
     private func open(_ code: ScannedCode) async {
-        guard let workspace = model.workspace else { return }
         isWorking = true
         defer { isWorking = false }
-        // Was das Gerät kennt, steht sofort da; der Server ergänzt den Rest
-        var found = workspace.hits(code)
-        let done = await model.attempt { found += try await model.api.resolve(code, permissions: workspace.snapshot.permissions).filter { hit in !found.contains { $0.id == hit.id } } }
-        if !found.isEmpty, !done { model.notice = nil }
-        hits = found
+        let found = await model.hits(code)
+        hits = found ?? []
         if hits.count == 1 {
             path.append(hits[0].route)
             if !hits[0].number.isEmpty { recent = Array((hits + recent.filter { $0.id != hits[0].id }).prefix(8)) }
-        } else if hits.isEmpty, done { model.notice = .key("scan.nothing") }
+        } else if found?.isEmpty == true { model.notice = .key("scan.nothing") }
     }
 }
 

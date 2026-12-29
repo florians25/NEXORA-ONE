@@ -94,7 +94,8 @@ export function eInvoiceRequired(i: Pick<InvoiceCheckInput, "date" | "seller" | 
 
 /**
  * Pflichtangaben nach § 14 Abs. 4 und § 14a UStG sowie Pflichtfelder des gewählten Formats. Leere Liste = nichts offen.
- * Bewusst ohne Erleichterungen für Kleinbetragsrechnungen: vollständige Angaben schaden nie.
+ * Einzige Erleichterung für Kleinbetragsrechnungen: An Privatkunden darf bis 250 € brutto die Anschrift fehlen (§ 33 UStDV), etwa beim Verkauf im Laden.
+ * Sie gilt nur für das PDF mit deutscher Steuer; eine E-Rechnung und grenzüberschreitende Leistungen verlangen die Anschrift.
  */
 export function checkInvoice(i: InvoiceCheckInput): Issue[] {
   const issues: Issue[] = [];
@@ -102,7 +103,8 @@ export function checkInvoice(i: InvoiceCheckInput): Issue[] {
   const complete = (a: Address) => a.name.trim() && a.street.trim() && a.postalCode.trim() && a.city.trim() && /^[A-Z]{2}$/.test(a.country);
   need(complete(i.seller), "seller", "INVOICE_SELLER_ADDRESS");
   need(i.seller.vatId || i.seller.taxNumber, "seller", "INVOICE_SELLER_TAX_ID");
-  need(complete(i.buyer), "buyer", "INVOICE_BUYER_ADDRESS");
+  const small = i.format === "pdf" && !i.business && compare(i.gross.replace("-", ""), SMALL_AMOUNT) <= 0 && i.lines.every((l) => ["standard", "reduced", "small_business"].includes(l.treatment ?? ""));
+  need(complete(i.buyer) || (small && i.buyer.name.trim()), "buyer", "INVOICE_BUYER_ADDRESS");
   need(i.lines.length, "lines", "INVOICE_LINES");
   i.lines.forEach((l, n) => {
     const at = `lines/${n + 1}`;

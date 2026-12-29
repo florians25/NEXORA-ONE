@@ -106,8 +106,8 @@ public struct APIClient: Sendable {
     /// Entwurf des Leistungsnachweises, solange nichts festgeschrieben ist
     public func reportPreview(order: ObjectID) async throws -> Data { try await pdf("/api/v1/service-orders/\(order)/report-preview") }
     public func report(_ id: ObjectID) async throws -> Data { try await pdf("/api/v1/service-reports/\(id)/pdf") }
-    func pdf(_ path: String) async throws -> Data {
-        let response = try await checked("GET", path, headers: ["accept": "application/pdf"])
+    func pdf(_ path: String, query: [String: String] = [:]) async throws -> Data {
+        let response = try await checked("GET", path, query: query, headers: ["accept": "application/pdf"])
         guard response.body.starts(with: Data("%PDF".utf8)) else { throw ClientError.invalidResponse }
         return response.body
     }

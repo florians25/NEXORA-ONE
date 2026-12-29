@@ -19981,8 +19981,10 @@
                     "type": "string",
                     "enum": [
                       "transfer",
-                      "direct_debit"
-                    ]
+                      "direct_debit",
+                      "card"
+                    ],
+                    "description": "card = Vermerk über eine Zahlung am eigenständigen Kartengerät. Bar gibt es nicht: Dafür wäre eine Kasse mit TSE nötig (§ 146a AO)"
                   },
                   "bankAccountId": {
                     "type": [
@@ -53108,6 +53110,385 @@
                   "data": {
                     "type": "object",
                     "additionalProperties": true
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/mobile/counter-sales/preview": {
+      "post": {
+        "summary": "Verkauf im Laden durchrechnen: Preise, Steuer und Bestand wie beim echten Verkauf, ohne zu speichern",
+        "tags": [
+          "mobile"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "items"
+                ],
+                "properties": {
+                  "partnerId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "customer": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "kind"
+                    ],
+                    "description": "Laufkundschaft: legt Kunde, Ansprechpartner und bei Angaben die Anschrift an. `separate` bestätigt, dass ein ähnlicher Kunde nicht gemeint ist",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "enum": [
+                          "person",
+                          "company"
+                        ]
+                      },
+                      "name": {
+                        "type": "string",
+                        "maxLength": 200
+                      },
+                      "firstName": {
+                        "type": "string",
+                        "maxLength": 100
+                      },
+                      "lastName": {
+                        "type": "string",
+                        "maxLength": 100
+                      },
+                      "email": {
+                        "type": "string",
+                        "maxLength": 254
+                      },
+                      "phone": {
+                        "type": "string",
+                        "maxLength": 50
+                      },
+                      "street": {
+                        "type": "string",
+                        "maxLength": 200
+                      },
+                      "postalCode": {
+                        "type": "string",
+                        "maxLength": 20
+                      },
+                      "city": {
+                        "type": "string",
+                        "maxLength": 100
+                      },
+                      "country": {
+                        "type": "string",
+                        "pattern": "^[A-Za-z]{2}$"
+                      },
+                      "separate": {
+                        "type": "boolean"
+                      }
+                    }
+                  },
+                  "items": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 50,
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "productId",
+                        "quantity"
+                      ],
+                      "properties": {
+                        "productId": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "quantity": {
+                          "type": "string",
+                          "pattern": "^\\d{1,11}(\\.\\d{1,3})?$",
+                          "description": "Menge als Zeichenkette, bis zu drei Nachkommastellen"
+                        },
+                        "serials": {
+                          "type": "array",
+                          "maxItems": 500,
+                          "items": {
+                            "type": "string",
+                            "maxLength": 100
+                          },
+                          "description": "nötig bei Artikeln mit Seriennummer"
+                        }
+                      }
+                    }
+                  },
+                  "payment": {
+                    "type": "string",
+                    "enum": [
+                      "transfer",
+                      "card",
+                      "cash"
+                    ],
+                    "description": "transfer = Rechnung mit Überweisung. card = Vermerk über eine Zahlung am eigenständigen Kartengerät. cash wird immer abgelehnt: Barverkäufe gehören in eine Kasse mit TSE (§ 146a AO)"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/mobile/counter-sales": {
+      "post": {
+        "summary": "Verkauf im Laden genau einmal buchen: Auftrag, Lagerabgang und Rechnung",
+        "tags": [
+          "mobile"
+        ],
+        "description": "operationId macht die Übertragung wiederholbar. Verkauf und Rechnungsentwurf entstehen zusammen oder gar nicht. Danach schreibt der Server die Rechnung fest, wenn Recht (invoice.issue) und Freigabe der Steuerberatung vorliegen; sonst bleibt sie Entwurf und `reason` nennt den Grund.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "operationId",
+                  "payment",
+                  "items"
+                ],
+                "properties": {
+                  "operationId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "partnerId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "customer": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "kind"
+                    ],
+                    "description": "Laufkundschaft: legt Kunde, Ansprechpartner und bei Angaben die Anschrift an. `separate` bestätigt, dass ein ähnlicher Kunde nicht gemeint ist",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "enum": [
+                          "person",
+                          "company"
+                        ]
+                      },
+                      "name": {
+                        "type": "string",
+                        "maxLength": 200
+                      },
+                      "firstName": {
+                        "type": "string",
+                        "maxLength": 100
+                      },
+                      "lastName": {
+                        "type": "string",
+                        "maxLength": 100
+                      },
+                      "email": {
+                        "type": "string",
+                        "maxLength": 254
+                      },
+                      "phone": {
+                        "type": "string",
+                        "maxLength": 50
+                      },
+                      "street": {
+                        "type": "string",
+                        "maxLength": 200
+                      },
+                      "postalCode": {
+                        "type": "string",
+                        "maxLength": 20
+                      },
+                      "city": {
+                        "type": "string",
+                        "maxLength": 100
+                      },
+                      "country": {
+                        "type": "string",
+                        "pattern": "^[A-Za-z]{2}$"
+                      },
+                      "separate": {
+                        "type": "boolean"
+                      }
+                    }
+                  },
+                  "items": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 50,
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "productId",
+                        "quantity"
+                      ],
+                      "properties": {
+                        "productId": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "quantity": {
+                          "type": "string",
+                          "pattern": "^\\d{1,11}(\\.\\d{1,3})?$",
+                          "description": "Menge als Zeichenkette, bis zu drei Nachkommastellen"
+                        },
+                        "serials": {
+                          "type": "array",
+                          "maxItems": 500,
+                          "items": {
+                            "type": "string",
+                            "maxLength": 100
+                          },
+                          "description": "nötig bei Artikeln mit Seriennummer"
+                        }
+                      }
+                    }
+                  },
+                  "payment": {
+                    "type": "string",
+                    "enum": [
+                      "transfer",
+                      "card",
+                      "cash"
+                    ],
+                    "description": "transfer = Rechnung mit Überweisung. card = Vermerk über eine Zahlung am eigenständigen Kartengerät. cash wird immer abgelehnt: Barverkäufe gehören in eine Kasse mit TSE (§ 146a AO)"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/mobile/counter-tickets": {
+      "post": {
+        "summary": "Anliegen eines neuen Kunden im Laden: Kunde und Ticket in einem Schritt, je operationId genau einmal",
+        "tags": [
+          "mobile"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "operationId",
+                  "customer",
+                  "type",
+                  "title",
+                  "description"
+                ],
+                "properties": {
+                  "operationId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "customer": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "kind"
+                    ],
+                    "description": "Laufkundschaft: legt Kunde, Ansprechpartner und bei Angaben die Anschrift an. `separate` bestätigt, dass ein ähnlicher Kunde nicht gemeint ist",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "enum": [
+                          "person",
+                          "company"
+                        ]
+                      },
+                      "name": {
+                        "type": "string",
+                        "maxLength": 200
+                      },
+                      "firstName": {
+                        "type": "string",
+                        "maxLength": 100
+                      },
+                      "lastName": {
+                        "type": "string",
+                        "maxLength": 100
+                      },
+                      "email": {
+                        "type": "string",
+                        "maxLength": 254
+                      },
+                      "phone": {
+                        "type": "string",
+                        "maxLength": 50
+                      },
+                      "street": {
+                        "type": "string",
+                        "maxLength": 200
+                      },
+                      "postalCode": {
+                        "type": "string",
+                        "maxLength": 20
+                      },
+                      "city": {
+                        "type": "string",
+                        "maxLength": 100
+                      },
+                      "country": {
+                        "type": "string",
+                        "pattern": "^[A-Za-z]{2}$"
+                      },
+                      "separate": {
+                        "type": "boolean"
+                      }
+                    }
+                  },
+                  "type": {
+                    "type": "string",
+                    "enum": [
+                      "incident",
+                      "request"
+                    ]
+                  },
+                  "title": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  "description": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 10000
                   }
                 }
               }
