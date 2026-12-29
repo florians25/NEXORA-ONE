@@ -48,10 +48,18 @@ registerDocumentType({ ...erp, type: "contract", table: "contract", permission: 
 registerDocumentType({ ...erp, type: "project", table: "project", permission: "project.read", number: "t.number", title: "t.title", date: "t.start_date", route: "projects/{id}" });
 
 registerDocumentType({ ...erp, type: "payment", table: "payment", permission: "finance.read", number: "to_char(t.paid_on, 'DD.MM.YYYY')", title: "t.reference", status: "t.kind", date: "t.paid_on", route: "finance/bank?tab=payments" });
+// Service Management: dieselben Rechte wie auf den Seiten der Vorgänge
+const itsm = { number: "t.number", title: "t.title", status: "t.status", date: "(t.created_at AT TIME ZONE 'Europe/Berlin')::date" };
+registerDocumentType({ ...itsm, type: "problem", table: "problem", permission: "problem.read", route: "problems/{id}" });
+registerDocumentType({ ...itsm, type: "change", table: "change_request", permission: "change.read", route: "changes/{id}" });
+registerDocumentType({ ...itsm, type: "major", table: "major_incident", permission: "ticket.internal", date: "(t.started_at AT TIME ZONE 'Europe/Berlin')::date", route: "majors/{id}" });
+registerDocumentType({ type: "dunning", table: "dunning_notice", permission: "finance.read", number: "(SELECT r.number FROM dunning_run r WHERE r.id = t.run_id)", title: "coalesce((SELECT l.name FROM dunning_level l WHERE l.tenant_id = t.tenant_id AND l.level = t.level), '')", status: "(SELECT r.status FROM dunning_run r WHERE r.id = t.run_id)", date: "(SELECT r.day FROM dunning_run r WHERE r.id = t.run_id)", route: "finance/dunning" });
+registerDocumentType({ ...erp, type: "billing_run", table: "billing_run", permission: "contract.read", number: "t.number", date: "t.as_of", route: "billing-runs/{id}" });
+registerDocumentType({ type: "fixed_asset", table: "fixed_asset", permission: "finance.read", number: "t.number", title: "t.name", status: "t.status", date: "t.purchased_on", route: "finance/fixed-assets/{id}" });
 
 /**
  * Alle Verknüpfungen. Was die Fachtabelle selbst festhält, wird dort gelesen statt ein zweites Mal gespeichert:
- * das Ticket am Serviceauftrag, die Vorlage eines Angebots und die Zuordnung von Zahlungen. Verrechnungen zweier Belege bewegen kein Geld und sind keine Zahlung.
+ * das Ticket am Serviceauftrag, die Vorlage eines Angebots, die Zuordnung von Zahlungen, Mahnungen, Abrechnungsläufe und die Vorgänge des Service Managements. Verrechnungen zweier Belege bewegen kein Geld und sind keine Zahlung.
  */
 const LINKS = `(SELECT from_type, from_id, from_item_id, to_type, to_id, to_item_id, quantity, created_at, id FROM document_flow
   UNION ALL SELECT 'ticket', task_id, NULL, 'service_order', id, NULL, NULL, created_at, id FROM service_order WHERE task_id IS NOT NULL
@@ -60,7 +68,15 @@ const LINKS = `(SELECT from_type, from_id, from_item_id, to_type, to_id, to_item
   UNION ALL SELECT 'invoice', o.invoice_id, NULL, 'payment', a.payment_id, NULL, NULL, a.created_at, a.id FROM payment_allocation a JOIN open_item o ON o.id = a.open_item_id JOIN payment p ON p.id = a.payment_id
     WHERE o.invoice_id IS NOT NULL AND p.kind <> 'clearing' AND (a.amount <> 0 OR a.discount <> 0)
   UNION ALL SELECT 'supplier_invoice', o.supplier_invoice_id, NULL, 'payment', a.payment_id, NULL, NULL, a.created_at, a.id FROM payment_allocation a JOIN open_item o ON o.id = a.open_item_id JOIN payment p ON p.id = a.payment_id
-    WHERE o.supplier_invoice_id IS NOT NULL AND p.kind <> 'clearing' AND (a.amount <> 0 OR a.discount <> 0))`;
+    WHERE o.supplier_invoice_id IS NOT NULL AND p.kind <> 'clearing' AND (a.amount <> 0 OR a.discount <> 0)
+  UNION ALL SELECT 'invoice', corrects_id, NULL, 'invoice', id, NULL, NULL, created_at, id FROM invoice WHERE status = 'draft' AND corrects_id IS NOT NULL
+  UNION ALL SELECT 'invoice', test_of_id, NULL, 'invoice', id, NULL, NULL, created_at, id FROM invoice WHERE test_of_id IS NOT NULL
+  UNION ALL SELECT 'invoice', o.invoice_id, NULL, 'dunning', d.notice_id, NULL, NULL, d.created_at, d.id FROM dunning_notice_item d JOIN open_item o ON o.id = d.open_item_id JOIN dunning_notice n ON n.id = d.notice_id JOIN dunning_run r ON r.id = n.run_id WHERE o.invoice_id IS NOT NULL AND n.selected AND r.status <> 'discarded'
+  UNION ALL SELECT DISTINCT 'billing_run', l.run_id, NULL::uuid, 'invoice', i.invoice_id, NULL::uuid, NULL::numeric, v.created_at, v.id FROM billing_run_line l JOIN invoice_item i ON i.billable_item_id = l.billable_id JOIN invoice v ON v.id = i.invoice_id
+  UNION ALL SELECT 'supplier_invoice', i.invoice_id, NULL, 'fixed_asset', a.id, NULL, NULL, a.created_at, a.id FROM fixed_asset a JOIN supplier_invoice_item i ON i.id = a.invoice_item_id
+  UNION ALL SELECT 'ticket', task_id, NULL, CASE WHEN problem_id IS NOT NULL THEN 'problem' WHEN change_id IS NOT NULL THEN 'change' ELSE 'major' END, coalesce(problem_id, change_id, major_id), NULL, NULL, created_at, id FROM itsm_link WHERE task_id IS NOT NULL
+  UNION ALL SELECT CASE WHEN major_id IS NOT NULL THEN 'major' ELSE 'problem' END, coalesce(major_id, target_problem_id), NULL, CASE WHEN major_id IS NOT NULL THEN 'problem' ELSE 'change' END, CASE WHEN major_id IS NOT NULL THEN target_problem_id ELSE change_id END, NULL, NULL, created_at, id
+    FROM itsm_link WHERE target_problem_id IS NOT NULL AND (major_id IS NOT NULL OR change_id IS NOT NULL))`;
 
 export interface FlowNode { key: string; type: string; variant: string | null; id: string | null; depth: number; number: string; title: string; status: string; date: string | null; amount: string | null; route: string | null; /** false: vorhanden, aber ohne Leserecht oder Modul */ readable: boolean }
 export interface FlowEdge { from: string; to: string; items: { fromItemId: string | null; toItemId: string | null; quantity: string | null }[] }

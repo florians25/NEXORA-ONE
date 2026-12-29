@@ -425,6 +425,9 @@ test("Mahnwesen: Vorschlag, Zinsen nach Partnerart, Sperre, Freigabe je Stufe, V
   expect(by("Kanzlei Voss & Partner").interestTotal).toBe("4.07"); // 1008,80 × 10,52 % × 14 / 365
   expect(by("Tarek Yilmaz")).toMatchObject({ consumer: true, interestTotal: "0.00" });
   expect((await accounting.call("POST", `${F}/dunning-runs`)).status).toBe(409);
+  // Die Mahnung steht im Belegfluss der gemahnten Rechnung
+  const { invoiceId } = (await sys.owner.query('SELECT invoice_id AS "invoiceId" FROM open_item WHERE id = $1', [by("Kanzlei Voss & Partner").items[0].openItemId])).rows[0];
+  expect((await accounting.get(`/api/v1/document-flow/invoice/${invoiceId}`)).body.nodes).toContainEqual(expect.objectContaining({ depth: 1, type: "dunning", id: by("Kanzlei Voss & Partner").id, number: run.number, status: "proposed", route: "finance/dunning" }));
   const pdf = (id: string) => accounting.raw("GET", `${F}/dunning-notices/${id}/pdf`);
   expect((await pdf(by("Tarek Yilmaz").id)).statusCode).toBe(200);
   // Zahlung nach dem Vorschlag macht ihn ungültig

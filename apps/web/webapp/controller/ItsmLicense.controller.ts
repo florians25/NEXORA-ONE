@@ -1,9 +1,11 @@
 import type Event from "sap/ui/base/Event";
+import type VBox from "sap/m/VBox";
 import type Control from "sap/ui/core/Control";
 import type { Route$PatternMatchedEvent } from "sap/ui/core/routing/Route";
 import { ApiError, request } from "../service/Api";
 import { berlinDay } from "../service/dates";
 import { orNull, pick, readAll, searchItems } from "../service/itsmTools";
+import { foldCard } from "../service/foldCard";
 import ItsmBase from "./ItsmBase";
 import { openRecord, type Values } from "./RecordDialog";
 
@@ -20,6 +22,7 @@ export default class ItsmLicense extends ItsmBase {
 
 	onInit() {
 		this.setJson("l", { state: "loading" });
+		foldCard(this, "license-detailCard", this.byId("detailCard") as VBox, true);
 		this.router().getRoute("license")!.attachPatternMatched((event: Route$PatternMatchedEvent) => {
 			const { id } = event.getParameter("arguments") as { id: string };
 			if (id !== this.licenseId) this.json("l").setData({ state: "loading" });

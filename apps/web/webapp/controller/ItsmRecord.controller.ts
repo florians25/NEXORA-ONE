@@ -11,18 +11,26 @@ import type Control from "sap/ui/core/Control";
 import Icon from "sap/ui/core/Icon";
 import type { Route$PatternMatchedEvent } from "sap/ui/core/routing/Route";
 import type Context from "sap/ui/model/Context";
-import type ObjectPageDynamicHeaderTitle from "sap/uxap/ObjectPageDynamicHeaderTitle";
+import type DynamicPageTitle from "sap/f/DynamicPageTitle";
+import type VBox from "sap/m/VBox";
 import RiskMatrix from "../control/RiskMatrix";
 import { ApiError, request } from "../service/Api";
 import { type Choice, enumOptions, etag, pick, plain, searchItems, searchProcesses, searchTickets } from "../service/itsmTools";
+import { addFlowSection, loadDocumentFlow } from "../service/documentFlow";
+import { foldCard } from "../service/foldCard";
+import { addRelated } from "../service/related";
+import { pathSteps, shownTab } from "../service/shownTab";
+import { calmActions } from "../service/tidyPages";
 import ItsmBase, { type Kind, SETS } from "./ItsmBase";
 import { type Field, openRecord, toInstant, toLocal, type Values } from "./RecordDialog";
 
 const I = "/api/v1/itsm";
 const EXPAND: Record<Kind, string> = { problem: "Category($select=Name),Assignee($select=DisplayName)", change: "Assignee($select=DisplayName),Template($select=Name)", major: "Manager($select=DisplayName)" };
+/** Üblicher Weg je Art; Abbruch und Ablehnung enden vorzeitig */
+const WAY: Record<Kind, string[]> = { problem: ["new", "analysis", "known_error", "resolved", "closed"], change: ["draft", "approval", "approved", "implementing", "review", "closed"], major: ["investigating", "identified", "monitoring", "resolved", "closed"] };
 const FINAL = ["closed", "cancelled"];
 interface Journal { kind: "note" | "customer" | "status" | "decision"; state: string; body: string; tickets: number; author: string; at: string }
-interface Detail { version: number; status: string; transitions: string[]; canDecide?: boolean; partners?: { id: string }[]; assessment?: { impact: number; likelihood: number } }
+interface Detail { version: number; status: string; transitions: string[]; canDecide?: boolean; partners?: { id: string }[]; tickets?: object[]; items?: object[]; problems?: object[]; changes?: object[]; majors?: object[]; assessment?: { impact: number; likelihood: number } }
 type RecordRow = Values & { ID: string; Number: string; Title: string; Status: string; Type?: string; Approval?: string; ApprovalByName?: string; ApprovalAt?: string; StartedAt?: string; ResolvedAt?: string | null; PlannedStart?: string; PlannedEnd?: string; Cause?: string; Workaround?: string; Solution?: string; Summary?: string; Resolution?: string };
 
 /**
@@ -36,13 +44,16 @@ export default class ItsmRecord extends ItsmBase {
 	onInit() {
 		this.setJson("p", { state: "loading" });
 		this.setJson("note", { kind: "note", body: "" });
+		const section = addFlowSection(this);
+		addRelated(this, 0, [{ id: "newChange", text: this.text("itm.change.create"), model: "p", path: "/may/newChange", press: () => this.onChangeFromProblem() }]);
+		for (const id of ["detailCard", "statusCard"]) foldCard(this, `itsm-${id}`, this.byId(id) as VBox, true);
 		for (const kind of Object.keys(SETS) as Kind[])
 			this.router().getRoute(kind)!.attachPatternMatched((event: Route$PatternMatchedEvent) => {
 				const { id } = event.getParameter("arguments") as { id: string };
 				if (id !== this.recordId) { this.json("p").setData({ state: "loading" }); this.json("note").setData({ kind: "note", body: "" }); }
 				this.kind = kind;
 				this.recordId = id;
-				void this.load();
+				void section.then(() => this.load());
 			});
 	}
 	private api() { return `${I}/${SETS[this.kind].api}/${this.recordId}`; }
@@ -58,12 +69,13 @@ export default class ItsmRecord extends ItsmBase {
 			const open = !FINAL.includes(detail.status);
 			const end = record.ResolvedAt ? Date.parse(record.ResolvedAt) : Date.now();
 			this.json("p").setData({
-				affected: [], conflicts: [], partners: [], statusEvents: [], problems: [], changes: [], majors: [], ...detail, kind, record, state: "ready", listTitle: this.text(`itm.${SETS[kind].list}`),
+				affected: [], conflicts: [], partners: [], statusEvents: [], problems: [], changes: [], majors: [], ...detail, kind, record, state: "ready", tab: shownTab(this, "p", id, "overview"), steps: this.steps(detail.status),
+				linkCount: [detail.tickets, detail.items, detail.problems, detail.changes, detail.majors].reduce((n, l) => n + (l?.length ?? 0), 0), listTitle: this.text(`itm.${SETS[kind].list}`),
 				approvalText: record.Approval && [this.text(`itm.approval.${record.Approval}`), record.ApprovalByName, record.ApprovalAt && this.formatter.dateTime(record.ApprovalAt)].filter(Boolean).join(", "),
 				duration: record.StartedAt ? this.formatter.duration(Math.max(1, Math.round((end - Date.parse(record.StartedAt)) / 60_000))) : "",
 				may: {
 					write: write && open, link: write && open, linkItems: write && open && (kind !== "change" || detail.status === "draft"), inform: kind === "major" && write && open,
-					resolveTickets: kind === "major" && write && detail.status === "resolved", statusEvent: this.may("ticket.write") && open
+					resolveTickets: kind === "major" && write && detail.status === "resolved", statusEvent: this.may("ticket.write") && open, newChange: kind === "problem" && this.may("change.write")
 				}
 			});
 			if (detail.assessment) {
@@ -72,15 +84,20 @@ export default class ItsmRecord extends ItsmBase {
 				box.addItem(new RiskMatrix({ impact: detail.assessment.impact, likelihood: detail.assessment.likelihood } as object));
 			}
 			this.showActions(detail, write && open);
+			void this.run(() => loadDocumentFlow(this, kind, id));
 		} catch (e) {
 			if (e instanceof ApiError && e.status === 404) this.json("p").setData({ state: "missing" });
 			else this.showError(e);
 		}
 	}
 
+	private steps(status: string) {
+		const way = WAY[this.kind], at = way.indexOf(status);
+		return at >= 0 ? pathSteps(this, "itm.state.", way, at, [], status === "closed" ? "done" : "current") : pathSteps(this, "itm.state.", [way[0], status], 1, [], "ended");
+	}
 	/** Die Schritte nennt der Server; der erste ist der übliche. */
 	private showActions(detail: Detail, editable: boolean) {
-		const title = this.byId("pageTitle") as ObjectPageDynamicHeaderTitle;
+		const title = this.byId("pageTitle") as DynamicPageTitle;
 		title.destroyActions();
 		const add = (id: string, text: string, press: () => void, type = "Default") => title.addAction(new Button(this.createId(id), { text: this.text(text), type: type as never, press }));
 		if (detail.canDecide) {
@@ -92,6 +109,7 @@ export default class ItsmRecord extends ItsmBase {
 			add(`do-${to}`, this.actionKey(to), () => void this.step(to), to === "cancelled" ? "Transparent" : i === 0 && !detail.canDecide && !back ? "Emphasized" : "Default");
 		});
 		if (editable) add("edit", "edit", () => void this.onEdit());
+		calmActions(title.getActions() as Control[]);
 	}
 	private actionKey(to: string) {
 		const again = (to === "analysis" && this.record().Status !== "new") || (to === "investigating" && this.record().Status === "resolved");
