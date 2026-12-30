@@ -1,6 +1,6 @@
 # Modul DOS-Programm
 
-Nexora One im Aussehen alter ERP-Programme: blauer Hintergrund, weißer Text, ganz mit der Tastatur. Es nutzt dieselbe Schnittstelle, dieselben Rechte und dieselben Regeln wie die Weboberfläche und speichert selbst keine Fachdaten. **Das Windows-Programm und ein echter Nadel-, Bon- oder Endlosdrucker sind noch nicht ausprobiert**, geprüft ist unter Linux und gegen einen Ersatzdrucker im Netz.
+Nexora One im Aussehen alter ERP-Programme: blauer Hintergrund, weißer Text, ganz mit der Tastatur. Es nutzt dieselbe Schnittstelle, dieselben Rechte und dieselben Regeln wie die Weboberfläche und speichert selbst keine Fachdaten. **Unter Windows ist nur der Start bis zur Anmeldung geprüft, ein echter Nadel-, Bon- oder Endlosdrucker noch nicht**; alles Übrige ist geprüft unter Linux und gegen einen Ersatzdrucker im Netz.
 
 ## Starten
 

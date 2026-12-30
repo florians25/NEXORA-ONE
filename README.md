@@ -14,7 +14,7 @@ Enterprise Service & Business Management für kleine IT-Dienstleister: ITSM, PSA
 - **Dokumente und Datenschutz:** Aufbewahrung, Prüfexport, Auskunft und Löschung
 - **Kundenportal** unter `/portal/` mit fünf Kundenrollen
 - **Kasse** unter `/kasse/` mit Bon, Kassenabschluss und Anbindung einer Cloud-TSE (noch nie mit echter TSE gelaufen) → [Modul](docs/module/kasse.md)
-- **DOS-Programm**: das System in Blau-Weiß, nur mit der Tastatur, als Windows-EXE (unter Windows noch nicht gestartet) → [Modul](docs/module/terminal.md)
+- **DOS-Programm**: das System in Blau-Weiß, nur mit der Tastatur, als Windows-EXE (unter Windows bis zur Anmeldung geprüft) → [Modul](docs/module/terminal.md)
 - **Verwaltung:** Passkeys, Zwei-Faktor-Pflicht, Firmenanmeldung, eigene Rollen, automatische Abläufe, eigene Felder, KI-Hilfe (ab Werk aus)
 - Trennung von Mandanten und Kunden in PostgreSQL, Deutsch und Englisch, Hell und Dunkel
 
