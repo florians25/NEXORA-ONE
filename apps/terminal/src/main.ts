@@ -3,12 +3,12 @@ import { App } from "./app.ts";
 import { address, loadConfig, saveConfig } from "./config.ts";
 import { runDisplay } from "./display.ts";
 import { Desk } from "./start.ts";
-import { prepare } from "./console.ts";
+import { args, prepare } from "./console.ts";
 import { attach } from "./tty.ts";
 
 // Aufruf: nexora [--kasse | --anzeige] [nexora.meine-firma.de] – die Adresse merkt sich das Programm, Passwörter und PIN nie
 async function main() {
-  const args = process.argv.slice(2).filter((a) => a !== "--"), flags = args.filter((a) => a.startsWith("-")), given = args.find((a) => !a.startsWith("-")), wrong = flags.find((f) => !["--kasse", "--anzeige"].includes(f));
+  const list = args().filter((a) => a !== "--"), flags = list.filter((a) => a.startsWith("-")), given = list.find((a) => !a.startsWith("-")), wrong = flags.find((f) => !["--kasse", "--anzeige"].includes(f));
   if (wrong) { console.error(`Unbekannte Angabe ${wrong}. Möglich sind --kasse und --anzeige.`); process.exit(2); }
   const app = new App(new Api("https://nexora.invalid")), display = flags.includes("--anzeige");
   let detach: () => void = () => undefined, end: () => void = () => undefined;

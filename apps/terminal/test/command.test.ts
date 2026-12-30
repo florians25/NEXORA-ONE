@@ -1,6 +1,8 @@
-import { existsSync, readdirSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { own, script } from "../src/console.ts";
+import { answered, args, own, report, script } from "../src/console.ts";
 import { FormView } from "../src/app.ts";
 import { ListView } from "../src/list.ts";
 import { MENU } from "../src/menu.ts";
@@ -109,6 +111,11 @@ describe("Statuszeile und Schrift", () => {
     const at = Date.parse("2026-07-01T10:00:00Z"); expect(worked({ ticketNumber: null, orderNumber: null, description: "", segments: [{ kind: "work", startedAt: "2026-07-01T08:00:00Z", endedAt: "2026-07-01T09:00:00Z" }, { kind: "break", startedAt: "2026-07-01T09:00:00Z", endedAt: "2026-07-01T09:30:00Z" }, { kind: "work", startedAt: "2026-07-01T09:30:00Z", endedAt: null }] }, at)).toBe(90);
   });
   it("zeigt eine gestartete Uhr", async () => { await go("uh"); for (let i = 0; i < 8 && !p.focus.includes("Was wird"); i++) await p.press("ENTER"); await p.press("Bestand prüfen", "F10"); await p.home(); await p.press("DOWN"); await p.desk.refresh(); p.see("Uhr läuft 0:00 Bestand prüfen"); });
+  it("wechselt nur in ein Fenster, das sich gemeldet hat, und läuft nie doppelt", async () => {
+    const folder = () => mkdtempSync(join(tmpdir(), "nexora-fenster-")), a = folder(), waiting = answered(a, 5000);
+    expect(report(join(a, "da"))).toBe(true); expect(await waiting).toBe(true); expect(existsSync(a)).toBe(false);
+    const b = folder(); expect(await answered(b, 120)).toBe(false); expect(report(join(b, "da"))).toBe(false); expect(args()).toEqual(process.argv.slice(2));
+  });
   it("stellt nur die klassische Windows-Konsole um und lässt keine fremde Eingabe in den Aufruf", () => {
     expect(own({}, "win32")).toBe(true); expect(own({ TERM_PROGRAM: "vscode" }, "win32")).toBe(false); expect(own({ SSH_CONNECTION: "x" }, "win32")).toBe(false); expect(own({}, "linux")).toBe(false);
     expect(script(2)).toContain("::Fit(2)"); expect(() => script(9)).toThrow(); expect(() => script("2); calc" as unknown as number)).toThrow();

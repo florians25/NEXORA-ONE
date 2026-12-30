@@ -1,4 +1,6 @@
 import { execFile, spawn } from "node:child_process";
+import { existsSync, mkdtempSync, rmdirSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { isSea } from "node:sea";
 import type { App } from "./app.ts";
@@ -69,20 +71,41 @@ function fit(step: number): Promise<"ok" | "fremd" | "fehler"> {
   // Ohne eigenes Fenster (windowsHide) bekäme PowerShell eine andere Konsole und stellte die falsche um
   return new Promise((resolve) => { execFile("powershell.exe", ["-NoLogo", "-NoProfile", "-NonInteractive", "-EncodedCommand", Buffer.from(script(step), "utf16le").toString("base64")], { timeout: 20_000 }, (e) => { resolve(!e ? "ok" : e.code === 3 ? "fremd" : "fehler"); }); });
 }
-/** Startet das Programm in einem klassischen Konsolenfenster; true, sobald es läuft */
-function reopen(): Promise<boolean> {
-  const env: Env = { ...process.env, NEXORA_FENSTER: "1" };
+/** Vom ersten Programm an das neue im eigenen Fenster: die Datei, mit der es sich meldet, und der Aufruf. Beides verschwindet aus der Umgebung, bevor andere Programme sie erben. */
+const first = process.env.NEXORA_FENSTER ?? "", passed = process.env.NEXORA_AUFRUF ?? "", MARK = /[\\/]nexora-fenster-[A-Za-z0-9]+[\\/]da$/;
+for (const k of ["NEXORA_FENSTER", "NEXORA_AUFRUF", "NEXORA_PROGRAMM"]) delete process.env[k];
+/** Angaben beim Aufruf. Durch die Eingabezeile von Windows gehen sie nie, dort wären Sonderzeichen Befehle. */
+export function args(): string[] {
+  if (passed) try { const list: unknown = JSON.parse(passed); if (Array.isArray(list) && list.every((x) => typeof x === "string")) return list; } catch { /* dann gilt der eigene Aufruf */ }
+  return process.argv.slice(2);
+}
+/** Das neue Programm meldet sich. false: Das erste hat schon aufgegeben und läuft selbst weiter. */
+export const report = (file: string): boolean => { try { writeFileSync(file, "", { flag: "wx" }); return true; } catch { return false; } };
+/** Wartet auf die Meldung. Ein leerer Ordner lässt sich löschen, einer mit Meldung nicht: So läuft das Programm nie doppelt und nie gar nicht. */
+export async function answered(folder: string, limit: number): Promise<boolean> {
+  for (const end = Date.now() + limit; Date.now() < end && !existsSync(join(folder, "da"));) await new Promise((r) => { setTimeout(r, 50); });
+  try { rmdirSync(folder); return false; } catch { rmSync(folder, { recursive: true, force: true }); return true; }
+}
+/** Startet das Programm in einem klassischen Konsolenfenster. Erst wenn es sich dort meldet, endet dieses; sonst geht es hier weiter, auch beim nächsten Start. */
+async function reopen(): Promise<boolean> {
+  process.stdout.write("Nexora One öffnet ein eigenes Fenster ...\r\n");
+  let folder: string;
+  try { folder = mkdtempSync(join(tmpdir(), "nexora-fenster-")); } catch { return false; }
+  const env: Env = { ...process.env, NEXORA_FENSTER: join(folder, "da"), NEXORA_AUFRUF: JSON.stringify(args()), NEXORA_PROGRAMM: process.execPath };
   delete env.WT_SESSION; delete env.WT_PROFILE_ID;
-  return new Promise((resolve) => {
-    const p = spawn(join(process.env.SystemRoot ?? "C:\\Windows", "System32", "conhost.exe"), [process.execPath, ...process.argv.slice(2)], { env, detached: true, stdio: "ignore" });
-    p.once("error", () => { resolve(false); }); p.once("spawn", () => { p.unref(); resolve(true); });
-  });
+  // Wie von Hand mit „start“: Ein losgelöstes conhost ohne Ein- und Ausgabe öffnet kein Fenster
+  spawn(join(process.env.SystemRoot ?? "C:\\Windows", "System32", "cmd.exe"), ["/d", "/s", "/c", '"start "" "%SystemRoot%\\System32\\conhost.exe" "%NEXORA_PROGRAMM%""'], { env, windowsVerbatimArguments: true, stdio: "inherit" }).once("error", () => undefined);
+  if (await answered(folder, 8000)) return true;
+  saveConfig({ window: "hier" });
+  return false;
 }
 const step = () => { const z = loadConfig().zoom; return typeof z === "number" && Number.isInteger(z) ? Math.max(-LIMIT, Math.min(LIMIT, z)) : 0; };
 /** Vor dem ersten Bild: Schrift und Fenster an den Bildschirm anpassen. true: Das Programm läuft jetzt in einem anderen Fenster weiter. */
 export async function prepare(): Promise<boolean> {
-  if (!own() || loadConfig().zoom === "aus") return false;
-  const again = isSea() && !process.env.NEXORA_FENSTER;
+  if (!own()) return false;
+  if (MARK.test(first) && !(process.stdout.isTTY && process.stdin.isTTY && report(first))) return true;
+  const config = loadConfig(), again = isSea() && !first && config.window !== "hier";
+  if (config.zoom === "aus") return false;
   if (process.env.WT_SESSION) return again && reopen();
   process.stdout.write("Nexora One startet ...\r\n");
   return (await fit(step())) === "fremd" && again && reopen();
@@ -102,6 +125,7 @@ export function zoom(app: App, by: number) {
   change(app, by ? Math.max(-LIMIT, Math.min(LIMIT, step() + by)) : 0);
 }
 export async function chooseFont(app: App) {
+  if (own() && loadConfig().window === "hier") { if (await app.confirm(`${FOREIGN}\n\nEin eigenes Fenster ließ sich hier nicht öffnen. Beim nächsten Start noch einmal versuchen?`, "Versuchen")) { saveConfig({ window: "eigenes" }); app.say("Der nächste Start öffnet wieder ein eigenes Fenster.", "good"); } return; }
   if (!own() || process.env.WT_SESSION) { await app.message("Schriftgröße", FOREIGN); return; }
   const now = loadConfig().zoom === "aus" ? "aus" : step(), to = await app.choose<number | "aus">("Schriftgröße", [{ label: "Passend zum Bildschirm", value: 0 }, { label: "Etwas größer", value: 1 }, { label: "Größer", value: 2 }, { label: "Sehr groß", value: 4 }, { label: "Etwas kleiner", value: -1 }, { label: "Kleiner, mehr Zeilen", value: -3 }, { label: "Wie in Windows eingestellt", value: "aus" as const }].map((x) => ({ ...x, hint: x.value === now ? "gewählt" : "" })), "Fein stellen: Alt und Plus, Alt und Minus. Gilt auch beim nächsten Start.");
   if (to === undefined) return;

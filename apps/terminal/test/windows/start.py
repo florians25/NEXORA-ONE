@@ -47,10 +47,19 @@ wait(lambda: "Die Eingaben verwerfen?" in text(), 15, "Rückfrage bei Esc")
 program.write("j")
 wait(lambda: not program.isalive(), 15, "Beenden")
 
-# Nur Auskunft, kein Prüfschritt: Der Rechner im Ablauf hat vielleicht keinen Bildschirm für ein eigenes Fenster
-second = PtyProcess.spawn([sys.argv[1], "nexora.invalid"], dimensions=(40, 120), env={k: v for k, v in os.environ.items() if k != "NEXORA_FENSTER"})
-time.sleep(20)
+# Ohne Vorgabe darf das Programm in ein eigenes Fenster wechseln, aber nie einfach verschwinden
 name = os.path.basename(sys.argv[1])
-found = name in subprocess.run(["tasklist", "/FI", f"IMAGENAME eq {name}"], capture_output=True, text=True).stdout
-print("Auskunft: ohne Vorgabe", "läuft in dieser Konsole" if second.isalive() else "läuft in eigenem Fenster" if found else "ist beendet, ohne ein Fenster zu öffnen")
+seen.clear()
+program = PtyProcess.spawn([sys.argv[1], "nexora.invalid"], dimensions=(40, 120), env={k: v for k, v in os.environ.items() if k != "NEXORA_FENSTER"})
+threading.Thread(target=read, daemon=True).start()
+wait(lambda: not program.isalive() or "Passwort" in text(), 90, "Start ohne Vorgabe")
+if program.isalive():
+    print("ok: läuft in dieser Konsole")
+else:
+    time.sleep(5)
+    found = name in subprocess.run(["tasklist", "/FI", f"IMAGENAME eq {name}"], capture_output=True, text=True).stdout
+    if not found:
+        print("Bildschirm:", ascii(text()[-3000:]))
+        sys.exit("Das Programm ist beendet, ohne ein Fenster zu öffnen")
+    print("ok: läuft in eigenem Fenster")
 subprocess.run(["taskkill", "/F", "/IM", name], capture_output=True)
