@@ -11,8 +11,9 @@ import type { SideNavigation$ItemSelectEvent } from "sap/tnt/SideNavigation";
 import type SideNavigation from "sap/tnt/SideNavigation";
 import type ToolPage from "sap/tnt/ToolPage";
 import type { Router$RouteMatchedEvent } from "sap/ui/core/routing/Router";
-import searchFormatter, { type Results } from "../model/searchFormatter";
+import searchFormatter, { scanRoute, type Results } from "../model/searchFormatter";
 import { request } from "../service/Api";
+import { resolveScan } from "nexora/ui/service/scan";
 import Favorites from "../service/Favorites";
 import NavCounts from "../service/navCounts";
 import { scanCodes } from "../service/camera";
@@ -186,7 +187,7 @@ export default class Main extends BaseController {
 			const [route, id] = item.getKey().split("/");
 			this.router().navTo(route, { id });
 		}
-		else if (q) this.router().navTo("search", { "?query": { q } });
+		else if (q) void this.openCode(q);
 		else return;
 		field.setValue("");
 	}
@@ -196,8 +197,13 @@ export default class Main extends BaseController {
 		void scanCodes(this, { onCode: (code) => {
 			const own = `${window.location.origin}/#/`;
 			if (code.startsWith(own)) window.location.hash = code.slice(own.length - 1);
-			else this.router().navTo("search", { "?query": { q: code.slice(0, 100) } });
+			else void this.openCode(code);
 		} });
+	}
+	/** Strichcode eines Belegs, Etiketts oder Bons öffnet den Vorgang sofort; alles andere geht in die Suche */
+	private async openCode(q: string) {
+		const hit = await resolveScan(q).catch(() => undefined);
+		if (hit) this.router().navTo(scanRoute(hit.type), { id: hit.id }); else this.router().navTo("search", { "?query": { q: q.slice(0, 100) } });
 	}
 	onTimer(event: Button$PressEvent) { void this.timerPanel?.open(event.getSource()); }
 	async onUserMenu(event: Button$PressEvent) {

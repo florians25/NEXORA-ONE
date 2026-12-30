@@ -54,6 +54,7 @@ import { timePlugin } from "./modules/time.ts";
 import { worktimePlugin } from "./modules/worktime.ts";
 import { workflowPlugin } from "./modules/workflow/index.ts";
 import { partnerMergePlugin } from "./modules/partners/merge.ts";
+import { scanPlugin } from "./modules/scan.ts";
 import { searchPlugin } from "./modules/search.ts";
 import { workspacePlugin } from "./modules/workspace.ts";
 import { errorPage, wantsPage } from "./error-page.ts";
@@ -123,6 +124,7 @@ export async function buildApp(config: Config, db: Database) {
   await app.register(securityPlugin, { db, config });
   await app.register(workspacePlugin, { db });
   await app.register(searchPlugin, { db });
+  await app.register(scanPlugin, { db });
   await app.register(partnerMergePlugin, { db, model });
   await app.register(cockpitPlugin, { db });
   await app.register(viewsPlugin, { db });

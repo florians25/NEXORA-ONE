@@ -2,8 +2,9 @@ import type { IconTabHeader$SelectEvent } from "sap/m/IconTabHeader";
 import type { ListItemBase$PressEvent } from "sap/m/ListItemBase";
 import type { SearchField$SearchEvent } from "sap/m/SearchField";
 import type { Route$PatternMatchedEvent } from "sap/ui/core/routing/Route";
-import searchFormatter, { target, type Hit, type Results } from "../model/searchFormatter";
+import searchFormatter, { scanRoute, target, type Hit, type Results } from "../model/searchFormatter";
 import { request } from "../service/Api";
+import { resolveScan } from "nexora/ui/service/scan";
 import BaseController from "./BaseController";
 
 const ALL = "all", OVERVIEW = 10, DETAIL = 100;
@@ -50,7 +51,11 @@ export default class Search extends BaseController {
 		if (run === this.turn) model.setProperty("/busy", false);
 	}
 	private go(q: string, type: string, replace: boolean) { this.router().navTo("search", { "?query": { q, ...(type === ALL ? {} : { type }) } }, replace); }
-	onSearch(event: SearchField$SearchEvent) { if (!event.getParameter("clearButtonPressed")) this.go(event.getParameter("query")!.trim(), ALL, false); }
+	async onSearch(event: SearchField$SearchEvent) {
+		if (event.getParameter("clearButtonPressed")) return;
+		const q = event.getParameter("query")!.trim(), hit = await resolveScan(q).catch(() => undefined);
+		if (hit) this.router().navTo(scanRoute(hit.type), { id: hit.id }); else this.go(q, ALL, false);
+	}
 	onType(event: IconTabHeader$SelectEvent) { this.go(this.json("s").getProperty("/term") as string, event.getParameter("key")!, true); }
 	onOpen(event: ListItemBase$PressEvent) { const { route, id } = target(event.getSource().getBindingContext("s")!.getObject() as Hit); this.router().navTo(route, { id }); }
 }

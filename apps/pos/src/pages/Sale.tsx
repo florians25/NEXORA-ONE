@@ -93,6 +93,8 @@ export function SalePage({ register, reload }: PageProps) {
     if (q.toUpperCase().startsWith(`${register.code}-`) && /^\d+$/.test(q.slice(register.code.length + 1))) { setQuery(""); remember("findReceipt", q.slice(register.code.length + 1)); window.location.hash = "#/receipts"; return; }
     try {
       const hits = await api.products(q), exact = hits.find((p) => p.gtin === q || p.number.toLowerCase() === q.toLowerCase()) ?? (hits.length === 1 ? hits[0] : undefined);
+      // Strichcode einer Rechnung: gleich zum Bezahlen
+      if (!hits.length && /^\d{7}$/.test(q) && (await api.invoices(q)).some((i) => i.number === q)) { setQuery(""); setEntry(""); remember("findInvoice", q); window.location.hash = "#/invoice"; return; }
       setFound(hits); setEntry(""); setMissing(hits.length ? "" : t("pos.notFound", [q]));
       if (exact) add(exact); else box.current?.querySelector("input")?.select();
     } catch (e) { showError(e); }

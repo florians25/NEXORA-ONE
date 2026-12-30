@@ -1,4 +1,5 @@
 import { add, INVOICE_TYPE_CODE, isXRechnung, percentOf, writeCii, writeUbl, type EInvoiceProfile, type InvoiceFormat, type InvoiceKind, type InvoiceTotals, type TaxCategory, type TaxTreatment } from "@nexora/domain";
+import { facturX } from "./factur-x.ts";
 import { createForm, germanDate, PRICED, UNTAXED, type FormStyle, type Issuer } from "../form.ts";
 
 // Darstellung einer Ausgangsrechnung: dieselben Daten ergeben PDF und XML
@@ -36,16 +37,6 @@ const period = (from: string | null, to: string | null) => (from && to ? (from =
 
 /** Empfängeranschrift; das Länderkennzeichen steht nur bei Auslandsanschriften */
 export const postal = (x: PartySnapshot) => [x.name, x.addition, x.street, `${x.country === "DE" || !x.country ? "" : `${x.country}-`}${x.postalCode} ${x.city}`].filter((line) => line.trim()).join("\n");
-
-/** Kennzeichnet die Datei im XMP-Block als ZUGFeRD/Factur-X, Profil EN 16931. */
-const facturX = (level: string) => {
-  const property = (name: string, description: string) =>
-    `<rdf:li rdf:parseType="Resource"><pdfaProperty:name>${name}</pdfaProperty:name><pdfaProperty:valueType>Text</pdfaProperty:valueType><pdfaProperty:category>external</pdfaProperty:category><pdfaProperty:description>${description}</pdfaProperty:description></rdf:li>`;
-  return `<rdf:Description rdf:about="" xmlns:fx="urn:factur-x:pdfa:CrossIndustryDocument:invoice:1p0#"><fx:DocumentType>INVOICE</fx:DocumentType><fx:DocumentFileName>factur-x.xml</fx:DocumentFileName><fx:Version>1.0</fx:Version><fx:ConformanceLevel>${level}</fx:ConformanceLevel></rdf:Description>
-<rdf:Description rdf:about="" xmlns:pdfaExtension="http://www.aiim.org/pdfa/ns/extension/" xmlns:pdfaSchema="http://www.aiim.org/pdfa/ns/schema#" xmlns:pdfaProperty="http://www.aiim.org/pdfa/ns/property#"><pdfaExtension:schemas><rdf:Bag><rdf:li rdf:parseType="Resource"><pdfaSchema:schema>Factur-X PDFA Extension Schema</pdfaSchema:schema><pdfaSchema:namespaceURI>urn:factur-x:pdfa:CrossIndustryDocument:invoice:1p0#</pdfaSchema:namespaceURI><pdfaSchema:prefix>fx</pdfaSchema:prefix><pdfaSchema:property><rdf:Seq>${
-    property("DocumentFileName", "Name of the embedded XML invoice file")}${property("DocumentType", "INVOICE")}${property("Version", "The actual version of the Factur-X XML schema")}${property("ConformanceLevel", "The conformance level of the embedded Factur-X data")
-  }</rdf:Seq></pdfaSchema:property></rdf:li></rdf:Bag></pdfaExtension:schemas></rdf:Description>`;
-};
 
 export const paymentText = (d: InvoiceDocument): string => {
   if (d.totals.gross.startsWith("-") || /^0\.0*$/.test(d.totals.gross)) return d.totals.gross.startsWith("-") ? "Der Betrag wird mit offenen Rechnungen verrechnet oder erstattet." : "Es ist kein Betrag zu zahlen.";

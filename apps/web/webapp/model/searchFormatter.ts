@@ -17,6 +17,9 @@ const KINDS: Record<string, Kind> = {
 /** Ziel eines Treffers; Ansprechpartner und Standorte stehen am Geschäftspartner. */
 export const target = (hit: Pick<Hit, "type" | "id" | "partnerId">) => ({ route: KINDS[hit.type].route, id: KINDS[hit.type].route === "partner" ? hit.partnerId! : hit.id });
 
+/** Seite zu einem gescannten Beleg. Lieferung, Wareneingang und Ähnliches heißen wie ihre Seite. */
+export const scanRoute = (type: string): string => KINDS[type]?.route ?? type;
+
 /** Art zu einer Detailseite; `ticketSplit` ist das Ticket neben der Liste */
 export const typeOf = (route: string): string | undefined => Object.keys(KINDS).find((k) => KINDS[k].route === (route === "ticketSplit" ? "ticket" : route));
 

@@ -357,6 +357,8 @@ describe("Echtbetrieb mit TSE", () => {
     expect(sold, JSON.stringify(sold.body)).toMatchObject({ status: 200, body: { gross: "100.00", discount: "19.00", change: "0.00", lines: [{ gross: "100.00", discount: "19.00" }] } });
     expect((await owner.get(`/api/v1/invoices/${sold.body.invoiceId}`)).body.totals.gross).toBe("100.00");
     const bon = (await till.get(`${C}/receipts/${sold.body.id}/print`)).body.lines;
+    // Der Strichcode des Bons führt zur Rechnung, auch wenn der Scanner „ß“ statt „-“ tippt
+    for (const typed of [`K2-${sold.body.number}`, `K2ß${sold.body.number}`]) expect((await owner.get(`/api/v1/scan?code=${encodeURIComponent(typed)}`)).body.value).toEqual([expect.objectContaining({ type: "invoice", id: sold.body.invoiceId })]);
     for (const l of [{ text: "Beratung", right: "119,00 A" }, { text: "  Rabatt", right: "-19,00 A" }, { text: "Rabatt gesamt", right: "-19,00" }]) expect(bon).toContainEqual(expect.objectContaining(l));
   });
 

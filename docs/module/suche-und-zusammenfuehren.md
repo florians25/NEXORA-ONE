@@ -9,6 +9,10 @@
 - **Geschwindigkeit.** `LIKE` nutzt hinter Row Level Security keinen Index. Die Datenbankfunktion `search_candidates` prüft Mandant und Kunde deshalb selbst, sucht über Trigramm-Indizes und liefert nur Kennungen; die Angaben dazu liest die Suche wieder durch Row Level Security. Gemessen mit 200.000 Tickets, je 50.000 Partnern, Aufträgen, Angeboten und Rechnungen, 100.000 Geräten: Funktion 1 bis 260 ms je Art, ohne sie 590 ms allein für Tickets; ganze Anfrage über alle Arten 0,07 bis 1,1 s auf einem stark ausgelasteten Rechner.
 - **Neue Art aufnehmen:** Zweig in `search_candidates` (neue Migration), Index mit genau demselben Ausdruck, Eintrag in `SEARCH_TYPES` und `model/searchFormatter.ts`. `search.test.ts` vergleicht Ausdruck und Index.
 
+## Strichcode scannen
+
+Ein Scanner im Suchfeld (oder die Kamera) öffnet den Vorgang ohne Umweg über die Trefferliste. `GET /api/v1/scan?code=` (`modules/scan.ts`) vergleicht nur ganze Nummern: alle gedruckten Belegnummern, dann Kassenbons (`K1-12` führt zur Rechnung), RMA-Nummern, zuletzt Seriennummern, GTIN und frühere Nummern. Auch die QR-Codes unserer Etiketten löst sie auf. Passt nichts oder mehreres, folgt die normale Suche. Tippt der Scanner mit englischer Tastaturbelegung `ß` statt `-`, wird der Code trotzdem erkannt. Neue Belegart mit Strichcode: Eintrag in `SCAN_TYPES`.
+
 ## Zusammenführen (C-02)
 
 Dubletten und Zusammenführen verlangen `partner.merge` (Vorgabe: Inhaber), das Zusammenführen selbst eine frische Bestätigung.

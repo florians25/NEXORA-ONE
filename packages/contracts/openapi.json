@@ -3066,6 +3066,32 @@
         }
       }
     },
+    "/api/v1/scan": {
+      "get": {
+        "summary": "Gescannten Strichcode genau auflösen: Beleg, Etikett oder Kassenbon",
+        "tags": [
+          "workspace"
+        ],
+        "description": "Belegnummern haben Vorrang vor Seriennummern, GTIN und früheren Nummern. Ein Bon führt zu seiner Rechnung. Leer, wenn nichts genau passt oder das Recht fehlt.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 2,
+              "maxLength": 300
+            },
+            "in": "query",
+            "name": "code",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
     "/api/v1/partners/duplicate-pairs": {
       "get": {
         "summary": "Mögliche Dubletten im Bestand mit Begründung; geprüfte Paare nur auf Wunsch",

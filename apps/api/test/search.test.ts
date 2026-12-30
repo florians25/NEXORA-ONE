@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, expect, test } from "vitest";
+import { SCAN_TYPES } from "../src/modules/scan.ts";
 import { SEARCH_TYPES } from "../src/modules/search.ts";
 import { startTestSystem, type TestClient, type TestSystem } from "./harness.ts";
 
@@ -117,4 +118,23 @@ test("Favoriten und Verlauf: jede Art der Suche mit eigener Seite, nur eigene Ei
   await sys.owner.query("INSERT INTO user_shortcut (tenant_id, user_id, object, record_id, opened_at) SELECT $1, $2, 'ticket', gen_random_uuid(), now() - interval '1 day' * n FROM generate_series(1, 60) n", [nord, me]);
   expect((await mark(technician, "ticket", await row("ticket"))).status).toBe(200);
   expect((await sys.owner.query("SELECT count(*)::int AS n FROM user_shortcut WHERE user_id = $1 AND NOT favorite", [me])).rows[0].n).toBe(50);
+});
+
+test("Strichcode: jede Belegart öffnet sich über ihre Nummer, das Etikett über seine Adresse", async () => {
+  const nord = (await sys.owner.query("SELECT tenant_id FROM business_partner WHERE name LIKE 'Bäckerei Lindental%'")).rows[0].tenant_id as string, none: string[] = [];
+  const scan = async (who: TestClient, code: string) => { const r = await who.get(`/api/v1/scan?code=${encodeURIComponent(code)}`); return r.status === 200 ? r.body.value as any[] : r.status; };
+  for (const t of SCAN_TYPES) {
+    const row = (await sys.owner.query(`SELECT x.id, x.number FROM ${t.table} x WHERE x.tenant_id = $1 AND x.number <> '' AND ${t.where ?? "true"} ORDER BY x.number LIMIT 1`, [nord])).rows[0];
+    if (!row) { none.push(t.key); continue; }
+    if (t.number !== "") expect([t.key, await scan(owner, row.number)]).toEqual([t.key, [{ type: t.key, id: row.id, number: row.number }]]);
+    expect([t.key, await scan(owner, `https://nexora.example/#/${t.path}/${row.id}`)]).toEqual([t.key, [expect.objectContaining({ type: t.key, id: row.id })]]);
+    expect([t.key, await scan(sued, `https://nexora.example/#/${t.path}/${row.id}`)]).toEqual([t.key, []]);
+  }
+  // Was die Demodaten nicht enthalten, muss hier stehen, damit eine Lücke auffällt
+  expect(none).toEqual(["stockCount"]);
+  expect(await scan(mara, "3500001")).toBe(403);
+  expect(await scan(technician, (await sys.owner.query("SELECT number FROM invoice WHERE tenant_id = $1 AND number ~ '^41' LIMIT 1", [nord])).rows[0].number)).toEqual([]);
+  expect(await scan(owner, "gibtsnicht-1")).toEqual([]);
+  const old = (await sys.owner.query("SELECT id, gtin FROM product WHERE tenant_id = $1 AND gtin <> '' LIMIT 1", [nord])).rows[0];
+  if (old) expect(await scan(owner, old.gtin)).toEqual([expect.objectContaining({ type: "product", id: old.id })]);
 });

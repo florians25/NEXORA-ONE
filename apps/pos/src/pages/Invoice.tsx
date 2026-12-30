@@ -3,6 +3,7 @@ import type { PageProps } from "../App";
 import { DoneDialog, PayButtons, PayDialog, printIfWanted } from "../components/Pay";
 import { api, type Method, type OpenInvoice, type Receipt } from "../lib/api";
 import { cents, typed } from "../lib/money";
+import { recall, remember } from "../lib/store";
 import { Card, Note } from "#portal/components/base";
 import { SearchBox, TextField } from "#portal/components/form";
 import { showError } from "#portal/lib/feedback";
@@ -11,11 +12,13 @@ import { t } from "#portal/lib/i18n";
 
 /** Eine Rechnung, die schon geschrieben ist, bar oder mit Karte bezahlen, zum Beispiel bei der Abholung einer Reparatur */
 export function InvoicePage({ register, reload }: PageProps) {
-  const [q, setQ] = useState(""), [hits, setHits] = useState<OpenInvoice[]>(), [chosen, setChosen] = useState<OpenInvoice & { receiptId: string }>(), [part, setPart] = useState("");
+  const [q, setQ] = useState(() => recall("findInvoice", "")), [hits, setHits] = useState<OpenInvoice[]>(), [chosen, setChosen] = useState<OpenInvoice & { receiptId: string }>(), [part, setPart] = useState("");
   const [paying, setPaying] = useState<Method>(), [done, setDone] = useState<Receipt>();
   useEffect(() => {
     let on = true;
-    if (q.length !== 1) api.invoices(q).then((x) => { if (on) setHits(x); }, showError);
+    // Gescannte Rechnung: gefunden heißt gewählt, es fehlt nur noch die Zahlart
+    const scanned = recall("findInvoice", "") === q && !!q;
+    if (q.length !== 1) api.invoices(q).then((x) => { if (!on) return; setHits(x); const hit = scanned ? x.find((i) => i.number === q) : undefined; if (scanned) remember("findInvoice", null); if (hit) setChosen({ ...hit, receiptId: crypto.randomUUID() }); }, showError);
     return () => { on = false; };
   }, [q]);
   const amount = part.trim() ? typed(part) : chosen?.open, ok = !!chosen && amount !== undefined && cents(amount) > 0n && cents(amount) <= cents(chosen.open);

@@ -10,6 +10,7 @@ Registrierkasse für den Laden: am PC im Browser und auf dem iPad. **Noch nie mi
 - **Rabatt** auf eine Position oder den ganzen Bon, jeweils in Prozent oder Euro. Der Gesamtrabatt gilt zusätzlich zu Positionsrabatten und verteilt sich auf die Steuersätze. Bon, Kundenanzeige und Beleg zeigen vollen Preis und Rabatt; die Rechnung enthält den verringerten Preis. Weil Rechnungen von netto rechnen, kann ein Rabatt in Euro um einen Cent abweichen.
 - **Rechnung bezahlen**: offene Rechnungen ganz oder teilweise bar oder mit Karte.
 - **Bon** mit allen Angaben nach § 6 KassenSichV und QR-Code, dazu Logo, Steuertabelle, Strichcode der Belegnummer und auf Wunsch ein eigener QR-Code (etwa für Bewertungen, unter „Einrichtung“): auf dem Bildschirm, als PDF in 80 oder 58 mm und für Bondrucker (ESC/POS). Versand als PDF per E-Mail.
+- **Rechnung scannen**: Der Strichcode einer Rechnung in der Artikelsuche öffnet sie gleich zum Bezahlen.
 - **Belege**: suchen, noch einmal drucken, stornieren, einzelne Positionen zurücknehmen. Der Strichcode eines Bons öffnet den Beleg direkt aus der Artikelsuche. Ein Storno ist ein eigener Gegenbeleg mit Stornorechnung; Geld und Ware gehen zurück.
 - **Kassentag**: öffnen, Geld einlegen und entnehmen, zählen, abschließen mit Z-Bon. Eine Differenz verlangt eine Erklärung.
 - **Auswertung**: Umsatz nach Stunde oder Tag, Artikel, Warengruppe und Person.
