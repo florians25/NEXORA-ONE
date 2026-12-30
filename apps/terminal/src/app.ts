@@ -14,6 +14,8 @@ export interface View<R = unknown> {
   overlay?: boolean;
   /** Ohne Kopfzeile und Tastenleiste: die Kundenanzeige */
   bare?: boolean;
+  /** Eigene Uhr im Fenster, jede Sekunde neu geschrieben */
+  clock?(s: Screen, now: Date): void;
   keys(): FunctionKey[];
   draw(s: Screen, app: App): void;
   key(k: Key, app: App): void | Promise<void>;
@@ -28,7 +30,7 @@ export interface View<R = unknown> {
 }
 
 export const F = (n: number) => `f${n}`;
-const clock = new Intl.DateTimeFormat("de-DE", { timeZone: "Europe/Berlin", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
+const clock = new Intl.DateTimeFormat("de-DE", { timeZone: "Europe/Berlin", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit", second: "2-digit" }), long = new Intl.DateTimeFormat("de-DE", { timeZone: "Europe/Berlin", weekday: "long", day: "numeric", month: "long", year: "numeric" }), seconds = new Intl.DateTimeFormat("de-DE", { timeZone: "Europe/Berlin", timeStyle: "medium" });
 /** Fachliche Tage gelten in Berlin, egal wo der Rechner steht */
 export const today = (offset = 0) => new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Berlin" }).format(new Date(Date.now() + offset * 86_400_000));
 
@@ -113,6 +115,8 @@ export class App {
   }
   /** Regelmäßig aufgerufen: Uhr und Sperre nach einer Pause */
   tick() { if (this.onLock && this.lockAfter && !this.busy && Date.now() - this.touched > this.lockAfter * 60_000) this.onLock(); this.onTick?.(); this.draw(); }
+  /** Jede Sekunde: schreibt nur die Uhr neu, das übrige Bild und die Schreibmarke bleiben stehen */
+  second() { if (this.top?.bare) return; this.bar(this.screen); this.top?.clock?.(this.screen, this.now()); this.onDraw(this.screen); }
   resize(width: number, height: number) { this.screen = new Screen(Math.max(80, width), Math.max(24, height)); this.draw(); }
 
   draw() {
@@ -125,12 +129,15 @@ export class App {
     this.onDraw(s);
     this.onShow?.();
   }
-  private chrome(s: Screen) {
+  private bar(s: Screen) {
     const user = this.api.session, title = ` NEXORA ONE ${this.top ? `│ ${this.top.title}` : ""}`, right = `${user ? `${user.tenant.name} │ ${user.displayName} │ ` : ""}${clock.format(this.now()).replace(",", "")} `;
     s.fill(0, 0, s.width, 1, S.bar);
     s.put(0, 0, fit(title, Math.max(20, s.width - chars(right).length - 1)), S.bar);
     s.put(s.width - chars(right).length, 0, right, S.bar);
     s.put(1, 0, "NEXORA ONE", S.barKey);
+  }
+  private chrome(s: Screen) {
+    this.bar(s);
     const tone: Style = this.status.tone === "bad" ? S.error : this.status.tone === "good" ? S.good : S.strong;
     if (this.busy) s.put(0, s.height - 2, fit(" Einen Moment …", s.width), S.strong);
     // Lange Fehlermeldungen brauchen mehr als eine Zeile; abgeschnitten nützen sie nichts
@@ -291,7 +298,27 @@ export class FormView<T> implements View<T> {
   private errors = new Map<string, string>();
   private touched = false;
   /** Schriftzug unter den Feldern, nur im Startbild */
-  logo: string[] = [];
+  /** Anmeldung: großer Schriftzug, passend zum Fenster; die Maske steht dann mittig */
+  logo: ((width: number, height: number) => string[]) | null = null;
+  private when: { x: number; y: number; width: number } | null = null;
+  clock(s: Screen, now: Date) { const w = this.when; if (!w) return; const text = `${long.format(now)}   ${seconds.format(now)}`; s.put(w.x + Math.floor((w.width - chars(text).length) / 2), w.y, text, S.label); }
+  private splash(s: Screen, now: Date, logo: string[]) {
+    const list = this.shown, wide = chars(logo[0]!).length, room = s.height - 3, roomy = room >= logo.length + 12 + list.length * 4, pad = roomy ? 2 : 1, step = roomy ? 4 : 2, height = logo.length + 2 * pad + (roomy ? 7 : 8) + list.length * step, width = Math.min(s.width - 2, wide + 14), x = Math.floor((s.width - width) / 2), y = 1 + Math.max(0, Math.floor((room - height) / 2));
+    s.box(x, y, width, height, S.frame, this.title);
+    let at = y + 1 + pad;
+    for (const t of logo) s.put(x + Math.floor((width - wide) / 2), at++, t, S.strong);
+    this.when = { x, y: at + 1, width }; this.clock(s, now); at += 2;
+    s.rule(x, at + 1, width, S.frame); at += roomy ? 4 : 3;
+    const label = Math.max(...list.map((f) => chars(f.label).length)) + 4, field = Math.min(width - label - 10, 56), left = x + Math.floor((width - label - field) / 2);
+    list.forEach((f, i) => {
+      const focus = i === this.at, row = at + i * step;
+      s.put(left, row, f.label, this.errors.has(f.key) ? S.bad : focus ? S.strong : S.label);
+      if (roomy) s.box(left + label - 1, row - 1, field + 2, 3, focus ? S.strong : S.frame, "", false);
+      this.lines.get(f.key)!.draw(s, left + label, row, field, focus ? S.focus : S.field, focus, f.kind === "secret");
+    });
+    const f = this.field, note = this.errors.get(f.key) ?? f.help ?? "Enter geht weiter, F10 meldet an.", text = fit(note, width - 4).trimEnd();
+    s.rule(x, y + height - 3, width, S.frame); s.put(x + Math.floor((width - chars(text).length) / 2), y + height - 2, text, this.errors.has(f.key) ? S.bad : S.dim);
+  }
   constructor(title: string, fields: Field[], submit: (v: Values) => Promise<T>, action: string) {
     this.title = title; this.fields = fields; this.submit = submit; this.action = action;
     for (const f of fields) {
@@ -327,7 +354,8 @@ export class FormView<T> implements View<T> {
     const f = this.field;
     return [{ key: "enter", label: "Weiter" }, { key: "f10", label: this.action }, ...(f?.kind === "select" || f?.kind === "lookup" ? [{ key: "f4", label: "Auswahl" }] : []), ...(f?.kind === "long" ? [{ key: "f2", label: "Neue Zeile" }] : []), ...(f?.kind === "secret" ? [] : [{ key: "f3", label: "Wie zuletzt" }]), { key: "f1", label: "Hilfe zum Feld" }, { key: "esc", label: "Abbrechen" }];
   }
-  draw(s: Screen) {
+  draw(s: Screen, app: App) {
+    if (this.logo) return this.splash(s, app.now(), this.logo(s.width, s.height));
     const list = this.shown, tall = s.height >= 44 ? 9 : s.height >= 36 ? 6 : 5, label = Math.min(Math.max(26, Math.floor(s.width * 0.42)), Math.max(...list.filter((f) => f.kind !== "head").map((f) => chars(f.label).length + 2), 12)), room = s.width - label - 10, height = s.height - 3;
     s.box(0, 1, s.width, height, S.frame, this.title);
     const rows: { y: number; f: Field; focus: boolean }[] = [];
@@ -349,7 +377,6 @@ export class FormView<T> implements View<T> {
         if (focus) s.cursor = { x: x + Math.min(width - 1, before[cy]!.length), y: at + cy - first };
       } else { const width = f.kind === "date" ? 12 : f.kind === "number" ? 14 : Math.min(room, f.max && f.max < 60 ? f.max + 1 : Math.max(60, Math.min(100, Math.floor(s.width * 0.6)))); line.draw(s, x, at, width, style, focus, f.kind === "secret"); if (f.kind === "lookup") s.put(x + width, at, "▼", focus ? S.strong : S.label); }
     }
-    if (this.logo.length) { const w = chars(this.logo[0]!).length, top = Math.max(3 + y + 1, Math.floor((height - this.logo.length) / 2)); if (top + this.logo.length < height - 2) this.logo.forEach((t, i) => { s.put(Math.floor((s.width - w) / 2), top + i, t, S.strong); }); }
     s.rule(0, height - 2, s.width, S.frame);
     const f = this.field, note = (f && this.errors.get(f.key)) ?? f?.help ?? (f?.kind === "date" ? "Tag wie 31.12., H = heute, M = morgen, Mo = nächster Montag, +7 = in einer Woche, U = Monatsende" : f?.kind === "lookup" ? "Anfang tippen, Enter sucht. F4 zeigt alle." : f?.kind === "select" ? "Leertaste oder F4 zeigt die Auswahl, ein Buchstabe springt." : f?.kind === "check" ? "Leertaste schaltet um." : f?.kind === "number" ? "Rechnen geht auch hier, etwa 3*12,50 oder 100+19%." : "");
     s.put(2, height - 1, fit(note, s.width - 4), f && this.errors.has(f.key) ? S.bad : S.dim);

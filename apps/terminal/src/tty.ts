@@ -8,9 +8,9 @@ const ESC = "\x1b[", FG = Object.fromEntries(COLORS.map((c) => [c, `38;2;${RGB[c
 
 /** Schreibt nur, was sich gegenüber dem letzten Bild geändert hat – sonst flackert die Windows-Konsole */
 export function painter(write: (s: string) => void): (s: Screen) => void {
-  let last: string[] = [], size = "";
+  let last: string[] = [], size = "", mark = "";
   return (s) => {
-    let out = `${ESC}?25l`, style = "";
+    let out = "", style = "", cells = 0;
     if (size !== `${s.width}x${s.height}`) { last = []; size = `${s.width}x${s.height}`; out += `${ESC}2J`; }
     for (let y = 0; y < s.height; y++) {
       let x = 0;
@@ -24,10 +24,15 @@ export function painter(write: (s: string) => void): (s: Screen) => void {
           if (last[i] === key || i === s.width * s.height - 1) break;
           const now = `${ESC}${FG[d.fg]};${BG[d.bg]}m`;
           if (now !== style) { out += now; style = now; }
-          out += d.ch; last[i] = key;
+          out += d.ch; last[i] = key; cells++;
         }
       }
     }
+    const place = s.cursor ? `${s.cursor.x},${s.cursor.y}` : "";
+    if (!out && place === mark) return;
+    // Bei wenigen Zeichen, etwa der Uhr, bleibt die Schreibmarke an: Aus- und Einschalten jede Sekunde flackert
+    if (cells > 24 || place !== mark) out = `${ESC}?25l${out}`;
+    mark = place;
     write(`${out}${ESC}0m${s.cursor ? `${ESC}${s.cursor.y + 1};${s.cursor.x + 1}H${ESC}?25h` : ""}`);
   };
 }
@@ -44,7 +49,9 @@ export function attach(app: App, title = "Nexora One"): () => void {
   let queue = Promise.resolve();
   stdin.on("data", (chunk) => { for (const k of parseKeys(String(chunk))) queue = queue.then(() => step(app, k)); });
   const clock = setInterval(() => app.tick(), 15_000);
-  return () => { clearInterval(clock); stdin.setRawMode(false); stdin.pause(); stdout.write(`${ESC}0m${ESC}?25h${ESC}?1049l`); };
+  // Auf den Sekundenwechsel gelegt, sonst überspränge die Anzeige ab und zu eine Sekunde
+  let beat: NodeJS.Timeout; const next = () => { beat = setTimeout(() => { app.second(); next(); }, 1005 - (Date.now() % 1000)); }; next();
+  return () => { clearInterval(clock); clearTimeout(beat); stdin.setRawMode(false); stdin.pause(); stdout.write(`${ESC}0m${ESC}?25h${ESC}?1049l`); };
 }
 /** Öffnet eine Taste ein neues Fenster, läuft ihre Behandlung weiter, bis es schließt. Die nächste Taste wartet deshalb nur, bis nichts mehr lädt. */
 export async function step(app: App, k: Parameters<App["key"]>[0]): Promise<void> {

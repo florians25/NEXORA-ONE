@@ -1,4 +1,8 @@
 import { describe, expect, it } from "vitest";
+import { Api } from "../src/api.ts";
+import { App, FormView } from "../src/app.ts";
+import { banner } from "../src/start.ts";
+import { painter } from "../src/tty.ts";
 import { cents, discountEntry, entry, freeEntry } from "../src/modules/cash.ts";
 import { calculate } from "../src/calculate.ts";
 import { moment } from "../src/format.ts";
@@ -32,4 +36,23 @@ describe("Eingaben", () => {
   });
   it("nimmt nur Druckeradressen im Netz an", () => { expect(printerAddress("192.168.0.50")).toBeTruthy(); expect(printerAddress("drucker.local:9101")).toBeTruthy(); for (const bad of ["a b", "x:99999", "file:///etc", "a;b"]) expect(printerAddress(bad), bad).toBeFalsy(); });
   it("rechnet Punkt vor Strich", () => { expect(calculate("2+3*4")).toBe("14"); expect(calculate("0,1+0,2")).toBe("0.3"); expect(calculate("1/0")).toBeNull(); });
+});
+
+describe("Anmeldung und Uhr", () => {
+  it("steht in jeder Fenstergröße mittig und zeigt alle Felder", () => {
+    for (const [w, h] of [[80, 25], [112, 34], [180, 50], [240, 67]] as const) {
+      const app = new App(new Api("http://127.0.0.1:1"), w, h), view = new FormView("Anmeldung", ["E-Mail", "Passwort", "Sicherheitscode"].map((label) => ({ key: label, label })), async () => true, "Anmelden"); view.logo = banner; void app.open(view);
+      const rows = app.screen.text().split("\n"), top = rows.findIndex((l) => l.includes("╔")), bottom = rows.findIndex((l) => l.includes("╚")), left = rows[top]!.indexOf("╔"), right = rows[top]!.indexOf("╗"), text = app.screen.text();
+      expect(Math.abs(left - (w - 1 - right)), `${w}×${h}`).toBeLessThanOrEqual(1); expect(Math.abs(top - 1 - (h - 3 - bottom)), `${w}×${h}`).toBeLessThanOrEqual(1); expect(rows[bottom]!.indexOf("╝")).toBe(right);
+      for (const x of ["E-Mail", "Passwort", "Sicherheitscode", "Enter geht weiter"]) expect(text, `${w}×${h}`).toContain(x);
+      app.resize(w + 20, h + 4); expect(app.screen.text().split("\n").findIndex((l) => l.includes("╔"))).toBeGreaterThanOrEqual(top);
+    }
+  });
+  it("schreibt jede Sekunde nur die Ziffern neu und lässt Eingabe und Schreibmarke stehen", async () => {
+    let at = Date.parse("2026-12-30T10:00:41Z"); const out: string[] = [], app = new App(new Api("http://127.0.0.1:1"), 100, 32); app.now = () => new Date(at); app.onDraw = painter((s) => { out.push(s); });
+    void app.open(new FormView("Probe", [{ key: "a", label: "Feld" }], async () => true, "Weiter")); for (const c of "Wort") await app.key({ name: c, text: c } as never); app.say("Bleibt stehen.");
+    const before = { ...app.screen.cursor }; out.length = 0; at += 1000; app.second();
+    expect(app.screen.text()).toContain("30.12.2026 11:00:42"); expect(app.screen.text()).toContain("Wort"); expect(app.screen.text()).toContain("Bleibt stehen."); expect(app.screen.cursor).toEqual(before);
+    expect(out).toHaveLength(1); expect(out[0]).not.toContain("?25l"); expect(out[0]!.length).toBeLessThan(90); app.second(); expect(out).toHaveLength(1);
+  });
 });

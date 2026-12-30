@@ -21,7 +21,7 @@ describe("Anmeldung und Sperre", () => {
     p.see("PIN festgelegt");
     await p.press("1", "ENTER"); p.see("Tickets");
     await p.press("F11"); await p.until("PIN:"); p.see("GESPERRT"); expect(p.text).not.toContain("Warteschlange");
-    await p.press("F2", "technik@nordlicht.example", "ENTER", PASSWORD, "ENTER"); p.see("Hauptmenü", "Alex Brandt");
+    await p.press("F2", "technik@nordlicht.example", "ENTER", PASSWORD, "ENTER"); await p.until("Hauptmenü"); p.see("Alex Brandt");
     await p.press("F11"); p.see("Kim Petersen", "Alex Brandt");
     await p.press("1", "0000", "ENTER"); p.see("GESPERRT");
     await p.press("4711", "ENTER"); p.see("Tickets", "Kim Petersen"); expect(p.text).not.toContain("GESPERRT");

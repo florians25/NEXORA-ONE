@@ -12,8 +12,15 @@ import { fit, S, type Screen } from "./screen.ts";
 // Mehrere Personen können an einem Rechner angemeldet sein. Jede hat ihre eigene Sitzung am Server und ihre eigenen offenen Fenster.
 // Gewechselt wird mit Nummer und PIN: Die PIN prüft der Server, nach fünf falschen Eingaben beendet er die Sitzung.
 
-/** Startbild: der eigene Name in Klötzchen, sonst nichts */
-const LOGO = ["█▄  █ █▀▀▀ ▀▄ ▄▀ █▀▀█ █▀▀▄ ▄▀▀▄    █▀▀█ █▄  █ █▀▀▀", "█ ▀▄█ █▀▀    █   █  █ █▀▀▄ █▄▄█    █  █ █ ▀▄█ █▀▀ ", "█   █ █▄▄▄ ▄▀ ▀▄ █▄▄█ █  █ █  █    █▄▄█ █   █ █▄▄▄"];
+/** Schriftzug der Anmeldung, sieben mal fünf Zeichen je Buchstabe; auf sehr großen Fenstern doppelt so groß */
+const LETTERS: Record<string, string[]> = {
+  N: ["██   ██", "███  ██", "██ █ ██", "██  ███", "██   ██"], E: ["███████", "██     ", "█████  ", "██     ", "███████"], X: ["██   ██", " ██ ██ ", "  ███  ", " ██ ██ ", "██   ██"],
+  O: [" █████ ", "██   ██", "██   ██", "██   ██", " █████ "], R: ["██████ ", "██   ██", "██████ ", "██  ██ ", "██   ██"], A: [" █████ ", "██   ██", "███████", "██   ██", "██   ██"], " ": ["  ", "  ", "  ", "  ", "  "],
+};
+export function banner(width: number, height: number): string[] {
+  const n = width >= 160 && height >= 40 ? 2 : 1;
+  return [0, 1, 2, 3, 4].flatMap((row) => { const line = [..."NEXORA ONE"].map((c) => LETTERS[c]![row]).join(" "), wide = [...line].map((c) => c.repeat(n)).join(""); return Array.from({ length: n }, () => wide); });
+}
 interface Seat { api: Api; stack: View[]; pin: boolean; name: string }
 export class Desk {
   app: App;
@@ -57,7 +64,7 @@ export class Desk {
       if (api.session?.external) { await api.logout(); throw new ServerError(403, "PORTAL", "Dieser Zugang gehört zum Kundenportal."); }
       return String(v.email);
     }, "Anmelden");
-    view.logo = LOGO;
+    view.logo = banner;
     // Die gemerkte Adresse steht schon da: gleich ins Passwort, Pfeil hoch ändert sie
     if (email) view.at = 1;
     const who = await app.open(view);

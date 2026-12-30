@@ -7,6 +7,7 @@ import { openRecord, type RecordView } from "../record.ts";
 import { S } from "../screen.ts";
 import { ask, etagOf, locations, partnerAddress, reason, serials, serialsAt, step, stockProducts } from "./common.ts";
 import { agents, contacts, map, options, partnerField, sites } from "./lookups.ts";
+import { reportNeed, requestBlocks, type Request } from "./materials.ts";
 import { open, register } from "./open.ts";
 import { bookTime } from "./tickets.ts";
 
@@ -63,7 +64,7 @@ export async function plan(app: App, orderId: string, what: string, planned = 60
   return ask(app, null, "Trotzdem planen", [{ key: "overrideReason", label: "Begründung", kind: "long", required: true }], "Termin geplant.", (v) => send({ overrideReason: v.overrideReason }), "Planen");
 }
 
-interface Material { closed: boolean; ownLocationId: string | null; movements: Record<string, unknown>[]; reservations: Record<string, unknown>[] }
+interface Material { closed: boolean; ownLocationId: string | null; movements: Record<string, unknown>[]; reservations: Record<string, unknown>[]; requests?: Request[] }
 async function order(app: App, id: string) {
   const internal = app.api.may("order.internal"), write = app.api.may("order.write"), schedule = app.api.may("schedule.write");
   await openRecord(app, async (view) => {
@@ -80,8 +81,8 @@ async function order(app: App, id: string) {
           { head: "Arbeitsauftrag" }, { text: str(o.Description) || "Keine Beschreibung." }, ...(o.WorkSummary ? [{ head: "Ausgeführte Arbeiten" }, { text: str(o.WorkSummary), tone: S.good }] : []), ...(o.InternalNote ? [{ head: "Interne Notiz" }, { text: str(o.InternalNote), tone: S.strong }] : []), ...(o.StatusNote ? [{ head: "Bemerkung zum Status" }, { text: str(o.StatusNote) }] : []),
         ] },
         { name: `Checkliste (${items.filter((i) => i.State === "open").length} offen)`, blocks: [{ table: [{ title: "", width: 3 }, { title: "Punkt", width: 3, grow: true }, { title: "Ergebnis", width: 2, grow: true }, { title: "Von", width: 14 }], rows: items.map((i) => [STATE[str(i.State)] ?? "", `${str(i.Title)}${i.Required ? " *" : ""}`, str(i.Result), str(i.DoneByName)]), empty: "Keine Prüfpunkte.", ...(write && !done ? { open: (n: number) => check(app, view, str(items[n]?.ID)) } : {}) }, { text: "" }, { text: "* Pflichtpunkt. Enter hakt den markierten Punkt ab.", tone: S.dim }] },
-        { name: "Material & Kosten", blocks: [
-          ...(stock ? [{ head: "Entnommen" }, { table: [{ title: "Artikel", width: 8 }, { title: "Bezeichnung", width: 1, grow: true }, { title: "Menge", width: 10, right: true }, { title: "Art", width: 12 }, { title: "Lager", width: 9 }], rows: stock.movements.map((m) => [str(m.productNumber), str(m.productName ?? m.name), `${amount(m.quantity)} ${str(m.unit)}`, word({ ...MATERIAL, loss: "Verlust", return: "Rückgabe" }, m.kind), str(m.location ?? m.locationCode)]), empty: "Noch kein Material." }, { head: "Reserviert" }, { table: [{ title: "Artikel", width: 8 }, { title: "Bezeichnung", width: 1, grow: true }, { title: "Menge", width: 10, right: true }], rows: stock.reservations.map((m) => [str(m.productNumber), str(m.productName ?? m.name), `${amount(m.quantity)} ${str(m.unit)}`]), empty: "Nichts reserviert." }] : []),
+        { name: stock?.requests?.some((r) => r.status === "open") ? "Material & Kosten (!)" : "Material & Kosten", blocks: [
+          ...(stock?.requests ? requestBlocks(app, stock.requests, view) : []), ...(stock ? [{ head: "Entnommen" }, { table: [{ title: "Artikel", width: 8 }, { title: "Bezeichnung", width: 1, grow: true }, { title: "Menge", width: 10, right: true }, { title: "Art", width: 12 }, { title: "Lager", width: 9 }], rows: stock.movements.map((m) => [str(m.productNumber), str(m.productName ?? m.name), `${amount(m.quantity)} ${str(m.unit)}`, word({ ...MATERIAL, loss: "Verlust", return: "Rückgabe" }, m.kind), str(m.location ?? m.locationCode)]), empty: "Noch kein Material." }, { head: "Reserviert" }, { table: [{ title: "Artikel", width: 8 }, { title: "Bezeichnung", width: 1, grow: true }, { title: "Menge", width: 10, right: true }], rows: stock.reservations.map((m) => [str(m.productNumber), str(m.productName ?? m.name), `${amount(m.quantity)} ${str(m.unit)}`]), empty: "Nichts reserviert." }] : []),
           { head: "Weitere Kosten" }, { table: [{ title: "Bezeichnung", width: 1, grow: true }, { title: "Menge", width: 10, right: true }, { title: "Kosten EUR", width: 12, right: true }, { title: "Am", width: 10 }], rows: subs(o, "Positions").map((p) => [str(p.Description), `${amount(p.Quantity)} ${str(p.Unit)}`, money(p.Cost), day(p.IncurredOn)]), empty: "Keine." },
         ] },
         { name: `Termine (${visits.filter((v) => v.Status === "planned").length})`, blocks: [{ table: [{ title: "Beginn", width: 12 }, { title: "Ende", width: 6 }, { title: "Techniker", width: 1, grow: true }, { title: "Status", width: 10 }, { title: "Hinweis", width: 1, grow: true }], rows: visits.map((v) => [stamp(v.StartsAt), time(v.EndsAt), crew(v), word(VISIT, v.Status), str(v.Note)]), empty: "Noch kein Termin.", open: async (n) => {
@@ -104,6 +105,7 @@ async function order(app: App, id: string) {
         { key: "f8", label: "Kunde", run: () => open(app, "partner", o.PartnerID) },
       ],
       more: [
+        ...(app.api.may("stock.write") && stock && !stock.closed && !done ? [{ label: "Bedarf melden", hint: "Teil fehlt", run: (v: RecordView) => reportNeed(app, id, str(o.Number), v) }] : []),
         ...(o.TicketID ? [{ label: "Ticket öffnen", hint: str(ticket.Number), run: () => open(app, "ticket", o.TicketID) }] : []),
         ...(write && !done ? [{ label: "Prüfpunkt ergänzen", run: (v: RecordView) => ask(app, v, "Prüfpunkt", [{ key: "Title", label: "Punkt", required: true, max: 200 }, { key: "Required", label: "Pflichtpunkt", kind: "check" }], "Prüfpunkt ergänzt.", (x) => app.api.create("ServiceOrderItems", { OrderID: id, ...x }), "Ergänzen") },
           { label: "Checkliste aus Vorlage", run: async (v: RecordView) => { const list = await app.run(() => options(app, "ChecklistTemplates")); if (!list) return; if (!list.length) return app.say("Es gibt noch keine Vorlage.", "bad"); const t = await app.choose("Vorlage", list.map((x) => ({ label: x.name, value: x.id }))); if (t) await step(app, v, "Checkliste übernommen.", () => app.api.call("POST", `${O}/${id}/checklist`, { templateId: t })); } }] : []),

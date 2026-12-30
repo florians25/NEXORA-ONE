@@ -11,6 +11,7 @@ import { demandList } from "./modules/demand.ts";
 import { documentList, dunningList } from "./modules/archive.ts";
 import { dispatch } from "./modules/dispatch.ts";
 import { incomingList, invoiceList, openItems } from "./modules/finance.ts";
+import { materialList, newMaterial } from "./modules/materials.ts";
 import { assetList, cashReport, changeList, contractList, dayView, knowledge, projectList } from "./modules/more.ts";
 import { newServiceOrder, serviceOrders } from "./modules/orders.ts";
 import { newPartner, partnerList } from "./modules/partners.ts";
@@ -37,6 +38,7 @@ export const MENU: Group[] = [
     { no: "1", code: "TI", label: "Tickets", need: "ticket.read", run: (a, q) => ticketList(a, q), count: { set: "Tickets", filter: live } }, { no: "2", code: "TN", label: "Ticket erfassen", need: "ticket.create", run: (a) => newTicket(a) },
     { no: "3", code: "SA", label: "Serviceaufträge", need: "order.read", run: (a, q) => serviceOrders(a, q), count: { set: "ServiceOrders", filter: "Status ne 'completed' and Status ne 'closed' and Status ne 'cancelled'" } }, { no: "4", code: "SN", label: "Auftrag erfassen", need: "order.write", run: (a) => newServiceOrder(a) },
     { no: "5", code: "EP", label: "Einsatzplan", need: "order.internal", run: dispatch }, { no: "6", code: "TE", label: "Anrufe", need: "ticket.internal", run: callList }, { no: "7", code: "WV", label: "Rückrufe", need: "ticket.internal", run: followUps }, { no: "8", code: "HT", label: "Tagesübersicht", need: "ticket.read", run: today },
+    { no: "9", code: "MF", label: "Materialbedarf", need: "ticket.read", run: (a, q) => materialList(a, q), count: { set: "Tickets", filter: `Type eq 'material' and ${live}` } }, { no: "10", code: "MN", label: "Material anfordern", need: "ticket.create", run: (a) => newMaterial(a) },
   ] },
   { title: "KUNDEN", items: [
     { no: "11", code: "GP", label: "Geschäftspartner", need: "partner.read", run: (a, q) => partnerList(a, q) }, { no: "12", code: "GN", label: "Partner anlegen", need: "partner.write", run: newPartner }, { no: "13", code: "VT", label: "Verträge", need: "contract.internal", run: (a, q) => contractList(a, q) },

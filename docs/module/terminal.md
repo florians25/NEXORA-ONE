@@ -11,7 +11,7 @@ nexora-dos.exe --anzeige                 Kundenanzeige für den zweiten Bildschi
 ```
 
 - Aus den Quellen: `node apps/terminal/src/main.ts http://localhost:3000`.
-- Das Fenster braucht mindestens 80 × 25 Zeichen, die Schrift Consolas oder Lucida Console.
+- Das Fenster braucht mindestens 80 × 25 Zeichen, die Schrift Consolas oder Lucida Console. Die Anmeldung steht in jeder Größe mittig; die Uhr läuft mit Sekunden und schreibt dabei nur ihre Ziffern neu.
 - **Schriftgröße:** Die EXE richtet Schrift und Fenster beim Start nach Auflösung und Skalierung des Bildschirms (rund 87 % der freien Fläche, Ziel 112 × 34 Zeichen). Alt mit Plus und Minus ändert die Größe, Alt+0 setzt zurück, Menü 94 wählt fest; die Wahl bleibt gemerkt. Im Windows Terminal darf ein Programm die Schrift nicht ändern, deshalb öffnet sich die EXE dort neu im klassischen Konsolenfenster. Meldet sich das neue Fenster nicht binnen acht Sekunden, läuft das Programm im vorhandenen weiter und versucht es künftig nicht mehr; Menü 94 lässt es wieder zu. Wer das nicht will, wählt in Menü 94 „Wie in Windows eingestellt“. **Auf einem echten Windows ist das noch nicht geprüft**, nur die Rechnung der Größen.
 - Gemerkt werden Adresse, letzte E-Mail, Drucker und Favoriten in `%APPDATA%\Nexora\terminal.json`, nie Passwort oder PIN.
 - **F11** sperrt. Mit eigener PIN (Menü 91) geht es in Sekunden weiter, und eine zweite Person kann sich daneben anmelden. Fünf falsche Eingaben beenden die Sitzung. Die offenen Fenster bleiben je Person erhalten.
@@ -20,7 +20,7 @@ nexora-dos.exe --anzeige                 Kundenanzeige für den zweiten Bildschi
 
 | Bereich | Möglich |
 | --- | --- |
-| Service | Tickets, Serviceaufträge mit Zeiten und Material, Einsatzplan, Anrufe, Rückrufe, Tagesübersicht |
+| Service | Tickets, Materialanforderungen vom Bedarf bis zur Übergabe, Serviceaufträge mit Zeiten und Material, Einsatzplan, Anrufe, Rückrufe, Tagesübersicht |
 | Kunden | Partner, Verträge (ansehen), Projekte, Wissen, Änderungen |
 | Werkstatt | Geräteannahme, Diagnose, Kostenvoranschlag, Prüfungen, Abholung, Geräte, Reklamationen |
 | Verkauf | Angebote, Aufträge, Lieferungen mit Kommissionieren und Rückgabe, Auftrag noch einmal anlegen |
@@ -43,6 +43,10 @@ Einrichtung und Auswertungen bleiben der Weboberfläche vorbehalten. Dokumente l
 **Suchen und scannen.** Im Hauptmenü führt eine Menünummer zur Liste. Eine gescannte Beleg-, Serien- oder Artikelnummer öffnet den Vorgang sofort, ebenso in jeder Liste (siebenstellige Nummern) und über Umschalt+F3. Alles andere wird gesucht. Hat ein Beleg hier keine Maske, nennt das Programm ihn und verweist auf die Weboberfläche.
 
 **Tasten.** Die unterste Zeile zeigt, was im Fenster geht; F1 im Hauptmenü erklärt den Rest. Die wichtigsten: Enter weiter, F4 Auswahl, F10 speichern, F12 drucken, Esc zurück, Strg+K springen.
+
+**Materialanforderung** (Menü 9 „Materialbedarf“ und 10 „Material anfordern“, Kürzel MF und MN): Kunde und Gerät wählen, dann Artikelnummer, Enter, Menge, Enter. Was keine Nummer hat, bleibt freier Text und bekommt seinen Artikel später mit Enter auf der Position. Am Ticket zeigt jede Zeile ihren Stand, und F10 führt den nächsten Schritt aus: Besorgen, Bestellen, Wareneingang, Übergeben, Ticket lösen. Steht mehr als eines an, liegt der Rest hinter F9. An jedem anderen Ticket ergänzt F9 „Material anfordern“ Positionen.
+
+**Bedarf am Serviceauftrag:** F9 „Bedarf melden“ erfasst fehlende Teile. Unter „Material & Kosten“ steht jede Meldung mit Stand, Bestellung und Person. Enter öffnet die Bestellung, bestellt sofort oder verwirft.
 
 ## Kundenanzeige
 

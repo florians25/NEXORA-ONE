@@ -157,7 +157,8 @@ register("inboundDelivery", (app, id) => openRecord(app, async () => {
 }));
 
 // ── Lieferungen ──
-const D = "/api/v1/deliveries", SHIPPING: Record<string, string> = { own: "Eigene Lieferung", carrier: "Paketdienst", pickup: "Abholung" };
+const D = "/api/v1/deliveries";
+export const SHIPPING: Record<string, string> = { own: "Eigene Lieferung", carrier: "Paketdienst", pickup: "Abholung" };
 interface Delivery { id: string; number: string; kind: string; status: string; version: number; partnerId: string; partnerName: string; salesDocumentId: string | null; orderNumber: string | null; address: string; note: string; internalNote: string; shipping: string; carrier: string; trackingNumber: string; plannedOn: string | null; deliveredOn: string | null; postedBy: string; createdBy: string; receiver: string | null; handedOverAt: string | null; items: { id: string; position: number; productId: string; productNumber: string; tracking: string; name: string; quantity: string; unit: string; locationId: string | null; location: string | null; batch: string | null; serials: { id: string; number: string }[]; returned: string }[] }
 export async function deliveryList(app: App, search = "") {
   await openList<Row>(app, {

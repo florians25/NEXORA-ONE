@@ -24,6 +24,11 @@ export async function startSystem() {
 }
 export type { TestSystem };
 
+/** Laufende Anfragen. Manche lädt das Programm nach, ohne die Tastatur zu sperren; feste Wartezeiten reichen dafür auf langsamen Rechnern nicht. */
+let open = 0;
+const send = globalThis.fetch;
+globalThis.fetch = async (...a: Parameters<typeof send>) => { open++; try { return await send(...a); } finally { open--; } };
+
 /** Bedient das Programm wie ein Mensch: Tasten hinein, Bildschirm heraus */
 export class Person {
   app: App; desk: Desk;
@@ -31,10 +36,10 @@ export class Person {
   /** `F2`, `ENTER` … sind Tasten, alles andere wird getippt */
   async press(...keys: string[]) { for (const k of keys) { for (const key of parseKeys(F[k] ?? k)) await step(this.app, key); await this.rest(); } return this.text; }
   /** Wartet, bis nichts mehr lädt */
-  async rest() { for (let calm = 0; calm < 3; calm = this.app.busy ? 0 : calm + 1) await new Promise((r) => { setTimeout(r, 4); }); }
+  async rest() { for (let calm = 0; calm < 3; calm = this.app.busy || open ? 0 : calm + 1) await new Promise((r) => { setTimeout(r, 4); }); }
   async signIn(email: string, password = PASSWORD) { await this.rest(); await this.press(email, "ENTER", password, "ENTER"); return this.until("Hauptmenü"); }
   /** Was nachlädt, ohne die Tastatur zu sperren */
-  async until(text: string) { for (let i = 0; i < 250 && !this.text.includes(text); i++) await new Promise((r) => { setTimeout(r, 20); }); return this.see(text); }
+  async until(text: string) { for (const end = Date.now() + 60_000; Date.now() < end && !this.text.includes(text);) await new Promise((r) => { setTimeout(r, 20); }); return this.see(text); }
   get text() { return this.app.screen.text(); }
   /** Wählt in einem Auswahlfenster den Punkt mit diesem Anfang */
   async choose(text: string) {
