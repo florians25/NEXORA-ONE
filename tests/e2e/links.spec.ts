@@ -155,14 +155,14 @@ test("Lieferung buchen, Gerät mit gleicher Seriennummer verbinden, vom Gerät z
   await openSection(page, "Herkunft aus dem Lager");
   await expect(page.getByRole("link", { name: new RegExp(serial) })).toBeVisible();
   await sound(page, "geraet-herkunft");
-  await page.locator("[id$='--origin']").getByRole("link", { name: /25/ }).click();
+  await page.locator("[id$='--origin']").getByRole("link", { name: /35/ }).click();
   await expect(page).toHaveURL(new RegExp(delivery.id));
   expectClean(page);
   await desk.close();
 });
 
 test("Dokument an der Reparatur ablegen, öffnen und zur Reparatur zurück", async ({ page, baseURL }) => {
-  const desk = await Desk.open(baseURL!), repair = await id(desk, "Repairs", "Number eq '1600005'"), title = unique("Kaufbeleg");
+  const desk = await Desk.open(baseURL!), repair = await id(desk, "Repairs", "Number eq '7000005'"), title = unique("Kaufbeleg");
   await login(page, OWNER);
   await page.goto(`/#/workshop/repairs/${repair}`);
   await openSection(page, "Dokumente");
@@ -177,7 +177,7 @@ test("Dokument an der Reparatur ablegen, öffnen und zur Reparatur zurück", asy
   await sound(page, "reparatur-dokumente");
   await row.getByText(title).click();
   await expect(heading(page, title)).toBeVisible();
-  await page.getByRole("link", { name: /1600005/ }).click();
+  await page.getByRole("link", { name: /7000005/ }).click();
   await expect(page).toHaveURL(new RegExp(`workshop/repairs/${repair}`));
   expectClean(page);
   await desk.close();

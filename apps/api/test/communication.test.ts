@@ -418,7 +418,7 @@ describe("E-Mail-Ausgang", () => {
     const bad = await nord.call("PUT", url, { subject: "Hallo {{constructor}}", body: "{{ticket.number}} {{internal.note}}" }, { "if-match": 'W/"0"' });
     expect(bad.body.error.details.map((d: { target: string; code: string }) => [d.target, d.code])).toEqual([["subject", "PLACEHOLDER_UNKNOWN"], ["body", "PLACEHOLDER_UNKNOWN"]]);
     const text = { subject: "Angekommen {{ ticket.number }}", body: "Moin {{recipient.name}}" };
-    expect((await nord.call("POST", `${url}/preview`, text)).body).toEqual({ subject: "Angekommen 1000001", body: "Moin Erika Beispiel" });
+    expect((await nord.call("POST", `${url}/preview`, text)).body).toEqual({ subject: "Angekommen 8000001", body: "Moin Erika Beispiel" });
     expect((await nord.call("PUT", url, text)).status).toBe(428);
     expect((await nord.call("PUT", url, text, { "if-match": 'W/"0"' })).status).toBe(204);
     expect((await nord.call("PUT", url, text, { "if-match": 'W/"0"' })).status).toBe(412);

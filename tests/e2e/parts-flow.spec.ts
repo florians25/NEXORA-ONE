@@ -49,7 +49,7 @@ test("Ticket: Teil anfordern, bestellen, Wareneingang buchen und übergeben – 
   await shot(page, "order");
   await order.getByRole("button", { name: "Bestellen", exact: true }).click();
   await expect(row(page, name)).toContainText(/2 Stück (bestellt|kommt am)/);
-  await expect(row(page, name).getByRole("link", { name: /^40/ })).toBeVisible();
+  await expect(row(page, name).getByRole("link", { name: /^45/ })).toBeVisible();
 
   await row(page, name).getByRole("button", { name: /^Wareneingang/ }).click();
   await mask(page, /^Wareneingang/).getByRole("button", { name: /Buchen/ }).click();

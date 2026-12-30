@@ -353,7 +353,7 @@ describe("Vertrag", () => {
     expect((await nord.call("POST", `${R}/contracts/${k}/activate`, {})).status).toBe(428);
     expect((await nord.call("POST", `${R}/contracts/${k}/activate`, {}, { "if-match": 'W/"1"' })).status).toBe(412);
     ok(await nord.call("POST", `${R}/contracts/${k}/activate`, {}, { "if-match": (await overview(k)).etag }), 204);
-    expect(ok(await nord.get(`${O}/Contracts(${k})`), 200)).toMatchObject({ Status: "active", MonthlyValue: 150, Number: expect.stringMatching(/^26\d{5}$/), Consumer: false });
+    expect(ok(await nord.get(`${O}/Contracts(${k})`), 200)).toMatchObject({ Status: "active", MonthlyValue: 150, Number: expect.stringMatching(/^90\d{5}$/), Consumer: false });
     expect((await nord.call("PATCH", `${O}/Contracts(${k})`, { StartDate: "2025-02-01" }, any)).body.error.code).toBe("CONTRACT_ACTIVE");
     expect((await nord.call("DELETE", `${R}/contracts/${k}/items/${i}`, undefined, any)).body.error.code).toBe("CONTRACT_ACTIVE");
     await expect(sys.owner.query("DELETE FROM contract_item_version WHERE item_id = $1", [i])).rejects.toThrow(/final/);

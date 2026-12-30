@@ -1,6 +1,6 @@
 # Projektstatus
 
-Stand: 29.12.2026 · Fundament, ITSM, Kundenportal, Vertrieb, Einkauf und Lager, Verträge, Finanzen, Projekte, Sicherheit, Werkstatt, Dokumente, Controlling, Abläufe und Kundeninventar umgesetzt · iOS-App läuft im Simulator, noch nicht auf einem Gerät · noch kein Produktiveinsatz
+Stand: 30.12.2026 · Fundament, ITSM, Kundenportal, Vertrieb, Einkauf und Lager, Verträge, Finanzen, Projekte, Sicherheit, Werkstatt, Dokumente, Controlling, Abläufe und Kundeninventar umgesetzt · iOS-App läuft im Simulator, noch nicht auf einem Gerät · noch kein Produktiveinsatz
 
 ## Fertig und geprüft
 
@@ -21,7 +21,7 @@ Stand: 29.12.2026 · Fundament, ITSM, Kundenportal, Vertrieb, Einkauf und Lager,
 - **Vertrieb:** Leads, Verkaufschancen, Artikelstamm mit Dienstleistungen, Pauschalen, Handelsware und Ersatzteilen, Preislisten, Angebote und Kostenvoranschläge als PDF mit Optionen und Annahme im Portal, Kostenvoranschläge nur mit angelegten Artikeln, interne Warnung bei Mehraufwand gegenüber dem Kostenvoranschlag, Kundenaufträge → [Modul](docs/module/vertrieb.md)
 - **Einkauf und Lager:** Bestellungen fürs Lager, für einen Kundenauftrag oder eine Reparatur, Lieferantenanfragen mit Angebotsvergleich und Angebot als Datei, Rahmenvereinbarungen mit Abrufen, Versand und Storno an Lieferanten per E-Mail, Antworten der Lieferanten direkt am Beleg, Lieferung ohne Kundenauftrag, Anlieferungen (auch vom Lieferanten per Link gemeldet), Wareneingang, Seriennummern, Teillieferungen, Liefersplit (auch nach Seriennummer) und Sammellieferung für mehrere Aufträge, Übergabe, Rücknahme, Inventur, Eingangsrechnungen → [Modul](docs/module/einkauf-und-lager.md)
 - **Vom Auftrag bis zur Rechnung in einer Maske:** Der Kundenauftrag zeigt Weg, Stand und genau einen nächsten Schritt (bestätigen, Ware sichern, bestellen, Wareneingang, liefern, Rechnung), ein Ticket wird mit einem Klick zum Kundenauftrag → [Modul](docs/module/vertrieb.md)
-- **Nummern ohne Kürzel:** jede Belegart mit eigenem Bereich, Artikel ab 412001, frühere Artikelnummern bleiben auffindbar → [Modul](docs/module/ablaeufe.md)
+- **Nummern ohne Kürzel:** jede Belegart mit eigenem Bereich (Störung 80, Reparatur 70, Angebot 30, Auftrag 20, Lieferung 35, Rechnung 41, Bestellung 45, Rechnungskorrektur und Storno 51, Vertrag 90), Artikel ab 412001, frühere Artikelnummern bleiben auffindbar → [Modul](docs/module/ablaeufe.md)
 - **Positionen über die Artikelnummer erfassen** (Eingabetaste holt den Artikel, sonst Artikelsuche), Position als eigene Seite mit Lieferant, Beschaffungsweg und Einkaufspreis; ein Auftrag erzeugt je Lieferant eine Bestellung → [Modul](docs/module/vertrieb.md)
 - **Zahlen offener Vorgänge** in der Seitennavigation, je Benutzer nach Recht → [Oberfläche](docs/module/oberflaeche.md)
 - **Reklamationen und Retouren** von Kunden und bei Lieferanten: Rücknahme, Ersatz, Gutschrift, Reparatur oder Ablehnung mit Begleitschein, aus Lieferung, Wareneingang, Seriennummer oder Ticket; noch ohne E-Mail-Versand und Portal → [Modul](docs/module/reklamationen.md)

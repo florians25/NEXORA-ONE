@@ -87,18 +87,18 @@ export async function saveSettings(c: Client, p: Principal, config: Config, raw:
 }
 
 const SAMPLE: Record<string, [de: string, en: string]> = {
-  "recipient.name": ["Erika Beispiel", "Erika Example"], "customer.name": ["Beispiel GmbH", "Example Ltd"], "ticket.number": ["1000001", "1000001"], "ticket.title": ["Drucker reagiert nicht", "Printer does not respond"],
+  "recipient.name": ["Erika Beispiel", "Erika Example"], "customer.name": ["Beispiel GmbH", "Example Ltd"], "ticket.number": ["8000001", "8000001"], "ticket.title": ["Drucker reagiert nicht", "Printer does not respond"],
   "ticket.description": ["Seit heute Morgen kommt nur eine Fehlermeldung.", "Since this morning there is only an error message."], "ticket.status": ["In Bearbeitung", "In progress"], "ticket.priority": ["Hoch", "High"],
   "ticket.resolution": ["Treiber aktualisiert.", "Driver updated."], "message.author": ["Alex Muster", "Alex Sample"], "message.text": ["Wir schauen uns das an.", "We are looking into it."], "actor.name": ["Alex Muster", "Alex Sample"],
-  "sender.name": ["Alex Muster", "Alex Sample"], "document.number": ["2200001", "2200001"], "document.title": ["Arbeitsplätze erneuern", "Workplace renewal"], "document.total": ["1.190,00 €", "€1,190.00"], "document.valid": ["31.12.2026", "31 Dec 2026"], "portal.url": ["https://portal.example", "https://portal.example"],
-  "message.subject": ["Frist läuft ab", "Due soon"], "record.number": ["1000001", "1000001"], "record.url": ["https://nexora.example/#/tickets", "https://nexora.example/#/tickets"],
+  "sender.name": ["Alex Muster", "Alex Sample"], "document.number": ["3000001", "3000001"], "document.title": ["Arbeitsplätze erneuern", "Workplace renewal"], "document.total": ["1.190,00 €", "€1,190.00"], "document.valid": ["31.12.2026", "31 Dec 2026"], "portal.url": ["https://portal.example", "https://portal.example"],
+  "message.subject": ["Frist läuft ab", "Due soon"], "record.number": ["8000001", "8000001"], "record.url": ["https://nexora.example/#/tickets", "https://nexora.example/#/tickets"],
   "alert.title": ["Störung: Sicherung", "Problem: Backup"], "alert.text": ["Der letzte Lauf ist fehlgeschlagen.", "The last run failed."], "system.url": ["https://nexora.example/#/system", "https://nexora.example/#/system"],
   "status.title": ["E-Mail verzögert", "Email delayed"], "status.state": ["Wird untersucht", "Investigating"], "status.url": ["https://portal.example/#/status", "https://portal.example/#/status"],
   "sla.target": ["Reaktionsfrist", "Response time"], "sla.state": ["bald fällig", "due soon"], "sla.due": ["23.12.2026, 14:00", "23 Dec 2026, 14:00"],
   "order.number": ["1500001", "1500001"], "order.title": ["Kasse tauschen", "Replace till"], "visit.time": ["Dienstag, 5. Oktober 2027, 09:00–10:00 Uhr", "Tuesday 5 October 2027, 09:00–10:00"],
   "visit.previous": ["Montag, 4. Oktober 2027, 09:00–10:00 Uhr", "Monday 4 October 2027, 09:00–10:00"], "visit.place": ["Musterweg 1, 10115 Berlin", "Musterweg 1, 10115 Berlin"], "visit.note": ["Bitte halten Sie den Zugang frei.", "Please keep the entrance clear."],
   "visit.reason": ["Techniker erkrankt", "Technician is ill"], "visit.change": ["Einsatz geändert", "Assignment changed"],
-  "repair.number": ["1600001", "1600001"], "repair.device": ["Notebook", "Laptop"], "repair.outcome": ["repariert", "repaired"], "repair.finished": ["12.10.2026", "12/10/2026"], "repair.way": ["Abholung", "collected"], "repair.returned": ["05.10.2027", "05/10/2027"],
+  "repair.number": ["7000001", "7000001"], "repair.device": ["Notebook", "Laptop"], "repair.outcome": ["repariert", "repaired"], "repair.finished": ["12.10.2026", "12/10/2026"], "repair.way": ["Abholung", "collected"], "repair.returned": ["05.10.2027", "05/10/2027"],
   "estimate.total": ["204,68 €", "€204.68"], "estimate.valid": ["19.10.2027", "19/10/2027"], "decision.text": ["Angebot angenommen", "Quote accepted"], "record.title": ["Arbeitsplätze erneuern", "Workplace renewal"],
   "inventory.count": ["2", "2"], "inventory.list": ["5000001 Notebook (Beispiel GmbH): Ersatz fällig am 01.10.2027\n5000002 Server (Beispiel GmbH): Garantie endet am 15.10.2027", "5000001 Laptop (Example Ltd): replacement due on 01/10/2027\n5000002 Server (Example Ltd): warranty ends on 15/10/2027"],
 };

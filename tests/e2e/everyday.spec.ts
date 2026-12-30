@@ -40,7 +40,7 @@ test("Lieferant meldet eine Teillieferung über den Link, die Bestellung zeigt s
 
   const guest = await (await browser.newContext({ ...devices["iPhone 13"], baseURL: baseURL! })).newPage();
   await guest.goto(`${baseURL}/portal/${url.slice(url.indexOf("#"))}`);
-  await expect(guest.getByRole("heading", { level: 1 })).toContainText("Bestellung 40");
+  await expect(guest.getByRole("heading", { level: 1 })).toContainText("Bestellung 45");
   expect(guest.url()).toMatch(/#\/delivery$/); // das Geheimnis steht nicht mehr in der Adresse
   await expect(guest.getByText("4,44")).toHaveCount(0);
   await accessible(guest);

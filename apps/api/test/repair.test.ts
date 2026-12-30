@@ -67,7 +67,7 @@ describe("Annahme", () => {
   test("verlangt Pflichtangaben, erzeugt den Annahmebeleg und setzt das Gerät in Reparatur", async () => {
     const ci = await device();
     const { id, number } = await ok(tech.call("POST", `${R}/repairs`, { partnerId: bakery, ciId: ci, deviceName: "", symptom: "aus" }));
-    expect(number).toMatch(/^16\d{5}$/);
+    expect(number).toMatch(/^70\d{5}$/);
     const refused = await status(id, "received");
     expect(refused.status).toBe(422);
     expect(refused.body.error.details.map((d: Json) => d.target)).toEqual(["condition", "accessories", "backupDuty", "accessDuty"]);
@@ -278,7 +278,7 @@ describe("Aufwand über dem angenommenen Voranschlag", () => {
     await charge("1");
     await sys.worker.drain();
     const first = await notices(id);
-    expect(first).toEqual([{ user_id: alex, data: { number: expect.stringMatching(/^16/), title: "Notebook", percent: "20", route: `workshop/repairs/${id}` } }]);
+    expect(first).toEqual([{ user_id: alex, data: { number: expect.stringMatching(/^70/), title: "Notebook", percent: "20", route: `workshop/repairs/${id}` } }]);
 
     // Rechte, Stand und Mandant
     expect([(await mara.call("POST", `${R}/repairs/${id}/estimate-overrun/informed`, {}, any)).status, (await inform(id, {}, sued)).status, (await inform(id, {}, tech, {})).status, (await inform(id, {}, tech, { "if-match": 'W/"1"' })).status]).toEqual([403, 404, 428, 412]);
@@ -599,7 +599,7 @@ describe("Wartung", () => {
     expect(report.minutes).toBeGreaterThanOrEqual(95);
     expect((await tech.get(`${R}/maintenance/downtime?from=${day(1)}&to=${day(0)}`)).status).toBe(422);
     expect((await mara.get(`${R}/maintenance/downtime?from=${day(0)}&to=${day(1)}`)).status).toBe(403);
-    expect(made.repairNumber).toMatch(/^16/);
+    expect(made.repairNumber).toMatch(/^70/);
     expect((await load(made.repairId))).toMatchObject({ status: "registered", ciId: ci, serviceOrderId: o.id });
     expect(await code(post(tech, path, { ...body, result: "defects" }))).toEqual([409, "DOCUMENT_FINAL"]);
     expect((await tech.raw("GET", `${R}/${path}.pdf`)).rawPayload.subarray(0, 5).toString()).toBe("%PDF-");
@@ -621,7 +621,7 @@ describe("Übersicht und Trennung", () => {
     const a = await ok(nord.get(`${R}/repairs/analytics?from=${from}&to=${to}`), 200);
     expect(a.finished).toBe(a.rows.length);
     expect(a.totals.withoutCost).toBe(0);
-    const main1 = a.rows.find((r: Json) => r.number === "1600001");
+    const main1 = a.rows.find((r: Json) => r.number === "7000001");
     expect(main1).toMatchObject({ revenue: "334.00", cost: "185.50", result: "148.50" });
     const t = await ok(tech.get(`${R}/repairs/analytics?from=${from}&to=${to}`), 200);
     expect(t).not.toHaveProperty("totals");

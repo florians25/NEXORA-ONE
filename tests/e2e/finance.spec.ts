@@ -60,7 +60,7 @@ for (const scheme of ["light", "dark"] as const) {
       await accessible(page);
     }
     const { body } = await api(page, "GET", `${F}/open-items?side=receivable`);
-    const [first] = (body as unknown as { value: { invoiceId: string; partnerId: string; partnerName: string; number: string }[] }).value.filter((i) => i.number.startsWith("30"));
+    const [first] = (body as unknown as { value: { invoiceId: string; partnerId: string; partnerName: string; number: string }[] }).value.filter((i) => i.number.startsWith("41"));
     await page.goto(`/#/finance/invoices/${first.invoiceId}`);
     await expect(page.getByRole("heading", { name: new RegExp(first.number) }).first()).toBeVisible();
     await accessible(page);
@@ -139,9 +139,9 @@ test("Freigabe eintragen, festschreiben, Zahlung abgleichen, stornieren und Frei
     await press(page.getByRole("alertdialog"), "OK");
     expect(problems.get(page)!.splice(0)).toEqual([expect.stringMatching(/^409 .*\/send$/)]);
   }
-  const title = page.getByRole("heading", { name: /^Rechnung 30\d{5}$/, level: 1 });
+  const title = page.getByRole("heading", { name: /^Rechnung 41\d{5}$/, level: 1 });
   await expect(title).toBeVisible();
-  const number = /30\d{5}/.exec((await title.textContent())!)![0], url = page.url();
+  const number = /41\d{5}/.exec((await title.textContent())!)![0], url = page.url();
   await expect(page.getByRole("button", { name: "Position hinzufügen" }).filter({ visible: true })).toHaveCount(0);
   // Danach führt genau ein Knopf weiter: die Zahlung
   await expect(page.getByRole("button", { name: "Zahlung erfassen" }).filter({ visible: true }).first()).toBeVisible();
@@ -174,7 +174,7 @@ test("Freigabe eintragen, festschreiben, Zahlung abgleichen, stornieren und Frei
   await headerAction(page, "Stornieren");
   await fill(dialog(page, "Stornieren"), "Begründung (die Stornorechnung wird sofort festgeschrieben)", "Automatischer Test");
   await press(dialog(page, "Stornieren"), "Stornieren");
-  await expect(page.getByRole("heading", { name: /^Stornorechnung 30\d{5}$/, level: 1 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /^Stornorechnung 51\d{5}$/, level: 1 })).toBeVisible();
   await expect(page.getByText(number).filter({ visible: true }).first()).toBeVisible();
 
   // Siegelkette bleibt lückenlos; danach wieder sperren
@@ -253,7 +253,7 @@ test("E-Rechnung hochladen, prüfen und zurückweisen", async ({ page }) => {
   // Vorlage: XML der festgeschriebenen Demorechnung mit fremder Nummer
   const xml = await page.evaluate(async (base) => {
     const { value } = (await (await fetch(`${base}/open-items?side=receivable`)).json()) as { value: { invoiceId: string; number: string }[] };
-    const item = value.find((i) => i.number === "3000003")!;
+    const item = value.find((i) => i.number === "4100003")!;
     return (await fetch(`/api/v1/invoices/${item.invoiceId}/xml`)).text();
   }, F);
   const number = unique("LX").replace(" ", "-");
@@ -261,7 +261,7 @@ test("E-Rechnung hochladen, prüfen und zurückweisen", async ({ page }) => {
   await expect(heading(page, "E-Rechnungseingang")).toBeVisible();
   const chooser = page.waitForEvent("filechooser");
   await press(page, "E-Rechnung hochladen");
-  await (await chooser).setFiles({ name: `${number}.xml`, mimeType: "application/xml", buffer: Buffer.from(xml.replaceAll("3000003", number)) });
+  await (await chooser).setFiles({ name: `${number}.xml`, mimeType: "application/xml", buffer: Buffer.from(xml.replaceAll("4100003", number)) });
   await expect(page.getByRole("heading", { name: new RegExp(number) })).toBeVisible();
   await expect(page.getByText("1.808,80 €").filter({ visible: true }).first()).toBeVisible();
   await accessible(page);
@@ -287,12 +287,12 @@ test("Zahllauf vorbereiten, SEPA-Datei erzeugen und abbrechen", async ({ page })
   const form = dialog(page, "Überweisungen vorbereiten");
   await accessible(page);
   await press(form, "Anlegen");
-  await expect(page.getByRole("heading", { name: /^35\d{5} · Überweisungen/ })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /^38\d{5} · Überweisungen/ })).toBeVisible();
   await accessible(page);
   const download = page.waitForEvent("download");
   await press(page, "SEPA-Datei erzeugen");
   await press(page.getByRole("alertdialog"), "SEPA-Datei erzeugen");
-  expect((await download).suggestedFilename()).toMatch(/35\d{5}.*\.xml$/);
+  expect((await download).suggestedFilename()).toMatch(/38\d{5}.*\.xml$/);
   await expect(page.getByText(/nicht an die Bank übertragen/)).toBeVisible();
   await press(page, "Zahllauf abbrechen");
   await fill(dialog(page, "Zahllauf abbrechen"), "Begründung", "Automatischer Test");

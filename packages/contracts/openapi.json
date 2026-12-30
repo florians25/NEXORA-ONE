@@ -45081,7 +45081,7 @@
                           },
                           "number": {
                             "type": "string",
-                            "description": "mit Fassung, z. B. 2200001-F2"
+                            "description": "mit Fassung, z. B. 3000001-F2"
                           },
                           "revision": {
                             "type": "integer"
@@ -45189,7 +45189,7 @@
                     },
                     "number": {
                       "type": "string",
-                      "description": "mit Fassung, z. B. 2200001-F2"
+                      "description": "mit Fassung, z. B. 3000001-F2"
                     },
                     "revision": {
                       "type": "integer"

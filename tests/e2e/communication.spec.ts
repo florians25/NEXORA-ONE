@@ -118,13 +118,13 @@ test("Einstellungen: Versandart, Vorlage mit Vorschau, Eskalation, Aufgaben", as
   await expect(save).toBeDisabled();
 
   await page.getByRole("tab", { name: "Vorlagen" }).click();
-  await expect(page.getByText("1000001 eingegangen: Drucker reagiert nicht")).toBeVisible();
+  await expect(page.getByText("8000001 eingegangen: Drucker reagiert nicht")).toBeVisible();
   const subject = page.getByRole("textbox", { name: "Betreff" });
   await subject.fill("Danke für {{ticket.nummer}}");
   await expect(page.getByText("unbekannten Platzhalter")).toBeVisible();
   problems.get(page)!.length = 0;
   await subject.fill("Danke für {{ticket.number}}");
-  await expect(page.getByRole("heading", { name: "Danke für 1000001" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Danke für 8000001" })).toBeVisible();
   await page.getByRole("button", { name: "Sichern" }).click();
   await expect(page.getByText("Eigener Text")).toBeVisible();
   await page.getByRole("button", { name: "Mitgelieferten Text wiederherstellen" }).click();

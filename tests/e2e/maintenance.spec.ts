@@ -47,7 +47,7 @@ test("Laufende Wartung: Fenster wartet, Eingaben bleiben, danach geht es weiter"
   await page.unroute(API);
   await expect(dialog).toBeHidden({ timeout: 10_000 });
   await expect(search).toHaveValue("Bleibt stehen");
-  await expect(page.getByRole("row").filter({ hasText: "1000001" })).toBeVisible();
+  await expect(page.getByRole("row").filter({ hasText: "8000001" })).toBeVisible();
   forget(page);
   expectClean(page);
 });

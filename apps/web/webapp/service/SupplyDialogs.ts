@@ -152,7 +152,7 @@ export default class SupplyDialogs {
 			const mayRepair = !order && this.owner.session().permissions.includes("repair.read");
 			const [a, b, d, own, ship, e] = await Promise.all([
 				this.suppliers(), request<Rows>("GET", `${O}/PaymentTerms?$select=ID,Name`),
-				request<Rows>("GET", `${O}/Fulfilments?$select=ID,Number,Title,PartnerName&$top=200&$orderby=Number desc&$filter=${encodeURIComponent("Status eq 'open'")}`), partner(order?.supplierId ?? preset.supplierId ?? ""), partner(order?.shipPartnerId ?? ""),
+				request<Rows>("GET", `${O}/Fulfilments?$select=ID,Number,Title,PartnerName&$top=200&$orderby=DocumentDate desc,Number desc&$filter=${encodeURIComponent("Status eq 'open'")}`), partner(order?.supplierId ?? preset.supplierId ?? ""), partner(order?.shipPartnerId ?? ""),
 				mayRepair ? request<Rows>("GET", `${O}/Repairs?$select=ID,Number,PartnerName,DeviceName&$top=200&$orderby=Number desc&$filter=${encodeURIComponent("PartsMissing eq true")}`) : Promise.resolve({ value: [] } as Rows)
 			]);
 			suppliers = a; terms = [NONE, ...b.value.map((t) => ({ key: t.ID as string, text: t.Name as string }))]; contacts = own.contacts; sites = ship.sites;
@@ -295,7 +295,7 @@ export default class SupplyDialogs {
 		let suppliers: Option[] = [], orders: Option[] = [], repairs: Option[] = [], id = inquiry?.id;
 		const free = !inquiry && !preset.requestIds;
 		if (!(await this.owner.run(async () => {
-			const list = (set: string, fields: string, filter: string, allowed: boolean) => (free && allowed ? request<Rows>("GET", `${O}/${set}?$select=ID,Number,PartnerName,${fields}&$top=200&$orderby=Number desc&$filter=${encodeURIComponent(filter)}`) : Promise.resolve({ value: [] } as Rows));
+			const list = (set: string, fields: string, filter: string, allowed: boolean) => (free && allowed ? request<Rows>("GET", `${O}/${set}?$select=ID,Number,PartnerName,${fields}&$top=200&$orderby=${set === "Fulfilments" ? "DocumentDate desc," : ""}Number desc&$filter=${encodeURIComponent(filter)}`) : Promise.resolve({ value: [] } as Rows));
 			const [a, b, d] = await Promise.all([inquiry ? [] : this.suppliers(), list("Fulfilments", "Title", "Status eq 'open'", this.may("stock.read")), list("Repairs", "DeviceName", "PartsMissing eq true", this.may("repair.read"))]);
 			const option = (r: Record<string, unknown>) => ({ key: r.ID as string, text: [r.Number, r.PartnerName, r.Title ?? r.DeviceName].join(" · ") });
 			suppliers = a; orders = b.value.map(option); repairs = d.value.map(option);

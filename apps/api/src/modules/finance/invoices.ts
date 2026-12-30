@@ -199,8 +199,9 @@ export async function issueInvoice(c: Client, p: Principal, id: string, config: 
   if (check.issues.length) throw validationError(check.issues);
   await assertReleased(c, date, check.items.map((i) => i.treatment));
   if (inv.kind !== "correction" && inv.kind !== "cancellation") await assertSmallBusiness(c, date, check.doc.totals.net);
-  // Ab hier reihen sich gleichzeitige Festschreibungen am Nummernkreis auf
-  const number = await nextNumber(c, "invoice");
+  // Ab hier reihen sich gleichzeitige Festschreibungen auf: beide Kreise teilen sich eine Siegelkette, deshalb sperrt immer der Rechnungskreis
+  await c.query("SELECT 1 FROM number_range WHERE object = 'invoice' FOR UPDATE");
+  const number = await nextNumber(c, inv.kind === "correction" || inv.kind === "cancellation" ? "invoice_credit" : "invoice");
   const last = (await c.query("SELECT s.chain_no, s.hash, i.invoice_date::text AS day FROM invoice_seal s JOIN invoice i ON i.id = s.invoice_id ORDER BY s.chain_no DESC LIMIT 1")).rows[0];
   if (date > now || (last && date < last.day)) throw validationError([{ field: "date", code: "INVOICE_DATE_ORDER" }]);
   if (inv.corrects_id) await assertCorrectable(c, inv);
@@ -279,7 +280,8 @@ export interface SealReport { ok: boolean; count: number; lastNumber: string; la
 /** Prüft Kette, Nummernfolge, Dateien und den heutigen Inhalt jedes festgeschriebenen Belegs. */
 export async function verifySeals(c: Client): Promise<SealReport> {
   const findings: SealReport["findings"] = [];
-  let previous = GENESIS, count = 0, lastNumber = "", lastValue = 0;
+  let previous = GENESIS, count = 0, lastNumber = "";
+  const lastValues = new Map<string, number>();
   const seals = (await c.query(
     `SELECT s.*, f.content AS pdf, x.content AS xml FROM invoice_seal s JOIN invoice i ON i.id = s.invoice_id LEFT JOIN finance_file f ON f.id = i.pdf_file_id LEFT JOIN finance_file x ON x.id = i.xml_file_id ORDER BY s.chain_no`)).rows;
   for (const s of seals) {
@@ -290,9 +292,10 @@ export async function verifySeals(c: Client): Promise<SealReport> {
     if (sealHash({ chainNo: s.chain_no, number: s.number, content: s.content_sha256, pdf: s.pdf_sha256, xml: s.xml_sha256, previous: s.previous_hash }) !== s.hash) bad("SEAL_CHANGED");
     if (hash(s.content) !== s.content_sha256 || await sealContent(c, s.invoice_id) !== s.content) bad("CONTENT_CHANGED");
     if (!s.pdf || hash(s.pdf) !== s.pdf_sha256 || (s.xml ? hash(s.xml) : "") !== s.xml_sha256) bad("FILE_CHANGED");
-    const value = Number(/(\d+)$/.exec(s.number)?.[1]);
-    if (lastValue && value !== lastValue + 1) bad("NUMBER_GAP");
-    lastValue = value;
+    // Fortlaufend ist jeder Kreis für sich (Kürzel oder die ersten beiden von sieben Stellen); ein Wechsel des Kreises ist keine Lücke
+    const [, range = "", digits = ""] = /^(\d\d(?=\d{5}$)|.*?)(\d+)$/.exec(s.number) ?? [], value = Number(digits), before = lastValues.get(range);
+    if (before !== undefined && value !== before + 1) bad("NUMBER_GAP");
+    lastValues.set(range, value);
     previous = s.hash;
     lastNumber = s.number;
   }

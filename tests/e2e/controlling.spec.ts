@@ -50,9 +50,9 @@ test("Cockpit: Kennzahl bis zum Originalbeleg, Summe der Belege stimmt überein"
   await row.getByRole("link").click();
   await expect(heading(page, "Belege: Umsatz")).toBeVisible();
   await expect(page.getByRole("heading", { name: `Summe: ${shown}` })).toBeVisible();
-  const amounts = await page.getByRole("row").filter({ hasText: /Rechnung 30\d{5}/ }).evaluateAll((rows) => rows.map((r) => [...r.querySelectorAll(".sapMObjectNumber")].at(-1)!.textContent!));
+  const amounts = await page.getByRole("row").filter({ hasText: /Rechnung 41\d{5}/ }).evaluateAll((rows) => rows.map((r) => [...r.querySelectorAll(".sapMObjectNumber")].at(-1)!.textContent!));
   expect(amounts.reduce((sum, a) => sum + number(a), 0)).toBeCloseTo(number(shown), 2);
-  await page.getByRole("link", { name: /^Rechnung 30/ }).first().click();
+  await page.getByRole("link", { name: /^Rechnung 41/ }).first().click();
   await expect(page).toHaveURL(/finance\/invoices\//);
   expectClean(page);
 });

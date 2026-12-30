@@ -37,7 +37,7 @@ async function lostOptions(c: Client, id: string, x: CustomField): Promise<numbe
 }
 
 /** Finanzkreise müssen lückenlos sein ; Debitoren- und Kreditorennummern sind zugleich Personenkonten */
-const LOCKED_RANGES = ["invoice", "invoice_test", "dunning", "journal", "payment_run", "billing_run", "customer", "supplier"];
+const LOCKED_RANGES = ["invoice", "invoice_credit", "invoice_test", "dunning", "journal", "payment_run", "billing_run", "customer", "supplier"];
 
 export function customizeRoutes(app: FastifyInstance, { db }: { db: Database }) {
   const manage = { permission: "tenant.write" }, any = { permission: "tenant.read" };

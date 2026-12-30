@@ -191,7 +191,7 @@ test("Bestellen, Ware annehmen, Serienakte ansehen", async ({ page }) => {
 test("Kundenauftrag beliefern, Übergabe bestätigen, Ware zurücknehmen", async ({ page }) => {
   test.setTimeout(90_000);
   await login(page, "inhaber@nordlicht.example");
-  await page.goto(`/#/stock/fulfilment/${await id(page, "Fulfilments", "Number eq '2400003'")}`);
+  await page.goto(`/#/stock/fulfilment/${await id(page, "Fulfilments", "Number eq '2000003'")}`);
   await page.getByRole("button", { name: "Lieferung vorbereiten" }).click();
   const plan = dialog(page, /^Lieferung vorbereiten/), amount = plan.getByRole("textbox", { name: "Liefermenge" }).first();
   await expect(amount).toHaveValue("2");
@@ -311,10 +311,10 @@ test("Verdeckte Inventur mit Differenz", async ({ page }) => {
 test("Seiten von Einkauf und Lager sind barrierefrei", async ({ page }) => {
   test.setTimeout(150_000);
   await login(page, "inhaber@nordlicht.example");
-  const product = await id(page, "StockProducts", "Number eq '412001'"), order = await id(page, "PurchaseOrders", "Number eq '4000001'"), fulfilment = await id(page, "Fulfilments", "Number eq '2400001'");
+  const product = await id(page, "StockProducts", "Number eq '412001'"), order = await id(page, "PurchaseOrders", "Number eq '4500001'"), fulfilment = await id(page, "Fulfilments", "Number eq '2000001'");
   for (const [path, name] of [
     ["stock", "Bestand"], ["stock/movements", "Bewegungen"], ["stock/serials", "Seriennummern"], ["stock/counts", "Inventuren"], ["stock/setup", "Lagerorte und Regeln"], ["stock/receiving", "Wareneingang"], ["stock/fulfilment", "Kundenaufträge beliefern"], ["stock/deliveries", "Lieferungen"],
-    ["purchase/orders", "Bestellungen"], ["purchase/demand", "Bedarf"], ["purchase/invoices", "Eingangsrechnungen"], [`stock/products/${product}`, "Notebook ProLine 14"], [`purchase/orders/${order}`, "4000001"], [`stock/fulfilment/${fulfilment}`, "Notebooks für die Verwaltung"]
+    ["purchase/orders", "Bestellungen"], ["purchase/demand", "Bedarf"], ["purchase/invoices", "Eingangsrechnungen"], [`stock/products/${product}`, "Notebook ProLine 14"], [`purchase/orders/${order}`, "4500001"], [`stock/fulfilment/${fulfilment}`, "Notebooks für die Verwaltung"]
   ] as const) {
     await page.goto(`/#/${path}`);
     await expect(heading(page, name)).toBeVisible();
@@ -340,7 +340,7 @@ test.describe("Telefon", () => {
   test.use({ viewport: devices["iPhone 13"].viewport, hasTouch: true, isMobile: true });
   test("Bestand und Lieferung passen auf das Telefon", async ({ page }) => {
     await login(page, "inhaber@nordlicht.example");
-    for (const path of ["stock", "stock/receiving", `stock/deliveries/${await id(page, "Deliveries", "Number eq '2500001'")}`]) {
+    for (const path of ["stock", "stock/receiving", `stock/deliveries/${await id(page, "Deliveries", "Number eq '3500001'")}`]) {
       await page.goto(`/#/${path}`);
       await expect(page.getByRole("heading", { level: 1 }).first()).toBeVisible();
       await page.waitForLoadState("networkidle");
@@ -353,7 +353,7 @@ test.describe("Telefon", () => {
 test("Anlieferung anmelden, teilen, vereinnahmen; Restmenge am Auftrag schließen", async ({ page }) => {
   test.setTimeout(120_000);
   await login(page, "inhaber@nordlicht.example");
-  const order = await id(page, "PurchaseOrders", "Number eq '4000001'");
+  const order = await id(page, "PurchaseOrders", "Number eq '4500001'");
   await page.goto(`/#/purchase/orders/${order}`);
   await openSection(page, "Eingänge und Rechnungen");
   await expect(page.getByText("AD-LS-8902").first()).toBeVisible();
@@ -385,7 +385,7 @@ test("Anlieferung anmelden, teilen, vereinnahmen; Restmenge am Auftrag schließe
   await receipt.getByRole("button", { name: "Buchen" }).click();
   await expect(page).toHaveURL(/stock\/receipts\//);
 
-  await page.goto(`/#/stock/fulfilment/${await id(page, "Fulfilments", "Number eq '2400002'")}`);
+  await page.goto(`/#/stock/fulfilment/${await id(page, "Fulfilments", "Number eq '2000002'")}`);
   await headAction(page, "Restmenge schließen");
   const rest = dialog(page, /^Restmenge schließen/);
   await rest.getByRole("textbox", { name: "Begründung" }).fill("Kunde verzichtet auf einen");
@@ -410,7 +410,7 @@ test("Anlieferung anmelden, teilen, vereinnahmen; Restmenge am Auftrag schließe
 
 test("Bestellen für einen Kundenauftrag oder eine Reparatur: Fehlendes steht schon in der Bestellung", async ({ page }) => {
   await login(page, "inhaber@nordlicht.example");
-  await page.goto(`/#/stock/fulfilment/${await id(page, "Fulfilments", "Number eq '2400002'")}`);
+  await page.goto(`/#/stock/fulfilment/${await id(page, "Fulfilments", "Number eq '2000002'")}`);
   await page.getByRole("button", { name: /^Folgevorgang anlegen/ }).click();
   await page.getByRole("menuitem", { name: "Fehlendes bestellen" }).click();
   const form = dialog(page, "Bestellung anlegen");
@@ -419,7 +419,7 @@ test("Bestellen für einen Kundenauftrag oder eine Reparatur: Fehlendes steht sc
   await accessible(page);
   await form.getByRole("button", { name: "Anlegen" }).click();
   await expect(page).toHaveURL(/purchase\/orders\/[0-9a-f-]{36}/);
-  await expect(page.getByText(/2400002 · /).first()).toBeVisible();
+  await expect(page.getByText(/2000002 · /).first()).toBeVisible();
   await expect(page.locator("[id$='--lines']").getByText(/Access Point/).first()).toBeVisible();
 
   // Fürs Lager fragt der Dialog keinen Auftrag ab
@@ -478,7 +478,7 @@ test("Bestellung: Herstellerteilenummer an der freien Position, per E-Mail sende
   await expect(notice.getByText(/ohne Ihren internen Grund/)).toBeVisible();
   await accessible(page);
   await notice.getByRole("button", { name: "Senden", exact: true }).click();
-  await expect(mails.getByRole("row", { name: /Storno 40/ })).toContainText("Nur aufgezeichnet");
+  await expect(mails.getByRole("row", { name: /Storno 45/ })).toContainText("Nur aufgezeichnet");
   await expect(page.getByRole("button", { name: "Storno per E-Mail mitteilen" })).toBeHidden();
   expectClean(page);
 });
@@ -558,8 +558,8 @@ test("Lieferantenanfrage: anfragen, Angebote erfassen, vergleichen und je Artike
   await award.getByRole("button", { name: "Bestellentwurf anlegen" }).click();
   await expect(award).toBeHidden();
   await openSection(page, "Lieferanten");
-  await expect(page.locator("[id$='--suppliers']").getByRole("link", { name: /^Bestellung 40/ })).toHaveCount(2);
-  await page.locator("[id$='--suppliers']").getByRole("link", { name: /^Bestellung 40/ }).first().click();
+  await expect(page.locator("[id$='--suppliers']").getByRole("link", { name: /^Bestellung 45/ })).toHaveCount(2);
+  await page.locator("[id$='--suppliers']").getByRole("link", { name: /^Bestellung 45/ }).first().click();
   await expect(page.locator("[id$='--lines']").getByText("Versandkosten", { exact: true })).toBeVisible();
   expectClean(page);
 });

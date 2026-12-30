@@ -168,7 +168,7 @@ test("Prognose: Gewichtung verändert die Hochrechnung, Summe je Monat geht auf"
   await open(old);
   await expect(async () => expect(await total()).toBeCloseTo(before, 2)).toPass();
   const items = page.getByRole("grid", { name: "Einzelposten" });
-  await items.getByRole("row").filter({ hasText: /26\d{5}/ }).first().click();
+  await items.getByRole("row").filter({ hasText: /90\d{5}/ }).first().click();
   await expect(page).toHaveURL(/contracts\//);
   expectClean(page);
 });

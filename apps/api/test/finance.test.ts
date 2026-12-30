@@ -171,7 +171,7 @@ describe("Rechnungen", () => {
     // Storno der Schlussrechnung gibt Abschlag und Leistung frei
     const cancelled = await accounting.call("POST", `/api/v1/invoices/${done.id}/cancel`, { reason: "Falsche Leistung" }, etag(done));
     expect(cancelled.status, JSON.stringify(cancelled.body)).toBe(201);
-    expect(cancelled.body).toMatchObject({ kind: "cancellation", totals: { gross: "-833.00" } });
+    expect(cancelled.body).toMatchObject({ kind: "cancellation", number: expect.stringMatching(/^51\d{5}$/), totals: { gross: "-833.00" } });
     expect((await accounting.get(`/api/v1/invoices/${second.id}/advances`)).body.value).toHaveLength(1);
   });
   test("Storno: Folgebeleg, Verrechnung mit dem offenen Posten, neue Vorratszeile, kein zweites Storno", async () => {
@@ -276,7 +276,7 @@ describe("Rechnungen", () => {
     expect((await other.get(`/api/v1/invoices/${inv.id}/pdf`)).status).toBe(404);
     expect((await customer.get(`/api/v1/invoices/${inv.id}`)).status).toBe(403);
     expect((await customer.get("/odata/v4/Invoices")).status).toBe(403);
-    expect((await accounting.get("/odata/v4/Invoices?$expand=Partner($select=ID,Name),OpenItem&$filter=Status eq 'issued'&$orderby=Number desc&$top=1")).body.value[0]).toMatchObject({ Number: inv.number, OpenItem: { OpenAmount: 17.85 } });
+    expect((await accounting.get(`/odata/v4/Invoices?$expand=Partner($select=ID,Name),OpenItem&$filter=Number eq '${inv.number}'`)).body.value[0]).toMatchObject({ Number: inv.number, OpenItem: { OpenAmount: 17.85 } });
   });
 });
 
@@ -608,7 +608,7 @@ describe("Buchführung", () => {
     expect(lines.length).toBeGreaterThan(30);
     const zip = (await accounting.raw("GET", `${F}/exports/audit?${query}`)).rawPayload;
     expect(zip.subarray(0, 4).toString("latin1")).toBe("PK\x03\x04");
-    expect(zip.includes("belege/Rechnung 3000001.pdf")).toBe(true);
+    expect(zip.includes("belege/Rechnung 4100001.pdf")).toBe(true);
     expect(zip.includes("pruefsummen.csv")).toBe(true);
   }, 60_000);
   test("Ist-Versteuerung: Steuer wird erst mit der Zahlung fällig", async () => {
@@ -648,4 +648,23 @@ test("PDF-Sammlung: nur festgeschriebene Rechnungen des Mandanten, höchstens 10
   expect((await accounting.get(url(...Array.from({ length: 101 }, () => a.id)))).status).toBe(400);
   expect((await technician.get(url(a.id))).status).toBe(403);
   expect((await other.get(url(a.id))).status).toBe(404);
+});
+
+test("Eigener Kreis für Storno und Korrektur; gleichzeitig festgeschrieben, bleibt die Kette ganz. Ein Wechsel des Kreises ist keine Lücke, eine fehlende Nummer schon", async () => {
+  const seals = async () => (await accounting.get(`${F}/seals`)).body, first = [await issued(office, ["10"]), await issued(office, ["10"]), await issued(office, ["10"])];
+  const drafts = await Promise.all([1, 2, 3].map(async () => draft(office, [await billable(office)])));
+  const done = await Promise.all([...drafts.map((d) => issue(d)), ...first.map((x) => accounting.call("POST", `/api/v1/invoices/${x.id}/cancel`, { reason: "Falscher Empfänger" }, etag(x)))]);
+  expect(done.map((r) => r.status)).toEqual([200, 200, 200, 201, 201, 201]);
+  expect(done.map((r) => r.body.number.slice(0, 2))).toEqual(["41", "41", "41", "51", "51", "51"]);
+  expect(await seals()).toMatchObject({ ok: true, findings: [] });
+  const range = (prefix: string, next: number) => sys.owner.query("UPDATE number_range SET prefix = $2, next_value = $3 WHERE object = 'invoice' AND tenant_id = $1", [p.tenantId, prefix, next]);
+  const kept = (await sys.owner.query("SELECT next_value::int AS n FROM number_range WHERE object = 'invoice' AND tenant_id = $1", [p.tenantId])).rows[0].n as number;
+  await range("RE-", 100001);
+  expect([(await issued(office, ["10"])).number, (await issued(office, ["10"])).number]).toEqual(["RE-100001", "RE-100002"]);
+  await range("", kept);
+  expect((await issued(office, ["10"])).number).toBe(String(kept));
+  expect(await seals()).toMatchObject({ ok: true, findings: [] });
+  await range("", kept + 2);
+  await issued(office, ["10"]);
+  expect((await seals()).findings).toEqual([{ number: String(kept + 2), code: "NUMBER_GAP" }]);
 });

@@ -395,7 +395,7 @@ describe("Einkauf", () => {
     const p = await product("serial"), s = await sale(office, [{ product: p, quantity: "1" }]);
     const po = await placeOrder([{ productId: p, quantity: "1", salesItemId: s.items[0] }], { shipPartnerId: office, salesDocumentId: s.doc });
     const r = await ok(receive(po.id, [{ orderItemId: po.items[0].id, quantity: "1", serials: ["DIREKT-1"] }]));
-    expect(r.deliveryNumber).toMatch(/^25/);
+    expect(r.deliveryNumber).toMatch(/^35/);
     expect((await ok(nord.get(`${R}/fulfilment/${s.doc}`), 200)).items[0]).toMatchObject({ delivered: "1.000", open: "0.000" });
     expect((await stock(p)).available).toBe("0.000");
     expect((await nord.get(`${O}/StockSerials?$filter=Number eq 'DIREKT-1'`)).body.value[0]).toMatchObject({ Status: "delivered", PartnerID: office });
@@ -906,7 +906,7 @@ describe("Lieferantenanfrage und Angebotsvergleich", () => {
   test("vergleicht Summen mit Versand, markiert den günstigsten Preis und bestellt je Lieferant", async () => {
     const a = await product(), b = await product();
     let q = await create({ items: [{ productId: a, quantity: "10" }, { productId: b, quantity: "3" }, { name: "Einweisung", quantity: "1", unit: "Pauschale" }], neededOn: "2027-02-01" });
-    expect([q.status, q.number]).toEqual(["draft", expect.stringMatching(/^41\d{5}$/)]);
+    expect([q.status, q.number]).toEqual(["draft", expect.stringMatching(/^48\d{5}$/)]);
     expect(await code(quote(q, supplier, ["1"]))).toEqual([409, "STATE_INVALID"]);
     q = await send(q.id);
     await ok(quote(q, supplier, ["10", "20.1234", "50"], { quoteNumber: "ANG-1", shippingCost: "9.90" }), 200);

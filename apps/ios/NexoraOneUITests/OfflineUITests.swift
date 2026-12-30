@@ -87,7 +87,7 @@ import XCTest
         XCTAssertTrue(hit.waitForExistence(timeout: 20))
         reach(hit, in: app)
         hit.tap()
-        XCTAssertTrue(app.navigationBars.matching(NSPredicate(format: "identifier BEGINSWITH '160'")).firstMatch.waitForExistence(timeout: 20))
+        XCTAssertTrue(app.navigationBars.matching(NSPredicate(format: "identifier BEGINSWITH '700'")).firstMatch.waitForExistence(timeout: 20))
         shoot("85-neue-reparatur")
         app.navigationBars.buttons.firstMatch.tap()
         press("Lagerinventur", in: app)

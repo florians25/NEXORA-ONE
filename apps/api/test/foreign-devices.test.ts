@@ -138,7 +138,7 @@ describe("Annahme von Fremdgeräten", () => {
   test("Die App nimmt Fremdgeräte auch aus der Warteschlange an; Wiederholung ändert nichts", async () => {
     const operation = { id: randomUUID(), action: "repair.create", data: { customer: person(), ...intake(), device: { type: "mobile" }, openTicket: true, receive: true } };
     const send = () => ok(tech.call("POST", `${R}/mobile/operations`, operation), 200), first = await send();
-    expect(first.number).toMatch(/^16/);
+    expect(first.number).toMatch(/^70/);
     expect(await send()).toEqual({ ...first, replayed: true });
     expect(await ok(tech.get(`${R}/repairs/${first.id}`), 200)).toMatchObject({ status: "received", ciManaged: false, walkIn: true, taskNumber: expect.any(String) });
   });

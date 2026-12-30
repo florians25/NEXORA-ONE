@@ -31,7 +31,7 @@ describe("Ablauf", () => {
   test("Incident ohne Angebot: melden, bearbeiten, rückfragen, lösen, bestätigen", async () => {
     const t = await report(mara, { Impact: 2, Urgency: 1 });
     expect(t).toMatchObject({ Status: "new", Priority: 2, PartnerID: bakery, CreatedByName: "Mara Lindental" });
-    expect(t.Number).toMatch(/^10\d{5}$/);
+    expect(t.Number).toMatch(/^80\d{5}$/);
     expect(await load(nord, t.ID, "?$expand=Incident,Request")).toMatchObject({ Source: "portal", Unanswered: true, Incident: { Cause: "" }, Request: null });
 
     expect((await move(tech, t.ID, { status: "in_progress" })).status).toBe(204);
