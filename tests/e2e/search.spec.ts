@@ -143,7 +143,7 @@ test("Gescannter Strichcode im Suchfeld öffnet den Beleg sofort", async ({ page
   await login(page, "inhaber@nordlicht.example");
   const box = page.getByRole("searchbox", { name: "Alles durchsuchen" });
   for (const [set, route] of [["Invoices", "finance/invoices"], ["Deliveries", "stock/deliveries"], ["Repairs", "workshop/repairs"], ["Tickets", "tickets"]] as const) {
-    const row = await page.evaluate(async (name) => (await (await fetch(`/odata/v4/${name}?$top=1&$filter=Number ne ''`)).json()).value[0] as { ID: string; Number: string }, set);
+    const row = await page.evaluate(async (name) => (await (await fetch(`/odata/v4/${name}?$top=100`)).json()).value.find((x: { Number: string | null }) => x.Number) as { ID: string; Number: string }, set);
     // Wie ein Scanner: sehr schnell getippt und mit Eingabetaste abgeschlossen
     await page.keyboard.press("Control+k");
     await expect(box).toBeFocused();

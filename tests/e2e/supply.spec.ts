@@ -611,8 +611,11 @@ test("Sammellieferung: zwei Aufträge eines Kunden auf einem Lieferschein", asyn
   await dialog(page, /^Lieferung buchen/).getByRole("button", { name: "Lieferung buchen" }).click();
   await expect(page.getByRole("button", { name: "Übergabe bestätigen" })).toBeVisible();
   // Vom zweiten Auftrag aus: vollständig geliefert, derselbe Lieferschein
-  await page.getByRole("link", { name: `Kundenauftrag ${second.number}` }).click();
-  await expect(page).toHaveURL(new RegExp(second.id));
+  // Direkt nach dem Buchen lädt die Seite nach; ein Klick mitten hinein geht ins Leere
+  await expect(async () => {
+    if (!page.url().includes(second.id)) await page.getByRole("link", { name: `Kundenauftrag ${second.number}` }).click({ timeout: 2000 });
+    await expect(page).toHaveURL(new RegExp(second.id), { timeout: 2000 });
+  }).toPass({ timeout: 20_000 });
   await expect(page.getByRole("button", { name: "Rechnung erstellen" })).toBeVisible();
   expectClean(page);
   await desk.close();

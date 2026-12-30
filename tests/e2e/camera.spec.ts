@@ -84,10 +84,11 @@ test("Verweigerte Kamera wird erklärt", async ({ page }) => {
 
 test.describe("Smartphone", () => {
   test.use({ userAgent: devices["Pixel 7"].userAgent, isMobile: true, hasTouch: true, viewport: { width: 390, height: 844 } });
-  test("Kopfzeile scannt in die Suche", async ({ page }) => {
+  test("Kopfzeile scannt: bekanntes Gerät öffnet sich, Unbekanntes geht in die Suche", async ({ page }) => {
     await login(page, "inhaber@nordlicht.example");
+    const [hit] = await page.evaluate(async (code) => (await (await fetch(`/api/v1/scan?code=${code}`)).json()).value as { id: string }[], serial);
     await page.getByRole("button", { name: "Mit der Kamera scannen" }).filter({ visible: true }).click();
-    await expect(page).toHaveURL(new RegExp(`search\\?q=${serial}`), { timeout: 15_000 });
+    await expect(page).toHaveURL(new RegExp(hit ? `assets/${hit.id}` : `search\\?q=${serial}`), { timeout: 15_000 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
     const menu = (await page.getByRole("button", { name: "Benutzermenü" }).boundingBox())!;
     expect(menu.x + menu.width, "Benutzermenü ganz sichtbar").toBeLessThanOrEqual(390);
