@@ -1,6 +1,6 @@
 import { refreshSla } from "./sla.ts";
 import type { FastifyInstance, FastifyRequest } from "fastify";
-import { isEmail, type Issue } from "@nexora/domain";
+import { isEmail, isQuantity, type Issue } from "@nexora/domain";
 import { portalUrl, type Config } from "../config.ts";
 import { audit, elevated, type Client, type Database, type Principal } from "../db.ts";
 import { AppError, assertValid, pickLang, validationError, type Lang } from "../errors.ts";
@@ -58,16 +58,23 @@ const MEMBERS = `
          ARRAY(SELECT r.key FROM membership_role mr JOIN role r ON r.id = mr.role_id WHERE mr.membership_id = m.id ORDER BY r.key) AS roles
   FROM membership m JOIN app_user u ON u.id = m.user_id WHERE m.tenant_id = $1 AND m.partner_id = $2`;
 
-export interface PortalReport { type: string; title: string; description: string; siteId?: string | null; deviceIds?: string[]; impact?: number; urgency?: number }
+export interface PortalReport { type: string; title: string; description: string; siteId?: string | null; deviceIds?: string[]; impact?: number; urgency?: number; materials?: { name: string; quantity: string; deviceId?: string | null }[] }
 /** Legt ein Anliegen mit den Rechten des Kunden an; auch für Änderungsmeldungen zum Inventar. */
 export async function createPortalTicket(c: Client, p: Customer, service: ODataService, lang: Lang, b: PortalReport): Promise<{ id: string; number: string }> {
   // Bezüge mit den Rechten des Kunden prüfen: Fremdes gibt es für ihn nicht
-  const devices = b.deviceIds ?? [];
+  const devices = [...(b.deviceIds ?? [])];
+  if (b.siteId && !(await c.query("SELECT 1 FROM site WHERE id = $1", [b.siteId])).rowCount) throw validationError([{ field: "siteId", code: "REFERENCE_INVALID" }]);
+  const materials = b.materials ?? [];
+  if (b.type === "material" ? !materials.length : materials.length > 0) throw validationError([{ field: "materials", code: b.type === "material" ? "REQUIRED" : "INVALID_VALUE" }]);
+  for (const [i, m] of materials.entries()) {
+    if (!m.name.trim()) throw validationError([{ field: `materials/${i}/name`, code: "REQUIRED" }]);
+    if (!isQuantity(m.quantity)) throw validationError([{ field: `materials/${i}/quantity`, code: "INVALID_VALUE" }]);
+    if (m.deviceId && !devices.includes(m.deviceId)) devices.push(m.deviceId);
+  }
   if (devices.length) {
     if (!p.permissions.has("ci.read")) throw new AppError(403, "FORBIDDEN");
     if ((await c.query("SELECT 1 FROM configuration_item WHERE id = ANY($1::uuid[])", [devices])).rowCount !== devices.length) throw validationError([{ field: "deviceIds", code: "REFERENCE_INVALID" }]);
   }
-  if (b.siteId && !(await c.query("SELECT 1 FROM site WHERE id = $1", [b.siteId])).rowCount) throw validationError([{ field: "siteId", code: "REFERENCE_INVALID" }]);
   const res = await service.handle({
     method: "POST", url: "Tickets", headers: {},
     body: { Type: b.type, Title: b.title.trim(), Description: b.description.trim(), SiteID: b.siteId ?? null, Impact: b.impact ?? 3, Urgency: b.urgency ?? 3 },
@@ -76,6 +83,8 @@ export async function createPortalTicket(c: Client, p: Customer, service: ODataS
   if (res.status !== 201) throw new AppError(res.status, body.error!.code, { issues: (body.error!.details ?? []).map((d) => ({ field: d.target.toLowerCase(), code: d.code })) });
   if (devices.length)
     await elevated(c, p, () => c.query("INSERT INTO task_ci (tenant_id, partner_id, task_id, ci_id) SELECT $1, $2, $3, unnest($4::uuid[])", [p.tenantId, p.partnerId, body.ID, devices]));
+  for (const m of materials)
+    await elevated(c, p, () => c.query("INSERT INTO task_material (tenant_id, partner_id, task_id, name, quantity, ci_id) VALUES ($1,$2,$3,$4,$5,$6)", [p.tenantId, p.partnerId, body.ID, m.name.trim(), m.quantity, m.deviceId ?? null]));
   if (devices.length) await refreshSla(c, p, body.ID);
   return { id: body.ID, number: body.Number };
 }
@@ -125,8 +134,9 @@ export async function portalPlugin(app: FastifyInstance, { db, config }: { db: D
       body: {
         type: "object", additionalProperties: false, required: ["type", "title", "description"],
         properties: {
-          type: { type: "string", enum: ["incident", "request"] }, title: { type: "string", maxLength: 200 }, description: { type: "string", maxLength: 10_000 },
+          type: { type: "string", enum: ["incident", "request", "material"] }, title: { type: "string", maxLength: 200 }, description: { type: "string", maxLength: 10_000 },
           siteId: { type: ["string", "null"], format: "uuid" }, deviceIds: { type: "array", maxItems: 20, uniqueItems: true, items: uuid },
+          materials: { type: "array", maxItems: 20, items: { type: "object", additionalProperties: false, required: ["name", "quantity"], properties: { name: { type: "string", maxLength: 200 }, quantity: { type: "string", maxLength: 16 }, deviceId: { type: ["string", "null"], format: "uuid" } } } },
           impact: { type: "integer", minimum: 1, maximum: 3 }, urgency: { type: "integer", minimum: 1, maximum: 3 },
         },
       },

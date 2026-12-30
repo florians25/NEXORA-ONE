@@ -99,7 +99,9 @@ test("Audit-Log: Änderungen werden erfasst und sind nicht veränderbar", async 
 });
 
 test("CMDB: Geräte, Beziehungen und Vorgangsbezüge sind für andere Mandanten unsichtbar", async () => {
-  for (const set of ["ConfigurationItems", "CiRelations", "TicketItems"]) {
+  const [task] = (await nord.get(`${O}/Tickets?$filter=Status eq 'new'&$top=1`)).body.value;
+  expect((await nord.call("POST", `${O}/TicketMaterials`, { TicketID: task.ID, Name: "Toner schwarz", Quantity: "1" })).status).toBe(201);
+  for (const set of ["ConfigurationItems", "CiRelations", "TicketItems", "TicketMaterials"]) {
     expect([set, (await sued.get(`${O}/${set}`)).body.value]).toEqual([set, []]);
     const [own] = (await nord.get(`${O}/${set}?$top=1`)).body.value;
     expect([set, (await sued.get(`${O}/${set}(${own.ID})`)).status]).toEqual([set, 404]);
@@ -126,7 +128,7 @@ test("ITSM: Vorgänge, Vorlagen und Protokolle bleiben im Mandanten und für Kun
     "supplier_inquiry", "supplier_inquiry_item", "supplier_inquiry_supplier", "supplier_inquiry_price", "supplier_inquiry_list", "supplier_inquiry_reference", "supply_mail", "supply_reply", "supply_reply_file", "supply_reply_open",
     "purchase_agreement", "purchase_agreement_item", "purchase_agreement_progress", "purchase_agreement_list",
     "product_supplier_price", "product_list", "import_run", "import_row", "import_withdrawal", "vat_check", "supplier_link", "expense_refund", "expense_refund_item",
-    "worktime_rule", "worktime_person", "worktime_shift", "worktime_stamp", "worktime_correction", "worktime_month_event", "worktime_payout", "cash_receipt_mail", "cash_receipt_link", "cash_pin", "service_order_notice", "ola_clock", "maintenance_plan_qualification", "device_source", "device_link", "due_reminder", "project_baseline", "project_plan_import", "ticket_schedule", "repair_template", "repair_template_part", "service_order_photo", "service_report_mail", "time_sheet", "time_sheet_line", "calendar_feed", "estimate_overrun", "worktime_reduction",
+    "worktime_rule", "worktime_person", "worktime_shift", "worktime_stamp", "worktime_correction", "worktime_month_event", "worktime_payout", "cash_receipt_mail", "cash_receipt_link", "cash_pin", "service_order_notice", "service_order_note", "ola_clock", "maintenance_plan_qualification", "device_source", "device_link", "due_reminder", "project_baseline", "project_plan_import", "ticket_schedule", "repair_template", "repair_template_part", "service_order_photo", "service_report_mail", "time_sheet", "time_sheet_line", "calendar_feed", "estimate_overrun", "worktime_reduction",
     "monitor", "monitor_state", "monitor_outage", "monitor_sample", "monitor_day", "status_group", "status_template", "status_subscriber",
     "cash_register", "cash_shift", "cash_receipt", "cash_receipt_line", "cash_receipt_payment",
     "claim", "claim_item", "claim_item_serial", "claim_event", "claim_list", "repair_estimate_draft", "repair_estimate_draft_item"];

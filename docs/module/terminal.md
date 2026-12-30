@@ -1,6 +1,6 @@
 # Modul DOS-Programm
 
-Nexora One im Aussehen alter ERP-Programme: blauer Hintergrund, weißer Text, ganz mit der Tastatur. Es nutzt dieselbe Schnittstelle, dieselben Rechte und dieselben Regeln wie die Weboberfläche und speichert selbst keine Fachdaten. **Unter Windows ist nur der Start bis zur Anmeldung geprüft, ein echter Nadel-, Bon- oder Endlosdrucker noch nicht**; alles Übrige ist geprüft unter Linux und gegen einen Ersatzdrucker im Netz.
+Nexora One im Aussehen alter ERP-Programme: blauer Hintergrund, weißer Text, ganz mit der Tastatur. Es nutzt dieselbe Schnittstelle, dieselben Rechte und dieselben Regeln wie die Weboberfläche und speichert selbst keine Fachdaten. **Unter Windows sind der Start bis zur Anmeldung und der direkte Druck über den PDF-Drucker von Windows geprüft, ein echter Drucker mit Papier noch nicht**; alles Übrige ist geprüft unter Linux und gegen einen Ersatzdrucker im Netz.
 
 ## Starten
 
@@ -11,7 +11,7 @@ nexora-dos.exe --anzeige                 Kundenanzeige für den zweiten Bildschi
 ```
 
 - Aus den Quellen: `node apps/terminal/src/main.ts http://localhost:3000`.
-- Das Fenster braucht mindestens 80 × 25 Zeichen, die Schrift Consolas oder Lucida Console. Die Anmeldung steht in jeder Größe mittig; die Uhr läuft mit Sekunden und schreibt dabei nur ihre Ziffern neu.
+- Das Fenster braucht mindestens 80 × 25 Zeichen, die Schrift Consolas oder Lucida Console. Die Anmeldung steht in jeder Größe mittig und nennt Arbeitsplatz, Server, Datum und Uhrzeit; die Uhr läuft mit Sekunden und schreibt dabei nur ihre Ziffern neu.
 - **Schriftgröße:** Die EXE richtet Schrift und Fenster beim Start nach Auflösung und Skalierung des Bildschirms (rund 87 % der freien Fläche, Ziel 112 × 34 Zeichen). Alt mit Plus und Minus ändert die Größe, Alt+0 setzt zurück, Menü 94 wählt fest; die Wahl bleibt gemerkt. Im Windows Terminal darf ein Programm die Schrift nicht ändern, deshalb öffnet sich die EXE dort neu im klassischen Konsolenfenster. Meldet sich das neue Fenster nicht binnen acht Sekunden, läuft das Programm im vorhandenen weiter und versucht es künftig nicht mehr; Menü 94 lässt es wieder zu. Wer das nicht will, wählt in Menü 94 „Wie in Windows eingestellt“. **Auf einem echten Windows ist das noch nicht geprüft**, nur die Rechnung der Größen.
 - Gemerkt werden Adresse, letzte E-Mail, Drucker und Favoriten in `%APPDATA%\Nexora\terminal.json`, nie Passwort oder PIN.
 - **F11** sperrt. Mit eigener PIN (Menü 91) geht es in Sekunden weiter, und eine zweite Person kann sich daneben anmelden. Fünf falsche Eingaben beenden die Sitzung. Die offenen Fenster bleiben je Person erhalten.
@@ -54,14 +54,15 @@ Zeigt Firma, Artikel, Rabatt, Summe, Gegeben und Rückgeld, danach „Vielen Dan
 
 ## Drucken
 
-F12 druckt jede Liste und jeden Vorgang: am Bildschirm, als PDF (nach `Dokumente\Nexora`) oder auf dem Formulardrucker (Menü 92). Formulare gibt es für Angebot, Kostenvoranschlag, Auftragsbestätigung, Lieferschein, Kommissionierliste, Rechnung und Korrektur, Bestellung, Wareneingangsschein, Retourenschein, Annahmeschein und Reparaturzettel. Alle Linien bestehen aus Zeichen (`=`, `-`, `.`, `|`), PDF und Druckerausgabe haben denselben Aufbau. Zwischen den Positionen steht eine Punktreihe. F6 in der Ansicht wechselt zwischen vier Fassungen des Positionsblocks und merkt sie sich.
+F12 druckt jede Liste und jeden Vorgang: gleich auf den Drucker, am Bildschirm oder als PDF (nach `Dokumente\Nexora`). Formulare gibt es für Angebot, Kostenvoranschlag, Auftragsbestätigung, Lieferschein, Kommissionierliste, Rechnung und Korrektur, Bestellung, Wareneingangsschein, Retourenschein, Annahmeschein und Reparaturzettel. Alle Linien bestehen aus Zeichen (`=`, `-`, `.`, `|`), PDF und Druckerausgabe haben denselben Aufbau. Zwischen den Positionen steht eine Punktreihe. F6 in der Ansicht wechselt zwischen vier Fassungen des Positionsblocks und merkt sie sich.
 
 - **Zahlungsbedingungen**: je Bedingung eine Zeile, zuerst Skonto. Nach einer Teilzahlung nennt die Rechnung den Rest und kein Skonto mehr.
 - **Barverkauf A4**: F12 im Kassenbeleg. Der Beleg bleibt der Bon; das Blatt nennt dessen Nummer und Prüfwert.
 - **Strichcode** (Code 128) mit der Belegnummer oben rechts, auf der Kommissionierliste zusätzlich je Position: GTIN, sonst Artikelnummer.
 - **Fensterkuvert**: Die Anschrift liegt im Fenster nach DIN 5008 Form B, mit Falz- und Lochmarke. Zugesichert ist das nur im PDF bei Druck in Originalgröße. Am Nadeldrucker hängt es davon ab, wie das Papier eingelegt ist (Druckbeginn 25 mm von links); Falzmarken druckt er nicht.
 - **ZUGFeRD**: Das PDF einer festgeschriebenen Rechnung enthält dieselbe XML-Datei wie das Original auf dem Server und ist als PDF/A-3b aufgebaut. Entwürfe und Rechnungen ohne diese XML tragen sie nicht und behaupten es auch nicht. veraPDF 1.28.2 bestätigt PDF/A-3b, die XML ist Byte für Byte gleich. An Kunden geht per E-Mail weiter das Original vom Server; der DOS-Ausdruck heißt deshalb „Zweitausdruck“.
-- **Nadeldrucker**: im Netz über TCP (Anschluss 9100), ESC/P mit 24 oder 9 Nadeln, die Strichcodes als Punktgrafik. In der Einstellung „Reiner Text“ fehlen die Strichcodes. Drucker nur mit USB erreicht das Programm nicht, dort hilft das PDF.
+- **Drucker**: jeder in Windows eingerichtete, ob USB, Netz oder WLAN. „Drucken“ schickt das Blatt ohne PDF-Datei und ohne Anzeigeprogramm dorthin, Aufbau und Maße wie im PDF, in der Auflösung des Druckers. Ohne Auswahl gilt der Standarddrucker, Menü 92 wählt einen anderen. Das Programm zeichnet über das Druckwesen von Windows (`src/direct.ts`); die Schrift kommt als Umriss mit, kein Treiber tauscht sie aus. Sehr nah am Rand liegende Falzmarken druckt nicht jedes Gerät. Unter Linux und macOS übernimmt CUPS (`lp`).
+- **Nadeldrucker** (wahlweise, Menü 92): im Netz über TCP (Anschluss 9100), ESC/P mit 24 oder 9 Nadeln, die Strichcodes als Punktgrafik. In der Einstellung „Reiner Text“ fehlen die Strichcodes.
 - **Bondrucker**: ESC/POS im Netz, eingerichtet in der Kasse unter F12.
 
 Mahnungen und Dokumente gibt es nur als PDF vom Server.

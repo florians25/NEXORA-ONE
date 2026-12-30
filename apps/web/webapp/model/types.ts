@@ -8,7 +8,7 @@ export interface Contact {
 	Email: string; Phone: string; Mobile: string; IsPrimary: boolean; StatusMail?: boolean;
 }
 export interface Ticket {
-	ID: string; "@odata.etag"?: string; Number: string; Type: "incident" | "request"; PartnerID: string; SiteID: string | null; ContactID?: string | null; CategoryID?: string | null;
+	ID: string; "@odata.etag"?: string; Number: string; Type: "incident" | "request" | "material"; PartnerID: string; SiteID: string | null; ContactID?: string | null; CategoryID?: string | null;
 	AssigneeID?: string | null; Title: string; Description: string; Status: string; Impact: number; Urgency: number; Partner?: { Name: string };
 }
 export interface SlaPolicy {

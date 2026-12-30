@@ -1,0 +1,17 @@
+<core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core">
+	<VBox renderType="Bare" class="nxStack">
+		<Title id="notesTitle" text="{i18n>order.notes}" level="H2"/>
+		<HBox renderType="Bare" class="nxNoteRow" visible="{= !!${session>/can/order_write} &amp;&amp; ${o>/Status} !== 'closed' &amp;&amp; ${o>/Status} !== 'cancelled' }">
+			<TextArea id="noteText" value="{add>/note}" liveChange=".notes.onType" rows="2" growing="true" growingMaxLines="8" maxLength="5000" showExceededText="false" width="100%" placeholder="{i18n>order.noteHint}" ariaLabelledBy="notesTitle"/>
+			<Button id="noteAdd" text="{i18n>order.noteAdd}" press=".notes.onAdd" enabled="{= !!${add>/noteReady} }"/>
+		</HBox>
+		<List id="notes" noDataText="{i18n>order.noNotes}" growing="true" growingThreshold="5" ariaLabelledBy="notesTitle" items="{path: 'o>/Notes', templateShareable: false}">
+			<CustomListItem><VBox renderType="Bare" class="nxNoteItem">
+				<HBox renderType="Bare" alignItems="Center" justifyContent="SpaceBetween"><Text class="nxMuted" text="{o>CreatedByName} · {path: 'o>CreatedAt', formatter: '.formatter.dateTime'}"/>
+					<HBox renderType="Bare" visible="{= !!${session>/can/order_write} }"><ToggleButton icon="sap-icon://pushpin-off" type="Transparent" pressed="{= !!${o>Pinned} }" tooltip="{= ${o>Pinned} ? ${i18n>order.noteUnpin} : ${i18n>order.notePin} }" press=".notes.onPin"/>
+						<Button icon="sap-icon://delete" type="Transparent" tooltip="{i18n>delete}" press=".notes.onDelete"/></HBox></HBox>
+				<Text text="{o>Body}" renderWhitespace="true"/>
+			</VBox></CustomListItem>
+		</List>
+	</VBox>
+</core:FragmentDefinition>

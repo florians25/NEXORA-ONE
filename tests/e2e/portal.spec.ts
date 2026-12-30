@@ -88,8 +88,8 @@ test("Melden mit Gerät, Standort und Foto; das Team sieht alles am Ticket", asy
   await area(page, "Geräte");
   await main(page).getByText("Kasse Filiale Potsdam").click();
   await page.getByRole("button", { name: "Problem mit diesem Gerät melden" }).click();
-  await page.getByRole("textbox", { name: "Kurz in einem Satz" }).fill(title);
-  await page.getByRole("textbox", { name: /^Was ist passiert/ }).fill("Dauerton nach dem Einschalten.");
+  await page.getByRole("textbox", { name: "Betreff" }).fill(title);
+  await page.getByRole("textbox", { name: "Beschreibung" }).fill("Dauerton nach dem Einschalten.");
   await accessible(page);
   await page.getByRole("button", { name: "Weiter", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Was ist betroffen?" })).toBeFocused();
@@ -457,7 +457,7 @@ test("Verträge: Laufzeit, Guthaben mit Verlauf, Aufstockung wird zum Anliegen",
   for (const hidden of ["Marge", "Kosten", "Interne Notiz", "Deckungsbeitrag"]) await expect(page.getByText(hidden)).toHaveCount(0);
   await accessible(page);
   await page.getByRole("button", { name: "Aufstockung anfragen" }).click();
-  await expect(page.getByRole("textbox", { name: "Kurz in einem Satz" })).toHaveValue(/Aufstockung für Jahresbudget Server im Vertrag 90/);
+  await expect(page.getByRole("textbox", { name: "Betreff" })).toHaveValue(/Aufstockung für Jahresbudget Server im Vertrag 90/);
   expectClean(page);
 });
 
@@ -542,7 +542,7 @@ for (const mode of ["dunkel", "Smartphone"] as const) test.describe(mode, () => 
 test("Wer beim Seitenwechsel sofort tippt, verliert keine Eingabe", async ({ page }) => {
   await portalLogin(page, "mara@lindental.example");
   await page.goto("/portal/#/tickets/new");
-  const title = page.getByRole("textbox", { name: "Kurz in einem Satz" });
+  const title = page.getByRole("textbox", { name: "Betreff" });
   // Tippt über den Zeitpunkt hinaus, zu dem der Fokus nach dem Laden auf die Überschrift geht
   await title.pressSequentially("Mein Drucker geht nicht", { delay: 30 });
   await expect(title).toHaveValue("Mein Drucker geht nicht");

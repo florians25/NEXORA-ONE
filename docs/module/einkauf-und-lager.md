@@ -22,6 +22,7 @@
 - **Belieferung** von Kundenaufträgen: Reservierung, Kommissionierung, Lieferschein, Versandangaben, Übergabe mit freiwilliger Unterschrift, Rücknahme.
 - **Reklamationen** von Kunden und bei Lieferanten: siehe [Reklamationen](reklamationen.md).
 - **Lieferung ohne Kundenauftrag** („Ohne Auftrag liefern“ bei den Lieferungen): Kunde und Ware genügen. Der Auftrag für Preis und Rechnung entsteht im Hintergrund, auf Wunsch ohne Berechnung.
+- **Bedarf melden** findet jeden aktiven Artikel, auch ohne Lagerführung. Am Serviceauftrag gemeldeter Bedarf steht dort mit Stand, Bestellung und Lieferant, ebenso in dessen Verlauf.
 - **Material am Serviceauftrag**: Entnahme, Rückgabe, Reservierung, Bedarf. Abrechenbares Material steht im Leistungsnachweis und im Fakturavorrat.
 - **Umlagerung, Inventur** (offen oder verdeckt), **Serienakte**, Gerät aus Seriennummer, QR-Etiketten als PDF, Suche nach Nummern.
 - **Eingangsrechnungen** mit Dreifachabgleich, Fracht, Dienstleistungen, Toleranz, begründeter Freigabe, Gutschriften und Originaldatei.

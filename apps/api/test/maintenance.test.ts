@@ -76,7 +76,7 @@ describe("Fehlerseiten", () => {
     // Die Datenbank fällt für diese eine Anfrage aus
     const page = await brokenRequest();
     expect(page.statusCode).toBe(500);
-    expect(page.body).toContain("Da ist etwas schiefgelaufen");
+    expect(page.body).toContain("Es ist ein Fehler aufgetreten");
     expect(page.body).toMatch(/Fehlernummer für den Support: [0-9a-f]{32}/);
     expect(page.body).not.toContain("geheime Einzelheit");
   });

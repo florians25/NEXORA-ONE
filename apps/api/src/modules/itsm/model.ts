@@ -1,4 +1,4 @@
-import { assessChange, CHANGE_TYPES, FINAL_STATUSES, isIsoDate, nextOccurrence, STATUS_SEVERITIES, TICKET_OUTCOMES, WAIT_REASONS, type Issue } from "@nexora/domain";
+import { assessChange, CHANGE_TYPES, FINAL_STATUSES, isIsoDate, nextOccurrence, STATUS_SEVERITIES, TICKET_OUTCOMES, TICKET_TYPES, WAIT_REASONS, type Issue, type TicketType } from "@nexora/domain";
 import type { Client } from "../../db.ts";
 import { AppError } from "../../errors.ts";
 import type { EntitySet, Model, Property, Row } from "../../odata/edm.ts";
@@ -99,7 +99,7 @@ export const itsm: Model = {
     permissions: editable, navigations: { Category: to("TicketCategories", "CategoryID"), Queue: to("TicketQueues", "QueueID"), StepTemplate: to("StepTemplates", "StepTemplateID") },
     prepare(_c, _p, next) {
       defaults(next, { Active: true, Type: "incident", Impact: 3, Urgency: 3 });
-      return [...required(next, "Name", "Title"), ...(["incident", "request"].includes(next.Type as string) ? [] : [{ field: "Type", code: "INVALID_VALUE" }]),
+      return [...required(next, "Name", "Title"), ...(TICKET_TYPES.includes(next.Type as TicketType) ? [] : [{ field: "Type", code: "INVALID_VALUE" }]),
         ...["Impact", "Urgency"].filter((f) => ![1, 2, 3].includes(next[f] as number)).map((field) => ({ field, code: "INVALID_VALUE" }))];
     },
   }),

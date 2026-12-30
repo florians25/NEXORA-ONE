@@ -67,7 +67,7 @@ export default abstract class OrderBase extends BaseController {
 			lists = { ...own, LeadID: [NONE, ...agents], qualifications: skills, template: [NONE, ...templates] };
 			data = {
 				PartnerID: partnerId, partnerName, Title: title, Type: order?.Type ?? "onsite", Description: order?.Description ?? "", SiteID: site, ContactID: contact, Priority: String(order?.Priority ?? 3), LeadID: order?.LeadID ?? "",
-				PlannedMinutes: String(order?.PlannedMinutes ?? 60), DueOn: order?.DueOn ?? "", InternalNote: order?.InternalNote ?? "", qualifications: order?.Qualifications?.map((q) => q.QualificationID) ?? [], template: "", isNew: !order, free: !order && !preset.TicketID
+				PlannedMinutes: String(order?.PlannedMinutes ?? 60), DueOn: order?.DueOn ?? "", InternalNote: order?.InternalNote ?? "", CustomerOrderNo: order?.CustomerOrderNo ?? "", CustomerUser: order?.CustomerUser ?? "", CustomerCostCenter: order?.CustomerCostCenter ?? "", qualifications: order?.Qualifications?.map((q) => q.QualificationID) ?? [], template: "", isNew: !order, free: !order && !preset.TicketID
 			};
 		});
 		if (!loaded) return undefined;
@@ -84,6 +84,7 @@ export default abstract class OrderBase extends BaseController {
 				{ name: "PlannedMinutes", label: "order.plannedMinutes", type: "number", required: true },
 				{ name: "SiteID", label: "site", type: "select", options: lists.SiteID, group: "order.place" },
 				{ name: "ContactID", label: "contact", type: "select", options: lists.ContactID },
+				{ name: "CustomerOrderNo", label: "rep.customerOrderNo", maxLength: 100, group: "rep.refs" }, { name: "CustomerUser", label: "rep.customerUser", maxLength: 100 }, { name: "CustomerCostCenter", label: "rep.customerCostCenter", maxLength: 100 },
 				{ name: "LeadID", label: "order.lead", type: "select", options: lists.LeadID, group: "ma.g.who" },
 				{ name: "qualifications", label: "order.qualifications", type: "multi", options: lists.qualifications },
 				{ name: "InternalNote", label: "order.internalNote", type: "area", maxLength: 5000, hint: "order.internalNoteHint" }
@@ -100,7 +101,7 @@ export default abstract class OrderBase extends BaseController {
 				const wanted = v.qualifications as string[];
 				const body = {
 					Title: v.Title, Type: v.Type, Description: v.Description, SiteID: v.SiteID || null, ContactID: v.ContactID || null, Priority: Number(v.Priority), LeadID: v.LeadID || null,
-					PlannedMinutes: Number.parseInt(v.PlannedMinutes as string, 10) || 0, DueOn: v.DueOn || null, InternalNote: v.InternalNote
+					PlannedMinutes: Number.parseInt(v.PlannedMinutes as string, 10) || 0, DueOn: v.DueOn || null, InternalNote: v.InternalNote, CustomerOrderNo: v.CustomerOrderNo, CustomerUser: v.CustomerUser, CustomerCostCenter: v.CustomerCostCenter
 				};
 				if (order) {
 					await request("PATCH", `${O}/ServiceOrders(${order.ID})`, body, { "If-Match": order["@odata.etag"]! });

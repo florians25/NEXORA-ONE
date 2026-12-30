@@ -13,7 +13,9 @@ export default class Kpi extends Control {
 			value: { type: "string", defaultValue: "" },
 			hint: { type: "string", defaultValue: "" },
 			/** None, Error, Warning oder Success; die Bedeutung steht immer auch in Bezeichnung oder Zusatz */
-			state: { type: "string", defaultValue: "None" }
+			state: { type: "string", defaultValue: "None" },
+			/** Schalter statt Sprung: true oder false; leer lassen, wenn der Klick nur weiterführt */
+			selected: { type: "string", defaultValue: "" }
 		},
 		events: { press: {} }
 	};
@@ -24,6 +26,7 @@ export default class Kpi extends Control {
 			const active = kpi.hasListeners("press");
 			rm.openStart(active ? "button" : "div", kpi).class("nxKpi").class(`nxKpi${get("state")}`);
 			if (active) rm.attr("type", "button");
+			if (active && get("selected")) rm.attr("aria-pressed", get("selected"));
 			rm.openEnd();
 			for (const [name, css] of [["label", "nxKpiLabel"], ["value", "nxKpiValue"], ["hint", "nxKpiHint"]]) {
 				if (name === "hint" && !get(name)) continue;

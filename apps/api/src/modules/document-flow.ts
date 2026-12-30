@@ -81,6 +81,7 @@ registerDocumentType({ type: "fixed_asset", table: "fixed_asset", permission: "f
  */
 const LINKS = `(SELECT from_type, from_id, from_item_id, to_type, to_id, to_item_id, quantity, created_at, id FROM document_flow
   UNION ALL SELECT 'ticket', task_id, NULL, 'service_order', id, NULL, NULL, created_at, id FROM service_order WHERE task_id IS NOT NULL
+  UNION ALL SELECT 'service_order', origin_id, NULL, 'service_order', id, NULL, NULL, created_at, id FROM service_order WHERE origin_id IS NOT NULL
   UNION ALL SELECT 'lead', id, NULL, 'opportunity', opportunity_id, NULL, NULL, converted_at, id FROM sales_lead WHERE opportunity_id IS NOT NULL
   UNION ALL SELECT 'opportunity', opportunity_id, NULL, kind, id, NULL, NULL, created_at, id FROM sales_document d WHERE opportunity_id IS NOT NULL AND source_id IS NULL
     AND NOT EXISTS (SELECT 1 FROM document_flow x WHERE x.from_type = 'quote' AND x.to_type = 'order' AND x.to_id = d.id)

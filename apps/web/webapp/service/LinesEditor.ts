@@ -1,3 +1,4 @@
+import MessageToast from "sap/m/MessageToast";
 import Button from "sap/m/Button";
 import CheckBox from "sap/m/CheckBox";
 import DatePicker from "sap/m/DatePicker";
@@ -14,7 +15,7 @@ import CustomData from "sap/ui/core/CustomData";
 import Item from "sap/ui/core/Item";
 import ListItem from "sap/ui/core/ListItem";
 import type Context from "sap/ui/model/Context";
-import type JSONModel from "sap/ui/model/json/JSONModel";
+import JSONModel from "sap/ui/model/json/JSONModel";
 import type BaseController from "../controller/BaseController";
 import type { Option, Values } from "../controller/RecordDialog";
 import ScanButton from "../control/ScanButton";
@@ -78,13 +79,25 @@ export default function linesEditor(owner: BaseController, options: LinesOptions
 				case "date": return new DatePicker({ ...field, value: `{${path}}`, valueFormat: "yyyy-MM-dd", displayFormat: "medium", change });
 				case "select": return new Select({ ...field, selectedKey: `{${path}}`, forceSelection: false, width: "100%", change,
 					items: { path: f.options ? `r>/options/${options.path}.${f.name}` : `r>${f.name}Options`, templateShareable: false, length: 1000, template: new Item({ key: "{r>key}", text: "{r>text}" }) } });
-				case "product": return new Input({
+				case "product": {
+					// Jede Zeile hat ihre eigenen Treffer: Teilten sie sich eine Liste, leerte die Suche in einer Zeile den Artikel der anderen
+					const hits = new JSONModel([]);
+					const found = (input: Input, products: Product[]) => {
+						hits.setData(products);
+						const model = input.getModel("r") as JSONModel, known = (model.getProperty("/products") as Product[] | undefined) ?? [];
+						model.setProperty("/products", [...products, ...known.filter((k) => !products.some((x) => x.ID === k.ID))]);
+					};
+					const input = new Input({
 					...field, selectedKey: `{r>${f.name}Id}`, value: `{${path}}`, showSuggestion: true, startSuggestion: 1, filterSuggests: false, maxLength: 200, placeholder: f.hint && text(f.hint),
 					change: (event: { getSource(): Input }) => {
 						const input = event.getSource(), set = f.allProducts ? "Products" : "StockProducts", select = `ID,Number,Name,Unit,Tracking${f.allProducts ? "" : ",Available"}`;
 						clearTimeout(timer);
 						void takeNumber(input, async (id) => (await request<{ value: Product[] }>("GET", `/odata/v4/${set}?${new URLSearchParams({ $select: select, $filter: `ID eq ${id}` }).toString()}`)).value,
-							(products) => (input.getModel("r") as JSONModel).setProperty("/products", products)).catch((e: unknown) => owner.showError(e)).then(() => change(event));
+							(products) => { found(input, products as Product[]); }).catch((e: unknown) => owner.showError(e)).then(() => {
+								// Sonst stünde die Nummer unbemerkt als Bezeichnung in der Position
+								if (!input.getSelectedKey() && /^\d{6}$/.test(input.getValue().trim())) MessageToast.show(text("pur.unknownNumber").replace("{0}", input.getValue().trim()));
+								change(event);
+							});
 					},
 					suggest: (event: Input$SuggestEvent) => {
 						const input = event.getSource(), term = (event.getParameter("suggestValue") ?? "").trim();
@@ -92,12 +105,15 @@ export default function linesEditor(owner: BaseController, options: LinesOptions
 						timer = setTimeout(async () => {
 							try {
 								const query = new URLSearchParams({ $select: `ID,Number,Name,Unit,Tracking${f.allProducts ? "" : ",Available"}`, $top: "20", $filter: "Active eq true", ...(term ? { $search: term } : {}) }).toString();
-								(input.getModel("r") as JSONModel).setProperty("/products", (await request<{ value: Product[] }>("GET", `/odata/v4/${f.allProducts ? "Products" : "StockProducts"}?${query}`)).value);
+								found(input, (await request<{ value: Product[] }>("GET", `/odata/v4/${f.allProducts ? "Products" : "StockProducts"}?${query}`)).value);
 							} catch (e) { owner.showError(e); }
 						}, 250);
 					},
-					suggestionItems: { path: "r>/products", templateShareable: false, template: new ListItem({ key: "{r>ID}", text: "{r>Name}", additionalText: "{r>Number}" }) }
+					suggestionItems: { path: "hit>/", templateShareable: false, template: new ListItem({ key: "{hit>ID}", text: "{hit>Name}", additionalText: "{hit>Number}" }) }
 				});
+					input.setModel(hits, "hit");
+					return input;
+				}
 				default: return new Input({ ...field, value: `{${path}}`, maxLength: f.maxLength ?? 200, ...(f.type === "number" ? { textAlign: "End" as const } : {}), placeholder: f.hint && text(f.hint), change });
 			}
 		})();

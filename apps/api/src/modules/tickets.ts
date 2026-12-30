@@ -1,4 +1,4 @@
-import { FINAL_STATUSES, validateTicket, type TicketStatus } from "@nexora/domain";
+import { FINAL_STATUSES, isQuantity, validateTicket, type TicketStatus } from "@nexora/domain";
 import { elevated } from "../db.ts";
 import { AppError } from "../errors.ts";
 import type { Model } from "../odata/edm.ts";
@@ -69,6 +69,7 @@ export const serviceDesk: Model = {
       Assignee: { target: "Agents", collection: false, local: "AssigneeID", remote: "ID" },
       Queue: { target: "TicketQueues", collection: false, local: "QueueID", remote: "ID" },
       Items: { target: "TicketItems", collection: true, local: "ID", remote: "TicketID" },
+      Materials: { target: "TicketMaterials", collection: true, local: "ID", remote: "TicketID" },
       ServiceOrders: { target: "ServiceOrders", collection: true, local: "ID", remote: "TicketID" },
       Messages: { target: "TicketMessages", collection: true, local: "ID", remote: "TicketID" },
       SlaClocks: { target: "SlaClocks", collection: true, local: "ID", remote: "TicketID" },
@@ -93,11 +94,53 @@ export const serviceDesk: Model = {
         return;
       }
       await elevated(c, p, async () => {
-        await c.query(`INSERT INTO ${next.Type === "incident" ? "incident" : "service_request"} (id, tenant_id, partner_id) VALUES ($1,$2,$3)`,
+        if (next.Type !== "material") await c.query(`INSERT INTO ${next.Type === "incident" ? "incident" : "service_request"} (id, tenant_id, partner_id) VALUES ($1,$2,$3)`,
           [taskId, p.tenantId, next.PartnerID]);
         await applyAssignmentRules(c, p.tenantId, taskId);
         await startClocks(c, taskId);
       });
+    },
+  },
+  /** Positionen einer Materialanforderung; ohne Artikel, solange nur bekannt ist, was fehlt */
+  TicketMaterials: {
+    name: "TicketMaterials",
+    type: "TicketMaterial",
+    table: "task_material",
+    versioned: true,
+    permissions: { read: "ticket.read", create: "ticket.create", update: "ticket.write", delete: "ticket.write" },
+    search: ["Name"],
+    defaultOrder: "Position",
+    properties: {
+      Position: prop("position", "Edm.Int32", { computed: true }),
+      ...id,
+      TicketID: prop("task_id", "Edm.Guid", { immutable: true }),
+      PartnerID: prop("partner_id", "Edm.Guid", computed),
+      ProductID: prop("product_id", "Edm.Guid", { nullable: true, ...internal }),
+      Name: text("name", 200),
+      Quantity: prop("quantity", "Edm.Decimal", { scale: 3 }),
+      Unit: text("unit", 20),
+      CiID: prop("ci_id", "Edm.Guid", { nullable: true }),
+      OrderID: prop("order_id", "Edm.Guid", { nullable: true, ...computed, ...internal }),
+      CreatedAt: stamps.CreatedAt,
+    },
+    navigations: {
+      Ticket: { target: "Tickets", collection: false, local: "TicketID", remote: "ID" },
+      Ci: { target: "ConfigurationItems", collection: false, local: "CiID", remote: "ID" },
+      Product: { target: "Products", collection: false, local: "ProductID", remote: "ID" },
+      Order: { target: "SalesDocuments", collection: false, local: "OrderID", remote: "ID" },
+    },
+    async prepare(c, p, next, before) {
+      if (p.partnerId) throw new AppError(403, "FORBIDDEN");
+      if (before?.OrderID) throw new AppError(409, "STATE_INVALID");
+      const ticket = (await c.query("SELECT partner_id, status FROM task WHERE id = $1", [next.TicketID])).rows[0];
+      if (!ticket) return [{ field: "TicketID", code: "REFERENCE_INVALID" }];
+      if (FINAL_STATUSES.includes(ticket.status)) throw new AppError(409, "TICKET_CLOSED");
+      next.PartnerID = ticket.partner_id;
+      defaults(next, { Quantity: "1" });
+      const product = next.ProductID ? (await c.query("SELECT name, unit FROM product WHERE id = $1", [next.ProductID])).rows[0] : null;
+      if (next.ProductID && !product) return [{ field: "ProductID", code: "REFERENCE_INVALID" }];
+      if (product) defaults(next, { Name: product.name, Unit: product.unit });
+      return [...(String(next.Name ?? "").trim() ? [] : [{ field: "Name", code: "REQUIRED" as const }]), ...(isQuantity(String(next.Quantity)) ? [] : [{ field: "Quantity", code: "INVALID_VALUE" as const }])];
     },
   },
   TicketMessages: {

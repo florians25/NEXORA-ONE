@@ -11,6 +11,7 @@ import { str } from "./format.ts";
 import type { Key } from "./keys.ts";
 import { pdf } from "./pdf.ts";
 import { printerAddress, sendToPrinter } from "./print.ts";
+import { printDirect, printers } from "./direct.ts";
 import { fit, S, type Screen } from "./screen.ts";
 
 // ── Drucker ──
@@ -46,14 +47,29 @@ export function printerData(pages: string[][], mode: PrinterMode = "escp", form 
   if (mode !== "text") out.push(E, 0x40);
   return Uint8Array.from(out);
 }
+const NETWORK = Symbol("Nadeldrucker"), STANDARD = Symbol("Standarddrucker");
+/** Wohin „Drucken“ geht */
+const target = () => { const c = loadConfig(); return c.useDotMatrix && c.formPrinter ? `Nadeldrucker ${c.formPrinter}` : c.paperPrinter ?? "Standarddrucker"; };
+/** Drucker wählen: jeder am Rechner eingerichtete, dazu ein Nadeldrucker im Netz */
 export async function setupPrinter(app: App) {
-  const c = loadConfig(), r = await app.form("Formulardrucker", [
-    { key: "formPrinter", label: "Adresse im Netz", value: c.formPrinter ?? "", max: 200, help: "Etwa 192.168.0.60 oder drucker:9100 - Nadel- oder Textdrucker mit Netzwerkanschluss" },
+  const found = await app.run(() => printers());
+  if (!found) return;
+  const to = await app.choose<string | typeof NETWORK | typeof STANDARD>("Drucker für Belege", [
+    { label: "Immer der Standarddrucker", hint: found.standard, value: STANDARD }, ...found.names.map((name) => ({ label: name, value: name })), { label: "Nadeldrucker im Netz (ESC/P)", hint: loadConfig().formPrinter ?? "", value: NETWORK },
+  ], `Jetzt: ${target()}`);
+  if (to === undefined) return;
+  if (to === NETWORK) return setupDotMatrix(app);
+  saveConfig({ paperPrinter: typeof to === "string" ? to : undefined, useDotMatrix: false });
+  app.say(`Gedruckt wird auf: ${target()}`, "good");
+}
+async function setupDotMatrix(app: App) {
+  const c = loadConfig(), r = await app.form("Nadeldrucker", [
+    { key: "formPrinter", label: "Adresse im Netz", value: c.formPrinter ?? "", required: true, max: 200, help: "Etwa 192.168.0.60 oder drucker:9100 - Nadel- oder Textdrucker mit Netzwerkanschluss" },
     { key: "formMode", label: "Sprache", kind: "select", required: true, value: c.formMode ?? "escp", options: [{ id: "escp", name: "ESC/P mit 24 Nadeln" }, { id: "escp9", name: "ESC/P mit 9 Nadeln" }, { id: "text", name: "Reiner Text, ohne Strichcode" }] },
     { key: "formLines", label: "Papier", kind: "select", required: true, value: String(c.formLines ?? 66), options: [{ id: "66", name: "Einzelblatt oder 11 Zoll endlos" }, { id: "72", name: "12 Zoll endlos" }] },
   ], async (v) => {
-    if (v.formPrinter && !printerAddress(str(v.formPrinter))) throw new ServerError(0, "PRINTER", "Diese Adresse passt nicht.", [{ field: "formPrinter", code: "PRINTER", message: "Diese Adresse passt nicht." }]);
-    saveConfig({ formPrinter: str(v.formPrinter), formMode: v.formMode as PrinterMode, formLines: Number(v.formLines) });
+    if (!printerAddress(str(v.formPrinter))) throw new ServerError(0, "PRINTER", "Diese Adresse passt nicht.", [{ field: "formPrinter", code: "PRINTER", message: "Diese Adresse passt nicht." }]);
+    saveConfig({ formPrinter: str(v.formPrinter), formMode: v.formMode as PrinterMode, formLines: Number(v.formLines), useDotMatrix: true });
     return true;
   });
   if (r) app.say("Gespeichert.", "good");
@@ -96,7 +112,7 @@ export interface Original { name: string; path: string }
 
 interface Sheets { pages: string[][]; /** Seiten, auf denen ein Brief beginnt */ starts?: number[] }
 const frame = (): FrameKind => { const f = loadConfig().frame; return FRAMES.some((x) => x.id === f) ? f! : "d"; };
-/** Druckauswahl: am Bildschirm, als PDF, auf dem Formulardrucker; dazu das festgeschriebene Original */
+/** Druckauswahl: gleich drucken, ansehen, als PDF; dazu das festgeschriebene Original */
 export async function printOut(app: App, forms: Printable[], originals: Original[] = []): Promise<void> {
   const form = forms.length > 1 ? await app.choose("Was drucken?", forms.map((f) => ({ label: f.name, value: f }))) : forms[0];
   if (!form) return;
@@ -105,8 +121,8 @@ export async function printOut(app: App, forms: Printable[], originals: Original
   const name = `${made.paper.title}${made.paper.number ? ` ${made.paper.number}` : ""}`;
   type What = "view" | "pdf" | "print" | "setup" | Original;
   const what = await app.choose<What>(`${name} (${made.pages.length} Blatt)`, [
-    { label: "Am Bildschirm ansehen", value: "view" }, { label: "Als PDF öffnen", value: "pdf" }, { label: "Auf den Formulardrucker", hint: loadConfig().formPrinter || "nicht eingerichtet", value: "print" },
-    ...originals.map((o): Choice<What> => ({ label: o.name, hint: "PDF", value: o })), { label: "Formulardrucker einrichten", value: "setup" },
+    { label: "Drucken", hint: target(), value: "print" }, { label: "Am Bildschirm ansehen", value: "view" }, { label: "Als PDF öffnen", value: "pdf" },
+    ...originals.map((o): Choice<What> => ({ label: o.name, hint: "PDF", value: o })), { label: "Drucker wählen", value: "setup" },
   ]);
   if (what === "view") await app.open(new PaperView(name, made.make, made.paper));
   else if (what) await send(app, name, made.pages, made.paper, what);
@@ -115,18 +131,21 @@ async function send(app: App, name: string, pages: string[][], paper: Paper, wha
   if (what === "setup") return setupPrinter(app);
   if (what === "pdf") { const made = await app.run(async () => pdf(pages, name, { letter: starts ?? Boolean(paper.address?.length), xml: paper.xml ? await app.api.file(paper.xml) : undefined })); return made && openPdf(app, name, made); }
   if (what !== "print") return openFile(app, `${name} ${what.name}`, what.path);
-  if (!loadConfig().formPrinter) await setupPrinter(app);
-  const { formPrinter, formMode, formLines } = loadConfig();
-  if (!formPrinter) return;
-  const sent = await app.run(async () => { try { await sendToPrinter(formPrinter, printerData(pages, formMode ?? "escp", formLines ?? 66)); } catch { throw new ServerError(0, "PRINTER", "Der Formulardrucker antwortet nicht."); } return true; });
-  if (sent) app.say(`${name} an den Drucker geschickt.`, "good");
+  const { formPrinter, formMode, formLines, paperPrinter, useDotMatrix } = loadConfig();
+  const sent = await app.run(async () => {
+    if (useDotMatrix && formPrinter) { try { await sendToPrinter(formPrinter, printerData(pages, formMode ?? "escp", formLines ?? 66)); } catch { throw new ServerError(0, "PRINTER", "Der Nadeldrucker antwortet nicht."); } return true; }
+    const r = await printDirect(pages, name, { printer: paperPrinter, letter: starts ?? Boolean(paper.address?.length) });
+    if (r !== "ok") throw new ServerError(0, "PRINTER", r === "fehlt" ? `Den Drucker „${target()}“ gibt es auf diesem Rechner nicht. Menü 92 wählt einen anderen.` : "Der Druck hat nicht geklappt. Menü 92 wählt einen anderen Drucker.");
+    return true;
+  });
+  if (sent) app.say(`Gedruckt auf ${target()}: ${name}`, "good");
 }
 
-/** Mehrere Vorgänge in einem Zug: hintereinander auf den Formulardrucker oder in eine Datei */
+/** Mehrere Vorgänge in einem Zug: hintereinander drucken oder in eine Datei */
 export async function printMany(app: App, name: string, papers: () => Promise<Paper[]>): Promise<void> {
   const made = await app.run(async () => { const list = await papers(), h = await house(app), at = NOW.format(app.now()).replace(",", ""), make = (): Sheets => { const starts: number[] = [], pages: string[][] = []; for (const p of list) { if (p.address?.length) starts.push(pages.length); pages.push(...layout(p, h, at, frame())); } return { pages, starts }; }; return { ...make(), make, count: list.length }; });
   if (!made?.count) return;
-  const what = await app.choose<"view" | "pdf" | "print">(`${made.count} Vorgänge (${made.pages.length} Blatt)`, [{ label: "Am Bildschirm ansehen", value: "view" }, { label: "Als ein PDF öffnen", value: "pdf" }, { label: "Auf den Formulardrucker", hint: loadConfig().formPrinter || "nicht eingerichtet", value: "print" }]);
+  const what = await app.choose<"view" | "pdf" | "print">(`${made.count} Vorgänge (${made.pages.length} Blatt)`, [{ label: "Drucken", hint: target(), value: "print" }, { label: "Am Bildschirm ansehen", value: "view" }, { label: "Als ein PDF öffnen", value: "pdf" }]);
   const paper: Paper = { title: name, refs: [], blocks: [] };
   if (what === "view") await app.open(new PaperView(name, made.make, paper));
   else if (what) await send(app, name, made.pages, paper, what, made.starts);

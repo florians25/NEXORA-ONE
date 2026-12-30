@@ -11,8 +11,8 @@ test("Freigabe: im Ticket erbeten, im Portal entschieden; Kolleg:innen sehen, we
   const title = unique("Server neu starten");
   await portalLogin(page, "mara@lindental.example");
   await page.getByRole("button", { name: "Anliegen melden" }).click();
-  await page.getByRole("textbox", { name: "Kurz in einem Satz" }).fill(title);
-  await page.getByRole("textbox", { name: /^Was ist passiert/ }).fill("Der Server hängt.");
+  await page.getByRole("textbox", { name: "Betreff" }).fill(title);
+  await page.getByRole("textbox", { name: "Beschreibung" }).fill("Der Server hängt.");
   await page.getByRole("button", { name: "Weiter", exact: true }).click();
   await page.getByRole("button", { name: "Weiter", exact: true }).click();
   await page.getByRole("button", { name: "Absenden" }).click();

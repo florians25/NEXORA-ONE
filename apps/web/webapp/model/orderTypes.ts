@@ -5,9 +5,10 @@ export interface Appointment {
 export interface OrderItem { ID: string; "@odata.etag"?: string; Title: string; Required: boolean; State: string; Result: string }
 export interface Position { ID: string; "@odata.etag"?: string; Kind: string; Description: string; Quantity: string; Unit: string; Cost: string | null; Billable: boolean; IncurredOn: string }
 export interface Report { ID: string; Number: string; ReportVersion: number; Sha256: string; Confirmation: { Name: string; Channel: string; CreatedAt: string } | null }
+export interface OrderNote { ID: string; "@odata.etag"?: string; Body: string; Pinned: boolean; CreatedByName: string; CreatedAt: string }
 export interface Order {
 	ID: string; "@odata.etag"?: string; Number: string; Type: string; PartnerID: string; SiteID: string | null; ContactID: string | null; TicketID: string | null; Title: string; Description: string; Status: string;
-	InternalNote?: string; Priority?: number; LeadID?: string | null; PlannedMinutes?: number; DueOn: string | null; WorkSummary: string; Partner?: { Name: string };
+	InternalNote?: string; Priority?: number; LeadID?: string | null; PlannedMinutes?: number; DueOn: string | null; WorkSummary: string; CustomerOrderNo: string; CustomerUser: string; CustomerCostCenter: string; Notes?: OrderNote[]; Partner?: { Name: string };
 	Items?: OrderItem[]; Positions?: Position[]; Appointments?: Appointment[]; Reports?: Report[]; Assets?: { ID: string; "@odata.etag"?: string; CiID: string; Ci: { Name: string; Number: string } }[];
 	Qualifications?: { ID: string; "@odata.etag"?: string; QualificationID: string; Qualification: { Name: string } }[];
 }

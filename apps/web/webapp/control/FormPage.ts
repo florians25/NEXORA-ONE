@@ -21,6 +21,8 @@ export default class FormPage extends Control {
 		defaultAggregation: "content",
 		aggregations: {
 			content: { type: "sap.ui.core.Control", multiple: true },
+			/** Rechts neben den Eingaben, auf schmalen Bildschirmen darunter: was beim Ausfüllen hilft */
+			side: { type: "sap.ui.core.Control", multiple: false },
 			buttons: { type: "sap.m.Button", multiple: true },
 			beginButton: { type: "sap.m.Button", multiple: false },
 			endButton: { type: "sap.m.Button", multiple: false },
@@ -39,9 +41,14 @@ export default class FormPage extends Control {
 			rm.openStart("div").openEnd().openStart("h1", `${id}-title`).class("nxMaskTitle").attr("tabindex", "-1").openEnd().text(form.getProperty("title") as string).close("h1");
 			if (form.getProperty("note")) rm.openStart("p").class("nxMaskNote").openEnd().text(form.getProperty("note") as string).close("p");
 			rm.close("div").close("header");
-			rm.openStart("div").class("nxMaskBody").openEnd().openStart("div").class("nxMaskSheet").openEnd();
+			rm.openStart("div").class("nxMaskBody").openEnd();
+			const side = one("side");
+			if (side) rm.openStart("div").class("nxMaskCols").openEnd();
+			rm.openStart("div").class("nxMaskSheet").openEnd();
 			list("content").forEach((c) => rm.renderControl(c));
-			rm.close("div").close("div");
+			rm.close("div");
+			if (side) rm.openStart("aside", `${id}-side`).class("nxMaskSide").accessibilityState({ labelledby: `${id}-title` }).openEnd().renderControl(side).close("aside").close("div");
+			rm.close("div");
 			rm.openStart("footer").class("nxMaskFoot").openEnd();
 			for (const b of [...list("buttons"), one("beginButton"), one("endButton")]) if (b) rm.renderControl(b);
 			rm.close("footer").close("section");
@@ -59,6 +66,8 @@ export default class FormPage extends Control {
 
 	init() { this.setAggregation("_back", new Button({ icon: "sap-icon://nav-back", type: "Transparent", press: () => this.leave() }), true); }
 	isOpen() { return !!this.host; }
+	/** Alles Eingegebene ist gesichert: Verlassen fragt nicht mehr nach */
+	settled() { this.dirty = false; }
 	open(): this {
 		if (this.host || !FormHost.current) return this;
 		this.host = FormHost.current;

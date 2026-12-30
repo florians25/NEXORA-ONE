@@ -228,3 +228,48 @@ test("Ticket und Partner zeigen Aufträge; Vorlagen und Abwesenheiten lassen sic
   await accessible(page);
   expectClean(page);
 });
+
+test("Bedarf am Auftrag: melden, dort sehen und bestellen; Notiz und Folgeauftrag", async ({ page }) => {
+  await login(page, "inhaber@nordlicht.example");
+  const token = (await page.request.get("/api/v1/me", { headers: { "X-CSRF-Token": "Fetch" } })).headers()["x-csrf-token"]!, headers = { Origin: new URL(page.url()).origin, "X-CSRF-Token": token }, title = unique("Drucker warten");
+  const partner = (await (await page.request.get("/odata/v4/BusinessPartners?$filter=startswith(Name,'Kanzlei')&$select=ID")).json()).value[0].ID as string;
+  const order = await (await page.request.post("/odata/v4/ServiceOrders", { headers, data: { PartnerID: partner, Title: title, Type: "onsite" } })).json();
+  await page.goto(`/#/orders/${order.ID}`);
+  const shown = (role: "button" | "tab" | "row" | "link", name: string | RegExp) => page.getByRole(role, { name }).filter({ visible: true });
+  await expect(heading(page, title)).toBeVisible();
+
+  await page.getByPlaceholder(/Notiz für das Team/).filter({ visible: true }).fill("Schlüssel beim Pförtner");
+  await shown("button", "Notiz speichern").click();
+  await expect(page.getByText("Schlüssel beim Pförtner").filter({ visible: true })).toBeVisible();
+
+  await shown("tab", /^Zeiten und Material/).click();
+  await shown("button", "Bedarf melden").click();
+  const form = mask(page, "Bedarf melden");
+  // Auch ein Artikel, der nicht im Lager geführt wird, ist über die Nummer zu finden
+  await field(page, "Artikel").filter({ visible: true }).fill("412013");
+  await page.keyboard.press("Enter");
+  await expect(field(page, "Artikel").filter({ visible: true })).toHaveValue("Office-Paket Business");
+  await form.getByRole("button", { name: "Melden", exact: true }).click();
+  const row = shown("row", /Office-Paket Business/);
+  await expect(row).toContainText("noch nicht bestellt");
+  await expect(page.locator("[id$='--materialRequests']")).toContainText("Kim Petersen");
+  expect((await new AxeBuilder({ page }).disableRules(await popinRules(page)).withTags(["wcag2a", "wcag2aa"]).analyze()).violations.map((v) => v.id)).toEqual([]);
+
+  await shown("button", "Bestellen").click();
+  const buy = mask(page, "Bestellen");
+  await buy.getByRole("combobox", { name: "Lieferant" }).click({ force: true });
+  await page.getByRole("option", { name: /Alpen/ }).click();
+  await buy.getByRole("button", { name: "Bestellung anlegen" }).click();
+  await expect(row).toContainText("Bestellung vorbereitet");
+  await expect(row.getByRole("link", { name: /^45\d{5}$/ })).toBeVisible();
+
+  await shown("tab", /^Dateien und Verlauf/).click();
+  await expect(page.getByText(/Materialbedarf gemeldet: 1 \S+ Office-Paket Business/).filter({ visible: true })).toBeVisible();
+
+  await page.locator("[id$='--nextSteps']").filter({ visible: true }).getByRole("button").first().click();
+  await page.getByRole("menuitem", { name: "Folgeauftrag", exact: true }).click();
+  await mask(page, "Folgeauftrag").getByRole("button", { name: "Anlegen", exact: true }).click();
+  await expect(heading(page, `Folgeauftrag: ${title}`)).toBeVisible();
+  await expect(shown("link", title).or(page.getByText(new RegExp(`· ${title}$`)).filter({ visible: true })).first()).toBeVisible();
+  expectClean(page);
+});

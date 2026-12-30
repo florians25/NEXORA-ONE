@@ -10,9 +10,9 @@ test("Portal bis Lösung: Kunde meldet, Technik antwortet und löst, Kunde best�
   await portalLogin(page, "mara@lindental.example");
   await page.getByRole("button", { name: "Anliegen melden" }).click();
   await page.getByRole("button", { name: "Weiter", exact: true }).click();
-  await expect(page.getByRole("textbox", { name: "Kurz in einem Satz" })).toHaveAttribute("aria-invalid", "true");
-  await page.getByRole("textbox", { name: "Kurz in einem Satz" }).fill(title);
-  await page.getByRole("textbox", { name: /^Was ist passiert/ }).fill("Seit dem Update bleibt der Bildschirm schwarz.");
+  await expect(page.getByRole("textbox", { name: "Betreff" })).toHaveAttribute("aria-invalid", "true");
+  await page.getByRole("textbox", { name: "Betreff" }).fill(title);
+  await page.getByRole("textbox", { name: "Beschreibung" }).fill("Seit dem Update bleibt der Bildschirm schwarz.");
   await page.getByRole("button", { name: "Weiter", exact: true }).click();
   await expect(page.getByText("Zuständig")).toHaveCount(0);
   await page.getByRole("button", { name: "Weiter", exact: true }).click();
@@ -57,8 +57,8 @@ test("Service Desk: Ticket für Kunden anlegen, filtern, warten, veralteten Stan
   await page.goto("/#/tickets");
   await page.getByRole("button", { name: "Ticket anlegen" }).click();
   const form = mask(page);
-  await expect(form.getByRole("option", { name: "Etwas funktioniert nicht" })).toBeVisible();
-  await form.getByRole("option", { name: "Ich brauche etwas" }).click();
+  await expect(form.getByRole("option", { name: "Störung", exact: true })).toBeVisible();
+  await form.getByRole("option", { name: "Serviceanfrage", exact: true }).click();
   // Der Dialog setzt nach der Öffnungsanimation den Fokus; bis dahin kann eine sehr schnelle Eingabe verloren gehen
   await expect(async () => {
     await form.getByRole("textbox", { name: "Kunde" }).fill("");
@@ -67,7 +67,7 @@ test("Service Desk: Ticket für Kunden anlegen, filtern, warten, veralteten Stan
   }).toPass();
   await form.getByRole("textbox", { name: "Betreff" }).fill(title);
   await form.getByRole("textbox", { name: "Beschreibung" }).fill("Für die neue Kollegin");
-  await form.getByRole("button", { name: "Anlegen", exact: true }).click();
+  await form.getByRole("button", { name: "Ticket anlegen", exact: true }).click();
   await expect(heading(page, title)).toBeVisible();
   await expect(page.getByText("Nicht zugewiesen").filter({ visible: true }).first()).toBeVisible();
 
@@ -139,8 +139,8 @@ test("Serviceanliegen ohne Gerät: Vorlage, Person in Kopie, antworten und löse
     await page.waitForTimeout(600); // Fokus nach der Öffnungsanimation
     await form.getByRole("combobox", { name: "Vorlage" }).fill("Passwort");
     await page.getByRole("option", { name: /Passwort/ }).first().click();
-    await expect(form.getByRole("textbox", { name: /^Kurz in einem Satz|^Betreff|^Titel/ })).toHaveValue(/Passwort/);
-    await form.getByRole("textbox", { name: /^Kurz in einem Satz|^Betreff|^Titel/ }).fill(subject);
+    await expect(form.getByRole("textbox", { name: /^Betreff|^Titel/ })).toHaveValue(/Passwort/);
+    await form.getByRole("textbox", { name: /^Betreff|^Titel/ }).fill(subject);
     await form.getByRole("textbox", { name: "Kunde" }).pressSequentially("Lindental");
     await page.getByRole("option", { name: /Bäckerei Lindental/ }).first().click();
     await form.getByRole("button", { name: "Anlegen", exact: true }).click();

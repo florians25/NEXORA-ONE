@@ -859,7 +859,7 @@ export async function deliveriesPlugin(app: FastifyInstance, { db }: { db: Datab
   });
 
   // ── Material am Serviceauftrag ──
-  app.get("/api/v1/service-orders/:id/material", { config: read, schema: meta("Entnahmen, Rückgaben und Reservierungen eines Serviceauftrags", { params: idParams }) }, async (req) => {
+  app.get("/api/v1/service-orders/:id/material", { config: read, schema: meta("Gemeldeter Bedarf, Entnahmen, Rückgaben und Reservierungen eines Serviceauftrags", { params: idParams }) }, async (req) => {
     const p = requirePrincipal(req);
     return db.asPrincipal(p, async (c) => {
       const q = async (sql: string) => (await c.query(sql, [idOf(req)])).rows;
@@ -875,6 +875,8 @@ export async function deliveriesPlugin(app: FastifyInstance, { db }: { db: Datab
       return {
         closed: ["completed", "closed", "cancelled"].includes(order.status), movements,
         reservations: await q(`SELECT r.id, r.version, p.number AS "productNumber", p.name AS "productName", r.product_id AS "productId", r.open_quantity::text AS quantity, p.unit, r.location_id AS "locationId", l.code AS location, s.number AS serial FROM stock_reservation r JOIN product p ON p.id = r.product_id JOIN stock_location l ON l.id = r.location_id LEFT JOIN stock_serial s ON s.id = r.serial_id WHERE r.service_order_id = $1 AND r.open_quantity > 0 ORDER BY r.created_at`),
+        requests: await q(`SELECT r.id, r.product_id AS "productId", r.product_number AS "productNumber", r.name, r.quantity::text, r.unit, r.needed_on::text AS "neededOn", r.note, r.status, r.order_id AS "orderId", r.order_number AS "orderNumber", h.status AS "orderStatus", h.expected_on::text AS "expectedOn", r.supplier_name AS supplier, r.inquiry_number AS "inquiryNumber", r.created_by_name AS "createdBy", r.created_at AS "createdAt"
+          FROM purchase_request_list r LEFT JOIN purchase_order h ON h.id = r.order_id WHERE r.service_order_id = $1 ORDER BY r.created_at DESC, r.id`),
         ownLocationId: (await c.query("SELECT id FROM stock_location WHERE user_id = $1 AND active ORDER BY code LIMIT 1", [p.userId])).rows[0]?.id ?? null,
       };
     });

@@ -56,11 +56,11 @@ export default class Tickets extends TicketActions {
 				const args = event.getParameter("arguments") as { id?: string; "?query"?: State };
 				this.selectedId = args.id;
 				this.markSelected();
-				const newFor = args["?query"]?.newFor;
+				const { newFor, device } = args["?query"] ?? {};
 				if (!newFor) return;
 				// Parameter verbrauchen, damit Neuladen und Zurück den Dialog nicht erneut öffnen
 				this.router().navTo("tickets", {}, true);
-				void this.openTicketForm(newFor === "me" ? undefined : newFor);
+				void this.openTicketForm(newFor === "me" ? undefined : newFor, undefined, device ? { ciIds: [device] } : {});
 			});
 		this.getOwnerComponent()!.getEventBus().subscribe("ticket", "changed", () => { this.list.refresh(); this.board?.refresh(); });
 		const rules = LISTS.tickets;
@@ -167,6 +167,7 @@ export default class Tickets extends TicketActions {
 
 	onCreate() { void this.openTicketForm(); }
 	protected ticketSaved(id: string) { this.openTicket(id); }
+	protected ticketAdded() { void this.ticketChanged(); }
 
 	// ── Status am Board ──
 	/** Fragt den Server nach erlaubten Wechseln: die Regeln stehen nur dort. */

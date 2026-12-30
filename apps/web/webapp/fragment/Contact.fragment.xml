@@ -5,7 +5,7 @@
 				<MessageStrip type="Warning" showIcon="true" text="{contact>/undeliverable/text}"/>
 				<Button id="reachable" text="{i18n>mbx.reachable}" press=".onReachable" visible="{= !!${session>/can/partner_write} }"/>
 			</VBox>
-			<form:SimpleForm editable="true" layout="ResponsiveGridLayout" labelSpanL="12" labelSpanM="12" labelSpanS="12" columnsXL="3" columnsL="3" columnsM="2" singleContainerFullSize="false">
+			<form:SimpleForm editable="true" layout="ColumnLayout" labelSpanL="12" labelSpanM="12" labelSpanS="12" columnsXL="3" columnsL="3" columnsM="2">
 				<core:Title text="{i18n>ma.g.person}"/>
 				<Label text="{i18n>salutation}"/><Input value="{contact>/Salutation}" app:field="Salutation"/>
 				<Label text="{i18n>firstName}"/><Input value="{contact>/FirstName}" app:field="FirstName"/>

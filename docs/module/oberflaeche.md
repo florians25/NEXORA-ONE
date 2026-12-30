@@ -41,7 +41,7 @@
 - **Rechts** (Platz `rail`): eine kurze, schmale Spalte, höchstens zwei oder drei Themen. Meist nur **Zusammenhang** (`addRelated`): bis zu fünf verbundene Vorgänge mit Art, Stand und Betreff, weitere auf Klick, darunter „Folgevorgang anlegen“ als ein Menü. Beim Ticket kommen offene Freigaben und der Kunde dazu. Ohne Inhalt entfällt die Spalte. Rechnungsentwürfe erscheinen dort schon vor dem Festschreiben.
 - **Seiten ohne Reiter** (zum Beispiel Abrechnungslauf, Archivbeleg) behalten rechts einklappbare Themen (`foldCard`).
 - **Dateien und Belegfluss** kommen in den Platz `filesHost`; ältere Objektseiten erhalten sie als Abschnitt.
-- **Anlegen** geschieht auf einer eigenen Eingabeseite (`FormPage`), kurze Rückfragen bleiben Fenster.
+- **Anlegen** geschieht auf einer eigenen Eingabeseite (`FormPage`), kurze Rückfragen bleiben Fenster. Jede Gruppe ist eine Karte, höchstens zwei nebeneinander, Beschriftung über dem Feld. Masken mit einem Feld „Kunde“ zeigen rechts die Kundenübersicht (`CustomerPanel`): Kontakt, Vereinbarung, Verträge, offene Tickets und Reparaturen.
 - **Filterleiste:** Die ersten fünf Filter stehen immer da, die übrigen hinter „Weitere Filter“. Ein gesetzter Filter bleibt sichtbar.
 
 ## Datenmodell (Migrationen 0008 und 0089)

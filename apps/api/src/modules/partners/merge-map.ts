@@ -39,7 +39,7 @@ export const MERGE_RULES: Readonly<Record<string, MergeRule>> = {
 
   // Tickets samt Verlauf
   task: { refs: P, open: "x.status NOT IN ('closed', 'rejected', 'cancelled')", portal: true },
-  incident: PART, service_request: PART, task_message: PART, attachment: PART, sla_clock: PART, ola_clock: PART, task_ci: PART, task_article: PART, task_tag: PART, task_step: PART,
+  incident: PART, service_request: PART, task_message: PART, attachment: PART, sla_clock: PART, ola_clock: PART, task_ci: PART, task_material: PART, task_article: PART, task_tag: PART, task_step: PART,
   assignment_log: PART, ticket_rating: PART, ticket_schedule: PART, ai_request: PART, mail_outbound: PART, mail_inbound: PART,
   // Bestellungen aus dem Servicekatalog sind mit Preis und Antworten festgeschrieben
   catalog_order: EVIDENCE, fulfillment_task: PART,
@@ -64,7 +64,7 @@ export const MERGE_RULES: Readonly<Record<string, MergeRule>> = {
 
   // Serviceaufträge und Zeiten
   service_order: { refs: P, fixed: orderDone, open: `NOT (${orderDone})`, portal: true },
-  service_order_ci: PART, service_order_item: PART, service_order_position: PART, service_order_qualification: PART, appointment: PART, appointment_technician: PART,
+  service_order_note: PART, service_order_ci: PART, service_order_item: PART, service_order_position: PART, service_order_qualification: PART, appointment: PART, appointment_technician: PART,
   service_report: EVIDENCE, service_report_confirmation: EVIDENCE, time_entry: PART, time_sheet: EVIDENCE, time_sheet_line: PART,
 
   // Werkstatt

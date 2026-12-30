@@ -16,6 +16,8 @@
 				<Button id="toClosed" text="{i18n>order.do.closed}" press=".onStatus" app:to="closed" visible="{= !!${o>/can/closed} }"/>
 				<Button id="toHold" text="{i18n>order.do.on_hold}" press=".onStatus" app:to="on_hold" visible="{= !!${o>/can/on_hold} }"/>
 				<Button id="edit" text="{i18n>edit}" press=".onEdit" visible="{= !!${o>/editable} }"/>
+				<Button id="takeOver" text="{i18n>order.takeOver}" icon="sap-icon://employee" press=".onTakeOver" visible="{= !!${o>/mayTake} }"/>
+				<Button id="sheet" text="{i18n>order.sheet}" icon="sap-icon://print" press=".onSheet" visible="{= !!${o>/internal} }"/>
 				<Button id="toCancelled" text="{i18n>order.do.cancelled}" type="Transparent" press=".onStatus" app:to="cancelled" visible="{= !!${o>/can/cancelled} }"/>
 			</f:actions>
 		</f:DynamicPageTitle></f:title>
@@ -32,6 +34,7 @@
 				</FlexBox>
 				<MessageStrip type="Success" showIcon="true" visible="{= !!${o>/WorkSummary} &amp;&amp; !!${o>/settled} }" text="{i18n>order.workSummary}: {o>/WorkSummary}"/>
 				<MessageStrip id="reach" type="Warning" showIcon="true" text="{o>/reach}" visible="{= !!${o>/reach} }"/>
+				<MessageStrip id="openMaterial" type="Information" showIcon="true" visible="{= ${mat>/openRequests} > 0 }" text="{mat>/openText}"><link><Link id="toMaterial" text="{i18n>pur.material.show}" press=".onShowMaterial"/></link></MessageStrip>
 				<MessageStrip type="Warning" showIcon="true" visible="{= !!${o>/StatusNote} }" text="{path: 'o>/Status', formatter: '.of.status'}: {o>/StatusNote}"/>
 		</VBox></f:DynamicPageHeader></f:header>
 		<f:content>
@@ -56,6 +59,9 @@
 							<Label text="{i18n>number}"/><Text text="{o>/Number}"/>
 							<Label text="{i18n>order.type}"/><Text text="{path: 'o>/Type', formatter: '.of.type'}"/>
 							<Label text="{i18n>order.dueOn}"/><Text text="{= ${o>/DueOn} ? ${path: 'o>/DueOn', formatter: '.of.day'} : '–' }"/>
+							<Label text="{i18n>rep.customerOrderNo}"/><Text text="{= ${o>/CustomerOrderNo} || '–' }"/>
+							<Label text="{i18n>rep.customerUser}"/><Text text="{= ${o>/CustomerUser} || '–' }"/>
+							<Label text="{i18n>rep.customerCostCenter}"/><Text text="{= ${o>/CustomerCostCenter} || '–' }"/>
 							<Label text="{i18n>appt.next}" visible="{= !!${o>/internal} }"/><Text text="{= ${o>/next} ? ${parts: ['o>/next/StartsAt', 'o>/next/EndsAt'], formatter: '.of.span'} : '–' }" visible="{= !!${o>/internal} }"/>
 							<Label text="{i18n>order.lead}" visible="{= !!${o>/internal} }"/><Text text="{= ${o>/Lead/DisplayName} || '–' }" visible="{= !!${o>/internal} }"/>
 						</form:SimpleForm>
@@ -112,9 +118,10 @@
 										</HBox>
 									</VBox>
 								</VBox>
-								<VBox id="checklistHost" renderType="Bare" class="nxStack"/></VBox>
+								<VBox id="checklistHost" renderType="Bare" class="nxStack"/>
+								<VBox id="notesHost" renderType="Bare" class="nxStack"/></VBox>
 						</IconTabFilter>
-						<IconTabFilter key="times" text="{i18n>tab.timesMaterial}" count="{= ( ${times>/value/length} + ( ${mat>/movements/length} || 0 ) ) || '' }" visible="{= !!${session>/can/order_internal} || !!${session>/can/stock_read} }"><VBox id="timesHost" renderType="Bare" class="nxStack"/></IconTabFilter>
+						<IconTabFilter key="times" text="{i18n>tab.timesMaterial}" count="{= ( ${times>/value/length} + ( ${mat>/movements/length} || 0 ) + ( ${mat>/requests/length} || 0 ) ) || '' }" visible="{= !!${session>/can/order_internal} || !!${session>/can/stock_read} }"><VBox id="timesHost" renderType="Bare" class="nxStack"/></IconTabFilter>
 						<IconTabFilter key="billing" text="{i18n>tab.billing}" count="{= ${o>/Positions/length} || '' }" visible="{= !!${session>/can/order_internal} || !!${session>/can/contract_read} }"><VBox id="billingHost" renderType="Bare" class="nxStack"/></IconTabFilter>
 						<IconTabFilter key="reports" text="{i18n>reports}" count="{= ${o>/Reports/length} || '' }"><VBox id="reportsHost" renderType="Bare" class="nxStack"/></IconTabFilter>
 						<IconTabFilter key="files" text="{i18n>tab.files}"><VBox id="filesHost" renderType="Bare" class="nxStack"/></IconTabFilter>

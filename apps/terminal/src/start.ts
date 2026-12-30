@@ -1,3 +1,4 @@
+import { hostname } from "node:os";
 import { dialog, FormView, Line, type App, type Values, type View } from "./app.ts";
 import { Api, ServerError } from "./api.ts";
 import { zoom } from "./console.ts";
@@ -12,15 +13,8 @@ import { fit, S, type Screen } from "./screen.ts";
 // Mehrere Personen können an einem Rechner angemeldet sein. Jede hat ihre eigene Sitzung am Server und ihre eigenen offenen Fenster.
 // Gewechselt wird mit Nummer und PIN: Die PIN prüft der Server, nach fünf falschen Eingaben beendet er die Sitzung.
 
-/** Schriftzug der Anmeldung, sieben mal fünf Zeichen je Buchstabe; auf sehr großen Fenstern doppelt so groß */
-const LETTERS: Record<string, string[]> = {
-  N: ["██   ██", "███  ██", "██ █ ██", "██  ███", "██   ██"], E: ["███████", "██     ", "█████  ", "██     ", "███████"], X: ["██   ██", " ██ ██ ", "  ███  ", " ██ ██ ", "██   ██"],
-  O: [" █████ ", "██   ██", "██   ██", "██   ██", " █████ "], R: ["██████ ", "██   ██", "██████ ", "██  ██ ", "██   ██"], A: [" █████ ", "██   ██", "███████", "██   ██", "██   ██"], " ": ["  ", "  ", "  ", "  ", "  "],
-};
-export function banner(width: number, height: number): string[] {
-  const n = width >= 160 && height >= 40 ? 2 : 1;
-  return [0, 1, 2, 3, 4].flatMap((row) => { const line = [..."NEXORA ONE"].map((c) => LETTERS[c]![row]).join(" "), wide = [...line].map((c) => c.repeat(n)).join(""); return Array.from({ length: n }, () => wide); });
-}
+/** Kopf der Anmeldung */
+export const signOnHead = (server: string) => ({ name: "NEXORA ONE", line: "Service und Warenwirtschaft", facts: [["Arbeitsplatz", hostname()], ["Server", new URL(server).host]] as [string, string][] });
 interface Seat { api: Api; stack: View[]; pin: boolean; name: string }
 export class Desk {
   app: App;
@@ -64,7 +58,7 @@ export class Desk {
       if (api.session?.external) { await api.logout(); throw new ServerError(403, "PORTAL", "Dieser Zugang gehört zum Kundenportal."); }
       return String(v.email);
     }, "Anmelden");
-    view.logo = banner;
+    view.head = signOnHead(api.base);
     // Die gemerkte Adresse steht schon da: gleich ins Passwort, Pfeil hoch ändert sie
     if (email) view.at = 1;
     const who = await app.open(view);

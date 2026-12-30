@@ -203,3 +203,43 @@ test("Storno gibt Ware frei und zieht Bedarf und Lieferentwurf zurück; Rechte u
   expect((await one("SELECT status FROM purchase_request WHERE id = $1", requestIds[0])).status).toBe("cancelled");
   expect((await one("SELECT status FROM delivery WHERE id = $1", draft.id)).status).toBe("cancelled");
 });
+
+test("Materialanforderung: Kunde meldet, Betrieb ordnet Artikel zu, der Bedarf entsteht genau einmal", async () => {
+  const report = (body: object) => mara.call("POST", "/api/v1/portal/tickets", { type: "material", title: "Toner leer", description: "Drucker am Empfang", ...body });
+  expect((await report({})).status).toBe(422);
+  expect((await report({ materials: [{ name: "Toner", quantity: "0" }] })).status).toBe(422);
+  expect((await mara.call("POST", "/api/v1/portal/tickets", { type: "incident", title: "x", description: "x", materials: [{ name: "Toner", quantity: "1" }] })).status).toBe(422);
+  const foreign = (await one("SELECT id FROM configuration_item WHERE tenant_id = $1 AND partner_id <> $2 LIMIT 1", tenant, bakery)).id;
+  expect((await report({ materials: [{ name: "Toner", quantity: "1", deviceId: foreign }] })).status).toBe(422);
+  const device = (await one("SELECT id FROM configuration_item WHERE partner_id = $1 LIMIT 1", bakery)).id;
+  const sent = await report({ materials: [{ name: "Toner schwarz", quantity: "2", deviceId: device }, { name: "Resttonerbehälter", quantity: "1" }] });
+  expect(sent.status).toBe(201);
+  const { id, number } = sent.body as { id: string; number: string }, url = `/odata/v4/Tickets(${id})/Materials`;
+  expect(number).toMatch(/^84\d{5}$/);
+  // Der Kunde sieht seine Positionen, aber weder Artikel noch Auftrag, und ändert sie nicht mehr
+  const [seen] = (await ok(mara, "GET", url)).value;
+  expect(seen).toMatchObject({ Name: "Toner schwarz", CiID: device });
+  expect(seen).not.toHaveProperty("ProductID");
+  expect((await mara.call("POST", url, { Name: "x", Quantity: "1" })).status).toBe(403);
+  expect((await other.get(`/odata/v4/TicketMaterials(${seen.ID})`)).status).toBe(404);
+
+  expect(code(await owner.call("POST", `/api/v1/tickets/${id}/materials/supply`, op()))).toBe("MATERIAL_WITHOUT_PRODUCT");
+  const lines = (await ok(owner, "GET", url)).value, tagged = lines[0]["@odata.etag"];
+  await ok(owner, "PATCH", `/odata/v4/TicketMaterials(${seen.ID})`, { ProductID: fan }, { "if-match": tagged });
+  expect((await owner.call("PATCH", `/odata/v4/TicketMaterials(${seen.ID})`, { Quantity: "5" }, { "if-match": tagged })).status).toBe(412);
+  expect((await tech.call("POST", `/api/v1/tickets/${id}/materials/supply`, op())).status).toBe(403);
+  const wish = op(), order = await ok(owner, "POST", `/api/v1/tickets/${id}/materials/supply`, wish);
+  expect(await ok(owner, "POST", `/api/v1/tickets/${id}/materials/supply`, wish)).toEqual(order);
+  expect(code(await owner.call("POST", `/api/v1/tickets/${id}/materials/supply`, op()))).toBe("MATERIAL_WITHOUT_PRODUCT");
+  expect((await flow(`ticketId=${id}`)).map((l) => [l.productNumber, l.quantity, l.origin.id])).toEqual([["PF-LUEFTER", "2.000", order.id]]);
+  const [ordered, free] = (await ok(owner, "GET", url)).value;
+  expect(ordered.OrderID).toBe(order.id);
+  for (const method of ["PATCH", "DELETE"]) expect((await owner.call(method, `/odata/v4/TicketMaterials(${ordered.ID})`, method === "PATCH" ? { Quantity: "9" } : undefined, { "if-match": ordered["@odata.etag"] })).status).toBe(409);
+  expect((await owner.call("DELETE", `/odata/v4/TicketMaterials(${free.ID})`, undefined, { "if-match": free["@odata.etag"] })).status).toBe(204);
+
+  // Intern in einem Zug: Ticket mit Gerät und Position; Name und Einheit kommen vom Artikel
+  const made = await ok(owner, "POST", "/odata/v4/Tickets", { Type: "material", PartnerID: bakery, Title: "Lüfter", Description: "Ersatz", Items: [{ CiID: device }], Materials: [{ ProductID: fan, Quantity: "1" }] });
+  expect((await ok(owner, "GET", `/odata/v4/Tickets(${made.ID})/Materials`)).value).toMatchObject([{ Name: "Teil PF-LUEFTER", Unit: "Stück" }]);
+  await ok(owner, "POST", `/api/v1/tickets/${made.ID}/status`, { status: "in_progress" }, { "if-match": "*" });
+  await ok(owner, "POST", `/api/v1/tickets/${made.ID}/status`, { status: "resolved", resolution: "Übergeben" }, { "if-match": "*" });
+});

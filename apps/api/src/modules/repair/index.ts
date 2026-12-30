@@ -38,7 +38,7 @@ export const repairModel: Model = {
   Repairs: listSet("Repairs", "Repair", "repair_list", "repair.read", ["Number", "PartnerName", "DeviceName", "SerialNumber", "Model", "Symptom"], "CreatedAt desc", {
     Number: str("number", 20), Version: prop("version", "Edm.Int32"), PartnerID: guid("partner_id"), PartnerName: str("partner_name"), CiID: guid("ci_id"), DeviceName: str("device_name"), Manufacturer: str("manufacturer", 100), Model: str("model", 100), SerialNumber: str("serial_number", 100), Symptom: str("symptom", 5000),
     Status: str("status", 20), Outcome: str("outcome", 20), Billing: str("billing", 20), Priority: int("priority"), AssigneeID: guid("assignee_id"), AssigneeName: str("assignee_name"), FaultCodeID: guid("fault_code_id"), FaultCode: str("fault_code", 20), ReceivedAt: at("received_at"),
-    DesiredOn: day("desired_on"), PromisedOn: day("promised_on"), FinishedAt: at("finished_at"), CreatedAt: at("created_at"), Overdue: flag("overdue"), PartsMissing: flag("parts_missing"),
+    DesiredOn: day("desired_on"), PromisedOn: day("promised_on"), FinishedAt: at("finished_at"), CreatedAt: at("created_at"), Overdue: flag("overdue"), PartsMissing: flag("parts_missing"), StoragePlace: str("storage_place"), StatusSince: at("status_since"),
   }),
   SpareParts: listSet("SpareParts", "SparePart", "spare_part_list", "repair.read", ["Number", "Name", "Manufacturer", "ManufacturerNumber", "Models", "Category"], "Name", {
     ProductID: guid("product_id"), Number: str("number", 20), Name: str("name"), Manufacturer: str("manufacturer"), ManufacturerNumber: str("manufacturer_number"), Unit: str("unit", 20), SalesPrice: money("sales_price", 4), Category: str("category", 100), Models: str("models", 5000),

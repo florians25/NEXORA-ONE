@@ -75,7 +75,7 @@ test("Lässt sich eine Seite nicht laden, erscheint eine Fehlerseite statt einer
   await page.route("**/view/Tickets.view.xml", (r) => r.abort());
   await login(page, "technik@nordlicht.example");
   await page.goto("/#/tickets");
-  await expect(page.getByRole("heading", { name: "Da ist etwas schiefgelaufen" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Es ist ein Fehler aufgetreten" })).toBeVisible();
   await expect(page.getByText(/Technischer Grund: tickets: /)).toBeVisible();
   await axe(page);
   await shot(page, "fehlerseite");
@@ -91,7 +91,7 @@ test("Fehlt eine Datei nur einmal, lädt die Seite von selbst neu", async ({ pag
   await page.goto("/?neu#/tickets");
   await expect(page.getByRole("heading", { name: "Tickets", level: 1 })).toBeVisible({ timeout: 20_000 });
   expect(missed).toBeGreaterThan(1);
-  await expect(page.getByRole("heading", { name: "Da ist etwas schiefgelaufen" })).toBeHidden();
+  await expect(page.getByRole("heading", { name: "Es ist ein Fehler aufgetreten" })).toBeHidden();
 });
 
 test("Kundenportal: gelbe Warnung, Wartefenster mit erhaltenen Eingaben, Bitte um Neuladen", async ({ page }) => {
@@ -106,7 +106,7 @@ test("Kundenportal: gelbe Warnung, Wartefenster mit erhaltenen Eingaben, Bitte u
   await axe(page);
   await shot(page, "portal-wartung-angekuendigt");
   await page.goto("/portal/#/tickets/new");
-  const title = page.getByRole("textbox", { name: "Kurz in einem Satz" });
+  const title = page.getByRole("textbox", { name: "Betreff" });
   await title.fill("Drucker druckt nicht");
   await page.unroute("**/api/v1/maintenance");
   await page.route(API, away("MAINTENANCE"));
@@ -130,9 +130,9 @@ test("Kundenportal: gelbe Warnung, Wartefenster mit erhaltenen Eingaben, Bitte u
 test("Kundenportal: Störung beim Absenden – nichts doppelt, Hinweis zum Wiederholen", async ({ page }) => {
   await portalLogin(page, "mara@lindental.example");
   await page.goto("/portal/#/tickets/new");
-  const title = page.getByRole("textbox", { name: "Kurz in einem Satz" });
+  const title = page.getByRole("textbox", { name: "Betreff" });
   await title.fill("Scanner klemmt");
-  await page.getByRole("textbox", { name: /^Was ist passiert/ }).fill("Seit heute früh.");
+  await page.getByRole("textbox", { name: "Beschreibung" }).fill("Seit heute früh.");
   for (let i = 0; i < 2; i++) await page.getByRole("button", { name: "Weiter", exact: true }).click();
   const send = page.getByRole("button", { name: /senden$/i });
   await expect(send).toBeVisible();
@@ -158,13 +158,13 @@ test("Kundenportal: Eine fehlerhafte Seite zeigt eine Fehlerseite, das Menü ble
   // Eine unbrauchbare Antwort bringt die Seite beim Anzeigen zum Absturz
   await page.route("**/api/v1/portal/inventory", (r) => r.fulfill({ json: { value: [null] } }));
   await page.goto("/portal/#/devices");
-  await expect(page.getByRole("heading", { name: "Da ist etwas schiefgelaufen" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Es ist ein Fehler aufgetreten" })).toBeVisible();
   await axe(page);
   await shot(page, "portal-fehlerseite");
   await page.unrouteAll();
   await page.getByRole("button", { name: "Neu laden" }).click();
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Da ist etwas schiefgelaufen" })).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Es ist ein Fehler aufgetreten" })).toHaveCount(0);
 });
 
 test("Serverseitige Fehlerseite ist lesbar und barrierefrei", async ({ page }) => {

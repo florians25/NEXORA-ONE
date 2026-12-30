@@ -30,7 +30,7 @@ export interface View<R = unknown> {
 }
 
 export const F = (n: number) => `f${n}`;
-const clock = new Intl.DateTimeFormat("de-DE", { timeZone: "Europe/Berlin", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit", second: "2-digit" }), long = new Intl.DateTimeFormat("de-DE", { timeZone: "Europe/Berlin", weekday: "long", day: "numeric", month: "long", year: "numeric" }), seconds = new Intl.DateTimeFormat("de-DE", { timeZone: "Europe/Berlin", timeStyle: "medium" });
+const clock = new Intl.DateTimeFormat("de-DE", { timeZone: "Europe/Berlin", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit", second: "2-digit" }), day = new Intl.DateTimeFormat("de-DE", { timeZone: "Europe/Berlin", weekday: "short", day: "2-digit", month: "2-digit", year: "numeric" }), seconds = new Intl.DateTimeFormat("de-DE", { timeZone: "Europe/Berlin", timeStyle: "medium" });
 /** Fachliche Tage gelten in Berlin, egal wo der Rechner steht */
 export const today = (offset = 0) => new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Berlin" }).format(new Date(Date.now() + offset * 86_400_000));
 
@@ -297,27 +297,29 @@ export class FormView<T> implements View<T> {
   private ids = new Map<string, string>();
   private errors = new Map<string, string>();
   private touched = false;
-  /** Schriftzug unter den Feldern, nur im Startbild */
-  /** Anmeldung: großer Schriftzug, passend zum Fenster; die Maske steht dann mittig */
-  logo: ((width: number, height: number) => string[]) | null = null;
-  private when: { x: number; y: number; width: number } | null = null;
-  clock(s: Screen, now: Date) { const w = this.when; if (!w) return; const text = `${long.format(now)}   ${seconds.format(now)}`; s.put(w.x + Math.floor((w.width - chars(text).length) / 2), w.y, text, S.label); }
-  private splash(s: Screen, now: Date, logo: string[]) {
-    const list = this.shown, wide = chars(logo[0]!).length, room = s.height - 3, roomy = room >= logo.length + 12 + list.length * 4, pad = roomy ? 2 : 1, step = roomy ? 4 : 2, height = logo.length + 2 * pad + (roomy ? 7 : 8) + list.length * step, width = Math.min(s.width - 2, wide + 14), x = Math.floor((s.width - width) / 2), y = 1 + Math.max(0, Math.floor((room - height) / 2));
+  /** Anmeldung: Kopf mit Angaben zum Arbeitsplatz; die Maske steht dann groß in der Mitte */
+  head: { name: string; line: string; facts: [string, string][] } | null = null;
+  private when: { x: number; y: number } | null = null;
+  clock(s: Screen, now: Date) { const w = this.when; if (!w) return; s.put(w.x, w.y, day.format(now), S.text); s.put(w.x, w.y + 1, seconds.format(now), S.text); }
+  private signOn(s: Screen, now: Date, head: NonNullable<FormView<T>["head"]>) {
+    const list = this.shown, room = s.height - 3, step = room >= 24 + list.length * 3 ? 3 : 2, air = step === 3 ? 2 : 1, facts = head.facts.length + 2;
+    const width = Math.min(s.width - 4, s.width >= 150 ? 110 : 92), height = facts + (list.length - 1) * step + 4 * air + 5, x = Math.floor((s.width - width) / 2), y = 1 + Math.max(0, Math.floor((room - height) / 2)), left = x + 4;
     s.box(x, y, width, height, S.frame, this.title);
-    let at = y + 1 + pad;
-    for (const t of logo) s.put(x + Math.floor((width - wide) / 2), at++, t, S.strong);
-    this.when = { x, y: at + 1, width }; this.clock(s, now); at += 2;
-    s.rule(x, at + 1, width, S.frame); at += roomy ? 4 : 3;
-    const label = Math.max(...list.map((f) => chars(f.label).length)) + 4, field = Math.min(width - label - 10, 56), left = x + Math.floor((width - label - field) / 2);
+    // Kopf: links das Programm, rechts Arbeitsplatz, Server, Datum und Uhrzeit
+    const side = x + width - 40;
+    let at = y + 1 + air;
+    s.put(left, at, head.name, S.strong); s.put(left, at + 1, head.line, S.label);
+    [...head.facts, ["Datum", ""], ["Uhrzeit", ""]].forEach(([label, value], i) => { s.put(side, at + i, `${label} `.padEnd(14, "."), S.label); s.put(side + 15, at + i, fit(value!, 21), S.text); });
+    this.when = { x: side + 15, y: at + head.facts.length }; this.clock(s, now);
+    at += facts + air - 1; s.rule(x, at, width, S.frame); at += 1 + air;
+    const label = Math.max(...list.map((f) => chars(f.label).length)) + 6, field = width - label - 8;
     list.forEach((f, i) => {
       const focus = i === this.at, row = at + i * step;
-      s.put(left, row, f.label, this.errors.has(f.key) ? S.bad : focus ? S.strong : S.label);
-      if (roomy) s.box(left + label - 1, row - 1, field + 2, 3, focus ? S.strong : S.frame, "", false);
+      s.put(left, row, `${f.label} `.padEnd(label - 2, "."), this.errors.has(f.key) ? S.bad : focus ? S.strong : S.label);
       this.lines.get(f.key)!.draw(s, left + label, row, field, focus ? S.focus : S.field, focus, f.kind === "secret");
     });
-    const f = this.field, note = this.errors.get(f.key) ?? f.help ?? "Enter geht weiter, F10 meldet an.", text = fit(note, width - 4).trimEnd();
-    s.rule(x, y + height - 3, width, S.frame); s.put(x + Math.floor((width - chars(text).length) / 2), y + height - 2, text, this.errors.has(f.key) ? S.bad : S.dim);
+    const f = this.field, note = this.errors.get(f.key) ?? f.help ?? "Enter geht weiter, F10 meldet an.";
+    s.rule(x, y + height - 3, width, S.frame); s.put(left, y + height - 2, fit(note, width - 8).trimEnd(), this.errors.has(f.key) ? S.bad : S.dim);
   }
   constructor(title: string, fields: Field[], submit: (v: Values) => Promise<T>, action: string) {
     this.title = title; this.fields = fields; this.submit = submit; this.action = action;
@@ -355,7 +357,7 @@ export class FormView<T> implements View<T> {
     return [{ key: "enter", label: "Weiter" }, { key: "f10", label: this.action }, ...(f?.kind === "select" || f?.kind === "lookup" ? [{ key: "f4", label: "Auswahl" }] : []), ...(f?.kind === "long" ? [{ key: "f2", label: "Neue Zeile" }] : []), ...(f?.kind === "secret" ? [] : [{ key: "f3", label: "Wie zuletzt" }]), { key: "f1", label: "Hilfe zum Feld" }, { key: "esc", label: "Abbrechen" }];
   }
   draw(s: Screen, app: App) {
-    if (this.logo) return this.splash(s, app.now(), this.logo(s.width, s.height));
+    if (this.head) return this.signOn(s, app.now(), this.head);
     const list = this.shown, tall = s.height >= 44 ? 9 : s.height >= 36 ? 6 : 5, label = Math.min(Math.max(26, Math.floor(s.width * 0.42)), Math.max(...list.filter((f) => f.kind !== "head").map((f) => chars(f.label).length + 2), 12)), room = s.width - label - 10, height = s.height - 3;
     s.box(0, 1, s.width, height, S.frame, this.title);
     const rows: { y: number; f: Field; focus: boolean }[] = [];

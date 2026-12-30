@@ -21,7 +21,7 @@ const RULES: Rules = [
   [["GET", "POST"], `/api/v1/public/heartbeat/${TOKEN}`],
   // Anliegen
   [READ, "/odata/v4/Tickets"],
-  [READ, `/odata/v4/Tickets\\(${ID}\\)(/Items)?`], [["POST"], `/odata/v4/Tickets\\(${ID}\\)/Messages`],
+  [READ, `/odata/v4/Tickets\\(${ID}\\)(/(Items|Materials))?`], [["POST"], `/odata/v4/Tickets\\(${ID}\\)/Messages`],
   [ANY, `/api/v1/tickets/${ID}/(attachments|status)`], [READ, `/api/v1/tickets/${ID}/(catalog|timeline|transitions)`],
   [READ, `/api/v1/custom-values/ticket/${ID}`],
   [READ, `/api/v1/attachments/${ID}/content`], [["DELETE"], `/api/v1/attachments/${ID}`],

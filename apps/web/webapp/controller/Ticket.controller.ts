@@ -38,6 +38,7 @@ import { openRecord, toInstant } from "./RecordDialog";
 import TicketActions from "./TicketActions";
 import TicketAttachments, { type Attachment } from "./TicketAttachments";
 import CoverageCard from "./CoverageCard";
+import TicketMaterials from "../service/TicketMaterials";
 import PartsFlow from "./PartsFlow";
 import TicketPeople from "./TicketPeople";
 import TicketFunctions from "./TicketFunctions";
@@ -69,6 +70,7 @@ export default class Ticket extends TicketActions {
 	private work: Promise<(ticketId: string) => void>;
 	private coverage = new CoverageCard(this, "coverageHost");
 	private parts: PartsFlow | undefined;
+	private materials: TicketMaterials | undefined;
 	private extras = new TicketExtras(this, () => this.ticketChanged());
 	private itsm = new TicketItsm(this, () => this.ticketChanged());
 	private custom: RecordExtras;
@@ -177,6 +179,7 @@ export default class Ticket extends TicketActions {
 			}
 			void this.people?.load({ id, partnerId: ticket.PartnerID, contactId: ticket.ContactID ?? null, open: editable });
 			void this.parts?.load({ kind: "ticket", id, editable });
+			if (internal) void (this.materials ??= new TicketMaterials(this, this.byId("materialCard") as VBox, () => this.ticketChanged())).load({ id, partnerId: ticket.PartnerID, type: ticket.Type, editable });
 			void this.functions?.load({ id, etag: ticket["@odata.etag"]!, open: editable });
 			void this.team?.load({ id, partnerId: ticket.PartnerID, number: ticket.Number, title: ticket.Title, open: editable });
 			if (internal) void this.loadMailProblems(id, (ticket as { Contact?: { Email: string } | null }).Contact?.Email);

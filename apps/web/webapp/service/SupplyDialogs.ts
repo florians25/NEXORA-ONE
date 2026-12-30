@@ -119,7 +119,7 @@ export default class SupplyDialogs {
 	// ── Bedarf ──
 	async demand(lines: RequestLine[], title = this.text("pur.request.create"), serviceOrderId = ""): Promise<boolean> {
 		const fields: LineField[] = [
-			{ name: "name", label: "pur.product", type: "product", required: true, wide: true, visible: "!${r>fixed}", hint: "pur.productHint" },
+			{ name: "name", label: "pur.product", type: "product", allProducts: true, required: true, wide: true, visible: "!${r>fixed}", hint: "pur.productHint" },
 			{ name: "quantity", label: "pur.quantity", type: "number", required: true }, { name: "unit", label: "pur.unit", visible: "!${r>nameId}" }, { name: "neededOn", label: "pur.neededOn", type: "date" }, { name: "note", label: "pur.note", wide: true }
 		];
 		const blank = (l?: RequestLine): Values => ({ ...l, fixed: !!l, name: l?.name ?? "", nameId: l?.productId ?? "", quantity: l ? toInput(l.quantity) : "1", unit: l?.unit ?? "Stück", neededOn: l?.neededOn ?? "", note: "" });
@@ -134,6 +134,24 @@ export default class SupplyDialogs {
 				})) });
 			}
 		}));
+	}
+	/** Offene Bedarfe bestellen: je Lieferant ein Bestellentwurf */
+	async collect(rows: { id: string; supplier: string | null }[]): Promise<{ id: string; number: string }[] | undefined> {
+		const operationId = newId();
+		let suppliers: Option[] = [], orders: { id: string; number: string }[] = [];
+		if (!rows.length || !(await this.owner.run(async () => { suppliers = await this.suppliers(); }))) return undefined;
+		const missing = rows.some((r) => !r.supplier);
+		const saved = await openRecord(this.owner, {
+			title: this.text("pur.request.collect"), saveText: this.text("pur.po.create"), data: { supplierId: "", hint: this.text(missing ? "pur.request.missingSupplier" : "pur.request.perSupplier", [String(rows.length)]) },
+			fields: [{ name: "hint", label: "pur.note", type: "strip" }, { name: "supplierId", label: "pur.supplier", type: "select", required: missing, options: [{ key: "", text: this.text(missing ? "pur.request.chooseSupplier" : "pur.request.asPlanned") }, ...suppliers] }],
+			save: async (v) => {
+				if (missing && !v.supplierId) throw this.invalid("supplierId");
+				orders = (await request<{ orders: { id: string; number: string }[] }>("POST", `${R}/purchase/requests/order`, { operationId, ids: rows.map((r) => r.id), supplierId: v.supplierId || null })).orders;
+			}
+		});
+		if (!saved) return undefined;
+		MessageToast.show(this.text("pur.request.created", [orders.map((o) => o.number).join(", ")]));
+		return orders;
 	}
 	/** Übernimmt Einheit und Führung des gewählten Artikels in die Zeile. */
 	private readonly takeProduct = (name: string, _line: Values, model: JSONModel, path: string) => {

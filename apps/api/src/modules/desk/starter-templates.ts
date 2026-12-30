@@ -1,5 +1,7 @@
+import type { TicketType } from "@nexora/domain";
+
 /** Übliche Serviceanliegen, meist ohne Gerät. Eigene Texte, frei änderbar nach dem Übernehmen. `category` findet nur vorhandene Kategorien gleichen Namens. */
-export interface StarterTemplate { name: string; type: "incident" | "request"; title: string; questions: string[]; steps?: string[]; solution?: string; impact?: number; urgency?: number; category?: string }
+export interface StarterTemplate { name: string; type: TicketType; title: string; questions: string[]; steps?: string[]; solution?: string; impact?: number; urgency?: number; category?: string }
 export const STARTER_TEMPLATES: StarterTemplate[] = [
   { name: "Passwort zurücksetzen", type: "request", title: "Passwort zurücksetzen", category: "Zugänge und Rechte", urgency: 2, questions: ["Für welches Konto oder Programm?", "Wie wurde die Identität geprüft?", "Ist das Konto gesperrt?"],
     steps: ["Identität über bekannte Rufnummer oder Vorgesetzte prüfen", "Passwort zurücksetzen, Wechsel bei der ersten Anmeldung verlangen", "Anmeldung gemeinsam testen"], solution: "Passwort zurückgesetzt. Die Anmeldung wurde getestet." },
@@ -18,4 +20,5 @@ export const STARTER_TEMPLATES: StarterTemplate[] = [
   { name: "Homeoffice und Fernzugriff", type: "incident", title: "Fernzugriff funktioniert nicht", category: "Netzwerk und Internet", urgency: 2, questions: ["Funktioniert das Internet am Standort?", "Welche Meldung zeigt der Zugang?", "Klappt es über ein anderes Netz, z. B. das Handy?"] },
   { name: "Beratung und Frage", type: "request", title: "Frage zu", category: "Sonstiges", questions: ["Worum geht es?", "Bis wann wird eine Antwort gebraucht?"] },
   { name: "Frage zur Rechnung", type: "request", title: "Rückfrage zur Rechnung", category: "Sonstiges", questions: ["Welche Rechnungsnummer?", "Um welche Position geht es?"], steps: ["Leistung und Vertrag prüfen", "Antwort mit der Buchhaltung abstimmen", "Kunden antworten"] },
+  { name: "Toner oder Verbrauchsmaterial", type: "material", title: "Toner nachbestellen", category: "Drucker", questions: ["Welcher Drucker und welche Farbe?", "Wie viele Stück, auch als Vorrat?", "Lieferung oder Abholung?"], steps: ["Artikel zuordnen und Bestand prüfen", "Material ausgeben oder bestellen", "Leerbehälter zurücknehmen"] },
 ];

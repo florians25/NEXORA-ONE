@@ -1,9 +1,7 @@
 import type Table from "sap/m/Table";
 import MessageToast from "sap/m/MessageToast";
 import { request } from "../service/Api";
-import { newId } from "../service/Timer";
 import { R } from "./OrderBase";
-import { openRecord, type Option } from "./RecordDialog";
 import SupplyList from "./SupplyList";
 
 interface Suggestion { productId: string; name: string; unit: string; quantity: string }
@@ -44,17 +42,8 @@ export default class PurchaseDemand extends SupplyList {
 		return rows.map((c) => ({ id: c.getProperty("ID") as string, supplier: c.getProperty("SupplierName") as string | null }));
 	}
 	async onCollect() {
-		const rows = this.openRequests(), operationId = newId();
-		let suppliers: Option[] = [], orders: { id: string; number: string }[] = [];
-		if (!rows.length || !(await this.run(async () => { suppliers = await this.supply.suppliers(); }))) return;
-		const missing = rows.some((r) => !r.supplier);
-		const saved = await openRecord(this, {
-			title: this.text("pur.request.collect"), saveText: this.text("pur.po.create"), data: { supplierId: missing ? suppliers[0]?.key ?? "" : "", hint: this.text(missing ? "pur.request.missingSupplier" : "pur.request.perSupplier", [String(rows.length)]) },
-			fields: [{ name: "hint", label: "pur.note", type: "strip" }, { name: "supplierId", label: "pur.supplier", type: "select", required: missing, options: [{ key: "", text: this.text("pur.request.asPlanned") }, ...suppliers] }],
-			save: async (v) => { orders = (await request<{ orders: { id: string; number: string }[] }>("POST", `${R}/purchase/requests/order`, { operationId, ids: rows.map((r) => r.id), supplierId: v.supplierId || null })).orders; }
-		});
-		if (!saved) return;
-		MessageToast.show(this.text("pur.request.created", [orders.map((o) => o.number).join(", ")]));
+		const orders = await this.supply.collect(this.openRequests());
+		if (!orders) return;
 		if (orders.length === 1) this.router().navTo("purchaseOrder", { id: orders[0].id });
 		else await this.reload();
 	}

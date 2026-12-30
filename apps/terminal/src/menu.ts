@@ -60,7 +60,7 @@ export const MENU: Group[] = [
     { no: "71", code: "RG", label: "Rechnungen", need: "invoice.internal", run: (a, q) => invoiceList(a, q) }, { no: "72", code: "OP", label: "Offene Posten", need: "finance.read", run: openItems }, { no: "73", code: "ER", label: "Eingangsrechnungen", need: "purchase.read", run: (a, q) => incomingList(a, q), count: { set: "SupplierInvoices", filter: "Status eq 'received' or Status eq 'review'" } }, { no: "74", code: "MA", label: "Mahnungen", need: "finance.read", run: (a) => dunningList(a) },
   ] },
   { title: "ZEITEN", items: [{ no: "81", code: "ZE", label: "Meine Woche", need: "time.read", run: times }, { no: "82", code: "UH", label: "Uhr starten", need: "time.track", run: (a) => startTimer(a) }] },
-  { title: "PERSÖNLICH", items: [{ no: "91", code: "PC", label: "PIN zum Entsperren", need: "cash.sell", run: choosePin }, { no: "92", code: "DR", label: "Formulardrucker", need: "", run: setupPrinter }, { no: "93", code: "RN", label: "Rechner", need: "", run: calculator }, { no: "94", code: "SG", label: "Schriftgröße", need: "", run: chooseFont }] },
+  { title: "PERSÖNLICH", items: [{ no: "91", code: "PC", label: "PIN zum Entsperren", need: "cash.sell", run: choosePin }, { no: "92", code: "DR", label: "Drucker", need: "", run: setupPrinter }, { no: "93", code: "RN", label: "Rechner", need: "", run: calculator }, { no: "94", code: "SG", label: "Schriftgröße", need: "", run: chooseFont }] },
 ];
 const allowed = (app: App, i: Item) => !i.need || app.api.may(i.need);
 /** Favoriten gehören zur Person im Mandanten, nicht zum Rechner */
@@ -218,7 +218,7 @@ In Listen: tippen und Enter sucht, Pfeiltasten wählen, Enter öffnet, F9 filter
 In Akten: 1 bis 9 oder Pfeil rechts und links wechseln die Reiter, B zeigt den Belegfluss, F9 weitere Schritte.
 In Masken: Enter oder Pfeil runter geht weiter, F4 zeigt die Auswahl, F3 wiederholt die letzte Eingabe, F1 erklärt das Feld, F10 speichert. Zahlenfelder rechnen: 3*12,50 oder 100+19%.
 Bei Positionen: Artikel, Enter, Menge, Enter, Preis, Enter, fertig. 3*Nummer nimmt gleich drei, 10% beim Preis gibt Rabatt, + und - ändern die Menge, F9 kopiert, F7 und F8 verschieben.
-F12 druckt jede Liste und jeden Vorgang: auf dem Formulardrucker, als PDF oder am Bildschirm.
+F12 druckt jede Liste und jeden Vorgang: gleich auf den Drucker, am Bildschirm oder als PDF. Menü 92 wählt den Drucker.
 Bei Datumsfeldern: H = heute, M = morgen, Mo bis So = nächster solcher Tag, +7 = in sieben Tagen, +2W = in zwei Wochen, U = Monatsende.
 Größere Schrift: Alt und Plus, kleiner Alt und Minus, passend Alt und 0. Unter Windows richtet sich das Fenster beim Start nach dem Bildschirm (Menüpunkt 94); andere Terminals nehmen Strg und Plus.
 Esc geht immer einen Schritt zurück. Strg+C beendet das Programm.

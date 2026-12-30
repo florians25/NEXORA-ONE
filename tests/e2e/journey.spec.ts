@@ -34,8 +34,8 @@ test("Vom Anliegen im Portal bis zur bezahlten Rechnung", async ({ page, browser
   // Kunde meldet im Portal
   await portalLogin(page, "mara@lindental.example");
   await page.goto("/portal/#/tickets/new");
-  await page.getByRole("textbox", { name: "Kurz in einem Satz" }).fill(title);
-  await page.getByRole("textbox", { name: /^Was ist passiert/ }).fill("Seit heute früh keine Verbindung.");
+  await page.getByRole("textbox", { name: "Betreff" }).fill(title);
+  await page.getByRole("textbox", { name: "Beschreibung" }).fill("Seit heute früh keine Verbindung.");
   await press(page, "Weiter");
   await expect(page.getByRole("heading", { name: "Was ist betroffen?" })).toBeFocused();
   await press(page, "Weiter");

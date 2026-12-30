@@ -1,0 +1,38 @@
+<core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core">
+	<VBox renderType="Bare" class="nxCard">
+		<Title text="{i18n>cx.title}" level="H2"/>
+		<Text class="nxMuted" text="{i18n>cx.choose}" visible="{= !${cx>/ready} }"/>
+		<VBox renderType="Bare" visible="{= !!${cx>/ready} }">
+			<Link text="{cx>/partner/name}" href="#/partners/{cx>/partner/id}" target="_blank" emphasized="true" wrapping="true"/>
+			<Text class="nxMuted" text="{i18n>cx.number} {cx>/number}"/>
+		</VBox>
+		<MessageStrip type="Warning" showIcon="true" visible="{= !!${cx>/ready} &amp;&amp; !!${cx>/partner/internalNote} }" text="{cx>/partner/internalNote}"/>
+		<VBox renderType="Bare" visible="{= !!${cx>/ready} &amp;&amp; ${cx>/disruptions}.length > 0 }" items="{path: 'cx>/disruptions', templateShareable: false}"><MessageStrip type="Error" showIcon="true" text="{i18n>cx.disruption} {cx>title}"/></VBox>
+		<VBox renderType="Bare" class="nxPair" visible="{= !!${cx>/ready} }">
+			<Label text="{i18n>contact}" visible="{= !!${cx>/person} }"/><Text text="{cx>/person}" visible="{= !!${cx>/person} }"/>
+			<Label text="{i18n>phone}"/><Link text="{= ${cx>/phone} || '–' }" href="{path: 'cx>/phone', formatter: '.tel'}" enabled="{= !!${cx>/phone} }"/>
+			<Label text="{i18n>email}"/><Link text="{= ${cx>/email} || '–' }" href="mailto:{cx>/email}" enabled="{= !!${cx>/email} }"/>
+			<Label text="{i18n>address}"/><Text text="{= ${cx>/address} || '–' }"/>
+			<Label text="{i18n>cx.sla}"/><Text text="{= ${cx>/sla/name} || '–' }"/>
+		</VBox>
+	</VBox>
+	<VBox renderType="Bare" class="nxCard" visible="{= !!${cx>/ready} &amp;&amp; ${cx>/contracts}.length > 0 }">
+		<Title text="{i18n>cx.contracts} ({= ${cx>/contracts} ? ${cx>/contracts}.length : 0 })" level="H2"/>
+		<VBox renderType="Bare" items="{path: 'cx>/contracts', length: 4, templateShareable: false}">
+			<VBox renderType="Bare" class="nxPlainRow"><Link text="{cx>title}" href="#/contracts/{cx>id}" target="_blank" wrapping="true"/><Text class="nxMuted" text="{cx>number}"/></VBox>
+		</VBox>
+	</VBox>
+	<VBox renderType="Bare" class="nxCard" visible="{= !!${cx>/ready} }">
+		<Title text="{i18n>dsk.openTickets} ({= ${cx>/open} ? ${cx>/open}.length : 0 })" level="H2"/>
+		<Text class="nxMuted" text="{i18n>dsk.noOpen}" visible="{= !${cx>/open} || ${cx>/open}.length === 0 }"/>
+		<VBox renderType="Bare" items="{path: 'cx>/open', length: 5, templateShareable: false}">
+			<VBox renderType="Bare" class="nxPlainRow"><Link text="{cx>title}" href="#/tickets/{cx>id}" target="_blank" wrapping="true"/><Text class="nxMuted" text="{cx>number} · {cx>statusText}"/></VBox>
+		</VBox>
+	</VBox>
+	<VBox renderType="Bare" class="nxCard" visible="{= !!${cx>/ready} &amp;&amp; ${cx>/repairs}.length > 0 }">
+		<Title text="{i18n>dsk.inShop} ({= ${cx>/repairs} ? ${cx>/repairs}.length : 0 })" level="H2"/>
+		<VBox renderType="Bare" items="{path: 'cx>/repairs', length: 4, templateShareable: false}">
+			<VBox renderType="Bare" class="nxPlainRow"><Link text="{cx>deviceName}" href="#/workshop/repairs/{cx>id}" target="_blank" wrapping="true"/><Text class="nxMuted" text="{cx>number}"/></VBox>
+		</VBox>
+	</VBox>
+</core:FragmentDefinition>

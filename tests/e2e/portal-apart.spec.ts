@@ -42,8 +42,8 @@ test("Neues Anliegen mit Datei und Nachricht", async ({ page }) => {
   await expect(page.getByRole("heading", { name: /^Hallo / })).toBeVisible();
   const title = unique("Getrenntes Portal");
   await page.goto("/#/tickets/new");
-  await page.getByRole("textbox", { name: "Kurz in einem Satz" }).fill(title);
-  await page.getByRole("textbox", { name: "Was ist passiert, was brauchen Sie?" }).fill("Kommt über den eigenen Dienst.");
+  await page.getByRole("textbox", { name: "Betreff" }).fill(title);
+  await page.getByRole("textbox", { name: "Beschreibung" }).fill("Kommt über den eigenen Dienst.");
   await page.getByRole("button", { name: "Weiter" }).click();
   await page.locator('input[type="file"]').setInputFiles({ name: "notiz.txt", mimeType: "text/plain", buffer: Buffer.from("Inhalt") });
   await page.getByRole("button", { name: "Weiter" }).click();

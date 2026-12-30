@@ -20,6 +20,7 @@ import JSONModel from "sap/ui/model/json/JSONModel";
 import CoreTitle from "sap/ui/core/Title";
 import FormPage from "../control/FormPage";
 import ScanButton from "../control/ScanButton";
+import CustomerPanel from "../service/CustomerPanel";
 import { request } from "../service/Api";
 import { takeNumber } from "../service/articles";
 import { scanInto } from "../service/camera";
@@ -90,7 +91,7 @@ export function openRecord(owner: BaseController, options: RecordOptions): Promi
 		const items = { path: `r>/options/${f.name}`, templateShareable: false, length: 1000, template: new Item({ key: "{r>key}", text: "{r>text}" }) };
 		switch (f.type) {
 			case "area": return new TextArea({ ...common, value: `{${path}}`, rows: 4, width: "100%", maxLength: f.maxLength ?? 2000, placeholder: f.hint && text(f.hint), change });
-			case "check": return new CheckBox({ ...common, selected: `{${path}}`, text: f.hint && text(f.hint), select: change });
+			case "check": return new CheckBox({ ...common, selected: `{${path}}`, text: f.hint && text(f.hint), wrapping: true, select: change });
 			case "select": return new Select({ ...common, selectedKey: `{${path}}`, forceSelection: false, width: "100%", items, change });
 			case "multi": return new MultiComboBox({ ...common, selectedKeys: `{${path}}`, width: "100%", items, selectionFinish: change });
 			case "date": return new DatePicker({ ...common, value: `{${path}}`, valueFormat: "yyyy-MM-dd", displayFormat: "medium", change });
@@ -170,6 +171,15 @@ export function openRecord(owner: BaseController, options: RecordOptions): Promi
 		const settings = { title: options.title, content: [...strips, form, ...(options.extra ?? [])], buttons, afterClose: () => { clearTimeout(timer); dialog.destroy(); resolve(saved); } };
 		const dialog: Dialog | FormPage = page ? new FormPage(settings as object) : new Dialog({ ...settings, contentWidth: options.wide ? "78rem" : short ? "32rem" : "40rem" });
 		dialog.setModel(model, "r");
+		// Wird ein Kunde gewählt, stehen seine Lage und offenen Vorgänge daneben
+		const who = page && options.fields.find((f) => f.type === "partner");
+		if (who && CustomerPanel.possible(owner)) {
+			const panel = new CustomerPanel(owner), chosen = model.bindProperty(`/${who.name}`);
+			const show = () => void panel.show((chosen.getValue() as string | null) ?? "");
+			(dialog as FormPage).setAggregation("side", panel.control);
+			chosen.attachChange(show);
+			show();
+		}
 		owner.getView()!.addDependent(dialog);
 		dialog.open();
 	});

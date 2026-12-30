@@ -3,7 +3,7 @@ import { ticketPriority } from "../itsm/routing.ts";
 import { nextNumber } from "../fields.ts";
 import { partnerFinder, type Takeover } from "./read.ts";
 
-const TYPE = { incident: ["Störung", "Incident"], request: ["Anfrage", "Service-Anfrage", "Serviceanfrage", "Request"] } as const;
+const TYPE = { incident: ["Störung", "Incident"], request: ["Anfrage", "Service-Anfrage", "Serviceanfrage", "Request"], material: ["Materialanforderung", "Material", "Material request"] } as const;
 const PRIORITY = { "1": ["Kritisch", "Sehr hoch", "Dringend", "P1", "Critical"], "2": ["Hoch", "P2", "High"], "3": ["Mittel", "Normal", "P3", "Medium"], "4": ["Niedrig", "Gering", "P4", "Low"] } as const;
 /** Nur offene Zustände; Erledigtes bleibt im Altsystem */
 const STATUS = { new: ["Neu", "Offen", "New", "Open"], in_progress: ["In Bearbeitung", "Aktiv", "In progress"], waiting_customer: ["Wartet auf Kunde", "Wartet", "Rückfrage", "Waiting for customer"], waiting_supplier: ["Wartet auf Lieferant", "Waiting for supplier"], waiting_appointment: ["Wartet auf Termin", "Geplant", "Waiting for appointment"] } as const;
@@ -37,7 +37,7 @@ export const tickets: Takeover = {
         `INSERT INTO task (tenant_id, number, type, partner_id, title, description, status, wait_reason, impact, urgency, priority, assignee_id, previous_number, import_id, created_at)
          VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,least($15::timestamptz, now())) RETURNING id`,
         [p.tenantId, await nextNumber(c, type), type, partner.id, title, description || title, status, reason, impact, urgency, priority, found[0]?.id ?? null, number, runId, new Date(startOfDay(date, "Europe/Berlin") + 12 * 3_600_000)])).rows[0].id as string;
-      await c.query(`INSERT INTO ${type === "incident" ? "incident" : "service_request"} (id, tenant_id, partner_id) VALUES ($1,$2,$3)`, [id, p.tenantId, partner.id]);
+      if (type !== "material") await c.query(`INSERT INTO ${type === "incident" ? "incident" : "service_request"} (id, tenant_id, partner_id) VALUES ($1,$2,$3)`, [id, p.tenantId, partner.id]);
       await c.query("INSERT INTO task_message (tenant_id, partner_id, task_id, visibility, body) VALUES ($1,$2,$3,'internal',$4)", [p.tenantId, partner.id, id, `Übernommen aus dem bisherigen System, Ticket ${number} (${fileName}).${history ? `\n\nBisheriger Verlauf:\n${history}` : ""}`]);
       x.ref = { partnerId: partner.id, taskId: id };
     };

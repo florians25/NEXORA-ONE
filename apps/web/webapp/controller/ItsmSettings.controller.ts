@@ -325,7 +325,7 @@ export default class ItsmSettings extends ItsmBase {
 			columns: [{ label: "name", text: (r) => r.Name as string, sub: (r) => r.Title as string }, { label: "ticketType", width: "8rem", text: (r) => this.text(`ticketType.${r.Type as string}`) }, { label: "dsk.questions", text: (r) => (r.Questions as string).slice(0, 200) }],
 			empty: { Name: "", Type: "incident", Title: "", Questions: "", Solution: "", Impact: "3", Urgency: "3", CategoryID: "", QueueID: "", StepTemplateID: "" },
 			fields: async (row) => [
-				{ name: "Name", label: "name", required: true, maxLength: 100 }, { name: "Type", label: "ticketType", type: "select", options: enumOptions(this, "ticketType.", ["incident", "request"]) }, { name: "Title", label: "ticketTitle", required: true, maxLength: 200 },
+				{ name: "Name", label: "name", required: true, maxLength: 100 }, { name: "Type", label: "ticketType", type: "select", options: enumOptions(this, "ticketType.", ["incident", "request", "material"]) }, { name: "Title", label: "ticketTitle", required: true, maxLength: 200 },
 				{ name: "Questions", group: "mc.g.texts", label: "dsk.questions", type: "area", maxLength: 5000, hint: "dsk.questionsHint" }, { name: "Solution", label: "dsk.usualSolution", type: "area", maxLength: 10_000 },
 				{ name: "Impact", group: "mc.g.classification", label: "impact", type: "select", options: enumOptions(this, "impact.", [1, 2, 3]) }, { name: "Urgency", label: "urgency", type: "select", options: enumOptions(this, "urgency.", [1, 2, 3]) },
 				{ name: "CategoryID", label: "category", type: "select", options: await choices("TicketCategories", true, row.CategoryID) }, { name: "QueueID", label: "itm.queue", type: "select", options: await choices("TicketQueues", true, row.QueueID) },

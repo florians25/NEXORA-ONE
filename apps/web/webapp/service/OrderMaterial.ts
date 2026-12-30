@@ -1,13 +1,16 @@
 import type { Button$PressEvent } from "sap/m/Button";
 import type BaseController from "../controller/BaseController";
 import { openRecord, type Field, type Option } from "../controller/RecordDialog";
+import orderFormatter from "../model/orderFormatter";
 import supplyFormatter, { toDecimal, toInput } from "../model/supplyFormatter";
 import type { MaterialMovement } from "../model/supplyTypes";
 import { request } from "./Api";
 import SupplyDialogs, { etag } from "./SupplyDialogs";
 import { newId } from "./Timer";
 
-interface State { closed: boolean; movements: MaterialMovement[]; reservations: Held[]; ownLocationId: string | null }
+interface State { closed: boolean; movements: MaterialMovement[]; reservations: Held[]; requests: MaterialRequest[]; ownLocationId: string | null }
+/** Gemeldeter Bedarf: bleibt am Auftrag stehen, auch wenn er bestellt oder verworfen ist */
+export interface MaterialRequest { id: string; productNumber: string | null; name: string; quantity: string; unit: string; note: string; status: "open" | "ordered" | "cancelled"; orderId: string | null; orderNumber: string | null; orderStatus: string | null; expectedOn: string | null; supplier: string | null; inquiryNumber: string | null; createdBy: string; createdAt: string }
 interface Held { id: string; version: number; productId: string; productName: string; quantity: string; locationId: string; serial: string | null }
 
 /** Material am Serviceauftrag: Entnahme, Rückgabe, Reservierung. Fragment "OrderMaterial", Modell "mat". */
@@ -17,20 +20,44 @@ export default class OrderMaterial {
 	private readonly dialogs: SupplyDialogs;
 	private orderId = "";
 	private title = "";
+	/** nach jedem Laden, etwa für den Verlauf des Auftrags */
+	loaded?: (requests: MaterialRequest[]) => void;
 	constructor(owner: BaseController) { this.owner = owner; this.dialogs = new SupplyDialogs(owner); }
 
-	prepare() { this.owner.setJson("mat", { movements: [], reservations: [], mayBook: false }); }
+	prepare() { this.owner.setJson("mat", { movements: [], reservations: [], requests: [], mayBook: false }); }
 	/** Fehler beim Laden betreffen nur diesen Abschnitt; der Auftrag bleibt bedienbar. */
-	async show(orderId: string, title: string) {
+	async show(orderId: string, title: string): Promise<void> {
 		this.orderId = orderId; this.title = title;
 		const s = await request<State>("GET", `/api/v1/service-orders/${orderId}/material`);
 		if (orderId !== this.orderId) return;
 		const mayBook = this.dialogs.may("stock.write") && !s.closed;
+		const open = s.requests.filter((r) => r.status === "open").length;
 		this.owner.json("mat").setData({
-			...s, mayBook,
+			...s, mayBook, mayRequest: this.dialogs.may("stock.write"), mayOrder: this.dialogs.may("purchase.write"), mayOpenOrder: this.dialogs.may("purchase.read"),
+			openRequests: open, openText: this.owner.text(open === 1 ? "pur.material.openOne" : "pur.material.openMany", [String(open)]),
+			requests: s.requests.map((r) => ({ ...r, detail: [r.productNumber, r.note].filter(Boolean).join(" · "), ...this.standing(r) })),
 			movements: s.movements.map((m) => ({ ...m, returnable: m.kind.startsWith("issue_") && m.kind !== "issue_return" && toInput(m.returned) !== toInput(m.quantity), mayAsset: this.dialogs.may("ci.write") && !!m.serialId && !m.ciId && ["issue_service", "issue_warranty"].includes(m.kind) && toInput(m.returned) !== toInput(m.quantity) }))
 		});
+		this.loaded?.(s.requests);
 	}
+	/** Wo das gemeldete Material gerade steht */
+	private standing(r: MaterialRequest): { stateText: string; state: string } {
+		const text = (key: string, args?: string[]) => this.owner.text(key, args);
+		if (r.status === "cancelled") return { stateText: text("pur.request.cancelled"), state: "None" };
+		if (r.status === "open") return { stateText: r.inquiryNumber ? text("pur.material.asked", [r.inquiryNumber]) : text("pur.material.notOrdered"), state: "Warning" };
+		if (r.orderStatus !== "ordered" && r.orderStatus !== "completed") return { stateText: text("pur.material.draft"), state: "Warning" };
+		if (r.orderStatus === "completed") return { stateText: text("pur.material.arrived"), state: "Success" };
+		return { stateText: r.expectedOn ? text("pur.material.expected", [orderFormatter.day(r.expectedOn)]) : text("pur.request.ordered"), state: "Information" };
+	}
+	/** Bestellt alles, was für den Auftrag noch offen ist */
+	onOrderRequests = () => {
+		const open = (this.owner.json("mat").getProperty("/requests") as MaterialRequest[]).filter((r) => r.status === "open").map((r) => ({ id: r.id, supplier: r.supplier }));
+		void this.after(this.dialogs.collect(open).then((made) => !!made));
+	};
+	onDropRequest = (event: Button$PressEvent) => {
+		const r = event.getSource().getBindingContext("mat")!.getObject() as MaterialRequest;
+		void this.after(this.owner.run(() => request("POST", "/api/v1/purchase/requests/cancel", { ids: [r.id] })));
+	};
 	private async after(saved: Promise<boolean>) { if (await saved) await this.owner.run(() => this.show(this.orderId, this.title)); }
 	private post(path: string, body: object) { return request("POST", `/api/v1/service-orders/${this.orderId}/material${path}`, body); }
 

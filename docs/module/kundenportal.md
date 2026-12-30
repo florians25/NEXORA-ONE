@@ -2,7 +2,7 @@
 
 ## Umfang
 Eigene Anwendung `apps/portal` mit React und IBM Carbon ([ADR 0008](../adr/0008-carbon-im-kundenportal.md)), vom API-Server unter `/portal/` ausgeliefert. Startseite mit allem, was auf den
-Kunden wartet; Anliegen melden (drei Schritte, passende Hilfeartikel vor dem Absenden, Standort, Geräte, Dateien),
+Kunden wartet; Anliegen melden (Störung, Serviceanfrage oder Materialanforderung mit Positionen und Gerät; drei Schritte, passende Hilfeartikel vor dem Absenden, Standort, Geräte, Dateien),
 verfolgen, beantworten, zurückziehen, Lösung bestätigen oder ablehnen, genehmigen; Leistungen bestellen; Hilfe mit Suche
 und Rückmeldung; Termine bestätigen oder anders vorschlagen, Kalenderdatei; Leistungsnachweise ansehen und mit Unterschrift
 bestätigen; Angebote und Kostenvoranschläge mit optionalen Positionen ansehen, annehmen oder ablehnen; Lieferungen mit Lieferschein,

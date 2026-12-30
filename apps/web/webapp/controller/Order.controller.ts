@@ -10,8 +10,12 @@ import SignaturePad from "../control/SignaturePad";
 import type { Appointment, Order as OrderData, OrderItem, Position, Report, TimeEntry } from "../model/orderTypes";
 import { ApiError, request } from "../service/Api";
 import MaintenanceDialogs from "../service/MaintenanceDialogs";
+import { OrderNotes, orderSteps } from "../service/orderFunctions";
 import OrderMaterial from "../service/OrderMaterial";
+import { quantity } from "../model/supplyFormatter";
 import OrderBase, { O, R, type List } from "./OrderBase";
+
+interface HistoryRow { At: string; ActorName: string; Note?: string }
 import CoverageCard from "./CoverageCard";
 import { addFlowSection, loadDocumentFlow } from "../service/documentFlow";
 import { openRecord, toInstant, toLocal } from "./RecordDialog";
@@ -34,6 +38,7 @@ const decimal = (v: unknown) => String(v ?? "").trim().replace(",", ".");
 export default class Order extends OrderBase {
 	private custom: RecordExtras | undefined;
 	material = new OrderMaterial(this);
+	notes = new OrderNotes(this, () => this.load(), (text, action) => this.confirm(text, action));
 	private orderId = "";
 	private work: WorkPage;
 	private readonly invoice = new InvoiceFrom(this);
@@ -45,6 +50,12 @@ export default class Order extends OrderBase {
 		this.setJson("add", { item: "", required: false, template: "", templates: [], asset: "", assets: [] });
 		this.setJson("ph", { loading: true, value: [] });
 		this.material.prepare();
+		// Gemeldeter Bedarf gehört in den Verlauf des Auftrags
+		this.material.loaded = (requests) => {
+			const { history } = this.json("o").getData() as { history: HistoryRow[] };
+			const told = requests.map((r) => ({ At: r.createdAt, ActorName: r.createdBy, Note: this.text("pur.material.history", [`${quantity(r.quantity)} ${r.unit}`, r.name]) }));
+			this.json("o").setProperty("/history", [...(history ?? []).filter((x) => !x.Note), ...told].sort((a, b) => b.At.localeCompare(a.At)));
+		};
 		const sections = this.addPermittedSections();
 		if (this.may("time.track")) this.timer().onChange(() => { if (this.getView()!.getDomRef() && this.json("o").getProperty("/state") === "ready") void this.load(); });
 		this.router().getRoute("order")!.attachPatternMatched(async (event: Route$PatternMatchedEvent) => {
@@ -59,9 +70,9 @@ export default class Order extends OrderBase {
 	}
 	private showDocuments(id: string) { void loadDocumentSection(this, "service_order", id, () => (this.json("o").getProperty("/PartnerID") as string | undefined) ?? null); }
 	private async addPermittedSections() {
-		this.work = new WorkPage(this, "order", ["placeCard", "effortCard", "assetCard"], [this.invoice.step()]);
+		this.work = new WorkPage(this, "order", ["placeCard", "effortCard", "assetCard"], [this.invoice.step(), ...orderSteps(this)]);
 		await this.work.fill([
-			["order.internal", "OrderChecklist", "checklistHost"], ["order.internal", "OrderTimes", "timesHost"], ["stock.read", "OrderMaterial", "timesHost"], ["order.internal", "OrderPositions", "billingHost"], ["contract.read", "OrderCoverage", "billingHost"],
+			["order.internal", "OrderChecklist", "checklistHost"], ["order.internal", "OrderNotes", "notesHost"], ["order.internal", "OrderTimes", "timesHost"], ["stock.read", "OrderMaterial", "timesHost"], ["order.internal", "OrderPositions", "billingHost"], ["contract.read", "OrderCoverage", "billingHost"],
 			["order.read", "OrderReports", "reportsHost"], ["document.read", "OrderPhotos", "filesHost"]
 		]);
 		await addDocumentSection(this);
@@ -75,7 +86,7 @@ export default class Order extends OrderBase {
 		if (!/^[0-9a-f-]{36}$/i.test(id)) { this.json("o").setData({ state: "missing" }); return; }
 		const internal = this.may("order.internal");
 		const expand = ["Partner($select=Name,Phone)", "Site", "Contact($select=FirstName,LastName,Phone,Mobile)", "Appointments($expand=Technicians)", "Reports($expand=Confirmation)", ...(this.may("ticket.read") ? ["Ticket($select=Number,Title)"] : []),
-			...(internal ? ["Items", "Positions", "Qualifications($expand=Qualification($select=Name))", ...(this.may("ticket.internal") ? ["Lead($select=DisplayName)"] : []), ...(this.may("ci.read") ? ["Assets($expand=Ci($select=Number,Name))"] : [])] : [])].join(",");
+			...(internal ? ["Items", "Positions", "Notes", "Qualifications($expand=Qualification($select=Name))", ...(this.may("ticket.internal") ? ["Lead($select=DisplayName)"] : []), ...(this.may("ci.read") ? ["Assets($expand=Ci($select=Number,Name))"] : [])] : [])].join(",");
 		try {
 			const [order, transitions, times, history, mails] = await Promise.all([
 				request<OrderData>("GET", `${O}/ServiceOrders(${id})?$expand=${expand}`), request<{ value: string[] }>("GET", `${R}/service-orders/${id}/transitions`),
@@ -92,7 +103,7 @@ export default class Order extends OrderBase {
 			const at = STEPS.indexOf(order.Status === "on_hold" ? "in_progress" : order.Status);
 			this.json("times").setData(times ?? { value: [], totals: {} });
 			this.json("o").setData({
-				...order, state: "ready", path: pathOf(STEPS.map((s) => this.text(`order.status.${s}`)), at, order.Status === "closed" ? "done" : "current"), internal, settled, editable, history: history?.value ?? [],
+				...order, state: "ready", path: pathOf(STEPS.map((s) => this.text(`order.status.${s}`)), at, order.Status === "closed" ? "done" : "current"), internal, settled, editable, mayTake: editable && internal && order.LeadID !== this.session().id, history: history?.value ?? [],
 				can: Object.fromEntries(transitions.value.map((s) => [s, true])), reopen: order.Status === "completed",
 				mayTrack: !settled && this.may("time.track"), mayAddTime: this.may("time.track") && !["closed", "cancelled"].includes(order.Status), mayPlan: !settled && this.may("schedule.write"), mayReport: this.may("order.write") && ["completed", "closed"].includes(order.Status),
 				itemsDone: items.filter((i) => i.State !== "open").length, itemsTotal: items.length, next: planned.find((a) => new Date(a.EndsAt) > new Date()) ?? null,
@@ -132,9 +143,13 @@ export default class Order extends OrderBase {
 	}
 	private async after(saved: Promise<boolean>) { if (await saved) await this.load(); }
 
+	onShowMaterial() { this.json("tab").setProperty("/key", "times"); }
+
 	onNavBack() { this.router().navTo("orders"); }
 	onOpenPartner() { this.router().navTo("partner", { id: this.order().PartnerID }); }
 	onEdit() { if (this.json("o").getProperty("/editable")) void this.editOrder(this.order()).then((id) => { if (id) void this.load(); }); }
+	onSheet() { this.open(`${R}/service-orders/${this.orderId}/sheet.pdf`); }
+	onTakeOver() { const o = this.order(); void this.change(() => request("PATCH", `${O}/ServiceOrders(${o.ID})`, { LeadID: this.session().id }, { "If-Match": o["@odata.etag"]! })); }
 	onTrack(event: Button$PressEvent) { void this.track({ orderId: this.orderId, kind: event.getSource().data("kind") as "work" | "travel" }); }
 
 	// ── Status ──

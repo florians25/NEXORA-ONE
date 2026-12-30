@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { Api } from "../src/api.ts";
 import { App, FormView } from "../src/app.ts";
-import { banner } from "../src/start.ts";
+import { signOnHead } from "../src/start.ts";
 import { painter } from "../src/tty.ts";
 import { cents, discountEntry, entry, freeEntry } from "../src/modules/cash.ts";
 import { calculate } from "../src/calculate.ts";
@@ -41,11 +41,11 @@ describe("Eingaben", () => {
 describe("Anmeldung und Uhr", () => {
   it("steht in jeder Fenstergröße mittig und zeigt alle Felder", () => {
     for (const [w, h] of [[80, 25], [112, 34], [180, 50], [240, 67]] as const) {
-      const app = new App(new Api("http://127.0.0.1:1"), w, h), view = new FormView("Anmeldung", ["E-Mail", "Passwort", "Sicherheitscode"].map((label) => ({ key: label, label })), async () => true, "Anmelden"); view.logo = banner; void app.open(view);
+      const app = new App(new Api("http://127.0.0.1:1"), w, h), view = new FormView("Anmeldung", ["E-Mail", "Passwort", "Sicherheitscode"].map((label) => ({ key: label, label })), async () => true, "Anmelden"); view.head = signOnHead("http://127.0.0.1:1"); void app.open(view);
       const rows = app.screen.text().split("\n"), top = rows.findIndex((l) => l.includes("╔")), bottom = rows.findIndex((l) => l.includes("╚")), left = rows[top]!.indexOf("╔"), right = rows[top]!.indexOf("╗"), text = app.screen.text();
       expect(Math.abs(left - (w - 1 - right)), `${w}×${h}`).toBeLessThanOrEqual(1); expect(Math.abs(top - 1 - (h - 3 - bottom)), `${w}×${h}`).toBeLessThanOrEqual(1); expect(rows[bottom]!.indexOf("╝")).toBe(right);
-      for (const x of ["E-Mail", "Passwort", "Sicherheitscode", "Enter geht weiter"]) expect(text, `${w}×${h}`).toContain(x);
-      app.resize(w + 20, h + 4); expect(app.screen.text().split("\n").findIndex((l) => l.includes("╔"))).toBeGreaterThanOrEqual(top);
+      for (const x of ["E-Mail", "Passwort", "Sicherheitscode", "Enter geht weiter", "NEXORA ONE", "Arbeitsplatz", "Datum", "Uhrzeit"]) expect(text, `${w}×${h}`).toContain(x);
+      app.resize(w + 20, h + 4); const after = app.screen.text().split("\n"), y = after.findIndex((l) => l.includes("╔")); expect(Math.abs(after[y]!.indexOf("╔") - (w + 19 - after[y]!.indexOf("╗")))).toBeLessThanOrEqual(1); expect(Math.abs(y - 1 - (h + 1 - after.findIndex((l) => l.includes("╚"))))).toBeLessThanOrEqual(1);
     }
   });
   it("schreibt jede Sekunde nur die Ziffern neu und lässt Eingabe und Schreibmarke stehen", async () => {

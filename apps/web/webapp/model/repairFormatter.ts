@@ -2,6 +2,7 @@ import type ResourceBundle from "sap/base/i18n/ResourceBundle";
 import type UIComponent from "sap/ui/core/UIComponent";
 import type ResourceModel from "sap/ui/model/resource/ResourceModel";
 import { ValueState } from "sap/ui/core/library";
+import { berlinDay } from "../service/dates";
 import orderFormatter from "./orderFormatter";
 import { quantity } from "./supplyFormatter";
 
@@ -44,6 +45,14 @@ export default {
 	trigger: code("rep.trigger."),
 	planEvent: code("rep.planEvent."),
 	/** Verlauf: Statuswechsel mit Zielstatus, sonst die Art des Ereignisses */
+	/** Was als Nächstes zu tun ist */
+	next: code("rep.next."),
+	/** „in 4 Tagen“, „heute“ oder „3 Tage überfällig“ */
+	due(this: Owner, on: string | null, status: string | null) {
+		if (!on || ["ready", "handed_over", "closed", "cancelled"].includes(status ?? "")) return "";
+		const days = Math.round((Date.parse(on) - Date.parse(berlinDay())) / 86_400_000), key = days < -1 ? "late" : days === -1 ? "yesterday" : days === 0 ? "today" : days === 1 ? "tomorrow" : "ahead";
+		return bundle(this).getText(`rep.due.${key}`, [String(Math.abs(days))])!;
+	},
 	/** „seit 3 Tagen abholbereit“, gezählt in Kalendertagen */
 	readySince(this: Owner, at: string | null) {
 		if (!at) return "";

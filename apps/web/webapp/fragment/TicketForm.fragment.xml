@@ -1,33 +1,77 @@
-<core:FragmentDefinition xmlns="sap.m" xmlns:nx="nexora.web.control" xmlns:core="sap.ui.core" xmlns:form="sap.ui.layout.form" xmlns:app="http://schemas.sap.com/sapui5/extension/sap.ui.core.CustomData/1">
+<core:FragmentDefinition xmlns="sap.m" xmlns:nx="nexora.web.control" xmlns:core="sap.ui.core" xmlns:form="sap.ui.layout.form" xmlns:u="sap.ui.unified" xmlns:app="http://schemas.sap.com/sapui5/extension/sap.ui.core.CustomData/1">
 	<nx:FormPage id="ticketForm" title="{= ${form>/ID} ? ${i18n>editTicket} : ${i18n>createTicket} }">
 		<nx:content>
-			<form:SimpleForm editable="true" layout="ResponsiveGridLayout" labelSpanL="12" labelSpanM="12" labelSpanS="12" columnsXL="2" columnsL="2" columnsM="2" singleContainerFullSize="false">
-				<core:Title text="{i18n>mask.request}"/>
+			<form:SimpleForm editable="true" layout="ColumnLayout" columnsXL="2" columnsL="2" columnsM="2" visible="{= !${form>/ID} }">
+				<core:Title text="{i18n>tn.kind}"/>
+				<Label text="{i18n>ticketType}"/>
+				<SegmentedButton id="ticketType" width="100%" class="nxWideField" selectedKey="{form>/Type}" selectionChange=".onTicketType"><items><SegmentedButtonItem key="incident" text="{i18n>ticketType.incident}"/><SegmentedButtonItem key="request" text="{i18n>ticketType.request}"/><SegmentedButtonItem key="material" text="{i18n>tn.materialShort}"/></items></SegmentedButton>
+				<Label text="{i18n>tn.meaning}"/><Text class="nxWideField" text="{= ${form>/Type} === 'incident' ? ${i18n>ticketTypeLong.incident} : ${form>/Type} === 'material' ? ${i18n>ticketTypeLong.material} : ${i18n>ticketTypeLong.request} }"/>
 				<Label text="{i18n>tw.template}" visible="{= ${form>/templates}.length > 0 }"/>
-				<ComboBox id="ticketTemplate" visible="{= ${form>/templates}.length > 0 }" selectedKey="{form>/TemplateID}" change=".onTemplate" placeholder="{i18n>tw.templateHint}" items="{path: 'form>/templates', length: 200, templateShareable: false}"><core:Item key="{form>ID}" text="{form>Name}"/></ComboBox>
-				<Label text="{i18n>ticketType}" visible="{= !${form>/ID} }"/>
-				<SegmentedButton selectedKey="{form>/Type}" visible="{= !${form>/ID} }"><items><SegmentedButtonItem key="incident" text="{i18n>ticketTypeLong.incident}"/><SegmentedButtonItem key="request" text="{i18n>ticketTypeLong.request}"/></items></SegmentedButton>
-				<Label text="{i18n>customer}" required="true" visible="{= !${form>/ID} }"/>
-				<Input visible="{= !${form>/ID} }" app:field="PartnerID" value="{form>/partnerName}" selectedKey="{form>/PartnerID}" showSuggestion="true" startSuggestion="0" filterSuggests="false"
+				<ComboBox id="ticketTemplate" class="nxWideField" visible="{= ${form>/templates}.length > 0 }" selectedKey="{form>/TemplateID}" change=".onTemplate" placeholder="{i18n>tw.templateHint}" items="{path: 'form>/templates', length: 200, templateShareable: false}"><core:Item key="{form>ID}" text="{form>Name}"/></ComboBox>
+				<core:Title text="{i18n>customer}"/>
+				<Label text="{i18n>customer}" required="true"/>
+				<Input id="ticketPartner" app:field="PartnerID" value="{form>/partnerName}" selectedKey="{form>/PartnerID}" showSuggestion="true" startSuggestion="0" filterSuggests="false"
 					suggest=".onSuggestPartner" change=".onPartnerChange" suggestionItems="{path: 'form>/partners', templateShareable: false}" placeholder="{i18n>searchCustomer}">
 					<suggestionItems><core:ListItem key="{form>ID}" text="{form>Name}" additionalText="{form>Number}"/></suggestionItems>
 				</Input>
-				<Label text="{i18n>ticketTitle}" required="true"/><Input value="{form>/Title}" app:field="Title" maxLength="200" liveChange=".onTitleInput"/>
-				<Label text="{i18n>kb.suggestions}" visible="{= ${form>/suggestions}.length > 0 }"/>
-				<VBox visible="{= ${form>/suggestions}.length > 0 }" items="{path: 'form>/suggestions', templateShareable: false}">
-					<Link text="{form>title}" href="#/knowledge/article/{form>id}" target="_blank" tooltip="{form>summary}" wrapping="true"/>
-				</VBox>
-				<Label text="{i18n>description}" required="true"/><TextArea value="{form>/Description}" app:field="Description" rows="10" width="100%" maxLength="10000" placeholder="{i18n>descriptionHint}"/>
+				<Label text="{i18n>contact}" visible="{form>/internal}"/><Select visible="{form>/internal}" width="100%" selectedKey="{form>/ContactID}" items="{path: 'form>/contacts', templateShareable: false}"><core:Item key="{form>ID}" text="{form>Name}"/></Select>
+				<Label text="{i18n>site}"/><Select width="100%" selectedKey="{form>/SiteID}" app:field="SiteID" items="{path: 'form>/sites', templateShareable: false}"><core:Item key="{form>ID}" text="{form>Name}"/></Select>
+				<Label text="{i18n>tn.devices}" visible="{form>/mayDevices}"/><MultiComboBox visible="{form>/mayDevices}" width="100%" selectedKeys="{form>/ciIds}" showSecondaryValues="true" placeholder="{i18n>tn.devicesHint}" items="{path: 'form>/devices', length: 500, templateShareable: false}"><core:ListItem key="{form>key}" text="{form>text}" additionalText="{form>number}"/></MultiComboBox>
+				<Label text="" visible="{form>/mayCustomer}"/><Button text="{i18n>tn.newCustomer}" icon="sap-icon://add-employee" type="Transparent" press=".onNewCustomer" ariaHasPopup="Dialog" visible="{form>/mayCustomer}"/>
+			</form:SimpleForm>
+			<form:SimpleForm editable="true" layout="ColumnLayout" columnsXL="1" columnsL="1" columnsM="1">
+				<core:Title text="{i18n>description}"/>
+				<Label text="{i18n>ticketTitle}" required="{= ${form>/Type} !== 'material' || !!${form>/ID} }"/><Input class="nxWideField" value="{form>/Title}" app:field="Title" maxLength="200" valueLiveUpdate="true" liveChange=".onTitleInput" placeholder="{i18n>tn.titleHint}"/>
+				<Label text="{i18n>description}" required="{= ${form>/Type} !== 'material' }"/><TextArea value="{form>/Description}" app:field="Description" rows="7" growing="true" growingMaxLines="20" width="100%" maxLength="10000" placeholder="{i18n>descriptionHint}"/>
+			</form:SimpleForm>
+			<VBox id="ticketMaterials" renderType="Bare" visible="{= !${form>/ID} &amp;&amp; ${form>/Type} === 'material' }"/>
+			<form:SimpleForm editable="true" layout="ColumnLayout" columnsXL="1" columnsL="1" columnsM="1">
 				<core:Title text="{i18n>mask.classify}"/>
-				<Label text="{i18n>impact}"/><Select selectedKey="{form>/Impact}" app:field="Impact"><core:Item key="1" text="{i18n>impact.1}"/><core:Item key="2" text="{i18n>impact.2}"/><core:Item key="3" text="{i18n>impact.3}"/></Select>
-				<Label text="{i18n>urgency}"/><Select selectedKey="{form>/Urgency}" app:field="Urgency"><core:Item key="1" text="{i18n>urgency.1}"/><core:Item key="2" text="{i18n>urgency.2}"/><core:Item key="3" text="{i18n>urgency.3}"/></Select>
-				<Label text="{i18n>site}"/><Select selectedKey="{form>/SiteID}" app:field="SiteID" items="{path: 'form>/sites', templateShareable: false}"><core:Item key="{form>ID}" text="{form>Name}"/></Select>
-				<Label text="{i18n>contact}" visible="{form>/internal}"/><Select visible="{form>/internal}" selectedKey="{form>/ContactID}" items="{path: 'form>/contacts', templateShareable: false}"><core:Item key="{form>ID}" text="{form>Name}"/></Select>
-				<Label text="{i18n>category}" visible="{form>/internal}"/><Select visible="{form>/internal}" selectedKey="{form>/CategoryID}" items="{path: 'form>/categories', templateShareable: false}"><core:Item key="{form>ID}" text="{form>Name}"/></Select>
-				<Label text="{i18n>assignee}" visible="{form>/write}"/><Select visible="{form>/write}" selectedKey="{form>/AssigneeID}" items="{path: 'form>/agents', templateShareable: false}"><core:Item key="{form>ID}" text="{form>Name}"/></Select>
+				<Label text="{i18n>impact}"/><Select width="100%" selectedKey="{form>/Impact}" app:field="Impact"><core:Item key="1" text="{i18n>impact.1}"/><core:Item key="2" text="{i18n>impact.2}"/><core:Item key="3" text="{i18n>impact.3}"/></Select>
+				<Label text="{i18n>urgency}"/><Select width="100%" selectedKey="{form>/Urgency}" app:field="Urgency"><core:Item key="1" text="{i18n>urgency.1}"/><core:Item key="2" text="{i18n>urgency.2}"/><core:Item key="3" text="{i18n>urgency.3}"/></Select>
+				<Label text="{i18n>category}" visible="{form>/internal}"/><Select width="100%" visible="{form>/internal}" selectedKey="{form>/CategoryID}" change=".onTitleInput" items="{path: 'form>/categories', templateShareable: false}"><core:Item key="{form>ID}" text="{form>Name}"/></Select>
+				<Label text="{i18n>itm.queue}" visible="{= ${form>/write} &amp;&amp; !${form>/ID} }"/><Select width="100%" visible="{= ${form>/write} &amp;&amp; !${form>/ID} }" selectedKey="{form>/QueueID}" items="{path: 'form>/queues', templateShareable: false}"><core:Item key="{form>key}" text="{form>text}"/></Select>
+				<Label text="{i18n>assignee}" visible="{form>/write}"/><Select id="ticketAssignee" width="100%" visible="{form>/write}" selectedKey="{form>/AssigneeID}" items="{path: 'form>/agents', templateShareable: false}"><core:Item key="{form>ID}" text="{form>Name}"/></Select>
+				<Label text="{i18n>tn.effort}" visible="{form>/write}"/><Input visible="{form>/write}" value="{form>/hours}" app:field="EstimatedMinutes" textAlign="End" description="{i18n>tn.hours}" placeholder="{i18n>tn.effortHint}"/>
+				<Label text="{i18n>itm.tags}" visible="{= ${form>/write} &amp;&amp; !${form>/ID} &amp;&amp; ${form>/tags}.length > 0 }"/><MultiComboBox width="100%" visible="{= ${form>/write} &amp;&amp; !${form>/ID} &amp;&amp; ${form>/tags}.length > 0 }" selectedKeys="{form>/tagIds}" items="{path: 'form>/tags', length: 500, templateShareable: false}"><core:Item key="{form>key}" text="{form>text}"/></MultiComboBox>
+				<Label text="{i18n>tn.checklist}" visible="{= ${form>/write} &amp;&amp; !${form>/ID} &amp;&amp; ${form>/stepTemplates}.length > 1 }"/><Select width="100%" visible="{= ${form>/write} &amp;&amp; !${form>/ID} &amp;&amp; ${form>/stepTemplates}.length > 1 }" selectedKey="{form>/StepsID}" items="{path: 'form>/stepTemplates', length: 300, templateShareable: false}"><core:Item key="{form>key}" text="{form>text}"/></Select>
+				<Label text="" visible="{= ${form>/write} &amp;&amp; ${form>/AssigneeID} !== ${form>/me} }"/><Button text="{i18n>tk.assignMe}" icon="sap-icon://employee" type="Transparent" press=".onFormMine" visible="{= ${form>/write} &amp;&amp; ${form>/AssigneeID} !== ${form>/me} }"/>
+			</form:SimpleForm>
+			<form:SimpleForm editable="true" layout="ColumnLayout" columnsXL="2" columnsL="2" columnsM="2" visible="{= !${form>/ID} }">
+				<core:Title text="{i18n>tn.files}"/>
+				<Label text="{i18n>tn.addFiles}"/><u:FileUploader id="ticketFiles" name="files" buttonOnly="true" multiple="true" icon="sap-icon://attachment" buttonText="{i18n>tn.chooseFiles}" change=".onFormFiles"/>
+				<Label text="{i18n>tn.chosen}" visible="{= ${form>/files}.length > 0 }"/><Text id="ticketFileNames" class="nxWideField" visible="{= ${form>/files}.length > 0 }" text="{path: 'form>/files', formatter: '.formFiles'}"/><Button text="{i18n>tn.clearFiles}" icon="sap-icon://decline" type="Transparent" press=".onClearFormFiles" visible="{= ${form>/files}.length > 0 }"/>
+				<core:Title text="{i18n>tn.note}"/>
+				<Label text="{i18n>tn.noteLabel}" visible="{form>/internal}"/><TextArea visible="{form>/internal}" value="{form>/note}" rows="3" growing="true" growingMaxLines="10" width="100%" maxLength="10000" placeholder="{i18n>tn.noteHint}"/>
 			</form:SimpleForm>
 		</nx:content>
-		<nx:beginButton><Button id="saveTicket" text="{= ${form>/ID} ? ${i18n>save} : ${i18n>create} }" type="Emphasized" press=".onSaveTicket"/></nx:beginButton>
-		<nx:endButton><Button text="{i18n>cancel}" press=".onCloseDialog"/></nx:endButton>
+		<nx:side>
+			<VBox renderType="Bare" class="nxAside">
+				<VBox id="ticketCustomer" renderType="Bare" class="nxAside" visible="{= !!${form>/internal} }"/>
+				<VBox renderType="Bare" class="nxCard" visible="{= !!${form>/matrix} }">
+					<Title text="{i18n>tn.targets}" level="H2"/>
+					<ObjectStatus inverted="true" text="{parts: ['form>/matrix', 'form>/Impact', 'form>/Urgency'], formatter: '.formPriority'}" state="{parts: ['form>/matrix', 'form>/Impact', 'form>/Urgency'], formatter: '.formPriorityState'}"/>
+					<VBox renderType="Bare" class="nxPair" visible="{= !!${form>/sla} }">
+						<Label text="{i18n>tn.response}"/><Text text="{parts: ['form>/matrix', 'form>/Impact', 'form>/Urgency', 'form>/sla/response'], formatter: '.formTarget'}"/>
+						<Label text="{i18n>tn.resolution}"/><Text text="{parts: ['form>/matrix', 'form>/Impact', 'form>/Urgency', 'form>/sla/resolution'], formatter: '.formTarget'}"/>
+						<Label text="{i18n>cx.sla}"/><Text text="{form>/sla/name}"/>
+					</VBox>
+					<Text class="nxMuted" text="{i18n>tn.targetsHint}"/>
+				</VBox>
+				<VBox renderType="Bare" class="nxCard" visible="{= ${form>/suggestions}.length + ${form>/similar/own}.length + ${form>/similar/others}.length + ${form>/similar/majors}.length + ${form>/similar/knownErrors}.length > 0 }">
+					<Title text="{i18n>tn.hints}" level="H2"/>
+					<VBox renderType="Bare" items="{path: 'form>/similar/majors', templateShareable: false}"><MessageStrip type="Error" showIcon="true" text="{i18n>dsk.major} {form>title}"/></VBox>
+					<VBox renderType="Bare" visible="{= ${form>/similar/own}.length > 0 }"><Label text="{i18n>dsk.similar}" wrapping="true"/><VBox renderType="Bare" items="{path: 'form>/similar/own', templateShareable: false}"><Link text="{form>number} {form>title}" href="#/tickets/{form>id}" target="_blank" wrapping="true"/></VBox></VBox>
+					<VBox renderType="Bare" visible="{= ${form>/similar/others}.length > 0 }"><Label text="{i18n>dsk.others}" wrapping="true"/><VBox renderType="Bare" items="{path: 'form>/similar/others', length: 5, templateShareable: false}"><Link text="{form>number} {form>title}" href="#/tickets/{form>id}" target="_blank" wrapping="true"/></VBox></VBox>
+					<VBox renderType="Bare" visible="{= ${form>/similar/knownErrors}.length > 0 }"><Label text="{i18n>tn.knownErrors}"/><VBox renderType="Bare" items="{path: 'form>/similar/knownErrors', templateShareable: false}"><Link text="{form>number} {form>title}" href="#/problems/{form>id}" target="_blank" wrapping="true"/></VBox></VBox>
+					<VBox renderType="Bare" visible="{= ${form>/suggestions}.length > 0 }"><Label text="{i18n>kb.suggestions}"/><VBox renderType="Bare" items="{path: 'form>/suggestions', templateShareable: false}"><Link text="{form>title}" href="#/knowledge/article/{form>id}" target="_blank" tooltip="{form>summary}" wrapping="true"/></VBox></VBox>
+				</VBox>
+			</VBox>
+		</nx:side>
+		<nx:buttons>
+			<Button id="saveTicketNext" text="{i18n>tn.saveNext}" press=".onSaveTicketNext" visible="{= !${form>/ID} &amp;&amp; !!${form>/write} }"/>
+			<Button id="saveTicket" text="{= ${form>/ID} ? ${i18n>save} : ${i18n>createTicket} }" type="Emphasized" press=".onSaveTicket"/>
+			<Button text="{i18n>cancel}" press=".onCloseDialog"/>
+		</nx:buttons>
 	</nx:FormPage>
 </core:FragmentDefinition>

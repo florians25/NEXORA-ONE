@@ -5216,6 +5216,197 @@
         }
       }
     },
+    "/api/v1/service-orders/{id}/copy": {
+      "post": {
+        "summary": "Auftrag kopieren oder mit followUp als Folgeauftrag weiterführen; verweist dann auf den ursprünglichen Auftrag",
+        "tags": [
+          "orders"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [],
+                "properties": {
+                  "title": {
+                    "type": "string",
+                    "maxLength": 200
+                  },
+                  "dueOn": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "date"
+                  },
+                  "followUp": {
+                    "type": "boolean"
+                  },
+                  "assets": {
+                    "type": "boolean"
+                  },
+                  "checklist": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/service-orders/{id}/quote": {
+      "post": {
+        "summary": "Angebot oder Kostenvoranschlag für den Kunden des Auftrags beginnen und mit ihm verknüpfen",
+        "tags": [
+          "orders"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [],
+                "properties": {
+                  "estimate": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/service-orders/{id}/repair": {
+      "post": {
+        "summary": "Gerät aus dem Auftrag in die Werkstatt nehmen",
+        "tags": [
+          "orders"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "symptom"
+                ],
+                "properties": {
+                  "ciId": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "deviceName": {
+                    "type": "string",
+                    "maxLength": 200
+                  },
+                  "serialNumber": {
+                    "type": "string",
+                    "maxLength": 100
+                  },
+                  "symptom": {
+                    "type": "string",
+                    "maxLength": 5000,
+                    "minLength": 1
+                  },
+                  "accessories": {
+                    "type": "string",
+                    "maxLength": 2000
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/service-orders/{id}/sheet.pdf": {
+      "get": {
+        "summary": "Arbeitsauftrag als PDF für den Einsatz: Anschrift, Zugang, Geräte, Aufgaben, Material und Platz für Zeiten und Unterschrift",
+        "tags": [
+          "orders"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
     "/api/v1/client-errors": {
       "post": {
         "summary": "Eine Seite der Oberfläche ließ sich nicht anzeigen; der Grund kommt ins Protokoll des Servers",
@@ -15927,7 +16118,8 @@
                         "type": "string",
                         "enum": [
                           "incident",
-                          "request"
+                          "request",
+                          "material"
                         ]
                       },
                       "title": {
@@ -34885,7 +35077,7 @@
     },
     "/api/v1/service-orders/{id}/material": {
       "get": {
-        "summary": "Entnahmen, Rückgaben und Reservierungen eines Serviceauftrags",
+        "summary": "Gemeldeter Bedarf, Entnahmen, Rückgaben und Reservierungen eines Serviceauftrags",
         "tags": [
           "deliveries"
         ],
@@ -36122,6 +36314,50 @@
         }
       }
     },
+    "/api/v1/tickets/{id}/materials/supply": {
+      "post": {
+        "summary": "Material der Anforderung besorgen: alle offenen Positionen mit Artikel gehen in einen Kundenauftrag. Verlangt zusätzlich sales.write",
+        "tags": [
+          "supply"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "operationId"
+                ],
+                "properties": {
+                  "operationId": {
+                    "type": "string",
+                    "format": "uuid"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
     "/api/v1/parts-flow/cover": {
       "post": {
         "summary": "Ware für einen Kundenauftrag sichern: reserviert, was da ist, und meldet den Rest als Bedarf; schon Bestelltes und Angefordertes zählt mit",
@@ -37147,25 +37383,11 @@
         }
       }
     },
-    "/api/v1/repairs/board": {
+    "/api/v1/repairs/overview": {
       "get": {
-        "summary": "Werkstatttafel: offene Reparaturen je Status, dringende zuerst",
+        "summary": "Offene Reparaturen: Anzahl je Status, überfällig und mit fehlenden Teilen",
         "tags": [
           "repair"
-        ],
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "enum": [
-                "true",
-                "false"
-              ]
-            },
-            "in": "query",
-            "name": "mine",
-            "required": false
-          }
         ],
         "responses": {
           "200": {
@@ -54964,7 +55186,8 @@
                     "type": "string",
                     "enum": [
                       "incident",
-                      "request"
+                      "request",
+                      "material"
                     ]
                   },
                   "title": {
@@ -54989,6 +55212,35 @@
                     "items": {
                       "type": "string",
                       "format": "uuid"
+                    }
+                  },
+                  "materials": {
+                    "type": "array",
+                    "maxItems": 20,
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "name",
+                        "quantity"
+                      ],
+                      "properties": {
+                        "name": {
+                          "type": "string",
+                          "maxLength": 200
+                        },
+                        "quantity": {
+                          "type": "string",
+                          "maxLength": 16
+                        },
+                        "deviceId": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "format": "uuid"
+                        }
+                      }
                     }
                   },
                   "impact": {

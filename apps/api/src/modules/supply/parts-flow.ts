@@ -66,6 +66,26 @@ async function serviceLines(c: Client, taskId: string): Promise<Line[]> {
 }
 
 const EMPTY = (q: string) => compare(q, "0") <= 0;
+
+/** Kundenauftrag zum Ticket: vorhandener Bestand wird reserviert, der Rest als Bedarf gemeldet */
+async function supplyTicket(c: Client, p: Principal, taskId: string, items: { productId: string; quantity: string }[], field: (i: number, name: string) => string): Promise<{ id: string; number: string }> {
+  const t = (await c.query("SELECT t.id, t.number, t.title, t.status, t.partner_id, t.site_id, t.contact_id, b.payment_term_id FROM task t JOIN business_partner b ON b.id = t.partner_id WHERE t.id = $1 FOR UPDATE OF t", [taskId])).rows[0];
+  if (!t) throw new AppError(404, "NOT_FOUND");
+  if (["closed", "cancelled"].includes(t.status)) throw new AppError(409, "STATE_INVALID");
+  const day = await today(c), lines = [];
+  for (const [i, x] of items.entries()) {
+    const product = await loadProduct(c, x.productId);
+    if (!product.stocked) throw invalid(field(i, "productId"), "PRODUCT_NOT_STOCKED");
+    if (!isQuantity(x.quantity) || EMPTY(x.quantity) || (product.tracking === "serial" && !isWhole(x.quantity))) throw invalid(field(i, "quantity"));
+    const price = await priceFor(c, product, t.partner_id, x.quantity, day);
+    lines.push(complete({ kind: "item", productId: product.id, name: product.name, description: product.description, quantity: x.quantity, unit: product.unit, unitCode: product.unit_code, taxClass: product.tax_class, unitPrice: price.unitPrice, discountPercent: price.discountPercent }));
+  }
+  const order = await openOrder(c, p, { partnerId: t.partner_id, contactId: t.contact_id, siteId: t.site_id, title: t.title, customerReference: t.number, paymentTermId: t.payment_term_id, day }, lines);
+  await linkDocuments(c, p, { type: "ticket", id: t.id }, { type: "order", id: order.id });
+  await coverOrder(c, p, order.id, order.number, t.partner_id, `Ticket ${t.number}`);
+  return { id: order.id, number: order.number };
+}
+
 /** Wo das Teil gerade steht; daraus leitet die Oberfläche den nächsten Schritt ab. */
 export function stageOf(l: Pick<Line, "quantity" | "reserved" | "done" | "missing" | "requested" | "purchases">): "done" | "ready" | "ordered" | "draft" | "requested" | "missing" {
   if (compare(l.done, l.quantity) >= 0) return "done";
@@ -154,21 +174,23 @@ export async function partsFlowPlugin(app: FastifyInstance, { db }: { db: Databa
     const p = internal(requirePrincipal(req)), { operationId, items } = req.body as { operationId: string; items: { productId: string; quantity: string }[] };
     requirePermission(p, "sales.write");
     return reply.code(201).send(await db.asPrincipal(p, (c) => once(c, p, operationId, "ticket.parts", { ticket: idOf(req), items }, async () => {
-      const t = (await c.query("SELECT t.id, t.number, t.title, t.status, t.partner_id, t.site_id, t.contact_id, b.payment_term_id FROM task t JOIN business_partner b ON b.id = t.partner_id WHERE t.id = $1 FOR UPDATE OF t", [idOf(req)])).rows[0];
-      if (!t) throw new AppError(404, "NOT_FOUND");
-      if (["closed", "cancelled"].includes(t.status)) throw new AppError(409, "STATE_INVALID");
-      const day = await today(c), lines = [];
-      for (const [i, x] of items.entries()) {
-        const product = await loadProduct(c, x.productId);
-        if (!product.stocked) throw invalid(`items/${i}/productId`, "PRODUCT_NOT_STOCKED");
-        if (!isQuantity(x.quantity) || EMPTY(x.quantity) || (product.tracking === "serial" && !isWhole(x.quantity))) throw invalid(`items/${i}/quantity`);
-        const price = await priceFor(c, product, t.partner_id, x.quantity, day);
-        lines.push(complete({ kind: "item", productId: product.id, name: product.name, description: product.description, quantity: x.quantity, unit: product.unit, unitCode: product.unit_code, taxClass: product.tax_class, unitPrice: price.unitPrice, discountPercent: price.discountPercent }));
-      }
-      const order = await openOrder(c, p, { partnerId: t.partner_id, contactId: t.contact_id, siteId: t.site_id, title: t.title, customerReference: t.number, paymentTermId: t.payment_term_id, day }, lines);
-      await linkDocuments(c, p, { type: "ticket", id: t.id }, { type: "order", id: order.id });
-      await coverOrder(c, p, order.id, order.number, t.partner_id, `Ticket ${t.number}`);
-      return { id: order.id, number: order.number };
+      return supplyTicket(c, p, idOf(req), items, (i, field) => `items/${i}/${field}`);
+    })));
+  });
+
+  app.post("/api/v1/tickets/:id/materials/supply", {
+    config: { permission: "stock.write" }, schema: { tags, summary: "Material der Anforderung besorgen: alle offenen Positionen mit Artikel gehen in einen Kundenauftrag. Verlangt zusätzlich sales.write", params: idParams, body: op({}) },
+  }, async (req, reply) => {
+    const p = internal(requirePrincipal(req)), { operationId } = req.body as { operationId: string }, id = idOf(req);
+    requirePermission(p, "sales.write");
+    return reply.code(201).send(await db.asPrincipal(p, (c) => once(c, p, operationId, "ticket.materials", { ticket: id }, async () => {
+      // Das Ticket zuerst sperren: Zwei gleichzeitige Aufrufe bestellten sonst doppelt
+      if (!(await c.query("SELECT 1 FROM task WHERE id = $1 FOR UPDATE", [id])).rowCount) throw new AppError(404, "NOT_FOUND");
+      const open = (await c.query(`SELECT id, product_id AS "productId", quantity::text FROM task_material WHERE task_id = $1 AND order_id IS NULL AND product_id IS NOT NULL ORDER BY position FOR UPDATE`, [id])).rows as { id: string; productId: string; quantity: string }[];
+      if (!open.length) throw new AppError(409, "MATERIAL_WITHOUT_PRODUCT");
+      const order = await supplyTicket(c, p, id, open, (i, field) => `materials/${open[i]!.id}/${field}`);
+      await c.query("UPDATE task_material SET order_id = $2 WHERE id = ANY($1::uuid[])", [open.map((x) => x.id), order.id]);
+      return order;
     })));
   });
 

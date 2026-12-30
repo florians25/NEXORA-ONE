@@ -9,7 +9,7 @@ import { Dialog, LongText, PickFiles } from "../components/form";
 import { useFiles, type Attachment } from "../components/useFiles";
 import { announce, run } from "../lib/feedback";
 import { openTab } from "../lib/open";
-import { dateTime, day, ticketStatus } from "../lib/format";
+import { dateTime, day, decimal, ticketStatus } from "../lib/format";
 import { lookup, t } from "../lib/i18n";
 import { may, session } from "../lib/session";
 import { useForm } from "../lib/useForm";
@@ -29,7 +29,7 @@ interface Urgent { possible: boolean; open: { at: string; name: string } | null 
 interface Reason { action: string; status: string }
 
 async function load(id: string) {
-  const [ticket, transitions, timeline, devices, extras, rating, custom, approvals, urgent] = await Promise.all([
+  const [ticket, transitions, timeline, devices, extras, rating, custom, approvals, urgent, materials] = await Promise.all([
     request<Data>("GET", `${O}/Tickets(${id})?$expand=Site($select=Name),Messages,Request`),
     request<{ value: string[] }>("GET", `/api/v1/tickets/${id}/transitions`),
     request<{ value: Event[] }>("GET", `/api/v1/tickets/${id}/timeline`),
@@ -39,11 +39,12 @@ async function load(id: string) {
     request<{ fields: { label: string; type: string; value: string }[] }>("GET", `/api/v1/custom-values/ticket/${id}`),
     request<{ value: Approval[] }>("GET", `/api/v1/portal/tickets/${id}/approvals`),
     request<Urgent>("GET", `/api/v1/portal/tickets/${id}/escalation`),
+    request<{ value: { ID: string; Name: string; Quantity: string; Unit: string; Ci: { Name: string } | null }[] }>("GET", `${O}/Tickets(${id})/Materials?$expand=Ci($select=Name)`),
   ]);
   const open = approvals.value.filter((a) => a.status === "open");
   const { Status: status } = ticket, can = (to: string) => transitions.value.includes(to), create = may("ticket.create");
   return {
-    ticket, extras, rating, urgent, approvals: approvals.value, events: timeline.value, devices: devices.value.flatMap((d) => d.Ci ?? []), fields: custom.fields.filter((f) => f.value),
+    ticket, extras, rating, urgent, materials: materials.value, approvals: approvals.value, events: timeline.value, devices: devices.value.flatMap((d) => d.Ci ?? []), fields: custom.fields.filter((f) => f.value),
     canReply: !FINAL.includes(status) && create, canWithdraw: can("cancelled"),
     todo: status === "resolved" && can("closed") ? "confirm" : status === "approval" && can("in_progress") ? "approval" : status === "waiting" && ticket.WaitReason === "customer" && create && !open.length ? "answer" : "",
   };
@@ -130,7 +131,7 @@ export function TicketPage({ id }: PageProps) {
     await page.reload();
   };
 
-  return <Page page={page}>{({ ticket, extras, rating, urgent, approvals, events, devices, fields, canReply, canWithdraw, todo }) => <>
+  return <Page page={page}>{({ ticket, extras, rating, urgent, materials, approvals, events, devices, fields, canReply, canWithdraw, todo }) => <>
     <Back to="#/tickets">{t("por.backToTickets")}</Back>
     <div><h1>{ticket.Title}</h1><Meta><Status id="ticket--status" {...ticketStatus(ticket.Status, ticket.WaitReason)}/><Muted>{ticket.Number}</Muted><Muted>{lookup("por.type.", ticket.Type)}</Muted></Meta></div>
     <Steps {...progress(ticket.Status, events)}/>
@@ -149,6 +150,7 @@ export function TicketPage({ id }: PageProps) {
     <RatingCard id={id} data={rating} onDone={page.reload}/>
     <div className="nx-columns">
       <div className="nx-stack">
+        {materials.length > 0 && <Card><List title={t("por.materials")} items={materials.map((m) => ({ ...m, id: m.ID }))}>{(m) => <><span>{`${decimal(m.Quantity)} ${m.Unit} ${m.Name}`.replace(/ +/g, " ")}</span>{m.Ci && <Muted>{m.Ci.Name}</Muted>}</>}</List></Card>}
         <Card title={t("por.conversation")} titleId="talk-title">
           <ul className="nx-talk" role="list" aria-labelledby="talk-title">{entries(ticket, events).map((e, i) => (e.kind === "event"
             ? <li key={i} className="nx-event">{`${e.text} (${dateTime(e.at)})`}</li>

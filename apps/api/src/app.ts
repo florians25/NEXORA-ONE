@@ -33,6 +33,7 @@ import { knowledgePlugin } from "./modules/knowledge.ts";
 import { mobilePlugin } from "./modules/mobile/index.ts";
 import { model } from "./modules/model.ts";
 import { operationsPlugin } from "./modules/operations/index.ts";
+import { orderFunctionsPlugin } from "./modules/order-functions.ts";
 import { ordersPlugin } from "./modules/orders.ts";
 import { portalPlugin } from "./modules/portal.ts";
 import { labelsPlugin } from "./modules/labels.ts";
@@ -133,6 +134,7 @@ export async function buildApp(config: Config, db: Database) {
   await app.register(cmdbPlugin, { db });
   await app.register(catalogPlugin, { db });
   await app.register(ordersPlugin, { db });
+  await app.register(orderFunctionsPlugin, { db, odata: new ODataService(model, db) });
   await app.register(navigationPlugin, { db });
   await app.register(schedulingPlugin, { db, config });
   await app.register(timePlugin, { db });

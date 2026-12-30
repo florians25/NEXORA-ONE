@@ -6,7 +6,8 @@ import { subset, type Font } from "./font.ts";
 import { barcode, MODULES, parse } from "./forms.ts";
 
 // PDF/A-3b ohne Bibliothek: eine Festbreitenschrift und Balken. Ergibt das Druckbild eines Nadeldruckers auf A4, 5 % größer als dessen 12 Zeichen und 6 Zeilen je Zoll.
-const WIDTH = 595.28, HEIGHT = 841.89, PITCH = 6.3, LEADING = 12.6, MODULE = PITCH / MODULES, MM = 72 / 25.4;
+export const COLUMN = 6.3;
+const WIDTH = 595.28, HEIGHT = 841.89, PITCH = COLUMN, LEADING = 12.6, MODULE = PITCH / MODULES, MM = 72 / 25.4;
 const LEFT = 25 * MM, TOP = HEIGHT - 36;
 /** Falzmarken und Lochmarke nach DIN 5008, Form B: Abstand von oben und Länge in Millimetern */
 const MARKS = [[105, 5], [148.5, 8], [210, 5]] as const;
@@ -14,6 +15,20 @@ const MARKS = [[105, 5], [148.5, 8], [210, 5]] as const;
 const literal = (text: string) => `(${text.replace(/[\\()]/g, "\\$&").replace(/[^\x20-\x7e\xa1-\xff]/g, "?")})`;
 const n = (v: number) => v.toFixed(2), escape = (t: string) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 export interface PdfOptions { /** Brief für das Fensterkuvert: mit Falz- und Lochmarken */ letter?: boolean | /** Blätter, mit denen ein Brief beginnt */ number[]; /** festgeschriebene ZUGFeRD-Datei, unverändert eingebettet */ xml?: Uint8Array | undefined; now?: Date }
+
+/** Was auf einem Blatt steht, in Punkten von oben links; y ist die Grundlinie. PDF und direkter Druck zeichnen dasselbe. */
+export interface Drawing { rows: { x: number; y: number; text: string; bold: boolean; wide: boolean }[]; small: { x: number; y: number; text: string }[]; bars: { x: number; y: number; width: number; height: number }[]; marks: { x: number; y: number; width: number }[] }
+export const startsLetter = (letter: PdfOptions["letter"], page: number) => (Array.isArray(letter) ? letter.includes(page) : Boolean(letter) && !page);
+export function drawing(page: string[], letter: boolean): Drawing {
+  const rows = page.map(parse), top = HEIGHT - TOP, codes = rows.flatMap((line, y) => line.codes.map((c) => ({ ...c, y, x: LEFT + c.col * PITCH })));
+  return {
+    rows: rows.map((r, y) => ({ x: LEFT, y: top + y * LEADING, text: r.text, bold: r.bold, wide: r.wide })).filter((r) => r.text.trim()),
+    small: codes.filter((c) => !c.rows).map((c) => ({ x: c.x, y: top + c.y * LEADING, text: c.value })),
+    // Striche als gefüllte Rechtecke, oben und unten mit etwas Abstand zu den Textzeilen
+    bars: codes.filter((c) => c.rows).flatMap((c) => { let { x } = c; return barcode(c.value)!.flatMap((w, k) => { const at = x; x += w * MODULE; return k % 2 ? [] : [{ x: at, y: top + c.y * LEADING - 6, width: w * MODULE, height: c.rows * LEADING - 3 }]; }); }),
+    marks: letter ? MARKS.map(([y, w]) => ({ x: 4 * MM, y: y * MM, width: w * MM })) : [],
+  };
+}
 
 let fonts: Font[] | null = null;
 const loadFonts = () => (fonts ??= (["mono.ttf", "mono-bold.ttf"] as const).map((f) => subset(asset(f), Array.from({ length: 224 }, (_, i) => i + 32))));
@@ -48,13 +63,11 @@ ${o.xml ? facturX("EN 16931") : ""}
   for (const [i, page] of pages.entries()) {
     let bold = false;
     const rows = page.map(parse), text = rows.map((line) => { const font = line.bold === bold ? "" : `/F${line.bold ? 2 : 1} ${size.toFixed(4)} Tf `; bold = line.bold; return `${font}${line.wide ? `200 Tz ${literal(line.text)} Tj 100 Tz` : `${literal(line.text)} Tj`} T*`; }).join("\n");
-    const codes = rows.flatMap((line, y) => line.codes.map((c) => ({ ...c, y, x: LEFT + c.col * PITCH })));
-    const small = codes.filter((c) => !c.rows).map((c) => `BT /F1 ${(size * 0.6).toFixed(4)} Tf ${n(c.x)} ${n(TOP - c.y * LEADING)} Td ${literal(c.value)} Tj ET\n`).join("");
-    // Striche als gefüllte Rechtecke, oben und unten mit etwas Abstand zu den Textzeilen
-    const bars = codes.filter((c) => c.rows).flatMap((c) => { let { x } = c; return barcode(c.value)!.flatMap((w, k) => { const at = x; x += w * MODULE; return k % 2 ? [] : [`${n(at)} ${n(TOP + 9 - (c.y + c.rows) * LEADING)} ${n(w * MODULE)} ${n(c.rows * LEADING - 3)} re`]; }); });
-    const marks = (Array.isArray(o.letter) ? o.letter.includes(i) : o.letter && !i) ? MARKS.map(([y, w]) => `${n(4 * MM)} ${n(HEIGHT - y * MM)} m ${n((4 + w) * MM)} ${n(HEIGHT - y * MM)} l S`) : [];
+    const { small, bars, marks } = drawing(page, startsLetter(o.letter, i));
+    const under = (y: number) => n(HEIGHT - y), notes = small.map((c) => `BT /F1 ${(size * 0.6).toFixed(4)} Tf ${n(c.x)} ${under(c.y)} Td ${literal(c.text)} Tj ET\n`).join("");
+    const boxes = bars.map((b) => `${n(b.x)} ${under(b.y + b.height)} ${n(b.width)} ${n(b.height)} re`), folds = marks.map((m) => `${n(m.x)} ${under(m.y)} m ${n(m.x + m.width)} ${under(m.y)} l S`);
     put(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${WIDTH} ${HEIGHT}] /Resources << /Font << /F1 4 0 R /F2 7 0 R >> >> /Contents ${first + i * 2 + 1} 0 R >>`);
-    stream("", Buffer.from(`BT\n/F1 ${size.toFixed(4)} Tf ${LEADING} TL ${n(LEFT)} ${n(TOP)} Td\n${text}\nET\n${small}${bars.length ? `0 g\n${bars.join("\n")}\nf\n` : ""}${marks.length ? `0.4 w\n${marks.join("\n")}\n` : ""}`, "latin1"), false);
+    stream("", Buffer.from(`BT\n/F1 ${size.toFixed(4)} Tf ${LEADING} TL ${n(LEFT)} ${n(TOP)} Td\n${text}\nET\n${notes}${boxes.length ? `0 g\n${boxes.join("\n")}\nf\n` : ""}${folds.length ? `0.4 w\n${folds.join("\n")}\n` : ""}`, "latin1"), false);
   }
   let out = "%PDF-1.7\n%\xe2\xe3\xcf\xd3\n";
   const at = objects.map((body, i) => { const start = out.length; out += `${i + 1} 0 obj\n${body}\nendobj\n`; return start; }), xref = out.length, id = createHash("md5").update(out, "latin1").digest("hex");

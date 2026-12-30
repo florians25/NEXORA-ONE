@@ -223,3 +223,5 @@ h5 { @include type-style("heading-compact-01"); }
 // Kassenbon vom QR-Code
 .nx-bon { list-style: none; li { padding: $spacing-03 0; border-block-end: 1px solid $border-subtle-01; } .nx-muted { display: block; } }
 .nx-bon-sum { @include type-style("heading-03"); }
+// Positionen einer Materialanforderung
+.nx-materials { list-style: none; display: flex; flex-direction: column; gap: $spacing-06; li { display: grid; gap: $spacing-05; align-items: start; @include breakpoint(md) { grid-template-columns: minmax(0, 1fr) 6rem minmax(0, 14rem) $spacing-08; } } .cds--popover-container, .cds--icon-tooltip { @include breakpoint(md) { margin-block-start: $spacing-06; } } }

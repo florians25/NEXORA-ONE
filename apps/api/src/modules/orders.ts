@@ -75,6 +75,8 @@ export const orders: Model = {
       CompletedAt: at("completed_at", nullable),
       ClosedAt: at("closed_at", { ...nullable, ...internal }),
       CreatedByName: text("created_by_name", 200, { ...computed, ...internal }),
+      CustomerOrderNo: text("customer_order_no", 100), CustomerUser: text("customer_user", 100), CustomerCostCenter: text("customer_cost_center", 100),
+      OriginID: guid("origin_id", { ...nullable, ...computed, ...internal }),
       CustomValues: customValues("order", "order.internal"),
       ...stamps,
     },
@@ -83,6 +85,7 @@ export const orders: Model = {
       Ticket: one("Tickets", "TicketID"), Lead: one("Agents", "LeadID"), Plan: one("MaintenancePlans", "PlanID"),
       Items: many("ServiceOrderItems", "OrderID"), Assets: many("ServiceOrderAssets", "OrderID"), Qualifications: many("ServiceOrderQualifications", "OrderID"),
       Positions: many("ServiceOrderPositions", "OrderID"), Appointments: many("Appointments", "OrderID"), Reports: many("ServiceReports", "OrderID"),
+      Notes: many("ServiceOrderNotes", "OrderID"), Origin: one("ServiceOrders", "OriginID"),
     },
     async prepare(c, _p, next, before) {
       if (before && SETTLED_ORDER_STATUSES.includes(before.Status as OrderStatus)) throw new AppError(409, "ORDER_CLOSED");
@@ -125,6 +128,17 @@ export const orders: Model = {
         next.DoneByName = done ? await userName(c, p) : "";
       }
       return [];
+    },
+  },
+  ServiceOrderNotes: {
+    name: "ServiceOrderNotes", type: "ServiceOrderNote", table: "service_order_note", versioned: true, permissions: work, search: ["Body"], defaultOrder: "Pinned desc,CreatedAt desc",
+    properties: { ...id, OrderID: guid("order_id", immutable), PartnerID: guid("partner_id", computed), Body: text("body", 5000), Pinned: flag("pinned"), CreatedByName: text("created_by_name", 200, computed), ...stamps },
+    navigations: { Order: one("ServiceOrders", "OrderID") },
+    async prepare(c, _p, next, before) {
+      defaults(next, { Pinned: false });
+      const issues = required(next, "OrderID", "Body");
+      if (!issues.length && !before) await inheritPartner(c, next);
+      return issues;
     },
   },
   ServiceOrderAssets: {

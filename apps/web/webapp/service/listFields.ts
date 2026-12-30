@@ -148,7 +148,7 @@ export const LISTS: Record<string, ListRules> = {
 					...custom,
 					{ key: "resolved", label: "itm.resolvedPeriod", kind: "period" as const, path: "ResolvedAt" }
 				] : []),
-				{ key: "type", label: "ticketType", kind: "select", initial: "all", path: "Type", options: [any(owner, "view.all"), ...options(owner, "ticketType.", ["incident", "request"])] },
+				{ key: "type", label: "ticketType", kind: "select", initial: "all", path: "Type", options: [any(owner, "view.all"), ...options(owner, "ticketType.", ["incident", "request", "material"])] },
 				{ key: "period", label: "tk.period", kind: "period", path: "CreatedAt" }
 			];
 		},
@@ -236,13 +236,14 @@ export const LISTS: Record<string, ListRules> = {
 		]
 	},
 	repairs: {
-		label: "rep.repairs", route: "repairs", set: "Repairs", permission: "repair.read", modes: true, extra: { mode: "board" },
+		label: "rep.repairs", route: "repairs", set: "Repairs", permission: "repair.read",
 		fields: (owner) => [
 			SEARCH, { key: "status", label: "status", kind: "multi", path: "Status", options: options(owner, "rep.status.", REPAIR_STATUSES) }, PARTNER,
 			{ key: "assignee", label: "rep.assignee", kind: "multi", path: "AssigneeID", options: pick("Agents", "DisplayName") }, { key: "billing", label: "rep.billingLabel", kind: "multi", path: "Billing", options: options(owner, "rep.billing.", ["effort", "flat", "warranty", "contract", "goodwill"]) },
-			{ key: "open", label: "rep.onlyOpen", kind: "check", filter: ([v]) => (v === "1" ? new Filter({ and: true, filters: ["handed_over", "closed", "cancelled"].map((s) => ne("Status", s)) }) : undefined) }, { key: "overdue", label: "rep.overdue", kind: "check", filter: ([v]) => (v === "1" ? eq("Overdue", true) : undefined) }
+			{ key: "open", label: "rep.onlyOpen", kind: "check", initial: "1", filter: ([v], state) => (v === "1" && !state.status ? new Filter({ and: true, filters: ["handed_over", "closed", "cancelled"].map((s) => ne("Status", s)) }) : undefined) }, { key: "overdue", label: "rep.overdue", kind: "check", filter: ([v]) => (v === "1" ? eq("Overdue", true) : undefined) }, { key: "parts", label: "rep.partsMissing", kind: "check", filter: ([v]) => (v === "1" ? eq("PartsMissing", true) : undefined) },
+			{ key: "mine", label: "rep.mine", kind: "check", filter: ([v]) => (v === "1" ? eq("AssigneeID", owner.session().id) : undefined) }
 		],
-		sorts: () => [{ key: "CreatedAt", label: "pur.newestFirst", desc: true }, { key: "PromisedOn", label: "rep.promisedOn", filter: set("PromisedOn") }, { key: "Priority", label: "priority" }, { key: "PartnerName", label: "customer" }]
+		sorts: () => [{ key: "CreatedAt", label: "pur.newestFirst", desc: true }, { key: "StatusSince", label: "rep.longestWait" }, { key: "PromisedOn", label: "rep.promisedOn", filter: set("PromisedOn") }, { key: "Priority", label: "priority" }, { key: "PartnerName", label: "customer" }]
 	},
 	"purchase-orders": {
 		label: "pur.nav.orders", route: "purchaseOrders", set: "PurchaseOrders", permission: "purchase.read",

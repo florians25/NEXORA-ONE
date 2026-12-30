@@ -7,6 +7,7 @@ const NONE: CustomerRefs = { orderNo: "", user: "", costCenter: "" };
 const FIELDS = [["orderNo", "order_reference", "Ihre Bestellung"], ["user", "customer_user", "Anwender"], ["costCenter", "customer_cost_center", "Kostenstelle"]] as const;
 /** Quelle je Vorgangsart; Aufträge und Verträge kennen nur die Bestellnummer */
 export const REFS_SQL = `SELECT id, customer_order_no AS "orderNo", customer_user AS "user", customer_cost_center AS "costCenter" FROM repair_order WHERE id = ANY($1)
+  UNION ALL SELECT id, customer_order_no, customer_user, customer_cost_center FROM service_order WHERE id = ANY($1)
   UNION ALL SELECT id, customer_reference, '', '' FROM sales_document WHERE id = ANY($1) UNION ALL SELECT id, customer_reference, '', '' FROM contract WHERE id = ANY($1)`;
 
 export async function customerRefs(c: Client, ids: (string | null)[]): Promise<Map<string, CustomerRefs>> {

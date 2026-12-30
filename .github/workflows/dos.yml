@@ -39,8 +39,14 @@ jobs:
         with: { name: nexora-dos, path: release }
       - uses: actions/setup-python@v5
         with: { python-version: "3.13" }
-      - run: pip install pywinpty==3.0.2
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+      - run: pip install pywinpty==3.0.2 pymupdf numpy
       - run: python apps/terminal/test/windows/start.py release/nexora-dos.exe
+      - run: npm ci --ignore-scripts
+      - name: Ein Blatt direkt drucken und mit dem PDF vergleichen
+        shell: bash
+        run: mkdir blatt && node apps/terminal/test/windows/print.ts "$(pwd -W)/blatt" && python apps/terminal/test/windows/print.py blatt
   release:
     needs: [build, windows]
     if: ${{ inputs.release }}
@@ -64,7 +70,7 @@ jobs:
               nexora-dos.exe --kasse
               nexora-dos.exe --anzeige
 
-          Der Server muss auf dem Stand dieses Release oder neuer sein. Die EXE ist nicht signiert, Windows SmartScreen warnt deshalb. Automatisch geprüft ist der Start unter Windows bis zur Anmeldung, kein echter Drucker.
+          Der Server muss auf dem Stand dieses Release oder neuer sein. Die EXE ist nicht signiert, Windows SmartScreen warnt deshalb. Automatisch geprüft sind der Start unter Windows bis zur Anmeldung und der direkte Druck über den PDF-Drucker von Windows, kein Drucker mit Papier.
 
           Anleitung: `docs/module/terminal.md`
           TEXT

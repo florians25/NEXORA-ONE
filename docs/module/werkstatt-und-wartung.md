@@ -7,7 +7,7 @@
 - **Statusmodell** von „Angemeldet“ bis „Abgeschlossen“ mit Pflichtangaben und Freigaben je Status. Sonderausgänge: ohne Fehler, nicht reparierbar, abgelehnt, storniert, beim Hersteller.
 - **Vorlagen** für Reparaturen, die sich wiederholen: Diagnose, Arbeiten, Prüfpunkte, Teile und Festpreis mit einem Klick. Eigene Angaben und ein vereinbarter Preis bleiben stehen.
 - **Mehrere Geräte annehmen**: gemeinsamer Kunde und auf Wunsch ein gemeinsames Ticket, danach ein Etikett je Gerät. Entweder werden alle angelegt oder keins.
-- **An Abholung erinnern**: von Hand oder nach einstellbaren Tagen, automatisch höchstens dreimal. Gezählt wird nur, was wirklich hinausgeht. Die Werkstatttafel zeigt, seit wie vielen Tagen ein Gerät bereitsteht.
+- **An Abholung erinnern**: von Hand oder nach einstellbaren Tagen, automatisch höchstens dreimal. Gezählt wird nur, was wirklich hinausgeht. Die Übersicht zeigt, seit wie vielen Tagen ein Gerät bereitsteht.
 - **Nachbesserung**: Kommt dasselbe Gerät innerhalb der eingestellten Monate wieder, weist die Reparatur auf die frühere hin. Ob es eine Nachbesserung ist, entscheidet immer ein Mensch.
 - **Diagnose** mit Fehlercodes, Prüfpunkten und Messwerten. Der Server bewertet Messwerte gegen ihre Grenzen.
 - **Kostenvoranschlag** in unveränderlichen Fassungen als PDF. Der Kunde nimmt im Portal an oder lehnt ab; eine Entscheidung am Telefon oder vor Ort lässt sich erfassen. Mehrkosten über der Freigabe verlangen eine neue Freigabe. Liegen die erfassten Teile, Zeiten und Kosten deutlich darüber (Schwelle unter Firmendaten, Voreinstellung 15 %), warnt die Reparatur in einem Satz, Zuständige erhalten einmal einen Hinweis in der Glocke, und „Kunde informiert" hält Zeitpunkt und Person fest. Danach bleibt die Warnung still, bis die Summe erneut um die Schwelle steigt. An Kunden geht nichts; siehe [Vertrieb](vertrieb.md).
@@ -25,7 +25,7 @@
 - **Abrechnung von selbst**: Mit „Abholbereit“ steht die Reparatur im Fakturavorrat, mit Bestellnummer, Anwender und Kostenstelle des Kunden. Ist keine Arbeitszeit und keine Fremdleistung erfasst, werden die Dienstleistungen des angenommenen Voranschlags berechnet. Die Angaben des Kunden lassen sich bis zum Abschluss nachtragen.
 - **Rückgabe** mit Reparaturbericht und Unterschrift. Löschung und Entsorgung nur nach protokollierter Freigabe.
 - **Wartungspläne** je Gerät, Vertrag oder Standort nach Kalender, Zählerstand („alle 25.000 Seiten“) oder Grenzwert („Toner unter 20 %“), mit Teilebedarf, Eskalation und Protokoll.
-- **Oberfläche**: Werkstatttafel, Listen, Reparaturseite, Wartungskalender, Ersatzteile, Auswertung mit Einzelnachweis, Historie am Gerät.
+- **Oberfläche**: Übersicht mit Statusleiste (jeder Stand mit Anzahl, ein Klick filtert) und je Gerät Status mit Dauer, nächster Schritt, fehlende Teile, Frist, Techniker und Lagerplatz; dazu Listen, Reparaturseite, Wartungskalender, Ersatzteile, Auswertung mit Einzelnachweis, Historie am Gerät.
 - **Kundenportal**: Stand der Reparatur, Voranschlag, Löschfreigabe, Belege und freigegebene Fotos.
 
 ### Teile von Bedarf bis Einbau
@@ -102,7 +102,7 @@ Alle Tabellen haben `tenant_id`, Row Level Security, zusammengesetzte Fremdschl�
 - **Schriftband** (unter 26 mm Höhe): QR-Code ohne Strichcode. Der Rand bleibt frei, weil der Druckkopf ihn nicht erreicht (auf 24 mm etwa 3 mm je Seite). Auf 12 mm passen Nummer, Kunde und Gerät, der Fehler erst ab 18 mm; dort enthält der QR-Code nur die Nummer für das Scanfeld.
 - Größe und Sofortdruck merkt sich der Browser, weil der Drucker am Arbeitsplatz hängt.
 - **Drucken** läuft über das Druckfenster des Browsers und den Druckertreiber: Etikettendrucker wählen, Papierformat wie das Material, 100 %, keine Ränder, bei Bändern Querformat und die Länge wie gewählt. „Nach der Annahme" öffnet das Druckfenster von selbst. Ganz ohne Druckfenster druckt Chrome oder Edge mit dem Startparameter `--kiosk-printing` auf den Standarddrucker.
-- **Scannen:** Das Feld „Etikett scannen" über der Werkstatttafel öffnet die Reparatur zu Auftrags-, Ticket- oder Seriennummer. Es genügt ein Handscanner, der als Tastatur arbeitet.
+- **Scannen:** Das Feld „Etikett scannen" neben der Überschrift „Reparaturen“ öffnet die Reparatur zu Auftrags-, Ticket- oder Seriennummer. Es genügt ein Handscanner, der als Tastatur arbeitet.
 - **Geprüft:** Ein unabhängiger Decoder liest beide Codes in allen Größen bei 203 dpi. Auf einem echten Etikettendrucker ist noch nichts gedruckt worden.
 - **Datenschutz:** Kundenname und Fehlertext stehen lesbar auf dem Gerät. Vor dem Versand an Hersteller das Etikett entfernen oder überkleben.
 

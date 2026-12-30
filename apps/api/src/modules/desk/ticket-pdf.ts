@@ -8,7 +8,7 @@ export interface TicketPaper {
   /** Mit internen Notizen; dann trägt jede Seite einen Hinweis */
   internal: boolean; printedBy: string; tenant: PaperTenant;
 }
-const TYPES: Record<string, string> = { incident: "Störung", request: "Anfrage" };
+const TYPES: Record<string, string> = { incident: "Störung", request: "Serviceanfrage", material: "Materialanforderung" };
 const STATUS: Record<string, string> = { new: "Neu", approval: "Zur Genehmigung", in_progress: "In Arbeit", waiting: "Wartet", resolved: "Gelöst", closed: "Abgeschlossen", rejected: "Abgelehnt", cancelled: "Storniert" };
 
 /** Ein Ticket zum Weitergeben: Meldung, Verlauf und Lösung. */

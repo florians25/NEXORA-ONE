@@ -203,20 +203,8 @@ export default class Asset extends AssetBase {
 	onOpenRepair(event: ListItemBase$PressEvent) { this.router().navTo("repair", { id: event.getSource().data("ref") as string }); }
 	onOpenOrder(event: ListItemBase$PressEvent) { this.router().navTo("order", { id: event.getSource().data("ref") as string }); }
 	onOpenPartner() { this.router().navTo("partner", { id: this.context().getProperty("PartnerID") as string }); }
-	/** Ticket des Kunden, gleich mit diesem Gerät verbunden */
-	private async onNewTicket() {
-		let id = "";
-		const saved = await openRecord(this, {
-			title: `${this.text("createTicket")}: ${this.context().getProperty("Name") as string}`, saveText: this.text("createTicket"), data: { Type: "incident", Title: "", Description: "" },
-			fields: [
-				{ name: "Type", label: "ticketType", type: "select", options: ["incident", "request"].map((key) => ({ key, text: this.text(`ticketType.${key}`) })) },
-				{ name: "Title", label: "ticketTitle", required: true, maxLength: 200 }, { name: "Description", label: "description", type: "area", required: true }
-			],
-			save: async (v) => { id = (await request<{ ID: string }>("POST", "/odata/v4/Tickets", { PartnerID: this.context().getProperty("PartnerID") as string, Type: v.Type, Title: v.Title, Description: v.Description })).ID; }
-		});
-		if (saved && (await this.run(() => request("POST", "/odata/v4/TicketItems", { TicketID: id, CiID: this.assetId })))) MessageToast.show(this.text("saved"));
-		if (id) this.router().navTo("ticket", { id });
-	}
+	/** Ticket des Kunden, gleich mit diesem Gerät verbunden: dieselbe Maske wie überall */
+	private onNewTicket() { this.router().navTo("tickets", { "?query": { newFor: this.context().getProperty("PartnerID") as string, device: this.assetId } }); }
 	async onMeter() {
 		const unit = (this.json("svc").getProperty("/readings/0/unit") as string | undefined) ?? "";
 		if (await new MaintenanceDialogs(this).meter(this.assetId, this.context().getProperty("Name") as string, unit)) { MessageToast.show(this.text("saved")); await this.loadService(); }

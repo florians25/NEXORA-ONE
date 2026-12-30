@@ -329,8 +329,13 @@ button.nxKpi:focus-visible { outline: 2px solid var(--sapContent_FocusColor); ou
 /* Werkstatt und Wartung: Fortschritt, Tafel, große Ziele am Tablet */
 .repProgress { max-width: 40rem; width: 100%; }
 .repActions { gap: 0.25rem; }
-.repBoard > .nxBoardColumn { min-width: 15rem; }
-.repCard .nxCardBody { gap: 0.25rem; }
+.repScan { margin-top: 0.25rem; }
+/* Statusleiste: alle Stände nebeneinander, der gewählte ist unterstrichen */
+.repStrip { display: grid; grid-template-columns: repeat(auto-fit, minmax(4.75rem, 1fr)); gap: 0.25rem; }
+.repStrip > .nxKpi { flex-direction: column-reverse; justify-content: flex-end; gap: 0; margin: 0; padding: 0.25rem 0.3125rem 0.375rem 0.375rem; border: 1px solid var(--sapGroup_ContentBorderColor); border-bottom-width: 3px; border-radius: 0.25rem; background: var(--sapTile_Background); }
+.repStrip > .nxKpi .nxKpiLabel { line-height: 1rem; min-height: 2rem; color: var(--sapTextColor); }
+.repStrip > .nxKpi[aria-pressed="true"] { border-color: var(--sapSelectedColor); background: var(--sapList_SelectionBackgroundColor); }
+.repStrip > .nxKpi[aria-pressed="true"] .nxKpiLabel { font-weight: 600; }
 
 /* Dokumente */
 .docTab { padding-top: 1rem; }
@@ -505,13 +510,51 @@ button.nxKpi:focus-visible { outline: 2px solid var(--sapContent_FocusColor); ou
 .nxMaskHead { flex: none; display: flex; align-items: center; gap: 0.5rem; padding: 0.75rem 1.5rem 0.75rem 1rem; background: var(--sapObjectHeader_Background); border-bottom: 1px solid var(--sapObjectHeader_BorderColor); }
 .nxMaskTitle { margin: 0; font: 700 1.25rem/1.4 var(--sapFontHeaderFamily, var(--sapFontFamily)); color: var(--sapTitleColor); outline: none; }
 .nxMaskNote { margin: 0; color: var(--sapContent_LabelColor); font-size: 0.875rem; }
-.nxMaskBody { flex: 1 1 0; min-height: 0; overflow: auto; padding: 1rem 1.5rem 2rem; }
+.nxMaskBody { flex: 1 1 0; min-height: 0; overflow: auto; padding: 1rem 1.5rem 2rem; background: var(--sapBackgroundColor); }
+/* Jeder Bereich einer Maske ist eine Karte; Felder füllen die Breite in gleichmäßigen Spalten */
 .nxMaskSheet { max-width: 90rem; display: flex; flex-direction: column; gap: 1rem; }
+.nxMaskCols { max-width: 112rem; display: grid; grid-template-columns: minmax(0, 1fr) 20rem; gap: 1rem; align-items: start; }
+.nxMaskCols > .nxMaskSheet { max-width: none; min-width: 0; }
+.nxMaskSide { position: sticky; top: 0; min-width: 0; }
 .nxMaskSheet > .sapUiForm, .nxMaskSheet > .purEditor, .nxMaskSheet > .sapMList, .nxMaskSheet > .nxStack { margin: 0; box-sizing: border-box; }
-.nxMaskSheet > .purEditor { padding: 1rem; border-top: 1px solid var(--sapGroup_ContentBorderColor); }
+.nxMask .purEditor, .nxMaskSheet > .nxStack:not(:has(> .nxCard, > .purEditor, > .sapUiForm, > .sapMMsgStrip)), .nxMaskSheet > .sapMList, .nxMaskSheet > .sapUiForm:not(:has(.sapUiFormCLContainer)),
+.nxMask .sapUiFormCLContainer { background: var(--sapTile_Background); border: 1px solid var(--sapGroup_ContentBorderColor); border-radius: 0.5rem; box-sizing: border-box; padding: 0.875rem 1rem 1rem; min-width: 0; }
+.nxMaskSheet > .sapUiForm, .nxMaskSheet > .sapUiForm > * { background: transparent; padding: 0; }
+.nxMaskSheet > .sapUiForm:not(:has(.sapUiFormCLContainer)) { background: var(--sapTile_Background); padding: 0.875rem 1rem 1rem; }
+.nxMask .sapUiFormCLContent.sapUiFormCLContent { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, max(24rem, 50% - 0.5rem)), 1fr)); gap: 1rem; width: auto; margin: 0; }
+.nxMask .sapUiFormCLContent.sapUiFormCLContent > .sapUiFormCLContainer { width: auto; float: none; margin: 0; }
+.nxMask .sapUiFormCLContainer > .sapUiFormTitle, .nxMask .sapUiFormCLContainer > .sapUiFormContainerToolbar { margin: 0 0 0.5rem; padding: 0 0 0.375rem; height: auto; line-height: 1.5; font-weight: 700; font-size: 1rem; border-bottom: 1px solid var(--sapGroup_ContentBorderColor); }
+.nxMask .sapUiFormCLContainerCont { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr)); gap: 0.5rem 1rem; align-items: start; }
+.nxMask .sapUiFormCLContainerCont > .sapUiFormCLElement { margin: 0; padding: 0; min-width: 0; width: auto; }
+.nxMask .sapUiFormCLElement:has(.sapMTextArea, .nxWideField) { grid-column: 1 / -1; }
+.nxMask :is(.sapUiFormCLContent, .sapUiFormCLContainerCont, .sapUiFormCLElement)::before, .nxMask :is(.sapUiFormCLContent, .sapUiFormCLContainerCont, .sapUiFormCLElement)::after { display: none; }
+/* Eine einzelne Karte am Ende füllt die Zeile, statt daneben eine Lücke zu lassen */
+.nxMask .sapUiFormCLContent.sapUiFormCLContent > .sapUiFormCLContainer:last-child:nth-child(odd):not(:first-child) { grid-column: 1 / -1; }
+.nxMask .sapUiFormCL, .nxMask .sapUiFormCL > div:not(.sapUiFormCLContainer) { margin: 0; padding-top: 0; padding-bottom: 0; }
+.nxMask .sapUiFormCLElementDummy { display: none; }
+/* Bezeichnung über dem Feld; mehrere Bedienelemente eines Feldes teilen sich die Zeile, Schaltflächen bleiben so breit wie ihr Text */
+.nxMask .sapUiFormCLElement.sapUiFormCLElement { display: flex; flex-wrap: wrap; }
+.nxMask .sapUiFormCLElement.sapUiFormCLElement > .sapUiFormElementLbl + * + * { margin-inline-start: 0.5rem; }
+.nxMask .sapUiFormCLElement.sapUiFormCLElement > * { float: none; width: auto; margin: 0; padding-left: 0; padding-right: 0; flex: 1 1 2rem; min-width: 0; }
+.nxMask .sapUiFormCLElement.sapUiFormCLElement > .sapUiFormElementLbl { flex: 0 0 100%; text-align: start !important; justify-content: flex-start !important; }
+.nxMask.nxMask .sapUiFormCLElement.sapUiFormCLElement > .sapUiFormElementLbl.sapUiFormElementLbl .sapMLabel.sapMLabel, .nxMask.nxMask .sapUiFormCLElement.sapUiFormCLElement > .sapUiFormElementLbl.sapUiFormElementLbl .sapMLabel .sapMLabelInner.sapMLabelInner { text-align: start !important; justify-content: flex-start !important; }
+.nxMask .sapUiFormCLElement.sapUiFormCLElement > *:has(> .sapMBtn, > .sapUiFup) { flex: 0 0 auto; }
+.nxMask .sapUiFormCLElement.sapUiFormCLElement > *:has(> .sapMCb) { flex: 0 1 auto; }
+.nxMask .sapUiFormCLElement :is(.sapMBtn, .sapUiFup) { width: auto !important; }
+.nxMask .purEditor { margin: 0 !important; }
+.nxMask .purEditor > .sapMTitle { font-size: 1rem; font-weight: 700; }
+.nxMask .sapUiFormTitle { font-weight: 700; }
 .nxMask .sapMCb, .sapMDialog .sapUiForm .sapMCb { max-width: 100%; }
-.nxMaskSheet > .sapUiForm, .nxMaskSheet > .sapUiForm > * { background: transparent; }
-.nxMaskSheet .sapUiFormTitle { font-weight: 700; }
+/* Rechte Spalte: kleine Karten mit Bezeichnung und Wert */
+.nxAside { display: flex; flex-direction: column; gap: 1rem; }
+.nxAside .nxCard { border-radius: 0.5rem; display: flex; flex-direction: column; gap: 0.625rem; }
+.nxAside .nxCard > .sapMTitle { font-size: 1rem; font-weight: 700; padding-bottom: 0.375rem; border-bottom: 1px solid var(--sapGroup_ContentBorderColor); }
+.nxPair { display: grid; grid-template-columns: 6.5rem minmax(0, 1fr); gap: 0.125rem 0.75rem; align-items: baseline; }
+.nxPair > .sapMLabel { color: var(--sapContent_LabelColor); }
+.nxPair > .sapMText, .nxPair > .sapMLnk { overflow-wrap: anywhere; }
+.nxPlainRow { display: flex; flex-direction: column; gap: 0.125rem; padding: 0.375rem 0; border-top: 1px solid var(--sapGroup_ContentBorderColor); }
+.nxPlainRow:first-child { border-top: 0; padding-top: 0; }
+@media (max-width: 1100px) { .nxMaskCols { grid-template-columns: minmax(0, 1fr); } .nxMaskSide { position: static; } }
 .nxMaskFoot { flex: none; display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 0.5rem; padding: 0.5rem 1.5rem; background: var(--sapPageFooter_Background); border-top: 1px solid var(--sapPageFooter_BorderColor); }
 .sapTntToolPageMain { position: relative; }
 @media (max-width: 599px) { .nxMaskHead, .nxMaskBody { padding-left: 0.5rem; padding-right: 0.5rem; } }
@@ -920,3 +963,6 @@ li[data-total]:has(> .sapTntNLITwoClickAreas > a[aria-expanded])::after { top: 0
 	.tkHead { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.5rem 1rem; }
 	.tkHeadCol:has(.nxClock) { grid-column: 1 / -1; }
 }
+.nxNoteRow { gap: .5rem; align-items: flex-start; }
+.nxNoteRow > .sapMTextArea { flex: 1 1 auto; }
+.nxNoteItem { padding: .5rem 1rem .75rem; }

@@ -1,6 +1,6 @@
 import type { Issue } from "./validation.ts";
 
-export const TICKET_TYPES = ["incident", "request"] as const;
+export const TICKET_TYPES = ["incident", "request", "material"] as const;
 export type TicketType = (typeof TICKET_TYPES)[number];
 export const TICKET_STATUSES = ["new", "approval", "in_progress", "waiting", "resolved", "closed", "rejected", "cancelled"] as const;
 export type TicketStatus = (typeof TICKET_STATUSES)[number];
@@ -17,6 +17,7 @@ const COMMON: Partial<Record<TicketStatus, TicketStatus[]>> = {
 const TRANSITIONS: Record<TicketType, Partial<Record<TicketStatus, TicketStatus[]>>> = {
   incident: COMMON,
   request: { ...COMMON, new: ["approval", ...COMMON.new!], approval: ["in_progress", "rejected", "cancelled"] },
+  material: COMMON,
 };
 
 export interface TicketActor { external: boolean; permissions: ReadonlySet<string> }
@@ -41,7 +42,8 @@ export function priorityOf(impact: number, urgency: number): number {
 export function validateTicket(t: Record<string, unknown>): Issue[] {
   const issues: Issue[] = [];
   if (!TICKET_TYPES.includes(t.Type as TicketType)) issues.push({ field: "Type", code: "INVALID_VALUE" });
-  for (const field of ["PartnerID", "Title", "Description"]) if (!t[field]) issues.push({ field, code: "REQUIRED" });
+  // Bei einer Materialanforderung sagen die Positionen, worum es geht
+  for (const field of ["PartnerID", "Title", ...(t.Type === "material" ? [] : ["Description"])]) if (!t[field]) issues.push({ field, code: "REQUIRED" });
   for (const field of ["Impact", "Urgency"]) if (![1, 2, 3].includes(t[field] as number)) issues.push({ field, code: "INVALID_VALUE" });
   return issues;
 }

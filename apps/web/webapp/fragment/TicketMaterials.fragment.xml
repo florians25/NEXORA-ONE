@@ -1,0 +1,19 @@
+<core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core">
+	<VBox renderType="Bare" class="nxStack">
+		<HBox renderType="Bare" justifyContent="SpaceBetween" alignItems="Center" wrap="Wrap" class="nxRow">
+			<Title id="materialTitle" text="{i18n>tn.mat.title} ({mt>/count})" level="H2"/>
+			<HBox renderType="Bare" class="nxRow">
+				<Button id="materialAdd" icon="sap-icon://add" text="{i18n>tn.addMaterial}" type="Transparent" press=".materials.onAdd" ariaHasPopup="Dialog" visible="{= !!${mt>/editable} }"/>
+				<Button id="materialSupply" icon="sap-icon://cart-approval" text="{i18n>tn.mat.supply}" type="Emphasized" press=".materials.onSupply" visible="{= !!${mt>/maySupply} &amp;&amp; !!${mt>/ready} }"/>
+			</HBox>
+		</HBox>
+		<MessageStrip type="Information" showIcon="true" text="{i18n>tn.mat.missing}" visible="{= !!${mt>/editable} &amp;&amp; !!${mt>/missing} }"/>
+		<List id="materials" ariaLabelledBy="materialTitle" noDataText="{i18n>tn.mat.none}" showSeparators="Inner" items="{path: 'mt>/rows', templateShareable: false}">
+			<CustomListItem><HBox renderType="Bare" alignItems="Center" justifyContent="SpaceBetween" wrap="Wrap" class="nxRow">
+				<VBox renderType="Bare" class="nxGrow"><Text text="{mt>amount} {mt>Name}"/><Text class="nxMuted" text="{mt>detail}" visible="{= !!${mt>detail} }"/></VBox>
+				<HBox renderType="Bare" alignItems="Center" class="nxRow"><ObjectStatus text="{mt>statusText}" state="{mt>state}"/><Link text="{mt>Order/Number}" visible="{= !!${mt>OrderID} }" enabled="{= !!${session>/can/sales_read} }" press=".materials.onOrder"/>
+					<Button icon="sap-icon://edit" type="Transparent" tooltip="{i18n>edit}" press=".materials.onEdit" visible="{= !!${mt>editable} }"/><Button icon="sap-icon://delete" type="Transparent" tooltip="{i18n>delete}" press=".materials.onDelete" visible="{= !!${mt>editable} }"/></HBox>
+			</HBox></CustomListItem>
+		</List>
+	</VBox>
+</core:FragmentDefinition>

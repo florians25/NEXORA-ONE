@@ -517,6 +517,16 @@ describe("Material am Serviceauftrag", () => {
     expect((await stock(p)).available).toBe("1.000");
     expect((await tech.call("POST", `${R}/service-orders/${order}/material`, { kind: "issue_service", ...body, operationId: randomUUID(), unitPrice: "1" })).status).toBe(403);
   });
+  test("gemeldeter Bedarf steht am Auftrag, mit Bestellung und auch nach dem Verwerfen", async () => {
+    const p = await product(), order = await serviceOrder(), other = await serviceOrder();
+    const { ids } = await ok(nord.call("POST", `${R}/purchase/requests`, { items: [{ productId: p, quantity: "2", serviceOrderId: order, note: "Für Montag" }, { name: "Kabelkanal", quantity: "3", unit: "m", serviceOrderId: order }] }));
+    const requests = async (id: string) => (await ok(tech.get(`${R}/service-orders/${id}/material`), 200)).requests as Record<string, unknown>[];
+    expect(await requests(order)).toHaveLength(2);
+    expect((await requests(order)).find((r) => r.id === ids[0])).toMatchObject({ quantity: "2.000", status: "open", note: "Für Montag", orderNumber: null, createdBy: "Kim Petersen" });
+    expect(await requests(other)).toEqual([]);
+    await ok(nord.call("POST", `${R}/purchase/requests/cancel`, { ids: [ids[1]] }), 200);
+    expect((await requests(order)).map((r) => r.status).sort()).toEqual(["cancelled", "open"]);
+  });
   test("Garantie und Verbrauch berechnen nichts; Leistungsnachweis enthält Material; danach gesperrt", async () => {
     const p = await product("none", { name: "Patchkabel Test" }), order = await serviceOrder();
     await ok(opening(p, "10", { toLocationId: van }));

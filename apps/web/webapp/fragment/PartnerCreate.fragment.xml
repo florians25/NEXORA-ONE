@@ -3,14 +3,14 @@
 		<nx:content>
 			<MessageStrip type="Warning" showIcon="true" visible="{= ${create>/duplicates}.length > 0 }" text="{i18n>duplicateHint}" class="sapUiSmallMargin"/>
 			<List items="{path: 'create>/duplicates', templateShareable: false}" visible="{= ${create>/duplicates}.length > 0 }"><StandardListItem title="{create>name}" info="{create>number}"/></List>
-			<form:SimpleForm editable="true" layout="ResponsiveGridLayout" labelSpanL="12" labelSpanM="12" labelSpanS="12" columnsXL="3" columnsL="3" columnsM="2" singleContainerFullSize="false">
+			<form:SimpleForm editable="true" layout="ColumnLayout" labelSpanL="12" labelSpanM="12" labelSpanS="12" columnsXL="3" columnsL="3" columnsM="2">
 				<core:Title text="{i18n>masterData}"/>
 				<Label text="{i18n>kind}"/><Select selectedKey="{create>/Kind}"><core:Item key="company" text="{i18n>kind.company}"/><core:Item key="person" text="{i18n>kind.person}"/></Select>
 				<Label text="{i18n>companyName}" visible="{= ${create>/Kind} !== 'person' }" required="true"/><Input value="{create>/Name}" visible="{= ${create>/Kind} !== 'person' }" app:field="Name" change=".onCheckDuplicates"/>
 				<Label text="{i18n>firstName}" visible="{= ${create>/Kind} === 'person' }"/><Input value="{create>/FirstName}" visible="{= ${create>/Kind} === 'person' }" app:field="FirstName" />
 				<Label text="{i18n>lastName}" visible="{= ${create>/Kind} === 'person' }" required="true"/><Input value="{create>/LastName}" visible="{= ${create>/Kind} === 'person' }" app:field="LastName" change=".onCheckDuplicates"/>
 				<Label text="{i18n>role}" required="true"/>
-				<VBox><CheckBox text="{i18n>partnerRole.customer}" selected="{create>/IsCustomer}"/><CheckBox text="{i18n>partnerRole.supplier}" selected="{create>/IsSupplier}"/><CheckBox text="{i18n>partnerRole.prospect}" selected="{create>/IsProspect}"/></VBox>
+				<CheckBox text="{i18n>partnerRole.customer}" selected="{create>/IsCustomer}"/><CheckBox text="{i18n>partnerRole.supplier}" selected="{create>/IsSupplier}"/><CheckBox text="{i18n>partnerRole.prospect}" selected="{create>/IsProspect}"/>
 				<core:Title text="{i18n>communication}"/>
 				<Label text="{i18n>email}"/><Input value="{create>/Email}" app:field="Email" type="Email" change=".onCheckDuplicates"/>
 				<Label text="{i18n>phone}"/><Input value="{create>/Phone}" app:field="Phone" type="Tel"/>

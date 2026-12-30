@@ -427,6 +427,7 @@ const MESSAGES: Record<string, [de: string, en: string]> = {
   COUNTER_CUSTOMER_LIMIT: ["Über 250 € braucht die Rechnung den Namen und die Anschrift des Kunden. Bitte einen Kunden wählen.", "Above €250 the invoice needs the customer's name and address. Please choose a customer."],
   COUNTER_ISSUE_RIGHT: ["Ihnen fehlt das Recht, Rechnungen festzuschreiben. Die Buchhaltung schließt den Entwurf ab.", "You are not allowed to issue invoices. Accounting will complete the draft."],
   COUNTER_DRAFT_GONE: ["Der Verkauf ist gebucht, sein Rechnungsentwurf wurde aber inzwischen verworfen.", "The sale is recorded, but its draft invoice has since been discarded."],
+  MATERIAL_WITHOUT_PRODUCT: ["Ordnen Sie zuerst einer offenen Position einen Artikel zu.", "Assign a product to an open item first."],
   PRODUCT_NOT_STOCKED: ["Dieser Artikel wird nicht im Lager geführt.", "This product is not kept in stock."],
   CLAIM_NOTHING_LEFT: ["Von dieser Position ist nichts mehr offen: schon zurückgegeben oder bereits reklamiert.", "Nothing is left on this item: already returned or already claimed."],
   CLAIM_MIXED: ["Eine Reklamation gehört zu einem Kunden oder zu einer Bestellung. Bitte für die übrigen Positionen eine zweite anlegen.", "A claim belongs to one customer or one purchase order. Please create a second one for the other items."],

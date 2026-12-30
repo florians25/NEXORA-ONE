@@ -1,4 +1,4 @@
-import { readFileSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { configDir } from "../src/config.ts";
@@ -45,6 +45,13 @@ describe("Kasse mit Kundenanzeige", () => {
     const depth = p.app.stack.length; await p.press("F7"); p.see("Belege");
     await p.press("ENTER", "F12"); p.see("Barverkauf DEMO-"); await p.choose("Am Bildschirm ansehen"); let sheet = p.text; for (let n = 0; n < 4; n++) sheet += await p.press("\x1b[6~");
     for (const x of ["**** Barverkauf ****", "Kabel konfektioniert", "KEIN GÜLTIGER BELEG", "Rückgeld", "Steuernummer 48/000/00000"]) expect(sheet).toContain(x);
+    // Drucken geht ohne Einrichtung an den Standarddrucker; hier nimmt ein Ersatzprogramm das Blatt an
+    if (process.platform !== "win32") {
+      const bin = join(configDir(), "druck"), path = process.env.PATH; mkdirSync(bin, { recursive: true });
+      writeFileSync(join(bin, "lp"), `#!/bin/sh\ncat > '${bin}/blatt.pdf'\n`); chmodSync(join(bin, "lp"), 0o755); process.env.PATH = `${bin}:${path}`;
+      try { await p.press("ESC", "F12"); await p.choose("Drucken"); } finally { process.env.PATH = path; }
+      expect(p.status).toContain("Gedruckt auf Standarddrucker"); expect(readFileSync(join(bin, "blatt.pdf"), "latin1").startsWith("%PDF")).toBe(true);
+    }
     while (p.app.stack.length > depth) await p.press("ESC");
   });
   it("nennt dem Kunden nie einen Namen und zeigt gesperrt nur das Willkommen", async () => {

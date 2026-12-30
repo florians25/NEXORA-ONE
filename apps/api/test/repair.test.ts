@@ -664,9 +664,12 @@ describe("Wartung", () => {
 });
 
 describe("Übersicht und Trennung", () => {
-  test("Tafel und Auswertung mit Einzelnachweis; Kosten nur mit Recht", async () => {
-    const board = await ok(tech.get(`${R}/repairs/board`), 200);
-    expect(board.value.map((x: Json) => x.status)).toEqual(["registered", "received", "diagnosis", "waiting_approval", "parts", "in_repair", "external", "quality", "ready"]);
+  test("Übersicht und Auswertung mit Einzelnachweis; Kosten nur mit Recht", async () => {
+    const overview = await ok(tech.get(`${R}/repairs/overview`), 200);
+    expect(overview.value.map((x: Json) => x.status)).toEqual(["registered", "received", "diagnosis", "waiting_approval", "parts", "in_repair", "external", "quality", "ready"]);
+    expect(overview.open).toBe(overview.value.reduce((n: number, x: Json) => n + x.count, 0));
+    expect(overview.open).toBe((await ok(tech.get(`${O}/Repairs?$count=true&$top=1&$filter=Status ne 'handed_over' and Status ne 'closed' and Status ne 'cancelled'`), 200))["@odata.count"]);
+    expect((await ok(tech.get(`${O}/Repairs?$top=1&$orderby=StatusSince`), 200)).value[0]).toMatchObject({ StatusSince: expect.any(String), StoragePlace: expect.any(String) });
     const from = localDay(Date.now() - 5 * 86_400_000, "Europe/Berlin"), to = localDay(Date.now() + 86_400_000, "Europe/Berlin");
     const a = await ok(nord.get(`${R}/repairs/analytics?from=${from}&to=${to}`), 200);
     expect(a.finished).toBe(a.rows.length);
@@ -684,7 +687,7 @@ describe("Übersicht und Trennung", () => {
     expect((await ok(sued.get(`${O}/Repairs`), 200)).value).toEqual([]);
     expect((await mara.get(`${R}/repairs/${id}`)).status).toBe(404);
     expect((await ok(mara.get(`${O}/Repairs`), 200)).value).toEqual([]);
-    expect((await mara.get(`${R}/repairs/board`)).status).toBe(403);
+    expect((await mara.get(`${R}/repairs/overview`)).status).toBe(403);
     expect((await voss.get(`${R}/portal/repairs/${id}`)).status).toBe(404);
     expect((await ok(voss.get(`${R}/portal/repairs`), 200)).value.map((r: Json) => r.id)).not.toContain(id);
     expect((await nord.get(`${R}/portal/repairs`)).status).toBe(403);

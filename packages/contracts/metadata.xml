@@ -159,11 +159,30 @@
         <NavigationProperty Name="Assignee" Type="nexora.Agent"/>
         <NavigationProperty Name="Queue" Type="nexora.TicketQueue"/>
         <NavigationProperty Name="Items" Type="Collection(nexora.TicketItem)"/>
+        <NavigationProperty Name="Materials" Type="Collection(nexora.TicketMaterial)"/>
         <NavigationProperty Name="ServiceOrders" Type="Collection(nexora.ServiceOrder)"/>
         <NavigationProperty Name="Messages" Type="Collection(nexora.TicketMessage)"/>
         <NavigationProperty Name="SlaClocks" Type="Collection(nexora.SlaClock)"/>
         <NavigationProperty Name="Incident" Type="nexora.Incident"/>
         <NavigationProperty Name="Request" Type="nexora.ServiceRequest"/>
+      </EntityType>
+      <EntityType Name="TicketMaterial">
+        <Key><PropertyRef Name="ID"/></Key>
+        <Property Name="Position" Type="Edm.Int32" Nullable="false"/>
+        <Property Name="ID" Type="Edm.Guid" Nullable="false"/>
+        <Property Name="TicketID" Type="Edm.Guid" Nullable="false"/>
+        <Property Name="PartnerID" Type="Edm.Guid" Nullable="false"/>
+        <Property Name="ProductID" Type="Edm.Guid"/>
+        <Property Name="Name" Type="Edm.String" Nullable="false" MaxLength="200"/>
+        <Property Name="Quantity" Type="Edm.Decimal" Nullable="false" Precision="15" Scale="3"/>
+        <Property Name="Unit" Type="Edm.String" Nullable="false" MaxLength="20"/>
+        <Property Name="CiID" Type="Edm.Guid"/>
+        <Property Name="OrderID" Type="Edm.Guid"/>
+        <Property Name="CreatedAt" Type="Edm.DateTimeOffset" Nullable="false" Precision="3"/>
+        <NavigationProperty Name="Ticket" Type="nexora.Ticket"/>
+        <NavigationProperty Name="Ci" Type="nexora.ConfigurationItem"/>
+        <NavigationProperty Name="Product" Type="nexora.Product"/>
+        <NavigationProperty Name="Order" Type="nexora.SalesDocument"/>
       </EntityType>
       <EntityType Name="TicketMessage">
         <Key><PropertyRef Name="ID"/></Key>
@@ -303,6 +322,10 @@
         <Property Name="CompletedAt" Type="Edm.DateTimeOffset" Precision="3"/>
         <Property Name="ClosedAt" Type="Edm.DateTimeOffset" Precision="3"/>
         <Property Name="CreatedByName" Type="Edm.String" Nullable="false" MaxLength="200"/>
+        <Property Name="CustomerOrderNo" Type="Edm.String" Nullable="false" MaxLength="100"/>
+        <Property Name="CustomerUser" Type="Edm.String" Nullable="false" MaxLength="100"/>
+        <Property Name="CustomerCostCenter" Type="Edm.String" Nullable="false" MaxLength="100"/>
+        <Property Name="OriginID" Type="Edm.Guid"/>
         <Property Name="CustomValues" Type="Edm.String" Nullable="false" MaxLength="100000"/>
         <Property Name="CreatedAt" Type="Edm.DateTimeOffset" Nullable="false" Precision="3"/>
         <Property Name="UpdatedAt" Type="Edm.DateTimeOffset" Nullable="false" Precision="3"/>
@@ -318,6 +341,8 @@
         <NavigationProperty Name="Positions" Type="Collection(nexora.ServiceOrderPosition)"/>
         <NavigationProperty Name="Appointments" Type="Collection(nexora.Appointment)"/>
         <NavigationProperty Name="Reports" Type="Collection(nexora.ServiceReport)"/>
+        <NavigationProperty Name="Notes" Type="Collection(nexora.ServiceOrderNote)"/>
+        <NavigationProperty Name="Origin" Type="nexora.ServiceOrder"/>
       </EntityType>
       <EntityType Name="ServiceOrderItem">
         <Key><PropertyRef Name="ID"/></Key>
@@ -332,6 +357,18 @@
         <Property Name="Result" Type="Edm.String" Nullable="false" MaxLength="2000"/>
         <Property Name="DoneByName" Type="Edm.String" Nullable="false" MaxLength="200"/>
         <Property Name="DoneAt" Type="Edm.DateTimeOffset" Precision="3"/>
+        <Property Name="CreatedAt" Type="Edm.DateTimeOffset" Nullable="false" Precision="3"/>
+        <Property Name="UpdatedAt" Type="Edm.DateTimeOffset" Nullable="false" Precision="3"/>
+        <NavigationProperty Name="Order" Type="nexora.ServiceOrder"/>
+      </EntityType>
+      <EntityType Name="ServiceOrderNote">
+        <Key><PropertyRef Name="ID"/></Key>
+        <Property Name="ID" Type="Edm.Guid" Nullable="false"/>
+        <Property Name="OrderID" Type="Edm.Guid" Nullable="false"/>
+        <Property Name="PartnerID" Type="Edm.Guid" Nullable="false"/>
+        <Property Name="Body" Type="Edm.String" Nullable="false" MaxLength="5000"/>
+        <Property Name="Pinned" Type="Edm.Boolean" Nullable="false"/>
+        <Property Name="CreatedByName" Type="Edm.String" Nullable="false" MaxLength="200"/>
         <Property Name="CreatedAt" Type="Edm.DateTimeOffset" Nullable="false" Precision="3"/>
         <Property Name="UpdatedAt" Type="Edm.DateTimeOffset" Nullable="false" Precision="3"/>
         <NavigationProperty Name="Order" Type="nexora.ServiceOrder"/>
@@ -2122,6 +2159,8 @@
         <Property Name="CreatedAt" Type="Edm.DateTimeOffset" Precision="3"/>
         <Property Name="Overdue" Type="Edm.Boolean" Nullable="false"/>
         <Property Name="PartsMissing" Type="Edm.Boolean" Nullable="false"/>
+        <Property Name="StoragePlace" Type="Edm.String" MaxLength="200"/>
+        <Property Name="StatusSince" Type="Edm.DateTimeOffset" Precision="3"/>
       </EntityType>
       <EntityType Name="SparePart">
         <Key><PropertyRef Name="ID"/></Key>
@@ -2191,7 +2230,8 @@
         <EntitySet Name="Contacts" EntityType="nexora.Contact"><NavigationPropertyBinding Path="Partner" Target="BusinessPartners"/><NavigationPropertyBinding Path="Site" Target="Sites"/></EntitySet>
         <EntitySet Name="PaymentTerms" EntityType="nexora.PaymentTerm"></EntitySet>
         <EntitySet Name="AuditEvents" EntityType="nexora.AuditEvent"></EntitySet>
-        <EntitySet Name="Tickets" EntityType="nexora.Ticket"><NavigationPropertyBinding Path="Partner" Target="BusinessPartners"/><NavigationPropertyBinding Path="Site" Target="Sites"/><NavigationPropertyBinding Path="Contact" Target="Contacts"/><NavigationPropertyBinding Path="Category" Target="TicketCategories"/><NavigationPropertyBinding Path="Assignee" Target="Agents"/><NavigationPropertyBinding Path="Queue" Target="TicketQueues"/><NavigationPropertyBinding Path="Items" Target="TicketItems"/><NavigationPropertyBinding Path="ServiceOrders" Target="ServiceOrders"/><NavigationPropertyBinding Path="Messages" Target="TicketMessages"/><NavigationPropertyBinding Path="SlaClocks" Target="SlaClocks"/><NavigationPropertyBinding Path="Incident" Target="Incidents"/><NavigationPropertyBinding Path="Request" Target="ServiceRequests"/></EntitySet>
+        <EntitySet Name="Tickets" EntityType="nexora.Ticket"><NavigationPropertyBinding Path="Partner" Target="BusinessPartners"/><NavigationPropertyBinding Path="Site" Target="Sites"/><NavigationPropertyBinding Path="Contact" Target="Contacts"/><NavigationPropertyBinding Path="Category" Target="TicketCategories"/><NavigationPropertyBinding Path="Assignee" Target="Agents"/><NavigationPropertyBinding Path="Queue" Target="TicketQueues"/><NavigationPropertyBinding Path="Items" Target="TicketItems"/><NavigationPropertyBinding Path="Materials" Target="TicketMaterials"/><NavigationPropertyBinding Path="ServiceOrders" Target="ServiceOrders"/><NavigationPropertyBinding Path="Messages" Target="TicketMessages"/><NavigationPropertyBinding Path="SlaClocks" Target="SlaClocks"/><NavigationPropertyBinding Path="Incident" Target="Incidents"/><NavigationPropertyBinding Path="Request" Target="ServiceRequests"/></EntitySet>
+        <EntitySet Name="TicketMaterials" EntityType="nexora.TicketMaterial"><NavigationPropertyBinding Path="Ticket" Target="Tickets"/><NavigationPropertyBinding Path="Ci" Target="ConfigurationItems"/><NavigationPropertyBinding Path="Product" Target="Products"/><NavigationPropertyBinding Path="Order" Target="SalesDocuments"/></EntitySet>
         <EntitySet Name="TicketMessages" EntityType="nexora.TicketMessage"><NavigationPropertyBinding Path="Ticket" Target="Tickets"/></EntitySet>
         <EntitySet Name="Incidents" EntityType="nexora.Incident"></EntitySet>
         <EntitySet Name="ServiceRequests" EntityType="nexora.ServiceRequest"></EntitySet>
@@ -2201,8 +2241,9 @@
         <EntitySet Name="ConfigurationItems" EntityType="nexora.ConfigurationItem"><NavigationPropertyBinding Path="Partner" Target="BusinessPartners"/><NavigationPropertyBinding Path="Site" Target="Sites"/><NavigationPropertyBinding Path="Contact" Target="Contacts"/><NavigationPropertyBinding Path="Relations" Target="CiRelations"/><NavigationPropertyBinding Path="Dependents" Target="CiRelations"/><NavigationPropertyBinding Path="TicketLinks" Target="TicketItems"/></EntitySet>
         <EntitySet Name="CiRelations" EntityType="nexora.CiRelation"><NavigationPropertyBinding Path="Source" Target="ConfigurationItems"/><NavigationPropertyBinding Path="Target" Target="ConfigurationItems"/></EntitySet>
         <EntitySet Name="TicketItems" EntityType="nexora.TicketItem"><NavigationPropertyBinding Path="Ticket" Target="Tickets"/><NavigationPropertyBinding Path="Ci" Target="ConfigurationItems"/></EntitySet>
-        <EntitySet Name="ServiceOrders" EntityType="nexora.ServiceOrder"><NavigationPropertyBinding Path="Partner" Target="BusinessPartners"/><NavigationPropertyBinding Path="Site" Target="Sites"/><NavigationPropertyBinding Path="Contact" Target="Contacts"/><NavigationPropertyBinding Path="Ticket" Target="Tickets"/><NavigationPropertyBinding Path="Lead" Target="Agents"/><NavigationPropertyBinding Path="Plan" Target="MaintenancePlans"/><NavigationPropertyBinding Path="Items" Target="ServiceOrderItems"/><NavigationPropertyBinding Path="Assets" Target="ServiceOrderAssets"/><NavigationPropertyBinding Path="Qualifications" Target="ServiceOrderQualifications"/><NavigationPropertyBinding Path="Positions" Target="ServiceOrderPositions"/><NavigationPropertyBinding Path="Appointments" Target="Appointments"/><NavigationPropertyBinding Path="Reports" Target="ServiceReports"/></EntitySet>
+        <EntitySet Name="ServiceOrders" EntityType="nexora.ServiceOrder"><NavigationPropertyBinding Path="Partner" Target="BusinessPartners"/><NavigationPropertyBinding Path="Site" Target="Sites"/><NavigationPropertyBinding Path="Contact" Target="Contacts"/><NavigationPropertyBinding Path="Ticket" Target="Tickets"/><NavigationPropertyBinding Path="Lead" Target="Agents"/><NavigationPropertyBinding Path="Plan" Target="MaintenancePlans"/><NavigationPropertyBinding Path="Items" Target="ServiceOrderItems"/><NavigationPropertyBinding Path="Assets" Target="ServiceOrderAssets"/><NavigationPropertyBinding Path="Qualifications" Target="ServiceOrderQualifications"/><NavigationPropertyBinding Path="Positions" Target="ServiceOrderPositions"/><NavigationPropertyBinding Path="Appointments" Target="Appointments"/><NavigationPropertyBinding Path="Reports" Target="ServiceReports"/><NavigationPropertyBinding Path="Notes" Target="ServiceOrderNotes"/><NavigationPropertyBinding Path="Origin" Target="ServiceOrders"/></EntitySet>
         <EntitySet Name="ServiceOrderItems" EntityType="nexora.ServiceOrderItem"><NavigationPropertyBinding Path="Order" Target="ServiceOrders"/></EntitySet>
+        <EntitySet Name="ServiceOrderNotes" EntityType="nexora.ServiceOrderNote"><NavigationPropertyBinding Path="Order" Target="ServiceOrders"/></EntitySet>
         <EntitySet Name="ServiceOrderAssets" EntityType="nexora.ServiceOrderAsset"><NavigationPropertyBinding Path="Order" Target="ServiceOrders"/><NavigationPropertyBinding Path="Ci" Target="ConfigurationItems"/></EntitySet>
         <EntitySet Name="ServiceOrderQualifications" EntityType="nexora.ServiceOrderQualification"><NavigationPropertyBinding Path="Qualification" Target="Qualifications"/></EntitySet>
         <EntitySet Name="ServiceOrderPositions" EntityType="nexora.ServiceOrderPosition"><NavigationPropertyBinding Path="Order" Target="ServiceOrders"/></EntitySet>
@@ -2355,6 +2396,12 @@
       <Annotations Target="nexora.Ticket/CreatedByName"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
       <Annotations Target="nexora.Ticket/CreatedAt"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
       <Annotations Target="nexora.Ticket/UpdatedAt"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
+      <Annotations Target="nexora.TicketMaterial/Position"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
+      <Annotations Target="nexora.TicketMaterial/ID"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
+      <Annotations Target="nexora.TicketMaterial/TicketID"><Annotation Term="Org.OData.Core.V1.Immutable" Bool="true"/></Annotations>
+      <Annotations Target="nexora.TicketMaterial/PartnerID"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
+      <Annotations Target="nexora.TicketMaterial/OrderID"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
+      <Annotations Target="nexora.TicketMaterial/CreatedAt"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
       <Annotations Target="nexora.TicketMessage/ID"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
       <Annotations Target="nexora.TicketMessage/Sequence"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
       <Annotations Target="nexora.TicketMessage/TicketID"><Annotation Term="Org.OData.Core.V1.Immutable" Bool="true"/></Annotations>
@@ -2414,6 +2461,7 @@
       <Annotations Target="nexora.ServiceOrder/CompletedAt"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
       <Annotations Target="nexora.ServiceOrder/ClosedAt"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
       <Annotations Target="nexora.ServiceOrder/CreatedByName"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
+      <Annotations Target="nexora.ServiceOrder/OriginID"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
       <Annotations Target="nexora.ServiceOrder/CustomValues"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
       <Annotations Target="nexora.ServiceOrder/CreatedAt"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
       <Annotations Target="nexora.ServiceOrder/UpdatedAt"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
@@ -2424,6 +2472,12 @@
       <Annotations Target="nexora.ServiceOrderItem/DoneAt"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
       <Annotations Target="nexora.ServiceOrderItem/CreatedAt"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
       <Annotations Target="nexora.ServiceOrderItem/UpdatedAt"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
+      <Annotations Target="nexora.ServiceOrderNote/ID"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
+      <Annotations Target="nexora.ServiceOrderNote/OrderID"><Annotation Term="Org.OData.Core.V1.Immutable" Bool="true"/></Annotations>
+      <Annotations Target="nexora.ServiceOrderNote/PartnerID"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
+      <Annotations Target="nexora.ServiceOrderNote/CreatedByName"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
+      <Annotations Target="nexora.ServiceOrderNote/CreatedAt"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
+      <Annotations Target="nexora.ServiceOrderNote/UpdatedAt"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
       <Annotations Target="nexora.ServiceOrderAsset/ID"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
       <Annotations Target="nexora.ServiceOrderAsset/OrderID"><Annotation Term="Org.OData.Core.V1.Immutable" Bool="true"/></Annotations>
       <Annotations Target="nexora.ServiceOrderAsset/PartnerID"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>

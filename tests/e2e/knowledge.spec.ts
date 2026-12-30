@@ -71,7 +71,7 @@ test("Wissen: Artikel schreiben, sicher anzeigen, freigeben; Kunde findet, liest
 
   // Vorschläge beim Melden: im Portal und im Dialog des Teams
   await customer.goto("/portal/#/tickets/new");
-  await customer.getByRole("textbox", { name: "Kurz in einem Satz" }).pressSequentially("Mein Drucker geht nicht");
+  await customer.getByRole("textbox", { name: "Betreff" }).pressSequentially("Mein Drucker geht nicht");
   await expect(customer.getByRole("link", { name: "Drucker neu verbinden" })).toBeVisible();
   await page.goto("/#/tickets");
   await page.getByRole("button", { name: "Ticket anlegen" }).click();

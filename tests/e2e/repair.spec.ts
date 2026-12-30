@@ -149,14 +149,24 @@ test("Annahme, Diagnose, Freigabe im Portal, Reparatur, Endprüfung und Übergab
   expectClean(page);
 });
 
-test("Tafel, Liste und Rücksprung; Reparatur vom Gerät aus", async ({ page }) => {
+test("Übersicht mit Statusleiste und Suche; Reparatur vom Gerät aus", async ({ page }) => {
   test.setTimeout(90_000);
   await login(page, "technik@nordlicht.example");
   await page.goto("/#/workshop/repairs");
   await page.getByText("Kassenterminal K3").filter({ visible: true }).first().click();
   await expect(page.getByRole("heading", { level: 1, name: /Kassenterminal K3/ })).toBeVisible();
   await expect(page.getByText("Eigene Kosten", { exact: true })).toHaveCount(0);
-  await page.goto("/#/workshop/repairs?mode=table");
+  // Statusleiste: ein Klick filtert, ein zweiter zeigt wieder alle offenen
+  await page.goto("/#/workshop/repairs");
+  const parts = page.getByRole("button", { name: /^Wartet auf Teile/ }).filter({ visible: true });
+  await expect(parts).toHaveAttribute("aria-pressed", "false");
+  await parts.click();
+  await expect(page).toHaveURL(/status=parts/); await expect(parts).toHaveAttribute("aria-pressed", "true");
+  const list = page.getByRole("grid", { name: /^Reparaturen/ }).or(page.getByRole("table", { name: /^Reparaturen/ })).filter({ visible: true });
+  await expect(list).toContainText("Teile beschaffen"); await expect(list).not.toContainText("Freigabe einholen");
+  await parts.click();
+  await expect(list).toContainText("Freigabe einholen");
+  await page.goto("/#/workshop/repairs");
   await page.getByRole("searchbox", { name: "Suche", exact: true }).fill("Kassenterminal");
   await page.getByRole("searchbox", { name: "Suche", exact: true }).press("Enter");
   await expect(page.getByRole("heading", { name: "Reparaturen (1)" })).toBeVisible();

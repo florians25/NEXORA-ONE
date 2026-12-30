@@ -9,7 +9,7 @@ const TEXTS = {
     login: ["Bitte melden Sie sich an", "Ihre Sitzung ist abgelaufen. Öffnen Sie den Link nach der Anmeldung noch einmal."],
     denied: ["Kein Zugriff", "Diese Seite ist für Ihren Zugang nicht freigegeben."],
     busy: ["Bitte einen Moment warten", "Gerade kamen zu viele Anfragen. Versuchen Sie es in einer Minute noch einmal."],
-    system: ["Da ist etwas schiefgelaufen", "Der Fehler liegt bei uns und wurde aufgezeichnet. Bitte versuchen Sie es in einigen Minuten noch einmal."],
+    system: ["Es ist ein Fehler aufgetreten", "Der Fehler liegt bei uns und wurde aufgezeichnet. Bitte versuchen Sie es in einigen Minuten noch einmal."],
     other: ["Das hat nicht geklappt", ""], home: "Zur Startseite", signIn: "Anmelden", id: "Fehlernummer für den Support",
   },
   en: {
@@ -17,7 +17,7 @@ const TEXTS = {
     login: ["Please sign in", "Your session has expired. Open the link again after signing in."],
     denied: ["No access", "This page is not available to your account."],
     busy: ["Please wait a moment", "There were too many requests. Try again in a minute."],
-    system: ["Something went wrong", "The error is on our side and has been recorded. Please try again in a few minutes."],
+    system: ["An error has occurred", "The error is on our side and has been recorded. Please try again in a few minutes."],
     other: ["That did not work", ""], home: "Go to home page", signIn: "Sign in", id: "Error number for support",
   },
 } as const satisfies Record<Lang, object>;

@@ -1,7 +1,6 @@
 import { printAfterIntake, printLabels } from "../service/labels";
 import MessageToast from "sap/m/MessageToast";
 import type { SearchField$SearchEvent } from "sap/m/SearchField";
-import type { SegmentedButton$SelectionChangeEvent } from "sap/m/SegmentedButton";
 import type Event from "sap/ui/base/Event";
 import type Control from "sap/ui/core/Control";
 import type { Route$PatternMatchedEvent } from "sap/ui/core/routing/Route";
@@ -21,12 +20,12 @@ import { O, R, type List } from "./OrderBase";
 import { openRecord } from "./RecordDialog";
 import SupplyList from "./SupplyList";
 
-interface Card { id: string; since: string | null }
-interface Board { value: { status: string; items: Card[] }[]; overdue: number }
+interface Overview { value: { status: string; count: number }[]; open: number; overdue: number; partsMissing: number }
 interface Fault { ID: string; Code: string; Name: string; Active: boolean; "@odata.etag": string }
+const ALL_OPEN = { status: "", overdue: "", parts: "", open: "1" };
 
 /**
- * Reparaturen: Werkstatttafel und Liste.
+ * Reparaturen: Statusleiste und Liste.
  * @namespace nexora.web.controller
  */
 export default class Repairs extends SupplyList {
@@ -34,43 +33,43 @@ export default class Repairs extends SupplyList {
 	private readonly forms = new RepairDialogs(this);
 
 	onInit() {
-		this.setJson("b", { columns: [], loading: false, mine: false });
+		this.setJson("b", { strip: [] });
 		this.detail = "repair";
-		this.startBoard();
+		this.startRepairs();
 		this.router().getRoute("repairs")!.attachPatternMatched((event: Route$PatternMatchedEvent) => {
 			const { newForTicket, newForDevice } = ((event.getParameter("arguments") as { "?query"?: Record<string, string> })["?query"] ?? {});
 			if (newForTicket || newForDevice) { this.router().navTo("repairs", {}, true); void this.create({ taskId: newForTicket, ciId: newForDevice }); }
 		});
 	}
-	private startBoard() {
+	private startRepairs() {
 		this.startList({
 			fields: LISTS.repairs.fields(this, {}), sorts: LISTS.repairs.sorts(this),
 			groups: [{ key: "status", label: "status", path: "Status", text: (r: Context) => this.rf.status.call(this, r.getProperty("Status") as string) }, { key: "assignee", label: "rep.assignee", path: "AssigneeName", text: (r: Context) => (r.getProperty("AssigneeName") as string | null) ?? "–" }]
 		});
 	}
 	private startList(config: Pick<Parameters<SupplyList["start"]>[0], "fields" | "sorts" | "groups">) {
-		this.start({ list: "repairs", route: "repairs", ...config, extra: LISTS.repairs.extra, tableActive: (s) => s.mode !== "board", onState: (s) => { if (s.mode === "board") void this.loadBoard(); } }, "repair");
+		this.start({ list: "repairs", route: "repairs", ...config, onState: () => void this.loadStrip() }, "repair");
 		repairActions(this, this.list);
-		this.onShown("repairs", () => { if (this.list.state.mode !== "board") this.list.refresh(); return Promise.resolve(); });
+		this.onShown("repairs", () => { this.list.showBar(true); this.list.refresh(); return Promise.resolve(); });
 	}
-	onMode(event: SegmentedButton$SelectionChangeEvent) { this.list.set({ mode: event.getParameter("item")!.getKey() }); }
-	onMine() { void this.loadBoard(); }
-	onRefresh() { void this.loadBoard(); }
-	private async loadBoard() {
-		const model = this.json("b");
-		model.setProperty("/loading", true);
+	/** Statusleiste über der Liste: ein Klick filtert, ein zweiter hebt den Filter auf */
+	private async loadStrip() {
+		const s = this.list.state;
 		try {
-			const { value, overdue } = await request<Board>("GET", `${R}/repairs/board${model.getProperty("/mine") ? "?mine=true" : ""}`);
-			model.setProperty("/columns", value.map((c) => ({ ...c, items: c.items.map((x) => ({ ...x, waiting: c.status === "ready" && x.since ? this.rf.readySince.call(this, x.since) : "" })), name: `${this.rf.status.call(this, c.status)} (${c.items.length})` })));
-			model.setProperty("/open", value.reduce((n, c) => n + c.items.length, 0));
-			model.setProperty("/overdue", overdue);
-			model.setProperty("/waiting", value.find((c) => c.status === "waiting_approval")!.items.length);
-			model.setProperty("/ready", value.find((c) => c.status === "ready")!.items.length);
+			const o = await request<Overview>("GET", `${R}/repairs/overview`);
+			const tile = (label: string, count: number, set: Record<string, string>, on: boolean, state = "None") => ({ label, value: String(count), set: { ...ALL_OPEN, ...set }, selected: String(on), state: count ? state : "None" });
+			this.json("b").setProperty("/strip", [
+				tile(this.text("rep.allOpen"), o.open, {}, !s.status && !s.overdue && !s.parts && s.open === "1"),
+				...o.value.map((c) => tile(this.rf.status.call(this, c.status), c.count, { status: c.status }, s.status === c.status, this.rf.statusState(c.status))),
+				tile(this.text("rep.partsMissing"), o.partsMissing, { parts: "1" }, s.parts === "1", "Warning"),
+				tile(this.text("rep.overdue"), o.overdue, { overdue: "1" }, s.overdue === "1", "Error")
+			]);
 		} catch (e) { this.showError(e); }
-		model.setProperty("/loading", false);
 	}
-	onOpenCard(event: Event) { this.router().navTo("repair", { id: ((event.getSource() as Control).getBindingContext("b")!.getObject() as Card).id }); }
-	onKpi(event: Event) { this.list.set({ mode: "table", open: "1", ...Object.fromEntries([((event.getSource() as Control).data("filter") as string).split("=")]) }); }
+	onStrip(event: Event) {
+		const { set, selected } = (event.getSource() as Control).getBindingContext("b")!.getObject() as { set: Record<string, string>; selected: string };
+		this.list.set(selected === "true" ? ALL_OPEN : set);
+	}
 	async onQuickIntake() {
 		const done = await new QuickIntake(this).open();
 		if (!done) return;
@@ -82,7 +81,7 @@ export default class Repairs extends SupplyList {
 		const ids = await this.forms.createMany();
 		if (!ids.length) return;
 		MessageToast.show(this.text("rep.batch.done", [String(ids.length)]));
-		if (this.list.state.mode === "board") void this.loadBoard(); else this.list.refresh();
+		this.list.refresh(); void this.loadStrip();
 		await printLabels(this, "repairs", ids);
 	}
 	onTemplates() { void manageTemplates(this); }
@@ -99,7 +98,7 @@ export default class Repairs extends SupplyList {
 		return this.run(async () => {
 			const { value } = await request<{ value: { id: string }[] }>("GET", `${R}/repairs/find?code=${encodeURIComponent(code)}`);
 			if (value.length === 1) this.router().navTo("repair", { id: value[0].id });
-			else if (value.length) this.list.set({ mode: "table", q: code });
+			else if (value.length) this.list.set({ q: code, open: "" });
 			else MessageToast.show(this.text("pur.notFound", [code]));
 		});
 	}

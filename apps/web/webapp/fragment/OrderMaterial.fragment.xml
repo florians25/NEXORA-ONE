@@ -3,6 +3,18 @@
 		<VBox renderType="Bare" class="nxStack">
 			<OverflowToolbar><Title text="{i18n>pur.material}" level="H2"/><ToolbarSpacer/>
 				<Button id="withdraw" text="{i18n>pur.material.withdraw}" type="Emphasized" press=".material.onWithdraw" visible="{mat>/mayBook}"/><Button id="reserveMaterial" text="{i18n>pur.material.reserve}" press=".material.onReserve" visible="{mat>/mayBook}"/><Button id="requestMaterial" text="{i18n>pur.request.create}" press=".material.onRequest" visible="{mat>/mayBook}"/></OverflowToolbar>
+			<Table id="materialRequests" autoPopinMode="true" contextualWidth="Auto" class="purTight" visible="{= ${mat>/requests/length} > 0 }" items="{path: 'mat>/requests', templateShareable: false}">
+					<headerToolbar><OverflowToolbar><Title text="{i18n>pur.material.requested}" level="H3"/><ToolbarSpacer/><Button id="orderRequests" text="{i18n>pur.request.collect}" icon="sap-icon://cart" press=".material.onOrderRequests" visible="{= ${mat>/openRequests} > 0 &amp;&amp; !!${mat>/mayOrder} }"/></OverflowToolbar></headerToolbar>
+					<columns><Column importance="High"><Text text="{i18n>pur.product}"/></Column><Column importance="High" width="6.5rem" hAlign="End"><Text text="{i18n>pur.quantity}"/></Column><Column importance="Medium" width="8rem"><Text text="{i18n>pur.neededOn}"/></Column><Column importance="High" width="13rem"><Text text="{i18n>status}"/></Column><Column importance="Medium" width="12rem"><Text text="{i18n>pur.reportedBy}"/></Column><Column importance="High" width="4rem" hAlign="End"><core:InvisibleText text="{i18n>actions}"/></Column></columns>
+					<items><ColumnListItem>
+						<ObjectIdentifier title="{mat>name}" text="{mat>detail}"/>
+						<ObjectNumber number="{path: 'mat>quantity', formatter: '.material.sf.quantity'}" unit="{mat>unit}" emphasized="false"/>
+						<Text text="{path: 'mat>neededOn', formatter: '.of.day'}"/>
+						<VBox renderType="Bare"><ObjectStatus text="{mat>stateText}" state="{mat>state}"/><Link text="{mat>orderNumber}" href="#/purchase/orders/{mat>orderId}" visible="{= !!${mat>orderId} &amp;&amp; !!${mat>/mayOpenOrder} }"/></VBox>
+						<ObjectIdentifier title="{mat>createdBy}" text="{path: 'mat>createdAt', formatter: '.formatter.dateTime'}"/>
+						<Button icon="sap-icon://decline" type="Transparent" tooltip="{i18n>pur.request.drop}" press=".material.onDropRequest" visible="{= ${mat>status} === 'open' &amp;&amp; !!${mat>/mayRequest} }"/>
+					</ColumnListItem></items>
+				</Table>
 			<Table id="materialMoves" autoPopinMode="true" contextualWidth="Auto" noDataText="{i18n>pur.material.none}" class="purTight" items="{path: 'mat>/movements', templateShareable: false}">
 					<headerToolbar><OverflowToolbar><Title text="{i18n>pur.material.booked}" level="H3"/><ToolbarSpacer/></OverflowToolbar></headerToolbar>
 					<columns><Column importance="High"><Text text="{i18n>pur.product}"/></Column><Column importance="Medium" width="7.5rem"><Text text="{i18n>pur.movement}"/></Column><Column importance="High" width="5.5rem" hAlign="End"><Text text="{i18n>pur.quantity}"/></Column><Column importance="Low" width="5rem"><Text text="{i18n>pur.place}"/></Column><Column importance="Medium" width="6.5rem"><Text text="{i18n>pur.billingLabel}"/></Column><Column importance="Low" width="8.5rem"><Text text="{i18n>pur.by}"/></Column><Column importance="High" width="15rem" hAlign="End"><HBox renderType="Bare"><Text text="{i18n>actions}"/></HBox></Column></columns>

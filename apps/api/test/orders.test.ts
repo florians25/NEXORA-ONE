@@ -267,3 +267,50 @@ describe("Leistungsnachweis und Trennung", () => {
     });
   });
 });
+
+describe("Funktionen am Auftrag", () => {
+  const start = async () => {
+    const link = (await nord.get(`${O}/TicketItems?$top=1`)).body.value[0], ticket = (await nord.get(`${O}/Tickets(${link.TicketID})`)).body;
+    const o = await order({ PartnerID: ticket.PartnerID, TicketID: link.TicketID, CustomerOrderNo: "PO-4711", CustomerUser: "Frau Berg", CustomerCostCenter: "KST 20" });
+    for (const [Title, State] of [["Messen", "done"], ["Kabel tauschen", "open"]]) expect((await nord.call("POST", `${O}/ServiceOrderItems`, { OrderID: o.ID, Title, State })).status).toBe(201);
+    return { o, device: link.CiID as string };
+  };
+  test("Folgeauftrag und Kopie übernehmen Kunde, Angaben, Geräte und Aufgaben", async () => {
+    const { o, device } = await start();
+    const next = await nord.call("POST", `${R}/service-orders/${o.ID}/copy`, { followUp: true, title: "Kabel nachliefern", assets: true, checklist: true });
+    expect([next.status, next.body.number]).toEqual([201, expect.stringMatching(/^15\d{5}$/)]);
+    const follow = await load(nord, next.body.id, "?$expand=Items,Assets,Origin($select=Number)");
+    expect(follow).toMatchObject({ Title: "Kabel nachliefern", Status: "new", PartnerID: o.PartnerID, TicketID: o.TicketID, OriginID: o.ID, Origin: { Number: o.Number }, CustomerOrderNo: "PO-4711", CustomerUser: "Frau Berg", CustomerCostCenter: "KST 20" });
+    expect(follow.Items.map((i: { Title: string }) => i.Title)).toEqual(["Kabel tauschen"]); // nur, was offen blieb
+    expect(follow.Assets.map((a: { CiID: string }) => a.CiID)).toEqual([device]);
+    const flow = (await nord.get(`${R}/document-flow/service_order/${o.ID}`)).body.nodes as { id: string }[];
+    expect(flow.some((n) => n.id === next.body.id)).toBe(true);
+
+    const copy = await nord.call("POST", `${R}/service-orders/${o.ID}/copy`, { checklist: true });
+    const same = await load(nord, copy.body.id, "?$expand=Items,Assets");
+    expect(same).toMatchObject({ Title: o.Title, TicketID: null, OriginID: null, Assets: [] });
+    expect(same.Items.map((i: { Title: string; State: string }) => [i.Title, i.State])).toEqual([["Messen", "open"], ["Kabel tauschen", "open"]]);
+  });
+  test("Angebot und Reparatur entstehen aus dem Auftrag und sind verknüpft", async () => {
+    const { o } = await start();
+    const quote = await nord.call("POST", `${R}/service-orders/${o.ID}/quote`, {});
+    expect(quote.status).toBe(201);
+    expect((await nord.get(`${O}/SalesDocuments(${quote.body.id})`)).body).toMatchObject({ PartnerID: o.PartnerID, CustomerReference: "PO-4711" });
+    const repair = await nord.call("POST", `${R}/service-orders/${o.ID}/repair`, { deviceName: "Etikettendrucker", symptom: "Zieht kein Band ein" });
+    expect(repair.status).toBe(201);
+    expect((await nord.get(`${R}/repairs/${repair.body.id}`)).body).toMatchObject({ serviceOrderId: o.ID, customerOrderNo: "PO-4711", customerUser: "Frau Berg" });
+    const ids = ((await nord.get(`${R}/document-flow/service_order/${o.ID}`)).body.nodes as { id: string }[]).map((n) => n.id);
+    expect(ids).toEqual(expect.arrayContaining([quote.body.id, repair.body.id]));
+  });
+  test("Notizen bleiben im Team, der Arbeitsauftrag ist ein PDF", async () => {
+    const { o } = await start();
+    const note = await tech.call("POST", `${O}/ServiceOrderNotes`, { OrderID: o.ID, Body: "Schlüssel beim Pförtner" });
+    expect([note.status, note.body.CreatedByName]).toEqual([201, expect.stringContaining("Alex")]);
+    expect((await nord.call("PATCH", `${O}/ServiceOrderNotes(${note.body.ID})`, { Pinned: true })).status).toBe(428);
+    expect((await nord.call("PATCH", `${O}/ServiceOrderNotes(${note.body.ID})`, { Pinned: true }, any)).body.Pinned).toBe(true);
+    for (const path of [`${O}/ServiceOrderNotes`, `${R}/service-orders/${o.ID}/sheet.pdf`]) expect((await mara.get(path)).status).toBe(403);
+    expect((await sued.get(`${R}/service-orders/${o.ID}/sheet.pdf`)).status).toBe(404);
+    const pdf = await nord.raw("GET", `${R}/service-orders/${o.ID}/sheet.pdf`);
+    expect([pdf.statusCode, pdf.headers["content-type"], pdf.rawPayload.subarray(0, 5).toString()]).toEqual([200, "application/pdf", "%PDF-"]);
+  });
+});

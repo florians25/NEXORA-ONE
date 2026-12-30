@@ -25,7 +25,7 @@ const CALL_BODY = object({
   partnerId: uuid, customer: CUSTOMER_BODY, contactId: uuid,
   contact: object({ firstName: line(100), lastName: { type: "string", minLength: 1, maxLength: 100 }, email: line(254) }, ["lastName"]),
   saveNumber: { type: "boolean", description: "Rufnummer beim Ansprechpartner ergänzen, wenn dort noch Platz ist" },
-  ticket: object({ type: { type: "string", enum: ["incident", "request"] }, title: { type: "string", minLength: 1, maxLength: 200 }, description: line(10_000), impact: level, urgency: level, categoryId: nullableId, queueId: nullableId, assigneeId: nullableId, siteId: nullableId, templateId: nullableId, ciIds: { type: "array", maxItems: 20, uniqueItems: true, items: uuid } }, ["type", "title"]),
+  ticket: object({ type: { type: "string", enum: ["incident", "request", "material"] }, title: { type: "string", minLength: 1, maxLength: 200 }, description: line(10_000), impact: level, urgency: level, categoryId: nullableId, queueId: nullableId, assigneeId: nullableId, siteId: nullableId, templateId: nullableId, ciIds: { type: "array", maxItems: 20, uniqueItems: true, items: uuid } }, ["type", "title"]),
   taskId: { ...uuid, description: "vorhandenes Ticket statt eines neuen" }, resume: { type: "boolean", description: "Wartet das Ticket, geht es wieder in Bearbeitung" },
   resolution: { type: "string", maxLength: 10_000, description: "am Telefon gelöst; schließt die Bearbeitung ab" },
   followUp: object(FOLLOW_UP_BODY, ["subject", "dueAt"]), closeFollowUpId: { ...uuid, description: "Rückruf, der mit diesem Gespräch erledigt ist" },

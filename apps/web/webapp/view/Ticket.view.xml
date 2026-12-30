@@ -65,6 +65,7 @@
 							<IconTabFilter key="data" text="{i18n>tk.overview}"><VBox id="board" renderType="Bare" class="tkBoard">
 					<VBox id="side" renderType="Bare" class="tkCol tkLeft">
 						<VBox id="reported" renderType="Bare" class="nxCard tkFirst"><Title text="{i18n>tk.description}" level="H2"/><Text class="tkBox" text="{t>/Description}" renderWhitespace="true" visible="{= !!${t>/Description} }"/><Text class="nxMuted" text="{i18n>ma.noDescription}" visible="{= !${t>/Description} }"/></VBox>
+						<VBox id="materialCard" renderType="Bare" class="nxCard" visible="false"/>
 						<VBox id="detailCard" renderType="Bare" class="nxCard">
 							<Title text="{i18n>tk.more}" level="H2"/>
 							<VBox renderType="Bare" class="tkGrid">

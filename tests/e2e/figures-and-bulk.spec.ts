@@ -199,7 +199,7 @@ test("Mehrfachaktionen: Reparaturen, Bestellungen und Rechnungen, ohne Festschre
   await login(page, "inhaber@nordlicht.example");
   const label = unique("Werk"), partnerId = await customer(page);
   for (const i of [1, 2]) await call(page, "POST", "/api/v1/repairs", { partnerId, deviceName: `${label} ${i}`, symptom: "startet nicht" });
-  await page.goto(`/#/workshop/repairs?mode=table&q=${encodeURIComponent(label)}`);
+  await page.goto(`/#/workshop/repairs?q=${encodeURIComponent(label)}`);
   await expect(page.getByRole("heading", { name: "Reparaturen (2)" })).toBeVisible();
   await selectAll(page);
   await shot(page, "reparaturen");
