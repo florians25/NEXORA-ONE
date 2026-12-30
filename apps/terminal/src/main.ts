@@ -1,0 +1,26 @@
+import { Api } from "./api.ts";
+import { App } from "./app.ts";
+import { address, loadConfig, saveConfig } from "./config.ts";
+import { runDisplay } from "./display.ts";
+import { Desk } from "./start.ts";
+import { attach } from "./tty.ts";
+
+// Aufruf: nexora [--kasse | --anzeige] [nexora.meine-firma.de] – die Adresse merkt sich das Programm, Passwörter und PIN nie
+async function main() {
+  const args = process.argv.slice(2).filter((a) => a !== "--"), flags = args.filter((a) => a.startsWith("-")), given = args.find((a) => !a.startsWith("-")), wrong = flags.find((f) => !["--kasse", "--anzeige"].includes(f));
+  if (wrong) { console.error(`Unbekannte Angabe ${wrong}. Möglich sind --kasse und --anzeige.`); process.exit(2); }
+  const app = new App(new Api("https://nexora.invalid")), display = flags.includes("--anzeige");
+  let detach: () => void = () => undefined, end: () => void = () => undefined;
+  const start = (title: string) => { try { detach = attach(app, title); } catch (e) { console.error((e as Error).message); process.exit(1); } };
+  if (display) { app.onQuit = () => { end(); detach(); process.exit(0); }; start("Nexora One - Kundenanzeige"); end = runDisplay(app); return; }
+  const desk = new Desk(app);
+  desk.direct = flags.includes("--kasse");
+  app.onQuit = () => { desk.stop(); void Promise.allSettled([...new Set([app.api, ...desk.seats.map((s) => s.api)])].filter((a) => a.session).map((a) => a.logout())).finally(() => { detach(); process.exit(0); }); };
+  start(desk.direct ? "Nexora One - Kasse" : "Nexora One");
+  let server = address(given ?? loadConfig().server ?? "");
+  if (!server) await app.form("Einrichtung", [{ key: "server", label: "Adresse von Nexora", required: true, max: 200, help: "Dieselbe Adresse wie im Browser, etwa nexora.meine-firma.de" }], async (v) => { server = address(String(v.server)); return true; }, "Weiter");
+  if (!server) { detach(); console.error("Die Adresse muss mit https:// erreichbar sein."); process.exit(1); }
+  app.api.base = server; saveConfig({ server });
+  await desk.run();
+}
+void main();

@@ -20,10 +20,9 @@
 				<ObjectStatus title="{i18n>pur.wishedOn}" text="{path: 'd>/deliveryDate', formatter: '.of.day'}" visible="{= !!${d>/deliveryDate} }"/>
 				<ObjectStatus title="{i18n>pur.customerReference}" text="{d>/customerReference}" visible="{= !!${d>/customerReference} }"/>
 			</FlexBox>
-			<MessageStrip type="Information" showIcon="true" visible="{= !!${d>/completeOnly} }" text="{i18n>pur.ff.completeOnly}"/>
 		</VBox></f:DynamicPageHeader></f:header>
 		<f:content><VBox renderType="Bare" class="nxWorkHost"><VBox renderType="Bare" class="nxWork">
-				<VBox id="main" renderType="Bare" class="nxStack nxWorkMain"><IconTabBar id="tabs" headerMode="Inline" expandable="false" backgroundDesign="Transparent" class="nxTabs"><items>
+				<VBox id="main" renderType="Bare" class="nxStack nxWorkMain"><MessageStrip type="Information" showIcon="true" visible="{= !!${d>/completeOnly} }" text="{i18n>pur.ff.completeOnly}"/><IconTabBar id="tabs" headerMode="Inline" expandable="false" backgroundDesign="Transparent" class="nxTabs"><items>
 <IconTabFilter key="data" text="{i18n>tab.data}"><VBox renderType="Bare" class="erpHead"><Title text="{i18n>erp.head}" level="H2" class="erpHeadBar"/><VBox id="side" renderType="Bare" class="nxStack nxWorkSide nxData">
 					<VBox id="partnerCard" renderType="Bare" class="nxCard"><Title text="{i18n>customer}" level="H3"/>
 						<Link text="{d>/partnerName}" emphasized="true" press=".onPartner"/>

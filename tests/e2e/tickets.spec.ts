@@ -173,6 +173,7 @@ test("Serviceanliegen ohne Gerät: Vorlage, Person in Kopie, antworten und löse
   await create(`Zugang zu ${word} gesperrt`);
   const solved = page.getByRole("list", { name: /^Schon einmal gelöst/ });
   await openSection(page, "Daten");
+  await page.getByRole("button", { name: /^Empfehlungen/ }).click();
   await expect(solved.getByRole("link", { name: title })).toBeVisible();
   await solved.getByRole("button", { name: /In die Antwort übernehmen/ }).first().click();
   await expect(page.getByRole("textbox", { name: "Nachricht" })).toHaveValue(new RegExp(`${word} neu verbunden`));
@@ -180,6 +181,7 @@ test("Serviceanliegen ohne Gerät: Vorlage, Person in Kopie, antworten und löse
   await page.getByRole("menuitem", { name: "Senden und auf Kunden warten" }).click();
   await expect(page.getByText("Wartet auf Kunden").filter({ visible: true }).first()).toBeVisible();
   await expect(page.getByRole("textbox", { name: "Nachricht" })).toHaveValue("");
+  await page.getByRole("button", { name: /^Vorgänge/ }).click();
   await page.getByRole("button", { name: /^Folgevorgang anlegen/ }).click();
   await page.getByRole("menuitem", { name: "Angebot erstellen" }).click();
   await expect(page).toHaveURL(/#\/quotes\/[0-9a-f-]{36}/);

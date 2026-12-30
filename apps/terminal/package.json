@@ -1,0 +1,20 @@
+{
+  "name": "@nexora/terminal",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node src/main.ts",
+    "build:exe": "node build.mjs",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@nexora/domain": "0.1.0",
+    "dejavu-fonts-ttf": "2.37.3",
+    "pdfkit": "0.21.0"
+  },
+  "devDependencies": {
+    "pdf-lib": "^1.17.1",
+    "rolldown": "1.6.0"
+  }
+}

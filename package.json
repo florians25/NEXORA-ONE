@@ -11,6 +11,7 @@
     "apps/web",
     "apps/portal",
     "apps/pos",
+    "apps/terminal",
     "packages/*"
   ],
   "scripts": {
@@ -25,7 +26,7 @@
     "lint": "eslint .",
     "licenses": "node infra/licenses.mjs",
     "lint:ui5": "npm run lint -w @nexora/web -w @nexora/ui",
-    "typecheck": "npm run typecheck -w @nexora/domain -w @nexora/api -w @nexora/ui -w @nexora/web -w @nexora/portal -w @nexora/pos",
+    "typecheck": "npm run typecheck -w @nexora/domain -w @nexora/api -w @nexora/ui -w @nexora/web -w @nexora/portal -w @nexora/pos -w @nexora/terminal",
     "test": "vitest run",
     "test:e2e": "playwright test --trace off"
   },

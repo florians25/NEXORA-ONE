@@ -39,8 +39,12 @@ const axe = async (page: Page, where: string) => {
 };
 /** Auswahlfelder: über dem Vorlese-Element liegt die sichtbare Beschriftung */
 const select = async (scope: Page | Locator, page: Page, name: string, option: string) => {
-  await scope.getByRole("combobox", { name }).click({ force: true });
-  await page.getByRole("option", { name: option, exact: true }).filter({ visible: true }).click();
+  // Lädt die Seite gerade nach, klappt die Liste wieder zu: dann noch einmal öffnen
+  await expect(async () => {
+    const entry = page.getByRole("option", { name: option, exact: true }).filter({ visible: true });
+    if (!(await entry.count())) await scope.getByRole("combobox", { name }).click({ force: true });
+    await entry.click({ timeout: 2000 });
+  }).toPass({ timeout: 20_000 });
 };
 const dialog = (page: Page) => mask(page).last();
 const choose = async (page: Page, text: string) => {

@@ -1,0 +1,148 @@
+import type { App } from "../app.ts";
+import type { Row } from "../api.ts";
+import { minutes, PRIORITY, priorityTone, stamp, str, sub, subs, TICKET, TICKET_TYPE, WAIT, word, ORDER } from "../format.ts";
+import { openList } from "../list.ts";
+import type { Paper } from "../forms.ts";
+import { openRecord, type Block, type RecordView } from "../record.ts";
+import { S } from "../screen.ts";
+import { partnerAddress } from "./common.ts";
+import { newServiceOrder } from "./orders.ts";
+import { newClaim } from "./supply.ts";
+import { newFollowUp, startTimer } from "./time.ts";
+import { agents, contacts, map, options, partnerField, sites } from "./lookups.ts";
+import { open, register } from "./open.ts";
+
+const OUTCOME = { fixed: "Behoben", workaround: "Umgehung", advice: "Beratung", no_fault: "Kein Fehler", third_party: "Durch Dritte", no_response: "Keine Rückmeldung" };
+const LIVE = "Status ne 'closed' and Status ne 'cancelled' and Status ne 'rejected'";
+const overdue = (r: Row) => Boolean(r.DueAt) && Date.parse(str(r.DueAt)) < Date.now() && !["resolved", "closed", "cancelled", "rejected"].includes(str(r.Status));
+
+export async function ticketList(app: App, search = "") {
+  const me = (await app.api.list("Agents", { filter: `DisplayName eq '${(app.api.session?.displayName ?? "").replaceAll("'", "''")}'`, top: 1 }).catch(() => null))?.rows[0]?.ID, internal = app.api.may("ticket.internal");
+  await openList<Row>(app, {
+    title: "Tickets", search,
+    filters: [{ id: LIVE, name: "Offene" }, ...(me ? [{ id: `${LIVE} and AssigneeID eq ${me}`, name: "Meine offenen" }] : []), ...(internal ? [{ id: `${LIVE} and AssigneeID eq null`, name: "Nicht zugewiesen" }] : []), { id: `Status eq 'waiting'`, name: "Wartend" }, { id: "Status eq 'resolved' or Status eq 'closed'", name: "Gelöst und abgeschlossen" }, { id: "", name: "Alle" }],
+    load: (q, skip, filter) => app.api.list("Tickets", { search: q, filter, orderby: "Priority,CreatedAt desc", top: 100, skip, count: true, expand: `Partner($select=Name)${internal ? ",Assignee($select=DisplayName)" : ""}` }),
+    columns: [
+      { title: "Nummer", width: 8, get: (r) => str(r.Number) },
+      { title: "Prio", width: 8, get: (r) => word(PRIORITY, r.Priority), tone: (r) => priorityTone(r.Priority) },
+      { title: "Titel", width: 5, grow: true, get: (r) => str(r.Title) },
+      { title: "Kunde", width: 3, grow: true, get: (r) => str(sub(r, "Partner").Name) },
+      { title: "Status", width: 14, get: (r) => str(r.StateName) || word(TICKET, r.Status), tone: (r) => (r.Status === "new" ? S.strong : r.Status === "resolved" ? S.good : undefined) },
+      { title: "Fällig", width: 12, get: (r) => stamp(r.DueAt), tone: (r) => (overdue(r) ? S.bad : undefined) },
+      ...(internal ? [{ title: "Zuständig", width: 14, get: (r: Row) => str(sub(r, "Assignee").DisplayName) }] : []),
+    ],
+    open: (r) => ticket(app, str(r.ID)),
+    actions: [{ key: "f2", label: "Neu", free: true, run: async (_r, view) => { await newTicket(app); await view.load(app, true); } }],
+  });
+}
+
+export async function newTicket(app: App, partner?: { id: string; name: string }, from?: Row) {
+  const categories = await app.run(() => options(app, "TicketCategories"));
+  if (!categories) return;
+  const made = await app.form("Ticket erfassen", [
+    partnerField(app, partner),
+    { key: "contactId", label: "Ansprechpartner", kind: "lookup", find: contacts(app), help: "Enter ohne Eingabe überspringt, F4 zeigt alle Ansprechpartner des Kunden.", ...(from?.ContactID ? { value: from.ContactID, shown: `${str(sub(from, "Contact").FirstName)} ${str(sub(from, "Contact").LastName)}`.trim() } : {}) },
+    { key: "siteId", label: "Standort", kind: "lookup", find: sites(app), ...(from?.SiteID ? { value: from.SiteID, shown: str(sub(from, "Site").Name) } : {}) },
+    { key: "type", label: "Art", kind: "select", required: true, options: map(TICKET_TYPE), value: from?.Type ?? "incident" },
+    { key: "title", label: "Titel", required: true, max: 200, value: from?.Title },
+    { key: "description", label: "Beschreibung", kind: "long", required: true, value: from?.Description },
+    { key: "impact", label: "Auswirkung", kind: "select", required: true, value: str(from?.Impact) || "3", options: [{ id: "1", name: "Hoch – viele betroffen" }, { id: "2", name: "Mittel – mehrere" }, { id: "3", name: "Niedrig – eine Person" }] },
+    { key: "urgency", label: "Dringlichkeit", kind: "select", required: true, value: str(from?.Urgency) || "2", options: [{ id: "1", name: "Hoch – nichts geht" }, { id: "2", name: "Mittel – eingeschränkt" }, { id: "3", name: "Niedrig – kann warten" }] },
+    { key: "categoryId", label: "Kategorie", kind: "select", options: categories, value: from?.CategoryID },
+  ], (v) => app.api.create("Tickets", { PartnerID: v.partnerId, ContactID: v.contactId, SiteID: v.siteId, Type: v.type, Title: v.title, Description: v.description, Impact: Number(v.impact), Urgency: Number(v.urgency), CategoryID: v.categoryId || null }), "Anlegen");
+  if (made) { app.say(`Ticket ${str(made.Number)} angelegt.`, "good"); await ticket(app, str(made.ID)); }
+}
+
+async function ticket(app: App, id: string) {
+  const internal = app.api.may("ticket.internal"), write = app.api.may("ticket.write");
+  await openRecord(app, async () => {
+    const expand = ["Partner", "Contact", "Site", "Category", "Messages($orderby=CreatedAt desc)", "ServiceOrders", "Items($expand=Ci)", ...(internal ? ["Assignee", "Queue", "SlaClocks"] : [])].join(","), t = await app.api.one("Tickets", id, expand);
+    const messages = subs(t, "Messages"), contact = sub(t, "Contact"), site = sub(t, "Site"), partner = sub(t, "Partner");
+    const talk: Block[] = messages.flatMap((m): Block[] => [{ text: `${m.FromCustomer ? "◄" : m.Visibility === "internal" ? "■" : "►"} ${stamp(m.CreatedAt)}  ${str(m.AuthorName)}${m.Visibility === "internal" ? "  (interne Notiz)" : ""}`, tone: m.FromCustomer ? S.good : m.Visibility === "internal" ? S.strong : S.label }, { text: str(m.Body) }, { text: "" }]);
+    return {
+      title: `Ticket ${str(t.Number)}`, status: { text: str(t.StateName) || word(TICKET, t.Status), ...(t.Status === "resolved" || t.Status === "closed" ? { tone: S.good } : {}) },
+      tabs: [
+        { name: "Daten", blocks: [
+          { text: str(t.Title), tone: S.strong },
+          { facts: [
+            ["Kunde", str(partner.Name)], ["Ansprechpartner", `${str(contact.FirstName)} ${str(contact.LastName)}`.trim()], ["Telefon", str(contact.Phone) || str(contact.Mobile) || str(partner.Phone)], ["E-Mail", str(contact.Email) || str(partner.Email)], ["Standort", [str(site.Name), str(site.City)].filter(Boolean).join(", ")], ["Art", word(TICKET_TYPE, t.Type)],
+            ["Priorität", word(PRIORITY, t.Priority), priorityTone(t.Priority)], ["Kategorie", str(sub(t, "Category").Name)], ...(internal ? [["Zuständig", str(sub(t, "Assignee").DisplayName)] as [string, string], ["Warteschlange", str(sub(t, "Queue").Name)] as [string, string]] : []), ["Fällig", stamp(t.DueAt), overdue(t) ? S.bad : undefined], ["Gemeldet", `${stamp(t.CreatedAt)} ${str(t.CreatedByName)}`], ...(t.WaitReason ? [["Wartet", word(WAIT, t.WaitReason)] as [string, string]] : []),
+          ] },
+          { head: "Beschreibung" }, { text: str(t.Description) || "Keine Beschreibung." }, ...(t.Resolution ? [{ head: "Lösung" }, { text: str(t.Resolution), tone: S.good }] : []),
+          ...(talk.length ? [{ head: "Letzte Nachricht" }, ...talk.slice(0, 2)] : []),
+        ] },
+        { name: `Verlauf (${messages.length})`, blocks: talk.length ? talk : [{ text: "Noch keine Nachrichten.", tone: S.dim }] },
+        { name: "Geräte & Aufträge", blocks: [
+          { head: "Geräte" }, { table: [{ title: "Nummer", width: 9 }, { title: "Gerät", width: 3, grow: true }, { title: "Seriennummer", width: 18 }], rows: subs(t, "Items").map((i) => sub(i, "Ci")).map((c) => [str(c.Number), str(c.Name), str(c.SerialNumber)]), empty: "Kein Gerät verknüpft.", open: (i) => open(app, "asset", sub(subs(t, "Items")[i]!, "Ci").ID) },
+          { head: "Serviceaufträge" }, { table: [{ title: "Nummer", width: 9 }, { title: "Titel", width: 3, grow: true }, { title: "Status", width: 14 }], rows: subs(t, "ServiceOrders").map((o) => [str(o.Number), str(o.Title), word(ORDER, o.Status)]), empty: "Kein Auftrag.", open: (i) => open(app, "order", subs(t, "ServiceOrders")[i]?.ID) },
+        ] },
+        ...(internal && subs(t, "SlaClocks").length ? [{ name: "Fristen", blocks: [{ table: [{ title: "Frist", width: 20 }, { title: "Fällig", width: 14 }, { title: "Erreicht", width: 14 }], rows: subs(t, "SlaClocks").map((c) => [str(c.Kind) === "response" ? "Reaktion" : "Lösung", stamp(c.DueAt), stamp(c.StoppedAt ?? c.MetAt)]) }] as Block[] }] : []),
+      ],
+      actions: [
+        ...(app.api.may("ticket.create") ? [{ key: "f2", label: "Antwort", run: (v: RecordView) => reply(app, id, v, "public") }] : []),
+        ...(write ? [{ key: "f3", label: "Notiz", run: (v: RecordView) => reply(app, id, v, "internal") }, { key: "f4", label: "Status", run: (v: RecordView) => status(app, t, v) }, { key: "f6", label: "Zuweisen", run: (v: RecordView) => assign(app, t, v) }] : []),
+        ...(app.api.may("time.track") ? [{ key: "f7", label: "Zeit", run: (v: RecordView) => bookTime(app, { taskId: id }, v) }] : []),
+        { key: "f8", label: "Kunde", run: () => open(app, "partner", t.PartnerID) },
+      ],
+      more: [
+        ...(app.api.may("time.track") ? [{ label: "Uhr für dieses Ticket starten", run: () => startTimer(app, { taskId: id }) }] : []),
+        ...(app.api.may("order.write") ? [{ label: "Serviceauftrag anlegen", run: async (v: RecordView) => { await newServiceOrder(app, { ...t, TicketID: id }, { id: str(t.PartnerID), name: str(partner.Name) }); await v.refresh(app); } }] : []),
+        ...(app.api.may("stock.write") || app.api.may("purchase.write") ? [{ label: "Reklamation anlegen", hint: "auch nach Abschluss", run: () => newClaim(app, { side: "customer", ticketId: id, partner: { id: str(t.PartnerID), name: str(partner.Name) } }) }] : []),
+        ...(app.api.may("ticket.create") ? [{ label: "Rückruf oder Wiedervorlage", run: () => newFollowUp(app, { taskId: id, partner: { id: str(t.PartnerID), name: str(partner.Name) }, person: `${str(contact.FirstName)} ${str(contact.LastName)}`.trim(), phone: str(contact.Phone) || str(contact.Mobile) || str(partner.Phone) }) }, { label: "Ticket kopieren", run: () => newTicket(app, { id: str(t.PartnerID), name: str(partner.Name) }, t) }] : []),
+      ],
+      forms: [{ name: "Ticketblatt", paper: async (): Promise<Paper> => ({
+        title: "Ticket", number: str(t.Number), address: await partnerAddress(app, str(t.PartnerID), str(t.SiteID) || null), refs: [["Ticket-Nr.", str(t.Number)], ["Gemeldet", stamp(t.CreatedAt)], ["Status", str(t.StateName) || word(TICKET, t.Status)], ["Priorität", word(PRIORITY, t.Priority)], ["Fällig", stamp(t.DueAt)], ["Bearbeiter", str(sub(t, "Assignee").DisplayName)]],
+        blocks: [{ text: str(t.Title) }, { blank: 1 }, { facts: [["Ansprechpartner", `${str(contact.FirstName)} ${str(contact.LastName)}`.trim()], ["Telefon", str(contact.Phone) || str(contact.Mobile) || str(partner.Phone)], ["Art", word(TICKET_TYPE, t.Type)], ["Kategorie", str(sub(t, "Category").Name)]] }, { head: "Beschreibung" }, { text: str(t.Description) || "-" }, ...subs(t, "Items").map((i) => sub(i, "Ci")).map((c) => ({ text: `Gerät ${str(c.Number)}  ${str(c.Name)}  ${str(c.SerialNumber) && `SN ${str(c.SerialNumber)}`}` })),
+          ...(t.Resolution ? [{ head: "Lösung" }, { text: str(t.Resolution) }] : []),
+          // Das Blatt kann der Kunde in die Hand bekommen: interne Notizen bleiben draußen
+          ...(messages.some((m) => m.Visibility !== "internal") ? [{ head: "Verlauf" }, ...messages.filter((m) => m.Visibility !== "internal").reverse().map((m) => ({ text: `${stamp(m.CreatedAt)}  ${str(m.AuthorName)}:\n${str(m.Body)}` }))] : []), { signatures: ["Datum, Techniker", "Datum, Kunde"] }] }) }],
+    };
+  });
+}
+register("ticket", ticket);
+
+async function reply(app: App, id: string, view: RecordView, visibility: string) {
+  const inner = visibility === "internal", timed = app.api.may("ticket.write", "time.track");
+  const now = await app.run(async () => ({ etag: (await app.api.get<{ etag: string }>(`/api/v1/tickets/${id}/transitions`)).etag, types: timed ? await options(app, "ActivityTypes") : [] }));
+  if (!now) return;
+  const done = await app.form(inner ? "Interne Notiz" : "Antwort an den Kunden", [
+    { key: "body", label: "Text", kind: "long", required: true, help: "F2 beginnt eine neue Zeile, F10 sendet." },
+    ...(inner || !app.api.may("ticket.write") ? [] : [{ key: "status", label: "Danach", kind: "select" as const, options: [{ id: "in_progress", name: "In Bearbeitung" }, { id: "waiting", name: "Wartet auf den Kunden" }, { id: "resolved", name: "Gelöst" }] }]),
+    ...(timed && now.types.length ? [{ key: "minutes", label: "Arbeitszeit in Minuten", kind: "number" as const, help: "Leer: keine Zeit buchen. Die Zeit endet jetzt." }, { key: "activityTypeId", label: "Tätigkeit", kind: "select" as const, options: now.types, value: now.types[0]!.id }] : []),
+  ], async (v) => { await app.api.call("POST", `/api/v1/tickets/${id}/reply`, { body: v.body, visibility, ...(v.status ? { status: v.status, ...(v.status === "waiting" ? { waitReason: "customer" } : {}) } : {}), ...(v.minutes ? { minutes: Number(v.minutes), activityTypeId: v.activityTypeId } : {}) }, { "if-match": now.etag }); return true; }, inner ? "Speichern" : "Senden");
+  if (done) { app.say(inner ? "Notiz gespeichert." : "Antwort gespeichert.", "good"); await view.refresh(app); }
+}
+async function status(app: App, t: Row, view: RecordView) {
+  const next = await app.run(() => app.api.get<{ etag: string; value: string[] }>(`/api/v1/tickets/${str(t.ID)}/transitions`));
+  if (!next) return;
+  if (!next.value.length) return app.say("In diesem Status ist kein Wechsel möglich.", "bad");
+  const to = await app.choose("Neuer Status", next.value.map((v) => ({ label: word(TICKET, v), value: v })));
+  if (!to) return;
+  const send = (body: object) => app.api.call("POST", `/api/v1/tickets/${str(t.ID)}/status`, { status: to, ...body }, { "if-match": next.etag }).then(() => true);
+  const done = to === "resolved" ? await app.form("Ticket lösen", [{ key: "resolution", label: "Lösung (für den Kunden)", kind: "long", required: true }, { key: "outcome", label: "Ergebnis", kind: "select", options: map(OUTCOME) }], (v) => send({ resolution: v.resolution, ...(v.outcome ? { outcome: v.outcome } : {}) }), "Lösen")
+    : to === "waiting" ? await app.form("Ticket wartet", [{ key: "waitReason", label: "Worauf", kind: "select", required: true, options: map(WAIT) }], (v) => send({ waitReason: v.waitReason }))
+      : ["cancelled", "rejected"].includes(to) ? await app.form(word(TICKET, to), [{ key: "note", label: "Begründung", kind: "long", required: true, help: "Der Kunde sieht diese Nachricht." }], (v) => send({ note: v.note }))
+        : await app.run(() => send({}));
+  if (done) { app.say(`Status: ${word(TICKET, to)}.`, "good"); await view.refresh(app); }
+}
+async function assign(app: App, t: Row, view: RecordView) {
+  const list = await app.run(() => agents(app)(""));
+  if (!list) return;
+  const id = await app.choose("Zuständig", [{ label: "– niemand –", value: "" }, ...list.map((a) => ({ label: a.name, value: a.id }))]);
+  if (id !== undefined && (await app.run(() => app.api.change("Tickets", t, { AssigneeID: id || null }), "Zuständigkeit geändert."))) await view.refresh(app);
+}
+
+/** Zeit nachtragen: Dauer in Minuten bis jetzt; die Abrechnung entscheidet der Server */
+export async function bookTime(app: App, to: { taskId?: string; orderId?: string }, view?: RecordView) {
+  const types = await app.run(() => options(app, "ActivityTypes"));
+  if (!types) return;
+  const done = await app.form("Zeit buchen", [
+    { key: "activityTypeId", label: "Tätigkeit", kind: "select", required: true, options: types }, { key: "minutes", label: "Dauer in Minuten", kind: "number", required: true, value: "15", help: "Die Zeit endet jetzt." }, { key: "travel", label: "davon Anfahrt", kind: "number" },
+    { key: "description", label: "Was wurde gemacht?", kind: "long", help: "Erscheint im Leistungsnachweis." }, { key: "billable", label: "Berechenbar", kind: "check", value: true },
+  ], async (v) => {
+    const total = Number(v.minutes), travel = Math.min(Number(v.travel ?? 0), total), end = Date.now(), split = end - (total - travel) * 60_000, at = (n: number) => new Date(n).toISOString();
+    await app.api.call("POST", "/api/v1/time-entries", { id: crypto.randomUUID(), ...to, activityTypeId: v.activityTypeId, description: v.description, billable: v.billable, segments: [...(travel ? [{ kind: "travel", startedAt: at(split - travel * 60_000), endedAt: at(split) }] : []), ...(total > travel ? [{ kind: "work", startedAt: at(split), endedAt: at(end) }] : [])] });
+    return total;
+  }, "Buchen");
+  if (done) { app.say(`${minutes(done)} Stunden gebucht.`, "good"); await view?.refresh(app); }
+}

@@ -14,6 +14,7 @@ Enterprise Service & Business Management für kleine IT-Dienstleister: ITSM, PSA
 - **Dokumente und Datenschutz:** Aufbewahrung, Prüfexport, Auskunft und Löschung
 - **Kundenportal** unter `/portal/` mit fünf Kundenrollen
 - **Kasse** unter `/kasse/` mit Bon, Kassenabschluss und Anbindung einer Cloud-TSE (noch nie mit echter TSE gelaufen) → [Modul](docs/module/kasse.md)
+- **DOS-Programm**: das System in Blau-Weiß, nur mit der Tastatur, als Windows-EXE (unter Windows noch nicht gestartet) → [Modul](docs/module/terminal.md)
 - **Verwaltung:** Passkeys, Zwei-Faktor-Pflicht, Firmenanmeldung, eigene Rollen, automatische Abläufe, eigene Felder, KI-Hilfe (ab Werk aus)
 - Trennung von Mandanten und Kunden in PostgreSQL, Deutsch und Englisch, Hell und Dunkel
 
@@ -100,6 +101,7 @@ export IBM_TELEMETRY_DISABLED=true
 | `apps/web` | Anwendung für das Team: OpenUI5, TypeScript, XML Views |
 | `apps/portal` | Kundenportal: React mit IBM Carbon ([ADR 0008](docs/adr/0008-carbon-im-kundenportal.md)) |
 | `apps/pos` | Kasse: React mit IBM Carbon ([ADR 0010](docs/adr/0010-kasse-mit-cloud-tse.md)) |
+| `apps/terminal` | DOS-Programm für die Konsole ([ADR 0011](docs/adr/0011-dos-programm.md)) |
 | `packages/ui` | gemeinsame Bausteine beider Oberflächen |
 | `packages/domain` | Rechtekatalog und fachliche Prüfregeln |
 | `packages/contracts` | erzeugte Verträge: OData-CSDL und OpenAPI |

@@ -14,6 +14,7 @@ COPY apps/api/package.json apps/api/
 COPY apps/web/package.json apps/web/
 COPY apps/portal/package.json apps/portal/
 COPY apps/pos/package.json apps/pos/
+COPY apps/terminal/package.json apps/terminal/
 COPY packages/domain/package.json packages/domain/
 COPY packages/contracts/package.json packages/contracts/
 COPY packages/ui/package.json packages/ui/
@@ -47,6 +48,7 @@ COPY apps/api/package.json apps/api/
 COPY apps/web/package.json apps/web/
 COPY apps/portal/package.json apps/portal/
 COPY apps/pos/package.json apps/pos/
+COPY apps/terminal/package.json apps/terminal/
 COPY packages/domain/package.json packages/domain/
 COPY packages/contracts/package.json packages/contracts/
 COPY packages/ui/package.json packages/ui/
