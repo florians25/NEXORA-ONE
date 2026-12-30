@@ -86,10 +86,20 @@ import XCTest
     }
     /// Öffnet ein Blatt. Direkt nach dem Schließen des vorigen verschluckt iOS gelegentlich den Tipper; dann zählt der zweite.
     func openSheet(_ label: String, in app: XCUIApplication) {
-        press(label, in: app)
-        let button = app.buttons[label].firstMatch
-        pause(1.5)
-        if button.exists && button.isHittable { button.tap() }
+        openSheet(app.buttons[label].firstMatch, in: app)
+    }
+    /// Langsame Simulatoren verschlucken den Tipper manchmal: Erst „Abbrechen“ zeigt, dass das Blatt offen ist.
+    func openSheet(_ element: XCUIElement, in app: XCUIApplication) {
+        reach(element, in: app)
+        element.tap()
+        let cancel = app.navigationBars.buttons["Abbrechen"].firstMatch
+        for _ in 0..<2 {
+            if cancel.waitForExistence(timeout: 8) { return }
+            guard element.exists && element.isHittable else { return }
+            print("Blatt: weiterer Tipper nötig")
+            element.tap()
+        }
+        _ = cancel.waitForExistence(timeout: 8)
     }
     func confirm(_ label: String, in app: XCUIApplication) {
         let button = app.navigationBars.buttons[label].firstMatch

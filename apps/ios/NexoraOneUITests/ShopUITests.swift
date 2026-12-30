@@ -167,8 +167,7 @@ import XCTest
         XCTAssertTrue(text("Übernommen", in: app).waitForExistence(timeout: 20))
         finishScan(in: app)
         let cable = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Patchkabel'")).firstMatch
-        reach(cable, in: app)
-        cable.tap()
+        openSheet(cable, in: app)
         write("5", into: "Menge", in: app)
         write("Eines verbraucht, nicht erfasst", into: "Begründung", in: app)
         shoot("52-posten")
