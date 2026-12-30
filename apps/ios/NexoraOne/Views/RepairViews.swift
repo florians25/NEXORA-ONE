@@ -125,8 +125,9 @@ struct RepairView: View {
     }
 
     @ViewBuilder private func steps(_ r: Repair) -> some View {
-        if !r.transitions.isEmpty {
+        if isHandedOver(r) || !r.transitions.isEmpty {
             Section(L("repair.next")) {
+                if isHandedOver(r) { reportLink(r) }
                 if let step = r.nextStep {
                     Button { go(r, step) } label: { Text(L("repair.step.\(step.to)")).frame(maxWidth: .infinity) }.prominent().controlSize(.large).disabled(!step.issues.isEmpty || isWorking)
                     ForEach(step.issues, id: \.self) { issue in
@@ -139,6 +140,11 @@ struct RepairView: View {
                 }
             }
         }
+    }
+    /// Nach der Übergabe steht der Bericht oben: Dann wartet die Kundschaft noch an der Theke darauf.
+    private func isHandedOver(_ r: Repair) -> Bool { !Reference.isPending(r.id) && r.status == "handed_over" }
+    private func reportLink(_ r: Repair) -> some View {
+        NavigationLink { DocumentView(title: L("repair.reportPaper")) { try await model.api.repairPaper(r.id, "report") } } label: { Label(L("repair.reportPaper"), systemImage: "doc.text") }
     }
     /// Wo sich eine fehlende Angabe nachtragen lässt; alles andere geschieht im Büro oder beim Kunden.
     private func target(of issue: String, _ r: Repair) -> Sheet? {
@@ -256,7 +262,7 @@ struct RepairView: View {
             NavigationLink { LoansView(repairID: r.id, isOpen: lends) } label: { Label(r.open.loans > 0 ? L("loan.titleOpen", r.open.loans) : L("loan.title"), systemImage: "laptopcomputer.and.arrow.down") }
             NavigationLink { DocumentView(title: L("repair.intakePaper")) { try await model.api.repairPaper(r.id, "intake") } } label: { Label(L("repair.intakePaper"), systemImage: "doc.text") }
             NavigationLink { DocumentView(title: L("repair.label")) { try await model.api.repairLabel(r.id) } } label: { Label(L("repair.label"), systemImage: "tag") }
-            NavigationLink { DocumentView(title: L("repair.reportPaper")) { try await model.api.repairPaper(r.id, "report") } } label: { Label(L("repair.reportPaper"), systemImage: "doc.text") }
+            if !isHandedOver(r) { reportLink(r) }
         } }
     }
 
