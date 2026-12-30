@@ -6,6 +6,7 @@ import { requirePrincipal } from "../auth.ts";
 import { ownReceipts } from "../finance/receipts.ts";
 import { repairsForDevice } from "../repair/mobile.ts";
 import { loadTenant } from "../scheduling.ts";
+import { openWork } from "../ticket-work-link.ts";
 import { current } from "../worktime.ts";
 import { timerState } from "../time.ts";
 
@@ -76,6 +77,9 @@ async function snapshot(c: Client, p: Principal) {
        (SELECT task_id AS "ticketId", id, seq, visibility, left(body, 4000) AS body, from_customer AS "fromCustomer", author_name AS "authorName", created_at AS "createdAt", row_number() OVER (PARTITION BY task_id ORDER BY seq DESC) AS n
         FROM task_message WHERE task_id = ANY($1)) m WHERE m.n <= $2 ORDER BY m.seq`, tickets.map((t) => t.id), MESSAGES), "ticketId");
 
+  // Beim Lösen nennt die App, was noch offen ist
+  const work = await openWork(c, p, tickets.map((t) => t.id as string));
+
   const { repairs, more: moreRepairs } = has("repair.read") ? await repairsForDevice(c, p) : { repairs: [], more: false };
 
   // Kontaktdaten nur zu laufenden Vorgängen; sonst genügen Name und Nummer, um ohne Verbindung etwas für einen Kunden anzulegen
@@ -101,7 +105,7 @@ async function snapshot(c: Client, p: Principal) {
       items: strip(items.get(o.id), "orderId"), positions: strip(positions.get(o.id), "orderId"), assets: strip(assets.get(o.id), "orderId"), reports: strip(reports.get(o.id), "orderId"), notices: strip(notices.get(o.id), "orderId").slice(0, 10),
       times: strip(times.get(o.id), "orderId"), material: strip(material.get(o.id), "orderId"), reservations: strip(reservations.get(o.id), "orderId"),
     })),
-    tickets: tickets.map((t) => ({ ...t, transitions: allowedTransitions(t.type, t.status, { external: false, permissions: p.permissions }), messages: strip(messages.get(t.id), "ticketId") })),
+    tickets: tickets.map((t) => ({ ...t, transitions: allowedTransitions(t.type, t.status, { external: false, permissions: p.permissions }), messages: strip(messages.get(t.id), "ticketId"), openWork: (work.get(t.id as string) ?? []).map(({ kind, number }) => ({ kind, number })) })),
     partners, locations, stock, repairs, receipts: has("receipt.submit") ? await ownReceipts(c, p) : [],
     // Ohne Minutenzähler: sonst wäre der Stand jede Minute neu und nie mit 304 beantwortet
     ...(has("worktime.own") ? { worktime: (({ state, ...x }) => ({ state, since: "since" in x ? x.since : null, breakSince: "breakSince" in x ? x.breakSince : null }))(await current(c, p)) } : {}),

@@ -13,6 +13,7 @@ import { billAgreed } from "./sales/agreed.ts";
 import { customValues, defaults, flag, id, nextNumber, prop, stamps, text } from "./fields.ts";
 import { generateMaintenance } from "./repair/maintenance.ts";
 import { assertVersion, idOf, idParams, uuid } from "./rest.ts";
+import { followWork } from "./ticket-work-link.ts";
 
 const computed = { computed: true };
 const immutable = { immutable: true };
@@ -360,6 +361,7 @@ export async function changeOrderStatus(c: Client, p: Principal, orderId: string
      WHERE id = $1`, [order.id, change.status, change.note?.trim() ?? "", change.workSummary?.trim() ?? "", p.userId]);
   if (change.status === "completed") { await settleOrderPositions(c, p, order.id); await billAgreed(c, p, order.id, await todayOf(c, p)); }
   else if (order.status === "completed" && change.status === "in_progress") await reverseOrderPositions(c, p, order.id, change.note?.trim() ?? "");
+  await followWork(c, p, order.task_id as string | null, { kind: "service_order", id: order.id }, order.status, change.note);
 }
 
 export async function ordersPlugin(app: FastifyInstance, { db }: { db: Database }) {

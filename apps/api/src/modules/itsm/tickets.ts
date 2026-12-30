@@ -245,7 +245,8 @@ export function ticketRoutes(app: FastifyInstance, { db, model }: { db: Database
          FROM task t WHERE t.queue_id = q.id AND t.status NOT IN ('resolved', 'closed', 'rejected', 'cancelled')) s ORDER BY q.active DESC, lower(q.name)`))).rows,
   }));
 
-  const SETTINGS = `SELECT version, priority_matrix AS "priorityMatrix", auto_close_days AS "autoCloseDays", expiry_days AS "expiryDays", followup_days AS "followupDays", followup_close_days AS "followupCloseDays", followup_text AS "followupText" FROM itsm_settings`;
+  const WORK_RULES = [["workProgress", "work_progress"], ["workWaiting", "work_waiting"], ["workResolve", "work_resolve"], ["workWarn", "work_warn"]] as const;
+  const SETTINGS = `SELECT version, priority_matrix AS "priorityMatrix", auto_close_days AS "autoCloseDays", expiry_days AS "expiryDays", followup_days AS "followupDays", followup_close_days AS "followupCloseDays", followup_text AS "followupText", work_progress AS "workProgress", work_waiting AS "workWaiting", work_resolve AS "workResolve", work_warn AS "workWarn" FROM itsm_settings`;
   app.get("/api/v1/itsm/settings", { config: read, schema: { tags, summary: "Prioritätsmatrix, automatisches Schließen und Vorlauf der Ablaufwarnungen" } }, async (req) =>
     db.asPrincipal(requirePrincipal(req), async (c) => (await c.query(SETTINGS)).rows[0]));
   app.put("/api/v1/itsm/settings", {
@@ -255,16 +256,19 @@ export function ticketRoutes(app: FastifyInstance, { db, model }: { db: Database
         priorityMatrix: { type: "array", minItems: 9, maxItems: 9, items: { type: "integer", minimum: 1, maximum: 4 } }, autoCloseDays: { type: ["integer", "null"], minimum: 1, maximum: 365 },
         expiryDays: { type: "array", minItems: 1, maxItems: 10, uniqueItems: true, items: { type: "integer", minimum: 0, maximum: 365 } },
         followupDays: { type: ["integer", "null"], minimum: 1, maximum: 90, description: "Tage ohne Antwort des Kunden bis zur Nachfrage; null schaltet sie aus" }, followupCloseDays: { type: ["integer", "null"], minimum: 1, maximum: 90, description: "Tage nach der Nachfrage bis zum Lösen; null löst nie" }, followupText: { type: "string", minLength: 1, maxLength: 5000 },
+        workProgress: { type: "boolean", description: "Beginnt eine Reparatur oder ein Serviceauftrag, geht das Ticket in Bearbeitung" }, workWaiting: { type: "boolean", description: "Wartet die Arbeit, wartet das Ticket" },
+        workResolve: { type: "boolean", description: "Ist die letzte Arbeit fertig, wird das Ticket gelöst" }, workWarn: { type: "boolean", description: "Offene Arbeit beim Lösen nennen" },
       }, ["priorityMatrix", "autoCloseDays", "expiryDays"]),
     },
   }, async (req) => {
-    const b = req.body as { priorityMatrix: number[]; autoCloseDays: number | null; expiryDays: number[]; followupDays?: number | null; followupCloseDays?: number | null; followupText?: string };
+    const b = req.body as { priorityMatrix: number[]; autoCloseDays: number | null; expiryDays: number[]; followupDays?: number | null; followupCloseDays?: number | null; followupText?: string } & Partial<Record<(typeof WORK_RULES)[number][0], boolean>>;
     if (b.followupText !== undefined && !b.followupText.trim()) assertValid([{ field: "followupText", code: "REQUIRED" }]);
     if (!isValidPriorityMatrix(b.priorityMatrix)) assertValid([{ field: "priorityMatrix", code: "INVALID_MATRIX" }]);
     return db.asPrincipal(requirePrincipal(req), async (c) => {
       assertVersion(req.headers["if-match"], (await c.query("SELECT version FROM itsm_settings FOR UPDATE")).rows[0].version);
       await c.query("UPDATE itsm_settings SET priority_matrix = $1, auto_close_days = $2, expiry_days = $3", [b.priorityMatrix, b.autoCloseDays, b.expiryDays.sort((x, y) => y - x)]);
       if (b.followupDays !== undefined) await c.query("UPDATE itsm_settings SET followup_days = $1, followup_close_days = $2, followup_text = coalesce($3, followup_text)", [b.followupDays, b.followupDays === null ? null : b.followupCloseDays ?? null, b.followupText?.trim() ?? null]);
+      for (const [key, column] of WORK_RULES) if (b[key] !== undefined) await c.query(`UPDATE itsm_settings SET ${column} = $1`, [b[key]]);
       return (await c.query(SETTINGS)).rows[0];
     });
   });

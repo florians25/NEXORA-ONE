@@ -33,6 +33,11 @@ export default abstract class TicketActions extends TicketFormController {
 		}, dialog);
 	}
 
+	/** Offene Reparaturen und Serviceaufträge des Tickets als Satz, sonst leer */
+	protected async openWork(id: string): Promise<string> {
+		const { openWork } = await request<{ openWork: { kind: string; number: string; name: string }[] }>("GET", `/api/v1/tickets/${id}/transitions`);
+		return openWork.length ? this.text("wl.open", [openWork.map((w) => `${this.text(`wl.${w.kind}`)} ${w.number} (${w.name})`).join(", ")]) : "";
+	}
 	/** Wechselt den Status und fragt vorher ab, was dafür nötig ist. */
 	protected startStatus(ticket: TicketRef, to: string, resolution = "") {
 		this.changing = ticket;
@@ -45,7 +50,8 @@ export default abstract class TicketActions extends TicketFormController {
 			return;
 		}
 		this.setJson("change", { status: to, title, waitReason: "customer", note: "", resolution, cause: "", outcome: "", internal: this.may("ticket.internal"), incident: ticket.Type === "incident" && this.may("ticket.internal"), noteRequired: to !== "waiting" });
-		void this.openDialog("TicketStatus");
+		if (to !== "resolved") { void this.openDialog("TicketStatus"); return; }
+		void this.run(async () => { this.json("change").setProperty("/openWork", await this.openWork(ticket.ID)); await this.openDialog("TicketStatus"); });
 	}
 	async onSaveStatus() {
 		const { status, waitReason, note, resolution, cause, outcome, incident } = this.json("change").getData() as Record<string, string>;

@@ -455,7 +455,7 @@ extension IntegrationTests {
         (form.deviceName, form.symptom, form.serialNumber, form.condition, form.accessories, form.backupDuty, form.accessDuty) = ("Tablet privat", "Glas gesprungen", "FT-\(tag)", "gut", "keins", "not_needed", "not_needed")
         (who.firstName, who.lastName, who.email) = ("Jule", "Test \(tag)", "jule-\(tag.lowercased())@example.invalid")
         let intake = form, customer = who
-        func accept() async throws -> PendingOperation { try #require(try await engine.capture { [try $0.newRepair(walkIn: customer, deviceType: "mobile", opensTicket: true, form: intake, receive: true, at: now)] }.first) }
+        func accept() async throws -> PendingOperation { try #require(try await engine.capture { [try $0.newRepair(walkIn: customer, deviceType: "mobile", ticketing: .yes, form: intake, receive: true, at: now)] }.first) }
         let first = try await accept()
         await engine.sync()
         #expect(await engine.current().open.isEmpty)

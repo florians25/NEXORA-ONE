@@ -23,6 +23,11 @@
 									<CheckBox id="followupClose" text="{i18n>itm.followup.close}" selected="{m>/followupClose}" enabled="{= ${m>/admin} &amp;&amp; ${m>/ready} }" wrapping="true"/>
 									<Label text="{i18n>itm.followup.closeDays}" labelFor="followupCloseDays" visible="{m>/followupClose}"/><StepInput id="followupCloseDays" value="{m>/followupCloseDays}" min="1" max="90" width="9rem" visible="{m>/followupClose}" enabled="{= ${m>/admin} &amp;&amp; ${m>/ready} }"/>
 								</VBox>
+								<Title text="{i18n>wl.title}" level="H3"/><Text class="nxMuted" text="{i18n>wl.hint}"/>
+								<CheckBox id="workProgress" text="{i18n>wl.workProgress}" selected="{m>/workProgress}" enabled="{= ${m>/admin} &amp;&amp; ${m>/ready} }" wrapping="true"/>
+								<CheckBox id="workWaiting" text="{i18n>wl.workWaiting}" selected="{m>/workWaiting}" enabled="{= ${m>/admin} &amp;&amp; ${m>/ready} }" wrapping="true"/>
+								<CheckBox id="workResolve" text="{i18n>wl.workResolve}" selected="{m>/workResolve}" enabled="{= ${m>/admin} &amp;&amp; ${m>/ready} }" wrapping="true"/>
+								<CheckBox id="workWarn" text="{i18n>wl.workWarn}" selected="{m>/workWarn}" enabled="{= ${m>/admin} &amp;&amp; ${m>/ready} }" wrapping="true"/>
 								<Label text="{i18n>itm.expiryDays}" labelFor="expiryDays"/><Input id="expiryDays" value="{m>/expiryDays}" width="16rem" enabled="{= ${m>/admin} &amp;&amp; ${m>/ready} }" valueState="{m>/expiryState}" valueStateText="{i18n>itm.expiryDaysHint}"/><Text class="nxMuted" text="{i18n>itm.expiryDaysHint}"/>
 							</VBox>
 							<Button id="saveSettings" text="{i18n>save}" type="Emphasized" press=".onSaveSettings" visible="{m>/admin}" enabled="{m>/ready}"/>

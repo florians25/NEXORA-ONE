@@ -71,7 +71,7 @@
 							<Label text="{i18n>serialNumber}"/><Text text="{= ${d>/serialNumber} || ${d>/serialMissingReason} || '–' }"/>
 							<Label text="{i18n>rep.ownerName}"/><Text text="{= ${d>/ownerName} || '–' }"/>
 							<Label text="{i18n>rep.contract}"/><Text text="{= ${d>/contractNumber} || '–' }"/>
-							<Label text="{i18n>order.ticket}"/><VBox renderType="Bare"><Link text="{d>/taskNumber}" press=".onOpenTicket" visible="{= !!${d>/taskNumber} }"/><Text text="–" visible="{= !${d>/taskNumber} }"/></VBox>
+							<Label text="{i18n>order.ticket}"/><VBox renderType="Bare"><Link text="{d>/taskNumber}" press=".onOpenTicket" visible="{= !!${d>/taskNumber} }"/><Link id="linkTicket" text="{i18n>wl.link}" press=".onLinkTicket" visible="{= !${d>/taskNumber} &amp;&amp; !!${session>/can/repair_write} &amp;&amp; !!${session>/can/ticket_read} }"/><Text text="–" visible="{= !${d>/taskNumber} &amp;&amp; !(${session>/can/repair_write} &amp;&amp; ${session>/can/ticket_read}) }"/></VBox>
 						</form:SimpleForm>
 						<ObjectStatus title="{i18n>fd.care}" text="{= [${d>/walkIn} ? ${i18n>fd.walkIn} : '', ${d>/ciManaged} === false ? ${i18n>fd.foreign} : ''].filter(Boolean).join(' · ') }" state="Information" visible="{= !!${d>/walkIn} || ${d>/ciManaged} === false }"/>
 					</VBox>

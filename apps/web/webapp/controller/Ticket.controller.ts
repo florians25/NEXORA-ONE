@@ -14,6 +14,7 @@ import HBox from "sap/m/HBox";
 import type { ListBase$DeleteEvent } from "sap/m/ListBase";
 import type { ListItemBase$PressEvent } from "sap/m/ListItemBase";
 import Link from "sap/m/Link";
+import MessageBox from "sap/m/MessageBox";
 import MessageToast from "sap/m/MessageToast";
 import type Panel from "sap/m/Panel";
 import type Popover from "sap/m/Popover";
@@ -405,7 +406,15 @@ export default class Ticket extends TicketActions {
 		this.team?.typing(false);
 	}
 	onSendWait() { void this.sendWith("waiting"); }
-	onSendResolve() { void this.sendWith("resolved"); }
+	onSendResolve() {
+		const id = this.ticketId, go = this.text("wl.resolveAnyway");
+		void this.run(async () => {
+			const open = await this.openWork(id);
+			if (id !== this.ticketId) return;
+			if (!open) void this.sendWith("resolved");
+			else MessageBox.warning(open, { actions: [go, MessageBox.Action.CANCEL], emphasizedAction: go, onClose: (a: string | null) => { if (a === go && id === this.ticketId) void this.sendWith("resolved"); } });
+		});
+	}
 	/** Bis zum gewählten Zeitpunkt wartet das Ticket, danach läuft es von selbst weiter */
 	async onSendLater() {
 		let until = "";

@@ -1,3 +1,4 @@
+import { isConsumer } from "../consumer.ts";
 import type { FastifyInstance } from "fastify";
 import { CI_GONE, serialKey } from "@nexora/domain";
 import type { Client, Database, Principal } from "../../db.ts";
@@ -70,6 +71,15 @@ export async function registerDevice(odata: ODataService, c: Client, p: Principa
   return create(odata, c, p, "ConfigurationItems", { PartnerID: d.partnerId, Name: d.name.trim(), Type: b.type, Status: "active", Managed: b.managed ?? false, Manufacturer: d.manufacturer.trim(), Model: d.model.trim(), SerialNumber: d.serial.trim(), SiteID: d.siteId, ContactID: d.contactId }, "device.");
 }
 
+export type OpenTicket = boolean | "auto";
+export const OPEN_TICKET = { enum: [true, false, "auto"], description: "Legt ein Ticket zur Reparatur an; `auto` entscheidet nach der Einstellung der Werkstatt, zunächst nur bei Firmenkunden" } as const;
+/** Firmen haben Fristen und Schriftverkehr am Ticket; für Laufkundschaft genügt die Reparatur. Ohne Recht auf Tickets entsteht bei `auto` keins. */
+export async function wantsTicket(c: Client, p: Principal, partnerId: string, wish: OpenTicket | undefined): Promise<boolean> {
+  if (wish !== "auto") return !!wish;
+  if (!p.permissions.has("ticket.create")) return false;
+  const rule = (await c.query("SELECT intake_ticket AS rule FROM repair_settings")).rows[0]?.rule;
+  return rule === "always" || (rule === "company" && !(await isConsumer(c, partnerId)));
+}
 /** Vorgang am Service Desk zur Annahme; Kunde und Team verfolgen die Reparatur dort. */
 export async function openTicket(odata: ODataService, c: Client, p: Principal, d: { partnerId: string; siteId: string | null; contactId: string | null; name: string; symptom: string }): Promise<string> {
   return create(odata, c, p, "Tickets", { Type: "incident", PartnerID: d.partnerId, SiteID: d.siteId, ...(p.permissions.has("ticket.internal") ? { ContactID: d.contactId } : {}), Title: `Reparatur: ${d.name}`.slice(0, 200), Description: d.symptom, Impact: 3, Urgency: 3 }, "ticket.");

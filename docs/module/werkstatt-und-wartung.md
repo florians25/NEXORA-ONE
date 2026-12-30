@@ -6,7 +6,7 @@
 - **Schnellannahme für Laufkundschaft und Fremdgeräte**: Suche nach Seriennummer, Name, Telefon oder E-Mail; ist nichts bekannt, entstehen Kunde, Ansprechpartner, Geräteakte, Ticket und Reparatur in einem Schritt. Gleiche Telefonnummer oder E-Mail-Adresse meldet der Server, statt den Kunden doppelt anzulegen.
 - **Statusmodell** von „Angemeldet“ bis „Abgeschlossen“ mit Pflichtangaben und Freigaben je Status. Sonderausgänge: ohne Fehler, nicht reparierbar, abgelehnt, storniert, beim Hersteller.
 - **Vorlagen** für Reparaturen, die sich wiederholen: Diagnose, Arbeiten, Prüfpunkte, Teile und Festpreis mit einem Klick. Eigene Angaben und ein vereinbarter Preis bleiben stehen.
-- **Mehrere Geräte annehmen**: gemeinsamer Kunde und auf Wunsch ein gemeinsames Ticket, danach ein Etikett je Gerät. Entweder werden alle angelegt oder keins.
+- **Mehrere Geräte annehmen**: gemeinsamer Kunde und je nach Einstellung oder auf Wunsch ein gemeinsames Ticket, danach ein Etikett je Gerät. Entweder werden alle angelegt oder keins.
 - **An Abholung erinnern**: von Hand oder nach einstellbaren Tagen, automatisch höchstens dreimal. Gezählt wird nur, was wirklich hinausgeht. Die Übersicht zeigt, seit wie vielen Tagen ein Gerät bereitsteht.
 - **Nachbesserung**: Kommt dasselbe Gerät innerhalb der eingestellten Monate wieder, weist die Reparatur auf die frühere hin. Ob es eine Nachbesserung ist, entscheidet immer ein Mensch.
 - **Diagnose** mit Fehlercodes, Prüfpunkten und Messwerten. Der Server bewertet Messwerte gegen ihre Grenzen.
@@ -88,7 +88,8 @@ Alle Tabellen haben `tenant_id`, Row Level Security, zusammengesetzte Fremdschl�
 
 - **Fremdgeräte** (`configuration_item.managed = false`, Migration `0032_foreign_devices.sql`) haben eine Akte mit allen Vorgängen, zählen aber weder zum Bestand noch zu Inventur, Berichten, Verträgen und Erinnerungen. „Ins Inventar übernehmen“ macht daraus ein betreutes Gerät. Kunden sehen im Portal nur betreute Geräte.
 - **Laufkundschaft anlegen** verlangt nur `partner.walkin`. Das Recht öffnet die übrigen Stammdaten nicht.
-- **Ticket und Reparatur** laufen zusammen: Mit Diagnose oder Reparaturbeginn geht ein neues Ticket in Bearbeitung. Sind alle Reparaturen übergeben, schlägt das Ticket die ausgeführten Arbeiten als Lösung vor; gelöst wird es immer von Hand.
+- **Ticket und Reparatur** laufen zusammen: Das Ticket folgt dem Stand der Reparatur und löst sich mit der Übergabe → [ITSM](itsm.md#ticket-reparatur-und-serviceauftrag). Eine Reparatur ohne Ticket lässt sich nachträglich zuordnen (Web: Link im Feld „Ticket“, DOS: F9 „Mehr“).
+- **Ticket bei der Annahme:** „Automatisch“ richtet sich nach den Werkstatteinstellungen: bei Firmenkunden (Vorgabe), bei allen Kunden oder nur auf Wunsch. Bei der Annahme geht „Anlegen“ oder „Nicht anlegen“ vor. Ohne das Recht `ticket.create` entsteht bei „Automatisch“ keins. Schnittstelle: `openTicket: "auto"`.
 
 ## Offen
 

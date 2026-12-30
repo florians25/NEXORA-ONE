@@ -163,6 +163,18 @@ export default class Repair extends RepairService {
 		const open = this.text("fd.openTicket");
 		MessageBox.information(this.text("fd.ticketOpen", [o.taskNumber ?? ""]), { title: this.text("order.ticket"), actions: [open, MessageBox.Action.CLOSE], emphasizedAction: open, onClose: (a: string | null) => { if (a === open) this.onOpenTicket(); } });
 	}
+	/** Ordnet die Reparatur nachträglich einem offenen Ticket desselben Kunden zu */
+	async onLinkTicket() {
+		const o = this.repair();
+		let tickets: { ID: string; Number: string; Title: string }[] = [];
+		if (!(await this.run(async () => { tickets = (await request<{ value: typeof tickets }>("GET", `/odata/v4/Tickets?${new URLSearchParams({ $select: "ID,Number,Title", $filter: `PartnerID eq ${o.partnerId} and ${["resolved", "closed", "rejected", "cancelled"].map((s) => `Status ne '${s}'`).join(" and ")}`, $orderby: "CreatedAt desc", $top: "100" }).toString().replace(/\+/g, "%20")}`)).value; }))) return;
+		if (!tickets.length) { MessageToast.show(this.text("wl.none")); return; }
+		await this.after(openRecord(this, {
+			title: this.text("wl.link"), saveText: this.text("wl.linkDo"), page: false, data: { taskId: tickets[0].ID, hint: this.text("wl.linkHint") },
+			fields: [{ name: "taskId", label: "order.ticket", type: "select", required: true, options: tickets.map((t) => ({ key: t.ID, text: `${t.Number} · ${t.Title}` })) }, { name: "hint", label: "rep.note", type: "strip", hint: "info" }],
+			save: (v) => request("PATCH", `${R}/repairs/${o.id}`, { taskId: v.taskId }, etag(o.version))
+		}));
+	}
 	onLabel() { void printLabels(this, "repairs", [this.key]); }
 	onIntakePdf() { this.open(`${R}/repairs/${this.key}/intake.pdf`); }
 	onReportPdf() { this.open(`${R}/repairs/${this.key}/report.pdf`); }

@@ -71,7 +71,7 @@ struct TicketView: View {
                 case .photo: PhotoCaptureView { title, jpeg, _, _ in await model.addPhoto(.ticket, id: ticket.id, title: title, jpeg: jpeg) }
                 case .timer: StartTimerView(ticket: ticket.id)
                 case .repair: RepairIntakeView(ticket: ticket) { opened = .repair($0) }
-                case .status(let status): TicketStatusView(ticket: ticket.id, status: status)
+                case .status(let status): TicketStatusView(ticket: ticket.id, status: status, open: ticket.openWork ?? [])
                 }
             }
         } else {
@@ -142,9 +142,13 @@ private struct TicketStatusView: View {
     @State private var resolution = ""
     let ticket: ObjectID
     let status: String
+    let open: [Ticket.OpenWork]
 
     var body: some View {
         Form {
+            if status == "resolved", !open.isEmpty {
+                Section { ForEach(open, id: \.number) { work in Label("\(work.kind == "repair" ? L("ticket.work.repair") : L("ticket.work.order")) \(work.number)", systemImage: "exclamationmark.triangle") } } header: { Text(L("ticket.openWork")) }
+            }
             if status == "waiting" { Picker(L("ticket.waitReason"), selection: $waitReason) { ForEach(["customer", "supplier", "appointment"], id: \.self) { Text(L("wait.\($0)")).tag($0) } } }
             if status == "resolved" { Section { Field(L("ticket.resolution"), text: $resolution, axis: .vertical).lineLimit(3...10) } footer: { Text(L("ticket.resolutionHint")) } }
             Section { Field(L("ticket.note"), text: $note, axis: .vertical).lineLimit(2...6) } footer: { Text(L("ticket.noteHint")) }

@@ -4,6 +4,7 @@ import { elevated, type Client, type Database, type Principal } from "../db.ts";
 import { AppError, assertValid } from "../errors.ts";
 import { requirePrincipal } from "./auth.ts";
 import { syncClocks } from "./sla.ts";
+import { openWork } from "./ticket-work-link.ts";
 
 const uuid = { type: "string", format: "uuid" } as const;
 const idParams = { type: "object", required: ["id"], properties: { id: uuid } } as const;
@@ -99,12 +100,15 @@ export async function serviceDeskPlugin(app: FastifyInstance, { db }: { db: Data
   const read = { permission: "ticket.read" };
 
   app.get("/api/v1/tickets/:id/transitions", {
-    config: read, schema: { tags: ["tickets"], summary: "Für den Aufrufer erlaubte Statuswechsel", params: idParams },
+    config: read, schema: { tags: ["tickets"], summary: "Für den Aufrufer erlaubte Statuswechsel und noch offene Reparaturen und Serviceaufträge", params: idParams },
   }, async (req) => {
     const p = requirePrincipal(req);
-    const { rows } = await db.asPrincipal(p, (c) => c.query("SELECT type, status, version FROM task WHERE id = $1", [(req.params as { id: string }).id]));
-    if (!rows[0]) throw new AppError(404, "NOT_FOUND");
-    return { etag: `W/"${rows[0].version}"`, value: allowedTransitions(rows[0].type, rows[0].status, actor(p)) };
+    const { id } = req.params as { id: string };
+    return db.asPrincipal(p, async (c) => {
+      const { rows } = await c.query("SELECT type, status, version FROM task WHERE id = $1", [id]);
+      if (!rows[0]) throw new AppError(404, "NOT_FOUND");
+      return { etag: `W/"${rows[0].version}"`, value: allowedTransitions(rows[0].type, rows[0].status, actor(p)), openWork: (await openWork(c, p, [id])).get(id) ?? [] };
+    });
   });
 
   app.post("/api/v1/tickets/:id/status", {

@@ -44,12 +44,13 @@ export const EXPIRING = `WITH expiring AS (
   UNION ALL SELECT 'license', l.id, l.number, l.name, 'license', l.partner_id, b.name, l.expires_on::text, l.expires_on - (now() AT TIME ZONE n.time_zone)::date, l.auto_renew
   FROM license l JOIN business_partner b ON b.id = l.partner_id JOIN tenant n ON n.id = l.tenant_id WHERE l.expires_on IS NOT NULL AND l.active)`;
 
-/** Fragt beim Kunden nach und löst danach, wenn beides eingeschaltet ist. Schreibt das Team zwischendurch, beginnt die Wartezeit neu. */
+/** Fragt beim Kunden nach und löst danach, wenn beides eingeschaltet ist. Schreibt das Team zwischendurch, beginnt die Wartezeit neu. Mit offener Reparatur oder offenem Auftrag wird weder gemahnt noch gelöst. */
 async function followUp(c: Client, job: Job) {
   const s = (await c.query("SELECT followup_days, followup_close_days, followup_text FROM itsm_settings")).rows[0];
   if (!s?.followup_days) return;
   const { rows } = await c.query(
     `SELECT t.id, t.partner_id, coalesce(t.nudged_at >= waiting_from(t), false) AS nudged FROM task t WHERE t.waiting_since IS NOT NULL
+       AND NOT EXISTS (SELECT 1 FROM repair_order r WHERE r.task_id = t.id AND r.status NOT IN ('handed_over', 'closed', 'cancelled')) AND NOT EXISTS (SELECT 1 FROM service_order o WHERE o.task_id = t.id AND o.status NOT IN ('completed', 'closed', 'cancelled'))
        AND CASE WHEN t.nudged_at >= waiting_from(t) THEN t.nudged_at < now() - make_interval(days => $2::int) ELSE waiting_from(t) < now() - make_interval(days => $1::int) END
      ORDER BY t.waiting_since LIMIT 500 FOR UPDATE OF t SKIP LOCKED`, [s.followup_days, s.followup_close_days]);
   const system = { ...systemPrincipal(job.tenant_id), permissions: new Set(["ticket.write"]) };

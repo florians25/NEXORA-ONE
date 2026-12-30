@@ -172,7 +172,10 @@ public struct Ticket: Codable, Sendable, Equatable, Identifiable {
     public var status: String; public var waitReason: String?; public var priority: Int; public var dueAt: Date?; public var unanswered: Bool
     public var partnerId: ObjectID; public var mine: Bool; public var createdAt: Date
     public var transitions: [String]; public var messages: [TicketMessage]
+    /// Reparaturen und Serviceaufträge, die noch nicht fertig sind; ältere Server nennen sie nicht
+    public var openWork: [OpenWork]? = nil
 
+    public struct OpenWork: Codable, Sendable, Equatable { public var kind: String; public var number: String }
     public func isOverdue(at now: Date) -> Bool { dueAt.map { $0 < now } ?? false }
 }
 

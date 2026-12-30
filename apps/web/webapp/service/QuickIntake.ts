@@ -13,6 +13,7 @@ import { openRecord, type Field, type Values } from "../controller/RecordDialog"
 import { toDecimal } from "../model/supplyFormatter";
 import { ApiError, request } from "./Api";
 import { block } from "./formBlocks";
+import { openTicket, TICKET } from "./RepairDialogs";
 import { NONE } from "./SupplyDialogs";
 
 const R = "/api/v1";
@@ -99,11 +100,11 @@ export default class QuickIntake {
 				...block("mb.faultState", [{ name: "symptom", label: "rep.symptom", type: "area", required: true, maxLength: 5000 }, { name: "condition", label: "rep.condition", type: "area", required: true, maxLength: 5000 }, { name: "accessories", label: "rep.accessories", maxLength: 2000, required: true, hint: "rep.accessoriesHint" },
 				{ name: "backupDuty", label: "rep.backupDuty", type: "select", required: true, options: [NONE, ...options("rep.backup.", ["customer", "provider", "not_needed"])] }, { name: "accessDuty", label: "rep.accessDuty", type: "select", required: true, options: [NONE, ...options("rep.access.", ["not_needed", "customer_present", "on_request"])] }]),
 				...block("mb.next", [{ name: "promisedOn", label: "rep.promisedOn", type: "date" }, { name: "budgetLimit", label: "rep.budgetLimit", type: "number", hint: "rep.budgetHint" }, { name: "storagePlace", label: "rep.storagePlace", maxLength: 100 },
-				...(this.may("ticket.create") ? [{ name: "openTicket", label: "order.ticket", type: "check", hint: "fd.ticketHint" } satisfies Field] : [])])
+				...(this.may("ticket.create") ? [{ name: "openTicket", label: "order.ticket", type: "select", hint: "fd.ticketHint", options: TICKET.map((key) => ({ key, text: this.text(`rep.openTicket.${key}`) })) } satisfies Field] : [])])
 			],
 			data: {
 				hint: this.text("rep.noSecrets"), "customer.kind": "person", "customer.name": "", "customer.firstName": "", "customer.lastName": "", "customer.contact": "", "customer.phone": phone, "customer.email": mail, "customer.street": "", "customer.postalCode": "", "customer.city": "", separate: false, isKnown: false,
-				deviceName: device?.name ?? deviceName ?? "", type: "workstation", manufacturer: device?.manufacturer ?? "", model: device?.model ?? "", serialNumber: device?.serial ?? serial, serialMissingReason: "", symptom: "", condition: "", accessories: "", backupDuty: "", accessDuty: "", budgetLimit: "", promisedOn: "", storagePlace: "", openTicket: this.may("ticket.create")
+				deviceName: device?.name ?? deviceName ?? "", type: "workstation", manufacturer: device?.manufacturer ?? "", model: device?.model ?? "", serialNumber: device?.serial ?? serial, serialMissingReason: "", symptom: "", condition: "", accessories: "", backupDuty: "", accessDuty: "", budgetLimit: "", promisedOn: "", storagePlace: "", openTicket: "auto"
 			},
 			save: async (v, model) => { id = await this.save(v, model, known?.id, device?.id); }
 		});
@@ -114,7 +115,7 @@ export default class QuickIntake {
 		const customer = { kind: c("kind"), firstName: c("firstName"), lastName: isCompany ? c("contact") : c("lastName"), phone: c("phone"), email: c("email"), street: c("street"), postalCode: c("postalCode"), city: c("city"), ...(isCompany ? { name: c("name") } : {}), ...(v.separate ? { separate: true } : {}) };
 		try {
 			return (await request<{ id: string }>("POST", `${R}/repairs`, {
-				...(partnerId ? { partnerId } : { customer }), ...(ciId ? { ciId } : { device: { type: v.type } }), receive: true, openTicket: v.openTicket,
+				...(partnerId ? { partnerId } : { customer }), ...(ciId ? { ciId } : { device: { type: v.type } }), receive: true, openTicket: openTicket(v.openTicket),
 				...Object.fromEntries(["deviceName", "manufacturer", "model", "serialNumber", "serialMissingReason", "symptom", "condition", "accessories", "storagePlace"].map((k) => [k, v[k]])),
 				backupDuty: v.backupDuty || null, accessDuty: v.accessDuty || null, promisedOn: v.promisedOn || null, budgetLimit: v.budgetLimit ? toDecimal(v.budgetLimit) : null
 			})).id;

@@ -116,21 +116,24 @@ register("ticket", ticket);
 
 async function reply(app: App, id: string, view: RecordView, visibility: string) {
   const inner = visibility === "internal", timed = app.api.may("ticket.write", "time.track");
-  const now = await app.run(async () => ({ etag: (await app.api.get<{ etag: string }>(`/api/v1/tickets/${id}/transitions`)).etag, types: timed ? await options(app, "ActivityTypes") : [] }));
+  const now = await app.run(async () => ({ next: await app.api.get<Next>(`/api/v1/tickets/${id}/transitions`), types: timed ? await options(app, "ActivityTypes") : [] }));
   if (!now) return;
   const done = await app.form(inner ? "Interne Notiz" : "Antwort an den Kunden", [
     { key: "body", label: "Text", kind: "long", required: true, help: "F2 beginnt eine neue Zeile, F10 sendet." },
     ...(inner || !app.api.may("ticket.write") ? [] : [{ key: "status", label: "Danach", kind: "select" as const, options: [{ id: "in_progress", name: "In Bearbeitung" }, { id: "waiting", name: "Wartet auf den Kunden" }, { id: "resolved", name: "Gelöst" }] }]),
     ...(timed && now.types.length ? [{ key: "minutes", label: "Arbeitszeit in Minuten", kind: "number" as const, help: "Leer: keine Zeit buchen. Die Zeit endet jetzt." }, { key: "activityTypeId", label: "Tätigkeit", kind: "select" as const, options: now.types, value: now.types[0]!.id }] : []),
-  ], async (v) => { await app.api.call("POST", `/api/v1/tickets/${id}/reply`, { body: v.body, visibility, ...(v.status ? { status: v.status, ...(v.status === "waiting" ? { waitReason: "customer" } : {}) } : {}), ...(v.minutes ? { minutes: Number(v.minutes), activityTypeId: v.activityTypeId } : {}) }, { "if-match": now.etag }); return true; }, inner ? "Speichern" : "Senden");
+  ], async (v) => { if (v.status === "resolved" && !(await warnOpen(app, now.next))) return undefined; await app.api.call("POST", `/api/v1/tickets/${id}/reply`, { body: v.body, visibility, ...(v.status ? { status: v.status, ...(v.status === "waiting" ? { waitReason: "customer" } : {}) } : {}), ...(v.minutes ? { minutes: Number(v.minutes), activityTypeId: v.activityTypeId } : {}) }, { "if-match": now.next.etag }); return true; }, inner ? "Speichern" : "Senden");
   if (done) { app.say(inner ? "Notiz gespeichert." : "Antwort gespeichert.", "good"); await view.refresh(app); }
 }
+/** Was am Ticket noch läuft; wer trotzdem löst, tut es bewusst */
+interface Next { etag: string; value: string[]; openWork?: { kind: string; number: string; name: string }[] }
+const warnOpen = async (app: App, next: Next) => !next.openWork?.length || (await app.choose("Noch nicht fertig", [...next.openWork.map((w) => ({ label: `${w.kind === "repair" ? "Reparatur" : "Serviceauftrag"} ${w.number}`, hint: w.name.slice(0, 30), value: false, disabled: "Bitte wählen Sie, ob das Ticket trotzdem gelöst wird." })), { label: "Trotzdem lösen", value: true }, { label: "Abbrechen", value: false }])) === true;
 async function status(app: App, t: Row, view: RecordView) {
-  const next = await app.run(() => app.api.get<{ etag: string; value: string[] }>(`/api/v1/tickets/${str(t.ID)}/transitions`));
+  const next = await app.run(() => app.api.get<Next>(`/api/v1/tickets/${str(t.ID)}/transitions`));
   if (!next) return;
   if (!next.value.length) return app.say("In diesem Status ist kein Wechsel möglich.", "bad");
   const to = await app.choose("Neuer Status", next.value.map((v) => ({ label: word(TICKET, v), value: v })));
-  if (!to) return;
+  if (!to || (to === "resolved" && !(await warnOpen(app, next)))) return;
   const send = (body: object) => app.api.call("POST", `/api/v1/tickets/${str(t.ID)}/status`, { status: to, ...body }, { "if-match": next.etag }).then(() => true);
   const done = to === "resolved" ? await app.form("Ticket lösen", [{ key: "resolution", label: "Lösung (für den Kunden)", kind: "long", required: true }, { key: "outcome", label: "Ergebnis", kind: "select", options: map(OUTCOME) }], (v) => send({ resolution: v.resolution, ...(v.outcome ? { outcome: v.outcome } : {}) }), "Lösen")
     : to === "waiting" ? await app.form("Ticket wartet", [{ key: "waitReason", label: "Worauf", kind: "select", required: true, options: map(WAIT) }], (v) => send({ waitReason: v.waitReason }))

@@ -52,6 +52,22 @@ Warteschlangen, Regeln, Major Incidents, Probleme, Changes, Statusseite, Service
 
 Auch ohne Reparatur lässt sich Material direkt am Ticket beschaffen. „Teil hinzufügen“ legt einen Kundenauftrag zum Ticket an, reserviert vorhandene Ware und meldet den Rest als Bedarf. Bestellen, Wareneingang und Übergabe laufen im selben Reiter; die Übergabe erzeugt Lieferschein, Lagerabgang und Abrechnungsposition. Teile aus Serviceaufträgen und Reparaturen zum Ticket stehen mit in der Liste, soweit sie über den Belegfluss verbunden sind.
 
+## Ticket, Reparatur und Serviceauftrag
+
+Das Ticket ist das Anliegen des Kunden, Reparatur und Serviceauftrag sind die Arbeit daran. Migration 0121, Umsetzung in `modules/ticket-work-link.ts`, Einordnung der Stände in `packages/domain/src/work.ts`.
+
+| Arbeit | Ticket |
+|---|---|
+| Diagnose, Reparatur oder Serviceauftrag beginnt | In Bearbeitung |
+| Reparatur wartet auf Teile, Freigabe oder Abholung; Auftrag ist angehalten; keine andere Arbeit läuft | Wartet, mit passendem Grund |
+| Die letzte Arbeit ist fertig, die Reparatur also übergeben | Gelöst, Lösung sind die ausgeführten Arbeiten |
+| Arbeit abgebrochen oder ohne Erfolg beendet | Bleibt offen, interne Notiz für das Team |
+| Abgeschlossener Auftrag wird wieder geöffnet | Wieder in Bearbeitung |
+
+- Wer ein Ticket löst, obwohl noch Arbeit offen ist, sieht einen Hinweis und kann trotzdem lösen. Von Hand gelöste Tickets fasst die Automatik nicht wieder an.
+- Nachfragen beim Kunden und das automatische Lösen pausieren, solange Arbeit offen ist.
+- Vier Schalter unter ITSM-Einstellungen, „Priorität und Automatik“: Bearbeitung, Warten, Lösen, Hinweis. Alle sind ab Werk an.
+
 ## Datenmodell
 
 `ticket_macro` · `task_outbox` · `task_escalation` · `task_pin` (Migration `0096_ticket_functions.sql`) · `ticket_schedule` (Migration `0070_ticket_repair_plus.sql`) · `service_call` · `follow_up` · `task_watcher` · `task_contact` (Migration `0092_ticket_people.sql`) · `task_presence` · `task_approval` · `task_external` (Migration `0094_ticket_teamwork.sql`) · `ticket_template` · `itsm_settings` · `ticket_queue` · `ticket_queue_member` · `ola_clock` · `ticket_tag` · `task_tag` · `task_relation` · `task_step` · `step_template` · `reply_template` · `assignment_rule` · `assignment_log` · `problem` · `change_template` · `change_request` · `maintenance_window` · `major_incident` · `itsm_link` · `itsm_journal` · `status_component` · `status_event` · `status_event_scope` · `status_event_update` · `status_subscription` · `status_group` · `status_template` · `status_subscriber` (Migration `0095_status_page_plus.sql`) · `monitor` · `monitor_state` · `monitor_outage` · `monitor_sample` · `monitor_day` (Migration `0093_monitoring.sql`) · `ticket_rating` · `license` · `license_assignment` · `ci_template` · `event_source` · `event_alert` · `event_delivery` · `telephony_source` · `telephony_extension` · `live_call`.

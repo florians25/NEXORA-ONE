@@ -66,7 +66,8 @@ export async function deviceHistoryRoutes(app: FastifyInstance, { db }: { db: Da
         Object.assign(d, { previous: earlier.length, last: earlier[0] ?? null });
       }
       // Ist die Arbeit in der Werkstatt getan, kann das Ticket gelöst werden; der Vorschlag kommt aus dem Bericht
-      const open = repairs.some((r) => !["ready", "handed_over", "closed", "cancelled"].includes(r.status)), done = repairs.filter((r) => ["handed_over", "closed"].includes(r.status));
+      const open = repairs.some((r) => !["handed_over", "closed", "cancelled"].includes(r.status))
+        || !!(await c.query("SELECT 1 FROM service_order WHERE task_id = $1 AND status NOT IN ('completed', 'closed', 'cancelled') LIMIT 1", [id])).rowCount, done = repairs.filter((r) => ["handed_over", "closed"].includes(r.status));
       return { devices, repairs, resolvable: !open && done.length > 0 && !["resolved", ...FINAL_STATUSES].includes(ticket.status), suggestion: done.map((r) => r.workSummary as string).filter(Boolean).join("\n") };
     });
   });

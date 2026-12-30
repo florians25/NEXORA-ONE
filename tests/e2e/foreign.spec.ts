@@ -26,6 +26,7 @@ async function intake(page: Page, serial: string, lastName: string, phone: strin
   await text(page, /^Fehlerbeschreibung/, "Bildschirm bleibt schwarz"); await text(page, /^Zustand/, "Gebrauchsspuren"); await text(page, /^Zubehör/, "Netzteil");
   await choose(page, find, "Verantwortung für die Datensicherung", "Gerät ohne Daten");
   await choose(page, find, "Zugang zum Gerät", "Nicht erforderlich");
+  await choose(page, find, "Ticket", /^Anlegen$/);
   await find.getByRole("button", { name: "Gerät annehmen" }).click();
 }
 
@@ -62,15 +63,12 @@ test("Fremdgerät: annehmen, reparieren, Ticket lösen und beim zweiten Mal wied
   await handover.getByRole("textbox", { name: /^Empfangen von/ }).fill("Jule Hansen");
   await handover.getByRole("textbox", { name: /^Bemerkung/ }).fill("Ohne Unterschrift abgeholt");
   await handover.getByRole("button", { name: "Übergabe", exact: true }).click();
-  await page.getByRole("button", { name: "Ticket öffnen" }).click();
+  // Mit der Rückgabe löst sich das Ticket von selbst; die ausgeführten Arbeiten sind die Lösung
+  await expect(handover).toBeHidden();
+  await page.goto(`/#/tickets/${repair.taskId}`);
   await expect(page.getByRole("heading", { level: 1, name: "Reparatur: Laptop privat" })).toBeVisible();
-  await expect(page.getByText("Alle Reparaturen zu diesem Ticket sind abgeschlossen.")).toBeVisible();
   await expect(page.getByText(/Fremdgerät · erster Vorgang/)).toBeVisible();
   await accessible(page);
-  await page.getByRole("link", { name: "Ticket lösen" }).click();
-  const resolve = mask(page).filter({ has: page.getByRole("textbox", { name: /^Lösung/ }) });
-  await expect(resolve.getByRole("textbox", { name: /^Lösung/ })).toHaveValue("Displaykabel erneuert");
-  await resolve.getByRole("button", { name: "Lösen" }).click();
   await expect(page.getByText("Lösung: Displaykabel erneuert")).toBeVisible();
 
   // Dasselbe Gerät kommt wieder

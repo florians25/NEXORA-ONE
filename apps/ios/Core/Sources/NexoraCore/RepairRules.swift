@@ -44,7 +44,9 @@ enum RepairRules {
         }
         if to == "waiting_approval" { need("REPAIR_ESTIMATE_MISSING", r.estimateOpen) }
         if ["parts", "in_repair", "external", "quality"].contains(to) { need("diagnosis", filled(r.diagnosis)) }
-        if ["parts", "in_repair", "quality"].contains(to) || (to == "external" && !freeBilling.contains(r.billing)) { authorised() }
+        // Zurück aus Endprüfung oder Abholbereit geht immer: Nur dort lässt sich bei Mehrkosten ein neuer Voranschlag stellen
+        let putBack = ["quality", "ready"].contains(r.status) && (flow.firstIndex(of: to) ?? flow.count) < (flow.firstIndex(of: r.status) ?? 0)
+        if (!putBack && ["parts", "in_repair", "quality"].contains(to)) || (to == "external" && !freeBilling.contains(r.billing)) { authorised() }
         if to == "quality" {
             need("workSummary", filled(r.workSummary)); need("REPAIR_MATERIAL_OPEN", r.openMaterial == 0); need("REPAIR_RMA_OPEN", r.openRma == 0)
         }

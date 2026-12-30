@@ -35,7 +35,9 @@ interface DevicePreview {
 }
 interface DeviceLine { key: string; status: string; selected: boolean; selectable: boolean }
 type Named = { Name?: string; DisplayName?: string } | null;
-interface Settings { version: number; priorityMatrix: number[]; autoCloseDays: number | null; expiryDays: number[]; followupDays: number | null; followupCloseDays: number | null; followupText: string }
+const WORK_RULES = ["workProgress", "workWaiting", "workResolve", "workWarn"] as const;
+type WorkRules = Record<(typeof WORK_RULES)[number], boolean>;
+interface Settings extends WorkRules { version: number; priorityMatrix: number[]; autoCloseDays: number | null; expiryDays: number[]; followupDays: number | null; followupCloseDays: number | null; followupText: string }
 interface TestResult { rules: { name: string; matches: boolean; applied: boolean; met: string[]; failed: string[] }[]; result: { queue: string | null; assignee: string | null; priority: number | null; tags: string[] } }
 
 /**
@@ -245,16 +247,16 @@ export default class ItsmSettings extends ItsmBase {
 		this.version = s.version;
 		this.matrix.forEach((select, i) => select.setSelectedKey(String(s.priorityMatrix[i])));
 		this.checkMatrix();
-		this.patch(this.json("m"), { autoClose: s.autoCloseDays !== null, closeDays: s.autoCloseDays ?? 7, followup: s.followupDays !== null, followupDays: s.followupDays ?? 3, followupClose: s.followupCloseDays !== null, followupCloseDays: s.followupCloseDays ?? 7, followupText: s.followupText, expiryDays: s.expiryDays.join(", "), expiryState: "None" });
+		this.patch(this.json("m"), { autoClose: s.autoCloseDays !== null, closeDays: s.autoCloseDays ?? 7, followup: s.followupDays !== null, followupDays: s.followupDays ?? 3, followupClose: s.followupCloseDays !== null, followupCloseDays: s.followupCloseDays ?? 7, followupText: s.followupText, expiryDays: s.expiryDays.join(", "), expiryState: "None", ...Object.fromEntries(WORK_RULES.map((k) => [k, s[k]])) });
 		this.lockSettings(true);
 	}
 	async onSaveSettings() {
-		const m = this.json("m").getData() as { autoClose: boolean; closeDays: number; expiryDays: string; followup: boolean; followupDays: number; followupClose: boolean; followupCloseDays: number; followupText: string };
+		const m = this.json("m").getData() as { autoClose: boolean; closeDays: number; expiryDays: string; followup: boolean; followupDays: number; followupClose: boolean; followupCloseDays: number; followupText: string } & WorkRules;
 		const days = [...new Set(m.expiryDays.split(/[,; ]+/).filter(Boolean).map(Number))], valid = days.length > 0 && days.length <= 10 && days.every((d) => Number.isInteger(d) && d >= 0 && d <= 365);
 		this.json("m").setProperty("/expiryState", valid ? "None" : "Error");
 		if (!valid || !this.checkMatrix()) return;
 		if (await this.run(async () => this.showSettings(await request<Settings>("PUT", `${I}/settings`, { priorityMatrix: this.matrix.map((s) => Number(s.getSelectedKey())), autoCloseDays: m.autoClose ? m.closeDays : null, expiryDays: days,
-			followupDays: m.followup ? m.followupDays : null, followupCloseDays: m.followup && m.followupClose ? m.followupCloseDays : null, ...(m.followupText.trim() ? { followupText: m.followupText } : {}) }, etag(this.version))))) this.toast();
+			followupDays: m.followup ? m.followupDays : null, followupCloseDays: m.followup && m.followupClose ? m.followupCloseDays : null, ...(m.followupText.trim() ? { followupText: m.followupText } : {}), ...Object.fromEntries(WORK_RULES.map((k) => [k, m[k]])) }, etag(this.version))))) this.toast();
 	}
 
 	// ── Wiederkehrende Tickets ──

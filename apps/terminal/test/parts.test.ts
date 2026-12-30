@@ -37,7 +37,7 @@ describe("Vom Voranschlag bis zum reservierten Teil", () => {
     await p.app.api.call("POST", "/api/v1/repairs", { partnerId: (await p.app.api.list("BusinessPartners", { filter: "IsCustomer eq true", top: 1 })).rows[0]!.ID, deviceName: "Prüfdrucker", symptom: "zieht nicht ein", condition: "gut", accessories: "keins", serialMissingReason: "unleserlich", backupDuty: "not_needed", accessDuty: "not_needed", budgetLimit: "150.00", receive: true });
     const row = (await p.app.api.list("Repairs", { search: "Prüfdrucker", top: 1 })).rows[0]!;
     await go(String(row.Number)); p.see("Freigabe", "bis 150,00 EUR netto"); await p.home();
-    await p.press("rp", "ENTER", "F2"); p.see("Geräteannahme", "Freigabe bis EUR netto");
+    await p.press("rp", "ENTER", "F2"); p.see("Geräteannahme", "Freigabe bis EUR netto", "Ticket dazu");
   });
   it("reserviert die gelieferte Ware für die Reparatur", async () => {
     await go(order); await p.press("F3"); p.see(`Wareneingang ${order}`);

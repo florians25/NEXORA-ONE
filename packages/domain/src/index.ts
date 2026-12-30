@@ -39,3 +39,4 @@ export * from "./controlling.ts";
 export * from "./controlling-plus.ts";
 export * from "./receipt.ts";
 export * from "./worktime.ts";
+export * from "./work.ts";

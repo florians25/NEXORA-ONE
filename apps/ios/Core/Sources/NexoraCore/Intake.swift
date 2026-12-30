@@ -48,12 +48,18 @@ extension APIClient {
     public func history(ofDevice id: ObjectID) async throws -> DeviceHistory { try await get(DeviceHistory.self, "/api/v1/configuration-items/\(id)/history") }
 }
 
+/// Ticket zur Annahme: `auto` entscheidet der Server nach der Einstellung der Werkstatt, zunächst nur bei Firmenkunden
+public enum IntakeTicket: String, CaseIterable, Sendable {
+    case auto, yes, no
+    var json: JSONValue { self == .auto ? "auto" : .bool(self == .yes) }
+}
+
 extension Workspace {
     public static let foreignTypes = ["workstation", "mobile", "printer", "network", "server", "other"]
     /// Gerät von jemandem, den noch niemand kennt; mit `deviceType` entsteht eine Akte als Fremdgerät.
-    public func newRepair(walkIn: WalkIn, deviceType: String?, opensTicket: Bool, form: RepairForm, receive: Bool, at now: Date) throws -> PendingOperation {
+    public func newRepair(walkIn: WalkIn, deviceType: String?, ticketing: IntakeTicket, form: RepairForm, receive: Bool, at now: Date) throws -> PendingOperation {
         guard snapshot.may("partner.walkin") || snapshot.may("partner.write") else { throw InputError.forbidden }
         if let missing = walkIn.missing.first { throw InputError.required(missing) }
-        return try repair(["customer": walkIn.json], name: walkIn.title, deviceType: deviceType, opensTicket: opensTicket, form: form, receive: receive, at: now)
+        return try repair(["customer": walkIn.json], name: walkIn.title, deviceType: deviceType, ticketing: ticketing, form: form, receive: receive, at: now)
     }
 }

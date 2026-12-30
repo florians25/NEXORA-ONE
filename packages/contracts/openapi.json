@@ -3820,7 +3820,7 @@
     },
     "/api/v1/tickets/{id}/transitions": {
       "get": {
-        "summary": "Für den Aufrufer erlaubte Statuswechsel",
+        "summary": "Für den Aufrufer erlaubte Statuswechsel und noch offene Reparaturen und Serviceaufträge",
         "tags": [
           "tickets"
         ],
@@ -11586,6 +11586,22 @@
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 5000
+                  },
+                  "workProgress": {
+                    "type": "boolean",
+                    "description": "Beginnt eine Reparatur oder ein Serviceauftrag, geht das Ticket in Bearbeitung"
+                  },
+                  "workWaiting": {
+                    "type": "boolean",
+                    "description": "Wartet die Arbeit, wartet das Ticket"
+                  },
+                  "workResolve": {
+                    "type": "boolean",
+                    "description": "Ist die letzte Arbeit fertig, wird das Ticket gelöst"
+                  },
+                  "workWarn": {
+                    "type": "boolean",
+                    "description": "Offene Arbeit beim Lösen nennen"
                   }
                 }
               }
@@ -37531,8 +37547,12 @@
                     }
                   },
                   "openTicket": {
-                    "type": "boolean",
-                    "description": "Legt ein Ticket zur Reparatur an"
+                    "enum": [
+                      true,
+                      false,
+                      "auto"
+                    ],
+                    "description": "Legt ein Ticket zur Reparatur an; `auto` entscheidet nach der Einstellung der Werkstatt, zunächst nur bei Firmenkunden"
                   },
                   "receive": {
                     "type": "boolean"
@@ -39024,7 +39044,12 @@
                     "type": "boolean"
                   },
                   "openTicket": {
-                    "type": "boolean"
+                    "enum": [
+                      true,
+                      false,
+                      "auto"
+                    ],
+                    "description": "Legt ein Ticket zur Reparatur an; `auto` entscheidet nach der Einstellung der Werkstatt, zunächst nur bei Firmenkunden"
                   },
                   "items": {
                     "type": "array",
@@ -42528,6 +42553,14 @@
                       "null"
                     ],
                     "format": "uuid"
+                  },
+                  "intakeTicket": {
+                    "type": "string",
+                    "enum": [
+                      "company",
+                      "always",
+                      "never"
+                    ]
                   },
                   "laborProductId": {
                     "type": [

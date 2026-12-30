@@ -13,6 +13,10 @@ type Rows = { value: Record<string, string | null>[] };
 const orNull = (v: unknown) => (v === "" || v === undefined ? null : v);
 const amount = (v: unknown) => (v ? toDecimal(v) : null);
 
+/** Ticket zur Annahme: nach Einstellung der Werkstatt, immer oder nie */
+export const TICKET = ["auto", "yes", "no"] as const;
+export const openTicket = (v: unknown) => (v === "auto" ? "auto" : v === "yes");
+
 export interface IntakePreset { partnerId?: string; ciId?: string; taskId?: string }
 
 /** Annahme und Bearbeitung einer Reparatur; auch vom Ticket und vom Gerät aus. */
@@ -55,7 +59,7 @@ export default class RepairDialogs {
 			...block("rep.refs", (["customerOrderNo", "customerUser", "customerCostCenter"] as const).map((k): Field => ({ name: k, label: `rep.${k}`, maxLength: 100 }))),
 			...block("mb.schedule", [
 				{ name: "promisedOn", label: "rep.promisedOn", type: "date" }, { name: "desiredOn", label: "rep.desiredOn", type: "date" }, { name: "assigneeId", label: "rep.assignee", type: "select" }, { name: "priority", label: "priority", type: "select", options: this.options("priority.", ["1", "2", "3", "4"]) },
-				{ name: "storagePlace", label: "rep.storagePlace", maxLength: 100 }, ...(isNew ? [{ name: "receive", label: "rep.receiveNow", type: "check", hint: "rep.receiveHint" } satisfies Field] : [])
+				{ name: "storagePlace", label: "rep.storagePlace", maxLength: 100 }, ...(isNew ? [...(this.may("ticket.create") ? [{ name: "openTicket", label: "order.ticket", type: "select", hint: "fd.ticketHint", visible: "!!${r>/ticketFree}", options: TICKET.map((key) => ({ key, text: this.text(`rep.openTicket.${key}`) })) } satisfies Field] : []), { name: "receive", label: "rep.receiveNow", type: "check", hint: "rep.receiveHint" } satisfies Field] : [])
 			]),
 			...block("mb.billing", [
 				{ name: "billing", label: "rep.billingLabel", type: "select", options: this.options("rep.billing.", ["effort", "flat", "warranty", "contract", "goodwill"]) }, { name: "contractId", label: "rep.contract", type: "select", visible: billing("contract") }, { name: "flatPrice", label: "rep.flatPrice", type: "number", required: true, visible: billing("flat") },
@@ -86,7 +90,7 @@ export default class RepairDialogs {
 			options = { ...lists, assigneeId };
 			data = {
 				partnerId, partnerName: "", ciId: preset.ciId ?? "", contactId: "", siteId: "", contractId: "", deviceName: "", manufacturer: "", model: "", serialNumber: "", serialMissingReason: "", ownerName: "", symptom: "", condition: "", accessories: "", backupDuty: "", accessDuty: "", vaultReference: "", priority: "3",
-				assigneeId: "", storagePlace: "", customerOrderNo: "", customerUser: "", customerCostCenter: "", desiredOn: "", promisedOn: "", billing: "effort", flatPrice: "", billingReason: "", budgetLimit: "", internalNote: "", receive: true, hint: this.text("rep.noSecrets"), ...found, free: !partnerId, deviceFree: !preset.ciId
+				assigneeId: "", storagePlace: "", customerOrderNo: "", customerUser: "", customerCostCenter: "", desiredOn: "", promisedOn: "", billing: "effort", flatPrice: "", billingReason: "", budgetLimit: "", internalNote: "", receive: true, hint: this.text("rep.noSecrets"), ...found, free: !partnerId, deviceFree: !preset.ciId, ticketFree: !preset.taskId, openTicket: "auto"
 			};
 		});
 		if (!loaded) return undefined;
@@ -97,7 +101,7 @@ export default class RepairDialogs {
 					for (const [k, list] of Object.entries(await this.partner(model.getProperty("/partnerId") as string))) { model.setProperty(`/${k}`, ""); model.setProperty(`/options/${k}`, list); }
 				} else if (name === "ciId" && model.getProperty("/ciId")) for (const [k, v] of Object.entries(await takeDevice(model.getProperty("/ciId") as string))) if (k !== "partnerId") model.setProperty(`/${k}`, v ?? "");
 			},
-			save: async (v) => { id = (await request<{ id: string }>("POST", `${R}/repairs`, { partnerId: v.partnerId, ciId: orNull(v.ciId), ...(preset.taskId ? { taskId: preset.taskId } : {}), ...this.body(v), receive: v.receive })).id; }
+			save: async (v) => { id = (await request<{ id: string }>("POST", `${R}/repairs`, { partnerId: v.partnerId, ciId: orNull(v.ciId), ...(preset.taskId ? { taskId: preset.taskId } : { openTicket: openTicket(v.openTicket) }), ...this.body(v), receive: v.receive })).id; }
 		});
 		return saved ? id : undefined;
 	}
@@ -111,18 +115,18 @@ export default class RepairDialogs {
 		];
 		await openRecord(this.owner, {
 			title: this.text("rep.batch"), saveText: this.text("rep.batch.save"), wide: true,
-			data: { partnerId: "", partnerName: "", deviceType: "workstation", managed: false, backupDuty: "", accessDuty: "", storagePlace: "", promisedOn: "", openTicket: this.may("ticket.create"), receive: true, items: [{ ...blank }], hint: this.text("rep.batch.hint") },
+			data: { partnerId: "", partnerName: "", deviceType: "workstation", managed: false, backupDuty: "", accessDuty: "", storagePlace: "", promisedOn: "", openTicket: "auto", receive: true, items: [{ ...blank }], hint: this.text("rep.batch.hint") },
 			fields: [
 				{ name: "hint", label: "rep.note", type: "strip", hint: "info" },
 				...block("mb.customerSchedule", [{ name: "partnerId", label: "customer", type: "partner", required: true }, { name: "promisedOn", label: "rep.promisedOn", type: "date" }, { name: "storagePlace", label: "rep.storagePlace", maxLength: 100 }]),
 				...block("mb.forAll", [{ name: "deviceType", label: "assetType", type: "select", options: this.options("ciType.", ["workstation", "mobile", "printer", "network", "server", "other"]) }, { name: "backupDuty", label: "rep.backupDuty", type: "select", options: [NONE, ...this.options("rep.backup.", ["customer", "provider", "not_needed"])] }, { name: "accessDuty", label: "rep.accessDuty", type: "select", options: [NONE, ...this.options("rep.access.", ["not_needed", "customer_present", "on_request"])] }]),
-				...block("mb.then", [...(this.may("ticket.create") ? [{ name: "openTicket", label: "ticket", type: "check", hint: "rep.batch.ticket" } satisfies Field] : []), { name: "receive", label: "rep.receiveNow", type: "check", hint: "rep.receiveHint" }])
+				...block("mb.then", [...(this.may("ticket.create") ? [{ name: "openTicket", label: "order.ticket", type: "select", hint: "rep.batch.ticket", options: TICKET.map((key) => ({ key, text: this.text(`rep.openTicket.${key}`) })) } satisfies Field] : []), { name: "receive", label: "rep.receiveNow", type: "check", hint: "rep.receiveHint" }])
 			],
 			// Gleiche Geräte stehen oft nebeneinander: die nächste Zeile übernimmt alles bis auf Seriennummer und Fehler
 			extra: [linesEditor(this.owner, { path: "items", title: "rep.batch.devices", heading: "{r>deviceName}", fields, removable: true, changed: (_name, line) => { last = line; }, add: { text: this.text("rep.batch.add"), line: () => ({ ...last, serialNumber: "", symptom: "" }) } })],
 			save: async (v) => {
 				const { value } = await request<{ value: { id: string }[] }>("POST", `${R}/repairs/batch`, {
-					partnerId: v.partnerId, deviceType: v.deviceType, storagePlace: v.storagePlace, openTicket: v.openTicket, receive: v.receive, ...Object.fromEntries(["backupDuty", "accessDuty", "promisedOn"].map((k) => [k, orNull(v[k])])),
+					partnerId: v.partnerId, deviceType: v.deviceType, storagePlace: v.storagePlace, openTicket: openTicket(v.openTicket), receive: v.receive, ...Object.fromEntries(["backupDuty", "accessDuty", "promisedOn"].map((k) => [k, orNull(v[k])])),
 					items: (v.items as Values[]).map((x) => Object.fromEntries(Object.keys(blank).map((k) => [k, x[k] ?? ""])))
 				});
 				ids = value.map((x) => x.id);

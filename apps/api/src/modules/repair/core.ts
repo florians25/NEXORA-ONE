@@ -1,4 +1,3 @@
-import { changeTicketStatus } from "../service-desk.ts";
 import {
   add, checkRepairChange, compare, FREE_BILLING, isZero, pickRate, priceMinutes, repairTransitions, lineAmount,
   type RepairBilling, type RepairChange, type RepairFacts, type RepairOutcome, type RepairStatus, type TaxClass,
@@ -10,6 +9,7 @@ import { loadRates } from "../contracts/settle.ts";
 import { cancelBillables } from "../contracts/billing.ts";
 import { addBillable, type DocumentRef } from "../erp.ts";
 import { assertVersion } from "../rest.ts";
+import { followWork } from "../ticket-work-link.ts";
 import { actorName, openReservations, releaseReservation, today } from "../supply/core.ts";
 
 // Gemeinsame Bausteine der Werkstatt: Auftrag sperren, Lage ermitteln, Status führen, Kosten und Abrechnung aus einer Quelle.
@@ -228,9 +228,7 @@ export async function changeStatus(c: Client, p: Principal, o: RepairRow, change
             closed_at = CASE WHEN $2 IN ('closed', 'cancelled') THEN now() END, billing_generation = billing_generation + CASE WHEN status = 'ready' AND $2 = 'in_repair' THEN 1 ELSE 0 END
      WHERE id = $1 RETURNING version`, [o.id, change.status, outcome, p.partnerId ? null : p.userId || null, released]);
   await logEvent(c, p, o.id, "status", note, o.status, change.status);
-  // Mit der Arbeit am Gerät beginnt auch die Arbeit am Ticket; danach entscheidet der Service Desk
-  if (["diagnosis", "in_repair"].includes(change.status) && o.task_id && !p.partnerId && p.permissions.has("ticket.write")
-    && (await c.query("SELECT 1 FROM task WHERE id = $1 AND status = 'new'", [o.task_id])).rowCount) await changeTicketStatus(c, p, o.task_id, "*", { status: "in_progress" });
+  await followWork(c, p, o.task_id, { kind: "repair", id: o.id }, o.status, note);
   return rows[0].version;
 }
 

@@ -58,11 +58,11 @@ describe("Annahme von Fremdgeräten", () => {
     expect((await ok(nord.get(`${O}/ConfigurationItems?$filter=PartnerID eq ${made.partnerId} and Present eq true`), 200)).value).toEqual([]);
     expect((await one("SELECT count(DISTINCT entity_id)::int AS n FROM audit_event WHERE entity_id = ANY($1) AND action = 'insert'", [[made.partnerId, made.ciId, made.id, made.taskId]])).n).toBe(4);
 
-    // Nach der Rückgabe ist das Ticket lösbar, mit dem Bericht als Vorschlag
+    // Mit der Rückgabe löst sich das Ticket; der Bericht wird zur Lösung
     expect(await ok(tech.get(`${R}/tickets/${made.taskId}/devices`), 200)).toMatchObject({ resolvable: false, repairs: [{ id: made.id, status: "received" }], devices: [{ id: made.ciId, managed: false, previous: 0, last: null }] });
     await finish(made.id, "Displaykabel erneuert");
-    expect(await ok(tech.get(`${R}/tickets/${made.taskId}/devices`), 200)).toMatchObject({ resolvable: true, suggestion: "Displaykabel erneuert" });
-    expect(await one("SELECT status FROM task WHERE id = $1", [made.taskId])).toEqual({ status: "in_progress" });
+    expect(await ok(tech.get(`${R}/tickets/${made.taskId}/devices`), 200)).toMatchObject({ resolvable: false, suggestion: "Displaykabel erneuert" });
+    expect(await one("SELECT status, resolution FROM task WHERE id = $1", [made.taskId])).toMatchObject({ status: "resolved", resolution: expect.stringContaining("Displaykabel erneuert") });
     expect((await one("SELECT status FROM configuration_item WHERE id = $1", [made.ciId])).status).toBe("active");
 
     // Dasselbe Gerät kommt wieder: gleiche Akte, gleicher Kunde, ganzer Verlauf
@@ -95,6 +95,24 @@ describe("Annahme von Fremdgeräten", () => {
     const lost = person();
     expect((await take({ customer: lost, ...intake({ billing: "flat" }) })).status).toBe(422);
     expect((await one("SELECT count(*)::int AS n FROM business_partner WHERE last_name = $1", [lost.lastName])).n).toBe(0);
+  });
+
+  test("Automatisches Ticket: zunächst nur bei Firmenkunden, in der Werkstatt einstellbar", async () => {
+    const firm = (more: object = {}) => person({ kind: "company", name: `Tischlerei ${++n}`, ...more });
+    const auto = async (customer: object, who = tech) => ok(take({ customer, ...intake(), openTicket: "auto" }, who));
+    const rule = async (intakeTicket: string) => { const { version } = (await nord.get(`${R}/repair-settings`)).body; await ok(nord.call("PATCH", `${R}/repair-settings`, { intakeTicket }, { "if-match": `W/"${version}"` }), 200); };
+    expect((await ok(nord.get(`${R}/repair-settings`), 200)).intakeTicket).toBe("company");
+    const made = await auto(firm());
+    expect((await one("SELECT partner_id FROM task WHERE id = $1", [made.taskId])).partner_id).toBe(made.partnerId);
+    expect((await auto(person())).taskId).toBeNull();
+    // Die Wahl bei der Annahme geht vor
+    expect((await ok(take({ customer: firm(), ...intake(), openTicket: false }))).taskId).toBeNull();
+    await rule("always");
+    expect((await auto(person())).taskId).not.toBeNull();
+    await rule("never");
+    expect((await auto(firm())).taskId).toBeNull();
+    await rule("company");
+    expect((await take({ customer: firm(), ...intake(), openTicket: "vielleicht" })).status).toBe(400);
   });
 
   test("Rechte und Mandanten", async () => {

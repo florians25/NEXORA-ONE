@@ -28,10 +28,10 @@ Auf einem echten Gerät lief die App noch nicht.
 | Kasse | Bezahlen im ganzen Bildschirm mit Scheinen, Ziffernblock und geteilter Zahlung; Rückgeld groß; freie Positionen, eigener Text und Preis, Positionsrabatt und Gesamtrabatt in Prozent oder Euro; Kundenanzeige auf einem zweiten Bildschirm mit QR-Code „Bon aufs Handy“; Bons parken; Artikel einzeln zurücknehmen; Bon mit Logo, Strichcode und QR-Code, per E-Mail oder als Zweitschrift; Strichcode vom Bon öffnet den Beleg; Auswertung; Sperre |
 | Leistungsnachweis | Vorschau, Festschreiben, Bestätigung mit Name und freiwilliger Unterschrift, Teilen als PDF, Senden per E-Mail mit Zustellstand |
 | Belege | scannen mit der Dokumentkamera des Systems (findet die Ränder, entzerrt, mehrere Seiten), aus Fotos oder als PDF; Zahlweise, Zweck und Auftrag angeben, auch ohne Verbindung; „Meine Belege“ zeigt Gelesenes und Stand |
-| Tickets | eigene und freie Tickets, Nachricht intern oder an den Kunden, Status, Foto, Timer |
+| Tickets | eigene und freie Tickets, Hinweis auf offene Reparaturen und Aufträge beim Lösen, Nachricht intern oder an den Kunden, Status, Foto, Timer |
 | Schnellerfassung | Kunde, Ticket, Auftrag, Gerät |
 | Scannen | Etikett, Seriennummer, Ticket-, Auftrags- oder Artikelnummer und Lagerort öffnen das passende Objekt; Eingabe von Hand oder mit Handscanner |
-| Fremdgeräte | Annahme mit neuem Kunden, Geräteakte und Ticket in einem Schritt, auch ohne Verbindung; Hinweis auf bekannte Kunden, sobald Telefon oder E-Mail eingegeben ist |
+| Fremdgeräte | Annahme mit neuem Kunden, Geräteakte und Ticket (automatisch nach Einstellung, immer oder nie) in einem Schritt, auch ohne Verbindung; Hinweis auf bekannte Kunden, sobald Telefon oder E-Mail eingegeben ist |
 | Werkstatt | Übersicht nach Status, Annahme am Tresen, zu einem Gerät oder aus einem Ticket; Befund, Prüfungen mit Messwert, Arbeitszeit, Teile planen, auf verwendet oder mit Begründung auf nicht verwendet setzen, Fotos, nächster Schritt mit fehlenden Angaben, Übergabe mit Unterschrift, Belege als PDF |
 | Serien-Scan | Lagerplatz setzen oder nächster Schritt für viele Geräte, ein Scan je Gerät |
 | Kostenvoranschlag | Aus Zeit, Teilen und Kosten vorschlagen lassen, Zeilen ändern und ausstellen; an der Reparatur ansehen, vor Ort unterschreiben lassen, Link zum Unterschreiben weitergeben, unterschriebene Fassung öffnen und teilen; nur mit Verbindung. Angebote werden bewusst nur im Web, im Portal oder per Link unterschrieben |

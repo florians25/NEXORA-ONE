@@ -75,7 +75,7 @@ private let id = "00000000-0000-4000-8000-0000000000a1", part = "00000000-0000-4
     }
 
     @Test func partsNeedTheCustomersApproval() async throws {
-        let rig = try await rig(repairJSON(status: "diagnosis", transitions: [], diagnosis: "Kabel gebrochen", parts: Self.planned)), now = rig.clock.now
+        let rig = try await rig(repairJSON(status: "diagnosis", transitions: [], diagnosis: "Kabel gebrochen", parts: Self.planned, estimate: true)), now = rig.clock.now
         await rig.server.respond { _ in throw Lost() }
         func issue() async throws {
             _ = try await rig.engine.capture { w in
@@ -196,13 +196,13 @@ private let id = "00000000-0000-4000-8000-0000000000a1", part = "00000000-0000-4
         #expect(who.missing == ["name", "contact"])
         (who.firstName, who.lastName, who.phone, who.street) = ("Jule", " Hansen ", "0461 55", " ")
         let intake = form, customer = who
-        let made = try #require(try await rig.engine.capture { [try $0.newRepair(walkIn: customer, deviceType: "mobile", opensTicket: true, form: intake, receive: false, at: now)] }.first)
+        let made = try #require(try await rig.engine.capture { [try $0.newRepair(walkIn: customer, deviceType: "mobile", ticketing: .auto, form: intake, receive: false, at: now)] }.first)
         let r = try #require(await rig.workspace().repair(made.createdID))
         #expect(r.partnerName == "Jule Hansen" && r.status == "registered")
         await rig.server.respond { q in q.method == "GET" ? Fixture.snapshotResponse() : ok(["id": .string(id), "etag": "W/\"1\"", "number": "RA-1"]) }
         await rig.engine.sync()
         let data = try #require(await rig.server.bodies("/api/v1/mobile/operations").last?["data"])
-        #expect(data["customer"] == ["kind": "person", "firstName": "Jule", "lastName": "Hansen", "phone": "0461 55"] && data["device"] == ["type": "mobile"] && data["openTicket"] == true && data["partnerId"] == nil)
+        #expect(data["customer"] == ["kind": "person", "firstName": "Jule", "lastName": "Hansen", "phone": "0461 55"] && data["device"] == ["type": "mobile"] && data["openTicket"] == "auto" && data["partnerId"] == nil)
     }
 
     @Test func foreignHandoverKeepsOwnSignatureVisible() async throws {

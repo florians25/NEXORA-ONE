@@ -7,6 +7,7 @@ import { reverseSettlement, settleTimeEntry } from "./contracts/settle.ts";
 import { lockOrder } from "./orders.ts";
 import { assertVersion, day, idOf, idParams, instant, uuid } from "./rest.ts";
 import { loadTenant } from "./scheduling.ts";
+import { followWork } from "./ticket-work-link.ts";
 
 /** Geräteuhren dürfen dem Server so weit vorausgehen; ältere Angaben gelten als nachgetragen. */
 const CLOCK_SKEW = 2 * 60_000;
@@ -58,6 +59,13 @@ async function resolveTarget(c: Client, t: Target) {
   };
 }
 
+/** Wer am Auftrag arbeitet, hat ihn begonnen; das Ticket dazu läuft mit. */
+async function beginOrder(c: Client, p: Principal, orderId: string) {
+  const before = (await c.query("SELECT status, task_id FROM service_order WHERE id = $1 AND status IN ('new', 'scheduled', 'on_hold') FOR UPDATE", [orderId])).rows[0];
+  if (!before) return;
+  await c.query("UPDATE service_order SET status = 'in_progress', status_note = '', lead_id = coalesce(lead_id, $2) WHERE id = $1", [orderId, p.userId]);
+  await followWork(c, p, before.task_id, { kind: "service_order", id: orderId }, before.status);
+}
 async function insertEntry(c: Client, p: Principal, t: Target, status: "running" | "recorded", source: "timer" | "manual", startedAt: Date): Promise<string> {
   const r = await resolveTarget(c, t);
   if (status === "running" && r.orderStatus === "completed") throw new AppError(409, "ORDER_CLOSED");
@@ -68,9 +76,9 @@ async function insertEntry(c: Client, p: Principal, t: Target, status: "running"
     [p.tenantId, p.userId, r.partnerId, r.orderId, r.taskId, r.activityTypeId, t.description?.trim() ?? "", t.internalNote?.trim() ?? "", r.billable, status, source, localDay(startedAt.getTime(), tz), r.projectId, r.projectItemId, r.costCenterId]);
   // Wer an einer Aufgabe arbeitet, hat sie begonnen
   if (r.projectItemId) await c.query("UPDATE project_item SET status = 'in_progress', status_note = '' WHERE id = $1 AND status IN ('open', 'blocked')", [r.projectItemId]);
-  // Wer am Auftrag arbeitet, hat ihn begonnen; die Anfahrt zählt noch nicht
+  // Die Anfahrt zählt noch nicht
   if (status === "running" && r.orderId && t.kind !== "travel")
-    await c.query("UPDATE service_order SET status = 'in_progress', status_note = '', lead_id = coalesce(lead_id, $2) WHERE id = $1 AND status IN ('new', 'scheduled', 'on_hold')", [r.orderId, p.userId]);
+    await beginOrder(c, p, r.orderId);
   return rows[0].id;
 }
 const openSegment = (c: Client, p: Principal, entryId: string, kind: TimeKind, from: Date) =>
@@ -178,7 +186,7 @@ async function applyOperation(c: Client, p: Principal, op: Operation): Promise<s
       await openSegment(c, p, entryId, kind, when);
       await c.query("UPDATE time_entry SET status = 'running' WHERE id = $1", [entryId]);
       if (active.order_id && kind === "work")
-        await c.query("UPDATE service_order SET status = 'in_progress', status_note = '', lead_id = coalesce(lead_id, $2) WHERE id = $1 AND status IN ('new', 'scheduled', 'on_hold')", [active.order_id, p.userId]);
+        await beginOrder(c, p, active.order_id);
     } else {
       await c.query("UPDATE time_entry SET status = 'recorded' WHERE id = $1", [entryId]);
       if (op.action === "stop")

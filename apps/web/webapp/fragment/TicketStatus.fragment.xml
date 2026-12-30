@@ -1,6 +1,7 @@
 <core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core" xmlns:form="sap.ui.layout.form" xmlns:app="http://schemas.sap.com/sapui5/extension/sap.ui.core.CustomData/1">
 	<Dialog id="ticketStatus" title="{change>/title}" contentWidth="36rem">
 		<content>
+			<MessageStrip id="openWork" type="Warning" showIcon="true" class="sapUiSmallMargin" text="{change>/openWork}" visible="{= !!${change>/openWork} }"/>
 			<form:SimpleForm editable="true" layout="ResponsiveGridLayout" labelSpanL="12" labelSpanM="12" labelSpanS="12" columnsL="1" columnsM="1">
 				<Label text="{i18n>waitReason}" required="true" visible="{= ${change>/status} === 'waiting' }"/>
 				<Select visible="{= ${change>/status} === 'waiting' }" selectedKey="{change>/waitReason}" app:field="waitReason"><core:Item key="customer" text="{i18n>waitReason.customer}"/><core:Item key="supplier" text="{i18n>waitReason.supplier}"/><core:Item key="appointment" text="{i18n>waitReason.appointment}"/></Select>

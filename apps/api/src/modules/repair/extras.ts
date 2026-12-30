@@ -9,7 +9,7 @@ import { remindPickup } from "../communication/notices.ts";
 import { assertVersion, idOf, idParams, uuid } from "../rest.ts";
 import { invalid, nullableDay, nullableUuid, quantitySchema, requirePermission } from "../supply/core.ts";
 import { lockRepair, logEvent, requireOpen, touch, type RepairRow } from "./core.ts";
-import { FOREIGN_TYPES, openTicket } from "./intake.ts";
+import { FOREIGN_TYPES, OPEN_TICKET, openTicket, type OpenTicket, wantsTicket } from "./intake.ts";
 import { addChecks, takeIn } from "./orders.ts";
 import { planPart } from "./parts.ts";
 
@@ -77,7 +77,7 @@ export async function reworkState(c: Client, o: RepairRow) {
 }
 
 interface BatchItem { deviceName: string; manufacturer?: string; model?: string; serialNumber?: string; serialMissingReason?: string; symptom?: string; accessories?: string; condition?: string }
-interface Batch { partnerId: string; contactId?: string | null; siteId?: string | null; deviceType: (typeof FOREIGN_TYPES)[number]; managed?: boolean; backupDuty?: string | null; accessDuty?: string | null; storagePlace?: string; promisedOn?: string | null; receive?: boolean; openTicket?: boolean; items: BatchItem[] }
+interface Batch { partnerId: string; contactId?: string | null; siteId?: string | null; deviceType: (typeof FOREIGN_TYPES)[number]; managed?: boolean; backupDuty?: string | null; accessDuty?: string | null; storagePlace?: string; promisedOn?: string | null; receive?: boolean; openTicket?: OpenTicket; items: BatchItem[] }
 
 export async function repairExtraRoutes(app: FastifyInstance, { db, odata, config }: { db: Database; odata: ODataService; config: Config }) {
   const read = { permission: "repair.read" }, write = { permission: "repair.write" }, manage = { permission: "repair.release" };
@@ -144,7 +144,7 @@ export async function repairExtraRoutes(app: FastifyInstance, { db, odata, confi
     config: write, schema: meta("Sammelannahme: bis zu 50 Geräte eines Kunden in einem Zug, je Gerät eine Reparatur und auf Wunsch ein gemeinsames Ticket. Ist eine Angabe falsch, entsteht nichts", {
       body: object({
         partnerId: uuid, contactId: nullableUuid, siteId: nullableUuid, deviceType: { type: "string", enum: FOREIGN_TYPES }, managed: { type: "boolean" }, backupDuty: { enum: [...BACKUP_DUTIES, null] }, accessDuty: { enum: [...ACCESS_DUTIES, null] },
-        storagePlace: line(100), promisedOn: nullableDay, receive: { type: "boolean" }, openTicket: { type: "boolean" },
+        storagePlace: line(100), promisedOn: nullableDay, receive: { type: "boolean" }, openTicket: OPEN_TICKET,
         items: { type: "array", minItems: 1, maxItems: 50, items: object({ deviceName: { type: "string", minLength: 1, maxLength: 200 }, manufacturer: line(100), model: line(100), serialNumber: line(100), serialMissingReason: line(300), symptom: line(5000), accessories: line(2000), condition: line(5000) }, ["deviceName"]) },
       }, ["partnerId", "deviceType", "items"]),
     }),
@@ -152,7 +152,7 @@ export async function repairExtraRoutes(app: FastifyInstance, { db, odata, confi
     const p = requirePrincipal(req), { items, openTicket: withTicket, deviceType, managed, receive, ...common } = req.body as Batch;
     return reply.code(201).send(await db.asPrincipal(p, async (c) => {
       const place = { partnerId: common.partnerId, siteId: common.siteId ?? null, contactId: common.contactId ?? null };
-      const taskId = withTicket ? await openTicket(odata, c, p, { ...place, name: items.length === 1 ? items[0]!.deviceName : `${items.length} Geräte`, symptom: items.map((x) => `${x.deviceName}${x.serialNumber ? ` (${x.serialNumber})` : ""}: ${x.symptom ?? ""}`).join("\n").slice(0, 10_000) }) : null;
+      const taskId = await wantsTicket(c, p, common.partnerId, withTicket) ? await openTicket(odata, c, p, { ...place, name: items.length === 1 ? items[0]!.deviceName : `${items.length} Geräte`, symptom: items.map((x) => `${x.deviceName}${x.serialNumber ? ` (${x.serialNumber})` : ""}: ${x.symptom ?? ""}`).join("\n").slice(0, 10_000) }) : null;
       const value: { id: string; number: string }[] = [];
       for (const [i, x] of items.entries())
         try {

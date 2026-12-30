@@ -9134,13 +9134,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ticket anlegen"
+            "value" : "Ticket"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Create ticket"
+            "value" : "Ticket"
           }
         }
       }
@@ -9247,19 +9247,70 @@
         }
       }
     },
+    "intake.ticket.auto" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Automatisch"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Automatic"
+          }
+        }
+      }
+    },
+    "intake.ticket.no" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nicht anlegen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Do not create"
+          }
+        }
+      }
+    },
+    "intake.ticket.yes" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Anlegen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Create"
+          }
+        }
+      }
+    },
     "intake.ticketHint" : {
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "So lässt sich der Vorgang auch am Service Desk verfolgen."
+            "value" : "Automatisch richtet sich nach der Einstellung der Werkstatt, zunächst: Ticket nur bei Firmenkunden."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This lets the service desk follow the case as well."
+            "value" : "Automatic follows the workshop setting, initially a ticket for business customers only."
           }
         }
       }
@@ -22207,6 +22258,23 @@
         }
       }
     },
+    "ticket.openWork" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Noch nicht fertig"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not finished yet"
+          }
+        }
+      }
+    },
     "ticket.overdue" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -22526,6 +22594,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Waiting for"
+          }
+        }
+      }
+    },
+    "ticket.work.order" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Serviceauftrag"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Service order"
+          }
+        }
+      }
+    },
+    "ticket.work.repair" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reparatur"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Repair"
           }
         }
       }

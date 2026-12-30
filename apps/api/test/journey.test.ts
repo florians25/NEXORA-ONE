@@ -84,7 +84,8 @@ test("vom gemeldeten Anliegen bis zur bezahlten Rechnung", async () => {
   await act("report.confirm", report.id, { name: "Mara Lindental", sha256: report.sha256, signature: PNG });
   const proof = await mara.raw("GET", `${R}/service-reports/${report.id}/pdf`);
   expect(createHash("sha256").update(proof.rawPayload).digest("hex")).toBe(report.sha256);
-  await ok(tech.call("POST", `${R}/tickets/${ticketId}/status`, { status: "resolved", resolution: "Access Point getauscht" }, any), 204);
+  // Der letzte Auftrag ist fertig: Das Ticket löst sich mit den ausgeführten Arbeiten
+  expect(await ok(tech.get(`${O}/Tickets(${ticketId})`))).toMatchObject({ Status: "resolved", Resolution: "Access Point getauscht und geprüft" });
 
   // Erst die Freigabe durch das Büro bringt die Zeit in den Fakturavorrat, und nur einmal
   const vorrat = async () => ((await ok(books.get(`${R}/finance/billables`))).value.find((b: any) => b.referenceId === order.ID)?.items ?? []) as { id: string; netAmount: string; status: string; name: string }[];

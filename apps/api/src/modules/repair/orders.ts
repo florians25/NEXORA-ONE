@@ -11,11 +11,12 @@ import { nextNumber } from "../fields.ts";
 import { assertVersion, idOf, idParams, uuid } from "../rest.ts";
 import { actorName, amountSchema, invalid, noteSchema, nullableDay, nullableUuid, today } from "../supply/core.ts";
 import { agreedWork, ESTIMATE_BILLING, changeStatus, costLines, deviceStatus, facts, laborRate, loadRepair, lockRepair, logEvent, netOf, ownCosts, requireOpen, touch, type RepairRow } from "./core.ts";
-import { createWalkIn, CUSTOMER_BODY, DEVICE_BODY, openTicket, registerDevice, type NewCustomer, type NewDevice } from "./intake.ts";
+import { createWalkIn, CUSTOMER_BODY, DEVICE_BODY, OPEN_TICKET, openTicket, registerDevice, wantsTicket, type OpenTicket, type NewCustomer, type NewDevice } from "./intake.ts";
 import type { ODataService } from "../../odata/service.ts";
 import { refreshSla } from "../sla.ts";
 import { reworkState } from "./extras.ts";
 import { signatureState } from "../signature-state.ts";
+import { followWork } from "../ticket-work-link.ts";
 import { isConsumer } from "../consumer.ts";
 import { estimateState, repairOverrun } from "./overrun.ts";
 import { intakePaper, readPaper, reportPaper, savePaper, sendPdf } from "./papers.ts";
@@ -143,7 +144,7 @@ interface CheckInput { phase?: string; title: string; required?: boolean; unit?:
 
 /** Eingaben der Befehle; Weboberfläche und App (mobile/operations.ts) prüfen gegen dieselben. */
 export const REPAIR_BODIES = {
-  create: object({ partnerId: uuid, customer: CUSTOMER_BODY, device: DEVICE_BODY, openTicket: { type: "boolean", description: "Legt ein Ticket zur Reparatur an" }, receive: { type: "boolean" }, ...properties }, ["deviceName"]),
+  create: object({ partnerId: uuid, customer: CUSTOMER_BODY, device: DEVICE_BODY, openTicket: OPEN_TICKET, receive: { type: "boolean" }, ...properties }, ["deviceName"]),
   update: { ...object(properties), minProperties: 1 },
   status: object({ status: { type: "string", enum: REPAIR_STATUSES }, outcome: { type: "string", enum: REPAIR_OUTCOMES }, note: noteSchema }, ["status"]),
   checks: object({ templateId: uuid, phase: checkBody.phase, items: { type: "array", minItems: 1, maxItems: 100, items: object(checkBody, ["title"]) } }),
@@ -151,7 +152,7 @@ export const REPAIR_BODIES = {
   labor: object({ kind: { type: "string", enum: ["diagnosis", "repair", "quality"] }, description: noteSchema, workOn: nullableDay, minutes: { type: "integer", minimum: 1, maximum: 1440 }, userId: uuid, timeEntryId: uuid, hourlyRate: { type: "string", maxLength: 20 } }),
 };
 
-export type TakeIn = RepairInput & { partnerId?: string; customer?: NewCustomer; device?: NewDevice; openTicket?: boolean; receive?: boolean };
+export type TakeIn = RepairInput & { partnerId?: string; customer?: NewCustomer; device?: NewDevice; openTicket?: OpenTicket; receive?: boolean };
 /** Annahme in einem Zug: Laufkundschaft, Geräteakte, Ticket und Reparatur entstehen gemeinsam oder gar nicht. */
 export async function takeIn(odata: ODataService, c: Client, p: Principal, { receive, customer, device, openTicket: withTicket, partnerId, ...b }: TakeIn) {
   if (!partnerId === !customer) throw invalid("partnerId", "REQUIRED");
@@ -163,7 +164,7 @@ export async function takeIn(odata: ODataService, c: Client, p: Principal, { rec
   const place = { partnerId: row.partnerId, siteId: (row.siteId as string) ?? null, contactId: (row.contactId as string) ?? null }, name = String(row.deviceName ?? "").trim();
   if (!name && !row.ciId) throw invalid("deviceName", "REQUIRED");
   if (device && !row.ciId) row.ciId = await registerDevice(odata, c, p, { ...place, name, manufacturer: String(row.manufacturer ?? ""), model: String(row.model ?? ""), serial: String(row.serialNumber ?? "") }, device);
-  if (withTicket && !row.taskId) row.taskId = await openTicket(odata, c, p, { ...place, name, symptom: String(row.symptom ?? "") });
+  if (!row.taskId && await wantsTicket(c, p, row.partnerId, withTicket)) row.taskId = await openTicket(odata, c, p, { ...place, name, symptom: String(row.symptom ?? "") });
   const made = { ...await createRepair(c, p, row), partnerId: row.partnerId, ciId: row.ciId ?? null, taskId: row.taskId ?? null };
   return receive ? { ...made, version: await receiveRepair(c, p, made.id) } : made;
 }
@@ -178,6 +179,8 @@ export async function updateRepair(c: Client, p: Principal, id: string, ifMatch:
   const { rows } = await c.query(`UPDATE repair_order SET ${keys.map((k, i) => `${FIELDS[k][0]} = $${i + 2}`).join(", ")} WHERE id = $1 RETURNING version`, [o.id, ...keys.map((k) => b[k])]);
   if (b.taskId) await linkDocuments(c, p, { type: "ticket", id: b.taskId as string }, { type: "repair", id: o.id });
   if (b.taskId || b.ciId) await linkDevice(c, p, o.id);
+  // Eine laufende Reparatur bringt ihren Stand gleich mit ans Ticket; eine beendete löst es nicht nachträglich
+  if (b.taskId && b.taskId !== o.task_id && !["handed_over", "closed", "cancelled"].includes(o.status)) await followWork(c, p, b.taskId as string, { kind: "repair", id: o.id }, null);
   return rows[0];
 }
 /** Macht aus den Angaben einer Reparatur ohne Geräteakte nachträglich eine Akte und verbindet beide. */

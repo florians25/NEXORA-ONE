@@ -424,7 +424,7 @@ struct RepairIntakeView: View {
     @State private var known: [Partner] = []
     @State private var keepsRecord = true
     @State private var deviceType = "workstation"
-    @State private var opensTicket = true
+    @State private var ticketing = IntakeTicket.auto
     var ticket: Ticket?
     var device: Device?
     /// Schon ausgewählter Kunde
@@ -455,7 +455,7 @@ struct RepairIntakeView: View {
                 }
             }
             IntakeFields(form: $form)
-            if ticket == nil, may("ticket.create") { Section { Toggle(L("intake.openTicket"), isOn: $opensTicket) } footer: { Text(L("intake.ticketHint")) } }
+            if ticket == nil, may("ticket.create") { Section { Picker(L("intake.openTicket"), selection: $ticketing) { ForEach(IntakeTicket.allCases, id: \.self) { Text(L("intake.ticket.\($0.rawValue)")).tag($0) } } } footer: { Text(L("intake.ticketHint")) } }
             Section { Toggle(L("repair.receiveNow"), isOn: $receives) } footer: {
                 Text(receives && !form.missingForReceipt.isEmpty ? L("repair.missing", form.missingForReceipt.map { L("repair.issue.\($0)") }.joined(separator: ", ")) : L("repair.receiveHint"))
             }
@@ -479,16 +479,16 @@ struct RepairIntakeView: View {
     private var isWalkIn: Bool { isNew && ticket == nil && device == nil }
     private var canRecord: Bool { device == nil && (isWalkIn || asset.isEmpty) && may("ci.write") }
     private func save() async {
-        let type = canRecord && keepsRecord ? deviceType : nil, opens = opensTicket
+        let type = canRecord && keepsRecord ? deviceType : nil, ticketing = ticketing
         if isWalkIn {
             let (customer, form, receives) = (walkIn, form, receives)
-            await finish(await model.submit({ w, now in try w.newRepair(walkIn: customer, deviceType: type, opensTicket: opens, form: form, receive: receives, at: now) }))
+            await finish(await model.submit({ w, now in try w.newRepair(walkIn: customer, deviceType: type, ticketing: ticketing, form: form, receive: receives, at: now) }))
             return
         }
         guard let owner = device?.record.partnerId ?? partner?.id else { return }
         let ci = device?.id ?? (asset.isEmpty ? nil : asset), name = device?.master.partner?.name ?? partner?.name ?? ""
         let (ticket, form, receives) = (ticket?.id, form, receives)
-        await finish(await model.submit({ w, now in try w.newRepair(partner: owner, partnerName: name, asset: ci, ticket: ticket, deviceType: type, opensTicket: opens, form: form, receive: receives, at: now) }))
+        await finish(await model.submit({ w, now in try w.newRepair(partner: owner, partnerName: name, asset: ci, ticket: ticket, deviceType: type, ticketing: ticketing, form: form, receive: receives, at: now) }))
     }
     private func finish(_ made: PendingOperation?) async {
         guard let made else { return }

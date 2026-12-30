@@ -5,12 +5,12 @@ import Testing
 private let id = "00000000-0000-4000-8000-0000000000a1", device = "00000000-0000-4000-8000-0000000000a2", partner = Fixture.partner
 
 private func repair(status: String, transitions: JSONValue) throws -> Repair { try Wire.decoder().decode(Repair.self, from: Wire.encoder().encode(repairJSON(status: status, transitions: transitions))) }
-func repairJSON(status: String, transitions: JSONValue = [], version: Int = 4, diagnosis: String = "", place: String = "", parts: JSONValue = [], sources: JSONValue = [], assignee: JSONValue = nil, budget: String = "150.00") -> JSONValue {
+func repairJSON(status: String, transitions: JSONValue = [], version: Int = 4, diagnosis: String = "", place: String = "", parts: JSONValue = [], sources: JSONValue = [], assignee: JSONValue = nil, budget: String = "150.00", estimate: Bool = false) -> JSONValue {
     [
         "id": .string(id), "version": .int(version), "number": "REP-1", "status": .string(status), "outcome": nil, "progress": 40, "partnerId": .string(partner), "partnerName": "Kanzlei", "siteName": nil, "contactName": nil, "assigneeId": assignee, "assigneeName": nil, "billing": "effort", "taskNumber": nil, "ciId": nil,
         "deviceName": "Notebook", "manufacturer": "", "model": "", "serialNumber": "S1", "serialMissingReason": "", "symptom": "dunkel", "accessories": "Netzteil", "condition": "gut", "backupDuty": "customer", "accessDuty": "not_needed", "vaultReference": "",
         "priority": 3, "storagePlace": .string(place), "promisedOn": nil, "budgetLimit": .string(budget), "diagnosis": .string(diagnosis), "workSummary": "", "internalNote": "", "transitions": transitions,
-        "open": ["material": 0, "checks": 0, "rma": 0, "loans": 0, "oldParts": 0, "erasures": 0, "estimate": false], "approval": ["limit": "150.00", "authorised": true, "overBudget": false, "source": "budget", "total": "0"],
+        "open": ["material": 0, "checks": 0, "rma": 0, "loans": 0, "oldParts": 0, "erasures": 0, "estimate": .bool(estimate)], "approval": ["limit": "150.00", "authorised": true, "overBudget": false, "source": "budget", "total": "0"],
         "checks": [], "labor": [], "parts": parts, "sources": sources, "files": [], "events": [], "handover": nil, "etwasNeues": 1,
     ]
 }
