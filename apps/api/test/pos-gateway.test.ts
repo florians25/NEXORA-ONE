@@ -33,7 +33,7 @@ test("Freigabeliste deckt die Aufrufe der Kasse, sonst nichts", async () => {
   // Andere Dateien der Kasse rufen nur Anmeldung und Bestätigung auf
   for (const file of (await readdir(resolve(import.meta.dirname, "../../pos/src"), { recursive: true })).filter((f) => /\.tsx?$/.test(f) && f !== join("lib", "api.ts")))
     for (const [, method, path] of (await readFile(resolve(import.meta.dirname, "../../pos/src", file), "utf8")).matchAll(/"(GET|POST|PUT|PATCH|DELETE)", "(\/api[^"]*)"/g)) expect(allowed(method!, path!), path).toBe(true);
-  for (const [method, url] of [["GET", "/api/v1/users"], ["GET", "/odata/v4/BusinessPartners"], ["POST", "/api/v1/finance/release"], ["GET", "/api/v1/cash/../users"], ["GET", "/api/v1/cash/%2e%2e/users"], ["PATCH", "/api/v1/me"], ["POST", "/api/v1/auth/accept-invite"]] as const) expect(allowed(method, url), url).toBe(false);
+  for (const [method, url] of [["GET", "/api/v1/users"], ["GET", "/odata/v4/BusinessPartners"], ["POST", "/api/v1/finance/payments"], ["GET", "/api/v1/cash/../users"], ["GET", "/api/v1/cash/%2e%2e/users"], ["PATCH", "/api/v1/me"], ["POST", "/api/v1/auth/accept-invite"]] as const) expect(allowed(method, url), url).toBe(false);
 });
 test("Mitarbeitende melden sich mit eigenem Cookie an, Kunden nicht", async () => {
   const res = await login("vertrieb@nordlicht.example"), cookie = res.headers.getSetCookie().map((c) => c.split(";")[0]).join("; ");

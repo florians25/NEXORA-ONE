@@ -8,7 +8,7 @@ Status: angenommen, 2026-12-29 · ergänzt [ADR 0008](0008-carbon-im-kundenporta
 
 **Umsetzung.**
 - Jeder Verkauf erzeugt Auftrag, Lagerabgang, Rechnung, Zahlung und Bon in einer Transaktion. Es gibt keine zweite Preis- oder Steuerlogik.
-- Eine neue Kasse beginnt im Übungsbetrieb: gekennzeichneter Bon, keine Buchung. Der Echtbetrieb verlangt eine TSE der Echtumgebung und die Freigabe der Steuerberatung und ist nicht umkehrbar.
+- Eine neue Kasse beginnt im Übungsbetrieb: gekennzeichneter Bon, keine Buchung. Der Echtbetrieb verlangt eine TSE der Echtumgebung und ist nicht umkehrbar. Eine eingetragene Freigabe der Steuerberatung war bis zum 30.12.2026 ebenfalls Bedingung.
 - Fällt die TSE aus, läuft der Verkauf weiter; der Bon weist den Ausfall aus.
 - Eigener Dienst wie beim Kundenportal: Freigabeliste `apps/api/src/pos/routes.ts`, eigene Instanz auf Port 3003, eigenes Cookie, nur Zugänge des Teams, kein Zugriff auf Datenbank und Schlüssel.
 

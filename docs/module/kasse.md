@@ -1,6 +1,6 @@
 # Modul Kasse
 
-Registrierkasse für den Laden: am PC im Browser und auf dem iPad. **Noch nie mit einer echten TSE, einem Bondrucker oder einer Kassenlade gelaufen**, nur gegen einen Ersatzserver. Vor dem Echtbetrieb sind Steuerberatung und Finanzamt nötig, siehe [unten](#bis-zum-echtbetrieb).
+Registrierkasse für den Laden: am PC im Browser und auf dem iPad. **Noch nie mit einer echten TSE, einem Bondrucker oder einer Kassenlade gelaufen**, nur gegen einen Ersatzserver. Vor dem Echtbetrieb sind eine echte TSE und die Meldung ans Finanzamt nötig, dringend empfohlen ist die Steuerberatung, siehe [unten](#bis-zum-echtbetrieb).
 
 ## Umfang
 

@@ -42,12 +42,9 @@ const taxOf = async (id: string) => Object.fromEntries((await rows(
    WHERE (coalesce(o.source_id, e.source_id) = $1 OR e.source_id IN (SELECT x.payment_id FROM payment_allocation x JOIN open_item i ON i.id = x.open_item_id WHERE i.supplier_invoice_id = $1)) AND a.role ~ '13b|acquisition' GROUP BY 1 HAVING sum(l.credit - l.debit) <> 0 ORDER BY 1`, [id])).map((r) => [r.role, r.n]));
 
 describe("Steuerschuld des Empfängers bei Eingangsrechnungen", () => {
-  test("ohne Freigabe der Steuerberatung wird nichts gebucht, „keine Steuerschuld“ geht immer", async () => {
+  test("Vorschlag und Entscheidung; „keine Steuerschuld“ geht immer", async () => {
     const id = await bill("100.00"), url = `${F}/ledger/reverse-charge?from=${start}&to=${today}`;
-    expect(await state(id)).toMatchObject({ recipientTax: "", suggestion: "in_eu_service", country: "AT", possible: true, released: [] });
-    expect(await code(decide(id, "in_eu_service"))).toEqual([409, "FINANCE_LOCKED"]);
-    await ok(owner.call("POST", `${F}/release`, { advisorName: "Test-Steuerberatung", approvedOn: today, scope: "Testfreigabe für automatisierte Prüfungen", scheme: "regular", accounting: "accrual", treatments: ["standard", "in_eu_service", "in_eu_acquisition"], confirmed: true }), 201);
-    expect(await code(decide(id, "in_domestic"))).toEqual([409, "FINANCE_SCOPE"]);
+    expect(await state(id)).toMatchObject({ recipientTax: "", suggestion: "in_eu_service", country: "AT", possible: true });
     const listed = async () => (await ok(books.get(url))).value.some((x: Json) => x.id === id);
     expect(await listed()).toBe(true);
     expect(await ok(decide(id, "none"))).toMatchObject({ recipientTax: "none", decidedBy: expect.any(String) });

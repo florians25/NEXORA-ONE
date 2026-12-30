@@ -1,14 +1,74 @@
-<VBox xmlns="sap.m" renderType="Bare" class="nxStack">
-	<Table id="estimates" autoPopinMode="true" contextualWidth="Auto" noDataText="{i18n>rep.noEstimates}" items="{path: 'd>/estimates', templateShareable: false}">
-		<headerToolbar><OverflowToolbar><Title text="{i18n>rep.estimates}" level="H2"/><ToolbarSpacer/><Button id="addEstimate" text="{i18n>rep.estimateCreate}" type="Transparent" press=".onEstimate" visible="{= !!${d>/partsEditable} &amp;&amp; ${d>/status} !== 'received' &amp;&amp; ${d>/status} !== 'quality' }"/></OverflowToolbar></headerToolbar>
-		<columns><Column importance="High" width="8rem"><Text text="{i18n>rep.revision}"/></Column><Column importance="Medium"><Text text="{i18n>positions}"/></Column><Column importance="Medium" width="8rem" hAlign="End"><Text text="{i18n>rep.net}"/></Column><Column importance="High" width="8rem" hAlign="End"><Text text="{i18n>rep.gross}"/></Column><Column importance="High"><Text text="{i18n>status}"/></Column><Column importance="High" width="15rem" hAlign="End"><HBox renderType="Bare"><Text text="{i18n>actions}"/></HBox></Column></columns>
+<VBox xmlns="sap.m" xmlns:core="sap.ui.core" xmlns:dnd="sap.ui.core.dnd" renderType="Bare" class="nxStack">
+	<Table id="estimates" visible="{= ${d>/estimates/length} > 0 }" autoPopinMode="true" contextualWidth="Auto" noDataText="{i18n>rep.noEstimates}" items="{path: 'd>/estimates', templateShareable: false}">
+		<headerToolbar><OverflowToolbar><Title text="{i18n>rep.estimates}" level="H2"/></OverflowToolbar></headerToolbar>
+		<columns><Column importance="High" width="11rem"><Text text="{i18n>rep.revision}"/></Column><Column importance="Medium" width="6.5rem" hAlign="End"><Text text="{i18n>positions}"/></Column><Column importance="Medium" width="8rem" hAlign="End"><Text text="{i18n>rep.net}"/></Column><Column importance="High" width="8rem" hAlign="End"><Text text="{i18n>rep.gross}"/></Column><Column importance="High"><Text text="{i18n>status}"/></Column><Column importance="High" width="15rem" hAlign="End"><HBox renderType="Bare"><Text text="{i18n>actions}"/></HBox></Column></columns>
 		<items><ColumnListItem>
-			<VBox renderType="Bare"><Text text="{d>revision}"/><Text class="nxMuted" text="{i18n>rep.validUntil} {path: 'd>validUntil', formatter: '.of.day'}"/></VBox>
-			<VBox renderType="Bare" items="{path: 'd>items', templateShareable: false}"><Text text="{path: 'd>quantity', formatter: '.sf.quantity'} {d>unit} {d>name}{= ${d>description} ? ': ' + ${d>description} : '' }"/></VBox>
+			<VBox renderType="Bare"><Link text="{i18n>rep.revision} {d>revision}" press=".onEstimateShow"/><Text class="nxMuted" text="{i18n>rep.validUntil} {path: 'd>validUntil', formatter: '.of.day'}"/></VBox>
+			<Text text="{d>items/length}"/>
 			<Text text="{path: 'd>net', formatter: '.of.money'}"/>
 			<ObjectNumber number="{path: 'd>gross', formatter: '.of.money'}"/>
 			<VBox renderType="Bare"><ObjectStatus text="{path: 'd>status', formatter: '.rf.estimateStatus'}" state="{path: 'd>status', formatter: '.rf.estimateState'}"/><Text class="nxMuted" visible="{= !!${d>decidedBy} }" text="{d>decidedBy} ({path: 'd>channel', formatter: '.rf.channel'}), {path: 'd>decidedAt', formatter: '.formatter.dateTime'}"/><Text class="nxMuted" text="{d>signatureText}" visible="{= !!${d>signatureText} }"/><Text visible="{= !!${d>decisionNote} }" text="{d>decisionNote}"/></VBox>
 			<HBox renderType="Bare" wrap="Wrap" justifyContent="End" class="repActions"><Button icon="sap-icon://pdf-attachment" type="Transparent" tooltip="{i18n>rep.estimatePdf} {d>revision}" press=".onEstimatePdf"/><Button text="{i18n>sig.signedPdf}" type="Transparent" press=".onSignedPdf" visible="{= !!${d>signature/signed} }"/><MenuButton text="{i18n>sig.get}" type="Transparent" visible="{= !!${d>/write} &amp;&amp; ${d>status} === 'sent' }"><menu><Menu><MenuItem text="{i18n>sig.here}" icon="sap-icon://signature" press=".onSignHere"/><MenuItem text="{i18n>sig.link}" icon="sap-icon://chain-link" press=".onSignLink" visible="{= !!${d>/remoteSignature} }"/><MenuItem text="{i18n>sig.withdraw}" icon="sap-icon://disconnected" press=".onSignWithdraw" visible="{= ${d>signature/request/status} === 'open' }"/></Menu></menu></MenuButton><Button text="{i18n>rep.decisionRecord}" type="Transparent" press=".onEstimateDecision" visible="{= !!${d>/write} &amp;&amp; ${d>status} === 'sent' }"/></HBox>
 		</ColumnListItem></items>
 	</Table>
+	<MessageStrip type="Information" showIcon="true" text="{i18n>sal.restored}" visible="{= !!${l>/restored} }"/>
+	<HBox renderType="Bare" wrap="Wrap" class="mbNote" visible="{= !!${l>/absent} }"><MessageStrip id="absentParts" type="Information" showIcon="true" text="{l>/absent}"/><Button id="takeParts" text="{i18n>rep.lines.take}" press=".onEstimateTakeParts"/></HBox>
+	<Text class="nxMuted" text="{i18n>rep.noEstimates}" visible="{= !${l>/paper} &amp;&amp; !${l>/editable} }"/>
+	<VBox renderType="Bare" class="nxStack" visible="{= !!${l>/paper} || !!${l>/editable} }">
+		<HBox renderType="Bare" wrap="Wrap" justifyContent="SpaceBetween" alignItems="Center" class="nxRow"><Title id="linesTitle" text="{l>/title} ({= ${l>/rows/length} || 0 })" level="H2"/><HBox renderType="Bare" wrap="Wrap" class="nxRow">
+			<Button id="resumeEstimate" text="{i18n>rep.lines.resume}" press=".onEstimateResume" visible="{= !!${l>/mayReturn} }"/>
+			<Button id="newEstimate" text="{i18n>rep.lines.start}" press=".onEstimateStart" visible="{= !!${l>/mayStart} }"/>
+			<Button id="sendEstimate" text="{i18n>rep.estimateSend}" type="{= ${l>/dirty} ? 'Default' : 'Emphasized' }" press=".onEstimateIssue" visible="{= !!${l>/editable} }"/>
+		</HBox></HBox>
+		<FlexBox renderType="Bare" visible="{= !!${l>/editable} }" class="salEditBar">
+			<Button id="articleSearch" type="Transparent" icon="sap-icon://search" text="{i18n>art.title}" press=".onLineSearch"/>
+			<Button id="suggestLines" class="salEnd" type="Transparent" icon="sap-icon://refresh" text="{i18n>rep.lines.suggest}" tooltip="{i18n>rep.lines.suggestHint}" press=".onEstimateSuggest"/>
+		</FlexBox>
+		<Table id="lines" class="nxForm salLines" noDataText="{i18n>sal.noItems}" ariaLabelledBy="linesTitle" items="{path: 'l>/shown', templateShareable: false}">
+			<dragDropConfig><dnd:DragInfo sourceAggregation="items" enabled="{= !!${l>/editable} }" groupName="line"/><dnd:DropInfo targetAggregation="items" dropPosition="Between" groupName="line" enabled="{= !!${l>/editable} }" drop=".onLineDrop"/></dragDropConfig>
+			<columns>
+				<Column width="2.75rem" minScreenWidth="Tablet"><Text text="{i18n>sal.no}"/></Column>
+				<Column width="8.5rem" minScreenWidth="Tablet"><Text text="{i18n>art.number}"/></Column>
+				<Column><Text text="{i18n>sal.item}"/></Column>
+				<Column width="14rem" minScreenWidth="Desktop"><Text text="{i18n>rep.lines.supply}"/></Column>
+				<Column width="5.5rem" hAlign="End" minScreenWidth="Tablet"><Text text="{i18n>sal.quantity}"/></Column>
+				<Column width="5rem" minScreenWidth="Tablet"><Text text="{i18n>sal.unit}"/></Column>
+				<Column width="7rem" hAlign="End" minScreenWidth="Tablet"><Text text="{i18n>sal.unitPrice}"/></Column>
+				<Column width="7rem" hAlign="End"><Text text="{i18n>sal.net}"/></Column>
+				<Column width="3rem" hAlign="End" visible="{= !!${l>/editable} }"><core:InvisibleText text="{i18n>action}"/></Column>
+			</columns>
+			<items><ColumnListItem vAlign="Middle" type="{= ${l>entry} ? 'Inactive' : 'Navigation' }" press=".onLineDetail" highlight="{= ${l>problem} ? 'Error' : 'None' }">
+				<Text class="salNo" text="{l>no}"/>
+				<Input value="{l>number}" editable="{= !!${l>/editable} }" change=".onLineNumber" showValueHelp="true" valueHelpRequest=".onLineSearch" ariaLabelledBy="labelNumber" valueState="{= ${l>errors/number} ? 'Error' : 'None' }" valueStateText="{l>errors/number}"/>
+				<VBox renderType="Bare" class="salLine">
+					<HBox renderType="Bare" class="salLineTop"><Text class="nxMuted" text="{i18n>art.entry}" wrapping="false" visible="{= !!${l>entry} }"/><Text class="salStrong" text="{l>name}" wrapping="false" visible="{= !${l>entry} }"/><Text class="nxMuted" text="{l>info}" wrapping="false" visible="{= !!${l>info} }"/></HBox>
+					<Text class="nxMuted salLineSum" text="{l>summary}" visible="{= !${l>entry} }"/>
+					<ObjectStatus state="Error" text="{l>problem}" visible="{= !!${l>problem} }"/>
+				</VBox>
+				<ObjectStatus text="{l>standing}" state="{l>standingState}"/>
+				<Input value="{l>qty}" textAlign="End" submit=".onLineNext" editable="{= !!${l>/editable} }" change=".onLineChange" ariaLabelledBy="labelQty" visible="{= !${l>entry} }" valueState="{= ${l>errors/quantity} ? 'Error' : 'None' }" valueStateText="{l>errors/quantity}"/>
+				<Text text="{l>unit}" wrapping="false"/>
+				<Input value="{l>price}" textAlign="End" editable="{= !!${l>/editable} }" change=".onLineChange" ariaLabelledBy="labelPrice" visible="{= !${l>entry} }" valueState="{= ${l>errors/unitPrice} ? 'Error' : 'None' }" valueStateText="{l>errors/unitPrice}"/>
+				<Text text="{path: 'l>net', formatter: '.of.money'}" visible="{= !${l>entry} }" wrapping="false" class="salStrong"/>
+				<Button icon="sap-icon://overflow" type="Transparent" tooltip="{i18n>sal.moreActions}: {l>name}" ariaHasPopup="Menu" press=".onLineMenu" visible="{= !${l>entry} }"/>
+			</ColumnListItem></items>
+		</Table>
+		<core:InvisibleText id="labelNumber" text="{i18n>art.number}"/><core:InvisibleText id="labelQty" text="{i18n>sal.quantity}"/><core:InvisibleText id="labelPrice" text="{i18n>sal.unitPrice}"/>
+		<FlexBox renderType="Bare" class="salSummary">
+			<VBox renderType="Bare" class="salTotals" visible="{= !!${l>/editable} &amp;&amp; ${l>/totals/cost} !== undefined }">
+				<Title text="{i18n>sal.calculation}" level="H3" titleStyle="H6"/>
+				<HBox renderType="Bare" class="salTotal"><Text text="{i18n>sal.cost}"/><Text text="{path: 'l>/totals/cost', formatter: '.of.money'}"/></HBox>
+				<HBox renderType="Bare" class="salTotal"><Text text="{i18n>sal.margin}"/><Text text="{path: 'l>/totals/margin', formatter: '.of.money'}"/></HBox>
+				<HBox renderType="Bare" class="salTotal"><Text text="{i18n>sal.marginPercent}"/><Text text="{path: 'l>/totals/marginPercent', formatter: '.share'}"/></HBox>
+				<Text class="nxMuted" text="{i18n>sal.internalOnly}"/>
+			</VBox>
+			<VBox renderType="Bare" class="salTotals">
+				<Title text="{i18n>sal.sum}" level="H3" titleStyle="H6"/>
+				<HBox renderType="Bare" class="salTotal"><Text text="{i18n>sal.subtotal}"/><Text text="{path: 'l>/totals/subtotal', formatter: '.of.money'}"/></HBox>
+				<VBox renderType="Bare" visible="{= !!${l>/editable} }" items="{path: 'l>/totals/taxes', templateShareable: false}"><HBox renderType="Bare" class="salTotal"><Text text="{i18n>sal.vat} {path: 'l>rate', formatter: '.share'} {i18n>sal.on} {path: 'l>net', formatter: '.of.money'}"/><Text text="{path: 'l>tax', formatter: '.of.money'}"/></HBox></VBox>
+				<HBox renderType="Bare" class="salTotal" visible="{= !${l>/editable} }"><Text text="{i18n>sal.vat}"/><Text text="{path: 'l>/totals/tax', formatter: '.of.money'}"/></HBox>
+				<HBox renderType="Bare" class="salTotal salGrand"><Text text="{i18n>sal.gross}"/><Text text="{path: 'l>/totals/gross', formatter: '.of.money'}"/></HBox>
+			</VBox>
+		</FlexBox>
+	</VBox>
 </VBox>

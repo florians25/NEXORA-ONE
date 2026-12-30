@@ -81,11 +81,10 @@ function TseDialog({ register: r, onDone, onClose }: { register: Register; onDon
   </Dialog>;
 }
 function LiveDialog({ register: r, onDone, onClose }: { register: Register; onDone: () => void; onClose: () => void }) {
-  const [sure, setSure] = useState(false), [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState(false);
   const go = async () => { setBusy(true); if (await run(() => api.live(r.id))) onDone(); setBusy(false); };
-  return <Dialog title={t("pos.goLive")} busy={busy} disabled={!sure} onClose={onClose} action={t("pos.goLive")} onAction={() => void go()}>
+  return <Dialog title={t("pos.goLive")} busy={busy} onClose={onClose} action={t("pos.goLive")} onAction={() => void go()}>
     <p>{t("pos.liveText")}</p><Note tone="warning">{t("pos.liveFinal")}</Note>
-    <Check label={t("pos.liveSure")} checked={sure} onValue={setSure}/>
   </Dialog>;
 }
 /** Unterlagen für Betriebsprüfung und Kassen-Nachschau */

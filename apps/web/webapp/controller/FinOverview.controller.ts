@@ -6,7 +6,7 @@ import FinanceBase, { F, total } from "./FinanceBase";
 interface Overview {
 	day: string; receivable: { open: string; overdue: string }; payable: { open: string; overdue: string }; bank: { total: string | null; known: number; accounts: number; oldest: string | null };
 	buckets: { side: "receivable" | "payable"; bucket: string; total: string; count: number }[]; weeks: { week: string; incoming: string; outgoing: string; balance: string }[]; revenue: { month: string; net: string }[];
-	counts: { drafts: number; billables: number; billableNet: string; transactions: number; inbound: number; supplierInvoices: number; released: boolean }; smallBusiness: { currentTurnover: string; previousTurnover: string; limits: { previousYear: string; currentYear: string } } | null;
+	counts: { drafts: number; billables: number; billableNet: string; transactions: number; inbound: number; supplierInvoices: number }; smallBusiness: { currentTurnover: string; previousTurnover: string; limits: { previousYear: string; currentYear: string } } | null;
 }
 const BUCKETS = ["current", "d30", "d60", "d90", "older"];
 

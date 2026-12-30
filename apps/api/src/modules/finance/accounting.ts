@@ -9,7 +9,7 @@ import { requirePrincipal } from "../auth.ts";
 import { MIME, toCsvFile, toXlsxFile, type Cell, type Sheet } from "../controlling/export.ts";
 import { assertVersion, day as dayType, idOf, idParams, uuid } from "../rest.ts";
 import { actorName, hash, money, oneOf, sendBlob, string, today } from "./base.ts";
-import { assertReleased, taxPeriodOn } from "./invoices.ts";
+import { taxPeriodOn } from "./invoices.ts";
 import { changeRecipientTax, entryLines, ledgerStart, manualLines, post, repostSupplierInvoice, type EntryInput } from "./ledger.ts";
 
 // Kontenplan, Kontoblätter, Kontierung, Vorlagen, Auswertungen und Umsatzsteuer. Gebucht wird ausschließlich über post().
@@ -67,8 +67,7 @@ async function recipientTax(c: Client, id: string) {
   const v = (await c.query(
     `SELECT i.id, i.version, i.recipient_tax AS "recipientTax", i.recipient_tax_by_name AS "decidedBy", i.recipient_tax_at AS "decidedAt", i.tax_total = 0 AND i.net_total <> 0 AND i.status NOT IN ('rejected', 'cancelled') AS possible, coalesce(${BILLING_COUNTRY}, '') AS country,
        EXISTS (SELECT 1 FROM supplier_invoice_item x WHERE x.invoice_id = i.id AND x.category = 'goods') AS goods,
-       coalesce((SELECT jsonb_path_query_array(e.content, '$.lines[*].category') FROM einvoice_inbound e WHERE e.supplier_invoice_id = i.id LIMIT 1), '[]') AS categories,
-       coalesce((SELECT json_agg(t) FROM (SELECT unnest(treatments) AS t FROM finance_release WHERE revoked_at IS NULL) r WHERE t LIKE 'in\\_%'), '[]') AS released
+       coalesce((SELECT jsonb_path_query_array(e.content, '$.lines[*].category') FROM einvoice_inbound e WHERE e.supplier_invoice_id = i.id LIMIT 1), '[]') AS categories
      FROM supplier_invoice i WHERE i.id = $1`, [id])).rows[0];
   if (!v) throw new AppError(404, "NOT_FOUND");
   const { goods, categories, ...rest } = v;
@@ -363,9 +362,9 @@ export function accountingRoutes(app: FastifyInstance, { db }: { db: Database })
     const { from, to } = span(req);
     return db.asPrincipal(requirePrincipal(req), async (c) => ({ value: await reverseChargeChecks(c, from, to) }));
   });
-  app.get("/api/v1/finance/supplier-invoices/:id/recipient-tax", { config: read, schema: { tags, summary: "Steuerschuld des Empfängers: Stand, Vorschlag und freigegebene Fälle", params: idParams } }, async (req) => db.asPrincipal(requirePrincipal(req), (c) => recipientTax(c, idOf(req))));
+  app.get("/api/v1/finance/supplier-invoices/:id/recipient-tax", { config: read, schema: { tags, summary: "Steuerschuld des Empfängers: Stand und Vorschlag", params: idParams } }, async (req) => db.asPrincipal(requirePrincipal(req), (c) => recipientTax(c, idOf(req))));
   app.put("/api/v1/finance/supplier-invoices/:id/recipient-tax", {
-    config: write, schema: { tags, summary: "Steuerschuld des Empfängers festlegen; gebucht wird mit der Freigabe der Rechnung. Verlangt If-Match und eine Freigabe der Steuerberatung für den Fall", params: idParams, body: { type: "object", additionalProperties: false, required: ["recipientTax"], properties: { recipientTax: { ...oneOf(["none", ...RECIPIENT_TAXES]), description: "none = geprüft, keine Steuerschuld" } } } },
+    config: write, schema: { tags, summary: "Steuerschuld des Empfängers festlegen; gebucht wird mit der Freigabe der Rechnung. Verlangt If-Match", params: idParams, body: { type: "object", additionalProperties: false, required: ["recipientTax"], properties: { recipientTax: { ...oneOf(["none", ...RECIPIENT_TAXES]), description: "none = geprüft, keine Steuerschuld" } } } },
   }, async (req) => {
     const p = requirePrincipal(req), { recipientTax: value } = req.body as { recipientTax: string };
     return db.asPrincipal(p, async (c) => {
@@ -373,7 +372,6 @@ export function accountingRoutes(app: FastifyInstance, { db }: { db: Database })
       if (!v) throw new AppError(404, "NOT_FOUND");
       assertVersion(req.headers["if-match"], v.version);
       if (!(await recipientTax(c, idOf(req))).possible) throw new AppError(409, "RECIPIENT_TAX_NONE");
-      if (value !== "none") await assertReleased(c, today(), [value]);
       if (value !== v.recipient_tax) {
         await c.query("UPDATE supplier_invoice SET recipient_tax = $2, recipient_tax_by_name = $3, recipient_tax_at = now() WHERE id = $1", [idOf(req), value, await actorName(c, p)]);
         await changeRecipientTax(c, p, idOf(req));

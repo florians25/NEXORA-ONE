@@ -51,26 +51,33 @@ test("Annahme, Diagnose, Freigabe im Portal, Reparatur, Endprüfung und Übergab
   await findings.getByRole("button", { name: "Sichern" }).click();
   await expect(findings).toBeHidden();
 
-  // Der nächste Schritt öffnet den Voranschlag
+  // Der nächste Schritt führt zu den Positionen des Voranschlags
   await page.getByRole("button", { name: "Voranschlag senden" }).click();
-  const estimate = dialog(page, /^Voranschlag erstellen/);
-  // Nur angelegte Artikel: Die Arbeit kommt aus den Einstellungen, freien Text lehnt der Server ab
-  const article = estimate.getByRole("textbox", { name: /^Artikel/ }), price = estimate.getByRole("textbox", { name: /^Einzelpreis/ });
-  await expect(article.first()).toHaveValue("Werkstattarbeit");
+  const lines = page.getByRole("grid", { name: /^Positionen des Voranschlags/ }).or(page.getByRole("table", { name: /^Positionen des Voranschlags/ })), entry = page.getByRole("textbox", { name: "Artikelnummer" }).last(), first = page.getByRole("textbox", { name: "Artikelnummer" }).first();
+  await expect(lines.getByText("Werkstattarbeit", { exact: true })).toBeVisible();
   await accessible(page);
-  await article.first().fill("Druckkopf instand setzen");
-  await article.first().press("Tab");
-  await estimate.getByRole("button", { name: "Voranschlag bereitstellen" }).click();
-  await expect(estimate.getByText(/Freier Text ist hier nicht möglich/).first()).toBeAttached();
-  await expect(article.first()).toHaveValue("");
-  problems.set(page, []);
-  // Auch Pauschalen sind Artikel; Einheit und Preis des Kunden kommen mit, der Preis bleibt änderbar
-  await article.first().fill("Einrichtung je");
-  await page.getByRole("option", { name: /Einrichtung je Arbeitsplatz/ }).click();
-  await expect(estimate.getByText("pauschal", { exact: true })).toBeVisible();
-  await expect(price.first()).not.toHaveValue("");
-  await estimate.getByRole("textbox", { name: "Zusatz zum Artikel" }).first().fill("Druckkopf instand setzen");
-  await price.first().fill("80");
+  // Nur angelegte Artikel: Eine unbekannte Nummer bleibt am Feld stehen
+  await entry.fill("499999");
+  await entry.press("Enter");
+  await expect(page.getByText("Kein Artikel mit der Nummer 499999").first()).toBeAttached();
+  // Artikelnummer bringt Bezeichnung, Einheit und Preis des Kunden mit
+  const flat = (await page.evaluate(async () => (await fetch("/odata/v4/Products?$select=Number&$filter=startswith(Name,'Einrichtung je')")).json()) as { value: { Number: string }[] }).value[0]!.Number;
+  await first.fill(flat);
+  await first.press("Enter");
+  await expect(lines.getByText("Einrichtung je Arbeitsplatz", { exact: true })).toBeVisible();
+  await expect(lines.getByText("pauschal", { exact: true })).toBeVisible();
+  // Einzelheiten der Position auf eigener Seite
+  await lines.getByText("Einrichtung je Arbeitsplatz", { exact: true }).click();
+  await expect(page.getByText("Position 1 von 1")).toBeVisible();
+  await accessible(page);
+  await page.getByRole("textbox", { name: "Zusatz zum Artikel" }).fill("Druckkopf instand setzen");
+  await page.getByRole("textbox", { name: "Einzelpreis" }).fill("80");
+  await page.getByRole("button", { name: "Übernehmen" }).click();
+  await expect(lines.getByText("Druckkopf instand setzen", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Positionen speichern" }).click();
+  await expect(page.getByText("Positionen nicht gespeichert")).toBeHidden();
+  await page.getByRole("button", { name: "Voranschlag bereitstellen" }).click();
+  const estimate = dialog(page, "Voranschlag bereitstellen");
   await estimate.getByRole("button", { name: "Voranschlag bereitstellen" }).click();
   await expect(estimate).toBeHidden();
   await status(page, "Wartet auf Freigabe");
@@ -101,18 +108,20 @@ test("Annahme, Diagnose, Freigabe im Portal, Reparatur, Endprüfung und Übergab
   await finish.getByRole("button", { name: "Zur Endprüfung" }).click();
   await status(page, "Endprüfung");
   await expect(page.getByText("Druckkopf gereinigt und justiert").filter({ visible: true }).first()).toBeVisible();
-  await page.getByRole("button", { name: "Prüfungen hinzufügen" }).click();
-  const checks = dialog(page, "Prüfungen hinzufügen");
-  await checks.getByRole("textbox", { name: /^Prüfpunkt/ }).fill("Testdruck");
-  await checks.getByRole("button", { name: "Sichern" }).click();
-  await page.getByRole("row", { name: /Testdruck/ }).getByRole("button", { name: "Bestanden" }).click();
-  await expect(page.getByRole("row", { name: /Testdruck/ }).getByRole("button", { name: "Bestanden" })).toBeHidden();
+  // Zurückstellen verlangt eine Begründung, danach geht es ohne Prüfpunkte weiter
+  await page.getByRole("button", { name: "Zurückstellen" }).click();
+  const back = dialog(page, "Zurückstellen");
+  await back.getByRole("textbox").fill("Testdruck streifig, noch einmal reinigen");
+  await back.getByRole("button", { name: "Zurückstellen" }).click();
+  await status(page, "In Reparatur");
+  await page.getByRole("button", { name: "Zur Endprüfung" }).click();
+  await status(page, "Endprüfung");
   // Nach „Abholbereit“ sind die Kosten fest
   const token = (await page.request.get("/api/v1/me", { headers: { "X-CSRF-Token": "Fetch" } })).headers()["x-csrf-token"]!;
   const charge = await page.request.post(`/api/v1/repairs/${id}/charges`, { headers: { "x-csrf-token": token, origin: new URL(page.url()).origin, "if-match": "*" }, data: { kind: "external", name: "Druckkopf instand setzen", amount: "80" } });
   expect(charge.ok(), await charge.text()).toBe(true);
   await page.reload();
-  await page.getByRole("button", { name: "Fertig melden" }).click();
+  await page.getByRole("button", { name: "Endprüfung bestanden" }).click();
   await status(page, "Abholbereit");
   // Rechnung direkt aus der Reparatur; beide Vorgänge verweisen aufeinander
   const number = (await page.getByRole("heading", { level: 1 }).filter({ visible: true }).textContent())!.split(" ")[0]!;
@@ -144,7 +153,7 @@ test("Tafel, Liste und Rücksprung; Reparatur vom Gerät aus", async ({ page }) 
   test.setTimeout(90_000);
   await login(page, "technik@nordlicht.example");
   await page.goto("/#/workshop/repairs");
-  await page.getByText("Kassenterminal K3").first().click();
+  await page.getByText("Kassenterminal K3").filter({ visible: true }).first().click();
   await expect(page.getByRole("heading", { level: 1, name: /Kassenterminal K3/ })).toBeVisible();
   await expect(page.getByText("Eigene Kosten", { exact: true })).toHaveCount(0);
   await page.goto("/#/workshop/repairs?mode=table");
@@ -255,4 +264,45 @@ test.describe("Smartphone", () => {
     }
     expectClean(page);
   });
+});
+
+test("Teile und Voranschlag gehören zusammen; Kundenreferenz lässt sich nachtragen", async ({ page }) => {
+  test.setTimeout(90_000);
+  await login(page, "inhaber@nordlicht.example");
+  const device = unique("Laptop");
+  const id = await page.evaluate(async (name) => {
+    const token = (await fetch("/api/v1/me", { headers: { "x-csrf-token": "Fetch" } })).headers.get("x-csrf-token")!;
+    const call = async (method: string, url: string, body?: object, version?: number) => {
+      const r = await fetch(url, { method, headers: { "x-csrf-token": token, ...(body ? { "content-type": "application/json" } : {}), ...(version !== undefined ? { "if-match": `W/"${version}"` } : {}) }, ...(body ? { body: JSON.stringify(body) } : {}) });
+      if (!r.ok) throw new Error(`${method} ${url}: ${r.status} ${await r.text()}`);
+      return r.json() as Promise<{ id: string; version: number; value: { ID: string }[] }>;
+    };
+    const [partner, part] = await Promise.all(["BusinessPartners?$select=ID&$filter=startswith(Name,'Bäckerei Lindental')", "Products?$select=ID&$filter=startswith(Name,'Hauptplatine')"].map(async (q) => (await call("GET", `/odata/v4/${q}`)).value[0]!.ID));
+    const r = await call("POST", "/api/v1/repairs", { partnerId: partner, deviceName: name, symptom: "Startet nicht", serialMissingReason: "Kein Typenschild", condition: "gut", accessories: "keins", backupDuty: "customer", accessDuty: "customer_present", receive: true });
+    await call("POST", `/api/v1/repairs/${r.id}/status`, { status: "diagnosis" }, (await call("GET", `/api/v1/repairs/${r.id}`)).version);
+    await call("POST", `/api/v1/repairs/${r.id}/parts`, { productId: part, quantity: "2" });
+    // Ein gesicherter Entwurf ohne das Teil
+    const work = (await call("GET", "/odata/v4/Products?$select=ID&$filter=Name eq 'Werkstattarbeit'")).value[0]!.ID;
+    await call("PUT", `/api/v1/repairs/${r.id}/estimate-draft`, { items: [{ productId: work, quantity: "1", unitPrice: "90" }] }, 0);
+    return r.id;
+  }, device);
+  problems.set(page, []);
+  await page.goto(`/#/workshop/repairs/${id}`);
+  await expect(page.getByRole("heading", { level: 1, name: new RegExp(device) })).toBeVisible();
+  await page.getByRole("button", { name: "Bearbeiten", exact: true }).filter({ visible: true }).last().click();
+  const refs = dialog(page, "Kundenreferenz");
+  await refs.getByRole("textbox", { name: "Bestellnummer" }).fill("PO-77");
+  await refs.getByRole("textbox", { name: "Kostenstelle" }).fill("4100");
+  await refs.getByRole("button", { name: "Sichern" }).click();
+  await expect(refs).toBeHidden();
+  await expect(page.getByText("PO-77", { exact: true }).filter({ visible: true }).first()).toBeVisible();
+
+  await page.getByRole("tab", { name: /^Voranschläge/ }).click();
+  await expect(page.getByText(/Ein geplantes Teil fehlt im Voranschlag/)).toBeVisible();
+  await page.getByRole("button", { name: "Teile übernehmen" }).click();
+  await expect(page.getByText(/Ein geplantes Teil fehlt im Voranschlag/)).toBeHidden();
+  await expect(page.getByText(/^Hauptplatine/, { exact: false }).filter({ visible: true }).first()).toBeVisible();
+  await page.getByRole("button", { name: "Positionen speichern" }).click();
+  await expect(page.getByText("Positionen nicht gespeichert")).toBeHidden();
+  expectClean(page);
 });

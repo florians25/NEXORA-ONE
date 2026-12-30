@@ -97,7 +97,7 @@ private func result(_ status: String = "issued", reason: JSONValue = nil) -> JSO
         let next = AppModel(session: try Session(transport: fake, credentials: store, store: LocalStore(root: root), language: "de"))
         await next.start()
         #expect(next.hasUnansweredSale)
-        await fake.respond { request in request.url.path == S ? ok(result("draft", reason: ["code": "FINANCE_LOCKED", "message": "Gesperrt", "details": []]), status: 201) : ok() }
+        await fake.respond { request in request.url.path == S ? ok(result("draft", reason: ["code": "TAX_PERIOD_MISSING", "message": "Gesperrt", "details": []]), status: 201) : ok() }
         let done = await next.repeatSale()
         #expect(done?.isIssued == false && done?.reason?.code == "FINANCE_LOCKED" && !next.hasUnansweredSale)
         let sent = await fake.bodies(S)

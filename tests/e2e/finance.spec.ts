@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { devices, expect, type Locator, type Page, test } from "@playwright/test";
-import { exclusive, expectClean, heading, login, problems, unique, watch, mask, popinRules, headerAction, openSection } from "./helpers.ts";
+import { expectClean, heading, login, problems, unique, watch, mask, popinRules, headerAction, openSection } from "./helpers.ts";
 
 watch();
 const F = "/api/v1/finance";
@@ -71,13 +71,13 @@ for (const scheme of ["light", "dark"] as const) {
   });
 }
 
-test("Ohne Freigabe entsteht nur ein gekennzeichneter Testbeleg", async ({ page }) => exclusive("finance-release", async () => {
+test("Testbeleg ist gekennzeichnet und keine Rechnung; der Entwurf lässt sich ändern und verwerfen", async ({ page }) => {
   test.setTimeout(180_000);
   await login(page, "buchhaltung@nordlicht.example");
   const title = unique("Testbeleg");
   await createInvoice(page, title);
   const id = page.url().split("/").pop()!;
-  await press(page, "Testbeleg erzeugen");
+  await headerAction(page, "Testbeleg erzeugen");
   await expect(heading(page, /Rechnung TEST-/ as unknown as string)).toBeVisible();
   await expect(page.getByText(/Testbeleg, keine Rechnung/)).toBeVisible();
   await expect(page.getByRole("button", { name: "Senden", exact: true }).filter({ visible: true })).toHaveCount(0);
@@ -95,30 +95,11 @@ test("Ohne Freigabe entsteht nur ein gekennzeichneter Testbeleg", async ({ page 
   await press(page.getByRole("alertdialog"), "Verwerfen");
   await expect(heading(page, "Ausgangsrechnungen")).toBeVisible();
   expectClean(page);
-}));
+});
 
-test("Freigabe eintragen, festschreiben, Zahlung abgleichen, stornieren und Freigabe widerrufen", async ({ page }) => exclusive("finance-release", async () => {
+test("Festschreiben ohne weitere Freigabe, Zahlung abgleichen und stornieren", async ({ page }) => {
   test.setTimeout(240_000);
   await login(page, "inhaber@nordlicht.example");
-  await page.goto("/#/finance/settings");
-  await expect(heading(page, "Finanzeinstellungen")).toBeVisible();
-  const enter = page.getByRole("button", { name: "Freigabe eintragen" }), revoke = page.getByRole("button", { name: "Freigabe widerrufen" });
-  await expect(enter.or(revoke)).toBeVisible();
-  if (await revoke.isVisible()) { await revoke.click(); await fill(dialog(page, "Freigabe widerrufen"), "Begründung", "Rest eines früheren Testlaufs"); await press(dialog(page, "Freigabe widerrufen"), "Freigabe widerrufen"); }
-  await enter.click();
-  const release = dialog(page, "Freigabe eintragen");
-  await fill(release, "Steuerberatung (Name, Kanzlei)", "Erfundene Kanzlei Test");
-  await fill(release, "Umfang der Freigabe", "Nur für diesen automatischen Test");
-  await release.getByRole("combobox", { name: "Freigegebene Steuerfälle" }).fill("Regel");
-  await page.keyboard.press("Enter");
-  await press(release, "Freigabe eintragen");
-  await expect(page.getByRole("alertdialog").getByText("Bitte die dokumentierte Freigabe bestätigen")).toBeVisible();
-  await press(page.getByRole("alertdialog"), "Schließen");
-  await release.getByRole("checkbox", { name: /Die Freigabe liegt dokumentiert vor/ }).click();
-  await accessible(page);
-  await press(release, "Freigabe eintragen");
-  await expect(page.getByRole("heading", { name: "Festschreiben ist freigegeben" })).toBeVisible();
-
   // Ein Schritt: festschreiben und senden; eine falsche Adresse verhindert beides
   await createInvoice(page, unique("Festschreiben"));
   await press(page, "Festschreiben und senden");
@@ -177,17 +158,12 @@ test("Freigabe eintragen, festschreiben, Zahlung abgleichen, stornieren und Frei
   await expect(page.getByRole("heading", { name: /^Stornorechnung 51\d{5}$/, level: 1 })).toBeVisible();
   await expect(page.getByText(number).filter({ visible: true }).first()).toBeVisible();
 
-  // Siegelkette bleibt lückenlos; danach wieder sperren
+  // Siegelkette bleibt lückenlos
   await page.goto("/#/finance/settings?tab=rules");
   await press(page, "Siegelkette prüfen");
   await expect(page.getByText(/festgeschriebene Belege geprüft/)).toBeVisible();
-  await page.goto("/#/finance/settings");
-  await revoke.click();
-  await fill(dialog(page, "Freigabe widerrufen"), "Begründung", "Testende");
-  await press(dialog(page, "Freigabe widerrufen"), "Freigabe widerrufen");
-  await expect(enter).toBeVisible();
   expectClean(page);
-}));
+});
 
 test("Fakturavorrat zeigt eine Vorschau, ohne etwas anzulegen", async ({ page }) => {
   await login(page, "buchhaltung@nordlicht.example");
@@ -338,7 +314,7 @@ test("Finanzangaben des Partners pflegen und Steuerfall dokumentiert entscheiden
   await fill(edit, "Rechnungs-E-Mail", "rechnung@lindental.example");
   await press(edit, "Sichern");
   await expect(edit).toBeHidden();
-  await expect(page.getByText("rechnung@lindental.example")).toBeVisible();
+  await expect(page.getByText("rechnung@lindental.example").filter({ visible: true }).first()).toBeVisible();
   // Neue Rechnungen dieses Kunden entstehen im gewählten Format, danach gilt wieder der Standard
   for (const wanted of ["XRechnung UBL (XML)", "Standard"]) {
     await press(page, "Bearbeiten");

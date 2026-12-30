@@ -1,6 +1,6 @@
 # Compliance-Matrix
 
-> Arbeitsgrundlage, keine Rechts- oder Steuerberatung und keine Zertifizierung. Die Live-Schaltung steuerlicher Funktionen setzt die dokumentierte Freigabe durch Steuerberatung und, soweit nötig, Rechtsberatung voraus.
+> Arbeitsgrundlage, keine Rechts- oder Steuerberatung und keine Zertifizierung. Eine Prüfung durch Steuer- und, soweit nötig, Rechtsberatung vor dem Echtbetrieb bleibt nötig; die Anwendung erzwingt sie nicht.
 
 **Prüfstand.** Recherche am 23.12.2026, Stand 2027 am 26.12.2026 ergänzt, per Websuche. Die Originalseiten von BMF, KoSIT und gesetze-im-internet.de waren aus der Entwicklungsumgebung nicht direkt abrufbar.
 
@@ -10,7 +10,7 @@
 | ungeprüft | aus dem Auftrag oder Fachwissen übernommen, Quelle nicht nachgelesen |
 | eigene Festlegung | keine Vorschrift, sondern Wahl des Projekts |
 
-**Freigabe.** Der Betreiber hat am 29.12.2026 eine Freigabe durch seine Steuerberatung mitgeteilt; Umfang und Nachweis liegen dem Projekt nicht vor, deshalb bleibt der Stand der einzelnen Regeln unten unverändert. Das Festschreiben echter Rechnungen ist gesperrt, bis der Inhaber eine Freigabe einträgt (`finance_release`, Test „ohne Freigabe: Entwurf und Testbeleg ja, Festschreiben nein“).
+**Freigabe.** Der Betreiber hat am 29.12.2026 eine Freigabe durch seine Steuerberatung mitgeteilt; Umfang und Nachweis liegen dem Projekt nicht vor, deshalb bleibt der Stand der einzelnen Regeln unten unverändert. Am 30.12.2026 hat er angewiesen, die Eintragung in der Anwendung zu entfernen (Migration 0108). Das Festschreiben verlangt seitdem nur einen Steuermodus für das Rechnungsdatum und einen entschiedenen Steuerfall je Position. Früher eingetragene Freigaben bleiben als Historie in `finance_release` lesbar.
 
 ## Umsatzsteuer und Rechnung
 

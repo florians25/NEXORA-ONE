@@ -138,7 +138,7 @@ export default class Ticket extends TicketActions {
 		const id = this.ticketId;
 		if (!/^[0-9a-f-]{36}$/i.test(id)) { this.json("t").setData({ state: "missing" }); return; }
 		const internal = this.may("ticket.internal");
-		const expand = ["Partner($select=Name)", "Site($select=Name,Street,PostalCode,City,Country)", "Messages", "Request",
+		const expand = ["Partner($select=Name,Number,Phone,Email)", "Site($select=Name,Street,PostalCode,City,Country)", "Messages", "Request",
 			...(internal ? ["Assignee($select=DisplayName)", "Category($select=Name)", "Contact($select=FirstName,LastName,JobTitle,Phone,Mobile,Email)", "SlaClocks", "Incident"] : [])].join(",");
 		try {
 			const [ticket, transitions, timeline, devices, states] = await Promise.all([

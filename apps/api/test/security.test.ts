@@ -165,7 +165,7 @@ describe("Erneute Bestätigung", () => {
     const { client } = await person("owner");
     await stale(client);
     expect((await client.get("/odata/v4/BusinessPartners")).status).toBe(200);
-    for (const [method, url] of [["GET", "/exports/partners"], ["POST", "/finance/release"], ["PUT", "/security/policy"], ["POST", "/me/passkeys/options"]] as const)
+    for (const [method, url] of [["GET", "/exports/partners"], ["PUT", "/security/policy"], ["POST", "/me/passkeys/options"]] as const)
       expect((await client.call(method, A + url, method === "GET" ? undefined : {})).body.error.code).toBe("STEP_UP_REQUIRED");
     expect(ok(await client.get(`${A}/me/confirm`))).toMatchObject({ fresh: false, password: true, code: false });
     expect((await client.call("POST", `${A}/me/confirm`, { password: "falsch" }, from())).status).toBe(403);

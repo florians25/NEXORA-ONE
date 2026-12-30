@@ -1,31 +1,31 @@
 import type { CheckBox$SelectEvent } from "sap/m/CheckBox";
 import type Event from "sap/ui/base/Event";
 import type Control from "sap/ui/core/Control";
-import { ApiError, request } from "../service/Api";
+import { request } from "../service/Api";
 import FinanceBase, { F, input, match, type Versioned } from "./FinanceBase";
 import type { Field, Values } from "./RecordDialog";
 
 interface SettingsView {
-	settings: Values & { version: number; defaultFormat: string; dunningInterest: boolean }; currentPeriod: { scheme: string; accounting: string } | null; releases: { revokedAt: string | null }[]; treatments: string[];
+	settings: Values & { version: number; defaultFormat: string; dunningInterest: boolean }; currentPeriod: { scheme: string; accounting: string } | null;
 	rules: { interest: { consumer: string; business: string; source: string } }; accounts: { type: string }[]; tools: Record<string, string> | null;
 }
-const TABS = ["release", "invoice", "dunning", "ledger", "rules"];
+const TABS = ["tax", "invoice", "dunning", "ledger", "rules"];
 
 /**
  * @namespace nexora.web.controller
  */
 export default class FinSettings extends FinanceBase {
 	onInit() {
-		this.setJson("s", { tab: "release", loading: true, settings: {}, periods: [], releases: [], bankAccounts: [], dunningLevels: [], baseRates: [], accounts: [], rules: { list: [] } });
-		this.onRoute("finSettings", (_a, q) => { this.json("s").setProperty("/tab", TABS.includes(q.tab) ? q.tab : "release"); void this.load(); });
+		this.setJson("s", { tab: "tax", loading: true, settings: {}, periods: [], bankAccounts: [], dunningLevels: [], baseRates: [], accounts: [], rules: { list: [] } });
+		this.onRoute("finSettings", (_a, q) => { this.json("s").setProperty("/tab", TABS.includes(q.tab) ? q.tab : "tax"); void this.load(); });
 	}
-	onTab() { const tab = this.json("s").getProperty("/tab") as string; this.router().navTo("finSettings", tab === "release" ? {} : { "?query": { tab } }, true); }
+	onTab() { const tab = this.json("s").getProperty("/tab") as string; this.router().navTo("finSettings", tab === "tax" ? {} : { "?query": { tab } }, true); }
 	private data() { return this.json("s").getData() as SettingsView; }
 	private async load() {
 		await this.run(async () => {
 			const s = await request<SettingsView>("GET", `${F}/settings`), i = s.rules.interest;
 			this.patch(this.json("s"), {
-				...s, release: s.releases.find((r) => !r.revokedAt) ?? null, owner: this.may("tenant.write"), formatText: this.text(`fin.format.${s.settings.defaultFormat}`), interestText: this.text("fin.interestRule", [i.consumer, i.business, i.source]),
+				...s, formatText: this.text(`fin.format.${s.settings.defaultFormat}`), interestText: this.text("fin.interestRule", [i.consumer, i.business, i.source]),
 				accounts: s.accounts.map((a) => ({ ...a, typeText: this.text(`fin.account.${a.type}`) })), toolsText: s.tools ? this.text("fin.toolsActive", [s.tools.validator, s.tools.configuration, s.tools.verapdf]) : this.text("fin.toolsNone")
 			});
 		});
@@ -34,25 +34,7 @@ export default class FinSettings extends FinanceBase {
 	private after(saved: Promise<boolean>) { void saved.then((ok) => { if (ok) this.toast(); void this.load(); }); }
 	private save(body: object) { return request("PATCH", `${F}/settings`, body, match(this.data().settings)); }
 
-	// ── Freigabe und Steuermodus ──
-	onRelease() {
-		const { currentPeriod: period, treatments } = this.data();
-		if (!period) { this.toast("fin.periodFirst"); return; }
-		this.after(this.ask({
-			title: this.text("fin.enterRelease"), saveText: this.text("fin.enterRelease"),
-			data: { hint: this.text("fin.releaseHint", [this.text(`fin.scheme.${period.scheme}`), this.text(`fin.accounting.${period.accounting}`)]), advisorName: "", approvedOn: this.today(), scope: "", treatments: [], confirmed: false },
-			fields: [
-				{ name: "hint", label: "fin.important", type: "strip" }, { name: "advisorName", label: "fin.advisor", required: true }, { name: "approvedOn", label: "fin.approvedOn", type: "date", required: true }, { name: "scope", label: "fin.scope", type: "area", required: true, maxLength: 4000, hint: "fin.scopeHint" },
-				{ name: "treatments", label: "fin.approvedTreatments", type: "multi", options: this.options("fin.tax.", treatments) }, { name: "confirmed", label: "fin.confirmation", type: "check", hint: "fin.confirmText" }
-			],
-			save: (v) => {
-				const missing = (v.treatments as string[]).length ? (v.confirmed ? undefined : "confirmed") : "treatments";
-				if (missing) throw new ApiError(422, "VALIDATION", this.text(`fin.missing.${missing}`));
-				return request("POST", `${F}/release`, { advisorName: v.advisorName, approvedOn: v.approvedOn, scope: v.scope, scheme: period.scheme, accounting: period.accounting, treatments: v.treatments, confirmed: true });
-			}
-		}));
-	}
-	onRevoke() { this.after(this.reason(this.text("fin.revokeRelease"), (reason) => request("POST", `${F}/release/revoke`, { reason }))); }
+	// ── Steuermodus ──
 	onAddPeriod() {
 		this.after(this.ask({
 			title: this.text("fin.addTaxPeriod"), data: { validFrom: this.today(), scheme: "regular", accounting: "accrual", note: "" },

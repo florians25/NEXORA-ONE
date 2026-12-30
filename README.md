@@ -2,7 +2,7 @@
 
 Enterprise Service & Business Management für kleine IT-Dienstleister: ITSM, PSA, CRM, ERP, Field Service und Kundenportal in einer Anwendung.
 
-**Stand: Entwicklungsfassung, noch kein Produktiveinsatz.** Die Module sind umgesetzt und automatisch getestet. Echte Rechnungen bleiben gesperrt, bis eine Freigabe der Steuerberatung eingetragen ist. Was geprüft ist und was nicht, steht in [STATUS.md](STATUS.md), was zum Zielbild fehlt, im [Abgleich](docs/13-abgleich-masterprompt.md). Der Name ist ein Arbeitstitel.
+**Stand: Entwicklungsfassung, noch kein Produktiveinsatz.** Die Module sind umgesetzt und automatisch getestet. Rechnungen lassen sich ohne weitere Freigabe festschreiben; die Steuerregeln hat keine Steuerberatung für das Projekt geprüft, die Verantwortung liegt beim Betreiber. Was geprüft ist und was nicht, steht in [STATUS.md](STATUS.md), was zum Zielbild fehlt, im [Abgleich](docs/13-abgleich-masterprompt.md). Der Name ist ein Arbeitstitel.
 
 ## Was enthalten ist
 

@@ -6,7 +6,7 @@ import {
 const all = new Set(["repair.write", "repair.release"]), worker = new Set(["repair.write"]);
 const facts = (more: Partial<RepairFacts> = {}): RepairFacts => ({
   status: "diagnosis", billing: "effort", condition: "gut", accessories: "keines", symptom: "geht nicht", diagnosis: "Netzteil defekt", workSummary: "getauscht", serialNumber: "S1", serialMissingReason: "", backupDuty: "customer", accessDuty: "not_needed",
-  authorised: true, overBudget: false, estimateOpen: false, openMaterial: 0, issuedMaterial: 0, openChecks: { diagnosis: 0, quality: 0 }, failedChecks: 0, qualityChecks: 1, openRma: 0, openLoans: 0, openOldParts: 0, openErasures: 0, ...more,
+  authorised: true, overBudget: false, estimateOpen: false, openMaterial: 0, issuedMaterial: 0, openChecks: { diagnosis: 0, quality: 0 }, failedChecks: 0, openRma: 0, openLoans: 0, openOldParts: 0, openErasures: 0, ...more,
 });
 const codes = (f: Partial<RepairFacts>, change: Parameters<typeof checkRepairChange>[1]) => checkRepairChange(facts(f), change).map((i) => i.code);
 
@@ -32,10 +32,9 @@ describe("Statusmodell der Reparatur", () => {
     expect(codes({ authorised: false, overBudget: true }, { status: "quality" })).toEqual(["REPAIR_BUDGET"]);
     expect(codes({ estimateOpen: false }, { status: "waiting_approval" })).toEqual(["REPAIR_ESTIMATE_MISSING"]);
   });
-  test("offenes Material, offene oder fehlende Prüfung und RMA sperren den Abschluss", () => {
+  test("offenes Material, nicht bestandene Prüfung und RMA sperren den Abschluss; Prüfpunkte sind freiwillig", () => {
     expect(codes({ status: "in_repair", openMaterial: 1 }, { status: "quality" })).toEqual(["REPAIR_MATERIAL_OPEN"]);
-    expect(codes({ status: "quality", qualityChecks: 0 }, { status: "ready" })).toEqual(["REPAIR_QUALITY_MISSING"]);
-    expect(codes({ status: "quality", openChecks: { diagnosis: 0, quality: 1 } }, { status: "ready" })).toEqual(["REPAIR_CHECKS_OPEN"]);
+    expect(codes({ status: "quality", openChecks: { diagnosis: 1, quality: 1 } }, { status: "ready" })).toEqual([]);
     expect(codes({ status: "quality", failedChecks: 1 }, { status: "ready" })).toEqual(["REPAIR_CHECKS_FAILED"]);
     expect(codes({ status: "quality", openRma: 1 }, { status: "ready" })).toEqual(["REPAIR_RMA_OPEN"]);
     expect(codes({ status: "quality" }, { status: "ready" })).toEqual([]);

@@ -1,4 +1,4 @@
-import { addDays, addMonths, localDay, monthEnd, startOfDay, TAX_RULES_VERSION } from "@nexora/domain";
+import { addDays, addMonths, localDay, monthEnd, startOfDay } from "@nexora/domain";
 import type { Database, Principal } from "../db.ts";
 import { postRun, saveCycle, saveStatistic } from "../modules/controlling/allocations.ts";
 import { addBillable, createSupplierInvoice, type Billable } from "../modules/erp.ts";
@@ -32,7 +32,6 @@ export async function seedControlling(db: Database, p: Principal, technician: st
     }
   });
   // Quartalsrechnung mit Artikeln und Kostenstellen; Freigabe wie in seed-finance nur als Demo-Eintrag und danach widerrufen
-  await db.asPrincipal(p, (c) => c.query("INSERT INTO finance_release (tenant_id, advisor_name, approved_on, scope, scheme, accounting, treatments, rules_version, entered_by, entered_by_name) VALUES ($1,'Demo-Eintrag, keine echte Kanzlei',$2,'Demodaten: nur für erfundene Beispielrechnungen dieses Mandanten.','regular','accrual','{standard,reduced}',$3,$4,'Kim Petersen')", [p.tenantId, addDays(today, -200), TAX_RULES_VERSION, p.userId]));
   await db.asPrincipal(p, async (c) => {
     const ids: string[] = [];
     let n = 0;
@@ -44,7 +43,6 @@ export async function seedControlling(db: Database, p: Principal, technician: st
     const id = await createDraft(c, p, { partnerId: lawyers, title: "Betreuung im letzten Quartal", billableItemIds: ids });
     await issueInvoice(c, p, id, {});
   });
-  await db.asPrincipal(p, (c) => c.query("UPDATE finance_release SET revoked_at = now(), revoked_by_name = 'Kim Petersen', revoke_reason = 'Demodaten abgeschlossen. Vor eigener Nutzung die Freigabe der eigenen Steuerberatung eintragen.' WHERE revoked_at IS NULL"));
 
   await db.asPrincipal(p, async (c) => {
     const since = from.slice(0, 7), heads = await saveStatistic(c, p, { name: "Kopfzahl", unit: "Personen", values: [[field, "2"], [managed, "1"], [sales, "0.5"], [service, "0.5"]].map(([costCenterId, value]) => ({ costCenterId: costCenterId!, validFrom: since, value: value! })) }, null);

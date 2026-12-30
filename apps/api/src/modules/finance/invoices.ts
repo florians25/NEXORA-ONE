@@ -1,3 +1,4 @@
+import { customerRefs, placeRefs } from "./customer-refs.ts";
 import {
   add, compare, checkInvoice, decideTax, E_INVOICE_TURNOVER, invoiceTotals, isEmail, isZero, lineAmount, negate, normalizeVatId, paymentDates, SUPPLY_KINDS, TAX_CATEGORY, TAX_CLASSES, TAX_NOTES, TAX_RULES, TAX_RULES_VERSION, TAX_TREATMENTS,
   checkRoutingId, INVOICE_FORMATS, isXRechnung, SMALL_AMOUNT, SMALL_BUSINESS_LIMITS, type InvoiceFormat, type InvoiceKind, type Issue, type SupplyKind, type TaxClass, type TaxScheme, type TaxTreatment, type VatIdStatus,
@@ -25,7 +26,7 @@ import { clearItems } from "./payments.ts";
 
 export interface InvoiceRow {
   id: string; number: string | null; kind: InvoiceKind; status: "draft" | "issued" | "test"; partner_id: string; title: string; day: string | null; reference_type: string; reference_id: string | null; reference_label: string;
-  order_reference: string; buyer_reference: string; format: InvoiceFormat; ship_to_country: string | null; net_days: number; discount_days: number; terms_discount_percent: string; due: string | null; discount_until: string | null; discount_percent: string;
+  order_reference: string; customer_user: string; customer_cost_center: string; buyer_reference: string; format: InvoiceFormat; ship_to_country: string | null; net_days: number; discount_days: number; terms_discount_percent: string; due: string | null; discount_until: string | null; discount_percent: string;
   payment_method: "transfer" | "direct_debit" | "card" | "cash"; bank_account_id: string | null; mandate_id: string | null; intro_text: string; closing_text: string; internal_note: string; corrects_id: string | null; correction_reason: string;
   line_total: string; discount_total: string; net_total: string; tax_total: string; gross_total: string; default_notice: boolean; accounting: string | null; seller: SellerSnapshot | null; buyer: PartySnapshot | null;
   pdf_file_id: string | null; xml_file_id: string | null; issued_at: Date | null; issued_by_name: string; version: number;
@@ -150,7 +151,7 @@ async function assemble(c: Client, p: Principal, inv: InvoiceRow, mode: InvoiceD
   }));
   const doc: InvoiceDocument = {
     mode, kind: inv.kind, format: inv.format, number: at?.number ?? inv.number ?? "", date, dueOn: inv.due ?? dueOn, discountOn: inv.status === "draft" ? (positive ? discountOn : null) : inv.discount_until, discountDays: inv.discount_days, termsDiscountPercent: inv.terms_discount_percent,
-    title: inv.title, intro: inv.intro_text, closing: inv.closing_text, orderReference: inv.order_reference, orderNumber: /^(?:[A-Z]{1,5}-?[\d-]+|\d{7}(?:-\d+)?)(?=$|\s)/.exec(inv.reference_label)?.[0] ?? "", buyerReference: inv.buyer_reference || partner.buyerReference, shipToCountry: inv.ship_to_country, seller, buyer,
+    title: inv.title, intro: inv.intro_text, closing: inv.closing_text, orderReference: inv.order_reference, customerUser: inv.customer_user, customerCostCenter: inv.customer_cost_center, orderNumber: /^(?:[A-Z]{1,5}-?[\d-]+|\d{7}(?:-\d+)?)(?=$|\s)/.exec(inv.reference_label)?.[0] ?? "", buyerReference: inv.buyer_reference || partner.buyerReference, shipToCountry: inv.ship_to_country, seller, buyer,
     preceding: [...preceding, ...advances.map((a) => ({ number: a.number, date: a.date }))], reason: inv.correction_reason, advances, payment: { method: inv.payment_method, mandateReference: mandate?.reference ?? "", debtorIban: mandate?.iban ?? "" },
     lines, discountPercent: inv.discount_percent, notes,
     totals: { lineTotal: inv.line_total, discount: inv.discount_total, net: inv.net_total, tax: inv.tax_total, gross: inv.gross_total, groups: taxes.map((t) => ({ category: t.category, rate: t.rate, lineTotal: t.line_total, discount: t.discount, base: t.base, tax: t.tax })) },
@@ -173,6 +174,10 @@ async function sealContent(c: Client, id: string): Promise<string> {
   const head = (await c.query(
     `SELECT number, kind, partner_id, invoice_date::text, service_from::text, service_to::text, title, order_reference, buyer_reference, format, net_days, discount_days, terms_discount_percent, due_on::text, discount_on::text, discount_percent,
             payment_method, corrects_id, correction_reason, intro_text, closing_text, currency, line_total, discount_total, net_total, tax_total, gross_total, accounting, seller, buyer FROM invoice WHERE id = $1`, [id])).rows[0];
+  // Später hinzugekommene Angaben zählen nur, wenn sie gefüllt sind; ältere Siegel bleiben so gültig
+  const { customer_user, customer_cost_center } = (await c.query("SELECT customer_user, customer_cost_center FROM invoice WHERE id = $1", [id])).rows[0];
+  if (customer_user) head.customer_user = customer_user;
+  if (customer_cost_center) head.customer_cost_center = customer_cost_center;
   const items = (await c.query(
     `SELECT position, kind, billable_item_id, product_id, corrects_item_id, deducts_invoice_id, name, description, quantity, unit, unit_code, unit_price, discount_percent, net_amount, service_from::text, service_to::text,
             treatment, tax_category, tax_rate, tax_note, tax_rule, tax_rules_version, tax_manual, tax_reason, tax_decided_by_name FROM invoice_item WHERE invoice_id = $1 ORDER BY position`, [id])).rows;
@@ -182,11 +187,9 @@ async function sealContent(c: Client, id: string): Promise<string> {
 const sealHash = (s: { chainNo: number; number: string; content: string; pdf: string; xml: string; previous: string }) => hash([s.previous, String(s.chainNo), s.number, s.content, s.pdf, s.xml].join("\n"));
 const GENESIS = "0".repeat(64);
 
-export async function assertReleased(c: Client, date: string, treatments: (string | null)[]) {
-  const release = (await c.query("SELECT scheme, accounting, treatments, approved_on::text AS day FROM finance_release WHERE revoked_at IS NULL")).rows[0];
-  if (!release) throw new AppError(409, "FINANCE_LOCKED");
-  const period = await taxPeriodOn(c, date);
-  if (!period || period.scheme !== release.scheme || period.accounting !== release.accounting || date < release.day || treatments.some((t) => t && !release.treatments.includes(t))) throw new AppError(409, "FINANCE_SCOPE");
+/** Ohne Steuermodus zum Rechnungsdatum gibt es keine Rechnung */
+export async function assertTaxPeriod(c: Client, date: string) {
+  if (!(await taxPeriodOn(c, date))) throw new AppError(409, "TAX_PERIOD_MISSING");
 }
 
 /** Schreibt einen Entwurf fest: Nummer, Dateien, Siegel, offener Posten, Buchung und Vorrat in einer Transaktion. */
@@ -197,7 +200,7 @@ export async function issueInvoice(c: Client, p: Principal, id: string, config: 
   const inv = await lockInvoice(c, id, "draft"), now = today(), date = inv.day ?? now;
   const check = await assemble(c, p, inv, "issued");
   if (check.issues.length) throw validationError(check.issues);
-  await assertReleased(c, date, check.items.map((i) => i.treatment));
+  await assertTaxPeriod(c, date);
   if (inv.kind !== "correction" && inv.kind !== "cancellation") await assertSmallBusiness(c, date, check.doc.totals.net);
   // Ab hier reihen sich gleichzeitige Festschreibungen auf: beide Kreise teilen sich eine Siegelkette, deshalb sperrt immer der Rechnungskreis
   await c.query("SELECT 1 FROM number_range WHERE object = 'invoice' FOR UPDATE");
@@ -330,9 +333,16 @@ async function takeBillables(c: Client, p: Principal, invoiceId: string, partner
   if (rows.some((r) => r.status !== "open")) throw new AppError(409, "BILLABLE_TAKEN");
   rows.sort((a, b) => a.reference_label.localeCompare(b.reference_label) || a.sf.localeCompare(b.sf) || a.created_at - b.created_at);
   let position = await nextPosition(c, invoiceId);
+  // Rechnung zu genau einem Vorgang: sein Bezug steht im Kopf
+  const [one] = rows;
+  if (one?.reference_id && position === 1 && rows.every((r) => r.reference_id === one.reference_id))
+    await c.query("UPDATE invoice SET reference_type = $2, reference_id = $3, reference_label = $4 WHERE id = $1 AND reference_id IS NULL", [invoiceId, one.reference_type, one.reference_id, one.reference_label]);
+  const refs = await placeRefs(c, invoiceId, position === 1, rows.map((r) => r.reference_id));
+  /** Angaben des Kunden stehen einmal je Vorgang */
+  const own = (id: string | null) => { const text = (id && refs.get(id)) || ""; if (id) refs.delete(id); return text; };
   for (const b of rows)
     await insertItem(c, p, invoiceId, partnerId, {
-      position: position++, billableItemId: b.id, productId: b.product_id, costCenterId: b.cost_center_id, name: b.name, description: b.description, quantity: b.quantity, unit: b.unit, unitCode: b.unit_code, unitPrice: b.unit_price,
+      position: position++, billableItemId: b.id, productId: b.product_id, costCenterId: b.cost_center_id, name: b.name, description: [b.description, own(b.reference_id)].filter(Boolean).join("\n"), quantity: b.quantity, unit: b.unit, unitCode: b.unit_code, unitPrice: b.unit_price,
       discountPercent: b.discount_percent, netAmount: b.net_amount, serviceFrom: b.sf, serviceTo: b.st, taxClass: b.tax_class, supply: await supplyOf(c, b.product_id),
     });
   await c.query("UPDATE billable_item SET status = 'drafted' WHERE id = ANY($1)", [wanted]);
@@ -367,8 +377,8 @@ export async function createFollowUp(c: Client, p: Principal, original: InvoiceR
   if (related.some((r) => r.kind === "cancellation")) throw new AppError(409, "INVOICE_CANCELLED");
   if (kind === "cancellation" && related.some((r) => r.status === "draft")) throw new AppError(409, "INVOICE_CORRECTION_OPEN");
   const id = (await c.query(
-    `INSERT INTO invoice (tenant_id, kind, partner_id, title, reference_type, reference_id, reference_label, order_reference, buyer_reference, format, ship_to_country, net_days, discount_percent, bank_account_id, corrects_id, correction_reason)
-     SELECT tenant_id, $2, partner_id, title, reference_type, reference_id, reference_label, order_reference, buyer_reference, format, ship_to_country, 0, discount_percent, bank_account_id, id, $3 FROM invoice WHERE id = $1 RETURNING id`, [original.id, kind, reason.trim()])).rows[0].id as string;
+    `INSERT INTO invoice (tenant_id, kind, partner_id, title, reference_type, reference_id, reference_label, order_reference, customer_user, customer_cost_center, buyer_reference, format, ship_to_country, net_days, discount_percent, bank_account_id, corrects_id, correction_reason)
+     SELECT tenant_id, $2, partner_id, title, reference_type, reference_id, reference_label, order_reference, customer_user, customer_cost_center, buyer_reference, format, ship_to_country, 0, discount_percent, bank_account_id, id, $3 FROM invoice WHERE id = $1 RETURNING id`, [original.id, kind, reason.trim()])).rows[0].id as string;
   let position = 1;
   for (const source of [original.id, ...(kind === "cancellation" ? related.map((r) => r.id as string) : [])])
     for (const i of await loadItems(c, source))
@@ -388,7 +398,6 @@ export async function viewInvoice(c: Client, p: Principal, id: string) {
   const { doc, items, issues, business } = await assemble(c, p, inv, inv.status);
   const list = async (sql: string) => (await c.query(sql, [id])).rows;
   const open = (await c.query(`SELECT id, version, amount, open_amount AS open, due_on::text AS "dueOn", discount_on::text AS "discountOn", dunning_level AS "dunningLevel", dunning_blocked AS "dunningBlocked" FROM open_item WHERE invoice_id = $1`, [id])).rows[0] ?? null;
-  const release = (await c.query("SELECT 1 FROM finance_release WHERE revoked_at IS NULL")).rowCount! > 0;
   // Vorgänge, aus denen abgerechnet wird: der Bezug der Rechnung und die der übernommenen Leistungen
   const sources = (await list(`SELECT DISTINCT type, id, label FROM (SELECT reference_type AS type, reference_id AS id, reference_label AS label FROM invoice WHERE id = $1 AND reference_id IS NOT NULL
     UNION ALL SELECT b.reference_type, b.reference_id, b.reference_label FROM invoice_item x JOIN billable_item b ON b.id = x.billable_item_id WHERE x.invoice_id = $1 AND b.reference_id IS NOT NULL) s ORDER BY label LIMIT 50`))
@@ -401,9 +410,9 @@ export async function viewInvoice(c: Client, p: Principal, id: string) {
   return {
     sources, entries, ledger: books && (await ledgerStart(c)) !== null,
     id: inv.id, version: inv.version, number: inv.number, kind: inv.kind, status: inv.status, partnerId: inv.partner_id, title: inv.title, date: inv.day, effectiveDate: doc.date, dueOn: doc.dueOn, discountOn: doc.discountOn,
-    reference: { type: inv.reference_type, id: inv.reference_id, label: inv.reference_label }, orderReference: inv.order_reference, buyerReference: inv.buyer_reference, format: inv.format, shipToCountry: inv.ship_to_country, netDays: inv.net_days, discountDays: inv.discount_days,
+    reference: { type: inv.reference_type, id: inv.reference_id, label: inv.reference_label }, orderReference: inv.order_reference, customerUser: inv.customer_user, customerCostCenter: inv.customer_cost_center, buyerReference: inv.buyer_reference, format: inv.format, shipToCountry: inv.ship_to_country, netDays: inv.net_days, discountDays: inv.discount_days,
     termsDiscountPercent: inv.terms_discount_percent, discountPercent: inv.discount_percent, paymentMethod: inv.payment_method, bankAccountId: inv.bank_account_id, mandateId: inv.mandate_id, intro: inv.intro_text, closing: inv.closing_text, internalNote: inv.internal_note,
-    correctsId: inv.corrects_id, correctionReason: inv.correction_reason, business, seller: doc.seller, buyer: doc.buyer, totals: doc.totals, notes: doc.notes, advances: doc.advances, issuedAt: inv.issued_at, issuedBy: inv.issued_by_name, hasXml: Boolean(inv.xml_file_id), released: release,
+    correctsId: inv.corrects_id, correctionReason: inv.correction_reason, business, seller: doc.seller, buyer: doc.buyer, totals: doc.totals, notes: doc.notes, advances: doc.advances, issuedAt: inv.issued_at, issuedBy: inv.issued_by_name, hasXml: Boolean(inv.xml_file_id), taxModeMissing: inv.status === "draft" && !(await taxPeriodOn(c, doc.date)),
     items: items.map((i) => ({
       id: i.id, position: i.position, kind: i.kind, billableItemId: i.billable_item_id, productId: i.product_id, article: i.article, costCenterId: i.cost_center_id, correctsItemId: i.corrects_item_id, name: i.name, description: i.description, quantity: i.quantity, unit: i.unit, unitCode: i.unit_code,
       unitPrice: i.unit_price, discountPercent: i.discount_percent, netAmount: i.net_amount, serviceFrom: i.from, serviceTo: i.to, taxClass: i.tax_class, supply: i.supply, treatment: i.treatment, category: i.tax_category, rate: i.tax_rate, taxNote: i.tax_note,
@@ -443,15 +452,17 @@ export function invoiceRoutes(app: FastifyInstance, { db, config }: { db: Databa
     return viewInvoice(c, p, id);
   });
 
-  app.get("/api/v1/finance/billables", { config: read, schema: { tags, summary: "Offener Fakturavorrat, nach Kunde und Bezug gebündelt", querystring: { type: "object", additionalProperties: false, properties: { referenceId: { ...uuid, description: "Nur Leistungen zu diesem Vorgang" } } } } }, async (req) => { const p = requirePrincipal(req); return db.asPrincipal(p, async (c) => ({
-    value: (await c.query(
+  app.get("/api/v1/finance/billables", { config: read, schema: { tags, summary: "Offener Fakturavorrat, nach Kunde und Bezug gebündelt", querystring: { type: "object", additionalProperties: false, properties: { referenceId: { ...uuid, description: "Nur Leistungen zu diesem Vorgang" } } } } }, async (req) => { const p = requirePrincipal(req); return db.asPrincipal(p, async (c) => {
+    const { rows } = await c.query(
       `SELECT b.partner_id AS "partnerId", p.name AS "partnerName", b.reference_type AS "referenceType", b.reference_id AS "referenceId", b.reference_label AS "referenceLabel", count(*) FILTER (WHERE b.status = 'open')::int AS "openCount",
               count(*) FILTER (WHERE b.status = 'blocked')::int AS "blockedCount", count(*) FILTER (WHERE b.status = 'drafted')::int AS "draftedCount", coalesce(sum(b.net_amount) FILTER (WHERE b.status = 'open'), 0)::text AS "openNet", min(b.service_from)::text AS "from", max(b.service_to)::text AS "to",
               json_agg(json_build_object('id', b.id, 'name', b.name, 'description', b.description, 'serviceFrom', b.service_from, 'serviceTo', b.service_to, 'quantity', b.quantity::text, 'unit', b.unit, 'unitPrice', b.unit_price::text, 'discountPercent', b.discount_percent::text,
                 'netAmount', b.net_amount::text, 'taxClass', b.tax_class, 'status', b.status, 'blockReason', b.block_reason, 'version', b.version, 'parts', (SELECT count(*) FROM billable_item y WHERE y.status = 'open' AND b.status = 'open' AND coalesce(y.split_from, y.id) = coalesce(b.split_from, b.id)), 'invoiceId', (SELECT x.invoice_id FROM invoice_item x WHERE x.billable_item_id = b.id)) ORDER BY b.service_from, b.created_at) AS items
        FROM billable_item b JOIN business_partner p ON p.id = b.partner_id WHERE b.status IN ('open', 'blocked', 'drafted') AND ($1::uuid IS NULL OR b.reference_id = $1)
-       GROUP BY b.partner_id, p.name, b.reference_type, b.reference_id, b.reference_label ORDER BY lower(p.name), min(b.service_from) LIMIT 500`, [(req.query as { referenceId?: string }).referenceId ?? null])).rows.map((g) => ({ ...g, route: documentRoute(p, g.referenceType, g.referenceId) })),
-  })); });
+       GROUP BY b.partner_id, p.name, b.reference_type, b.reference_id, b.reference_label ORDER BY lower(p.name), min(b.service_from) LIMIT 500`, [(req.query as { referenceId?: string }).referenceId ?? null]);
+    const refs = await customerRefs(c, rows.map((g) => g.referenceId));
+    return { value: rows.map((g) => ({ ...g, route: documentRoute(p, g.referenceType, g.referenceId), customerRefs: refs.get(g.referenceId) ?? null })) };
+  }); });
   app.post("/api/v1/finance/billables/:id/block", {
     config: write, schema: { tags, summary: "Leistung sperren (mit Begründung) oder freigeben; verlangt If-Match", params: idParams, body: { type: "object", additionalProperties: false, required: ["reason"], properties: { reason: { ...string(500), description: "leer = freigeben" } } } },
   }, async (req, reply) => {
@@ -491,14 +502,14 @@ export function invoiceRoutes(app: FastifyInstance, { db, config }: { db: Databa
   app.get("/api/v1/invoices/:id", { config: read, schema: { tags, summary: "Rechnung mit Positionen, Steuerentscheidungen, Prüfungen, Zahlungen und Belegfluss", params: idParams } }, async (req) => { const p = requirePrincipal(req); return db.asPrincipal(p, (c) => viewInvoice(c, p, idOf(req))); });
 
   const HEAD: Record<string, string> = {
-    title: "title", date: "invoice_date", orderReference: "order_reference", buyerReference: "buyer_reference", format: "format", shipToCountry: "ship_to_country", netDays: "net_days", discountDays: "discount_days", termsDiscountPercent: "terms_discount_percent",
+    title: "title", date: "invoice_date", orderReference: "order_reference", customerUser: "customer_user", customerCostCenter: "customer_cost_center", buyerReference: "buyer_reference", format: "format", shipToCountry: "ship_to_country", netDays: "net_days", discountDays: "discount_days", termsDiscountPercent: "terms_discount_percent",
     discountPercent: "discount_percent", paymentMethod: "payment_method", bankAccountId: "bank_account_id", mandateId: "mandate_id", intro: "intro_text", closing: "closing_text", internalNote: "internal_note", correctionReason: "correction_reason", kind: "kind",
   };
   app.patch("/api/v1/invoices/:id", {
     config: write, schema: {
       tags, summary: "Kopf des Entwurfs ändern; verlangt If-Match", params: idParams, body: {
         type: "object", additionalProperties: false, minProperties: 1, properties: {
-          title: string(200), date: nullable(dayType), orderReference: string(100), buyerReference: string(100), format: oneOf(INVOICE_FORMATS), shipToCountry: { type: ["string", "null"], pattern: "^[A-Z]{2}$" }, netDays: { type: "integer", minimum: 0, maximum: 365 }, discountDays: { type: "integer", minimum: 0, maximum: 365 },
+          title: string(200), date: nullable(dayType), orderReference: string(100), customerUser: string(100), customerCostCenter: string(100), buyerReference: string(100), format: oneOf(INVOICE_FORMATS), shipToCountry: { type: ["string", "null"], pattern: "^[A-Z]{2}$" }, netDays: { type: "integer", minimum: 0, maximum: 365 }, discountDays: { type: "integer", minimum: 0, maximum: 365 },
           termsDiscountPercent: percent, discountPercent: percent, paymentMethod: { ...oneOf(["transfer", "direct_debit", "card"]), description: "card = Vermerk über eine Zahlung am eigenständigen Kartengerät. Bar gibt es hier nicht: Das bucht nur die Registrierkasse mit TSE (§ 146a AO)" }, bankAccountId: nullable(uuid), mandateId: nullable(uuid), intro: string(4000), closing: string(4000), internalNote: string(4000), correctionReason: string(1000), kind: oneOf(["invoice", "advance", "partial", "final"]),
         },
       },
@@ -669,9 +680,9 @@ export function invoiceRoutes(app: FastifyInstance, { db, config }: { db: Databa
       if (issues.length) throw validationError(issues);
       const xml = invoiceXml(doc), pdf = await storeBlob(c, p, `${number}.pdf`, "application/pdf", await invoicePdf(doc, xml, created, await loadStyle(c))), x = xml ? await storeBlob(c, p, `${number}.xml`, "application/xml", Buffer.from(xml, "utf8")) : null;
       const id = (await c.query(
-        `INSERT INTO invoice (tenant_id, number, kind, status, partner_id, title, invoice_date, service_from, service_to, reference_type, reference_id, reference_label, order_reference, buyer_reference, format, ship_to_country, net_days, discount_days, terms_discount_percent, due_on, discount_on,
+        `INSERT INTO invoice (tenant_id, number, kind, status, partner_id, title, invoice_date, service_from, service_to, reference_type, reference_id, reference_label, order_reference, customer_user, customer_cost_center, buyer_reference, format, ship_to_country, net_days, discount_days, terms_discount_percent, due_on, discount_on,
            discount_percent, payment_method, bank_account_id, mandate_id, intro_text, closing_text, corrects_id, correction_reason, test_of_id, line_total, discount_total, net_total, tax_total, gross_total, default_notice, accounting, seller, buyer, pdf_file_id, xml_file_id, issued_at, issued_by_name)
-         SELECT tenant_id, $2, kind, 'test', partner_id, title, $3, service_from, service_to, reference_type, reference_id, reference_label, order_reference, $4, format, ship_to_country, net_days, discount_days, terms_discount_percent, $5, $6,
+         SELECT tenant_id, $2, kind, 'test', partner_id, title, $3, service_from, service_to, reference_type, reference_id, reference_label, order_reference, customer_user, customer_cost_center, $4, format, ship_to_country, net_days, discount_days, terms_discount_percent, $5, $6,
            discount_percent, payment_method, bank_account_id, mandate_id, intro_text, closing_text, corrects_id, correction_reason, id, line_total, discount_total, net_total, tax_total, gross_total, $7, $8, $9, $10, $11, $12, $13, $14 FROM invoice WHERE id = $1 RETURNING id`,
         [inv.id, number, date, doc.buyerReference, doc.dueOn, doc.discountOn, notice, accounting, doc.seller, doc.buyer, pdf.id, x?.id ?? null, created, await actorName(c, p)])).rows[0].id as string;
       await c.query(
@@ -683,7 +694,7 @@ export function invoiceRoutes(app: FastifyInstance, { db, config }: { db: Databa
       return { id, number };
     }));
   });
-  app.post("/api/v1/invoices/:id/issue", { config: issue, schema: { tags, summary: "Festschreiben: endgültige Nummer, unveränderlich. Nur nach dokumentierter Freigabe der Steuerberatung. Verlangt If-Match", params: idParams } }, async (req) => {
+  app.post("/api/v1/invoices/:id/issue", { config: issue, schema: { tags, summary: "Festschreiben: endgültige Nummer, unveränderlich. Verlangt If-Match", params: idParams } }, async (req) => {
     const p = requirePrincipal(req);
     return db.asPrincipal(p, async (c) => { await issueInvoice(c, p, idOf(req), config, req.headers["if-match"] ?? ""); return viewInvoice(c, p, idOf(req)); });
   });

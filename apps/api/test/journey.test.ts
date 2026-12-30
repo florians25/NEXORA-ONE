@@ -38,7 +38,6 @@ async function connectPhone(client: TestClient) {
 test("vom gemeldeten Anliegen bis zur bezahlten Rechnung", async () => {
   const figures = async () => (await ok(owner.get(`${R}/controlling/cockpit?${range}`))).figures as Record<string, string>;
   const before = await figures(), openBefore = (await ok(mara.get(`${R}/portal/open-items`))).total as string;
-  await ok(owner.call("POST", `${R}/finance/release`, { advisorName: "Test-Steuerberatung", approvedOn: addDays(today, -10), scope: "Testfreigabe für automatisierte Prüfungen", scheme: "regular", accounting: "accrual", treatments: ["standard", "reduced"], confirmed: true }), 201);
 
   // Kunde meldet im Portal, das Ticket trägt sofort eine Frist
   const reported = await ok(mara.call("POST", `${R}/portal/tickets`, { type: "incident", title: "WLAN in der Backstube fällt aus", description: "Seit heute früh keine Verbindung", impact: 2, urgency: 1 }), 201);

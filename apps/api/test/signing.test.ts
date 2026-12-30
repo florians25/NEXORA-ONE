@@ -89,7 +89,8 @@ describe("Persönlicher Link", () => {
 
     const after = await e.view();
     expect(after.estimates[0]).toMatchObject({ status: "accepted", decidedBy: "Mara Lindental", channel: "link", signature: { request: { status: "signed" }, signed: { name: "Mara Lindental", channel: "link" } } });
-    expect(after.status).toBe("in_repair");
+    // Das Teil aus dem Voranschlag ist mit der Zusage eingeplant
+    expect(after).toMatchObject({ status: "parts", parts: [{ name: "Hauptplatine Kassenterminal K3", quantity: "1.000" }] });
     const signed = await pdf(tech, `repair-estimates/${e.id}/signed.pdf`);
     expect(await pages(signed)).toBe((await pages(original.rawPayload)) + 1);
     expect((await guest.raw("POST", `${R}/sign/document`, { payload: { token } })).rawPayload.equals(signed)).toBe(true);

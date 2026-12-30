@@ -187,7 +187,7 @@ Pfade ohne Verzeichnis: Tests `*.test.ts` in `apps/api/test` oder `packages/doma
 | 19/7 %, § 19, EU, Drittland, Rundung, Rabatte, Schlussrechnung, lückenlose Nummern | erfüllt | `finance.test.ts` (API und Fachlogik) |
 | § 13b vollständig | teilweise | Nr. 10 (Geräte ab 5.000 €) als Regel; Bauleistungen (Nr. 4) am Artikel gekennzeichnet und zur Entscheidung vorgelegt. Eingangsseite: EU-Leistung, EU-Ware, Drittland und Inland mit 19 % nach Freigabe; 7 % und Anzahlungen fehlen. |
 | OSS | fehlt | Fälle werden gesperrt statt berechnet; nur bei Bedarf nötig |
-| Freigabe, amtlicher Text geprüft | blockiert | Steuerberatung; Quellen bisher nur sekundär geprüft. Festschreiben ist bis zur eingetragenen Freigabe gesperrt. |
+| Freigabe, amtlicher Text geprüft | blockiert | Steuerberatung; Quellen bisher nur sekundär geprüft. Auf Weisung des Betreibers sperrt die Anwendung das Festschreiben seit dem 30.12.2026 nicht mehr. |
 
 ## 15 E-Rechnung
 

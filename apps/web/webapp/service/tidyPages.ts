@@ -21,7 +21,7 @@ function hideEmpty() {
 	for (const label of document.querySelectorAll<HTMLElement>(FORMS.split(", ").map((f) => `${f} .sapUiFormElementLbl`).join(", "))) {
 		const cells: Element[] = [];
 		for (let next = label.nextElementSibling; next && !next.classList.contains("sapUiFormElementLbl"); next = next.nextElementSibling) cells.push(next);
-		const empty = cells.length > 0 && cells.every((c) => /^[–\s]*$/.test(c.textContent) && !c.querySelector("input, textarea, select, button, img, svg, [role=combobox], .sapUiIcon"));
+		const empty = cells.length > 0 && !label.closest(".nxKeep") && cells.every((c) => /^[–\s]*$/.test(c.textContent) && !c.querySelector("input, textarea, select, button, img, svg, [role=combobox], .sapUiIcon"));
 		for (const x of [label, ...cells]) x.classList.toggle("nxEmpty", empty);
 	}
 }
@@ -31,7 +31,7 @@ function watchEmpty() {
 		if (due) return;
 		due = true;
 		requestAnimationFrame(() => { due = false; hideEmpty(); });
-	}).observe(document.body, { subtree: true, childList: true, characterData: true });
+	}).observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ["class"] });
 }
 
 export function tidyPages() { watchEmpty(); }

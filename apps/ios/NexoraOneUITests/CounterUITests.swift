@@ -83,12 +83,11 @@ import XCTest
         XCTAssertTrue(text("Gesamtbetrag", in: app).waitForExistence(timeout: 20))
         shoot("97-laden-verkauf")
         confirm("Verkaufen", in: app)
-        // Ohne Freigabe der Steuerberatung bleibt es in den Beispieldaten ein Entwurf
-        XCTAssertTrue(text("Warum noch keine Rechnung?", in: app).waitForExistence(timeout: 30))
+        XCTAssertTrue(text("Rechnung ausgestellt", in: app).waitForExistence(timeout: 30))
         shoot("98a-laden-verkauft")
-        press("Entwurf ansehen", in: app)
+        press("Rechnung öffnen", in: app)
         pause(4)
-        shoot("98b-laden-entwurf")
+        shoot("98b-laden-rechnung")
     }
 
     /// Registrierkasse im Übungsbetrieb: öffnen, bar verkaufen, Bon, Abschluss

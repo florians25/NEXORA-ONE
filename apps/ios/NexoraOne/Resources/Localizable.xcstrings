@@ -13368,23 +13368,6 @@
         }
       }
     },
-    "repair.issue.REPAIR_CHECKS_OPEN" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "offene Prüfungen"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "open checks"
-          }
-        }
-      }
-    },
     "repair.issue.REPAIR_ERASURE_OPEN" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -13517,23 +13500,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "outcome"
-          }
-        }
-      }
-    },
-    "repair.issue.REPAIR_QUALITY_MISSING" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Endprüfung"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "final check"
           }
         }
       }

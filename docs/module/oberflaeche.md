@@ -6,6 +6,7 @@
 - **Eigene Kennzahlen** (Startseite, „Eigene Kennzahlen“): Jede Person wählt eine gespeicherte Listenansicht, gibt eine Bezeichnung und auf Wunsch eine Schwelle an. Die Zeile zeigt die Zahl der Treffer, ein Klick öffnet die Liste mit genau dieser Ansicht. Höchstens zwölf, mit Umordnen, Ändern und Entfernen.
 - **Zahlen in der Seitennavigation:** Rechts am Eintrag steht, wie viele Vorgänge offen sind, nur für Bereiche, die man lesen darf. Die Zahl entspricht der Liste dahinter mit dem Filter „Offen“. Bei Wiedervorlagen zählen fällige und überfällige, bei Rechnungen die Entwürfe, bei offenen Posten die Forderungen, bei Bankumsätzen die nicht zugeordneten. Ein zugeklappter Eintrag zeigt die Summe seiner Unterpunkte. Der Stand wird bei jedem Seitenwechsel und jede Minute neu geholt (`GET /api/v1/navigation/counts`).
 - **Zeitraum der Auswertungen:** letzte 7, 14, 30, 60 oder 90 Tage, dieses Jahr oder ein eigener Zeitraum bis zwei Jahre. Die Wahl gilt je Person und Auswertung.
+- **Unvollständig geladene Seiten:** Programmdateien sind komprimiert und tragen je Version eine eigene Adresse, damit Zwischenspeicher keine alten Stände mischen. Fehlt einer Seite trotzdem eine Datei, lädt sie sich einmal selbst neu; hilft das nicht, nennt die Fehlerseite den technischen Grund, der auch im Serverprotokoll steht.
 - **Mehrfachaktionen**, jeweils mit „Alle … auswählen“ und Ergebnis je Eintrag:
 
 | Liste | Aktionen |

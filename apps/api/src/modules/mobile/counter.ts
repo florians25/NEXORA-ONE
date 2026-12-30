@@ -138,7 +138,7 @@ export function counterRoutes(app: FastifyInstance, { db, config, odata }: { db:
   app.post("/api/v1/mobile/counter-sales", {
     config: access, schema: {
       tags, summary: "Verkauf im Laden genau einmal buchen: Auftrag, Lagerabgang und Rechnung",
-      description: "operationId macht die Übertragung wiederholbar. Verkauf und Rechnungsentwurf entstehen zusammen oder gar nicht. Danach schreibt der Server die Rechnung fest, wenn Recht (invoice.issue) und Freigabe der Steuerberatung vorliegen; sonst bleibt sie Entwurf und `reason` nennt den Grund.",
+      description: "operationId macht die Übertragung wiederholbar. Verkauf und Rechnungsentwurf entstehen zusammen oder gar nicht. Danach schreibt der Server die Rechnung fest, wenn das Recht dazu (invoice.issue) vorliegt; sonst bleibt sie Entwurf und `reason` nennt den Grund.",
       body: { type: "object", additionalProperties: false, required: ["operationId", "payment", "items"], properties: { operationId: uuid, ...body } },
     },
   }, async (req, reply) => {

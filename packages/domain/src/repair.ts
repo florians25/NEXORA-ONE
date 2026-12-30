@@ -71,7 +71,6 @@ export interface RepairFacts {
   issuedMaterial: number;
   openChecks: { diagnosis: number; quality: number };
   failedChecks: number;
-  qualityChecks: number;
   openRma: number;
   openLoans: number;
   openOldParts: number;
@@ -101,7 +100,6 @@ export function checkRepairChange(r: RepairFacts, change: RepairChange): Issue[]
   if (change.status === "quality") {
     need("workSummary", Boolean(r.workSummary.trim()));
     need("parts", !r.openMaterial, "REPAIR_MATERIAL_OPEN");
-    need("checks", !r.openChecks.diagnosis, "REPAIR_CHECKS_OPEN");
     need("rma", !r.openRma, "REPAIR_RMA_OPEN");
   }
   if (change.status === "ready") {
@@ -113,8 +111,7 @@ export function checkRepairChange(r: RepairFacts, change: RepairChange): Issue[]
     if (outcome === "repaired") {
       need("parts", !r.openMaterial, "REPAIR_MATERIAL_OPEN");
       need("estimate", r.authorised, r.overBudget ? "REPAIR_BUDGET" : "REPAIR_NOT_AUTHORISED");
-      need("checks", r.qualityChecks > 0, "REPAIR_QUALITY_MISSING");
-      need("checks", !r.openChecks.diagnosis && !r.openChecks.quality, "REPAIR_CHECKS_OPEN");
+      // Prüfpunkte sind freiwillig; nur ein eingetragener Fehler hält auf
       need("checks", !r.failedChecks, "REPAIR_CHECKS_FAILED");
     } else {
       need("note", note);

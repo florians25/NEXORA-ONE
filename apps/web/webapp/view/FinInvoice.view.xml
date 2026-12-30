@@ -40,12 +40,26 @@
 						<Link text="{v>/buyer/name}" emphasized="true" press=".onPartner" enabled="{= !!${session>/can/partner_read} }"/>
 						<Text text="{parts: ['v>/buyer/street', 'v>/buyer/postalCode', 'v>/buyer/city', 'v>/buyer/country'], formatter: '.formatter.address'}"/>
 						<form:SimpleForm labelSpanXL="5" labelSpanL="5" labelSpanM="5" labelSpanS="5" columnsXL="1" columnsL="1" columnsM="1" layout="ResponsiveGridLayout" backgroundDesign="Transparent" ariaLabelledBy="title">
+							<Label text="{i18n>rep.partnerNumber}"/><Text text="{= ${v>/buyer/number} || '–' }"/>
+							<Label text="{i18n>email}"/><Text text="{= ${v>/buyer/email} || '–' }"/>
 							<Label text="{i18n>fin.vatId}"/><Text text="{= ${v>/buyer/vatId} || '–' }"/>
 							<Label text="{i18n>fin.orderReference}"/><Text text="{= ${v>/orderReference} || '–' }"/>
+							<Label text="{i18n>rep.customerUser}"/><Text text="{= ${v>/customerUser} || '–' }"/>
+							<Label text="{i18n>rep.customerCostCenter}"/><Text text="{= ${v>/customerCostCenter} || '–' }"/>
 							<Label text="{i18n>fin.buyerReference}"/><Text text="{= ${v>/buyerReference} || '–' }"/>
 							<Label text="{i18n>mc.inv.format}"/><Text text="{v>/formatText}"/>
 						</form:SimpleForm>
 						<Link text="{i18n>fin.finances}" press=".onOpenFinPartner" app:id="{v>/partnerId}" visible="{= !!${session>/can/finance_read} }"/>
+					</VBox>
+					<VBox id="paperCard" renderType="Bare" class="nxCard"><Title text="{i18n>fin.paper}" level="H2"/>
+						<form:SimpleForm layout="ResponsiveGridLayout" labelSpanXL="5" labelSpanL="5" labelSpanM="5" labelSpanS="5" columnsXL="1" columnsL="1" columnsM="1" backgroundDesign="Transparent" ariaLabelledBy="title">
+							<Label text="{i18n>fin.kind}"/><Text text="{v>/kindText}"/>
+							<Label text="{i18n>fin.date}"/><Text text="{path: 'v>/effectiveDate', formatter: '.ff.day'}"/>
+							<Label text="{i18n>fin.servicePeriod}"/><Text text="{v>/serviceText}"/>
+							<Label text="{i18n>fin.due}"/><Text text="{= ${v>/dueOn} ? ${path: 'v>/dueOn', formatter: '.ff.day'} : '–' }"/>
+							<Label text="{i18n>fin.basis}"/><Text text="{= ${v>/sourceText} || '–' }"/>
+							<Label text="{i18n>fin.issuedBy}"/><Text text="{v>/issuedText}"/>
+						</form:SimpleForm>
 					</VBox>
 					<VBox id="termsCard" renderType="Bare" class="nxCard"><HBox renderType="Bare"><Title text="{i18n>fin.terms}" level="H2"/><Button id="editTerms" text="{i18n>fin.editTerms}" type="Transparent" press=".onEditTerms" visible="{= !!${v>/draft} }"/></HBox>
 						<form:SimpleForm labelSpanXL="5" labelSpanL="5" labelSpanM="5" labelSpanS="5" columnsXL="1" columnsL="1" columnsM="1" layout="ResponsiveGridLayout" backgroundDesign="Transparent" ariaLabelledBy="title">
@@ -64,7 +78,7 @@
 				</VBox>
 
 						<VBox renderType="Bare" class="nxStack">
-					<MessageStrip type="Warning" showIcon="true" visible="{= !!${v>/draft} &amp;&amp; !${v>/released} }" text="{i18n>fin.lockedInvoice}"><link><Link text="{i18n>mc.inv.release}" press=".onRelease" visible="{= !!${session>/can/finance_read} }"/></link></MessageStrip>
+					<MessageStrip type="Warning" showIcon="true" visible="{= !!${v>/taxModeMissing} }" text="{i18n>fin.taxModeMissing}"><link><Link text="{i18n>fin.taxModeAdd}" press=".onTaxMode" visible="{= !!${session>/can/finance_read} }"/></link></MessageStrip>
 					<MessageStrip type="Information" showIcon="true" visible="{= !!${v>/correctionReason} }" text="{i18n>fin.reason}: {v>/correctionReason}"/>
 					<core:Fragment fragmentName="nexora.web.fragment.FinIssues" type="XML"/>
 					<VBox renderType="Bare" class="mcItems"><Table id="items" class="salLines" contextualWidth="Auto" noDataText="{i18n>fin.noItems}" ariaLabelledBy="itemsTitle" items="{path: 'v>/items', templateShareable: false}">
@@ -72,11 +86,12 @@
 							<Button id="addBillables" text="{i18n>fin.fromBillables}" press=".onAddBillables" visible="{= !!${v>/draft} &amp;&amp; !${v>/correctsId} }"/>
 							<Button id="addItem" text="{i18n>fin.addItem}" press=".onAddItem" visible="{= !!${v>/draft} &amp;&amp; !${v>/correctsId} }"/></OverflowToolbar></headerToolbar>
 						<columns>
-							<Column width="3.25rem" minScreenWidth="760px"><Text text="{i18n>sal.no}"/></Column><Column><Text text="{i18n>fin.service}"/></Column><Column width="6rem" hAlign="End" minScreenWidth="760px"><Text text="{i18n>fin.quantity}"/></Column><Column width="6rem" hAlign="End" minScreenWidth="760px"><Text text="{i18n>fin.unitPrice}"/></Column>
+							<Column width="3.25rem" minScreenWidth="760px"><Text text="{i18n>sal.no}"/></Column><Column width="7rem" minScreenWidth="960px"><Text text="{i18n>art.number}"/></Column><Column><Text text="{i18n>fin.service}"/></Column><Column width="6rem" hAlign="End" minScreenWidth="760px"><Text text="{i18n>fin.quantity}"/></Column><Column width="6rem" hAlign="End" minScreenWidth="760px"><Text text="{i18n>fin.unitPrice}"/></Column>
 							<Column width="5.5rem" hAlign="End" minScreenWidth="960px"><Text text="{i18n>sal.discount}"/></Column><Column width="9rem" minScreenWidth="760px"><Text text="{i18n>fin.taxTreatment}"/></Column><Column width="6.5rem" hAlign="End"><Text text="{i18n>fin.net}"/></Column><Column width="3rem" hAlign="End"><HBox renderType="Bare"><core:InvisibleText text="{i18n>fin.actions}"/></HBox></Column>
 						</columns>
 						<items><ColumnListItem vAlign="Middle" type="Navigation" press=".onItemDetail" highlight="{= ${v>treatment} ? 'None' : 'Error' }">
 							<Text class="salNo" text="{v>position}"/>
+							<Text text="{v>article}" wrapping="false"/>
 							<VBox renderType="Bare" class="salLine">
 								<HBox renderType="Bare" class="salLineTop"><Text text="{v>name}" class="salStrong" wrapping="false"/><Text class="nxMuted" wrapping="false" text="{v>info}" visible="{= !!${v>info} }"/></HBox>
 								<Text class="nxMuted salLineSum" text="{path: 'v>quantity', formatter: '.ff.quantity'} {v>unit} × {path: 'v>unitPrice', formatter: '.ff.price'}"/>

@@ -42,14 +42,12 @@ const issued = async (partnerId: string, prices: string[], more: object = {}, pa
   return r.body;
 };
 const invoiceOf = async (id: string) => (await accounting.get(`/api/v1/invoices/${id}`)).body;
-const release = { advisorName: "Test-Steuerberatung", approvedOn: ago(100), scope: "Testfreigabe für automatisierte Prüfungen", scheme: "regular", accounting: "accrual", treatments: ["standard", "reduced", "eu_service"], confirmed: true };
 
-describe("Freigabe-Tor", () => {
-  test("ohne Freigabe: Entwurf und Testbeleg ja, Festschreiben nein – auch nicht direkt in der Datenbank", async () => {
+describe("Entwurf, Testbeleg und offene Steuerfälle", () => {
+  test("Testbeleg ist keine Rechnung und verbraucht nichts; ohne Steuermodus bleibt auch die Datenbank zu", async () => {
     const item = await billable(bakery), inv = await draft(bakery, [item]);
-    expect(inv).toMatchObject({ status: "draft", number: null, released: false, issues: [], totals: { net: "100.00", tax: "19.00", gross: "119.00" } });
-    expect(await issue(inv)).toMatchObject({ status: 409, body: { error: { code: "FINANCE_LOCKED" } } });
-    await expect(sys.db.asPrincipal(p, (c) => c.query("UPDATE invoice SET status = 'issued', number = 'RE-X', invoice_date = $2, issued_at = now(), pdf_file_id = (SELECT id FROM finance_file LIMIT 1), seller = '{}', buyer = '{}' WHERE id = $1", [inv.id, today]))).rejects.toMatchObject({ code: "NX121" });
+    expect(inv).toMatchObject({ status: "draft", number: null, taxModeMissing: false, issues: [], totals: { net: "100.00", tax: "19.00", gross: "119.00" } });
+    await expect(sys.db.asPrincipal(p, (c) => c.query("UPDATE invoice SET status = 'issued', number = 'RE-X', invoice_date = '2001-01-01', issued_at = now(), pdf_file_id = (SELECT id FROM finance_file LIMIT 1), seller = '{}', buyer = '{}' WHERE id = $1", [inv.id]))).rejects.toMatchObject({ code: "NX121" });
     const range = async () => (await sys.owner.query("SELECT next_value FROM number_range WHERE object = 'invoice' AND tenant_id = $1", [p.tenantId])).rows[0].next_value;
     const before = await range(), posts = async () => (await sys.owner.query("SELECT count(*)::int AS n FROM open_item")).rows[0].n, open = await posts();
     const t = await accounting.call("POST", `/api/v1/invoices/${inv.id}/test-document`, undefined, etag(inv));
@@ -66,21 +64,14 @@ describe("Freigabe-Tor", () => {
     expect(await billableStatus(item)).toBe("open");
     expect((await invoiceOf(t.body.id)).status).toBe("test");
   });
-  test("Eintrag und Widerruf nur durch Inhaber und nur passend zum Steuermodus", async () => {
-    expect((await accounting.call("POST", `${F}/release`, release)).status).toBe(403);
-    expect((await owner.call("POST", `${F}/release`, { ...release, accounting: "cash" })).body.error.code).toBe("RELEASE_MODE");
-    expect((await owner.call("POST", `${F}/release`, { ...release, confirmed: false })).status).toBe(400);
-    expect((await owner.call("POST", `${F}/release`, release)).status).toBe(201);
-    expect((await owner.call("POST", `${F}/release`, release)).body.error.code).toBe("RELEASE_ACTIVE");
-    await expect(sys.db.asPrincipal(p, (c) => c.query("UPDATE finance_release SET revoked_at = now(), revoke_reason = '' WHERE revoked_at IS NULL"))).rejects.toThrow();
-    // Behandlung außerhalb der Freigabe
+  test("Eine offene steuerliche Einordnung verhindert das Festschreiben; mit Entscheidung geht es ohne weitere Freigabe", async () => {
     const inv = await draft(bakery, [await billable(bakery, { taxClass: "exempt" })]);
     expect(inv.items[0]).toMatchObject({ treatment: null, taxReason: "EXEMPT_BASIS" });
     expect((await issue(inv)).body.error.details[0].code).toBe("INVOICE_TAX_OPEN");
     expect((await accounting.call("PUT", `/api/v1/invoices/${inv.id}/items/${inv.items[0].id}/tax-decision`, { treatment: "exempt", reason: "kurz" }, etag(inv))).status).toBe(400);
     const decided = await accounting.call("PUT", `/api/v1/invoices/${inv.id}/items/${inv.items[0].id}/tax-decision`, { treatment: "exempt", reason: "Versicherungsvermittlung, geprüft", note: "Steuerfrei nach § 4 Nr. 11 UStG" }, etag(inv));
     expect(decided.body.items[0]).toMatchObject({ treatment: "exempt", taxManual: true, taxDecidedBy: "Robin Sommer", rate: "0.00" });
-    expect((await issue(decided.body)).body.error.code).toBe("FINANCE_SCOPE");
+    expect((await issue(decided.body)).body).toMatchObject({ status: "issued", totals: { tax: "0.00" } });
   });
 });
 
@@ -612,12 +603,9 @@ describe("Buchführung", () => {
     expect(zip.includes("pruefsummen.csv")).toBe(true);
   }, 60_000);
   test("Ist-Versteuerung: Steuer wird erst mit der Zahlung fällig", async () => {
-    const release2 = { ...release, accounting: "cash" };
-    await owner.call("POST", `${F}/release/revoke`, { reason: "Wechsel des Steuermodus" });
     // Wechsel nur ab einem Tag ohne festgeschriebene Rechnungen
     expect((await accounting.call("POST", `${F}/tax-periods`, { validFrom: today, scheme: "regular", accounting: "cash" })).body.error.code).toBe("TAX_PERIOD_USED");
     await sys.owner.query("INSERT INTO tax_period (tenant_id, valid_from, scheme, accounting) VALUES ($1,$2,'regular','cash')", [p.tenantId, today]);
-    expect((await owner.call("POST", `${F}/release`, release2)).status).toBe(201);
     const before = await balances(), inv = await issued(office, ["100"]);
     const value = async (k: string) => (Number((await balances())[k] ?? 0) - Number(before[k] ?? 0)).toFixed(2);
     expect([await value("1766"), await value("1776")]).toEqual(["-19.00", "0.00"]);
@@ -632,7 +620,6 @@ test("Übersicht rechnet aus Belegen", async () => {
   expect(o.revenue).toHaveLength(12);
   const { rows } = await sys.owner.query("SELECT sum(net_total)::text AS n FROM invoice WHERE status = 'issued' AND tenant_id = $1 AND invoice_date >= date_trunc('month', $2::date)", [p.tenantId, today]);
   expect(o.revenue.at(-1).net).toBe(rows[0].n);
-  expect(o.counts.released).toBe(true);
 });
 
 test("PDF-Sammlung: nur festgeschriebene Rechnungen des Mandanten, höchstens 100, mit Eintrag im Protokoll", async () => {

@@ -49,7 +49,6 @@ describe("Kennzahlen", () => {
     expect(c.figures.revenue).toBe(sumOf(finance.revenue.map((m: any) => m.net)));
   });
   test("Rabatt, Anzahlung, Korrektur und Storno: Abgleich mit Rechnungen und Journal bleibt exakt", async () => {
-    await ok(owner.call("POST", `${R}/finance/release`, { advisorName: "Test-Steuerberatung", approvedOn: ago(400), scope: "Testfreigabe für automatisierte Prüfungen", scheme: "regular", accounting: "accrual", treatments: ["standard", "reduced", "eu_service"], confirmed: true }), 201);
     const s = (await ok(books.get(`${R}/finance/settings`))).settings, january = `${today.slice(0, 4)}-01-01`;
     await ok(books.call("POST", `${R}/finance/ledger/activate`, { chart: "SKR03", from: january }, tag(s.version)), 204);
     const range = `from=${january}&to=${today}`, before = await get(`cockpit?${range}&basis=booking`);

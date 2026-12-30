@@ -8,13 +8,11 @@ import { UNITS } from "./SalesBase";
 import type SalesLines from "./SalesLines";
 import type { EditLine } from "./SalesLines";
 import type { Option } from "./RecordDialog";
+import { amount, lineFacts, percent, some, type Facts, type Supplier } from "../service/lineFacts";
 
 const TAXES = ["standard", "reduced", "exempt"];
 interface Fields { name: string; description: string; qty: string; unitCode: string; price: string; discount: string; taxClass: string; cost: string; optional: boolean; supplierId: string; sourcing: "stock" | "order"; neededOn: string; costFixed: boolean; internalNote: string }
-interface Supplier { supplierId: string; name: string; supplierNumber: string; price: string | null; minimumQuantity: string | null; leadDays: number | null; preferred: boolean; blocked: boolean; expired: boolean }
-interface Facts { unit: string; stock: { available: string; reserved: string; onOrder: string } | null; suppliers: Supplier[]; sold: { id: string; number: string; on: string; quantity: string; unit: string; unitPrice: string; discountPercent: string }[] }
 interface Step { source: string; label: string; minQuantity: string; unitPrice: string | null; discountPercent: string | null; result: string }
-const some = (value: string | null | undefined) => /[1-9]/.test(value ?? "");
 
 /** Position in Angebot und Auftrag: Leistung, Preis und Beschaffung, dazu Lieferanten, Preisfindung und letzte Verkäufe */
 export default class SalesLinePage extends LinePage<SalesLines, EditLine, Fields> {
@@ -59,17 +57,9 @@ export default class SalesLinePage extends LinePage<SalesLines, EditLine, Fields
 				host.internal() ? request<{ steps: Step[] }>("GET", `${R}/sales/price?${query({ productId: id, day: documentDate })}`) : { steps: [] }
 			]);
 			if (this.row !== row) return;
-			const amount = (value: string | null, unit = facts.unit) => (some(value) ? `${showDecimal(value)} ${unit}` : `0 ${unit}`), { stock } = facts, percent = (value: string | null) => (some(value) ? `${showDecimal(value)} %` : "");
-			this.model.setProperty("/facts", {
-				stockText: stock ? [amount(stock.available), some(stock.onOrder) ? host.text("sal.line.onOrder", [amount(stock.onOrder)]) : ""].filter(Boolean).join(" · ") : "",
-				suppliers: facts.suppliers.map((x) => ({
-					...x, priceText: x.price ? host.sf.money(x.price) : "–", minimumText: some(x.minimumQuantity) ? amount(x.minimumQuantity) : "–", leadText: x.leadDays === null ? "–" : host.text("sal.line.days", [String(x.leadDays)]),
-					hint: x.blocked ? host.text("sal.line.blocked") : x.expired ? host.text("sal.line.expired") : x.preferred ? host.text("sal.line.preferred") : "", hintState: x.blocked ? "Error" : x.expired ? "Warning" : "Information"
-				})),
-				sold: facts.sold.map((x) => ({ ...x, onText: host.of.day(x.on), quantityText: amount(x.quantity, x.unit), priceText: host.sf.money(x.unitPrice), discountText: percent(x.discountPercent) }))
-			});
+			this.model.setProperty("/facts", lineFacts(host, facts));
 			this.model.setProperty("/steps", price.steps.map((x) => ({
-				result: x.result, name: [host.text(`sal.priceSource.${x.source}`), x.label].filter(Boolean).join(" · "), from: some(x.minQuantity) ? amount(x.minQuantity) : "", price: x.unitPrice === null ? "–" : host.sf.money(x.unitPrice), discount: percent(x.discountPercent), resultText: host.sf.step.call(host, x.result)
+				result: x.result, name: [host.text(`sal.priceSource.${x.source}`), x.label].filter(Boolean).join(" · "), from: some(x.minQuantity) ? amount(x.minQuantity, facts.unit) : "", price: x.unitPrice === null ? "–" : host.sf.money(x.unitPrice), discount: percent(x.discountPercent), resultText: host.sf.step.call(host, x.result)
 			})));
 		} catch (e) { host.showError(e); }
 	}

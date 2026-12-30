@@ -18,8 +18,12 @@
 - **Positionen des Voranschlags nur aus dem Artikelstamm**: Jede Position verweist auf einen aktiven Artikel, freien Text lehnt der Server ab (422 an `items/N/name`), auch die Datenbank nimmt keine neue Zeile ohne Artikel an. Bezeichnung, Artikelnummer, Einheit, Steuerklasse und Art stehen im Artikel; änderbar sind Menge, Preis und ein Zusatz (z. B. „Netzteil tauschen“). Vorgeschlagen wird der Preis des Kunden nach Rabatt, für Arbeit der Stundensatz der Reparatur. Dienstleistungen und Pauschalen legt man dafür einmal als Artikel an.
   - Unter *Reparaturen → Werkstatteinstellungen* stehen der **Artikel für Werkstattarbeit** (aktive Dienstleistung mit Einheit Stunde) und der **Artikel für die Diagnosepauschale**. Der Vorschlag setzt sie ein, Teile kommen mit ihrem eigenen Artikel. Fehlt ein Artikel, etwa bei Nebenkosten oder einer Reparaturpauschale, bleibt die Zeile stehen und nennt, wofür einer zu wählen ist.
   - Fassungen aus der Zeit vor Migration `0091_estimate_products.sql` bleiben unverändert und haben keinen Artikelverweis.
+- **Positionsblock im Reiter „Voranschläge“**: Artikelnummer eintragen und Eingabetaste, sonst Artikelsuche; Menge und Preis in der Zeile, Beschaffungsstand daneben. Jede Position hat eine eigene Seite mit Zusatz, Kosten und Marge (nur intern), Lieferanten, Bestellungen und letzten Verkäufen. Der Arbeitsstand lässt sich sichern; ausgestellte Fassungen sind nur lesbar.
+- **Teile und Voranschlag gehören zusammen**: Geplante Teile lassen sich in den Voranschlag übernehmen. Umgekehrt plant die Annahme alle lagergeführten Artikel des Voranschlags als Teile ein, reserviert Vorhandenes und meldet den Rest als Bedarf; auf Wunsch geht das schon vor der Zusage.
 - **Unterschrift zum Voranschlag**: vor Ort am Bildschirm oder in der iPhone-App, im Portal (freiwillig) oder über einen persönlichen Link ohne Anmeldung, siehe [Belege](belege.md#unterschrift).
-- **Rückgabe** mit Endprüfung, Reparaturbericht und Unterschrift. Löschung und Entsorgung nur nach protokollierter Freigabe.
+- **Endprüfung** mit einem Klick: „Endprüfung bestanden“ oder „Zurückstellen“ mit Begründung. Prüfpunkte sind freiwillig; nur ein eingetragener Fehlbefund hält auf.
+- **Abrechnung von selbst**: Mit „Abholbereit“ steht die Reparatur im Fakturavorrat, mit Bestellnummer, Anwender und Kostenstelle des Kunden. Ist keine Arbeitszeit und keine Fremdleistung erfasst, werden die Dienstleistungen des angenommenen Voranschlags berechnet. Die Angaben des Kunden lassen sich bis zum Abschluss nachtragen.
+- **Rückgabe** mit Reparaturbericht und Unterschrift. Löschung und Entsorgung nur nach protokollierter Freigabe.
 - **Wartungspläne** je Gerät, Vertrag oder Standort nach Kalender, Zählerstand („alle 25.000 Seiten“) oder Grenzwert („Toner unter 20 %“), mit Teilebedarf, Eskalation und Protokoll.
 - **Oberfläche**: Werkstatttafel, Listen, Reparaturseite, Wartungskalender, Ersatzteile, Auswertung mit Einzelnachweis, Historie am Gerät.
 - **Kundenportal**: Stand der Reparatur, Voranschlag, Löschfreigabe, Belege und freigegebene Fotos.
@@ -35,7 +39,7 @@ Der Reiter „Teile“ zeigt je Teil Menge, Stand (Bedarf, Bestellt, Eingegangen
 | Stammdaten | `repair_settings`, `repair_fault_code`, `spare_part`, `spare_part_model`, `spare_part_alternative` |
 | Vorlagen | `repair_template`, `repair_template_part` (Migration `0070_ticket_repair_plus.sql`) |
 | Reparatur | `repair_order`, `repair_event`, `repair_check`, `repair_labor`, `repair_part`, `repair_old_part`, `repair_charge`, `repair_file` |
-| Freigaben | `repair_estimate`, `repair_estimate_item`, `repair_estimate_decision`, `repair_erasure` |
+| Freigaben | `repair_estimate`, `repair_estimate_item`, `repair_estimate_decision`, `repair_erasure`; Arbeitsstand in `repair_estimate_draft`, `repair_estimate_draft_item` (0107) |
 | Hersteller und Austausch | `repair_rma`, `repair_loan`, `repair_exchange` |
 | Abschluss | `repair_handover`, `repair_paper` (festgeschriebene PDF) |
 | Wartung | `maintenance_plan` (erweitert), `maintenance_plan_part`, `maintenance_event`, `maintenance_protocol`, `asset_meter_reading` |
@@ -77,6 +81,7 @@ Alle Tabellen haben `tenant_id`, Row Level Security, zusammengesetzte Fremdschl�
 
 ## Offen
 
+- **iPhone-App:** Bestellnummer, Anwender und Kostenstelle des Kunden lassen sich dort noch nicht erfassen.
 - **Messwerte aus Monitoring** braucht ein Skript beim sendenden System; mit einem echten System ist das nicht geprüft.
 - **Meldungen an Kunden** gibt es zu Voranschlag, Abholbereitschaft und Rückgabe (siehe [Kommunikation](kommunikation.md)). Zu einer angefragten Datenlöschung steht der Hinweis nur im Kundenportal.
 - **Keine Offline-Erfassung im Web.** Etiketten liest die Kamera oder ein Handscanner; Handscanner arbeiten wie eine Tastatur; Fotos kommen über die Dateiauswahl des Geräts.

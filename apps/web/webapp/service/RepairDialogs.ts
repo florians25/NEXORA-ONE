@@ -52,6 +52,7 @@ export default class RepairDialogs {
 				{ name: "backupDuty", label: "rep.backupDuty", type: "select", options: [NONE, ...this.options("rep.backup.", ["customer", "provider", "not_needed"])] },
 				{ name: "accessDuty", label: "rep.accessDuty", type: "select", options: [NONE, ...this.options("rep.access.", ["not_needed", "customer_present", "on_request", "vault"])] }, { name: "vaultReference", label: "rep.vaultReference", maxLength: 300, hint: "rep.vaultHint", visible: "${r>/accessDuty} === 'vault'" }
 			]),
+			...block("rep.refs", (["customerOrderNo", "customerUser", "customerCostCenter"] as const).map((k): Field => ({ name: k, label: `rep.${k}`, maxLength: 100 }))),
 			...block("mb.schedule", [
 				{ name: "promisedOn", label: "rep.promisedOn", type: "date" }, { name: "desiredOn", label: "rep.desiredOn", type: "date" }, { name: "assigneeId", label: "rep.assignee", type: "select" }, { name: "priority", label: "priority", type: "select", options: this.options("priority.", ["1", "2", "3", "4"]) },
 				{ name: "storagePlace", label: "rep.storagePlace", maxLength: 100 }, ...(isNew ? [{ name: "receive", label: "rep.receiveNow", type: "check", hint: "rep.receiveHint" } satisfies Field] : [])
@@ -65,7 +66,7 @@ export default class RepairDialogs {
 		];
 	}
 	private body(v: Values): Values {
-		const texts = ["deviceName", "manufacturer", "model", "serialNumber", "serialMissingReason", "ownerName", "symptom", "accessories", "condition", "vaultReference", "internalNote", "storagePlace", "billing", "billingReason"];
+		const texts = ["deviceName", "manufacturer", "model", "serialNumber", "serialMissingReason", "ownerName", "symptom", "accessories", "condition", "vaultReference", "internalNote", "storagePlace", "customerOrderNo", "customerUser", "customerCostCenter", "billing", "billingReason"];
 		const refs = ["siteId", "contactId", "contractId", "assigneeId", "desiredOn", "promisedOn", "backupDuty", "accessDuty"];
 		return { ...Object.fromEntries(texts.map((k) => [k, v[k] ?? ""])), ...Object.fromEntries(refs.map((k) => [k, orNull(v[k])])), priority: Number(v.priority), flatPrice: v.billing === "flat" ? amount(v.flatPrice) : null, budgetLimit: amount(v.budgetLimit) };
 	}
@@ -84,7 +85,7 @@ export default class RepairDialogs {
 			options = { ...lists, assigneeId };
 			data = {
 				partnerId, partnerName: "", ciId: preset.ciId ?? "", contactId: "", siteId: "", contractId: "", deviceName: "", manufacturer: "", model: "", serialNumber: "", serialMissingReason: "", ownerName: "", symptom: "", condition: "", accessories: "", backupDuty: "", accessDuty: "", vaultReference: "", priority: "3",
-				assigneeId: "", storagePlace: "", desiredOn: "", promisedOn: "", billing: "effort", flatPrice: "", billingReason: "", budgetLimit: "", internalNote: "", receive: true, hint: this.text("rep.noSecrets"), ...found, free: !partnerId, deviceFree: !preset.ciId
+				assigneeId: "", storagePlace: "", customerOrderNo: "", customerUser: "", customerCostCenter: "", desiredOn: "", promisedOn: "", billing: "effort", flatPrice: "", billingReason: "", budgetLimit: "", internalNote: "", receive: true, hint: this.text("rep.noSecrets"), ...found, free: !partnerId, deviceFree: !preset.ciId
 			};
 		});
 		if (!loaded) return undefined;

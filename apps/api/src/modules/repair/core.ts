@@ -17,7 +17,7 @@ import { actorName, openReservations, releaseReservation, today } from "../suppl
 export interface RepairRow {
   id: string; version: number; number: string; partner_id: string; site_id: string | null; contact_id: string | null; task_id: string | null; ci_id: string | null; contract_id: string | null; service_order_id: string | null;
   device_name: string; manufacturer: string; model: string; serial_number: string; serial_missing_reason: string; owner_name: string; symptom: string; accessories: string; condition: string;
-  backup_duty: string | null; access_duty: string | null; vault_reference: string; internal_note: string; priority: number; assignee_id: string | null; storage_place: string; received_at: Date | null; desired_on: string | null; promised_on: string | null;
+  backup_duty: string | null; access_duty: string | null; vault_reference: string; internal_note: string; priority: number; assignee_id: string | null; storage_place: string; customer_order_no: string; customer_user: string; customer_cost_center: string; received_at: Date | null; desired_on: string | null; promised_on: string | null;
   status: RepairStatus; outcome: RepairOutcome | null; fault_code_id: string | null; diagnosis: string; work_summary: string; billing: RepairBilling; billing_reason: string; flat_price: string | null; diagnosis_fee: string; fee_credited: boolean; rework_of_id: string | null; pickup_reminded_at: Date | null; pickup_reminders: number;
   budget_limit: string | null; billing_generation: number; released_by_name: string; released_at: Date | null; finished_at: Date | null; closed_at: Date | null; ci_status_before: string; created_by_name: string; created_at: Date;
 }
@@ -46,7 +46,7 @@ export const touch = async (c: Client, orderId: string): Promise<number> => (awa
 
 // ── Kosten für den Kunden ──
 export interface CostLine {
-  kind: "labor" | "part" | "flat" | "charge" | "diagnosis"; source: { type: string; id: string }; productId: string | null; name: string; quantity: string; unit: string; unitCode: string; unitPrice: string; net: string; taxClass: TaxClass;
+  kind: "labor" | "part" | "flat" | "charge" | "diagnosis" | "agreed"; source: { type: string; id: string }; productId: string | null; name: string; quantity: string; unit: string; unitCode: string; unitPrice: string; net: string; taxClass: TaxClass;
   /** eigene Kosten, null = unbekannt */
   cost: string | null; day: string; blocked?: string;
 }
@@ -79,6 +79,12 @@ export async function costLines(c: Client, o: RepairRow, outcome: RepairOutcome 
         net: price.amount, taxClass: "standard", cost: l.cost, day: l.day, ...(l.hourly_rate === null ? { blocked: "Stundensatz der Werkstatt fehlt" } : {}),
       });
     }
+    // Ohne erfasste Arbeitszeit und Fremdleistung gelten die Dienstleistungen des angenommenen Voranschlags; sonst fehlte die Arbeit auf der Rechnung. Versand kommt hinzu, alles andere ersetzt sie
+    if (!(await c.query("SELECT 1 FROM repair_labor WHERE order_id = $1 UNION ALL SELECT 1 FROM repair_charge WHERE order_id = $1 AND kind <> 'shipping' LIMIT 1", [o.id])).rowCount)
+      for (const x of (await c.query(
+        `SELECT i.id, i.product_id, i.name, i.unit, i.quantity::text, i.unit_price::text, i.net_amount::text AS net, i.tax_class, coalesce(p.unit_code, 'C62') AS unit_code FROM repair_estimate_item i LEFT JOIN product p ON p.id = i.product_id
+         WHERE i.kind IN ('labor', 'flat') AND i.estimate_id = (SELECT id FROM repair_estimate WHERE order_id = $1 AND status = 'accepted' ORDER BY revision DESC LIMIT 1) ORDER BY i.position`, [o.id])).rows)
+        lines.push({ kind: "agreed", source: { type: "repair_estimate_item", id: x.id }, productId: x.product_id, name: x.name, quantity: x.quantity, unit: x.unit, unitCode: x.unit_code, unitPrice: x.unit_price, net: x.net, taxClass: x.tax_class, cost: null, day });
     for (const x of (await c.query(
       `SELECT s.id, s.product_id, s.name, s.unit, s.unit_price::text, (CASE WHEN $2 THEN s.issued ELSE greatest(s.quantity, s.issued) END)::text AS quantity, p.unit_code, p.tax_class,
               (SELECT CASE WHEN count(*) = count(m.unit_cost) THEN coalesce(sum(round(CASE WHEN m.kind = 'issue_return' THEN -m.quantity ELSE m.quantity END * m.unit_cost, 2)), 0) END FROM stock_movement m
@@ -115,7 +121,6 @@ export async function facts(c: Client, o: RepairRow): Promise<RepairFacts & { ap
             (SELECT count(*)::int FROM repair_check WHERE order_id = $1 AND required AND result = 'open' AND phase = 'diagnosis') AS diagnosis,
             (SELECT count(*)::int FROM repair_check WHERE order_id = $1 AND required AND result = 'open' AND phase = 'quality') AS quality,
             (SELECT count(*)::int FROM repair_check WHERE order_id = $1 AND required AND result = 'failed' AND phase = 'quality') AS "failedChecks",
-            (SELECT count(*)::int FROM repair_check WHERE order_id = $1 AND phase = 'quality') AS "qualityChecks",
             (SELECT count(*)::int FROM repair_rma WHERE order_id = $1 AND status NOT IN ('closed', 'rejected', 'cancelled')) AS "openRma",
             (SELECT count(*)::int FROM repair_loan WHERE order_id = $1 AND returned_on IS NULL) AS "openLoans",
             (SELECT count(*)::int FROM repair_old_part WHERE order_id = $1 AND settled_at IS NULL) AS "openOldParts",
@@ -140,7 +145,7 @@ async function settle(c: Client, p: Principal, o: RepairRow, outcome: RepairOutc
     `SELECT 1 FROM repair_labor l JOIN billable_item b ON b.source_type = 'time_entry' AND b.source_id = l.time_entry_id WHERE l.order_id = $1 AND b.status <> 'cancelled' AND b.net_amount > 0 LIMIT 1`, [o.id])).rowCount) throw new AppError(409, "REPAIR_TIME_BILLED");
   for (const l of await costLines(c, o, outcome))
     await addBillable(c, p, {
-      partnerId: o.partner_id, source: { ...l.source, key: `g${o.billing_generation}` }, reference: { type: "repair", id: o.id, label: o.number }, productId: l.productId, name: l.name, description: `Reparatur ${o.number}, ${o.device_name}`.slice(0, 500),
+      partnerId: o.partner_id, source: { ...l.source, key: `g${o.billing_generation}` }, reference: { type: "repair", id: o.id, label: o.number }, productId: l.productId, name: l.name, description: `Reparatur ${o.number}, ${o.device_name}${o.serial_number ? `, Seriennummer ${o.serial_number}` : ""}`.slice(0, 500),
       serviceFrom: l.day, serviceTo: l.day, quantity: l.quantity, unit: l.unit, unitCode: l.unitCode, unitPrice: l.unitPrice, taxClass: l.taxClass, costAmount: l.cost, ...(l.blocked ? { blockReason: l.blocked } : {}),
     });
 }

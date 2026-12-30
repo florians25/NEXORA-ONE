@@ -43,7 +43,7 @@ import XCTest
         confirm("Sichern", in: app)
         toTop(app)
         press("Zur Endprüfung", in: app)
-        XCTAssertTrue(text("Es fehlt: Endprüfung", in: app).waitForExistence(timeout: 20))
+        XCTAssertTrue(app.buttons["Abholbereit melden"].waitForExistence(timeout: 20))
         openSheet("Prüfung hinzufügen", in: app)
         write("Bedienung am Rand", into: "Was wird geprüft?", in: app)
         confirm("Sichern", in: app)

@@ -143,6 +143,7 @@
 				<VBox id="rail" renderType="Bare" class="nxStack nxWorkSide nxRail"><VBox id="customerCard" renderType="Bare" class="nxCard">
 						<Title text="{i18n>customer}" level="H2"/>
 						<Link text="{t>/Partner/Name}" press=".onOpenPartner" emphasized="true"/>
+						<Text class="nxMuted" text="{i18n>rep.partnerNumber} {t>/Partner/Number}" visible="{= !!${t>/internal} &amp;&amp; !!${t>/Partner/Number} }"/>
 						<Text visible="{= !!${t>/Site} }" text="{t>/Site/Name}"/>
 						<Text class="nxMuted" visible="{= !!${t>/Site} }" text="{parts: ['t>/Site/Street', 't>/Site/PostalCode', 't>/Site/City', 't>/Site/Country'], formatter: '.siteAddress'}"/>
 						<VBox renderType="Bare" class="nxContact" visible="{= !!${t>/Contact} }">
@@ -152,6 +153,10 @@
 							<Link text="{t>/Contact/Mobile}" href="{path: 't>/Contact/Mobile', formatter: '.tel'}" visible="{= !!${t>/Contact/Mobile} }" ariaLabelledBy="callLabel"/>
 							<Link text="{t>/Contact/Email}" href="{parts: ['t>/Contact/Email', 't>/Number', 't>/Title'], formatter: '.mail'}" visible="{= !!${t>/Contact/Email} }" ariaLabelledBy="mailLabel"/>
 							<ObjectStatus text="{i18n>mbx.undeliverable}" state="Error" icon="sap-icon://email" visible="{= !!${t>/contactUndeliverable} }"/>
+						</VBox>
+						<VBox renderType="Bare" class="nxContact" visible="{= !!${t>/internal} &amp;&amp; !${t>/Contact} }">
+							<Link text="{t>/Partner/Phone}" href="{path: 't>/Partner/Phone', formatter: '.tel'}" visible="{= !!${t>/Partner/Phone} }" ariaLabelledBy="callLabel"/>
+							<Link text="{t>/Partner/Email}" href="{parts: ['t>/Partner/Email', 't>/Number', 't>/Title'], formatter: '.mail'}" visible="{= !!${t>/Partner/Email} }" ariaLabelledBy="mailLabel"/>
 						</VBox>
 						<core:InvisibleText id="callLabel" text="{i18n>tk.call}"/><core:InvisibleText id="mailLabel" text="{i18n>tk.mail}"/>
 						<Text class="nxMuted" text="{i18n>tk.noContact}" visible="{= !!${t>/internal} &amp;&amp; !${t>/Contact} }"/>

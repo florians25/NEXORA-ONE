@@ -32,6 +32,7 @@
 							<Text text="{b>title}" class="nxBillMain"/>
 							<Link text="{b>sourceText}" visible="{= !!${b>group} &amp;&amp; !!${b>route} }" press=".onOpenSource" wrapping="true"/>
 							<Text class="nxMuted" text="{b>sourceText}" visible="{= !!${b>group} &amp;&amp; !${b>route} &amp;&amp; !!${b>sourceText} }"/>
+							<Text class="nxMuted" text="{b>refsText}" visible="{= !!${b>refsText} }"/>
 							<Text class="nxMuted" text="{b>description}" visible="{= !${b>group} &amp;&amp; !!${b>description} }"/>
 							<Text class="nxMuted salLineSum" text="{b>volume}"/>
 							<HBox renderType="Bare" wrap="Wrap" class="mcInline" visible="{= !${b>group} &amp;&amp; ${b>status} !== 'open' }"><ObjectStatus text="{b>stateText}" state="{= ${b>status} === 'blocked' ? 'Warning' : 'Information' }"/><Link text="{i18n>fin.openDraft}" visible="{= !!${b>invoiceId} }" press=".onOpenInvoice" app:id="{b>invoiceId}"/></HBox>

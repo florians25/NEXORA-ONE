@@ -1,20 +1,19 @@
-import { addDays, decodeXml, localDay, parseXml, readEInvoice, writeCii, writeUbl, xmlAll, xmlText } from "@nexora/domain";
+import { decodeXml, localDay, parseXml, readEInvoice, writeCii, writeUbl, xmlAll, xmlText } from "@nexora/domain";
 import { afterAll, beforeAll, expect, test } from "vitest";
 import { ublCases } from "../../../packages/domain/test/ubl-cases.ts";
 import { checkXml } from "../src/modules/finance/validator.ts";
 import { startTestSystem, type TestClient } from "./harness.ts";
 
 type Json = any; // eslint-disable-line @typescript-eslint/no-explicit-any
-let sys: Awaited<ReturnType<typeof startTestSystem>>, owner: TestClient, books: TestClient, customer: TestClient, bakery: string;
+let sys: Awaited<ReturnType<typeof startTestSystem>>, books: TestClient, customer: TestClient, bakery: string;
 const F = "/api/v1/finance", I = "/api/v1/invoices", today = localDay(Date.now(), "Europe/Berlin"), etag = (x: Json) => ({ "if-match": `W/"${x.version}"` });
 const ok = async (r: Promise<{ status: number; body: Json }>, status = 200) => { const x = await r; expect(x.status, JSON.stringify(x.body)).toBe(status); return x.body; };
 const tools = process.env.EINVOICE_TOOLS_DIR, kosit = (xml: Buffer) => checkXml({ directory: tools!, java: process.env.EINVOICE_JAVA ?? "java" }, xml);
 
 beforeAll(async () => {
   sys = await startTestSystem();
-  [owner, books, customer] = await Promise.all(["inhaber@nordlicht.example", "buchhaltung@nordlicht.example", "mara@lindental.example"].map((x) => sys.login(x))) as [TestClient, TestClient, TestClient];
+  [books, customer] = await Promise.all(["buchhaltung@nordlicht.example", "mara@lindental.example"].map((x) => sys.login(x))) as [TestClient, TestClient];
   bakery = (await sys.owner.query("SELECT id FROM business_partner WHERE name = 'Bäckerei Lindental GmbH'")).rows[0].id;
-  await ok(owner.call("POST", `${F}/release`, { advisorName: "Test-Steuerberatung", approvedOn: addDays(today, -100), scope: "Testfreigabe", scheme: "regular", accounting: "accrual", treatments: ["standard", "reduced"], confirmed: true }), 201);
   await sys.worker.drain();
 }, 60_000);
 afterAll(() => sys.stop());

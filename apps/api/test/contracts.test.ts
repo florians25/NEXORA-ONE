@@ -698,7 +698,6 @@ describe("Aufladung über das Finanzmodul", () => {
     return { partner, k, a };
   };
   beforeAll(async () => {
-    ok(await nord.call("POST", `${F}/release`, { advisorName: "Test-Steuerberatung", approvedOn: "2025-01-01", scope: "Testfreigabe für automatisierte Prüfungen", scheme: "regular", accounting: "accrual", treatments: ["standard"], confirmed: true }));
   });
 
   test("Teilzahlungen schreiben anteilig und genau einmal gut; Rücklastschrift nimmt nur ihren Teil zurück", async () => {

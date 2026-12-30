@@ -8,7 +8,8 @@ import MessageToast from "sap/m/MessageToast";
 import type Control from "sap/ui/core/Control";
 import type VBox from "sap/m/VBox";
 import type DynamicPage from "sap/f/DynamicPage";
-import type { Repair as Doc, Transition } from "../model/repairTypes";
+import type { Estimate, Repair as Doc, Transition } from "../model/repairTypes";
+import salesFormatter from "../model/salesFormatter";
 import { toDecimal } from "../model/supplyFormatter";
 import { request } from "../service/Api";
 import { addDocumentSection, loadDocumentSection } from "../service/documents";
@@ -25,6 +26,7 @@ import { etag, NONE } from "../service/SupplyDialogs";
 import { R } from "./OrderBase";
 import { openRecord, type Field, type Option } from "./RecordDialog";
 import PartsFlow from "./PartsFlow";
+import RepairLines from "./RepairLines";
 import RepairService from "./RepairService";
 
 /** Diese Schritte verlangen eine Begründung. */
@@ -42,21 +44,24 @@ const asksWork = (t?: Transition) => t?.to === "quality" && t.issues.length === 
 export default class Repair extends RepairService {
 	private readonly forms = new RepairDialogs(this);
 	private flow: PartsFlow | undefined;
+	private lines: RepairLines;
 
 	onInit() {
 		const sections = this.addSections();
 		addRelated(this, 0);
+		this.lines = new RepairLines(this);
 		if (this.may("stock.read")) this.flow = new PartsFlow(this, this.byId("partsHost") as VBox, () => this.reload(), {
 			parts: () => this.repair().parts, add: () => void this.addPart(), issue: (x) => void this.issuePart(x), edit: (x) => { this.editPart(x); }, cover: (x) => { this.coverPart(x); }, label: (x) => { this.labelPart(x); }
 		});
-		for (const id of ["deviceCard", "moneyCard", "intakeCard"]) foldCard(this, `repair-${id}`, this.byId(id) as VBox, true);
+		for (const id of ["deviceCard", "refsCard", "moneyCard", "datesCard", "intakeCard"]) foldCard(this, `repair-${id}`, this.byId(id) as VBox, true);
 		this.page("repair", "repairs", async (o: Doc) => {
 			await sections;
 			const next = o.transitions.find((t) => t.to === this.following(o));
 			const settled = SETTLED.includes(o.status), write = this.may("repair.write");
 			return {
 				...overrunTexts(this, o.overrun), ...billing(this, o, settled), tab: shownTab(this, "d", o.id), steps: this.steps(o),
-				estimates: o.estimates.map((e) => ({ ...e, signatureText: signatureText(this, e.signature) })), settled, write, editable: write && !settled, partsEditable: write && !settled && o.status !== "registered", next: write && next ? next.to : "", nextOpen: !!next && (!next.issues.length || next.to === "waiting_approval" || asksWork(next)), nextText: next ? this.text(`rep.do.${next.to}`) : "", moreSteps: write && o.transitions.length > 1,
+				estimates: o.estimates.map((e) => ({ ...e, signatureText: signatureText(this, e.signature) })), settled, write, refsEditable: write && !["closed", "cancelled"].includes(o.status), makeText: [o.manufacturer, o.model].filter(Boolean).join(" "), editable: write && !settled, partsEditable: write && !settled && o.status !== "registered", next: write && next ? next.to : "", nextOpen: !!next && (!next.issues.length || next.to === "waiting_approval" || asksWork(next)), nextText: next ? this.doing(o, next.to) : "", moreSteps: write && o.transitions.length > 1,
+				unplanned: this.unplanned(o),
 				missing: next?.issues.length && !asksWork(next) ? this.text("rep.missingFor", [this.rf.status.call(this, next.to), next.issues.map((i) => this.text(`rep.issue.${i}`)).join(" · ")]) : "",
 				pickup: o.status === "ready" ? [this.rf.readySince.call(this, o.finishedAt), o.pickupReminders ? this.text("rep.remindedTimes", [String(o.pickupReminders), this.formatter.dateTime(o.pickupRemindedAt!)]) : ""].filter(Boolean).join(", ") : "",
 				rework: o.reworkOf ? this.text("rep.reworkOf", [o.reworkOf.number]) : o.reworkCandidate && write ? this.text("rep.reworkHint", [this.formatter.day(o.reworkCandidate.finishedOn), o.reworkCandidate.number]) : "",
@@ -64,11 +69,16 @@ export default class Repair extends RepairService {
 			};
 		}, "repair");
 		const load = this.reload;
-		this.reload = async () => { await load(); if (this.json("d").getProperty("/state") === "ready") { calmActions((this.byId("page") as DynamicPage).getTitle().getActions() as Control[]); void loadDocumentSection(this, "repair", this.key, () => this.repair().partnerId); void this.showReach(); void this.flow?.load({ kind: "repair", id: this.key, editable: !!this.json("d").getProperty("/partsEditable") }); } };
+		this.reload = async () => { await load(); if (this.json("d").getProperty("/state") === "ready") await this.lines.load(this.repair(), this.mayEstimate()); if (this.json("d").getProperty("/state") === "ready") { calmActions((this.byId("page") as DynamicPage).getTitle().getActions() as Control[]); void loadDocumentSection(this, "repair", this.key, () => this.repair().partnerId); void this.showReach(); void this.flow?.load({ kind: "repair", id: this.key, editable: !!this.json("d").getProperty("/partsEditable") }); } };
 	}
 	private async showReach() {
 		const id = this.key, text = ["closed", "cancelled"].includes(this.repair().status) ? "" : await reachText(this, "repairId", id);
 		if (id === this.key) this.json("d").setProperty("/reach", text);
+	}
+	/** Teile der offenen oder angenommenen Fassung, die an der Reparatur noch nicht oder zu knapp geplant sind */
+	private unplanned(o: Doc) {
+		const e = o.estimates.find((x) => ["sent", "accepted"].includes(x.status)), names = (e?.items ?? []).filter((x) => x.stocked && !(Number(o.parts.find((p) => p.productId === x.productId)?.quantity ?? 0) >= Number(x.quantity))).map((x) => x.name);
+		return names.length && this.may("stock.write") && this.may("repair.write") && !SETTLED.includes(o.status) ? this.text("rep.lines.toPlan", [String(e!.revision), names.join(", ")]) : "";
 	}
 	private steps(o: Doc) {
 		const at = STEPS.indexOf(o.status === "external" ? "in_repair" : o.status), all = o.status === "closed";
@@ -115,6 +125,15 @@ export default class Repair extends RepairService {
 	onOverrunInformed() { const o = this.repair(); void this.after(informOverrun(this, (body) => this.post(`repairs/${o.id}/estimate-overrun/informed`, body, o.version))); }
 	onOpenRework() { const o = this.repair(); this.router().navTo("repair", { id: (o.reworkOf ?? o.reworkCandidate)!.id }); }
 	onRemindPickup() { const o = this.repair(); void this.after(this.run(() => this.post(`repairs/${o.id}/pickup-reminder`, {}, o.version))); }
+	/** Bestellnummer, Anwender und Kostenstelle kommen oft erst nach der Arbeit; sie gehen auch dann noch */
+	onEditRefs() {
+		const o = this.repair(), names = ["customerOrderNo", "customerUser", "customerCostCenter"] as const;
+		void this.after(openRecord(this, {
+			title: this.text("rep.refs"), data: { hint: this.text("rep.refsHint"), ...Object.fromEntries(names.map((k) => [k, o[k]])) },
+			fields: [{ name: "hint", label: "rep.note", type: "strip", hint: "info" }, ...names.map((k): Field => ({ name: k, label: `rep.${k}`, maxLength: 100 }))],
+			save: (v) => request("PATCH", `${R}/repairs/${o.id}`, Object.fromEntries(names.map((k) => [k, v[k] ?? ""])), etag(o.version))
+		}));
+	}
 	onRecordDevice() {
 		const o = this.repair();
 		void this.after(openRecord(this, {
@@ -142,14 +161,54 @@ export default class Repair extends RepairService {
 	onNext() { void this.step(this.json("d").getProperty("/next") as string); }
 	onMore(event: Button$PressEvent) {
 		const button = event.getSource(), next = this.json("d").getProperty("/next") as string;
-		const menu = new Menu({ items: this.repair().transitions.filter((t: Transition) => t.to !== next).map((t) => new MenuItem({ text: this.text(`rep.do.${t.to}`), press: () => void this.step(t.to) })), closed: () => setTimeout(() => menu.destroy()) });
+		const menu = new Menu({ items: this.repair().transitions.filter((t: Transition) => t.to !== next && !(this.repair().status === "quality" && t.to === "in_repair")).map((t) => new MenuItem({ text: this.doing(this.repair(), t.to), press: () => void this.step(t.to) })), closed: () => setTimeout(() => menu.destroy()) });
 		button.addDependent(menu);
 		menu.openBy(button);
 	}
+	onPutBack() { void this.step("in_repair"); }
+	/** In der Endprüfung gibt es nur zwei Wege: durchbuchen oder zurückstellen */
+	private doing(o: Doc, to: string) { return this.text(o.status === "quality" ? (to === "ready" ? "rep.do.passed" : "rep.do.putBack") : `rep.do.${to}`); }
+	// ── Voranschlag ──
+	/** Bis zur Endprüfung lässt sich eine neue Fassung ausstellen */
+	mayEstimate() { return !!this.json("d").getProperty("/partsEditable") && !["received", "quality"].includes(this.repair().status); }
+	share = salesFormatter.percent;
+	repairNumber() { return this.repair().number; }
+	/** Der Schritt „Voranschlag senden“ führt zuerst zu den Positionen; stehen sie schon da, wird ausgestellt */
+	private estimate() {
+		const d = this.json("d");
+		if (d.getProperty("/tab") === "estimates") { this.onEstimateIssue(); return; }
+		d.setProperty("/tab", "estimates");
+	}
+	onEstimateIssue() {
+		const o = this.repair(), items = this.lines.issue();
+		if (!items) { this.lines.onChange(); MessageToast.show(this.text(this.lines.rows().length ? "sal.checkLines" : "rep.lines.empty"), { duration: 5000 }); return; }
+		void this.after(openRecord(this, {
+			title: this.text("rep.estimateSend"), saveText: this.text("rep.estimateSend"), page: false, data: { hint: this.text("rep.estimateHint"), validUntil: "", note: "" },
+			fields: [{ name: "hint", label: "rep.note", type: "strip", hint: "info" }, { name: "validUntil", label: "rep.validUntil", type: "date" }, { name: "note", label: "rep.estimateNote", type: "area" }],
+			save: async (v) => { await this.post(`repairs/${o.id}/estimates`, { ...(v.validUntil ? { validUntil: v.validUntil } : {}), note: v.note, items }, o.version); this.lines.issued(); }
+		}));
+	}
+	onEstimateShow(event: { getSource(): unknown }) { void this.lines.choose(this.row<Estimate>(event.getSource() as Control)); }
+	onEstimateStart() { void this.lines.start(); }
+	onEstimateResume() { void this.lines.resume(); }
+	onEstimateSuggest() { void this.lines.suggest(); }
+	onEstimateTakeParts() { void this.lines.takeParts(); }
+	/** Teile des Voranschlags vor der Zusage einplanen: reservieren oder als Bedarf melden */
+	onPlanParts() { void this.change(() => this.post(`repairs/${this.key}/estimate-parts`)); }
+	onLineNumber(event: Parameters<RepairLines["onNumber"]>[0]) { void this.lines.onNumber(event); }
+	onLineSearch(event: Parameters<NonNullable<RepairLines["onSearch"]>>[0]) { this.lines.onSearch(event); }
+	onLineNext() { this.lines.onNext(); }
+	onLineDrop(event: Parameters<RepairLines["onDrop"]>[0]) { this.lines.onDrop(event); }
+	onLineChange() { this.lines.onChange(); }
+	onLineDetail(event: { getSource(): unknown }) { this.lines.onDetail(event); }
+	onLineMenu(event: Parameters<RepairLines["onMenu"]>[0]) { this.lines.onMenu(event); }
+	onLineSave() { void this.lines.onSave(); }
+	onLineDiscard() { void this.lines.onDiscard(); }
+
 	private async step(to: string) {
 		const o = this.repair(), back = to === "in_repair" && ["ready", "quality"].includes(o.status);
 		if (to === "handed_over") { await this.handover(); this.offerTicket(); return; }
-		if (to === "waiting_approval" && !o.estimates.some((e) => e.status === "sent")) { await this.onEstimate(); return; }
+		if (to === "waiting_approval" && !o.estimates.some((e) => e.status === "sent")) { this.estimate(); return; }
 		let version = o.version;
 		const move = (body: object = {}) => this.post(`repairs/${o.id}/status`, { status: to, ...body }, version);
 		// Erst die Arbeit festhalten, dann den Status setzen; beim zweiten Versuch gilt der neue Stand
@@ -164,7 +223,7 @@ export default class Repair extends RepairService {
 				title: this.text("rep.do.ready"), data: { hint: this.text("rep.outcomeHint"), outcome: "no_fault", note: "", workSummary: "" }, fields: [{ name: "hint", label: "rep.note", type: "strip" }, { name: "outcome", label: "rep.outcomeLabel", type: "select", options: this.options("rep.outcome.", ["no_fault", "not_repairable", "declined"]) }, { name: "note", label: "pur.reason", type: "area", required: true }, ...work],
 				save: async (v) => { await document(v.workSummary); return move({ outcome: v.outcome, note: v.note }); }
 			}));
-		} else if (back || NEEDS_NOTE.includes(to)) await this.after(this.supply.reason(this.text(`rep.do.${to}`), (note) => move({ note }), back && o.status === "ready" ? { warning: this.text("rep.reopenHint") } : {}));
+		} else if (back || NEEDS_NOTE.includes(to)) await this.after(this.supply.reason(this.doing(o, to), (note) => move({ note }), back && o.status === "ready" ? { warning: this.text("rep.reopenHint") } : {}));
 		else await this.change(() => move());
 	}
 

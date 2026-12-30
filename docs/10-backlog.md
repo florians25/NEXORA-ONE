@@ -26,7 +26,7 @@ Nur Offenes, Reihenfolge = Priorität; Erledigtes steht in [STATUS](../STATUS.md
 ## Nur mit Hilfe von außen
 
 - App auf echten Geräten und TestFlight: Apple-Entwicklerkonto (F-02)
-- Freigabe durch Steuerberatung, Rechtsprüfung für Verbraucher, Datenschutz und Arbeitsrecht
+- Prüfung durch Steuerberatung, Rechtsprüfung für Verbraucher, Datenschutz und Arbeitsrecht
 - Probeimport bei DATEV und einer Bank, echtes Entra-Verzeichnis, echtes Überwachungssystem
 - Externer Sicherheitstest, manuelle Prüfung mit Vorleseprogramm, Fachabnahme
 

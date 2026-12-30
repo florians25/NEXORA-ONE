@@ -3,21 +3,13 @@
 		<f:title><f:DynamicPageTitle><f:heading><Title text="{i18n>fin.settings}" level="H1"/></f:heading></f:DynamicPageTitle></f:title>
 		<f:content>
 			<IconTabBar id="tabs" selectedKey="{s>/tab}" select=".onTab" expandable="false" busy="{s>/loading}" busyIndicatorDelay="400"><items>
-				<IconTabFilter key="release" text="{i18n>fin.tab.release}">
+				<IconTabFilter key="tax" text="{i18n>fin.tab.tax}">
 					<VBox renderType="Bare" class="nxStack">
-						<MessageStrip type="Warning" showIcon="true" visible="{= !${s>/release} }" text="{i18n>fin.locked}"/>
-						<VBox renderType="Bare" class="nxCard nxStack" visible="{= !!${s>/release} }"><Title text="{i18n>fin.releaseActive}" level="H2"/><ObjectStatus icon="sap-icon://accept" state="Success" text="{s>/release/advisorName}, {path: 's>/release/approvedOn', formatter: '.ff.day'}"/><Text text="{s>/release/scope}" renderWhitespace="true"/><Text class="nxMuted" text="{path: 's>/release/scheme', formatter: '.ff.scheme'}, {path: 's>/release/accounting', formatter: '.ff.accounting'} · {path: 's>/release/treatments', formatter: '.ff.treatments'}"/><Button text="{i18n>fin.revokeRelease}" press=".onRevoke" visible="{= !!${s>/owner} }"/></VBox>
-						<Button id="enterRelease" text="{i18n>fin.enterRelease}" type="Emphasized" press=".onRelease" visible="{= !${s>/release} &amp;&amp; !!${s>/owner} }"/>
-						<Text text="{i18n>fin.ownerOnly}" class="nxMuted" visible="{= !${s>/owner} }"/>
+						<MessageStrip type="Information" showIcon="true" text="{i18n>fin.taxHint}"/>
 						<Table id="periodsTable" autoPopinMode="true" noDataText="{i18n>fin.noTaxPeriods}" ariaLabelledBy="periodsTitle" items="{path: 's>/periods', templateShareable: false}">
 							<headerToolbar><OverflowToolbar><Title id="periodsTitle" text="{i18n>fin.taxPeriods}" level="H2"/><ToolbarSpacer/><Button text="{i18n>fin.addTaxPeriod}" press=".onAddPeriod" visible="{= !!${session>/can/finance_write} }"/></OverflowToolbar></headerToolbar>
 							<columns><Column importance="High"><Text text="{i18n>fin.validFrom}"/></Column><Column importance="High"><Text text="{i18n>fin.taxScheme}"/></Column><Column importance="Medium"><Text text="{i18n>fin.accountingMode}"/></Column><Column importance="Low"><Text text="{i18n>fin.note}"/></Column><Column popinDisplay="WithoutHeader" importance="High" width="4rem"><HBox renderType="Bare"><core:InvisibleText text="{i18n>fin.actions}"/></HBox></Column></columns>
 							<items><ColumnListItem><Text text="{path: 's>validFrom', formatter: '.ff.day'}"/><Text text="{path: 's>scheme', formatter: '.ff.scheme'}"/><Text text="{path: 's>accounting', formatter: '.ff.accounting'}"/><Text text="{s>note}"/><Button icon="sap-icon://delete" type="Transparent" tooltip="{i18n>delete}: {path: 's>validFrom', formatter: '.ff.day'}" press=".onRemovePeriod" visible="{= !!${s>removable} &amp;&amp; !!${session>/can/finance_write} }"/></ColumnListItem></items>
-						</Table>
-						<Table autoPopinMode="true" noDataText="{i18n>fin.noReleases}" ariaLabelledBy="releasesTitle" items="{path: 's>/releases', templateShareable: false}">
-							<headerToolbar><Toolbar><Title id="releasesTitle" text="{i18n>fin.releaseHistory}" level="H2"/></Toolbar></headerToolbar>
-							<columns><Column importance="High"><Text text="{i18n>fin.advisor}"/></Column><Column importance="High"><Text text="{i18n>fin.scope}"/></Column><Column importance="Medium"><Text text="{i18n>fin.enteredBy}"/></Column><Column importance="High"><Text text="{i18n>status}"/></Column></columns>
-							<items><ColumnListItem><ObjectIdentifier title="{s>advisorName}" text="{path: 's>approvedOn', formatter: '.ff.day'}"/><Text text="{s>scope}"/><Text text="{s>enteredBy}, {path: 's>createdAt', formatter: '.ff.dateTime'}"/><VBox><ObjectStatus text="{= ${s>revokedAt} ? ${i18n>fin.revoked} : ${i18n>fin.active} }" state="{= ${s>revokedAt} ? 'None' : 'Success' }"/><Text class="nxMuted" text="{s>revokeReason}" visible="{= !!${s>revokeReason} }"/></VBox></ColumnListItem></items>
 						</Table>
 					</VBox>
 				</IconTabFilter>

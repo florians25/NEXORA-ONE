@@ -51,7 +51,7 @@ Externe erreichen Angebote ausschließlich über `/api/v1/portal/quotes…` mit 
 - Die Form steht mit der Nummer fest. Kennzahlen, Freigaberegeln und Abläufe behandeln Kostenvoranschläge wie Angebote.
 - Mit dem Versand ist eine Fassung fest. Die Annahme hält Name, Zeitpunkt, Fassung, gewählte Optionen und SHA-256 des PDF fest; stimmt die Prüfsumme nicht, wird sie abgelehnt.
 - Die Annahme setzt die verknüpfte Verkaufschance auf gewonnen.
-- Steuerbeträge in Angebot und Auftrag sind eine Vorschau. Maßgeblich ist die Rechnung; fachliche Prüfung und Freigabe durch die Steuerberatung stehen aus.
+- Steuerbeträge in Angebot und Auftrag sind eine Vorschau. Maßgeblich ist die Rechnung; die fachliche Prüfung durch eine Steuerberatung steht aus.
 - Die Antwort des Kunden auf ein Angebot erhält die zuständige Person, sonst alle mit `sales.write`: in der Glocke und per E-Mail nach eigener Einstellung.
 - E-Mails laufen nur über das Kommunikationsmodul und werden erst nach dessen Freischaltung versendet.
 

@@ -12,8 +12,6 @@ export interface SensitiveRoute { method: Method; url: string; reason: "invoice"
  */
 export const SENSITIVE_ROUTES: readonly SensitiveRoute[] = [
   // Rechnungsfreigabe-Tor
-  { method: "POST", url: "/api/v1/finance/release", reason: "invoice" },
-  { method: "POST", url: "/api/v1/finance/release/revoke", reason: "invoice" },
   // Bankdaten und Zahlungsdateien
   { method: "POST", url: "/api/v1/finance/bank-accounts", reason: "bank" },
   { method: "PATCH", url: "/api/v1/finance/bank-accounts/:id", reason: "bank" },

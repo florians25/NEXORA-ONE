@@ -18,7 +18,6 @@
 		</FlexBox></f:DynamicPageHeader></f:header>
 		<f:content>
 			<VBox renderType="Bare" class="nxStack" busy="{d>/loading}" busyIndicatorDelay="400">
-				<MessageStrip type="Warning" showIcon="true" visible="{= ${d>/counts/released} === false }" text="{i18n>fin.locked}"><link><Link text="{i18n>fin.openRelease}" press=".onFinanceNavLink" app:to="finSettings"/></link></MessageStrip>
 				<MessageStrip type="Warning" showIcon="true" visible="{= ${d>/counts/taxOpen} > 0 }" text="{i18n>fin.taxOpen}: {d>/counts/taxOpen}"/>
 				<MessageStrip type="Information" showIcon="true" visible="{= !!${d>/smallBusiness} }" text="{d>/smallText}"/>
 				<Table id="todo" contextualWidth="Auto" noDataText="{i18n>fin.nothingToDo}" ariaLabelledBy="todoTitle" items="{path: 'd>/todo', templateShareable: false}">

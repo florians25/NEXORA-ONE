@@ -21896,7 +21896,7 @@
     },
     "/api/v1/finance/settings": {
       "get": {
-        "summary": "Finanzeinstellungen mit Steuerzeiträumen, Freigaben, Regeln und Quellen",
+        "summary": "Finanzeinstellungen mit Steuerzeiträumen, Regeln und Quellen",
         "tags": [
           "finance"
         ],
@@ -22066,133 +22066,6 @@
             "required": true
           }
         ],
-        "responses": {
-          "200": {
-            "description": "Default Response"
-          }
-        }
-      }
-    },
-    "/api/v1/finance/release": {
-      "post": {
-        "summary": "Dokumentierte Freigabe der Steuerberatung eintragen (nur Inhaber); erst danach lassen sich Rechnungen festschreiben",
-        "tags": [
-          "finance"
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "additionalProperties": false,
-                "required": [
-                  "advisorName",
-                  "approvedOn",
-                  "scope",
-                  "scheme",
-                  "accounting",
-                  "treatments",
-                  "confirmed"
-                ],
-                "properties": {
-                  "advisorName": {
-                    "type": "string",
-                    "minLength": 3,
-                    "maxLength": 200
-                  },
-                  "approvedOn": {
-                    "type": "string",
-                    "format": "date"
-                  },
-                  "scope": {
-                    "type": "string",
-                    "minLength": 10,
-                    "maxLength": 4000
-                  },
-                  "scheme": {
-                    "type": "string",
-                    "enum": [
-                      "regular",
-                      "small_business"
-                    ]
-                  },
-                  "accounting": {
-                    "type": "string",
-                    "enum": [
-                      "accrual",
-                      "cash"
-                    ]
-                  },
-                  "treatments": {
-                    "type": "array",
-                    "minItems": 1,
-                    "uniqueItems": true,
-                    "items": {
-                      "type": "string",
-                      "enum": [
-                        "standard",
-                        "reduced",
-                        "small_business",
-                        "reverse_charge_domestic",
-                        "eu_service",
-                        "eu_supply",
-                        "third_country_service",
-                        "export",
-                        "exempt",
-                        "not_taxable",
-                        "in_eu_service",
-                        "in_eu_acquisition",
-                        "in_foreign_service",
-                        "in_domestic"
-                      ]
-                    }
-                  },
-                  "confirmed": {
-                    "type": "boolean",
-                    "enum": [
-                      true
-                    ]
-                  }
-                }
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Default Response"
-          }
-        }
-      }
-    },
-    "/api/v1/finance/release/revoke": {
-      "post": {
-        "summary": "Freigabe widerrufen (nur Inhaber); weitere Rechnungen sind danach gesperrt",
-        "tags": [
-          "finance"
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "additionalProperties": false,
-                "required": [
-                  "reason"
-                ],
-                "properties": {
-                  "reason": {
-                    "type": "string",
-                    "minLength": 3,
-                    "maxLength": 1000
-                  }
-                }
-              }
-            }
-          }
-        },
         "responses": {
           "200": {
             "description": "Default Response"
@@ -23255,6 +23128,14 @@
                     "type": "string",
                     "maxLength": 100
                   },
+                  "customerUser": {
+                    "type": "string",
+                    "maxLength": 100
+                  },
+                  "customerCostCenter": {
+                    "type": "string",
+                    "maxLength": 100
+                  },
                   "buyerReference": {
                     "type": "string",
                     "maxLength": 100
@@ -23973,7 +23854,7 @@
     },
     "/api/v1/invoices/{id}/issue": {
       "post": {
-        "summary": "Festschreiben: endgültige Nummer, unveränderlich. Nur nach dokumentierter Freigabe der Steuerberatung. Verlangt If-Match",
+        "summary": "Festschreiben: endgültige Nummer, unveränderlich. Verlangt If-Match",
         "tags": [
           "invoices"
         ],
@@ -27394,7 +27275,7 @@
     },
     "/api/v1/finance/supplier-invoices/{id}/recipient-tax": {
       "get": {
-        "summary": "Steuerschuld des Empfängers: Stand, Vorschlag und freigegebene Fälle",
+        "summary": "Steuerschuld des Empfängers: Stand und Vorschlag",
         "tags": [
           "finance"
         ],
@@ -27416,7 +27297,7 @@
         }
       },
       "put": {
-        "summary": "Steuerschuld des Empfängers festlegen; gebucht wird mit der Freigabe der Rechnung. Verlangt If-Match und eine Freigabe der Steuerberatung für den Fall",
+        "summary": "Steuerschuld des Empfängers festlegen; gebucht wird mit der Freigabe der Rechnung. Verlangt If-Match",
         "tags": [
           "finance"
         ],
@@ -36954,6 +36835,18 @@
                     "type": "string",
                     "maxLength": 100
                   },
+                  "customerOrderNo": {
+                    "type": "string",
+                    "maxLength": 100
+                  },
+                  "customerUser": {
+                    "type": "string",
+                    "maxLength": 100
+                  },
+                  "customerCostCenter": {
+                    "type": "string",
+                    "maxLength": 100
+                  },
                   "desiredOn": {
                     "type": [
                       "string",
@@ -37258,6 +37151,18 @@
                     "format": "uuid"
                   },
                   "storagePlace": {
+                    "type": "string",
+                    "maxLength": 100
+                  },
+                  "customerOrderNo": {
+                    "type": "string",
+                    "maxLength": 100
+                  },
+                  "customerUser": {
+                    "type": "string",
+                    "maxLength": 100
+                  },
+                  "customerCostCenter": {
                     "type": "string",
                     "maxLength": 100
                   },
@@ -39124,7 +39029,191 @@
     },
     "/api/v1/repairs/{id}/estimate-draft": {
       "get": {
-        "summary": "Vorschlag für den Voranschlag aus erfasster Zeit, geplanten Teilen und Kosten. Zeilen ohne passenden Artikel haben productId null; label nennt, wofür er fehlt",
+        "summary": "Positionen für den nächsten Voranschlag: der gesicherte Arbeitsstand, sonst ein Vorschlag aus erfasster Zeit, geplanten Teilen und Kosten. Zeilen ohne passenden Artikel haben productId null; label nennt, wofür er fehlt. Der ETag gehört zum Arbeitsstand, 0 ohne einen",
+        "tags": [
+          "repair"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true"
+              ]
+            },
+            "in": "query",
+            "name": "suggest",
+            "required": false,
+            "description": "Vorschlag auch dann, wenn es einen Arbeitsstand gibt"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      },
+      "put": {
+        "summary": "Arbeitsstand des Voranschlags sichern; ohne Positionen gilt wieder der Vorschlag. Verlangt If-Match mit dem ETag des Arbeitsstands",
+        "tags": [
+          "repair"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "items"
+                ],
+                "properties": {
+                  "items": {
+                    "type": "array",
+                    "maxItems": 100,
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "quantity",
+                        "unitPrice"
+                      ],
+                      "properties": {
+                        "productId": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "format": "uuid"
+                        },
+                        "quantity": {
+                          "type": "string",
+                          "pattern": "^\\d{1,11}(\\.\\d{1,3})?$",
+                          "description": "Menge als Zeichenkette, bis zu drei Nachkommastellen"
+                        },
+                        "unitPrice": {
+                          "type": "string",
+                          "pattern": "^\\d{1,10}(\\.\\d{1,4})?$",
+                          "description": "Preis als Zeichenkette, bis zu vier Nachkommastellen"
+                        },
+                        "label": {
+                          "type": "string",
+                          "maxLength": 200
+                        },
+                        "description": {
+                          "type": "string",
+                          "maxLength": 500
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/repairs/{id}/estimate-calculate": {
+      "post": {
+        "summary": "Beträge und Summen für noch nicht gesicherte Positionen; speichert nichts. Eigene Kosten nur mit sales.internal",
+        "tags": [
+          "repair"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "items"
+                ],
+                "properties": {
+                  "items": {
+                    "type": "array",
+                    "maxItems": 100,
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "quantity",
+                        "unitPrice"
+                      ],
+                      "properties": {
+                        "productId": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "format": "uuid"
+                        },
+                        "quantity": {
+                          "type": "string",
+                          "pattern": "^\\d{1,11}(\\.\\d{1,3})?$",
+                          "description": "Menge als Zeichenkette, bis zu drei Nachkommastellen"
+                        },
+                        "unitPrice": {
+                          "type": "string",
+                          "pattern": "^\\d{1,10}(\\.\\d{1,4})?$",
+                          "description": "Preis als Zeichenkette, bis zu vier Nachkommastellen"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/repairs/{id}/estimate-parts": {
+      "post": {
+        "summary": "Teile des Voranschlags einplanen: aus der offenen oder angenommenen Fassung, sonst aus dem Arbeitsstand. Vorhandenes wird reserviert, der Rest als Bedarf gemeldet; mehr Geplantes bleibt. Nach einer Zusage geschieht das von selbst",
         "tags": [
           "repair"
         ],
@@ -39149,6 +39238,49 @@
     "/api/v1/repairs/{id}/estimate-products/{productId}": {
       "get": {
         "summary": "Artikel als Vorschlag für eine Position des Voranschlags, mit dem Preis dieses Kunden",
+        "tags": [
+          "repair"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{1,11}(\\.\\d{1,3})?$"
+            },
+            "in": "query",
+            "name": "quantity",
+            "required": false,
+            "description": "Menge als Zeichenkette, bis zu drei Nachkommastellen"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "productId",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/repairs/{id}/estimate-products/{productId}/facts": {
+      "get": {
+        "summary": "Bestand, Lieferanten und letzte Verkäufe an diesen Kunden für eine Position. Einkaufspreise nur mit purchase.read, Verkäufe nur mit sales.read",
         "tags": [
           "repair"
         ],
@@ -57908,7 +58040,7 @@
         "tags": [
           "mobile"
         ],
-        "description": "operationId macht die Übertragung wiederholbar. Verkauf und Rechnungsentwurf entstehen zusammen oder gar nicht. Danach schreibt der Server die Rechnung fest, wenn Recht (invoice.issue) und Freigabe der Steuerberatung vorliegen; sonst bleibt sie Entwurf und `reason` nennt den Grund.",
+        "description": "operationId macht die Übertragung wiederholbar. Verkauf und Rechnungsentwurf entstehen zusammen oder gar nicht. Danach schreibt der Server die Rechnung fest, wenn das Recht dazu (invoice.issue) vorliegt; sonst bleibt sie Entwurf und `reason` nennt den Grund.",
         "requestBody": {
           "required": true,
           "content": {

@@ -95,7 +95,6 @@ describe("Kleinunternehmer", () => {
 
     await sys.owner.query("UPDATE tenant SET street = 'Teststr. 1', postal_code = '70173', city = 'Stuttgart', tax_number = '99/000/00000' WHERE id = (SELECT tenant_id FROM sales_document WHERE id = $1)", [quote.ID]);
     await ok(sued.call("POST", `${F}/bank-accounts`, { name: "Konto", holder: "Südwind", iban: "DE02120300000000202051", isDefault: true }), 201);
-    await ok(sued.call("POST", `${F}/release`, { advisorName: "Test-Steuerberatung", approvedOn: addDays(today, -10), scope: "Testfreigabe", scheme: "small_business", accounting: "cash", treatments: ["small_business"], confirmed: true }), 201);
     const settings = async () => (await ok(sued.get(`${F}/settings`))).settings;
     const issue = async (unitPrice: string) => {
       let inv = await ok(sued.call("POST", `${R}/invoices`, { partnerId: partner }), 201);

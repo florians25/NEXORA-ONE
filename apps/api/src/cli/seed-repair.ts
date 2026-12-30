@@ -70,7 +70,7 @@ export async function seedRepair(db: Database, p: Principal, technicianId: strin
     await handOver(c, p, await lockRepair(c, done.id, null), { way: "pickup", name: "Helena Voss", handedOverAt: new Date().toISOString(), note: "Unterschrift auf Papier abgelegt" });
 
     // Wartet auf die Freigabe im Kundenportal
-    const waiting = await createRepair(c, p, { ...intake, partnerId: bakery, deviceName: "Kassenterminal K3", manufacturer: "Kassentec", model: "K3", serialNumber: "KT3-88120", symptom: "Terminal startet nur nach mehreren Versuchen.", accessories: "Netzteil, Kartenleser", priority: 2, promisedOn: addDays(today, 4), faultCodeId: await fault("STROM"), storagePlace: "Regal W1" });
+    const waiting = await createRepair(c, p, { ...intake, partnerId: bakery, deviceName: "Kassenterminal K3", manufacturer: "Kassentec", model: "K3", serialNumber: "KT3-88120", symptom: "Terminal startet nur nach mehreren Versuchen.", accessories: "Netzteil, Kartenleser", priority: 2, promisedOn: addDays(today, 4), faultCodeId: await fault("STROM"), storagePlace: "Regal W1", customerOrderNo: "BL-2026-118", customerUser: "Filiale Mitte, Kasse 2", customerCostCenter: "4100" });
     await receiveRepair(c, p, waiting.id);
     await to(waiting.id, "diagnosis");
     await c.query("UPDATE repair_order SET diagnosis = 'Spannungswandler auf der Hauptplatine instabil, Austausch der Platine nötig.' WHERE id = $1", [waiting.id]);

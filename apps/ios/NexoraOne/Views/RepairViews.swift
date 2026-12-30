@@ -151,8 +151,6 @@ struct RepairView: View {
         switch issue {
         case "symptom", "condition", "accessories", "serialNumber", "backupDuty", "accessDuty", "REPAIR_NOT_AUTHORISED", "REPAIR_BUDGET": .intake
         case "diagnosis", "workSummary": .findings
-        case "REPAIR_QUALITY_MISSING": .check
-        case "REPAIR_CHECKS_OPEN": r.checks.first { $0.result == "open" && $0.required }.map { .record($0) }
         case "REPAIR_CHECKS_FAILED": r.checks.first { $0.result == "failed" }.map { .record($0) }
         case "REPAIR_MATERIAL_OPEN": r.parts.first { $0.open > 0 }.map { .issue($0, "") }
         default: nil

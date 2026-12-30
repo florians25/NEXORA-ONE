@@ -1,6 +1,6 @@
 # Modul Rechnungen und Finanzen
 
-Dieses Modul trifft keine Steuer- oder Rechtsentscheidung. Echte Rechnungen bleiben je Mandant gesperrt, bis ein Inhaber die Freigabe der Steuerberatung einträgt. Die Software prüft diese Freigabe nicht.
+Dieses Modul trifft keine Steuer- oder Rechtsentscheidung. Rechnungen lassen sich festschreiben, sobald ein Steuermodus für das Datum hinterlegt ist; eine Freigabe der Steuerberatung fragt die Anwendung nicht ab. Ob die Regeln zum Betrieb passen, verantwortet der Betreiber.
 
 ## Umfang
 
@@ -17,7 +17,8 @@ Dieses Modul trifft keine Steuer- oder Rechtsentscheidung. Echte Rechnungen blei
 - **Anlagen**: Bestand, lineare Abschreibung oder Sofortabschreibung, Abschreibungsplan, Lauf mit Rücknahme, Abgang.
 - **Auswertungen**: vorläufige Ergebnisrechnung und Vermögensübersicht mit Vergleich und Monatsspalten, Umsatzsteuer als Vorbereitung mit Festhalten der auswärts erfolgten Abgabe.
 - **Monatsabschluss** mit Prüfliste; offene Fehler verlangen eine Begründung.
-- **Steuerschuld bei Eingangsrechnungen**: Steht auf einer Rechnung keine Umsatzsteuer, fragt „Steuerschuld prüfen“, ob der Betrieb sie selbst schuldet, und schlägt nach Land und Artikelart etwas vor. Eine Person entscheidet. Mit der Freigabe der Rechnung werden Steuer und Vorsteuer in den Monat gebucht, in dem die Steuer entsteht; ein Wechsel storniert und bucht neu, Skonto mindert beide Seiten. Bei Kleinunternehmern bleibt die Steuer Aufwand. Jeder Fall braucht vorher die eingetragene Freigabe der Steuerberatung. Offene Fälle stehen in den Umsatzsteuerzahlen und in der Prüfliste des Abschlusses.
+- **Kundenreferenz auf der Rechnung**: Bestellnummer, Anwender und Kostenstelle des Kunden kommen aus Reparatur, Auftrag oder Vertrag. Gilt eine Angabe für alle Vorgänge der Rechnung, steht sie im Kopf, sonst einmal je Vorgang bei der ersten Position. In der E-Rechnung steht die Bestellnummer in BT-13, die Kostenstelle in BT-19, der Anwender als Hinweis.
+- **Steuerschuld bei Eingangsrechnungen**: Steht auf einer Rechnung keine Umsatzsteuer, fragt „Steuerschuld prüfen“, ob der Betrieb sie selbst schuldet, und schlägt nach Land und Artikelart etwas vor. Eine Person entscheidet. Mit der Freigabe der Rechnung werden Steuer und Vorsteuer in den Monat gebucht, in dem die Steuer entsteht; ein Wechsel storniert und bucht neu, Skonto mindert beide Seiten. Bei Kleinunternehmern bleibt die Steuer Aufwand. Offene Fälle stehen in den Umsatzsteuerzahlen und in der Prüfliste des Abschlusses.
 - **Teilmengen im Fakturavorrat**: „Teilen“ lässt eine Zeile mit der gewünschten Menge stehen und legt den Rest als eigene offene Zeile an, „Zusammenführen“ macht das rückgängig. Ein verworfener Entwurf führt nicht von selbst zusammen.
 - **Kontoauszug** als PDF mit allen offenen Belegen zum heutigen Tag: im Kundenportal unter „Rechnungen“ und bei den Finanzangaben des Partners; ohne Mahnvermerke.
 - **E-Rechnung zur Bestellung**: Beim Übernehmen ordnet das System Positionen über Bestell-, Artikel-, Hersteller- und EAN-Nummer oder den genauen Namen zu. Mehrdeutiges bleibt offen und wird im Einkauf von Hand zugeordnet.
@@ -130,7 +131,7 @@ Erzeugtes UBL wurde am 28.12.2026 geprüft: 12 von 12 eigenen Fällen (`packages
 ## Offen
 
 - Verkauf im Laden: Bestätigung der Steuerberatung, dass der reine Kartenvermerk keine Kassenfunktion ist; die E-Rechnung mit Kartenvermerk ist nicht mit dem Prüfwerkzeug der KoSIT geprüft.
-- Fachliche Freigabe durch eine Steuerberatung, auch für Kontenzuordnung und Texte.
+- Fachliche Prüfung durch eine Steuerberatung, auch für Kontenzuordnung und Texte.
 - Import der EXTF-Datei in DATEV und der SEPA-Dateien bei einer Bank sind ungetestet. Es besteht keine Verbindung zu Bank, DATEV oder ELSTER.
 - Amtliche Voranmeldung samt Übermittlung, Jahresabschluss, EÜR, OSS-Verfahren, Fremdwährungen, Zahlungsdienstleister.
 - Vorsteuer nur mit 19 % und 7 %. Selbst geschuldete Steuer nur mit 19 %, ohne Anzahlungen und Dauerleistungen über mehrere Jahre. Eingangsrechnungen landen ohne Kontierung auf einem Sammelkonto.

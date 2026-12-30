@@ -304,11 +304,8 @@ const MESSAGES: Record<string, [de: string, en: string]> = {
   INVOICE_IBAN: ["Es ist kein eigenes Bankkonto hinterlegt.", "No own bank account is configured."],
   INVOICE_MANDATE: ["Für die Lastschrift fehlen ein aktives Mandat oder die Gläubiger-ID.", "Direct debit requires an active mandate and your creditor identifier."],
   BILLABLE_TAKEN: ["Mindestens eine Leistung ist gesperrt oder bereits in einer Rechnung enthalten.", "At least one service is blocked or already part of an invoice."],
-  FINANCE_LOCKED: ["Festschreiben ist gesperrt, bis ein Inhaber die Freigabe der Steuerberatung einträgt. Entwürfe und Testbelege sind möglich.", "Issuing is locked until an owner records the tax adviser's approval. Drafts and test documents are possible."],
-  FINANCE_SCOPE: ["Datum, Steuermodus oder steuerliche Behandlung sind von der eingetragenen Freigabe nicht gedeckt.", "Date, tax mode or tax treatment are not covered by the recorded approval."],
+  TAX_PERIOD_MISSING: ["Für das Rechnungsdatum ist kein Steuermodus oder für eine Position keine steuerliche Behandlung hinterlegt. Bitte unter Finanzen → Einstellungen ergänzen.", "There is no tax mode for the invoice date, or an item has no tax treatment. Please complete it under Finance → Settings."],
   OWNER_REQUIRED: ["Das darf nur ein Inhaber.", "Only an owner may do this."],
-  RELEASE_MODE: ["Die Freigabe passt nicht zum heute geltenden Steuermodus.", "The approval does not match the tax mode valid today."],
-  RELEASE_ACTIVE: ["Es gibt bereits eine gültige Freigabe. Bitte zuerst widerrufen.", "There is already a valid approval. Please revoke it first."],
   TAX_PERIOD_USED: ["Ab diesem Tag gibt es bereits festgeschriebene Rechnungen.", "Invoices have already been issued from this day on."],
   ALLOCATION_INVALID: ["Die Zuordnung übersteigt den offenen Betrag oder die Zahlung.", "The allocation exceeds the open amount or the payment."],
   WRITE_OFF_REASON: ["Eine Ausbuchung braucht eine Begründung.", "A write-off needs a reason."],
@@ -557,6 +554,7 @@ const MESSAGES: Record<string, [de: string, en: string]> = {
   APPROVAL_DECIDED: ["Über diese Freigabe ist schon entschieden.", "This approval has already been decided."],
   EXTERNAL_IS_CUSTOMER: ["Diese Adresse gehört zum Kunden. Bitte antworten Sie ihm im Ticket.", "This address belongs to the customer. Please reply to them in the ticket."],
   CONTACT_NO_EMAIL: ["Zu dieser Person ist keine E-Mail-Adresse hinterlegt.", "This person has no email address."],
+  ESTIMATE_PART_TWICE: ["Dieses Teil steht schon in einer anderen Position. Bitte dort die Menge erhöhen.", "This part is already in another line. Please increase the quantity there."],
   ESTIMATE_PRODUCT_REQUIRED: ["Bitte wählen Sie einen angelegten Artikel aus der Liste. Freier Text ist hier nicht möglich.", "Please choose an existing item from the list. Free text is not possible here."],
   ESTIMATE_PRODUCT_INACTIVE: ["Dieser Artikel ist nicht mehr aktiv. Bitte wählen Sie einen anderen.", "This item is no longer active. Please choose another one."],
   REPAIR_LABOR_PRODUCT: ["Bitte wählen Sie eine aktive Dienstleistung, die nach Stunden abgerechnet wird.", "Please choose an active service that is billed by the hour."],
@@ -564,7 +562,6 @@ const MESSAGES: Record<string, [de: string, en: string]> = {
   REPAIR_MATERIAL_ISSUED: ["Entnommenes Material muss zuerst zurückgegeben werden.", "Issued material must be returned first."],
   REPAIR_CHECKS_OPEN: ["Pflichtprüfungen sind noch offen.", "Mandatory checks are still open."],
   REPAIR_CHECKS_FAILED: ["Mindestens eine Pflichtprüfung ist nicht bestanden.", "At least one mandatory check failed."],
-  REPAIR_QUALITY_MISSING: ["Es fehlt eine Qualitätsprüfung.", "A quality check is missing."],
   REPAIR_RMA_OPEN: ["Eine Herstellerabwicklung ist noch offen.", "A manufacturer return is still open."],
   REPAIR_LOAN_OPEN: ["Ein Leihgerät ist noch nicht zurück.", "A loan device has not been returned."],
   REPAIR_OLD_PART_OPEN: ["Der Verbleib eines Altteils ist noch offen.", "The whereabouts of an old part are still open."],
@@ -682,7 +679,7 @@ export function toAppError(error: unknown): AppError {
     case "NX134": return new AppError(409, "PAUSE_OVERLAP");
     // Trigger aus 0012_finance.sql
     case "NX120": return new AppError(409, "INVOICE_ISSUED");
-    case "NX121": return new AppError(409, "FINANCE_SCOPE");
+    case "NX121": return new AppError(409, "TAX_PERIOD_MISSING");
     case "NX122": return new AppError(403, "OWNER_REQUIRED");
     case "NX123": return new AppError(409, "ALLOCATION_INVALID");
     case "NX124": return new AppError(409, "JOURNAL_UNBALANCED");

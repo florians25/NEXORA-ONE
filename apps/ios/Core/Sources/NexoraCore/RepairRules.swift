@@ -7,7 +7,7 @@ struct RepairFacts: Codable, Sendable, Equatable {
     var condition: String, accessories: String, symptom: String, diagnosis: String, workSummary: String, serialNumber: String, serialMissingReason: String
     var backupDuty: String?, accessDuty: String?
     var authorised: Bool, overBudget: Bool, estimateOpen: Bool
-    var openMaterial: Int, issuedMaterial: Int, openChecks: Checks, failedChecks: Int, qualityChecks: Int
+    var openMaterial: Int, issuedMaterial: Int, openChecks: Checks, failedChecks: Int
     var openRma: Int, openLoans: Int, openOldParts: Int, openErasures: Int
 }
 
@@ -46,14 +46,14 @@ enum RepairRules {
         if ["parts", "in_repair", "external", "quality"].contains(to) { need("diagnosis", filled(r.diagnosis)) }
         if ["parts", "in_repair", "quality"].contains(to) || (to == "external" && !freeBilling.contains(r.billing)) { authorised() }
         if to == "quality" {
-            need("workSummary", filled(r.workSummary)); need("REPAIR_MATERIAL_OPEN", r.openMaterial == 0); need("REPAIR_CHECKS_OPEN", r.openChecks.diagnosis == 0); need("REPAIR_RMA_OPEN", r.openRma == 0)
+            need("workSummary", filled(r.workSummary)); need("REPAIR_MATERIAL_OPEN", r.openMaterial == 0); need("REPAIR_RMA_OPEN", r.openRma == 0)
         }
         if to == "ready" {
             need("REPAIR_RMA_OPEN", r.openRma == 0); need("REPAIR_ERASURE_OPEN", r.openErasures == 0)
             if r.status == "quality" {
                 need("REPAIR_MATERIAL_OPEN", r.openMaterial == 0)
                 authorised()
-                need("REPAIR_QUALITY_MISSING", r.qualityChecks > 0); need("REPAIR_CHECKS_OPEN", r.openChecks.diagnosis == 0 && r.openChecks.quality == 0); need("REPAIR_CHECKS_FAILED", r.failedChecks == 0)
+                need("REPAIR_CHECKS_FAILED", r.failedChecks == 0)
             } else {
                 // Ohne Reparatur abholbereit; das Ergebnis fragt die App beim Schritt selbst ab
                 need("diagnosis", filled(r.diagnosis)); need("REPAIR_MATERIAL_ISSUED", r.issuedMaterial == 0)
@@ -76,7 +76,7 @@ extension Repair {
         return RepairFacts(
             status: status, billing: billing, condition: condition, accessories: accessories, symptom: symptom, diagnosis: diagnosis, workSummary: workSummary, serialNumber: serialNumber, serialMissingReason: serialMissingReason, backupDuty: backupDuty, accessDuty: accessDuty,
             authorised: approval.authorised, overBudget: approval.overBudget, estimateOpen: open.estimate, openMaterial: parts.filter { $0.open > 0 }.count, issuedMaterial: parts.filter { (Quantity.decimal($0.issued) ?? 0) > 0 }.count,
-            openChecks: .init(diagnosis: count("diagnosis", "open"), quality: count("quality", "open")), failedChecks: count("quality", "failed"), qualityChecks: checks.filter { $0.phase == "quality" }.count,
+            openChecks: .init(diagnosis: count("diagnosis", "open"), quality: count("quality", "open")), failedChecks: count("quality", "failed"),
             openRma: open.rma, openLoans: open.loans, openOldParts: open.oldParts, openErasures: open.erasures)
     }
     /// Nach einer vorgemerkten Eingabe: Fortschritt, offene Punkte und mögliche Schritte neu bestimmen.

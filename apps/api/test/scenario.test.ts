@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { add, addDays, localDay } from "@nexora/domain";
+import { add, localDay } from "@nexora/domain";
 import { afterAll, beforeAll, expect, test } from "vitest";
 import { startTestSystem, type TestClient, type TestSystem } from "./harness.ts";
 
@@ -69,8 +69,6 @@ test("vom Angebot bis zur bezahlten Rechnung mit lückenlosem Belegfluss", async
   expect(bundle.items.map((i: { netAmount: string }) => i.netAmount).sort()).toEqual(["180.00", "200.00", "400.00"]);
   const invoice = await ok(books.call("POST", `${R}/invoices`, { partnerId: bakery, billableItemIds: bundle.items.map((i: { id: string }) => i.id) }), 201);
   expect(invoice.totals).toMatchObject({ net: seen.net, tax: seen.tax, gross: seen.gross });
-  expect((await books.call("POST", `${R}/invoices/${invoice.id}/issue`, undefined, tag(invoice))).body.error.code).toBe("FINANCE_LOCKED");
-  await ok(owner.call("POST", `${R}/finance/release`, { advisorName: "Test-Steuerberatung", approvedOn: addDays(today, -10), scope: "Testfreigabe für automatisierte Prüfungen", scheme: "regular", accounting: "accrual", treatments: ["standard", "reduced"], confirmed: true }), 201);
   const final = await ok(books.call("POST", `${R}/invoices/${invoice.id}/issue`, undefined, tag(invoice)));
 
   // Teilzahlung und Rest

@@ -7,7 +7,7 @@ import { AppError } from "../../errors.ts";
 import type { ODataService } from "../../odata/service.ts";
 import { requirePrincipal } from "../auth.ts";
 import { actorName, oneOf, percent, sendBlob, string, today } from "../finance/base.ts";
-import { smallBusinessOn } from "../finance/invoices.ts";
+import { assertTaxPeriod, smallBusinessOn } from "../finance/invoices.ts";
 import { loadIssuer } from "../letterhead.ts";
 import { CUSTOMER_BODY } from "../repair/intake.ts";
 import { assertVersion, day as dayType, idOf, idParams, paged, pageQuery, pageSql, uuid } from "../rest.ts";
@@ -107,7 +107,7 @@ export async function cashPlugin(app: FastifyInstance, { db, config, odata }: { 
       if (r.mode === "live") return view(c, id);
       if (await openShift(c, id)) throw new AppError(409, "CASH_SHIFT_OPEN");
       if (!r.tse_ready || r.tse_environment !== "LIVE") throw new AppError(409, "CASH_LIVE_TSE");
-      if (!(await c.query("SELECT 1 FROM finance_release WHERE revoked_at IS NULL")).rowCount) throw new AppError(409, "FINANCE_LOCKED");
+      await assertTaxPeriod(c, today());
       const i = await loadIssuer(c, p);
       if (!i.name || !i.street || !i.postalCode || !i.city || !(i.taxNumber || i.vatId)) throw new AppError(409, "CASH_LIVE_COMPANY");
       await c.query("UPDATE cash_register SET mode = 'live', live_since = now(), live_by_name = $2 WHERE id = $1", [id, await actorName(c, p)]);

@@ -13,7 +13,7 @@ export interface InvoiceDocument {
   /** draft und test tragen den Vermerk "keine Rechnung" */
   mode: "draft" | "test" | "issued";
   kind: InvoiceKind; format: InvoiceFormat; number: string; date: string; dueOn: string; discountOn: string | null; discountDays: number; termsDiscountPercent: string;
-  title: string; intro: string; closing: string; orderReference: string; /** Nummer unseres Auftrags, sofern bekannt */ orderNumber: string; buyerReference: string; shipToCountry: string | null;
+  title: string; intro: string; closing: string; orderReference: string; customerUser: string; customerCostCenter: string; /** Nummer unseres Auftrags, sofern bekannt */ orderNumber: string; buyerReference: string; shipToCountry: string | null;
   seller: SellerSnapshot; buyer: PartySnapshot;
   preceding: { number: string; date: string }[]; reason: string;
   /** abgezogene Abschläge mit Entgelt und Steuer (§ 14 Abs. 5 UStG) */
@@ -65,8 +65,8 @@ export function invoiceXml(d: InvoiceDocument): string | null {
   return (d.format === "xrechnung_ubl" ? writeUbl : writeCii)({
     profile, number: d.number, typeCode: INVOICE_TYPE_CODE[d.kind], date: d.date, dueOn: d.totals.gross.startsWith("-") ? null : d.dueOn, currency: "EUR",
     // Ohne Käuferreferenz verweist die Kundennummer auf den Vorgang; XRechnung verlangt die echte Referenz (checkInvoice)
-    buyerReference: d.buyerReference || buyer.number, orderReference: d.orderReference,
-    notes: [...(d.mode === "issued" ? [] : [NOT_AN_INVOICE]), ...(d.reason ? [`Grund der Korrektur: ${d.reason}`] : []), ...d.notes,
+    buyerReference: d.buyerReference || buyer.number, orderReference: d.orderReference, costCenter: d.customerCostCenter,
+    notes: [...(d.mode === "issued" ? [] : [NOT_AN_INVOICE]), ...(d.customerUser ? [`Anwender: ${d.customerUser}`] : []), ...(d.reason ? [`Grund der Korrektur: ${d.reason}`] : []), ...d.notes,
       ...d.advances.map((a) => `Abgezogene Abschlagsrechnung ${a.number} vom ${day(a.date)}: Entgelt ${euro(a.net)}, Umsatzsteuer ${euro(a.tax)}`)],
     preceding: d.preceding,
     seller: {
@@ -96,7 +96,7 @@ export async function invoicePdf(d: InvoiceDocument, xml: string | null, created
   form.letterhead({
     recipient: postal(d.buyer), subject: d.title,
     facts: [
-      ["Datum", day(d.date)], ["Rechnungsnummer", correcting ? origin : ""], ["Auftragsnummer", d.orderNumber], [single ? "Leistungsdatum" : "Leistungszeitraum", period(days[0] ?? null, days.at(-1) ?? null)], ["Kunden-Nummer", d.buyer.number],
+      ["Datum", day(d.date)], ["Rechnungsnummer", correcting ? origin : ""], ["Auftragsnummer", d.orderNumber], [single ? "Leistungsdatum" : "Leistungszeitraum", period(days[0] ?? null, days.at(-1) ?? null)], ["Kunden-Nummer", d.buyer.number], ["Ihre Bestellung", d.orderReference], ["Anwender", d.customerUser], ["Kostenstelle", d.customerCostCenter],
       ["Zahlungsart", d.payment.method === "direct_debit" ? "SEPA-Lastschrift" : d.payment.method === "card" ? "Karte" : d.payment.method === "cash" ? "Kasse" : "Überweisung"], ["Bearbeiter", d.seller.contactName],
     ],
     codes: d.mode !== "issued" ? [] : correcting ? [[d.kind === "correction" ? "Re.Korrektur Nr:" : "Storno Nr:", d.number], ["Rechnungs Nr:", origin]] : [["Auftrags Nr:", d.orderNumber], ["Rechnungs Nr:", d.number]],
@@ -129,7 +129,7 @@ export async function invoicePdf(d: InvoiceDocument, xml: string | null, created
   }
   const { seller } = d, transfer = d.payment.method === "transfer" && seller.iban && !d.totals.gross.startsWith("-") && !/^0\.0*$/.test(d.totals.gross);
   form.terms([
-    ["Ihre USt-IdNr.", d.buyer.vatId], ["Ihre Bestellung", d.orderReference], ["Ihre Referenz", d.buyerReference], ...d.preceding.filter((r) => !d.advances.some((a) => a.number === r.number)).map((r): [string, string] => ["Bezug", `Rechnung ${r.number} vom ${day(r.date)}`]),
+    ["Ihre USt-IdNr.", d.buyer.vatId], ["Ihre Referenz", d.buyerReference], ...d.preceding.filter((r) => !d.advances.some((a) => a.number === r.number)).map((r): [string, string] => ["Bezug", `Rechnung ${r.number} vom ${day(r.date)}`]),
     ["Zahlung", paymentText(d)],
     ["Bankverbindung", transfer ? [seller.holder, `IBAN ${seller.iban.replace(/(.{4})(?=.)/g, "$1 ")}`, [seller.bic && `BIC ${seller.bic}`, seller.bankName].filter(Boolean).join(", ")].filter(Boolean).join("\n") : ""],
     ["Verwendungszweck", transfer ? d.number : ""],

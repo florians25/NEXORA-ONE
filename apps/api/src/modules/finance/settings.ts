@@ -7,7 +7,7 @@ import type { Client, Database } from "../../db.ts";
 import { AppError, validationError } from "../../errors.ts";
 import { requirePrincipal } from "../auth.ts";
 import { assertVersion, day as dayType, idOf, idParams, uuid } from "../rest.ts";
-import { actorName, exactNumber, oneOf, string, today } from "./base.ts";
+import { exactNumber, oneOf, string, today } from "./base.ts";
 import { vatChecks } from "./vat-check.ts";
 import { taxPeriodOn, turnover } from "./invoices.ts";
 import { toolVersions } from "./validator.ts";
@@ -32,7 +32,6 @@ async function view(c: Client, config: Config) {
   return {
     settings: s, company, currentPeriod: await taxPeriodOn(c, today()),
     periods: await list(`SELECT id, valid_from::text AS "validFrom", scheme, accounting, note, created_at AS "createdAt", NOT EXISTS (SELECT 1 FROM invoice i WHERE i.status = 'issued' AND i.invoice_date >= t.valid_from) AS removable FROM tax_period t ORDER BY valid_from DESC`),
-    releases: await list(`SELECT id, advisor_name AS "advisorName", approved_on::text AS "approvedOn", scope, scheme, accounting, treatments, rules_version AS "rulesVersion", entered_by_name AS "enteredBy", created_at AS "createdAt", revoked_at AS "revokedAt", revoked_by_name AS "revokedBy", revoke_reason AS "revokeReason" FROM finance_release ORDER BY created_at DESC`),
     bankAccounts: await list(`SELECT id, version, name, holder, iban, bic, bank_name AS "bankName", is_default AS "isDefault", active FROM bank_account ORDER BY is_default DESC, name`),
     baseRates: await list(`SELECT id, valid_from::text AS "validFrom", rate, source FROM base_rate ORDER BY valid_from DESC`), dunningLevels: await list(`SELECT id, version, level, name, days_after_due AS "daysAfterDue", payment_days AS "paymentDays", text FROM dunning_level ORDER BY level`),
     accounts: s.ledgerChart ? await list(`SELECT id, version, role, number, name, type, active, tax_key AS "taxKey", cost_center_required AS "costCenterRequired", report_group AS "reportGroup" FROM ledger_account ORDER BY number`) : [],
@@ -64,7 +63,7 @@ export function settingsRoutes(app: FastifyInstance, { db, config }: { db: Datab
     await c.query(`UPDATE ${table} SET ${keys.map((k, i) => `${columns[k]} = $${i + 2}`).join(", ")} WHERE id = $1`, [row.id, ...keys.map((k) => body[k])]);
   }
 
-  app.get("/api/v1/finance/settings", { config: read, schema: { tags, summary: "Finanzeinstellungen mit Steuerzeiträumen, Freigaben, Regeln und Quellen" } }, async (req) => db.asPrincipal(requirePrincipal(req), (c) => view(c, config)));
+  app.get("/api/v1/finance/settings", { config: read, schema: { tags, summary: "Finanzeinstellungen mit Steuerzeiträumen, Regeln und Quellen" } }, async (req) => db.asPrincipal(requirePrincipal(req), (c) => view(c, config)));
   app.patch("/api/v1/finance/settings", {
     config: write, schema: {
       tags, summary: "Finanzeinstellungen ändern; verlangt If-Match", body: {
@@ -86,7 +85,7 @@ export function settingsRoutes(app: FastifyInstance, { db, config }: { db: Datab
     return reply.code(204).send();
   });
 
-  // ── Steuerzeiträume und Freigabe ──
+  // ── Steuerzeiträume ──
   const scheme = oneOf(["regular", "small_business"]), accounting = oneOf(["accrual", "cash"]);
   app.post("/api/v1/finance/tax-periods", { config: write, schema: { tags, summary: "Steuermodus ab einem Tag festlegen", body: { type: "object", additionalProperties: false, required: ["validFrom", "scheme", "accounting"], properties: { validFrom: dayType, scheme, accounting, note: string(1000) } } } }, async (req, reply) => {
     const p = requirePrincipal(req), b = req.body as { validFrom: string; scheme: string; accounting: string; note?: string };
@@ -103,38 +102,6 @@ export function settingsRoutes(app: FastifyInstance, { db, config }: { db: Datab
       if (!t) throw new AppError(404, "NOT_FOUND");
       if ((await c.query("SELECT 1 FROM invoice WHERE status = 'issued' AND invoice_date >= $1 LIMIT 1", [t.valid_from])).rowCount) throw new AppError(409, "TAX_PERIOD_USED");
       await c.query("DELETE FROM tax_period WHERE id = $1", [idOf(req)]);
-    });
-    return reply.code(204).send();
-  });
-  app.post("/api/v1/finance/release", {
-    config: { permission: "tenant.write" }, schema: {
-      tags, summary: "Dokumentierte Freigabe der Steuerberatung eintragen (nur Inhaber); erst danach lassen sich Rechnungen festschreiben", body: {
-        type: "object", additionalProperties: false, required: ["advisorName", "approvedOn", "scope", "scheme", "accounting", "treatments", "confirmed"], properties: {
-          advisorName: { type: "string", minLength: 3, maxLength: 200 }, approvedOn: dayType, scope: { type: "string", minLength: 10, maxLength: 4000 }, scheme, accounting, treatments: { type: "array", minItems: 1, uniqueItems: true, items: oneOf([...TAX_TREATMENTS, ...RECIPIENT_TAXES]) }, confirmed: { type: "boolean", const: true },
-        },
-      },
-    },
-  }, async (req, reply) => {
-    const p = requirePrincipal(req), b = req.body as { advisorName: string; approvedOn: string; scope: string; scheme: string; accounting: string; treatments: string[] };
-    const issues: Issue[] = [];
-    if (b.approvedOn > today()) issues.push({ field: "approvedOn", code: "INVALID_VALUE" });
-    if (b.advisorName.trim().length < 3) issues.push({ field: "advisorName", code: "REQUIRED" });
-    if (b.scope.trim().length < 10) issues.push({ field: "scope", code: "REQUIRED" });
-    if (issues.length) throw validationError(issues);
-    await db.asPrincipal(p, async (c) => {
-      const period = await taxPeriodOn(c, today());
-      if (!period || period.scheme !== b.scheme || period.accounting !== b.accounting) throw new AppError(409, "RELEASE_MODE");
-      if ((await c.query("SELECT 1 FROM finance_release WHERE revoked_at IS NULL FOR UPDATE")).rowCount) throw new AppError(409, "RELEASE_ACTIVE");
-      await c.query("INSERT INTO finance_release (tenant_id, advisor_name, approved_on, scope, scheme, accounting, treatments, rules_version, entered_by, entered_by_name) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)",
-        [p.tenantId, b.advisorName.trim(), b.approvedOn, b.scope.trim(), b.scheme, b.accounting, b.treatments, TAX_RULES_VERSION, p.userId, await actorName(c, p)]);
-    });
-    return reply.code(201).send();
-  });
-  app.post("/api/v1/finance/release/revoke", { config: { permission: "tenant.write" }, schema: { tags, summary: "Freigabe widerrufen (nur Inhaber); weitere Rechnungen sind danach gesperrt", body: { type: "object", additionalProperties: false, required: ["reason"], properties: { reason: { type: "string", minLength: 3, maxLength: 1000 } } } } }, async (req, reply) => {
-    const p = requirePrincipal(req);
-    await db.asPrincipal(p, async (c) => {
-      const { rowCount } = await c.query("UPDATE finance_release SET revoked_at = now(), revoked_by_name = $1, revoke_reason = $2 WHERE revoked_at IS NULL", [await actorName(c, p), (req.body as { reason: string }).reason.trim()]);
-      if (!rowCount) throw new AppError(404, "NOT_FOUND");
     });
     return reply.code(204).send();
   });

@@ -1,4 +1,4 @@
-import { addDays, localDay, TAX_RULES_VERSION } from "@nexora/domain";
+import { addDays, localDay } from "@nexora/domain";
 import type { Database, Principal } from "../db.ts";
 import { addBillable, createSupplierInvoice, type Billable } from "../modules/erp.ts";
 import { createDraft, issueInvoice } from "../modules/finance/invoices.ts";
@@ -24,9 +24,6 @@ export async function seedFinance(db: Database, p: Principal, partnerIds: string
   let n = 0;
   const service = (partnerId: string, name: string, days: number, quantity: string, unitPrice: string, more: Partial<Billable> = {}): Billable => ({ partnerId, source: source(++n), name, serviceFrom: ago(days), serviceTo: ago(days), quantity, unit: "Std", unitCode: "HUR", unitPrice, ...more });
 
-  await db.asPrincipal(p, (c) => c.query(
-    "INSERT INTO finance_release (tenant_id, advisor_name, approved_on, scope, scheme, accounting, treatments, rules_version, entered_by, entered_by_name) VALUES ($1,'Demo-Eintrag, keine echte Kanzlei',$2,'Demodaten: nur für erfundene Beispielrechnungen dieses Mandanten.','regular','accrual','{standard,reduced}',$3,$4,'Kim Petersen')",
-    [p.tenantId, ago(200), TAX_RULES_VERSION, p.userId]));
   /** Ein Schritt je Transaktion, wie im Betrieb */
   const invoice = (partnerId: string, title: string, day: number, items: Billable[]) => db.asPrincipal(p, async (c) => {
     const ids: string[] = [];
@@ -44,7 +41,6 @@ export async function seedFinance(db: Database, p: Principal, partnerIds: string
   await pay(late, 30, "800.00");
   await invoice(person, "Notebook repariert", 40, [service(person, "Notebook gereinigt, Lüfter getauscht", 41, "1", "129", { unit: "Stück", unitCode: "C62" })]);
   const recent = await invoice(bakery, "Betrieb und Kassensupport", 12, [service(bakery, "Betrieb Warenwirtschaftsserver", 14, "1", "240", monthly), service(bakery, "Kassensupport aus der Ferne", 15, "2.25", "95"), service(bakery, "Handbuch Kassensystem (gedruckt)", 15, "1", "35", { unit: "Stück", unitCode: "C62", taxClass: "reduced" })]);
-  await db.asPrincipal(p, (c) => c.query("UPDATE finance_release SET revoked_at = now(), revoked_by_name = 'Kim Petersen', revoke_reason = 'Demodaten abgeschlossen. Vor eigener Nutzung die Freigabe der eigenen Steuerberatung eintragen.' WHERE revoked_at IS NULL"));
 
   await db.asPrincipal(p, async (c) => {
     // Fakturavorrat und Entwurf

@@ -5,7 +5,7 @@ import { request } from "../service/Api";
 import FinanceBase, { F, I, match, total, type List } from "./FinanceBase";
 
 interface Item { id: string; version: number; name: string; quantity: string; unit: string; unitPrice: string; description: string; serviceFrom: string | null; serviceTo: string | null; netAmount: string; status: string; blockReason: string; invoiceId: string | null; parts: number; selected?: boolean }
-interface Group { key: string; partnerId: string; partnerName: string; referenceType: string; referenceId: string | null; referenceLabel: string; route: string | null; items: Item[] }
+interface Group { key: string; partnerId: string; partnerName: string; referenceType: string; referenceId: string | null; referenceLabel: string; route: string | null; items: Item[]; customerRefs: { orderNo: string; user: string; costCenter: string } | null }
 /** Zeile der Tabelle: ein Vorgang mit Summe oder, aufgeklappt, eine Leistung darin */
 interface Row { group: boolean; key: string; id?: string; title: string; route?: string | null; selected: boolean }
 
@@ -39,19 +39,24 @@ export default class FinBillables extends FinanceBase {
 	}
 	onSearch() {
 		const { q, state } = this.json("b").getData() as { q: string; state: string }, term = q.trim().toLowerCase();
-		const hit = (g: Group, i: Item) => `${g.partnerName} ${this.sourceText(g)} ${i.name} ${i.description}`.toLowerCase().includes(term);
+		const hit = (g: Group, i: Item) => `${g.partnerName} ${this.sourceText(g)} ${this.refsText(g)} ${i.name} ${i.description}`.toLowerCase().includes(term);
 		this.shown = this.all.map((g) => ({ ...g, items: g.items.filter((i) => (!state || i.status === state) && (!term || hit(g, i))) })).filter((g) => g.items.length);
 		// Was nicht mehr zu sehen ist, wird auch nicht berechnet
 		const visible = new Set(this.shown.flatMap((g) => g.items.map((i) => i.id)));
 		for (const g of this.all) for (const i of g.items) if (!visible.has(i.id)) i.selected = false;
 		this.build();
 	}
+	/** Bestellnummer, Anwender und Kostenstelle des Kunden */
+	private refsText(g: Group) {
+		const r = g.customerRefs;
+		return r ? ([["fin.orderReference", r.orderNo], ["rep.customerUser", r.user], ["rep.customerCostCenter", r.costCenter]] as const).filter(([, v]) => v).map(([k, v]) => `${this.text(k)}: ${v}`).join(" · ") : "";
+	}
 	private build() {
 		const days = (list: (string | null)[]) => list.filter((d): d is string => !!d).sort();
 		const rows = this.shown.flatMap((g): Row[] => {
 			const open = g.items.filter((i) => i.status === "open"), expanded = this.expanded.has(g.key), n = g.items.length;
 			const head = {
-				group: true, key: g.key, title: g.partnerName, route: g.route, sourceText: this.sourceText(g), expanded, from: days(g.items.map((i) => i.serviceFrom))[0] ?? null, to: days(g.items.map((i) => i.serviceTo ?? i.serviceFrom)).pop() ?? null,
+				group: true, key: g.key, title: g.partnerName, route: g.route, sourceText: this.sourceText(g), refsText: this.refsText(g), expanded, from: days(g.items.map((i) => i.serviceFrom))[0] ?? null, to: days(g.items.map((i) => i.serviceTo ?? i.serviceFrom)).pop() ?? null,
 				volume: n === 1 ? this.text("fin.billable.service") : this.text("fin.billable.services", [String(n)]), net: total(g.items.map((i) => i.netAmount)), billable: open.length > 0, selected: open.length > 0 && open.every((i) => i.selected)
 			};
 			return [head, ...(expanded ? g.items.map((i) => ({

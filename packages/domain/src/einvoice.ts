@@ -25,7 +25,7 @@ export interface ELine {
 export interface EInvoice {
   profile: EInvoiceProfile;
   number: string; typeCode: string; date: string; dueOn: string | null; currency: string;
-  buyerReference: string; orderReference?: string; notes: string[];
+  buyerReference: string; orderReference?: string; /** Buchungsreferenz des Käufers (BT-19) */ costCenter?: string; notes: string[];
   preceding: { number: string; date: string }[];
   seller: EParty; buyer: EParty; shipTo?: { name: string; street: string; postalCode: string; city: string; country: string } | null;
   payment: { method: "transfer" | "direct_debit" | "card" | "cash"; iban: string; bic: string; holder: string; creditorId?: string; mandateReference?: string; debtorIban?: string };
@@ -144,6 +144,7 @@ export function writeCii(i: EInvoice): string {
           el("ram:LineTotalAmount", t.lineTotal), el("ram:AllowanceTotalAmount", isZero(t.discount) ? null : t.discount), el("ram:TaxBasisTotalAmount", t.net),
           el("ram:TaxTotalAmount", t.tax, { currencyID: i.currency }), el("ram:GrandTotalAmount", t.gross), el("ram:DuePayableAmount", t.gross)]),
         ...i.preceding.map((r) => el("ram:InvoiceReferencedDocument", [el("ram:IssuerAssignedID", r.number), date("ram:FormattedIssueDateTime", r.date, "qdt")])),
+        i.costCenter ? el("ram:ReceivableSpecifiedTradeAccountingAccount", [el("ram:ID", i.costCenter)]) : "",
       ]),
     ]),
   ];
@@ -198,7 +199,7 @@ export function writeUbl(i: EInvoice): string {
     el("cbc:CustomizationID", EINVOICE_PROFILES[i.profile]), el("cbc:ProfileID", "urn:fdc:peppol.eu:2017:poacc:billing:01:1.0"),
     el("cbc:ID", i.number), el("cbc:IssueDate", i.date), credit ? "" : el("cbc:DueDate", i.dueOn), el(`cbc:${kind}TypeCode`, i.typeCode),
     ...i.notes.filter(Boolean).map((n) => el("cbc:Note", n)),
-    el("cbc:DocumentCurrencyCode", i.currency), el("cbc:BuyerReference", i.buyerReference),
+    el("cbc:DocumentCurrencyCode", i.currency), i.costCenter ? el("cbc:AccountingCost", i.costCenter) : "", el("cbc:BuyerReference", i.buyerReference),
     days.length && days[0] !== days.at(-1) ? el("cac:InvoicePeriod", [el("cbc:StartDate", days[0]), el("cbc:EndDate", days.at(-1))]) : "",
     el("cac:OrderReference", [el("cbc:ID", i.orderReference)]),
     ...i.preceding.map((r) => el("cac:BillingReference", [el("cac:InvoiceDocumentReference", [el("cbc:ID", r.number), el("cbc:IssueDate", r.date)])])),

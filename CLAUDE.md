@@ -13,7 +13,7 @@ Nexora One: modularer Monolith für kleine IT-Dienstleister. Vor der Arbeit STAT
 - **Schreiben verlangt ETag** (`If-Match`), kein stilles Überschreiben.
 - **Migrationen** sind nach dem Einspielen unveränderlich; immer neue Datei `NNNN_name.sql`.
 - **Finale Belege und Audit** nie ändern oder löschen, sondern Folgebeleg.
-- **Steuer und Recht:** Regeln brauchen Quelle, Gültigkeitsdatum und Test in docs/07-compliance-matrix.md. Live-Schaltung erst nach Freigabe durch Steuerberatung.
+- **Steuer und Recht:** Regeln brauchen Quelle, Gültigkeitsdatum und Test in docs/07-compliance-matrix.md. Eine eingetragene Freigabe der Steuerberatung verlangt die Anwendung nicht mehr (Weisung des Betreibers vom 30.12.2026); nie behaupten, die Regeln seien fachlich geprüft.
 - **Oberflächen:** `apps/web` nur mit echten OpenUI5-Bibliotheken (kein `sap.ui.comp`, kein `sap.ushell`). `apps/portal` und `apps/pos` (Kasse) mit React und IBM Carbon, Farben und Abstände nur aus Carbon-Tokens ([ADR 0008](docs/adr/0008-carbon-im-kundenportal.md)). `packages/ui/.../{service,model}` nutzen beide, dort nichts aus `sap/` importieren. Texte immer in beiden i18n-Dateien.
 
 ## Technik

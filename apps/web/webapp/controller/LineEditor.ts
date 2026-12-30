@@ -164,6 +164,10 @@ export default abstract class LineEditor<Host extends OrderBase, Stored, Row ext
 		await this.reload();
 		return true;
 	}
+	/** Gibt es zu diesem Beleg ungesicherte Zeilen? */
+	protected pending(id: string) { return this.drafts.has(id); }
+	/** Verwirft die ungesicherten Zeilen, z. B. weil sie ausgestellt sind */
+	protected forget() { this.drafts.delete(this.id); this.model.setProperty("/dirty", false); }
 	/** Folgeschritte beziehen sich auf gesicherte Positionen. */
 	async settled(): Promise<boolean> {
 		if (!this.isDirty()) return true;

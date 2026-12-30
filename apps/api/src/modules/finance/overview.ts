@@ -30,7 +30,7 @@ export async function overview(c: Client) {
   const counts = await one(
     `SELECT (SELECT count(*)::int FROM invoice WHERE status = 'draft') AS drafts, (SELECT count(*)::int FROM billable_item WHERE status = 'open') AS billables, (SELECT coalesce(sum(net_amount), 0)::text FROM billable_item WHERE status = 'open') AS "billableNet",
             (SELECT count(*)::int FROM bank_transaction WHERE status = 'open') AS transactions, (SELECT count(*)::int FROM einvoice_inbound WHERE status = 'new') AS inbound, (SELECT count(*)::int FROM supplier_invoice WHERE status IN ('received', 'review')) AS "supplierInvoices",
-            (SELECT count(*)::int FROM invoice_item x JOIN invoice i ON i.id = x.invoice_id WHERE i.status = 'draft' AND x.treatment IS NULL) AS "taxOpen", (SELECT count(*)::int FROM finance_release WHERE revoked_at IS NULL) > 0 AS released`);
+            (SELECT count(*)::int FROM invoice_item x JOIN invoice i ON i.id = x.invoice_id WHERE i.status = 'draft' AND x.treatment IS NULL) AS "taxOpen"`);
   const due = await list(
     `SELECT o.id, o.side, o.number, o.invoice_id AS "invoiceId", b.name AS "partnerName", o.due_on::text AS "dueOn", o.open_amount AS open, $1::date - o.due_on AS days FROM open_item o JOIN business_partner b ON b.id = o.partner_id WHERE o.open_amount > 0 AND o.due_on <= $1::date + 14 ORDER BY o.due_on, o.number LIMIT 12`, [now]);
   const sum = (side: string, late = false) => add("0", ...buckets.filter((b) => b.side === side && (!late || b.bucket !== "current")).map((b) => b.total));

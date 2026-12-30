@@ -155,11 +155,9 @@ describe("Echtbetrieb mit TSE", () => {
     await owner.call("POST", `${C}/registers/${live}/close`, { counted: "11.90" });
   });
 
-  test("Echtbetrieb erst mit echter TSE und Freigabe der Steuerberatung, dann endgültig", async () => {
+  test("Echtbetrieb erst mit echter TSE, dann endgültig", async () => {
     tse.state.environment = "LIVE";
     expect((await owner.call("POST", `${C}/registers/${live}/tse`, { key: "schluessel-2", secret: ACCESS.secret })).body.tse.environment).toBe("LIVE");
-    expect(code(await owner.call("POST", `${C}/registers/${live}/live`))).toBe("FINANCE_LOCKED");
-    expect((await owner.call("POST", "/api/v1/finance/release", { advisorName: "Test-Steuerberatung", approvedOn: addDays(today, -100), scope: "Testfreigabe", scheme: "regular", accounting: "accrual", treatments: ["standard", "reduced"], confirmed: true })).status).toBe(201);
     expect((await owner.call("POST", `${C}/registers/${live}/live`)).body.mode).toBe("live");
     expect(code(await owner.call("POST", `${C}/registers/${live}/tse`, ACCESS))).toBe("CASH_LIVE_FIXED");
     await expect(sys.owner.query("UPDATE cash_register SET mode = 'training' WHERE id = $1", [live])).rejects.toMatchObject({ code: "NX153" });

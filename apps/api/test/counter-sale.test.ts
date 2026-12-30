@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { addDays, localDay } from "@nexora/domain";
+import { localDay } from "@nexora/domain";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { startTestSystem, type TestClient, type TestSystem } from "./harness.ts";
 
@@ -53,17 +53,17 @@ describe("Verkauf im Laden", () => {
     expect([await count("sales_document"), await count("invoice"), await count("stock_movement"), await count("business_partner")]).toEqual(before);
   });
 
-  test("Ohne Freigabe bleibt es ein Entwurf mit Grund; Bestand geht einmal ab, auch bei Wiederholung und gleichzeitig", async () => {
+  test("Verkauf auf Rechnung wird sofort festgeschrieben; Bestand geht einmal ab, auch bei Wiederholung und gleichzeitig", async () => {
     const body = { operationId: randomUUID(), payment: "transfer", partnerId: bakery, items: [{ productId: cable, quantity: "2" }, { productId: service, quantity: "1" }] };
     const [a, b] = await Promise.all([owner.call("POST", S, body), owner.call("POST", S, body)]);
-    expect(a, JSON.stringify(a.body)).toMatchObject({ status: 201, body: { status: "draft", number: null, reason: { code: "FINANCE_LOCKED" }, totals: { net: "45.00", gross: "53.55" }, payment: "transfer" } });
+    expect(a, JSON.stringify(a.body)).toMatchObject({ status: 201, body: { status: "issued", number: expect.stringMatching(/^41\d{5}$/), reason: null, totals: { net: "45.00", gross: "53.55" }, payment: "transfer" } });
     expect(b.body.invoiceId).toBe(a.body.invoiceId);
     expect((await owner.call("POST", S, body)).body.invoiceId).toBe(a.body.invoiceId);
     expect(await available(cable)).toBe("8.000");
     expect((await owner.call("POST", S, { ...body, items: [{ productId: cable, quantity: "3" }] })).body.error.code).toBe("OPERATION_REUSED");
     const order = await one("SELECT status FROM sales_document WHERE number = $1", a.body.orderNumber);
     expect(order.status).toBe("completed");
-    expect((await one("SELECT array_agg(DISTINCT status) AS s FROM billable_item WHERE reference_label = $1", a.body.orderNumber)).s).toEqual(["drafted"]);
+    expect((await one("SELECT array_agg(DISTINCT status) AS s FROM billable_item WHERE reference_label = $1", a.body.orderNumber)).s).toEqual(["invoiced"]);
   });
 
   test("Eingaben: Seriennummer, Bestand, inaktiver Artikel, doppelte Position; ein Fehler hinterlässt nichts", async () => {
@@ -90,9 +90,7 @@ describe("Verkauf im Laden", () => {
     expect(await available(cable)).toBe("8.000");
   });
 
-  test("Mit Freigabe: Kartenverkauf ohne Namen wird bis 250 € zur Rechnung und nie gemahnt", async () => {
-    const release = { advisorName: "Test-Steuerberatung", approvedOn: addDays(today, -100), scope: "Testfreigabe", scheme: "regular", accounting: "accrual", treatments: ["standard", "reduced"], confirmed: true };
-    expect((await owner.call("POST", "/api/v1/finance/release", release)).status).toBe(201);
+  test("Kartenverkauf ohne Namen wird bis 250 € zur Rechnung und nie gemahnt", async () => {
     const first = await sell({ items: [{ productId: router, quantity: "1", serials: ["lr-1"] }] });
     expect(first, JSON.stringify(first.body)).toMatchObject({ status: 201, body: { status: "issued", reason: null, payment: "card", partnerName: "Laufkundschaft", totals: { gross: "238.00" } } });
     const again = await sell({ items: [{ productId: cable, quantity: "1" }, { productId: service, quantity: "1" }] });

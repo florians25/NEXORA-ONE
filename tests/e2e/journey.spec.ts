@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { expect, type Locator, type Page, test } from "@playwright/test";
-import { exclusive, expectClean, heading, internal, login, openSection, portalLogin, unique, watch, mask } from "./helpers.ts";
+import { expectClean, heading, internal, login, openSection, portalLogin, unique, watch, mask } from "./helpers.ts";
 import { Desk } from "./portal.arrange.ts";
 
 watch();
@@ -74,19 +74,14 @@ test("Vom Anliegen im Portal bis zur bezahlten Rechnung", async ({ page, browser
     await press(dialog(office, "Zeitbuchung"), "Freigeben");
     await expect(dialog(office, "Zeitbuchung").getByText("Freigegeben", { exact: true })).toBeVisible();
 
-    await exclusive("finance-release", async () => {
-      await desk.send("POST", `${R}/finance/release`, { advisorName: "Erfundene Kanzlei Test", approvedOn: "2026-01-02", scope: "Nur für diesen automatischen Test", scheme: "regular", accounting: "accrual", treatments: ["standard"], confirmed: true });
-      try {
-        // Aus dem Fakturavorrat wird die Rechnung
-        const number = (await desk.get(`${O}/ServiceOrders(${orderId})`)).Number as string;
-        await office.goto("/#/finance/billables");
-        await office.getByRole("row", { name: new RegExp(number) }).first().getByRole("button", { name: "Rechnung erstellen" }).click();
-        await expect(heading(office, "Rechnung (Entwurf)")).toBeVisible();
-        await press(office, "Festschreiben");
-        await press(office.getByRole("alertdialog"), "Festschreiben");
-        await expect(office.getByRole("heading", { name: /^Rechnung 41\d{5}$/, level: 1 })).toBeVisible();
-      } finally { await desk.send("POST", `${R}/finance/release/revoke`, { reason: "Testende" }); }
-    });
+    // Aus dem Fakturavorrat wird die Rechnung
+    const number = (await desk.get(`${O}/ServiceOrders(${orderId})`)).Number as string;
+    await office.goto("/#/finance/billables");
+    await office.getByRole("row", { name: new RegExp(number) }).first().getByRole("button", { name: "Rechnung erstellen" }).click();
+    await expect(heading(office, "Rechnung (Entwurf)")).toBeVisible();
+    await press(office, "Festschreiben");
+    await press(office.getByRole("alertdialog"), "Festschreiben");
+    await expect(office.getByRole("heading", { name: /^Rechnung 41\d{5}$/, level: 1 })).toBeVisible();
     const invoice = /41\d{5}/.exec((await office.getByRole("heading", { name: /^Rechnung 41\d{5}$/, level: 1 }).textContent())!)![0], invoiceUrl = office.url();
 
     // Kunde sieht sie mit PDF und E-Rechnung
