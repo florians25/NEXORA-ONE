@@ -17,11 +17,11 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          - { id: laden, device: iPad Pro 13-inch (M5), os: macos-26, appearance: light, tests: "-only-testing:NexoraOneUITests/CounterUITests" }
           - { id: einsatz, device: iPhone 17 Pro, os: macos-26, appearance: light, tests: "-skip-testing:NexoraOneUITests/ShopUITests -skip-testing:NexoraOneUITests/TourUITests -skip-testing:NexoraOneUITests/CaptureUITests -skip-testing:NexoraOneUITests/PickingUITests -skip-testing:NexoraOneUITests/DeskUITests -skip-testing:NexoraOneUITests/CounterUITests -skip-testing:NexoraOneUITests/WarmUpUITests" }
           - { id: werkstatt, device: iPhone 17 Pro, os: macos-26, appearance: light, tests: "-only-testing:NexoraOneUITests/ShopUITests -only-testing:NexoraOneUITests/PickingUITests" }
           - { id: erfassung, device: iPhone 17 Pro, os: macos-26, appearance: light, tests: "-only-testing:NexoraOneUITests/CaptureUITests" }
           - { id: annahme, device: iPhone 17 Pro, os: macos-26, appearance: light, tests: "-only-testing:NexoraOneUITests/DeskUITests" }
-          - { id: laden, device: iPad Pro 13-inch (M5), os: macos-26, appearance: light, tests: "-only-testing:NexoraOneUITests/CounterUITests" }
           - { id: ipad-dunkel, device: iPad Pro 11-inch (M5), os: macos-26, appearance: dark, tests: "-only-testing:NexoraOneUITests/TourUITests" }
           # Ohne Liquid Glass: gleicher Bau auf dem Vorgängersystem
           - { id: ios18, device: iPhone 16 Pro, os: macos-15, xcode: /Applications/Xcode_26.3.app, system: iOS-18-, appearance: light, tests: "-only-testing:NexoraOneUITests/TourUITests -only-testing:NexoraOneUITests/PickingUITests" }

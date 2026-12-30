@@ -21,6 +21,8 @@ struct RegisterView: View {
     }
     /// Bezahlen und Ergebnis füllen den ganzen Bildschirm
     private enum Stage { case pay(CashTender.Way, due: String, given: String), invoice(CashInvoice), done(CashReceipt) }
+    /// Immer dieselbe Kennung: Nach dem Bezahlen wechselt nur der Inhalt, das Fenster bleibt offen
+    private struct Shown: Identifiable { let id = 0; let stage: Stage }
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     @Environment(\.horizontalSizeClass) private var width
@@ -31,8 +33,7 @@ struct RegisterView: View {
     @State private var cart = CashCart()
     @State private var path: [Page] = []
     @State private var sheet: Sheet?
-    @State private var window: Stage?
-    @State private var isPaying = false
+    @State private var window: Shown?
     @State private var isLeaving = false
     @State private var isBusy = false
 
@@ -70,7 +71,7 @@ struct RegisterView: View {
         .onChange(of: cart) { lock.used() }
         .task { await load(); await lock.refresh() }
         .sheet(item: $sheet) { present($0) }
-        .fullScreenCover(isPresented: $isPaying) { if let window { fill(window) } }
+        .fullScreenCover(item: $window) { fill($0.stage) }
         .confirmationDialog(L("cash.abortQuestion"), isPresented: $isLeaving, titleVisibility: .visible) {
             Button(L("cash.parkAndLeave")) { Task { await park(nil); leave() } }
             Button(L("cash.abort"), role: .destructive) { Task { await abort(); leave() } }
@@ -184,17 +185,16 @@ struct RegisterView: View {
     private func show(_ new: Stage) {
         let hadSheet = sheet != nil
         sheet = nil
-        window = new
         if case .done(let receipt) = new { CustomerDisplay.shared.show(receipt) }
-        guard !isPaying else { return }
+        guard hadSheet, window == nil else { window = Shown(stage: new); return }
         Task {
-            if hadSheet { try? await Task.sleep(for: .milliseconds(600)) }
-            isPaying = true
+            try? await Task.sleep(for: .milliseconds(600))
+            window = Shown(stage: new)
         }
     }
     private func closeWindow() {
         model.notice = nil
-        isPaying = false
+        window = nil
         CustomerDisplay.shared.next()
     }
     private func leave() { CustomerDisplay.shared.close(); dismiss() }
@@ -249,7 +249,7 @@ struct RegisterView: View {
     private func book(_ order: CashOrder) async {
         guard let receipt = await model.book(order) else {
             // Ohne Antwort zeigt die Kasse nur noch „Noch einmal senden“
-            if model.hasUnansweredCash { sheet = nil; isPaying = false }
+            if model.hasUnansweredCash { sheet = nil; window = nil }
             return
         }
         finished(receipt)
