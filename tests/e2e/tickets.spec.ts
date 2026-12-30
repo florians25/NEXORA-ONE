@@ -143,7 +143,7 @@ test("Serviceanliegen ohne Gerät: Vorlage, Person in Kopie, antworten und löse
     await form.getByRole("textbox", { name: /^Betreff|^Titel/ }).fill(subject);
     await form.getByRole("textbox", { name: "Kunde" }).pressSequentially("Lindental");
     await page.getByRole("option", { name: /Bäckerei Lindental/ }).first().click();
-    await form.getByRole("button", { name: "Anlegen", exact: true }).click();
+    await form.getByRole("button", { name: "Ticket anlegen", exact: true }).click();
     await expect(heading(page, subject)).toBeVisible();
   };
   await create(title);

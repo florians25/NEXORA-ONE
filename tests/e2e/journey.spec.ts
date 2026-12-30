@@ -37,7 +37,7 @@ test("Vom Anliegen im Portal bis zur bezahlten Rechnung", async ({ page, browser
   await page.getByRole("textbox", { name: "Betreff" }).fill(title);
   await page.getByRole("textbox", { name: "Beschreibung" }).fill("Seit heute früh keine Verbindung.");
   await press(page, "Weiter");
-  await expect(page.getByRole("heading", { name: "Was ist betroffen?" })).toBeFocused();
+  await expect(page.getByRole("heading", { name: "Betroffener Bereich" })).toBeFocused();
   await press(page, "Weiter");
   await press(page, "Absenden");
   await expect(heading(page, title)).toBeVisible();

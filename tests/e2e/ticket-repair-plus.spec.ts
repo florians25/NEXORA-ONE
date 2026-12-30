@@ -118,7 +118,7 @@ test("Reparatur: Vorlage anlegen und übernehmen, mehrere Geräte annehmen, an A
   const print = dialog(page, "Etiketten drucken (2)");
   await expect(print).toBeVisible();
   await print.getByRole("button", { name: "Abbrechen" }).click();
-  const cards = page.getByRole("listitem").filter({ hasText: device });
+  const cards = page.getByRole("row").filter({ hasText: device, visible: true });
   await expect(cards).toHaveCount(2);
   await cards.first().click();
 

@@ -743,7 +743,7 @@ button.nxKpi:focus-visible { outline: 2px solid var(--sapContent_FocusColor); ou
 .nxWorkSide .nxKpis { gap: 0.25rem; }
 .nxWorkSide .nxKpiValue { font-size: 1rem; }
 .nxWorkSide .sapMListTbl, .nxWorkSide .sapMListNoData { text-align: start; padding-inline-start: 0; }
-.nxWorkSide .sapMPanelContent > .sapMLnk { min-height: 1.5rem; line-height: 1.5rem; }
+.nxPair > .sapMLnk, .nxWorkSide .sapMPanelContent > .sapMLnk { min-height: 1.5rem; line-height: 1.5rem; }
 @container (max-width: 69.99rem) { .nxWork:has(.salLines) > .nxWorkSide.nxStack { border-inline-start: none; padding-inline-start: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(20rem, 100%), 1fr)); gap: 0 2rem; align-items: start; } }
 /* Links in Tabellen und Angaben: mindestens 24 Pixel hoch (WCAG 2.5.8) */
 .nxWork .sapMLnk, .mcFlat .sapMListTblCell .sapMLnk { line-height: 1.5rem; }

@@ -51,8 +51,8 @@ test("Büro: Materialanforderung mit Artikel und freiem Text anlegen, zuordnen u
   const edit = mask(page, "Material bearbeiten"), product = edit.getByRole("combobox", { name: /Artikel/ }).or(edit.getByRole("textbox", { name: /Artikel/ })).first();
   await expect(product).toHaveValue(special);
   await product.fill("");
-  await product.pressSequentially("Patchkabel Cat", { delay: 15 });
-  await page.getByRole("option", { name: /Patchkabel Cat 6a/ }).or(page.getByRole("row", { name: /Patchkabel Cat 6a/ })).first().click();
+  await product.pressSequentially("Fixiereinheit MX", { delay: 15 });
+  await page.getByRole("option", { name: /Fixiereinheit MX 450/ }).or(page.getByRole("row", { name: /Fixiereinheit MX 450/ })).first().click();
   await edit.getByRole("button", { name: "Sichern", exact: true }).click();
   await expect(card.getByText("Artikel fehlt")).toBeHidden();
   await card.getByRole("button", { name: "Besorgen" }).click();

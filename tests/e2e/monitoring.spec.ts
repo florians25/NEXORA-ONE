@@ -31,6 +31,7 @@ test("Prüfung anlegen, ändern, löschen; Lebenszeichen melden", async ({ page 
   const ok = page.getByRole("alertdialog").getByRole("button").first();
   if (await ok.isVisible()) await ok.click();
   await form.getByRole("textbox", { name: "Ziel" }).fill("https://shop.example.com/");
+  await page.keyboard.press("Tab"); // schließt den Hinweis am Feld
   await form.getByRole("checkbox", { name: /Prüfung läuft/ }).click();
   await choose(page, "Kunde", /Lindental/);
   await expect(form.getByRole("checkbox", { name: /Bei Ausfall Ticket/ })).toBeVisible();

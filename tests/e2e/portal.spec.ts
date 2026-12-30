@@ -92,7 +92,7 @@ test("Melden mit Gerät, Standort und Foto; das Team sieht alles am Ticket", asy
   await page.getByRole("textbox", { name: "Beschreibung" }).fill("Dauerton nach dem Einschalten.");
   await accessible(page);
   await page.getByRole("button", { name: "Weiter", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Was ist betroffen?" })).toBeFocused();
+  await expect(page.getByRole("heading", { name: "Betroffener Bereich" })).toBeFocused();
   await page.getByRole("combobox", { name: "Standort" }).selectOption("Filiale Potsdam");
   await page.getByRole("radio", { name: "Dringend, die Arbeit ist behindert" }).press("Space");
   await page.locator("input[type=file][id*=picker]").setInputFiles({ name: "kasse.png", mimeType: "image/png", buffer: PNG });

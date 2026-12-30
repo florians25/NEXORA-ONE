@@ -277,6 +277,9 @@ test("Zahllauf vorbereiten, SEPA-Datei erzeugen und abbrechen", async ({ page })
   expectClean(page);
 });
 
+// Ein neuer Steuermodus rechnet alle Entwürfe neu, deshalb laufen beide nacheinander
+test.describe("Steuer im Entwurf", () => {
+test.describe.configure({ mode: "default" });
 test("Fehlender Steuermodus lässt sich im Rechnungsentwurf festlegen", async ({ page }) => {
   await login(page, "buchhaltung@nordlicht.example");
   await createInvoice(page, unique("Altauftrag"));
@@ -349,6 +352,7 @@ test("Finanzangaben des Partners pflegen und Steuerfall dokumentiert entscheiden
     await expect(page.getByText("XRechnung UBL (XML)").filter({ visible: true })).toHaveCount(wanted === "Standard" ? 0 : 1);
   }
   expectClean(page);
+});
 });
 
 test("Technik sieht keine Finanzdaten", async ({ page }) => {
