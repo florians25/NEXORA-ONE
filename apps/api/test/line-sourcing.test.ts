@@ -85,7 +85,7 @@ test("Nummern: jede Art hat ihren eigenen Bereich ohne Kürzel, Artikel ab 41200
   const plan = (await sys.owner.query("SELECT * FROM number_range_plan() ORDER BY first_value")).rows as any[];
   plan.slice(1).forEach((x, i) => { expect(BigInt(x.first_value), x.object).toBeGreaterThan(BigInt(plan[i].last_value)); });
   // Vorgabe des Betriebs
-  const wanted = { incident: 80, repair: 70, quote: 30, sales_order: 20, delivery: 35, invoice: 41, purchase_order: 45, invoice_credit: 51, contract: 90 };
+  const wanted = { incident: 80, request: 81, problem: 82, change: 83, repair: 70, quote: 30, sales_order: 20, delivery: 35, invoice: 41, purchase_order: 45, invoice_credit: 51, contract: 90 };
   expect(Object.fromEntries(Object.keys(wanted).map((k) => [k, Number(plan.find((x) => x.object === k).first_value)]))).toEqual(Object.fromEntries(Object.entries(wanted).map(([k, n]) => [k, n * 100_000 + 1])));
   expect((await one("SELECT count(*)::int AS n FROM number_range r JOIN number_range_plan() p USING (object) WHERE r.prefix <> ''")).n).toBe(0);
   const { Number: number, ID } = await ok(owner, "POST", "/odata/v4/Products", { Name: "Neuer Artikel", Kind: "goods", Unit: "Stück", SalesPrice: 1 });

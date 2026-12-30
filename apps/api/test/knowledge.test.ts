@@ -209,7 +209,7 @@ describe("Servicekatalog", () => {
 
     const res = await mara.call("POST", url, { formVersion: s.formVersion, answers });
     expect(res.status).toBe(201);
-    expect(res.body.number).toMatch(/^11\d{5}$/);
+    expect(res.body.number).toMatch(/^81\d{5}$/);
     expect(await count()).toBe(before + 1);
     const id = res.body.ticketId;
     const ticket = (await nord.get(`/odata/v4/Tickets(${id})?$expand=Request,SlaClocks`)).body;
