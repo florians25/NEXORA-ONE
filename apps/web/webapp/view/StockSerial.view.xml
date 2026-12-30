@@ -1,8 +1,8 @@
 <mvc:View controllerName="nexora.web.controller.StockSerial" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:core="sap.ui.core" xmlns:f="sap.f" xmlns:form="sap.ui.layout.form" xmlns:app="http://schemas.sap.com/sapui5/extension/sap.ui.core.CustomData/1">
-	<f:DynamicPage id="page" backgroundDesign="List" preserveHeaderStateOnScroll="false" visible="{= ${d>/state} === 'ready' }">
+	<f:DynamicPage id="page" class="rcPage erpPage" backgroundDesign="Standard" preserveHeaderStateOnScroll="false" visible="{= ${d>/state} === 'ready' }">
 		<f:title><f:DynamicPageTitle>
 			<f:breadcrumbs><Breadcrumbs><Link text="{i18n>pur.nav.serials}" press=".onNavBack"/></Breadcrumbs></f:breadcrumbs>
-			<f:heading><Title id="title" text="{d>/number}" level="H1" wrapping="true"/></f:heading>
+			<f:heading><HBox renderType="Bare" alignItems="Center" class="tkTitle"><Avatar src="sap-icon://bar-code" displaySize="Custom" customDisplaySize="2rem" displayShape="Square" backgroundColor="Accent6" decorative="true"/><Title id="title" text="{d>/number}" level="H1" wrapping="true"/></HBox></f:heading>
 			<f:content><HBox renderType="Bare" wrap="Wrap" class="nxRow"><Text text="{d>/productName}"/><ObjectStatus text="{path: 'd>/status', formatter: '.sf.serialStatus'}" state="{path: 'd>/status', formatter: '.sf.serialState'}"/></HBox></f:content>
 			<f:actions>
 					<Button id="move" text="{i18n>pur.posting}" press=".onPost" visible="{= !!${session>/can/stock_write} &amp;&amp; ${d>/status} === 'in_stock' &amp;&amp; ${d>/condition} !== 'reserved' }"/>
@@ -15,15 +15,15 @@
 				<ObjectAttribute title="{i18n>pur.product}" text="{d>/productName}" active="true" press=".onProduct"/>
 				<ObjectAttribute title="{i18n>customer}" text="{d>/partnerName}" active="true" press=".onPartner" visible="{= !!${d>/partnerId} }"/>
 				<ObjectAttribute title="{i18n>pur.asset}" text="{d>/ciNumber}" active="true" press=".onAsset" visible="{= !!${d>/ciId} }"/>
-				<ObjectAttribute title="{i18n>pur.place}" text="{d>/locationCode} · {d>/locationName}" visible="{= !!${d>/locationId} }"/>
-				<ObjectAttribute title="{i18n>pur.stateLabel}" text="{path: 'd>/condition', formatter: '.sf.state'}" visible="{= !!${d>/condition} }"/>
-				<ObjectAttribute title="{i18n>warrantyUntil}" text="{path: 'd>/warrantyUntil', formatter: '.of.day'}" visible="{= !!${d>/warrantyUntil} }"/>
+				<ObjectStatus title="{i18n>pur.place}" text="{d>/locationCode} · {d>/locationName}" visible="{= !!${d>/locationId} }"/>
+				<ObjectStatus title="{i18n>pur.stateLabel}" text="{path: 'd>/condition', formatter: '.sf.state'}" visible="{= !!${d>/condition} }"/>
+				<ObjectStatus title="{i18n>warrantyUntil}" text="{path: 'd>/warrantyUntil', formatter: '.of.day'}" visible="{= !!${d>/warrantyUntil} }"/>
 			</FlexBox>
 		</VBox></f:DynamicPageHeader></f:header>
 		<f:content><VBox renderType="Bare" class="nxWorkHost"><VBox renderType="Bare" class="nxWork">
 				<VBox id="main" renderType="Bare" class="nxStack nxWorkMain"><IconTabBar id="tabs" headerMode="Inline" expandable="false" backgroundDesign="Transparent" class="nxTabs"><items>
-<IconTabFilter key="data" text="{i18n>tab.data}"><VBox id="side" renderType="Bare" class="nxStack nxWorkSide nxData">
-					<VBox id="infoCard" renderType="Bare" class="nxCard"><Title text="{i18n>mb.info}" level="H2"/>
+<IconTabFilter key="data" text="{i18n>tab.data}"><VBox renderType="Bare" class="erpHead"><Title text="{i18n>erp.head}" level="H2" class="erpHeadBar"/><VBox id="side" renderType="Bare" class="nxStack nxWorkSide nxData">
+					<VBox id="infoCard" renderType="Bare" class="nxCard"><Title text="{i18n>mb.info}" level="H3"/>
 						<form:SimpleForm layout="ResponsiveGridLayout" labelSpanXL="6" labelSpanL="6" labelSpanM="6" labelSpanS="6" columnsXL="1" columnsL="1" columnsM="1" backgroundDesign="Transparent" ariaLabelledBy="title">
 							<Label text="{i18n>pur.product}"/><Link text="{d>/productName}" wrapping="true" press=".onProduct"/>
 							<Label text="{i18n>manufacturer}"/><Text text="{= ${d>/manufacturer} || '–' }"/>
@@ -32,7 +32,7 @@
 							<Label text="{i18n>pur.unitCost}" visible="{= !!${session>/can/purchase_read} }"/><Text text="{path: 'd>/unitCost', formatter: '.sf.price'}" visible="{= !!${session>/can/purchase_read} }"/>
 						</form:SimpleForm>
 					</VBox>
-				</VBox></IconTabFilter>
+				</VBox></VBox></IconTabFilter>
 
 						<IconTabFilter key="life" text="{i18n>pur.life}"><VBox renderType="Bare" class="nxStack" id="tab-life">
 				<VBox renderType="Bare" class="nxStack"><Text class="nxMuted" text="{i18n>pur.lifeHint}"/><List id="life" noDataText="{i18n>pur.noMovements}" ariaLabelledBy="title" items="{path: 'd>/life', templateShareable: false}"><CustomListItem class="nxTimeline"><HBox class="nxRow sapUiSmallMargin" wrap="Wrap" alignItems="Start"><core:Icon src="{d>icon}" decorative="true"/><VBox class="nxGrow"><Title text="{d>title}" level="H3" titleStyle="H6" wrapping="true"/><Text text="{d>text}" visible="{= !!${d>text} }"/><Text class="nxMuted" text="{path: 'd>at', formatter: '.formatter.dateTime'} {d>by}"/></VBox><Link text="{d>number}" press=".onLink" visible="{= !!${d>number} }" app:type="{d>type}" app:id="{d>id}"/></HBox></CustomListItem></List></VBox>

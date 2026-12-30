@@ -1,8 +1,8 @@
 <mvc:View controllerName="nexora.web.controller.PurchaseAgreement" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:core="sap.ui.core" xmlns:f="sap.f" xmlns:form="sap.ui.layout.form" xmlns:app="http://schemas.sap.com/sapui5/extension/sap.ui.core.CustomData/1">
-	<f:DynamicPage id="page" backgroundDesign="List" preserveHeaderStateOnScroll="false" visible="{= ${d>/state} === 'ready' }">
+	<f:DynamicPage id="page" class="rcPage erpPage" backgroundDesign="Standard" preserveHeaderStateOnScroll="false" visible="{= ${d>/state} === 'ready' }">
 		<f:title><f:DynamicPageTitle>
 			<f:breadcrumbs><Breadcrumbs><Link text="{i18n>pur.nav.agreements}" press=".onNavBack"/></Breadcrumbs></f:breadcrumbs>
-			<f:heading><Title id="title" text="{d>/number}" level="H1" wrapping="true"/></f:heading>
+			<f:heading><HBox renderType="Bare" alignItems="Center" class="tkTitle"><Avatar src="sap-icon://cart" displaySize="Custom" customDisplaySize="2rem" displayShape="Square" backgroundColor="Accent6" decorative="true"/><Title id="title" text="{d>/number}" level="H1" wrapping="true"/></HBox></f:heading>
 			<f:content><ObjectStatus text="{path: 'd>/phase', formatter: '.sf.agreementState'}" state="{path: 'd>/phase', formatter: '.sf.agreementColor'}"/><ObjectStatus id="newMessages" class="sapUiSmallMarginBegin" text="{d>/newMessages}" state="Information" active="true" press=".onShowMessages" visible="{= !!${d>/newMessages} }"/></f:content>
 			<f:actions>
 					<Button id="callOff" text="{i18n>pur.rv.callOff}" type="Emphasized" press=".onCallOff" visible="{= !!${d>/callOff} }"/>
@@ -17,32 +17,32 @@
 			<HBox id="steps" renderType="Bare" class="nxPath" visible="{= !!${d>/steps} }" items="{path: 'd>/steps', templateShareable: false}"><Text text="{d>name}"><customData><core:CustomData key="state" value="{d>state}" writeToDom="true"/></customData></Text></HBox>
 			<FlexBox wrap="Wrap" class="nxTiles nxFacts">
 				<ObjectAttribute title="{i18n>pur.supplier}" text="{d>/supplierName}" active="true" press=".onSupplier"/>
-				<ObjectAttribute title="{i18n>pur.rv.total}" text="{path: 'd>/total', formatter: '.of.money'}"/>
-				<ObjectAttribute title="{i18n>pur.rv.openTotal}" text="{path: 'd>/openTotal', formatter: '.of.money'}" visible="{= ${d>/status} !== 'draft' }"/>
-				<ObjectAttribute title="{i18n>pur.rv.validTo}" text="{d>/until}"/>
-				<ObjectAttribute title="{i18n>pur.rv.supplierReference}" text="{d>/supplierReference}" visible="{= !!${d>/supplierReference} }"/>
+				<ObjectStatus title="{i18n>pur.rv.total}" text="{path: 'd>/total', formatter: '.of.money'}"/>
+				<ObjectStatus title="{i18n>pur.rv.openTotal}" text="{path: 'd>/openTotal', formatter: '.of.money'}" visible="{= ${d>/status} !== 'draft' }"/>
+				<ObjectStatus title="{i18n>pur.rv.validTo}" text="{d>/until}"/>
+				<ObjectStatus title="{i18n>pur.rv.supplierReference}" text="{d>/supplierReference}" visible="{= !!${d>/supplierReference} }"/>
 			</FlexBox>
 			<MessageStrip type="Information" showIcon="true" text="{i18n>pur.rv.needsApproval}" visible="{= !!${d>/needsApproval} }"/>
 			<MessageStrip type="Information" showIcon="true" text="{i18n>pur.reason}: {d>/closeReason}" visible="{= !!${d>/closeReason} }"/>
 		</VBox></f:DynamicPageHeader></f:header>
 		<f:content><VBox renderType="Bare" class="nxWorkHost"><VBox renderType="Bare" class="nxWork">
 				<VBox id="main" renderType="Bare" class="nxStack nxWorkMain"><IconTabBar id="tabs" headerMode="Inline" expandable="false" backgroundDesign="Transparent" class="nxTabs"><items>
-<IconTabFilter key="data" text="{i18n>tab.data}"><VBox id="side" renderType="Bare" class="nxStack nxWorkSide nxData">
-					<VBox id="supplierCard" renderType="Bare" class="nxCard"><Title text="{i18n>pur.supplier}" level="H2"/>
+<IconTabFilter key="data" text="{i18n>tab.data}"><VBox renderType="Bare" class="erpHead"><Title text="{i18n>erp.head}" level="H2" class="erpHeadBar"/><VBox id="side" renderType="Bare" class="nxStack nxWorkSide nxData">
+					<VBox id="supplierCard" renderType="Bare" class="nxCard"><Title text="{i18n>pur.supplier}" level="H3"/>
 						<Link text="{d>/supplierName}" emphasized="true" press=".onSupplier"/>
 						<form:SimpleForm layout="ResponsiveGridLayout" labelSpanXL="6" labelSpanL="6" labelSpanM="6" labelSpanS="6" columnsXL="1" columnsL="1" columnsM="1" backgroundDesign="Transparent" ariaLabelledBy="title">
 							<Label text="{i18n>email}"/><Text text="{= ${d>/supplierEmail} || '–' }"/>
 							<Label text="{i18n>pur.rv.supplierReference}"/><Text text="{= ${d>/supplierReference} || '–' }"/>
 						</form:SimpleForm>
 					</VBox>
-					<VBox id="moneyCard" renderType="Bare" class="nxCard"><Title text="{i18n>mb.amounts}" level="H2"/>
+					<VBox id="moneyCard" renderType="Bare" class="nxCard"><Title text="{i18n>mb.amounts}" level="H3"/>
 						<form:SimpleForm layout="ResponsiveGridLayout" labelSpanXL="6" labelSpanL="6" labelSpanM="6" labelSpanS="6" columnsXL="1" columnsL="1" columnsM="1" backgroundDesign="Transparent" ariaLabelledBy="title">
 							<Label text="{i18n>pur.rv.total}"/><Text text="{path: 'd>/total', formatter: '.of.money'}"/>
 							<Label text="{i18n>pur.rv.openTotal}" visible="{= ${d>/status} !== 'draft' }"/><Text text="{path: 'd>/openTotal', formatter: '.of.money'}" visible="{= ${d>/status} !== 'draft' }"/>
 							<Label text="{i18n>mb.po.limit}" visible="{= ${d>/approvalLimit} !== null }"/><Text text="{path: 'd>/approvalLimit', formatter: '.of.money'}" visible="{= ${d>/approvalLimit} !== null }"/>
 						</form:SimpleForm>
 					</VBox>
-					<VBox id="infoCard" renderType="Bare" class="nxCard"><Title text="{i18n>mb.info}" level="H2"/>
+					<VBox id="infoCard" renderType="Bare" class="nxCard"><Title text="{i18n>mb.info}" level="H3"/>
 						<form:SimpleForm layout="ResponsiveGridLayout" labelSpanXL="6" labelSpanL="6" labelSpanM="6" labelSpanS="6" columnsXL="1" columnsL="1" columnsM="1" backgroundDesign="Transparent" ariaLabelledBy="title">
 							<Label text="{i18n>pur.rv.validFrom}"/><Text text="{path: 'd>/validFrom', formatter: '.of.day'}"/>
 							<Label text="{i18n>pur.rv.validTo}"/><Text text="{d>/until}"/>
@@ -50,7 +50,7 @@
 							<Label text="{i18n>pur.internalNote}"/><Text text="{= ${d>/internalNote} || '–' }" renderWhitespace="true"/>
 						</form:SimpleForm>
 					</VBox>
-				</VBox>
+				</VBox></VBox>
 
 <VBox renderType="Bare" class="nxStack" id="tab-items">
 				<VBox renderType="Bare" class="nxStack">

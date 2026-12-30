@@ -61,6 +61,7 @@ export default class Delivery extends SupplyBase {
 	onOriginal() { this.go("delivery", this.doc<Doc>().returnsId); }
 	onOrigin() { this.go("delivery", this.doc<Doc>().splitFromId); }
 	onReceipt() { this.go("goods_receipt", this.doc<Doc>().receiptId); }
+	onPickList() { this.open(`${R}/deliveries/${this.key}/pick-list`); }
 	onPdf() { this.open(`${R}/deliveries/${this.key}/pdf`); }
 	private serialText(i: DeliveryItem) { return i.serials.map((s) => s.number).join("\n"); }
 

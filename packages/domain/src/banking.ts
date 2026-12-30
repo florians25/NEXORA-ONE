@@ -5,16 +5,10 @@ import { el, xmlAll, xmlFind, xmlText, type XmlNode } from "./xml.ts";
 // Bankkonten, Kontoauszüge (CAMT.053, CSV) und SEPA-Dateien (pain.001, pain.008)
 
 export const normalizeIban = (value: string) => value.replace(/\s/g, "").toUpperCase();
-const IBAN_LENGTH: Record<string, number> = { AT: 20, BE: 16, BG: 22, CH: 21, CY: 28, CZ: 24, DE: 22, DK: 18, EE: 20, ES: 24, FI: 18, FR: 27, GB: 22, GR: 27, HR: 21, HU: 28, IE: 22, IS: 26, IT: 27, LI: 21, LT: 20, LU: 20, LV: 21, MC: 27, MT: 31, NL: 18, NO: 15, PL: 28, PT: 25, RO: 24, SE: 24, SI: 19, SK: 24, SM: 27 };
 const mod97 = (value: string) => {
   const digits = [...value].map((c) => (c >= "A" ? String(c.charCodeAt(0) - 55) : c)).join("");
   return BigInt(digits) % 97n;
 };
-/** Länge und Prüfziffer nach ISO 13616; ob das Konto existiert, weiß nur die Bank. */
-export function isIban(value: string): boolean {
-  if (!/^[A-Z]{2}\d{2}[A-Z0-9]{10,30}$/.test(value)) return false;
-  return IBAN_LENGTH[value.slice(0, 2)] === value.length && mod97(value.slice(4) + value.slice(0, 4)) === 1n;
-}
 export const isBic = (value: string) => /^[A-Z]{6}[A-Z0-9]{2}([A-Z0-9]{3})?$/.test(value);
 /** Gläubiger-Identifikationsnummer; die dreistellige Geschäftsbereichskennung zählt nicht zur Prüfziffer. */
 export const isCreditorId = (value: string) => /^[A-Z]{2}\d{2}[A-Z0-9]{3}[A-Z0-9]{1,28}$/.test(value) && mod97(value.slice(7) + value.slice(0, 4)) === 1n;
@@ -110,7 +104,7 @@ export function readBankCsv(text: string): BankEntry[] {
     const bookedOn = csvDay(cell("bookedOn")), amount = parseAmount(cell("amount"));
     if (!bookedOn) throw new BankError("BANK_DATE", line);
     if (amount === null) throw new BankError("BANK_AMOUNT", line);
-    return { bookedOn, valueOn: csvDay(cell("valueOn")) ?? bookedOn, amount, currency: "EUR", counterparty: cell("counterparty").slice(0, 200), iban: isIban(normalizeIban(cell("iban"))) ? normalizeIban(cell("iban")) : "",
+    return { bookedOn, valueOn: csvDay(cell("valueOn")) ?? bookedOn, amount, currency: "EUR", counterparty: cell("counterparty").slice(0, 200), iban: normalizeIban(cell("iban")).slice(0, 34),
       purpose: cell("purpose").slice(0, 1000), endToEndId: cell("endToEndId").slice(0, 100), bankReference: cell("bankReference").slice(0, 100) };
   });
 }

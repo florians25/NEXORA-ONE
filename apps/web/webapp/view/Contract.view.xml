@@ -1,10 +1,10 @@
 <mvc:View controllerName="nexora.web.controller.Contract" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:f="sap.f" xmlns:core="sap.ui.core" xmlns:form="sap.ui.layout.form" xmlns:app="http://schemas.sap.com/sapui5/extension/sap.ui.core.CustomData/1">
-	<f:DynamicPage id="page" backgroundDesign="List" preserveHeaderStateOnScroll="false" visible="{= ${c>/state} === 'ready' }">
+	<f:DynamicPage id="page" class="rcPage svPage" backgroundDesign="Standard" preserveHeaderStateOnScroll="false" visible="{= ${c>/state} === 'ready' }">
 		<f:dependents><core:CommandExecution command="Edit" execute=".onEdit"/></f:dependents>
 		<f:title><f:DynamicPageTitle>
 			<f:breadcrumbs><Breadcrumbs><Link text="{i18n>con.nav}" press=".onNavBack"/></Breadcrumbs></f:breadcrumbs>
-			<f:heading><Title id="title" text="{c>/head/Title}" level="H1" wrapping="true"/></f:heading>
-			<f:content><HBox renderType="Bare" class="salNumber"><Text wrapping="false" text="{c>/number}"/><ObjectStatus id="status" inverted="true" text="{path: 'c>/status', formatter: '.cf.status'}" state="{path: 'c>/status', formatter: '.cf.statusState'}"/></HBox></f:content>
+			<f:heading><HBox renderType="Bare" alignItems="Center" class="tkTitle"><Avatar src="sap-icon://document-text" displaySize="Custom" customDisplaySize="2rem" displayShape="Square" backgroundColor="Accent6" decorative="true"/><Text class="tkNumber" wrapping="false" text="{c>/number}"/><Title id="title" text="{c>/head/Title}" level="H1" wrapping="true"/></HBox></f:heading>
+			<f:snappedContent><ObjectStatus id="statusSmall" inverted="true" text="{path: 'c>/status', formatter: '.cf.status'}" state="{path: 'c>/status', formatter: '.cf.statusState'}"/></f:snappedContent>
 			<f:actions>
 				<Button id="activate" text="{i18n>con.do.activate}" type="Emphasized" press=".onActivate" visible="{= !!${c>/mayWrite} &amp;&amp; ${c>/status} === 'draft' }"/>
 				<Button id="bill" text="{i18n>con.run.create}" press=".onRun" visible="{= !!${c>/mayBill} &amp;&amp; ${c>/live} }"/>
@@ -20,10 +20,11 @@
 				<HBox renderType="Bare" class="nxPath" visible="{= !!${c>/path} }" items="{path: 'c>/path', templateShareable: false}"><Text text="{c>name}"><customData><core:CustomData key="state" value="{c>state}" writeToDom="true"/></customData></Text></HBox>
 				<FlexBox wrap="Wrap" class="nxTiles nxFacts">
 					<ObjectAttribute title="{i18n>customer}" text="{c>/head/Partner/Name}" active="{= !!${session>/can/partner_read} }" press=".onOpenPartner"/>
-					<ObjectAttribute title="{i18n>con.monthly}" text="{path: 'c>/monthlyValue', formatter: '.cf.money'}"/>
-					<ObjectAttribute title="{i18n>con.termEnd}" text="{path: 'c>/endsOn', formatter: '.cf.day'}"/>
+					<ObjectStatus title="{i18n>con.monthly}" text="{path: 'c>/monthlyValue', formatter: '.cf.money'}"/>
+					<ObjectStatus title="{i18n>con.termEnd}" text="{path: 'c>/endsOn', formatter: '.cf.day'}"/>
 					<ObjectStatus title="{i18n>con.noticeBy}" text="{path: 'c>/term/noticeBy', formatter: '.cf.day'}" state="{path: 'c>/term/noticeBy', formatter: '.cf.noticeState'}" visible="{= !!${c>/term/noticeBy} }"/>
 					<ObjectStatus title="{i18n>con.dueNow}" text="{c>/dueCount}" state="{= ${c>/dueCount} > 0 ? 'Warning' : 'None' }"/>
+					<ObjectStatus class="rcBig" title="{i18n>status}" id="status" text="{path: 'c>/status', formatter: '.cf.status'}" state="{path: 'c>/status', formatter: '.cf.statusState'}"/>
 				</FlexBox>
 				<MessageStrip type="Warning" showIcon="true" visible="{= !!${c>/termination} }" text="{c>/terminationText}"/>
 				<MessageStrip type="Information" showIcon="true" visible="{= !!${c>/pauseText} }" text="{c>/pauseText}"/>
@@ -33,7 +34,7 @@
 			<VBox renderType="Bare" class="nxWorkHost maWide"><VBox renderType="Bare" class="nxWork">
 				<VBox id="main" renderType="Bare" class="nxStack nxWorkMain">
 					<IconTabBar id="tabs" headerMode="Inline" expandable="false" backgroundDesign="Transparent" class="nxTabs" selectedKey="{tab>/key}"><items>
-<IconTabFilter key="data" text="{i18n>tab.data}"><VBox id="side" renderType="Bare" class="nxStack nxWorkSide nxData">
+<IconTabFilter key="data" text="{i18n>tab.data}"><VBox id="side" renderType="Bare" class="tkCol svSide">
 					<VBox id="termCard" renderType="Bare" class="nxCard"><Title text="{i18n>con.terms}" level="H2"/>
 						<form:SimpleForm layout="ResponsiveGridLayout" labelSpanXL="5" labelSpanL="5" labelSpanM="5" labelSpanS="5" columnsXL="1" columnsL="1" columnsM="1" backgroundDesign="Transparent" ariaLabelledBy="title">
 							<Label text="{i18n>con.start}"/><Text text="{path: 'c>/head/StartDate', formatter: '.cf.day'}"/>

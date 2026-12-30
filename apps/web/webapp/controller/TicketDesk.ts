@@ -79,17 +79,17 @@ export default class TicketDesk {
 		await this.view.run(() => request("PUT", `/api/v1/tickets/${this.ticket.id}/watchers`, { add, remove }));
 		await this.load(this.ticket);
 	}
-	private async edit() { const { id, partnerId, phone, person, contactId } = this.ticket; if (await this.followUps.edit(undefined, { kind: phone ? "callback" : "reminder", taskId: id, partnerId, phone, person, contactId })) await this.load(this.ticket); }
+	async edit() { const { id, partnerId, phone, person, contactId } = this.ticket; if (await this.followUps.edit(undefined, { kind: phone ? "callback" : "reminder", taskId: id, partnerId, phone, person, contactId })) await this.load(this.ticket); }
 	private async act(f: FollowUp) {
 		// Erledigen ist der häufigste Schritt; alles Weitere steht in der Liste der Rückrufe
 		if (await this.followUps.close(f, "done")) await this.load(this.ticket);
 	}
 	/** Ähnliches Anliegen: Kunde, Einstufung, Geräte und Checkliste übernehmen */
-	async copy(title: string): Promise<string | undefined> {
+	async copy(title: string, related = false): Promise<string | undefined> {
 		let id: string | undefined;
 		await openRecord(this.view, {
 			title: this.view.text("dsk.copyTicket"), saveText: this.view.text("dsk.copy"), fields: [{ name: "title", label: "ticketTitle", required: true, maxLength: 200 }, ...(this.view.session().permissions.includes("ticket.write") ? [{ name: "related", label: "dsk.link", type: "check" as const, hint: "dsk.linkHint" }] : [])],
-			data: { title, related: false }, save: async (v) => { id = (await request<{ id: string }>("POST", `/api/v1/tickets/${this.ticket.id}/copy`, { title: v.title, ...(v.related ? { related: true } : {}) })).id; }
+			data: { title, related }, save: async (v) => { id = (await request<{ id: string }>("POST", `/api/v1/tickets/${this.ticket.id}/copy`, { title: v.title, ...(v.related ? { related: true } : {}) })).id; }
 		});
 		return id;
 	}

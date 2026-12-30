@@ -1,9 +1,9 @@
 <mvc:View controllerName="nexora.web.controller.PriceList" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:f="sap.f" xmlns:core="sap.ui.core" xmlns:form="sap.ui.layout.form">
-	<f:DynamicPage id="page" backgroundDesign="List" preserveHeaderStateOnScroll="false" visible="{= ${o>/state} === 'ready' }">
+	<f:DynamicPage id="page" class="rcPage erpPage" backgroundDesign="Standard" preserveHeaderStateOnScroll="false" visible="{= ${o>/state} === 'ready' }">
 		<f:dependents><core:CommandExecution command="Edit" execute=".onEdit"/></f:dependents>
 		<f:title><f:DynamicPageTitle>
 			<f:breadcrumbs><Breadcrumbs><Link text="{i18n>sal.priceLists}" press=".onNavBack"/></Breadcrumbs></f:breadcrumbs>
-			<f:heading><Title id="title" text="{o>/Name}" level="H1" wrapping="true"/></f:heading>
+			<f:heading><HBox renderType="Bare" alignItems="Center" class="tkTitle"><Avatar src="sap-icon://price" displaySize="Custom" customDisplaySize="2rem" displayShape="Square" backgroundColor="Accent6" decorative="true"/><Title id="title" text="{o>/Name}" level="H1" wrapping="true"/></HBox></f:heading>
 			<f:content><HBox renderType="Bare" class="nxActions"><ObjectStatus text="{= ${o>/Active} ? ${i18n>sal.active} : ${i18n>sal.inactive} }" state="{= ${o>/Active} ? 'Success' : 'None' }"/><ObjectStatus text="{i18n>sal.defaultList}" state="Information" visible="{= !!${o>/IsDefault} }"/></HBox></f:content>
 			<f:actions>
 				<Button id="edit" text="{i18n>edit}" type="Emphasized" press=".onEdit" visible="{= !!${o>/editable} }"/>
@@ -11,25 +11,25 @@
 		</f:DynamicPageTitle></f:title>
 		<f:header><f:DynamicPageHeader pinnable="false"><VBox renderType="Bare" class="nxStack">
 				<FlexBox wrap="Wrap" class="nxTiles nxFacts">
-					<ObjectAttribute title="{i18n>sal.validity}" text="{parts: ['o>/ValidFrom', 'o>/ValidTo'], formatter: '.sf.range'}"/>
+					<ObjectStatus title="{i18n>sal.validity}" text="{parts: ['o>/ValidFrom', 'o>/ValidTo'], formatter: '.sf.range'}"/>
 					<ObjectStatus text="{i18n>sal.defaultList}" state="Information" visible="{= !!${o>/IsDefault} }"/>
-					<ObjectAttribute title="{i18n>sal.entries}" text="{o>/prices/length}"/>
-					<ObjectAttribute title="{i18n>sal.customers}" text="{o>/Customers/length}"/>
+					<ObjectStatus title="{i18n>sal.entries}" text="{o>/prices/length}"/>
+					<ObjectStatus title="{i18n>sal.customers}" text="{o>/Customers/length}"/>
 				</FlexBox>
 		</VBox></f:DynamicPageHeader></f:header>
 		<f:content>
 			<VBox renderType="Bare" class="nxWorkHost"><VBox renderType="Bare" class="nxWork">
 				<VBox id="main" renderType="Bare" class="nxStack nxWorkMain">
 					<IconTabBar id="tabs" headerMode="Inline" expandable="false" backgroundDesign="Transparent" class="nxTabs" selectedKey="{tab>/key}"><items>
-<IconTabFilter key="data" text="{i18n>tab.data}"><VBox id="side" renderType="Bare" class="nxStack nxWorkSide nxData">
-					<VBox id="detailCard" renderType="Bare" class="nxCard"><Title text="{i18n>details}" level="H2"/>
+<IconTabFilter key="data" text="{i18n>tab.data}"><VBox renderType="Bare" class="erpHead"><Title text="{i18n>erp.head}" level="H2" class="erpHeadBar"/><VBox id="side" renderType="Bare" class="nxStack nxWorkSide nxData">
+					<VBox id="detailCard" renderType="Bare" class="nxCard"><Title text="{i18n>details}" level="H3"/>
 						<form:SimpleForm layout="ResponsiveGridLayout" labelSpanXL="5" labelSpanL="5" labelSpanM="5" labelSpanS="5" columnsXL="1" columnsL="1" columnsM="1" backgroundDesign="Transparent" ariaLabelledBy="title">
 							<Label text="{i18n>status}"/><Text text="{= ${o>/Active} ? ${i18n>sal.active} : ${i18n>sal.inactive} }"/>
 							<Label text="{i18n>sal.validity}"/><Text text="{parts: ['o>/ValidFrom', 'o>/ValidTo'], formatter: '.sf.range'}"/>
 							<Label text="{i18n>sal.note}"/><Text text="{= ${o>/Note} || '–' }" renderWhitespace="true"/>
 						</form:SimpleForm>
 					</VBox>
-				</VBox></IconTabFilter>
+				</VBox></VBox></IconTabFilter>
 
 						<IconTabFilter key="prices" text="{i18n>sal.prices}" count="{= ${o>/prices/length} || '' }">
 							<VBox renderType="Bare" class="nxStack"><Table id="entries" noDataText="{i18n>sal.noPrices}" autoPopinMode="true" growing="true" growingThreshold="50" ariaLabelledBy="entriesTitle" items="{path: 'o>/prices', templateShareable: false}">

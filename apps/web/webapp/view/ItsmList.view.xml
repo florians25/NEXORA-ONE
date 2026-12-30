@@ -1,6 +1,6 @@
 <mvc:View controllerName="nexora.web.controller.ItsmList" class="mcFlat" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:core="sap.ui.core" xmlns:f="sap.f">
 	<!-- Gemeinsame Liste für Problems, Changes, Major Incidents, Lizenzen, Meldungen und Bewertungen; Spalten und Filter stehen in itsmLists.ts -->
-	<f:DynamicPage id="page">
+	<f:DynamicPage backgroundDesign="Standard" class="liPage" id="page">
 		<f:dependents><core:CommandExecution command="Create" execute=".onCreate"/></f:dependents>
 		<f:title>
 			<f:DynamicPageTitle>

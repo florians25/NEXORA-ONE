@@ -4,12 +4,19 @@ Registrierkasse für den Laden: am PC im Browser und auf dem iPad. **Noch nie mi
 
 ## Umfang
 
-- **Verkaufen**: Artikel suchen oder scannen, Menge, Nachlass und Seriennummer, bar mit Rückgeld oder Karte. Nur angelegte Artikel. Der Verkauf bucht Lagerabgang, Rechnung und Zahlung in einem Schritt.
+- **Verkaufen**: Artikel suchen oder scannen, Menge, Nachlass und Seriennummer, bar mit Rückgeld, Karte oder beides geteilt. Der Verkauf bucht Lagerabgang, Rechnung und Zahlung in einem Schritt.
 - **Aufbau wie an einer Ladenkasse**, am PC und am iPad gleich: links Bon und Ziffernblock, in der Mitte die Warengruppen, rechts die Artikeltasten mit Karte und Bar, unten die Funktionen. Erst Zahl, dann Taste: `3` `×` und Artikel = drei Stück; `10` `%` = Rabatt auf die markierte Zeile; Ziffern und `Art.-Nr.` = Artikel über seine Nummer; `50` und `Bar` = Kunde gibt 50 €. Storno entfernt die markierte Zeile. Die Warengruppen pflegen Sie am Artikel; ohne Gruppe steht er unter „Weitere Artikel“.
+- **Freie Position** für alles ohne angelegten Artikel: Text, Menge, Einzelpreis mit Steuer, Einheit und Steuersatz. Über den Stift an der markierten Zeile lassen sich auch bei Artikeln Text und Preis für diesen einen Verkauf ändern; der Artikel bleibt unverändert. Pakete behalten ihren Text und Preis.
+- **Rabatt** auf eine Position oder den ganzen Bon, jeweils in Prozent oder Euro. Der Gesamtrabatt gilt zusätzlich zu Positionsrabatten und verteilt sich auf die Steuersätze. Bon, Kundenanzeige und Beleg zeigen vollen Preis und Rabatt; die Rechnung enthält den verringerten Preis. Weil Rechnungen von netto rechnen, kann ein Rabatt in Euro um einen Cent abweichen.
 - **Rechnung bezahlen**: offene Rechnungen ganz oder teilweise bar oder mit Karte.
-- **Bon** mit allen Angaben nach § 6 KassenSichV und QR-Code: auf dem Bildschirm, als PDF in 80 oder 58 mm und für Bondrucker (ESC/POS).
-- **Belege**: suchen, noch einmal drucken, stornieren. Ein Storno ist ein eigener Gegenbeleg mit Stornorechnung; Geld und Ware gehen zurück.
+- **Bon** mit allen Angaben nach § 6 KassenSichV und QR-Code, dazu Logo, Steuertabelle, Strichcode der Belegnummer und auf Wunsch ein eigener QR-Code (etwa für Bewertungen, unter „Einrichtung“): auf dem Bildschirm, als PDF in 80 oder 58 mm und für Bondrucker (ESC/POS). Versand als PDF per E-Mail.
+- **Belege**: suchen, noch einmal drucken, stornieren, einzelne Positionen zurücknehmen. Der Strichcode eines Bons öffnet den Beleg direkt aus der Artikelsuche. Ein Storno ist ein eigener Gegenbeleg mit Stornorechnung; Geld und Ware gehen zurück.
 - **Kassentag**: öffnen, Geld einlegen und entnehmen, zählen, abschließen mit Z-Bon. Eine Differenz verlangt eine Erklärung.
+- **Auswertung**: Umsatz nach Stunde oder Tag, Artikel, Warengruppe und Person.
+- **Sperren** (Schloss oben oder F4) und mit eigener PIN entsperren, auf Wunsch auch von selbst nach 2 bis 30 Minuten. Der laufende Verkauf bleibt erhalten.
+- **Kundenanzeige** auf einem zweiten Bildschirm: Artikel, Rabatt, Summe, Rückgeld, nie Kundendaten.
+- **Bon aufs Handy**: Nach dem Bezahlen zeigt die Kundenanzeige einen QR-Code. Er öffnet ohne Anmeldung genau diesen Bon, 30 Tage lang, auch als PDF. Die Datenbank kennt nur die Prüfsumme des Links. Das Telefon des Kunden muss die Adresse des Kundenportals erreichen; abschaltbar je Kasse unter „Einrichtung“.
+- **Preisetiketten** aus Artikel und Bestand, siehe [Einkauf und Lager](einkauf-und-lager.md).
 - **Prüfung**: Kassendaten nach DSFinV-K 2.4 als ZIP und Prüfdaten der TSE (TAR) unter „Einrichtung“.
 
 ## Aufruf
@@ -44,9 +51,12 @@ Bis dahin läuft der Übungsbetrieb: Er bucht nichts, und jeder Bon trägt „Ü
 - **Barausgaben** bucht die Kasse auf nicht zugeordnete Kosten. Denselben Beleg nicht zusätzlich unter „Belege“ buchen.
 - **Verbindung nötig**: Ohne Server wird nicht verkauft.
 
+- **Die PIN ersetzt keine Anmeldung.** Sie verdeckt die Kasse; die Sitzung läuft weiter. Nach fünf falschen Eingaben beendet der Server die Sitzung. Gespeichert ist nur ein Prüfwert.
+- **Preise mit Steuer werden in netto umgerechnet**, weil Rechnung und Bon übereinstimmen müssen. Dadurch kann der Betrag einer freien Position um einen Cent von der Eingabe abweichen (9,99 € wird 9,98 €). Es gilt immer die angezeigte Summe.
+
 ## Technik
 
-Migration `0100`: `cash_register`, `cash_shift`, `cash_receipt`, `cash_receipt_line`, `cash_receipt_payment`; `payment` erhält `cash_receipt_id` und `money`. Server in `modules/cash/`, Oberfläche in `apps/pos`. Entscheidung: [ADR 0010](../adr/0010-kasse-mit-cloud-tse.md).
+Migration `0111`: Rückgabe, eigener QR-Code, Bonversand, PIN. Migration `0100`: `cash_register`, `cash_shift`, `cash_receipt`, `cash_receipt_line`, `cash_receipt_payment`; `payment` erhält `cash_receipt_id` und `money`. Server in `modules/cash/`, Oberfläche in `apps/pos`. Entscheidung: [ADR 0010](../adr/0010-kasse-mit-cloud-tse.md).
 
 ## Tests
 
@@ -58,4 +68,4 @@ Migration `0100`: `cash_register`, `cash_shift`, `cash_receipt`, `cash_receipt_l
 
 - Echte TSE, Bondrucker, Kassenlade, Scanner und Prüfung der DSFinV-K mit der Prüfsoftware der Finanzverwaltung (IDEA/AmadeusVerify).
 - Wird eine Kasse stillgelegt, muss der Betrieb die TSE bei fiskaly selbst außer Betrieb nehmen und die Abmeldung ans Finanzamt schicken.
-- Gutscheine, Pfand, Trinkgeld, geteilte Zahlung und Kassen ohne Verbindung sind nicht vorgesehen.
+- Gutscheine, Pfand, Trinkgeld und Kassen ohne Verbindung sind nicht vorgesehen.

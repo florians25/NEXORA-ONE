@@ -1,26 +1,27 @@
 <mvc:View controllerName="nexora.web.controller.ItsmRecord" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:core="sap.ui.core" xmlns:form="sap.ui.layout.form" xmlns:f="sap.f">
 	<!-- Eine Seite für Problem, Change und Major Incident; alle Daten liegen im JSON-Modell "p", unsichtbare Teile lösen daher keine Anfragen aus -->
-	<f:DynamicPage id="page" backgroundDesign="List" preserveHeaderStateOnScroll="false" visible="{= ${p>/state} === 'ready' }">
+	<f:DynamicPage id="page" class="rcPage svPage" backgroundDesign="Standard" preserveHeaderStateOnScroll="false" visible="{= ${p>/state} === 'ready' }">
 		<f:dependents><core:CommandExecution command="Edit" execute=".onEdit"/></f:dependents>
 		<f:title><f:DynamicPageTitle id="pageTitle">
 			<f:breadcrumbs><Breadcrumbs><Link text="{p>/listTitle}" press=".onNavBack"/></Breadcrumbs></f:breadcrumbs>
-			<f:heading><Title id="title" text="{p>/record/Title}" level="H1" wrapping="true"/></f:heading>
-			<f:content><ObjectStatus id="status" text="{parts: [{value: 'itm.state.'}, 'p>/record/Status'], formatter: '.itm.text'}" state="{path: 'p>/record/Status', formatter: '.itm.state'}"/></f:content>
+			<f:heading><HBox renderType="Bare" alignItems="Center" class="tkTitle"><Avatar src="sap-icon://alert" displaySize="Custom" customDisplaySize="2rem" displayShape="Square" backgroundColor="Accent6" decorative="true"/><Title id="title" text="{p>/record/Title}" level="H1" wrapping="true"/></HBox></f:heading>
+			<f:snappedContent><ObjectStatus id="statusSmall" text="{parts: [{value: 'itm.state.'}, 'p>/record/Status'], formatter: '.itm.text'}" state="{path: 'p>/record/Status', formatter: '.itm.state'}"/></f:snappedContent>
 		</f:DynamicPageTitle></f:title>
 		<f:header><f:DynamicPageHeader pinnable="false"><VBox renderType="Bare" class="nxStack">
 			<HBox id="steps" renderType="Bare" class="nxPath" items="{path: 'p>/steps', templateShareable: false}"><Text text="{p>name}"><customData><core:CustomData key="state" value="{p>state}" writeToDom="true"/></customData></Text></HBox>
 			<FlexBox wrap="Wrap" class="nxTiles nxFacts">
-				<ObjectAttribute title="{i18n>number}" text="{p>/record/Number}"/>
+				<ObjectStatus title="{i18n>number}" text="{p>/record/Number}"/>
 				<ObjectStatus title="{i18n>priority}" visible="{= ${p>/kind} === 'problem' }" text="{path: 'p>/record/Priority', formatter: '.formatter.priority'}" state="{path: 'p>/record/Priority', formatter: '.formatter.priorityState'}"/>
 				<ObjectStatus title="{i18n>itm.change.type}" visible="{= ${p>/kind} === 'change' }" text="{parts: [{value: 'itm.type.'}, 'p>/record/Type'], formatter: '.itm.text'}" state="{= ${p>/record/Type} === 'emergency' ? 'Error' : 'None' }"/>
 				<ObjectStatus title="{i18n>itm.risk}" visible="{= ${p>/kind} === 'change' }" text="{parts: [{value: 'itm.level.'}, 'p>/record/Risk'], formatter: '.itm.text'}" state="{path: 'p>/record/Risk', formatter: '.itm.riskState'}"/>
-				<ObjectAttribute title="{i18n>itm.planned}" visible="{= ${p>/kind} === 'change' &amp;&amp; !!${p>/record/PlannedStart} }" text="{parts: ['p>/record/PlannedStart', 'p>/record/PlannedEnd'], formatter: '.itm.span'}"/>
-				<ObjectAttribute title="{i18n>itm.startedAt}" visible="{= ${p>/kind} === 'major' }" text="{path: 'p>/record/StartedAt', formatter: '.formatter.dateTime'}"/>
-				<ObjectAttribute title="{i18n>itm.duration}" visible="{= ${p>/kind} === 'major' }" text="{p>/duration}"/>
-				<ObjectAttribute title="{i18n>assignee}" visible="{= ${p>/kind} !== 'major' }" text="{= ${p>/record/Assignee/DisplayName} || ${i18n>unassigned} }"/>
-				<ObjectAttribute title="{i18n>itm.major.manager}" visible="{= ${p>/kind} === 'major' }" text="{p>/record/Manager/DisplayName}"/>
+				<ObjectStatus title="{i18n>itm.planned}" visible="{= ${p>/kind} === 'change' &amp;&amp; !!${p>/record/PlannedStart} }" text="{parts: ['p>/record/PlannedStart', 'p>/record/PlannedEnd'], formatter: '.itm.span'}"/>
+				<ObjectStatus title="{i18n>itm.startedAt}" visible="{= ${p>/kind} === 'major' }" text="{path: 'p>/record/StartedAt', formatter: '.formatter.dateTime'}"/>
+				<ObjectStatus title="{i18n>itm.duration}" visible="{= ${p>/kind} === 'major' }" text="{p>/duration}"/>
+				<ObjectStatus title="{i18n>assignee}" visible="{= ${p>/kind} !== 'major' }" text="{= ${p>/record/Assignee/DisplayName} || ${i18n>unassigned} }"/>
+				<ObjectStatus title="{i18n>itm.major.manager}" visible="{= ${p>/kind} === 'major' }" text="{p>/record/Manager/DisplayName}"/>
 				<ObjectStatus title="{i18n>itm.conflicts}" visible="{= ${p>/conflicts/length} > 0 }" text="{p>/conflicts/length}" state="Warning"/>
-			</FlexBox>
+					<ObjectStatus class="rcBig" title="{i18n>status}" id="status" text="{parts: [{value: 'itm.state.'}, 'p>/record/Status'], formatter: '.itm.text'}" state="{path: 'p>/record/Status', formatter: '.itm.state'}"/>
+				</FlexBox>
 		</VBox></f:DynamicPageHeader></f:header>
 		<f:content>
 			<VBox renderType="Bare" class="nxWorkHost"><VBox renderType="Bare" class="nxWork">
@@ -43,7 +44,7 @@
 		<Label text="{i18n>itm.backoutPlan}" visible="{= ${p>/kind} === 'change' }"/><Text text="{= ${p>/record/BackoutPlan} || '–' }" renderWhitespace="true" visible="{= ${p>/kind} === 'change' }"/>
 		<Label text="{i18n>itm.reviewNote}" visible="{= ${p>/kind} === 'change' &amp;&amp; !!${p>/record/ReviewNote} }"/><Text text="{= ${p>/record/ReviewNote} || '–' }" renderWhitespace="true" visible="{= ${p>/kind} === 'change' &amp;&amp; !!${p>/record/ReviewNote} }"/>
 	</form:SimpleForm>
-<VBox id="side" renderType="Bare" class="nxStack nxWorkSide nxData">
+<VBox id="side" renderType="Bare" class="tkCol svSide">
 					<VBox id="detailCard" renderType="Bare" class="nxCard"><Title text="{i18n>details}" level="H2"/>
 						<form:SimpleForm layout="ResponsiveGridLayout" labelSpanXL="5" labelSpanL="5" labelSpanM="5" labelSpanS="5" columnsXL="1" columnsL="1" columnsM="1" backgroundDesign="Transparent" ariaLabelledBy="title">
 							<Label text="{i18n>itm.change.template}" visible="{= !!${p>/record/Template/Name} }"/><Text text="{p>/record/Template/Name}" visible="{= !!${p>/record/Template/Name} }"/>

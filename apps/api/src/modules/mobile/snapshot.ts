@@ -30,10 +30,10 @@ async function snapshot(c: Client, p: Principal) {
   // Eigene Termine zuerst, dann laufender Timer und eigene offene Aufträge; die Obergrenze trifft so nie den heutigen Tag
   const orders = await list(
     `SELECT o.id, o.version, o.number, o.title, o.type, o.status, o.priority, o.description, o.internal_note AS "internalNote", o.due_on::text AS "dueOn", o.planned_minutes AS "plannedMinutes",
-            o.work_summary AS "workSummary", o.partner_id AS "partnerId", o.task_id AS "ticketId", k.number AS "ticketNumber",
+            o.work_summary AS "workSummary", o.partner_id AS "partnerId", o.task_id AS "ticketId", k.number AS "ticketNumber", o.origin_id AS "originId", v.number AS "originNumber",
             CASE WHEN s.id IS NOT NULL THEN jsonb_build_object('id', s.id, 'name', s.name, 'street', s.street, 'postalCode', s.postal_code, 'city', s.city, 'phone', s.phone, 'accessNote', s.access_note) END AS site,
             CASE WHEN x.id IS NOT NULL THEN jsonb_build_object('name', trim(x.first_name || ' ' || x.last_name), 'phone', coalesce(nullif(x.mobile, ''), x.phone), 'email', x.email) END AS contact
-     FROM service_order o LEFT JOIN task k ON k.id = o.task_id LEFT JOIN site s ON s.id = o.site_id LEFT JOIN contact x ON x.id = o.contact_id
+     FROM service_order o LEFT JOIN task k ON k.id = o.task_id LEFT JOIN site s ON s.id = o.site_id LEFT JOIN contact x ON x.id = o.contact_id LEFT JOIN service_order v ON v.id = o.origin_id
      WHERE o.id = ANY($2::uuid[]) OR (o.lead_id = $1 AND o.status IN ('new', 'scheduled', 'in_progress', 'on_hold', 'completed') AND (o.status <> 'completed' OR o.completed_at > now() - interval '7 days'))
      ORDER BY o.id = ANY($2::uuid[]) DESC, o.priority, o.due_on NULLS LAST, o.created_at, o.id LIMIT $3`,
     p.userId, [...new Set([...(timer?.orderId ? [timer.orderId] : []), ...appointments.map((a) => a.orderId)])], MAX_ORDERS + 1);
@@ -48,6 +48,10 @@ async function snapshot(c: Client, p: Principal) {
   const reports = await per(
     `SELECT r.order_id AS "orderId", r.id, r.number, r.report_version AS "reportVersion", r.sha256, r.created_at AS "createdAt", f.name AS "confirmedBy", f.created_at AS "confirmedAt"
      FROM service_report r LEFT JOIN service_report_confirmation f ON f.report_id = r.id WHERE r.order_id = ANY($1) ORDER BY r.report_version DESC`);
+  // Der Postausgang weiß, ob die E-Mail inzwischen hinaus ist
+  const notices = await per(
+    `SELECT n.order_id AS "orderId", n.id, n.kind, n.minutes, n.arrival_at AS "arrivalAt", coalesce(m.status, n.outcome) AS outcome, n.created_by_name AS "by", n.created_at AS "at"
+     FROM service_order_notice n LEFT JOIN mail_outbound m ON m.event_key = 'visit-news:' || n.id WHERE n.order_id = ANY($1) ORDER BY n.created_at DESC, n.id`);
   const times = await per(
     `SELECT e.order_id AS "orderId", e.id, e.day::text AS day, u.display_name AS "userName", y.name AS activity, e.status, e.work_seconds AS "workSeconds", e.travel_seconds AS "travelSeconds", e.description
      FROM time_entry e JOIN app_user u ON u.id = e.user_id JOIN activity_type y ON y.id = e.activity_type_id WHERE e.order_id = ANY($1) AND ${has("time.read") ? "true" : "e.user_id = current_actor()"} ORDER BY e.day DESC, e.created_at DESC, e.id`);
@@ -94,7 +98,7 @@ async function snapshot(c: Client, p: Principal) {
     appointments,
     orders: orders.map((o) => ({
       ...o, transitions: allowedOrderTransitions(o.status, { external: false, permissions: p.permissions }),
-      items: strip(items.get(o.id), "orderId"), positions: strip(positions.get(o.id), "orderId"), assets: strip(assets.get(o.id), "orderId"), reports: strip(reports.get(o.id), "orderId"),
+      items: strip(items.get(o.id), "orderId"), positions: strip(positions.get(o.id), "orderId"), assets: strip(assets.get(o.id), "orderId"), reports: strip(reports.get(o.id), "orderId"), notices: strip(notices.get(o.id), "orderId").slice(0, 10),
       times: strip(times.get(o.id), "orderId"), material: strip(material.get(o.id), "orderId"), reservations: strip(reservations.get(o.id), "orderId"),
     })),
     tickets: tickets.map((t) => ({ ...t, transitions: allowedTransitions(t.type, t.status, { external: false, permissions: p.permissions }), messages: strip(messages.get(t.id), "ticketId") })),

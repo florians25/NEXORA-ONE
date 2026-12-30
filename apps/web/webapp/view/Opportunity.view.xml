@@ -1,10 +1,10 @@
 <mvc:View controllerName="nexora.web.controller.Opportunity" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:f="sap.f" xmlns:core="sap.ui.core" xmlns:form="sap.ui.layout.form" xmlns:app="http://schemas.sap.com/sapui5/extension/sap.ui.core.CustomData/1">
-	<f:DynamicPage id="page" backgroundDesign="List" preserveHeaderStateOnScroll="false" visible="{= ${o>/state} === 'ready' }">
+	<f:DynamicPage id="page" class="rcPage svPage" backgroundDesign="Standard" preserveHeaderStateOnScroll="false" visible="{= ${o>/state} === 'ready' }">
 		<f:dependents><core:CommandExecution command="Edit" execute=".onEdit"/></f:dependents>
 		<f:title><f:DynamicPageTitle>
 			<f:breadcrumbs><Breadcrumbs><Link text="{i18n>sal.pipeline}" press=".onNavBack"/></Breadcrumbs></f:breadcrumbs>
-			<f:heading><Title id="title" text="{o>/Title}" level="H1" wrapping="true"/></f:heading>
-			<f:content><HBox renderType="Bare" class="salNumber"><Text wrapping="false" text="{o>/Number}"/><ObjectStatus id="status" inverted="true" text="{o>/Stage/Name}" state="{= ${o>/Stage/Kind} === 'won' ? 'Success' : ${o>/Stage/Kind} === 'lost' ? 'Error' : 'Information' }"/></HBox></f:content>
+			<f:heading><HBox renderType="Bare" alignItems="Center" class="tkTitle"><Avatar src="sap-icon://opportunity" displaySize="Custom" customDisplaySize="2rem" displayShape="Square" backgroundColor="Accent6" decorative="true"/><Text class="tkNumber" wrapping="false" text="{o>/Number}"/><Title id="title" text="{o>/Title}" level="H1" wrapping="true"/></HBox></f:heading>
+			<f:snappedContent><ObjectStatus id="statusSmall" inverted="true" text="{o>/Stage/Name}" state="{= ${o>/Stage/Kind} === 'won' ? 'Success' : ${o>/Stage/Kind} === 'lost' ? 'Error' : 'Information' }"/></f:snappedContent>
 			<f:actions>
 				<Button id="move" text="{i18n>sal.changeStage}" type="Emphasized" ariaHasPopup="Menu" press=".onMove" visible="{= !!${o>/editable} }"/>
 				<Button id="edit" text="{i18n>edit}" press=".onEdit" visible="{= !!${o>/editable} }"/>
@@ -15,10 +15,11 @@
 				<core:InvisibleText id="pathText" text="{o>/step}"/>
 				<FlexBox wrap="Wrap" class="nxTiles nxFacts">
 					<ObjectAttribute title="{i18n>customer}" text="{o>/Partner/Name}" active="{= !!${session>/can/partner_read} }" press=".onOpenPartner"/>
-					<ObjectAttribute title="{i18n>sal.expectedValue}" text="{path: 'o>/ExpectedValue', formatter: '.sf.money'}" visible="{= !!${o>/internal} }"/>
-					<ObjectAttribute title="{i18n>sal.probability}" text="{o>/Probability} %"/>
+					<ObjectStatus title="{i18n>sal.expectedValue}" text="{path: 'o>/ExpectedValue', formatter: '.sf.money'}" visible="{= !!${o>/internal} }"/>
+					<ObjectStatus title="{i18n>sal.probability}" text="{o>/Probability} %"/>
 					<ObjectStatus title="{i18n>sal.expectedOn}" text="{path: 'o>/ExpectedOn', formatter: '.of.day'}" state="{parts: ['o>/ExpectedOn', 'o>/open'], formatter: '.sf.dayState'}" visible="{= !!${o>/ExpectedOn} }"/>
-					<ObjectAttribute title="{i18n>sal.owner}" text="{o>/Owner/DisplayName}" visible="{= !!${o>/Owner/DisplayName} }"/>
+					<ObjectStatus title="{i18n>sal.owner}" text="{o>/Owner/DisplayName}" visible="{= !!${o>/Owner/DisplayName} }"/>
+					<ObjectStatus class="rcBig" title="{i18n>status}" id="status" text="{o>/Stage/Name}" state="{= ${o>/Stage/Kind} === 'won' ? 'Success' : ${o>/Stage/Kind} === 'lost' ? 'Error' : 'Information' }"/>
 				</FlexBox>
 				<MessageStrip type="Warning" showIcon="true" text="{i18n>sal.lostReason}: {path: 'o>/LostReason', formatter: '.sf.lost'}{= ${o>/LostNote} ? ' · ' + ${o>/LostNote} : '' }" visible="{= !!${o>/LostReason} }"/>
 		</VBox></f:DynamicPageHeader></f:header>
@@ -29,7 +30,7 @@
 						<IconTabFilter key="overview" text="{i18n>tab.data}">
 							<VBox renderType="Bare" class="nxStack">
 								<Text text="{o>/Description}" renderWhitespace="true" visible="{= !!${o>/Description} }"/><Text class="nxMuted" text="{i18n>sal.noDescription}" visible="{= !${o>/Description} }"/>
-								<VBox id="side" renderType="Bare" class="nxStack nxWorkSide nxData">
+								<VBox id="side" renderType="Bare" class="tkCol svSide">
 					<VBox id="customerCard" renderType="Bare" class="nxCard"><Title text="{i18n>customer}" level="H2"/>
 						<Link text="{o>/Partner/Name}" emphasized="true" press=".onOpenPartner" enabled="{= !!${session>/can/partner_read} }"/>
 						<Text text="{o>/contact}" visible="{= !!${o>/ContactID} }"/>

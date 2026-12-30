@@ -1,8 +1,8 @@
 <mvc:View controllerName="nexora.web.controller.Fulfilment" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:f="sap.f" xmlns:form="sap.ui.layout.form" xmlns:core="sap.ui.core" xmlns:app="http://schemas.sap.com/sapui5/extension/sap.ui.core.CustomData/1">
-	<f:DynamicPage id="page" backgroundDesign="List" preserveHeaderStateOnScroll="false" visible="{= ${d>/state} === 'ready' }">
+	<f:DynamicPage id="page" class="rcPage erpPage" backgroundDesign="Standard" preserveHeaderStateOnScroll="false" visible="{= ${d>/state} === 'ready' }">
 		<f:title><f:DynamicPageTitle>
 			<f:breadcrumbs><Breadcrumbs><Link text="{i18n>pur.nav.fulfilment}" press=".onNavBack"/></Breadcrumbs></f:breadcrumbs>
-			<f:heading><Title id="title" text="{d>/title}" level="H1" wrapping="true"/></f:heading>
+			<f:heading><HBox renderType="Bare" alignItems="Center" class="tkTitle"><Avatar src="sap-icon://shipping-status" displaySize="Custom" customDisplaySize="2rem" displayShape="Square" backgroundColor="Accent6" decorative="true"/><Title id="title" text="{d>/title}" level="H1" wrapping="true"/></HBox></f:heading>
 			<f:content><HBox renderType="Bare" wrap="Wrap" class="nxRow"><Text text="{d>/number}"/><ObjectStatus text="{d>/stateText}" state="{d>/stateState}"/></HBox></f:content>
 			<f:actions>
 					<Button id="deliver" text="{i18n>pur.ff.deliver}" type="Emphasized" press=".onDeliver" visible="{= !!${d>/mayDeliver} }"/>
@@ -17,27 +17,27 @@
 			<FlexBox wrap="Wrap" class="nxTiles nxFacts">
 				<ObjectAttribute title="{i18n>customer}" text="{d>/partnerName}" active="true" press=".onPartner"/>
 				<ObjectAttribute title="{i18n>pur.salesOrder}" text="{d>/number}" active="true" press=".onSalesOrder"/>
-				<ObjectAttribute title="{i18n>pur.wishedOn}" text="{path: 'd>/deliveryDate', formatter: '.of.day'}" visible="{= !!${d>/deliveryDate} }"/>
-				<ObjectAttribute title="{i18n>pur.customerReference}" text="{d>/customerReference}" visible="{= !!${d>/customerReference} }"/>
+				<ObjectStatus title="{i18n>pur.wishedOn}" text="{path: 'd>/deliveryDate', formatter: '.of.day'}" visible="{= !!${d>/deliveryDate} }"/>
+				<ObjectStatus title="{i18n>pur.customerReference}" text="{d>/customerReference}" visible="{= !!${d>/customerReference} }"/>
 			</FlexBox>
 			<MessageStrip type="Information" showIcon="true" visible="{= !!${d>/completeOnly} }" text="{i18n>pur.ff.completeOnly}"/>
 		</VBox></f:DynamicPageHeader></f:header>
 		<f:content><VBox renderType="Bare" class="nxWorkHost"><VBox renderType="Bare" class="nxWork">
 				<VBox id="main" renderType="Bare" class="nxStack nxWorkMain"><IconTabBar id="tabs" headerMode="Inline" expandable="false" backgroundDesign="Transparent" class="nxTabs"><items>
-<IconTabFilter key="data" text="{i18n>tab.data}"><VBox id="side" renderType="Bare" class="nxStack nxWorkSide nxData">
-					<VBox id="partnerCard" renderType="Bare" class="nxCard"><Title text="{i18n>customer}" level="H2"/>
+<IconTabFilter key="data" text="{i18n>tab.data}"><VBox renderType="Bare" class="erpHead"><Title text="{i18n>erp.head}" level="H2" class="erpHeadBar"/><VBox id="side" renderType="Bare" class="nxStack nxWorkSide nxData">
+					<VBox id="partnerCard" renderType="Bare" class="nxCard"><Title text="{i18n>customer}" level="H3"/>
 						<Link text="{d>/partnerName}" emphasized="true" press=".onPartner"/>
 						<form:SimpleForm layout="ResponsiveGridLayout" labelSpanXL="6" labelSpanL="6" labelSpanM="6" labelSpanS="6" columnsXL="1" columnsL="1" columnsM="1" backgroundDesign="Transparent" ariaLabelledBy="title">
 							<Label text="{i18n>pur.customerReference}"/><Text text="{= ${d>/customerReference} || '–' }"/>
 						</form:SimpleForm>
 					</VBox>
-					<VBox id="infoCard" renderType="Bare" class="nxCard"><Title text="{i18n>mb.info}" level="H2"/>
+					<VBox id="infoCard" renderType="Bare" class="nxCard"><Title text="{i18n>mb.info}" level="H3"/>
 						<form:SimpleForm layout="ResponsiveGridLayout" labelSpanXL="6" labelSpanL="6" labelSpanM="6" labelSpanS="6" columnsXL="1" columnsL="1" columnsM="1" backgroundDesign="Transparent" ariaLabelledBy="title">
 							<Label text="{i18n>pur.documentDate}"/><Text text="{path: 'd>/documentDate', formatter: '.of.day'}"/>
 							<Label text="{i18n>pur.wishedOn}"/><Text text="{path: 'd>/deliveryDate', formatter: '.of.day'}"/>
 						</form:SimpleForm>
 					</VBox>
-				</VBox>
+				</VBox></VBox>
 
 <VBox renderType="Bare" class="nxStack" id="tab-items">
 				<VBox renderType="Bare" class="nxStack"><Table id="items" autoPopinMode="true" contextualWidth="Auto" noDataText="{i18n>pur.nothingToDeliver}" items="{path: 'd>/items', templateShareable: false}">

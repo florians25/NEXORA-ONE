@@ -538,6 +538,9 @@
         <Property Name="RoundingMode" Type="Edm.String" Nullable="false" MaxLength="10"/>
         <Property Name="MinimumMinutes" Type="Edm.Int32" Nullable="false"/>
         <Property Name="ForgottenAfterMinutes" Type="Edm.Int32" Nullable="false"/>
+        <Property Name="AutoRelease" Type="Edm.Boolean" Nullable="false"/>
+        <Property Name="AutoReleaseMinutes" Type="Edm.Int32" Nullable="false"/>
+        <Property Name="AutoDraft" Type="Edm.Boolean" Nullable="false"/>
         <Property Name="CreatedAt" Type="Edm.DateTimeOffset" Nullable="false" Precision="3"/>
         <Property Name="UpdatedAt" Type="Edm.DateTimeOffset" Nullable="false" Precision="3"/>
       </EntityType>

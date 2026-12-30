@@ -1,19 +1,22 @@
-import { add, germanNumber, isZero, round } from "@nexora/domain";
+import { add, divide, germanNumber, isZero, round } from "@nexora/domain";
 import PDFDocument from "pdfkit";
+import { PNG } from "pngjs";
 import QRCode from "qrcode";
 import type { Client, Principal } from "../../db.ts";
+import { code128 } from "../code128.ts";
 import { FONTS } from "../form.ts";
-import { loadIssuer } from "../letterhead.ts";
+import { loadIssuer, loadStyle } from "../letterhead.ts";
 import type { ReceiptView } from "./core.ts";
 import type { Master, ShiftView } from "./shift.ts";
 
 // Bon und Kassenabschluss: ein gemeinsamer Aufbau aus Zeilen, ausgegeben als Text für die Oberfläche, als PDF (80 mm) und als ESC/POS für Bondrucker.
 // Pflichtangaben nach § 6 KassenSichV; bei Verkäufen zugleich die der Rechnung, deren Nummer der Bon trägt.
 
-export type BonLine = { text: string; right?: string; bold?: boolean; big?: boolean; center?: boolean } | { rule: true } | { space: true } | { qr: string };
+export type BonLine = { text: string; right?: string; bold?: boolean; big?: boolean; center?: boolean } | { rule: true; double?: boolean } | { space: true } | { qr: string; caption?: string }
+  | { barcode: string } | { logo: Buffer } | { /** Spalten einer Tabelle; ab der zweiten rechtsbündig */ cells: string[]; bold?: boolean };
 export interface Bon { title: string; lines: BonLine[] }
 
-const RULE: BonLine = { rule: true }, SPACE: BonLine = { space: true };
+const RULE: BonLine = { rule: true }, DOUBLE: BonLine = { rule: true, double: true }, SPACE: BonLine = { space: true };
 const euro = (v: string) => germanNumber(round(v), 2);
 const stamp = new Intl.DateTimeFormat("de-DE", { timeZone: "Europe/Berlin", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit", second: "2-digit" });
 const at = (v: Date | string | null) => (v ? stamp.format(new Date(v)).replace(", ", " ") : "");
@@ -21,44 +24,55 @@ const percent = (v: string) => `${germanNumber(v)} %`;
 const amount = (v: string) => germanNumber(v);
 const TRAINING: BonLine[] = [{ text: "*** ÜBUNG ***", bold: true, center: true, big: true }, { text: "Kein gültiger Beleg", center: true }, SPACE];
 const METHOD: Record<string, string> = { cash: "Bar", card: "Karte" };
-const HEAD: Record<ReceiptView["kind"], string> = { sale: "", invoice_payment: "Zahlung einer Rechnung", void: "STORNO", opening: "Anfangsbestand", deposit: "Einlage", withdrawal: "Entnahme", difference: "Kassendifferenz" };
+const HEAD: Record<ReceiptView["kind"], string> = { sale: "", invoice_payment: "Zahlung einer Rechnung", void: "STORNO", return: "RÜCKGABE", opening: "Anfangsbestand", deposit: "Einlage", withdrawal: "Entnahme", difference: "Kassendifferenz" };
 
 /** Nachgedruckte Belege abgeschlossener Tage zeigen den Betrieb, wie er am Tag des Abschlusses eingetragen war. */
 async function heading(c: Client, p: Principal, shiftId: string): Promise<BonLine[]> {
   const kept = (await c.query("SELECT master -> 'company' AS company FROM cash_shift WHERE id = $1", [shiftId])).rows[0]?.company as Master["company"] | null, i = { ...await loadIssuer(c, p), ...kept };
+  const { logo, website } = await loadStyle(c), contact = [i.phone && `Tel. ${i.phone}`, website.replace(/^https?:\/\//, "")].filter(Boolean);
   return [
-    { text: i.name, bold: true, center: true, big: true }, { text: i.street, center: true }, { text: `${i.postalCode} ${i.city}`, center: true }, ...(i.phone ? [{ text: `Tel. ${i.phone}`, center: true }] : []),
+    ...(logo ? [{ logo }] : []), { text: i.name, bold: true, center: true, big: true }, { text: [i.street, `${i.postalCode} ${i.city}`.trim()].filter(Boolean).join(" · "), center: true }, ...contact.map((text) => ({ text, center: true })),
     ...(i.vatId ? [{ text: `USt-IdNr. ${i.vatId}`, center: true }] : i.taxNumber ? [{ text: `Steuernummer ${i.taxNumber}`, center: true }] : []), SPACE,
   ];
 }
 
 export async function receiptBon(c: Client, p: Principal, r: ReceiptView, copy = false): Promise<Bon> {
-  const footer = (await c.query("SELECT receipt_footer FROM cash_register WHERE id = $1", [r.registerId])).rows[0].receipt_footer as string;
+  const { footer, link, hint } = (await c.query("SELECT receipt_footer AS footer, receipt_link AS link, receipt_link_text AS hint FROM cash_register WHERE id = $1", [r.registerId])).rows[0] as { footer: string; link: string; hint: string };
+  const goods = ["sale", "void", "return"].includes(r.kind), back = r.kind === "void" || r.kind === "return", number = `${r.registerCode}-${r.number ?? ""}`;
   const buyer = r.partnerName && r.invoiceId ? (await c.query("SELECT buyer FROM invoice WHERE id = $1", [r.invoiceId])).rows[0]?.buyer as { street: string; postalCode: string; city: string } | null : null;
-  const lines: BonLine[] = [...await heading(c, p, r.shiftId), ...(r.training ? TRAINING : []), ...(copy ? [{ text: "KOPIE", bold: true, center: true }] : []), ...(HEAD[r.kind] ? [{ text: HEAD[r.kind], bold: true, center: true, big: r.kind === "void" }] : [])];
+  const lines: BonLine[] = [...await heading(c, p, r.shiftId), ...(r.training ? TRAINING : []), ...(copy ? [{ text: "KOPIE", bold: true, center: true }] : []), ...(HEAD[r.kind] ? [{ text: HEAD[r.kind], bold: true, center: true, big: back }] : [])];
   if (r.status === "aborted") lines.push({ text: "Vorgang abgebrochen", bold: true, center: true });
-  lines.push({ text: `Beleg ${r.registerCode}-${r.number ?? ""}`, right: at(r.finishedAt) });
-  if (r.invoiceNumber) lines.push({ text: r.kind === "invoice_payment" ? "Rechnung" : r.kind === "void" ? "Stornorechnung" : "Rechnungsnummer", right: r.invoiceNumber });
-  if (r.kind === "void") lines.push({ text: "Storno zu Beleg", right: `${r.registerCode}-${r.reversesNumber}` });
+  lines.push({ text: `Beleg ${number}`, right: at(r.finishedAt), bold: true });
+  if (r.invoiceNumber) lines.push({ text: r.kind === "invoice_payment" ? "Rechnung" : r.kind === "void" ? "Stornorechnung" : r.kind === "return" ? "Rechnungskorrektur" : "Rechnungsnummer", right: r.invoiceNumber });
+  if (back) lines.push({ text: r.kind === "void" ? "Storno zu Beleg" : "Rückgabe zu Beleg", right: `${r.registerCode}-${r.reversesNumber}` });
   if (r.partnerName) lines.push({ text: `Kunde: ${r.partnerName}` }, ...(buyer?.street ? [{ text: `${buyer.street}, ${buyer.postalCode} ${buyer.city}` }] : []));
-  lines.push(RULE);
+  lines.push(RULE, ...(goods ? [{ text: "Artikel", right: "EUR", bold: true }] : []));
   for (const l of r.lines) {
-    lines.push({ text: l.name, right: `${euro(l.gross)}${r.kind === "sale" || r.kind === "void" ? ` ${LETTER[l.taxKey] ?? ""}` : ""}` });
-    if (l.businessCase === "Umsatz") lines.push({ text: `  ${amount(l.quantity)} ${l.unit} x ${euro(l.unitGross)}` });
+    // Mit Nachlass stehen erst der volle Betrag und darunter, was abgeht
+    const less = !isZero(l.discount), full = add(l.gross, l.discount), sign = goods ? ` ${LETTER[l.taxKey] ?? ""}` : "";
+    lines.push({ text: l.name, right: `${euro(full)}${sign}` });
+    if (l.businessCase === "Umsatz") lines.push({ text: `  ${amount(l.quantity)} ${l.unit} x ${euro(less ? divide(full, l.quantity, 2) : l.unitGross)}${l.article ? `  Art. ${l.article}` : ""}` });
+    if (less) lines.push({ text: "  Rabatt", right: `-${euro(l.discount)}${sign}` });
   }
-  lines.push(RULE, { text: r.kind === "sale" || r.kind === "void" ? "Summe EUR" : "Betrag EUR", right: euro(r.gross), bold: true, big: true });
+  if (!isZero(r.discount)) lines.push(RULE, { text: "Zwischensumme", right: euro(add(r.gross, r.discount)) }, { text: "Rabatt gesamt", right: `-${euro(r.discount)}` });
+  lines.push(DOUBLE, { text: goods ? "Summe EUR" : "Betrag EUR", right: euro(r.gross), bold: true, big: true }, DOUBLE);
   for (const m of r.payments) lines.push({ text: METHOD[m.method]!, right: euro(r.tendered && m.method === "cash" ? r.tendered : m.amount) });
   if (r.change !== null && !isZero(r.change)) lines.push({ text: "Rückgeld", right: euro(r.change) });
   const taxed = new Map<number, { rate: string; net: string; tax: string; gross: string }>();
   for (const l of r.lines) if (l.businessCase === "Umsatz") { const k = taxed.get(l.taxKey); taxed.set(l.taxKey, { rate: l.taxRate, net: add(k?.net ?? "0", l.net), tax: add(k?.tax ?? "0", l.tax), gross: add(k?.gross ?? "0", l.gross) }); }
   if (taxed.size) {
-    lines.push(SPACE);
-    for (const [key, t] of taxed) lines.push(key <= 2 ? { text: `${LETTER[key]} ${percent(t.rate)}  Netto ${euro(t.net)}`, right: `MwSt. ${euro(t.tax)}` } : { text: `${LETTER[key] ?? ""} ohne Umsatzsteuer`, right: euro(t.gross) });
+    lines.push(SPACE, { cells: ["MwSt.", "Netto", "Steuer", "Brutto"], bold: true });
+    for (const [key, t] of taxed) lines.push({ cells: [`${LETTER[key] ?? ""} ${key <= 2 ? percent(t.rate) : "ohne"}`, euro(t.net), euro(t.tax), euro(t.gross)] });
     if (taxed.has(6)) lines.push({ text: await exemption(c, r.invoiceId) });
   }
   if (r.note && r.kind !== "sale") lines.push(SPACE, { text: `Grund: ${r.note}` });
-  lines.push(RULE, { text: `Kasse ${r.registerCode}`, right: `Bediener: ${r.operator}` }, ...tseLines(r));
+  if (goods) lines.push({ text: r.lines.length === 1 ? "1 Position" : `${r.lines.length} Positionen`, right: `Bediener: ${r.operator}` });
+  else lines.push({ text: `Kasse ${r.registerCode}`, right: `Bediener: ${r.operator}` });
   if (footer.trim() && r.kind === "sale") lines.push(SPACE, ...footer.trim().split("\n").map((text) => ({ text, center: true })));
+  // Der Strichcode trägt die Belegnummer: An der Kasse gescannt, öffnet er den Beleg für Rückgabe oder Storno
+  if (r.number && code128(number)) lines.push(SPACE, { barcode: number });
+  if (link && r.kind === "sale") lines.push({ qr: link, caption: hint || link.replace(/^https?:\/\//, "") });
+  lines.push(RULE, ...tseLines(r));
   if (r.training) lines.push(SPACE, ...TRAINING.slice(0, 2));
   return { title: `Kassenbeleg_${r.registerCode}-${r.number ?? "offen"}`, lines };
 }
@@ -72,7 +86,7 @@ function tseLines(r: ReceiptView): BonLine[] {
   if (t.state !== "signed") return [serial, ...(t.serial ? [{ text: `Seriennr. TSE: ${t.serial}` }] : []), { text: `Beginn ${at(r.startedAt)}` }, { text: `Ende ${at(r.finishedAt)}` }, { text: "TSE ausgefallen", bold: true }];
   return [
     { text: `Beginn ${at(t.startedAt)}` }, { text: `Ende ${at(t.finishedAt)}` }, { text: `TSE-Transaktion ${t.number}`, right: `Signaturzähler ${t.counter}` }, serial, { text: `Seriennr. TSE: ${t.serial}` }, { text: `Prüfwert: ${t.signature}` },
-    ...(t.qr ? [{ qr: t.qr }] : []),
+    ...(t.qr ? [{ qr: t.qr, caption: "TSE-Prüfcode" }] : []),
   ];
 }
 
@@ -90,7 +104,7 @@ export async function shiftBon(c: Client, p: Principal, s: ShiftView): Promise<B
   for (const t of taxed) lines.push({ text: t.taxKey <= 2 ? percent(t.taxRate) : "ohne Umsatzsteuer", right: euro(t.gross), bold: true }, ...(t.taxKey <= 2 ? [{ text: `  Netto ${euro(t.net)}`, right: `MwSt. ${euro(t.tax)}` }] : []));
   lines.push(RULE, { text: "Zahlungsarten", bold: true }, { text: "Bar", right: euro(s.summary.cash) }, { text: "Karte", right: euro(s.summary.card) });
   if (closed) lines.push(RULE, { text: "Bargeld laut Kasse", right: euro(s.expected) }, { text: "Bargeld gezählt", right: euro(s.counted!), bold: true }, { text: "Differenz", right: euro(s.difference!) });
-  lines.push(RULE, { text: "Verkäufe", right: String(s.counts.sales) }, { text: "Stornos", right: String(s.counts.voids) }, { text: "Abgebrochene Vorgänge", right: String(s.counts.aborted) });
+  lines.push(RULE, { text: "Verkäufe", right: String(s.counts.sales) }, { text: "Stornos und Rückgaben", right: String(s.counts.voids) }, { text: "Abgebrochene Vorgänge", right: String(s.counts.aborted) });
   if (s.counts.unsigned) lines.push({ text: "Belege ohne TSE-Signatur", right: String(s.counts.unsigned), bold: true });
   if (s.note) lines.push(SPACE, { text: s.note });
   lines.push(SPACE, { text: closed ? `Abgeschlossen von ${s.closedBy}` : "Kein Abschluss", center: true }, { text: `Seriennr. Kasse: ${s.registerSerial}` });
@@ -104,7 +118,8 @@ export function qrPath(value: string): { size: number; path: string } {
   for (let y = 0; y < modules.size; y++) for (let x = 0; x < modules.size; x++) if (modules.get(x, y)) path += `M${x} ${y}h1v1h-1z`;
   return { size: modules.size, path };
 }
-export const bonView = (b: Bon) => ({ title: b.title, lines: b.lines.map((l) => ("qr" in l ? { qr: qrPath(l.qr) } : l)) });
+const isPng = (file: Buffer) => file[0] === 0x89;
+export const bonView = (b: Bon) => ({ title: b.title, lines: b.lines.map((l) => ("qr" in l ? { ...l, qr: qrPath(l.qr) } : "logo" in l ? { logo: `data:image/${isPng(l.logo) ? "png" : "jpeg"};base64,${l.logo.toString("base64")}` } : "barcode" in l ? { barcode: { text: l.barcode, widths: code128(l.barcode)! } } : l)) });
 
 // ── PDF, 80 mm breit und so hoch wie der Inhalt ──
 const MM = 72 / 25.4, WIDTH = 80 * MM, SIDE = 4 * MM, ROOM = WIDTH - 2 * SIDE;
@@ -112,12 +127,25 @@ export async function bonPdf(b: Bon): Promise<Buffer> {
   const draw = (doc: PDFKit.PDFDocument, paint: boolean): number => {
     let y = 5 * MM;
     for (const l of b.lines) {
-      if ("rule" in l) { if (paint) doc.moveTo(SIDE, y + 3).lineTo(WIDTH - SIDE, y + 3).lineWidth(0.5).stroke("#000000"); y += 6; continue; }
+      if ("rule" in l) { if (paint) for (const at of l.double ? [2, 4] : [3]) doc.moveTo(SIDE, y + at).lineTo(WIDTH - SIDE, y + at).lineWidth(0.5).stroke("#000000"); y += 6; continue; }
+      if ("logo" in l) { const box: [number, number] = [ROOM * 0.7, 20 * MM]; if (paint) doc.image(l.logo, SIDE + ROOM * 0.15, y, { fit: box, align: "center", valign: "center" }); y += box[1] + 6; continue; }
+      if ("barcode" in l) {
+        const bars = code128(l.barcode)!, unit = Math.min(1.1, (ROOM - 20) / bars.reduce((a, n) => a + n, 0)), width = bars.reduce((a, n) => a + n, 0) * unit;
+        if (paint) { let left = (WIDTH - width) / 2; bars.forEach((n, i) => { if (i % 2 === 0) doc.rect(left, y + 2, n * unit, 11 * MM); left += n * unit; }); doc.fill("#000000"); doc.font("regular").fontSize(8.5).text(l.barcode, SIDE, y + 11 * MM + 4, { width: ROOM, align: "center" }); }
+        y += 11 * MM + 18;
+        continue;
+      }
+      if ("cells" in l) {
+        const width = ROOM / l.cells.length;
+        if (paint) { doc.font(l.bold ? "bold" : "regular").fontSize(8.5).fillColor("#000000"); l.cells.forEach((text, i) => doc.text(text, SIDE + i * width, y, { width, align: i ? "right" : "left", lineBreak: false })); }
+        y += 11.5;
+        continue;
+      }
       if ("space" in l) { y += 5; continue; }
       if ("qr" in l) {
-        const q = QRCode.create(l.qr, { errorCorrectionLevel: "M" }).modules, side = 42 * MM, cell = side / q.size, left = (WIDTH - side) / 2;
-        if (paint) { for (let i = 0; i < q.size; i++) for (let j = 0; j < q.size; j++) if (q.get(i, j)) doc.rect(left + i * cell, y + 4 + j * cell, cell, cell); doc.fill("#000000"); }
-        y += side + 8;
+        const q = QRCode.create(l.qr, { errorCorrectionLevel: "M" }).modules, side = (l.qr.length > 200 ? 42 : 28) * MM, cell = side / q.size, left = (WIDTH - side) / 2;
+        if (paint) { for (let i = 0; i < q.size; i++) for (let j = 0; j < q.size; j++) if (q.get(i, j)) doc.rect(left + i * cell, y + 4 + j * cell, cell, cell); doc.fill("#000000"); if (l.caption) doc.font("regular").fontSize(8.5).text(l.caption, SIDE, y + side + 7, { width: ROOM, align: "center", height: 11, ellipsis: true }); }
+        y += side + (l.caption ? 21 : 8);
         continue;
       }
       doc.font(l.bold ? "bold" : "regular").fontSize(l.big ? 11 : 8.5).fillColor("#000000");
@@ -159,16 +187,40 @@ function wrap(text: string, width: number): string[] {
   }
   return out;
 }
+/** Logo als Rasterbild für den Druckkopf: schwarz oder weiß je Punkt. JPEG und beschädigte Dateien lässt der Bondrucker weg, der Name steht darunter. */
+function raster(file: Buffer, dots: number): Buffer | null {
+  if (!isPng(file)) return null;
+  let image: { width: number; height: number; data: Buffer };
+  try { image = PNG.sync.read(file); } catch { return null; }
+  const scale = Math.min(dots * 0.7 / image.width, 160 / image.height, 1), width = Math.max(8, Math.floor(image.width * scale / 8) * 8), height = Math.max(1, Math.round(image.height * scale)), out = Buffer.alloc(width / 8 * height);
+  for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
+    const at = (Math.min(image.height - 1, Math.floor(y / scale)) * image.width + Math.min(image.width - 1, Math.floor(x / scale))) * 4, [r, g, b, a] = image.data.subarray(at, at + 4) as unknown as [number, number, number, number];
+    // Durchsichtiges ist Papier
+    if (255 - (255 - (0.299 * r + 0.587 * g + 0.114 * b)) * a / 255 < 150) out[y * width / 8 + (x >> 3)]! |= 0x80 >> (x & 7);
+  }
+  return Buffer.concat([Buffer.from([0x1b, 0x61, 1, 0x1d, 0x76, 0x30, 0, width / 8, 0, height & 255, height >> 8]), out, Buffer.from([0x0a, 0x1b, 0x61, 0])]);
+}
 /** 48 Zeichen je Zeile bei 80 mm Papier, 32 bei 58 mm */
 export function escPos(b: Bon, columns: 48 | 32, drawer: boolean): Buffer {
   const out: Buffer[] = [Buffer.from([0x1b, 0x40, 0x1b, 0x74, 19])];
   if (drawer) out.push(Buffer.from([0x1b, 0x70, 0, 25, 250]));
   for (const l of b.lines) {
-    if ("rule" in l) { out.push(Buffer.from(`${"-".repeat(columns)}\n`)); continue; }
+    if ("rule" in l) { out.push(Buffer.from(`${(l.double ? "=" : "-").repeat(columns)}\n`)); continue; }
+    if ("logo" in l) { const image = raster(l.logo, columns * 12); if (image) out.push(image); continue; }
+    if ("barcode" in l) {
+      const data = Buffer.from(`{B${l.barcode}`, "latin1"), modules = code128(l.barcode)!.reduce((a, n) => a + n, 0);
+      out.push(Buffer.from([0x1b, 0x61, 1, 0x1d, 0x68, 80, 0x1d, 0x77, Math.max(1, Math.min(3, Math.floor(columns * 12 / modules))), 0x1d, 0x48, 2, 0x1d, 0x6b, 73, data.length]), data, Buffer.from([0x0a, 0x1b, 0x61, 0]));
+      continue;
+    }
+    if ("cells" in l) {
+      const width = Math.floor(columns / l.cells.length);
+      out.push(Buffer.from([0x1b, 0x45, l.bold ? 1 : 0, 0x1d, 0x21, 0, 0x1b, 0x61, 0]), cp858(l.cells.map((x, i) => (i ? x.padStart(width) : x.padEnd(width))).join("").slice(0, columns)), Buffer.from("\n"));
+      continue;
+    }
     if ("space" in l) { out.push(Buffer.from("\n")); continue; }
     if ("qr" in l) {
       const data = Buffer.from(l.qr, "utf8"), n = data.length + 3;
-      out.push(Buffer.from([0x1b, 0x61, 1, 0x1d, 0x28, 0x6b, 4, 0, 0x31, 0x41, 50, 0, 0x1d, 0x28, 0x6b, 3, 0, 0x31, 0x43, columns === 48 ? 4 : 3, 0x1d, 0x28, 0x6b, 3, 0, 0x31, 0x45, 49, 0x1d, 0x28, 0x6b, n & 255, n >> 8, 0x31, 0x50, 0x30]), data, Buffer.from([0x1d, 0x28, 0x6b, 3, 0, 0x31, 0x51, 0x30, 0x0a, 0x1b, 0x61, 0]));
+      out.push(Buffer.from([0x1b, 0x61, 1, 0x1d, 0x28, 0x6b, 4, 0, 0x31, 0x41, 50, 0, 0x1d, 0x28, 0x6b, 3, 0, 0x31, 0x43, columns === 48 ? 4 : 3, 0x1d, 0x28, 0x6b, 3, 0, 0x31, 0x45, 49, 0x1d, 0x28, 0x6b, n & 255, n >> 8, 0x31, 0x50, 0x30]), data, Buffer.from([0x1d, 0x28, 0x6b, 3, 0, 0x31, 0x51, 0x30, 0x0a]), ...(l.caption ? [Buffer.from([0x1b, 0x45, 0, 0x1d, 0x21, 0]), cp858(l.caption.slice(0, columns)), Buffer.from("\n")] : []), Buffer.from([0x1b, 0x61, 0]));
       continue;
     }
     // Große Zeilen sind doppelt hoch, nicht doppelt breit: So passt der Betrag immer daneben

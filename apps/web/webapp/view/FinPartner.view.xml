@@ -1,9 +1,9 @@
 <mvc:View controllerName="nexora.web.controller.FinPartner" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:core="sap.ui.core" xmlns:f="sap.f" xmlns:form="sap.ui.layout.form" xmlns:app="http://schemas.sap.com/sapui5/extension/sap.ui.core.CustomData/1">
-	<f:DynamicPage id="page" backgroundDesign="List" preserveHeaderStateOnScroll="false" visible="{= !!${p>/id} }">
+	<f:DynamicPage id="page" class="rcPage erpPage" backgroundDesign="Standard" preserveHeaderStateOnScroll="false" visible="{= !!${p>/id} }">
 		<f:title>
 			<f:DynamicPageTitle>
 				<f:breadcrumbs><Breadcrumbs><Link text="{i18n>fin.title}" press=".onOverview"/></Breadcrumbs></f:breadcrumbs>
-				<f:heading><Title text="{p>/name}" level="H1" wrapping="true"/></f:heading>
+				<f:heading><HBox renderType="Bare" alignItems="Center" class="tkTitle"><Avatar src="sap-icon://customer-financial-fact-sheet" displaySize="Custom" customDisplaySize="2rem" displayShape="Square" backgroundColor="Accent6" decorative="true"/><Title text="{p>/name}" level="H1" wrapping="true"/></HBox></f:heading>
 				<f:actions><Button text="{i18n>edit}" type="Emphasized" press=".onEdit" visible="{= !!${session>/can/finance_write} }"/><Button id="statement" text="{i18n>fin.statement}" press=".onStatement"/></f:actions>
 			</f:DynamicPageTitle>
 		</f:title>
@@ -11,9 +11,9 @@
 			<FlexBox wrap="Wrap" class="nxTiles nxFacts">
 				<ObjectStatus title="{i18n>fin.receivables}" text="{path: 'p>/openSum', formatter: '.ff.money'}"/>
 				<ObjectStatus title="{i18n>fin.ofWhichOverdue}" text="{path: 'p>/overdueSum', formatter: '.ff.money'}" state="Error" visible="{= !!${p>/overdueSum} &amp;&amp; ${p>/overdueSum} !== '0.00' }"/>
-				<ObjectAttribute title="{i18n>fin.vatId}" text="{p>/vatId}" visible="{= !!${p>/vatId} }"/>
+				<ObjectStatus title="{i18n>fin.vatId}" text="{p>/vatId}" visible="{= !!${p>/vatId} }"/>
 				<ObjectStatus title="{i18n>fin.vatCheck}" text="{p>/vatText}" state="{p>/vatState}" visible="{= !!${p>/vatId} &amp;&amp; ${p>/vatStatus} !== 'unchecked' }"/>
-				<ObjectAttribute title="{i18n>fin.format}" text="{p>/formatText}"/>
+				<ObjectStatus title="{i18n>fin.format}" text="{p>/formatText}"/>
 				<ObjectStatus title="{i18n>fin.dunning}" text="{= ${p>/dunningBlocked} ? ${i18n>fin.dunningBlocked} : ${i18n>fin.dunningAllowed} }" state="{= ${p>/dunningBlocked} ? 'Warning' : 'None' }"/>
 			</FlexBox>
 		</VBox></f:DynamicPageHeader></f:header>

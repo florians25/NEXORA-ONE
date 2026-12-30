@@ -120,6 +120,7 @@ test("Katalog: Kunde bestellt geführt, Technik erledigt Aufgaben am Ticket, Art
   await task.click();
   await expect(tech.getByText(/Erledigt von Alex Brandt/)).toBeVisible();
   await axe(tech);
+  await tech.getByRole("button", { name: /^Empfehlungen/ }).click();
   await tech.getByRole("button", { name: "Artikel aus Ticket erstellen" }).click();
   await tech.getByRole("alertdialog").getByRole("button", { name: "Artikel aus Ticket erstellen" }).click();
   await expect(field(tech, "Betreff")).toHaveValue("Neuer Arbeitsplatz");

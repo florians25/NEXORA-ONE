@@ -1,6 +1,5 @@
 import { Button, Header, HeaderGlobalAction, HeaderGlobalBar } from "@carbon/react";
-import { Calendar, Document, Logout, Receipt, Settings, ShoppingCart } from "@carbon/icons-react";
-import { request } from "nexora/ui/service/Api";
+import { Calendar, ChartBar, Document, Locked, Logout, Receipt, Settings, ShoppingCart } from "@carbon/icons-react";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { Card, Note } from "#portal/components/base";
 import { ErrorBoundary } from "#portal/components/ErrorBoundary";
@@ -11,24 +10,25 @@ import { dayTime } from "#portal/lib/format";
 import { t } from "#portal/lib/i18n";
 import { may, session } from "#portal/lib/session";
 import { api, type Register } from "./lib/api";
+import { LockPage, PinDialog, signOut, useLock } from "./components/Lock";
 import { recall, remember } from "./lib/store";
 import { DayPage } from "./pages/Day";
 import { InvoicePage } from "./pages/Invoice";
 import { ReceiptsPage } from "./pages/Receipts";
+import { ReportPage } from "./pages/Report";
 import { SalePage } from "./pages/Sale";
 import { SetupPage } from "./pages/Setup";
 
-const signOut = () => run(() => request("POST", "/api/v1/auth/logout")).then((ok) => { if (ok) window.location.reload(); });
 export const NoAccess = () => <main className="nx-entry"><div className="nx-entry-box nx-stack"><h1>{t("por.appTitle")}</h1><p>{t("pos.noAccess")}</p><Button onClick={() => void signOut()}>{t("signOut")}</Button></div></main>;
 
 export interface PageProps { register: Register; reload: () => Promise<void> }
-const PAGES = [["sale", SalePage], ["invoice", InvoicePage], ["receipts", ReceiptsPage], ["day", DayPage]] as const;
-const ICONS: Record<string, typeof Receipt> = { sale: ShoppingCart, invoice: Document, receipts: Receipt, day: Calendar, setup: Settings };
+const PAGES = [["sale", SalePage], ["invoice", InvoicePage], ["receipts", ReceiptsPage], ["report", ReportPage], ["day", DayPage]] as const;
+const ICONS: Record<string, typeof Receipt> = { sale: ShoppingCart, invoice: Document, receipts: Receipt, report: ChartBar, day: Calendar, setup: Settings };
 const place = () => window.location.hash.replace(/^#\//, "") || "sale";
 
 /** Rahmen: schmale Kopfzeile, die ganze Fläche für die Arbeit und unten die Leiste mit den Funktionen */
 export function App() {
-  const [registers, setRegisters] = useState<Register[]>(), [chosen, setChosen] = useState(() => recall("register", "")), [page, setPage] = useState(place);
+  const [registers, setRegisters] = useState<Register[]>(), [chosen, setChosen] = useState(() => recall("register", "")), [page, setPage] = useState(place), lock = useLock();
   const load = useCallback(async () => { try { setRegisters(await api.registers()); } catch (e) { showError(e); } }, []);
   useEffect(() => {
     const go = () => { setPage(place()); }, back = () => { if (!document.hidden) void load(); };
@@ -47,13 +47,14 @@ export function App() {
     if (setup) content = <SetupPage registers={registers} chosen={register?.id} reload={load} onUse={choose}/>;
     else if (!active.length) content = <div className="nx-page nx-narrow"><Card title={t("pos.none")}><p>{t(may("cash.manage") ? "pos.noneManage" : "pos.noneSell")}</p>{may("cash.manage") && <Button href="#/setup">{t("pos.page.setup")}</Button>}</Card></div>;
     else if (!register) content = <div className="nx-page nx-narrow"><Card title={t("pos.which")}><p>{t("pos.whichHint")}</p><Choose label={t("pos.register")} choose={t("pos.pick")} options={active.map((r) => ({ id: r.id, name: `${r.code} ${r.name}` }))} value="" onValue={choose}/></Card></div>;
-    else if (!register.shift && page !== "receipts" && page !== "day") content = <Closed register={register} reload={load}/>;
+    else if (!register.shift && !["receipts", "report", "day"].includes(page)) content = <Closed register={register} reload={load}/>;
     else content = <Current key={register.id} register={register} reload={load}/>;
   }
+  if (lock.locked) return <LockPage onOpen={() => { lock.open(); void load(); }}/>;
   return <>
     <Header aria-label={`${session().tenant.name} ${t("por.appTitle")}`} className="cds--g100 pos-header">
       <a href="#/sale" className="cds--header__name nx-brand"><img src={`${import.meta.env.BASE_URL}logo.svg`} alt="" width="28" height="28"/><span className="nx-brand-text"><strong>{session().tenant.name}</strong><span>{register ? `${register.code} ${register.name}` : t("por.appTitle")}</span></span></a>
-      <HeaderGlobalBar><span className="pos-person">{session().displayName}</span><Clock/><HeaderGlobalAction aria-label={t("signOut")} tooltipAlignment="end" onClick={() => void signOut()}><Logout size={20}/></HeaderGlobalAction></HeaderGlobalBar>
+      <HeaderGlobalBar><button type="button" id="ownPin" className="pos-person" title={t("pos.pinTitle")} onClick={() => { lock.setSetup(true); }}>{session().displayName}</button><Clock/><HeaderGlobalAction id="lock" aria-label={t("pos.lock")} onClick={() => void lock.lock()}><Locked size={20}/></HeaderGlobalAction><HeaderGlobalAction aria-label={t("signOut")} tooltipAlignment="end" onClick={() => void signOut()}><Logout size={20}/></HeaderGlobalAction></HeaderGlobalBar>
     </Header>
     <main className="cds--content pos-main">
       <MaintenanceStrip/>
@@ -64,6 +65,7 @@ export function App() {
       <nav aria-label={t("pos.nav")}>{[...PAGES.map(([key]) => key as string), ...(may("cash.manage") ? ["setup"] : [])].map((key) => { const Icon = ICONS[key]!; return <a key={key} href={`#/${key}`} aria-current={page === key ? "page" : undefined}><Icon size={20}/>{t(`pos.page.${key}`)}</a>; })}</nav>
       <div id="saleActions"/>
     </div>
+    {lock.setup && <PinDialog onClose={() => { lock.setSetup(false); }}/>}
   </>;
 }
 

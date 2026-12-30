@@ -1,10 +1,11 @@
 <mvc:View controllerName="nexora.web.controller.SalesDocument" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:f="sap.f" xmlns:core="sap.ui.core" xmlns:dnd="sap.ui.core.dnd" xmlns:form="sap.ui.layout.form" xmlns:app="http://schemas.sap.com/sapui5/extension/sap.ui.core.CustomData/1">
-	<f:DynamicPage id="page" backgroundDesign="List" preserveHeaderStateOnScroll="false" visible="{= ${o>/state} === 'ready' &amp;&amp; !${l>/detail} }" showFooter="{= !!${l>/dirty} }">
+	<f:DynamicPage id="page" class="rcPage erpPage" backgroundDesign="Standard" preserveHeaderStateOnScroll="false" visible="{= ${o>/state} === 'ready' &amp;&amp; !${l>/detail} }" showFooter="{= !!${l>/dirty} }">
 		<f:dependents><core:CommandExecution command="Edit" execute=".onEditHeader"/></f:dependents>
 		<f:title><f:DynamicPageTitle>
 			<f:breadcrumbs><Breadcrumbs><Link text="{= ${o>/isQuote} ? ${i18n>sal.quotesAndEstimates} : ${i18n>sal.orders} }" press=".onNavBack"/></Breadcrumbs></f:breadcrumbs>
-			<f:heading><Title id="title" text="{o>/title}" level="H1" wrapping="true"/></f:heading>
-			<f:content><HBox renderType="Bare" class="salNumber"><Text wrapping="false" text="{parts: ['o>/number', 'o>/revision'], formatter: '.sf.number'}"/><ObjectStatus id="form" text="{i18n>sal.form.estimate}" visible="{= !!${o>/estimate} }" state="Information"/><ObjectStatus id="status" text="{path: 'o>/status', formatter: '.sf.status'}" state="{path: 'o>/status', formatter: '.sf.statusState'}" inverted="true"/></HBox></f:content>
+			<f:heading><HBox renderType="Bare" alignItems="Center" class="tkTitle"><Avatar src="sap-icon://sales-document" displaySize="Custom" customDisplaySize="2rem" displayShape="Square" backgroundColor="Accent6" decorative="true"/><Text class="tkNumber" wrapping="false" text="{parts: ['o>/number', 'o>/revision'], formatter: '.sf.number'}"/><Title id="title" text="{o>/title}" level="H1" wrapping="true"/></HBox></f:heading>
+			<f:content><ObjectStatus id="form" text="{i18n>sal.form.estimate}" visible="{= !!${o>/estimate} }" state="Information"/></f:content>
+			<f:snappedContent><ObjectStatus id="statusSmall" text="{path: 'o>/status', formatter: '.sf.status'}" state="{path: 'o>/status', formatter: '.sf.statusState'}" inverted="true"/></f:snappedContent>
 			<f:actions>
 				<Button id="nextStep" text="{ord>/nextText}" type="Emphasized" press=".onNextStep" visible="{= !!${ord>/nextText} }"/>
 				<Button id="alsoStep" text="{ord>/alsoText}" press=".onAlsoStep" visible="{= !!${ord>/alsoText} }"/>
@@ -30,14 +31,15 @@
 				<HBox renderType="Bare" class="nxPath" visible="{= ${o>/status} !== 'cancelled' }" items="{path: 'o>/path', templateShareable: false}"><Text text="{o>name}"><customData><core:CustomData key="state" value="{o>state}" writeToDom="true"/></customData></Text></HBox>
 				<FlexBox wrap="Wrap" class="nxTiles nxFacts">
 					<ObjectAttribute title="{i18n>customer}" text="{o>/partner/name}" active="{= !!${session>/can/partner_read} }" press=".onOpenPartner"/>
-					<ObjectAttribute id="netFact" title="{i18n>sal.net}" text="{path: 'l>/totals/net', formatter: '.sf.money'}"/>
+					<ObjectStatus id="netFact" title="{i18n>sal.net}" text="{path: 'l>/totals/net', formatter: '.sf.money'}"/>
 					<ObjectStatus title="{i18n>sal.validUntil}" text="{path: 'o>/validUntil', formatter: '.of.day'}" state="{parts: ['o>/validUntil', 'o>/status'], formatter: '.sf.validState'}" visible="{= !!${o>/isQuote} &amp;&amp; !!${o>/validUntil} }"/>
 					<ObjectStatus title="{i18n>sal.followUpOn}" text="{path: 'o>/followUpOn', formatter: '.of.day'}" state="{parts: ['o>/followUpOn', 'o>/status'], formatter: '.sf.followState'}" visible="{= !!${o>/isQuote} &amp;&amp; !!${o>/followUpOn} }"/>
 					<ObjectStatus title="{i18n>sal.deliveryDate}" text="{path: 'o>/deliveryDate', formatter: '.of.day'}" state="{parts: ['o>/deliveryDate', 'o>/status'], formatter: '.sf.deliveryState'}" visible="{= !${o>/isQuote} &amp;&amp; !!${o>/deliveryDate} }"/>
 					<ObjectStatus id="openBilling" title="{i18n>sal.openBilling}" text="{o>/openText}" visible="{= !${o>/isQuote} &amp;&amp; !!${o>/openText} }"/>
 					<ObjectAttribute id="invoiceFact" title="{i18n>ord.invoice}" text="{ord>/invoiceText}" active="true" press=".onOpenInvoice" visible="{= !!${ord>/invoiceText} }"/>
-					<ObjectAttribute title="{i18n>sal.owner}" text="{o>/owner/name}" visible="{= !!${o>/owner/name} }"/>
-					<ObjectAttribute id="previousNumber" title="{i18n>tko.importedAs}" text="{i18n>tko.previousWas} {o>/previousNumber}" visible="{= !!${o>/previousNumber} }"/>
+					<ObjectStatus title="{i18n>sal.owner}" text="{o>/owner/name}" visible="{= !!${o>/owner/name} }"/>
+					<ObjectStatus id="previousNumber" title="{i18n>tko.importedAs}" text="{i18n>tko.previousWas} {o>/previousNumber}" visible="{= !!${o>/previousNumber} }"/>
+					<ObjectStatus class="rcBig" title="{i18n>status}" id="status" text="{path: 'o>/status', formatter: '.sf.status'}" state="{path: 'o>/status', formatter: '.sf.statusState'}"/>
 				</FlexBox>
 				<MessageStrip id="orderHint" text="{ord>/hint}" showIcon="true" visible="{= !!${ord>/hint} }" type="{ord>/hintType}"/>
 				<MessageStrip text="{o>/next}" showIcon="true" visible="{= !!${o>/next} }" type="{= ${o>/status} === 'expired' || ${o>/expired} ? 'Warning' : 'Information' }"/>
@@ -50,31 +52,38 @@
 			<VBox renderType="Bare" class="nxWorkHost maWide"><VBox renderType="Bare" class="nxWork">
 				<VBox id="main" renderType="Bare" class="nxStack nxWorkMain">
 					<IconTabBar id="tabs" headerMode="Inline" expandable="false" backgroundDesign="Transparent" class="nxTabs" selectedKey="{tab>/key}"><items>
-<IconTabFilter key="data" text="{i18n>tab.data}"><VBox id="side" renderType="Bare" class="nxStack nxWorkSide nxData">
-					<VBox id="customerCard" renderType="Bare" class="nxCard"><Title text="{i18n>customer}" level="H2"/>
-						<Link text="{o>/partner/name}" emphasized="true" press=".onOpenPartner" enabled="{= !!${session>/can/partner_read} }"/>
-						<Text text="{o>/contact/name}" visible="{= !!${o>/contact/name} }"/>
-						<Link text="{o>/contact/email}" href="mailto:{o>/contact/email}" visible="{= !!${o>/contact/email} }"/>
-						<Text class="nxMuted" text="{i18n>sal.deliverySite}: {o>/site/name}" visible="{= !!${o>/site/name} }"/>
-					</VBox>
-					<VBox id="moneyCard" renderType="Bare" class="nxCard"><Title text="{i18n>mb.sums}" level="H2"/>
+<IconTabFilter key="data" text="{i18n>tab.data}"><VBox renderType="Bare" class="erpHead"><Title text="{i18n>erp.head}" level="H2" class="erpHeadBar"/><VBox id="side" renderType="Bare" class="nxStack nxWorkSide nxData">
+					<VBox id="customerCard" renderType="Bare" class="nxCard"><Title text="{i18n>customer}" level="H3"/>
 						<form:SimpleForm layout="ResponsiveGridLayout" labelSpanXL="5" labelSpanL="5" labelSpanM="5" labelSpanS="5" columnsXL="1" columnsL="1" columnsM="1" backgroundDesign="Transparent" ariaLabelledBy="title">
-							<Label text="{i18n>sal.net}"/><ObjectNumber number="{path: 'l>/totals/net', formatter: '.sf.money'}"/>
+							<Label text="{i18n>rep.partnerNumber}"/><Text text="{= ${o>/partner/number} || '–' }"/>
+							<Label text="{i18n>customer}"/><Link text="{o>/partner/name}" emphasized="true" press=".onOpenPartner" enabled="{= !!${session>/can/partner_read} }"/>
+							<Label text="{i18n>contact}"/><Text text="{= ${o>/contact/name} || '–' }"/>
+							<Label text="{i18n>email}" visible="{= !!${o>/contact/email} }"/><Link text="{o>/contact/email}" href="mailto:{o>/contact/email}" visible="{= !!${o>/contact/email} }"/>
+							<Label text="{i18n>sal.deliverySite}"/><Text text="{= ${o>/site/name} || '–' }"/>
+						</form:SimpleForm>
+					</VBox>
+					<VBox id="moneyCard" renderType="Bare" class="nxCard erpValues"><Title text="{i18n>mb.sums}" level="H3"/>
+						<form:SimpleForm layout="ResponsiveGridLayout" labelSpanXL="5" labelSpanL="5" labelSpanM="5" labelSpanS="5" columnsXL="1" columnsL="1" columnsM="1" backgroundDesign="Transparent" ariaLabelledBy="title">
+							<Label text="{i18n>erp.currency}"/><Text text="EUR"/>
+							<Label text="{i18n>sal.net}"/><Text text="{path: 'l>/totals/net', formatter: '.sf.money'}"/>
 							<Label text="{i18n>sal.gross}"/><Text text="{path: 'l>/totals/gross', formatter: '.sf.money'}"/>
 							<Label text="{i18n>sal.margin}" visible="{= !!${o>/internal} }"/><ObjectStatus visible="{= !!${o>/internal} }" text="{path: 'l>/totals/margin', formatter: '.sf.money'} ({path: 'l>/totals/marginPercent', formatter: '.sf.percent'})" state="{path: 'l>/totals/margin', formatter: '.sf.marginState'}"/>
 						</form:SimpleForm>
 						<Text class="nxMuted" text="{i18n>sal.marginIncomplete}" visible="{= !!${o>/internal} &amp;&amp; ${l>/totals/withoutCost} > 0 }"/>
 					</VBox>
-					<VBox id="detailCard" renderType="Bare" class="nxCard"><Title text="{i18n>sal.header}" level="H2"/>
+					<VBox id="detailCard" renderType="Bare" class="nxCard"><Title text="{i18n>sal.header}" level="H3"/>
 						<form:SimpleForm layout="ResponsiveGridLayout" labelSpanXL="5" labelSpanL="5" labelSpanM="5" labelSpanS="5" columnsXL="1" columnsL="1" columnsM="1" backgroundDesign="Transparent" ariaLabelledBy="title">
 							<Label text="{i18n>sal.documentDate}"/><Text text="{path: 'o>/documentDate', formatter: '.of.day'}"/>
 							<Label text="{i18n>sal.reference}"/><Text text="{= ${o>/customerReference} || '–' }"/>
+							<Label text="{i18n>sal.validUntil}" visible="{= !!${o>/isQuote} }"/><Text text="{= ${o>/validUntil} ? ${path: 'o>/validUntil', formatter: '.of.day'} : '–' }" visible="{= !!${o>/isQuote} }"/>
+							<Label text="{i18n>sal.deliveryDate}" visible="{= !${o>/isQuote} }"/><Text text="{= ${o>/deliveryDate} ? ${path: 'o>/deliveryDate', formatter: '.of.day'} : '–' }" visible="{= !${o>/isQuote} }"/>
+							<Label text="{i18n>sal.owner}"/><Text text="{= ${o>/owner/name} || '–' }"/>
 							<Label text="{i18n>sal.paymentTerm}"/><Text text="{= ${o>/paymentTerm/name} || '–' }"/>
 							<Label text="{i18n>sal.createdBy}"/><Text text="{parts: ['o>/createdBy', {path: 'o>/createdAt', formatter: '.formatter.dateTime'}], formatter: '.sf.facts'}"/>
 						</form:SimpleForm>
 					</VBox>
 					<VBox id="extras" renderType="Bare"/>
-				</VBox>
+				</VBox></VBox>
 
 
 							<VBox renderType="Bare" class="nxStack">

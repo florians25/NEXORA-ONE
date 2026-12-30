@@ -1,9 +1,9 @@
 <mvc:View controllerName="nexora.web.controller.Repair" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:f="sap.f" xmlns:core="sap.ui.core" xmlns:form="sap.ui.layout.form">
-	<f:DynamicPage id="page" backgroundDesign="List" preserveHeaderStateOnScroll="false" visible="{= ${d>/state} === 'ready' &amp;&amp; !${l>/detail} }" showFooter="{= !!${l>/dirty} }">
+	<f:DynamicPage id="page" class="rcPage svPage" backgroundDesign="Standard" preserveHeaderStateOnScroll="false" visible="{= ${d>/state} === 'ready' &amp;&amp; !${l>/detail} }" showFooter="{= !!${l>/dirty} }">
 		<f:title><f:DynamicPageTitle>
 			<f:breadcrumbs><Breadcrumbs><Link text="{i18n>rep.repairs}" press=".onNavBack"/></Breadcrumbs></f:breadcrumbs>
-			<f:heading><Title id="title" text="{d>/number} · {d>/deviceName}" level="H1" wrapping="true"/></f:heading>
-			<f:content><ObjectStatus id="status" text="{path: 'd>/status', formatter: '.rf.status'}" state="{path: 'd>/status', formatter: '.rf.statusState'}"/></f:content>
+			<f:heading><HBox renderType="Bare" alignItems="Center" class="tkTitle"><Avatar src="sap-icon://technical-object" displaySize="Custom" customDisplaySize="2rem" displayShape="Square" backgroundColor="Accent6" decorative="true"/><Title id="title" text="{d>/number} · {d>/deviceName}" level="H1" wrapping="true"/></HBox></f:heading>
+			<f:snappedContent><ObjectStatus id="statusSmall" text="{path: 'd>/status', formatter: '.rf.status'}" state="{path: 'd>/status', formatter: '.rf.statusState'}"/></f:snappedContent>
 			<f:actions>
 					<Button id="next" text="{d>/nextText}" type="Emphasized" press=".onNext" enabled="{= !!${d>/nextOpen} }" visible="{= !!${d>/next} }"/>
 					<Button id="putBack" text="{i18n>rep.do.putBack}" press=".onPutBack" visible="{= !!${d>/write} &amp;&amp; ${d>/status} === 'quality' }"/>
@@ -22,16 +22,17 @@
 				<HBox id="steps" renderType="Bare" class="nxPath nxPathLong" visible="{= ${d>/status} !== 'cancelled' }" items="{path: 'd>/steps', templateShareable: false}"><Text text="{d>name}"><customData><core:CustomData key="state" value="{d>state}" writeToDom="true"/></customData></Text></HBox>
 				<FlexBox wrap="Wrap" class="nxTiles nxFacts">
 					<ObjectAttribute title="{i18n>customer}" text="{d>/partnerName}" active="true" press=".onOpenPartner"/>
-					<ObjectAttribute title="{i18n>rep.device}" text="{d>/makeText}" visible="{= !!${d>/makeText} }"/>
-					<ObjectAttribute title="{i18n>serialNumber}" text="{= ${d>/serialNumber} || ${d>/serialMissingReason} || '–' }"/>
-					<ObjectAttribute title="{i18n>rep.assignee}" text="{= ${d>/assigneeName} || '–' }"/>
+					<ObjectStatus title="{i18n>rep.device}" text="{d>/makeText}" visible="{= !!${d>/makeText} }"/>
+					<ObjectStatus title="{i18n>serialNumber}" text="{= ${d>/serialNumber} || ${d>/serialMissingReason} || '–' }"/>
+					<ObjectStatus title="{i18n>rep.assignee}" text="{= ${d>/assigneeName} || '–' }"/>
 					<ObjectAttribute title="{i18n>order.ticket}" text="{d>/taskNumber}" active="true" press=".onOpenTicket" visible="{= !!${d>/taskNumber} }"/>
-					<ObjectAttribute title="{i18n>rep.customerOrderNo}" text="{d>/customerOrderNo}" visible="{= !!${d>/customerOrderNo} }"/>
-					<ObjectAttribute title="{i18n>rep.receivedAt}" text="{path: 'd>/receivedAt', formatter: '.formatter.dateTime'}" visible="{= !!${d>/receivedAt} }"/>
+					<ObjectStatus title="{i18n>rep.customerOrderNo}" text="{d>/customerOrderNo}" visible="{= !!${d>/customerOrderNo} }"/>
+					<ObjectStatus title="{i18n>rep.receivedAt}" text="{path: 'd>/receivedAt', formatter: '.formatter.dateTime'}" visible="{= !!${d>/receivedAt} }"/>
 					<ObjectStatus title="{i18n>rep.promisedOn}" text="{path: 'd>/promisedOn', formatter: '.of.day'}" state="{= ${d>/overdue} ? 'Error' : 'None' }"/>
 					<ObjectStatus title="{i18n>rep.toCollect}" text="{d>/pickup}" visible="{= !!${d>/pickup} }"/>
 					<ObjectStatus title="{i18n>rep.outcomeLabel}" text="{path: 'd>/outcome', formatter: '.rf.outcome'}" state="{path: 'd>/outcome', formatter: '.rf.outcomeState'}" visible="{= !!${d>/outcome} }"/>
-					<ObjectAttribute title="{i18n>rep.toBill}" text="{path: 'd>/net', formatter: '.of.money'}"/>
+					<ObjectStatus title="{i18n>rep.toBill}" text="{path: 'd>/net', formatter: '.of.money'}"/>
+					<ObjectStatus class="rcBig" title="{i18n>status}" id="status" text="{path: 'd>/status', formatter: '.rf.status'}" state="{path: 'd>/status', formatter: '.rf.statusState'}"/>
 				</FlexBox>
 				<HBox renderType="Bare" wrap="Wrap" class="mbNote" visible="{= !!${d>/rework} }"><MessageStrip id="rework" type="Information" showIcon="true" text="{d>/rework}"/><Button id="reworkSet" text="{= ${d>/reworkOf} ? ${i18n>rep.reworkUndo} : ${i18n>rep.reworkSet} }" press=".onRework" visible="{= !!${d>/editable} }"/><Button id="reworkOpen" text="{i18n>rep.reworkOpen}" type="Transparent" press=".onOpenRework"/></HBox>
 				<HBox renderType="Bare" wrap="Wrap" class="mbNote" visible="{= !!${d>/overrunWarn} }"><MessageStrip id="overrun" type="Warning" showIcon="true" text="{d>/overrunWarn}"/><Button id="overrunInform" text="{i18n>est.over.inform}" press=".onOverrunInformed" visible="{= !!${d>/write} }"/></HBox>
@@ -54,7 +55,7 @@
 							<Text id="workText" text="{d>/workSummary}" renderWhitespace="true" visible="{= !!${d>/workSummary} }"/>
 							<Text class="nxMuted" text="{i18n>mb.work.none}" visible="{= !${d>/workSummary} }"/>
 							</VBox>
-<VBox id="side" renderType="Bare" class="nxStack nxWorkSide nxData">
+<VBox id="side" renderType="Bare" class="tkCol svSide">
 					<VBox id="deviceCard" renderType="Bare" class="nxCard"><Title text="{i18n>rep.customerDevice}" level="H2"/>
 						<form:SimpleForm layout="ResponsiveGridLayout" labelSpanXL="5" labelSpanL="5" labelSpanM="5" labelSpanS="5" columnsXL="1" columnsL="1" columnsM="1" backgroundDesign="Transparent" ariaLabelledBy="title">
 							<Label text="{i18n>customer}"/><Link text="{d>/partnerName}" emphasized="true" press=".onOpenPartner"/>

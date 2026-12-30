@@ -1,5 +1,5 @@
 <mvc:View controllerName="nexora.web.controller.Dispatch" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:core="sap.ui.core" xmlns:dnd="sap.ui.core.dnd" xmlns:f="sap.f" xmlns:unified="sap.ui.unified">
-	<f:DynamicPage id="page">
+	<f:DynamicPage id="page" class="dpPage" backgroundDesign="Standard">
 		<f:title>
 			<f:DynamicPageTitle>
 				<f:heading><Title text="{i18n>dispatch}" level="H1"/></f:heading>
@@ -12,56 +12,68 @@
 		<f:content>
 			<VBox renderType="Bare" class="nxStack">
 				<MessageStrip type="Information" showIcon="true" text="{i18n>dispatch.holiday}: {p>/holidays}" visible="{= !!${p>/holidays} }"/>
-				<FlexBox renderType="Bare" class="nxDispatch">
-					<VBox renderType="Bare" class="nxBacklog nxStack">
-						<List id="waiting" noDataText="{i18n>dispatch.nothingOpen}" growing="true" growingThreshold="15" items="{path: 'p>/unscheduled', templateShareable: false}">
-							<headerToolbar><Toolbar><Title text="{i18n>dispatch.unscheduled} ({p>/unscheduled/length})" level="H2"/></Toolbar></headerToolbar>
-							<infoToolbar><Toolbar design="Transparent" height="auto"><SearchField value="{p>/q}" search=".onSearch" placeholder="{i18n>search}" ariaLabelledBy="searchLabel" width="10rem"/><core:InvisibleText id="searchLabel" text="{i18n>search}"/><core:InvisibleText id="typeLabel" text="{i18n>order.type}"/>
-								<Select selectedKey="{p>/type}" change=".onFilterChange" width="7.5rem" ariaLabelledBy="typeLabel" items="{path: 'p>/types', templateShareable: false}"><core:Item key="{p>key}" text="{p>text}"/></Select></Toolbar></infoToolbar>
+				<VBox renderType="Bare" class="nxPlan dpCard">
+					<PlanningCalendar id="calendar" startDate="{p>/start}" viewKey="{path: 'p>/view', mode: 'OneWay'}" rows="{path: 'p>/rows', templateShareable: false}" showRowHeaders="true" showEmptyIntervalHeaders="false" showIntervalHeaders="true" showWeekNumbers="true" firstDayOfWeek="1"
+						appointmentsVisualization="Filled" noDataText="{i18n>dispatch.noPeople}" startDateChange=".onStartDate" viewChange=".onViewChange" appointmentSelect=".onSelectVisit">
+						<toolbarContent><Title text="{i18n>dispatch.board}" level="H2"/></toolbarContent>
+						<views>
+							<PlanningCalendarView key="day" intervalType="Hour" description="{i18n>dispatch.day}" intervalsS="6" intervalsM="11" intervalsL="13"/>
+							<PlanningCalendarView key="week" intervalType="Day" description="{i18n>dispatch.week}" intervalsS="3" intervalsM="7" intervalsL="7" showSubIntervals="false"/>
+							<PlanningCalendarView key="weeks" intervalType="Day" description="{i18n>dispatch.weeks}" intervalsS="3" intervalsM="7" intervalsL="14" showSubIntervals="false"/>
+						</views>
+						<rows>
+							<PlanningCalendarRow title="{p>name}" nonWorkingDays="{p>freeDays}" nonWorkingHours="{p>freeHours}"
+								enableAppointmentsDragAndDrop="{p>/write}" enableAppointmentsResize="{p>/write}" appointmentDragEnter=".onDragBetween" appointmentDrop=".onMoveVisit" appointmentResize=".onResizeVisit"
+								appointments="{path: 'p>appointments', templateShareable: false}" intervalHeaders="{path: 'p>away', templateShareable: false}">
+								<headerContent><HBox renderType="Bare" alignItems="Center" class="dpPerson">
+									<Avatar displaySize="XS" initials="{p>initials}" backgroundColor="{p>accent}" decorative="true"/>
+									<VBox renderType="Bare" class="nxGrow"><Text text="{p>name}" wrapping="false" class="dpName"/>
+										<HBox renderType="Bare" alignItems="Center" class="dpLoad"><ProgressIndicator percentValue="{p>load}" showValue="false" displayOnly="true" ariaLabelledBy="loadLabel" state="{= ${p>over} ? 'Error' : ${p>load} > 85 ? 'Warning' : 'Success' }"/><Text class="nxMuted" wrapping="false" text="{path: 'p>plannedMinutes', formatter: '.of.minutes'} / {path: 'p>capacityMinutes', formatter: '.of.minutes'}"/></HBox></VBox>
+								</HBox></headerContent>
+								<appointments><unified:CalendarAppointment startDate="{p>start}" endDate="{p>end}" title="{p>partner}" text="{p>info}" tooltip="{p>tip}" type="{p>color}" tentative="{p>tentative}"/></appointments>
+								<intervalHeaders><unified:CalendarAppointment startDate="{p>start}" endDate="{p>end}" title="{i18n>dispatch.absent}" type="Type09"/></intervalHeaders>
+							</PlanningCalendarRow>
+						</rows>
+					</PlanningCalendar>
+					<HBox renderType="Bare" wrap="Wrap" class="dpLegend">
+						<Text class="dpKey dpOpen" text="{i18n>appt.customer.open}"/><Text class="dpKey dpConfirmed" text="{i18n>appt.customer.confirmed}"/><Text class="dpKey dpProposed" text="{i18n>appt.customer.proposed}"/><Text class="dpKey dpForced" text="{i18n>dispatch.forced}"/><Text class="dpKey dpDone" text="{i18n>dispatch.done}"/>
+					</HBox>
+				</VBox>
+				<IconTabBar id="lower" expandable="false" headerMode="Inline" backgroundDesign="Solid" class="dpCard dpLower"><items>
+					<IconTabFilter key="open" text="{i18n>dispatch.unscheduled}" count="{p>/unscheduled/length}">
+						<Table id="waiting" class="nxBacklog" autoPopinMode="true" growing="true" growingThreshold="20" noDataText="{i18n>dispatch.nothingOpen}" ariaLabelledBy="waitingLabel" items="{path: 'p>/unscheduled', templateShareable: false}">
+							<headerToolbar><OverflowToolbar design="Transparent"><core:InvisibleText id="waitingLabel" text="{i18n>dispatch.unscheduled}"/><Text class="nxMuted" text="{i18n>dispatch.hint}" visible="{p>/write}"/><ToolbarSpacer/>
+								<core:InvisibleText id="searchLabel" text="{i18n>search}"/><core:InvisibleText id="typeLabel" text="{i18n>order.type}"/>
+								<SearchField value="{p>/q}" search=".onSearch" placeholder="{i18n>search}" ariaLabelledBy="searchLabel" width="16rem"/>
+								<Select selectedKey="{p>/type}" change=".onFilterChange" width="11rem" ariaLabelledBy="typeLabel" items="{path: 'p>/types', templateShareable: false}"><core:Item key="{p>key}" text="{p>text}"/></Select></OverflowToolbar></headerToolbar>
 							<dragDropConfig><dnd:DragInfo enabled="{p>/write}" groupName="orders" sourceAggregation="items" dragStart=".onDragWaiting"/></dragDropConfig>
-							<CustomListItem type="Active" press=".onOpenOrder">
-								<VBox renderType="Bare" class="sapUiSmallMargin nxTight">
-									<Title text="{p>title}" level="H3" titleStyle="H6" wrapping="true"/>
-									<Text text="{p>number} · {p>partner}{= ${p>city} ? ', ' + ${p>city} : '' }"/>
-									<HBox wrap="Wrap" class="nxActions">
-										<ObjectStatus text="{path: 'p>priority', formatter: '.formatter.priority'}" state="{path: 'p>priority', formatter: '.formatter.priorityState'}"/>
-										<Text text="{path: 'p>plannedMinutes', formatter: '.of.minutes'}"/>
-										<ObjectStatus visible="{= !!${p>dueOn} }" text="{i18n>dispatch.until} {path: 'p>dueOn', formatter: '.of.day'}" state="{parts: ['p>dueOn', 'p>status'], formatter: '.of.dueState'}"/>
-									</HBox>
-									<Text text="{= ${p>qualifications}.join(', ') }" visible="{= ${p>qualifications/length} > 0 }"/>
-									<Button text="{i18n>appt.plan}" press=".onPlanWaiting" visible="{p>/write}"/>
-								</VBox>
-							</CustomListItem>
-						</List>
-					</VBox>
-					<VBox renderType="Bare" class="nxPlan nxStack">
-						<PlanningCalendar id="calendar" startDate="{p>/start}" viewKey="{path: 'p>/view', mode: 'OneWay'}" rows="{path: 'p>/rows', templateShareable: false}" showRowHeaders="true" showEmptyIntervalHeaders="false" showIntervalHeaders="true" showWeekNumbers="true" firstDayOfWeek="1"
-							appointmentsVisualization="Filled" noDataText="{i18n>dispatch.noPeople}" startDateChange=".onStartDate" viewChange=".onViewChange" appointmentSelect=".onSelectVisit">
-							<toolbarContent><Title text="{i18n>dispatch.board}" level="H2"/></toolbarContent>
-							<views>
-								<PlanningCalendarView key="day" intervalType="Hour" description="{i18n>dispatch.day}" intervalsS="6" intervalsM="11" intervalsL="13"/>
-								<PlanningCalendarView key="week" intervalType="Day" description="{i18n>dispatch.week}" intervalsS="3" intervalsM="7" intervalsL="7" showSubIntervals="false"/>
-							</views>
-							<rows>
-								<PlanningCalendarRow title="{p>name}" text="{path: 'p>plannedMinutes', formatter: '.of.minutes'} / {path: 'p>capacityMinutes', formatter: '.of.minutes'}" nonWorkingDays="{p>freeDays}" nonWorkingHours="{p>freeHours}"
-									enableAppointmentsDragAndDrop="{p>/write}" enableAppointmentsResize="{p>/write}" appointmentDragEnter=".onDragBetween" appointmentDrop=".onMoveVisit" appointmentResize=".onResizeVisit"
-									appointments="{path: 'p>appointments', templateShareable: false}" intervalHeaders="{path: 'p>away', templateShareable: false}">
-									<appointments><unified:CalendarAppointment startDate="{p>start}" endDate="{p>end}" title="{p>partner}" text="{p>info}" tooltip="{p>tip}" type="{p>color}" tentative="{p>tentative}"/></appointments>
-									<intervalHeaders><unified:CalendarAppointment startDate="{p>start}" endDate="{p>end}" title="{i18n>dispatch.absent}" type="Type09"/></intervalHeaders>
-								</PlanningCalendarRow>
-							</rows>
-						</PlanningCalendar>
-						<Text text="{i18n>dispatch.hint}" visible="{p>/write}"/>
-						<Table id="load" autoPopinMode="true" noDataText="{i18n>dispatch.noPeople}" items="{path: 'p>/rows', templateShareable: false}">
-							<headerToolbar><Toolbar><Title text="{i18n>dispatch.load}" level="H2"/></Toolbar></headerToolbar>
-							<columns><Column importance="High"><Text text="{i18n>time.person}"/></Column><Column importance="High" width="16rem"><Text id="loadLabel" text="{i18n>dispatch.load}"/></Column><Column importance="Medium"><Text text="{i18n>order.qualifications}"/></Column></columns>
+							<columns>
+								<Column importance="High" width="8rem"><Text text="{i18n>priority}"/></Column><Column importance="Medium" width="8rem"><Text text="{i18n>order.type}"/></Column><Column importance="High" width="7rem"><Text text="{i18n>dispatch.order}"/></Column>
+								<Column importance="High"><Text text="{i18n>dispatch.subject}"/></Column><Column importance="High" width="7.5rem"><Text text="{i18n>order.dueOn}"/></Column><Column importance="Medium" width="6rem" hAlign="End"><Text text="{i18n>dispatch.duration}"/></Column>
+								<Column importance="High"><Text text="{i18n>customer}"/></Column><Column importance="Low"><Text text="{i18n>dispatch.street}"/></Column><Column importance="Medium" width="10rem"><Text text="{i18n>city}"/></Column><Column importance="Low"><Text text="{i18n>order.qualifications}"/></Column>
+								<Column importance="High" width="9.5rem"><core:InvisibleText text="{i18n>appt.plan}"/></Column>
+							</columns>
+							<ColumnListItem type="Active" press=".onOpenOrder" vAlign="Middle">
+								<ObjectStatus inverted="true" text="{path: 'p>priority', formatter: '.formatter.priority'}" state="{path: 'p>priority', formatter: '.formatter.priorityState'}"/>
+								<ObjectStatus inverted="true" text="{p>typeText}" state="{p>typeState}"/>
+								<Text text="{p>number}"/><Text text="{p>title}" maxLines="2"/>
+								<ObjectStatus text="{= ${p>dueOn} ? ${path: 'p>dueOn', formatter: '.of.day'} : '–' }" state="{parts: ['p>dueOn', 'p>status'], formatter: '.of.dueState'}"/>
+								<Text text="{path: 'p>plannedMinutes', formatter: '.of.minutes'}"/><Text text="{p>partner}"/><Text text="{= ${p>street} || '–' }"/><Text text="{p>place}"/><Text text="{p>skills}"/>
+								<Button text="{i18n>appt.plan}" press=".onPlanWaiting" visible="{p>/write}"/>
+							</ColumnListItem>
+						</Table>
+					</IconTabFilter>
+					<IconTabFilter key="load" text="{i18n>dispatch.load}"><VBox renderType="Bare" class="nxStack">
+						<Table id="load" autoPopinMode="true" noDataText="{i18n>dispatch.noPeople}" ariaLabelledBy="loadLabel" items="{path: 'p>/rows', templateShareable: false}">
+							<columns><Column importance="High"><Text text="{i18n>time.person}"/></Column><Column importance="High" width="20rem"><Text text="{i18n>dispatch.load}"/></Column><Column importance="Medium"><Text text="{i18n>order.qualifications}"/></Column></columns>
 							<items><ColumnListItem vAlign="Middle"><Text text="{p>name}"/>
 								<ProgressIndicator ariaLabelledBy="loadLabel" percentValue="{p>load}" state="{= ${p>over} ? 'Error' : ${p>load} > 85 ? 'Warning' : 'Success' }" displayValue="{path: 'p>plannedMinutes', formatter: '.of.minutes'} / {path: 'p>capacityMinutes', formatter: '.of.minutes'}"/>
 								<Text text="{= ${p>skills} || '–' }"/></ColumnListItem></items>
 						</Table>
-						<Text text="{i18n>dispatch.loadHint}"/>
-					</VBox>
-				</FlexBox>
+						<Text class="nxMuted" text="{i18n>dispatch.loadHint}"/>
+					</VBox></IconTabFilter>
+				</items></IconTabBar>
+				<core:InvisibleText id="loadLabel" text="{i18n>dispatch.load}"/>
 			</VBox>
 		</f:content>
 	</f:DynamicPage>

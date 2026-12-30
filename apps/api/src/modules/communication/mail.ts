@@ -162,6 +162,7 @@ export async function sendMail(job: Job, { db, config }: JobContext) {
        UNION ALL SELECT f.number || '.pdf', 'application/pdf', f.file FROM sales_file f JOIN mail_outbound m ON m.sales_file_id = f.id WHERE m.id = $1
        UNION ALL SELECT f.number || '.pdf', 'application/pdf', f.file FROM supply_mail s JOIN supply_pdf f ON f.id = s.pdf_id WHERE s.mail_id = $1 AND s.kind = 'document'
        UNION ALL SELECT f.number || '.pdf', 'application/pdf', f.file FROM service_report_mail s JOIN service_report f ON f.id = s.report_id WHERE s.mail_id = $1
+       UNION ALL SELECT f.name, 'application/pdf', f.file FROM cash_receipt_mail f WHERE f.mail_id = $1
        UNION ALL SELECT f.number || '.pdf', 'application/pdf', f.file FROM time_sheet f WHERE f.mail_id = $1 ORDER BY mime`, [job.ref_id])).rows as { name: string; mime: string; content: Buffer }[],
   }));
   const { settings, mail, files } = loaded;

@@ -9,7 +9,7 @@ const common = ({ label, error, field, help, required, value, readOnly }: Field)
   labelText: caption(label, required), helperText: help, value, readOnly, invalid: !!error, invalidText: error, "aria-required": required || undefined, "data-field": field,
 });
 
-export function TextField({ type = "text", onEnter, maxLength, autoComplete, placeholder, inputMode, ...f }: Field & { type?: string; onEnter?: () => void; maxLength?: number; autoComplete?: string; placeholder?: string; inputMode?: "numeric" }) {
+export function TextField({ type = "text", onEnter, maxLength, autoComplete, placeholder, inputMode, ...f }: Field & { type?: string; onEnter?: () => void; maxLength?: number; autoComplete?: string; placeholder?: string; inputMode?: "numeric" | "decimal" }) {
   const own = useId();
   const props = { ...common(f), id: f.id ?? own, maxLength, autoComplete, placeholder, inputMode, onChange: (e: React.ChangeEvent<HTMLInputElement>) => { f.onValue(e.target.value); }, onKeyDown: (e: React.KeyboardEvent) => { if (e.key === "Enter" && onEnter) { e.preventDefault(); onEnter(); } } };
   return type === "password" ? <PasswordInput {...props} showPasswordLabel={t("por.showPassword")} hidePasswordLabel={t("por.hidePassword")}/> : <TextInput {...props} type={type}/>;

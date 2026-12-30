@@ -1,5 +1,5 @@
 import {
-  BASE_RATES, RECIPIENT_TAXES, INVOICE_FORMATS, INVOICE_KINDS, isBic, isCreditorId, isEmail, isIban, normalizeIban, normalizeVatId, REVIEW_REASONS, groupsFor, TAX_KEYS, SMALL_BUSINESS_LIMITS, smallBusinessWatch, SUPPLY_KINDS, TAX_RULES, TAX_RULES_VERSION, TAX_TREATMENTS, INTEREST_MARGIN, type AccountType, type Issue,
+  BASE_RATES, RECIPIENT_TAXES, INVOICE_FORMATS, INVOICE_KINDS, isBic, isCreditorId, isEmail, normalizeIban, normalizeVatId, REVIEW_REASONS, groupsFor, TAX_KEYS, SMALL_BUSINESS_LIMITS, smallBusinessWatch, SUPPLY_KINDS, TAX_RULES, TAX_RULES_VERSION, TAX_TREATMENTS, INTEREST_MARGIN, type AccountType, type Issue,
 } from "@nexora/domain";
 import type { FastifyInstance } from "fastify";
 import type { Config } from "../../config.ts";
@@ -46,7 +46,7 @@ const SETTINGS: Record<string, string> = {
 };
 const accountIssues = (b: { iban?: string; bic?: string }) => {
   const issues: Issue[] = [];
-  if (b.iban !== undefined && !isIban(b.iban)) issues.push({ field: "iban", code: "INVALID_IBAN" });
+  if (b.iban === "") issues.push({ field: "iban", code: "REQUIRED" });
   if (b.bic && !isBic(b.bic)) issues.push({ field: "bic", code: "INVALID_BIC" });
   return issues;
 };
@@ -210,10 +210,10 @@ export function settingsRoutes(app: FastifyInstance, { db, config }: { db: Datab
       return partnerView(c, idOf(req));
     });
   });
-  app.post("/api/v1/finance/partners/:id/accounts", { config: write, schema: { tags, summary: "Bankverbindung des Partners hinterlegen", params: idParams, body: { type: "object", additionalProperties: false, required: ["holder", "iban", "verifiedNote"], properties: { ...account, verifiedNote: { type: "string", minLength: 3, maxLength: 500, description: "Woher die Angabe stammt und wie sie geprüft wurde" } } } } }, async (req, reply) => {
-    const p = requirePrincipal(req), b = clean(req.body as { holder: string; iban: string; bic?: string; verifiedNote: string }), issues = accountIssues(b);
+  app.post("/api/v1/finance/partners/:id/accounts", { config: write, schema: { tags, summary: "Bankverbindung des Partners hinterlegen", params: idParams, body: { type: "object", additionalProperties: false, required: ["holder", "iban"], properties: { ...account, verifiedNote: { type: "string", maxLength: 500, description: "Freiwillig: woher die Angabe stammt" } } } } }, async (req, reply) => {
+    const p = requirePrincipal(req), b = clean(req.body as { holder: string; iban: string; bic?: string; verifiedNote?: string }), issues = accountIssues(b);
     if (issues.length) throw validationError(issues);
-    return reply.code(201).send({ id: (await db.asPrincipal(p, (c) => c.query("INSERT INTO partner_bank_account (tenant_id, partner_id, holder, iban, bic, verified_note) VALUES ($1,$2,$3,$4,$5,$6) RETURNING id", [p.tenantId, idOf(req), b.holder.trim(), b.iban, b.bic ?? "", b.verifiedNote.trim()]))).rows[0].id });
+    return reply.code(201).send({ id: (await db.asPrincipal(p, (c) => c.query("INSERT INTO partner_bank_account (tenant_id, partner_id, holder, iban, bic, verified_note) VALUES ($1,$2,$3,$4,$5,$6) RETURNING id", [p.tenantId, idOf(req), b.holder.trim(), b.iban, b.bic ?? "", b.verifiedNote?.trim() ?? ""]))).rows[0].id });
   });
   app.patch("/api/v1/finance/partner-accounts/:id", { config: write, schema: { tags, summary: "Bankverbindung ein- oder ausschalten; verlangt If-Match", params: idParams, body: { type: "object", additionalProperties: false, required: ["active"], properties: { active: { type: "boolean" } } } } }, async (req, reply) => {
     await db.asPrincipal(requirePrincipal(req), (c) => patch(c, "partner_bank_account", idOf(req), req.headers["if-match"], { active: "active" }, req.body as Record<string, unknown>));

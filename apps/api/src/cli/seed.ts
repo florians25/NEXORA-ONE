@@ -60,6 +60,8 @@ export async function seed(ownerUrl: string | undefined, appUrl: string, storage
     const logo = readFileSync(new URL("../../assets/demo-logo.png", import.meta.url));
     await c.query("INSERT INTO letterhead (tenant_id, accent, fax, website, logo, logo_type, logo_sha256) VALUES ($1, '#0f4c81', '040 5550199', 'www.nordlicht.example', $2, 'image/png', encode(sha256($2), 'hex'))", [nord, logo]);
     const sued = await createTenant(c, "Südwind Systemhaus");
+    // In der Demo entscheidet weiterhin eine Person, damit Freigabe und Vorrat etwas zu zeigen haben
+    await c.query("UPDATE time_settings SET auto_release = false, auto_draft = false WHERE tenant_id IN ($1, $2)", [nord, sued]);
     const owner = await user(nord, "inhaber@nordlicht.example", "Kim Petersen", "owner");
     const technician = await user(nord, "technik@nordlicht.example", "Alex Brandt", "technician");
     await user(nord, "buchhaltung@nordlicht.example", "Robin Sommer", "accounting");

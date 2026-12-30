@@ -1,10 +1,10 @@
 <mvc:View controllerName="nexora.web.controller.Partner" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:f="sap.f" xmlns:core="sap.ui.core" xmlns:form="sap.ui.layout.form" xmlns:nx="nexora.web.control">
-	<f:DynamicPage id="page" backgroundDesign="List" preserveHeaderStateOnScroll="false" visible="{ui>/found}">
+	<f:DynamicPage id="page" class="rcPage svPage" backgroundDesign="Standard" preserveHeaderStateOnScroll="false" visible="{ui>/found}">
 		<f:dependents><core:CommandExecution command="Save" execute=".onSave"/><core:CommandExecution command="Edit" execute=".onEdit"/></f:dependents>
 		<f:title><f:DynamicPageTitle>
 			<f:breadcrumbs><Breadcrumbs><Link text="{i18n>partners}" press=".onNavBack"/></Breadcrumbs></f:breadcrumbs>
-			<f:heading><Title id="title" text="{Name}" level="H1" wrapping="true"/></f:heading>
-			<f:content><HBox renderType="Bare" class="salNumber"><Text wrapping="false" text="{Number}"/><ObjectStatus id="status" inverted="true" text="{path: 'Status', formatter: '.formatter.status'}" state="{path: 'Status', formatter: '.formatter.statusState'}"/></HBox></f:content>
+			<f:heading><HBox renderType="Bare" alignItems="Center" class="tkTitle"><Avatar src="sap-icon://building" displaySize="Custom" customDisplaySize="2rem" displayShape="Square" backgroundColor="Accent6" decorative="true"/><Text class="tkNumber" wrapping="false" text="{Number}"/><Title id="title" text="{Name}" level="H1" wrapping="true"/></HBox></f:heading>
+			<f:snappedContent><ObjectStatus id="statusSmall" inverted="true" text="{path: 'Status', formatter: '.formatter.status'}" state="{path: 'Status', formatter: '.formatter.statusState'}"/></f:snappedContent>
 			<f:actions>
 				<Button id="newProcess" text="{i18n>ma.newProcess}" type="Emphasized" icon="sap-icon://slim-arrow-down" iconFirst="false" ariaHasPopup="Menu" press=".onNewProcess" visible="{= !${ui>/edit} &amp;&amp; !!${ui>/mayCreate} &amp;&amp; !${path: 'MergedIntoID', targetType: 'any'} }"/>
 				<Button id="edit" text="{i18n>edit}" press=".onEdit" visible="{= !${ui>/edit} &amp;&amp; !!${session>/can/partner_write} &amp;&amp; !${path: 'MergedIntoID', targetType: 'any'} }"/>
@@ -16,10 +16,11 @@
 		<f:header><f:DynamicPageHeader pinnable="false"><VBox renderType="Bare" class="nxStack">
 				<MessageStrip id="merged" type="Warning" showIcon="true" class="sapUiSmallMarginBottom" text="{i18n>mrg.mergedInto} {MergedInto/Number} {MergedInto/Name}" visible="{= !!${path: 'MergedIntoID', targetType: 'any'} }"><link><Link text="{i18n>mrg.openTarget}" press=".onOpenMerged"/></link></MessageStrip>
 				<FlexBox wrap="Wrap" class="nxTiles nxFacts">
-					<ObjectAttribute title="{i18n>role}" text="{parts: [{path: 'IsCustomer', targetType: 'any'}, {path: 'IsSupplier', targetType: 'any'}, {path: 'IsProspect', targetType: 'any'}], formatter: '.formatter.roles'}"/>
-					<ObjectAttribute title="{i18n>customerNumber}" text="{CustomerNumber}" visible="{= !!${path: 'CustomerNumber', targetType: 'any'} }"/>
-					<ObjectAttribute title="{i18n>supplierNumber}" text="{SupplierNumber}" visible="{= !!${path: 'SupplierNumber', targetType: 'any'} }"/>
+					<ObjectStatus title="{i18n>role}" text="{parts: [{path: 'IsCustomer', targetType: 'any'}, {path: 'IsSupplier', targetType: 'any'}, {path: 'IsProspect', targetType: 'any'}], formatter: '.formatter.roles'}"/>
+					<ObjectStatus title="{i18n>customerNumber}" text="{CustomerNumber}" visible="{= !!${path: 'CustomerNumber', targetType: 'any'} }"/>
+					<ObjectStatus title="{i18n>supplierNumber}" text="{SupplierNumber}" visible="{= !!${path: 'SupplierNumber', targetType: 'any'} }"/>
 					<Text text="{summary>/activity}" visible="{= !!${summary>/activity} }"/>
+					<ObjectStatus class="rcBig" title="{i18n>status}" id="status" text="{path: 'Status', formatter: '.formatter.status'}" state="{path: 'Status', formatter: '.formatter.statusState'}"/>
 				</FlexBox>
 				<FlexBox id="summary" renderType="Bare" class="nxKpis" visible="{= ${summary>/tiles}.length > 0 }" items="{path: 'summary>/tiles', templateShareable: false}"><nx:Kpi label="{summary>label}" value="{summary>value}" state="{summary>state}" press=".onSummary"/></FlexBox>
 		</VBox></f:DynamicPageHeader></f:header>

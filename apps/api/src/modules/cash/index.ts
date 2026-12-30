@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { CASH_MOVEMENTS, multiply, round, taxRateOn, type CashMovement, type TaxClass } from "@nexora/domain";
+import { CASH_MOVEMENTS, type CashMovement } from "@nexora/domain";
 import type { FastifyInstance } from "fastify";
 import type { Config } from "../../config.ts";
 import { audit, type Client, type Database, type Principal } from "../../db.ts";
@@ -11,16 +11,18 @@ import { assertTaxPeriod, smallBusinessOn } from "../finance/invoices.ts";
 import { loadIssuer } from "../letterhead.ts";
 import { CUSTOMER_BODY } from "../repair/intake.ts";
 import { assertVersion, day as dayType, idOf, idParams, paged, pageQuery, pageSql, uuid } from "../rest.ts";
-import { priceFor } from "../sales/pricing.ts";
+import { shopPrice } from "./price.ts";
 import { quantitySchema, serialsSchema } from "../supply/core.ts";
 import { announce, beginReceipt, lockRegister, openShift, requireShift, targetOf, viewReceipt } from "./core.ts";
 import { cashExport } from "./export.ts";
+import { cashReport, checkPin, hasPin, mailReceipt, setPin } from "./extras.ts";
 import { bonPdf, bonView, escPos, receiptBon, shiftBon, type Bon } from "./print.ts";
-import { abortSale, finishSale, moveCash, payInvoice, previewSale, voidReceipt, type SaleInput } from "./sale.ts";
+import { receiptLinkRoutes } from "./link.ts";
+import { abortSale, finishSale, moveCash, payInvoice, previewSale, returnItems, voidReceipt, type ReturnInput, type SaleInput } from "./sale.ts";
 import { closeRegister, openRegister, viewShift } from "./shift.ts";
 import { openTse, sealTse, setUpTse, startTseExport, tseExportFile, tseExportState, TseError, type TseSetup, type TseTarget } from "./tse.ts";
 
-const REGISTER = `SELECT r.id, r.code, r.name, r.serial_number AS "serialNumber", r.mode, r.active, r.receipt_footer AS "receiptFooter", r.live_since AS "liveSince", r.reported_on::text AS "reportedOn", r.version,
+const REGISTER = `SELECT r.id, r.code, r.name, r.serial_number AS "serialNumber", r.mode, r.active, r.receipt_footer AS "receiptFooter", r.receipt_link AS "receiptLink", r.receipt_link_text AS "receiptLinkText", r.receipt_download AS "receiptDownload", r.live_since AS "liveSince", r.reported_on::text AS "reportedOn", r.version,
   json_build_object('provider', r.tse_provider, 'environment', r.tse_environment, 'ready', r.tse_ready, 'serial', coalesce(r.tse_info ->> 'serial', ''), 'started', r.tse_id IS NOT NULL) AS tse,
   (SELECT json_build_object('id', s.id, 'number', s.number, 'training', s.training, 'openedAt', s.opened_at, 'openedBy', s.opened_by_name) FROM cash_shift s WHERE s.register_id = r.id AND s.closed_at IS NULL) AS shift FROM cash_register r`;
 const view = async (c: Client, id: string) => { const r = (await c.query(`${REGISTER} WHERE r.id = $1`, [id])).rows[0]; if (!r) throw new AppError(404, "NOT_FOUND"); return r; };
@@ -30,6 +32,8 @@ export async function cashPlugin(app: FastifyInstance, { db, config, odata }: { 
   const x = { db, config, odata }, sellRight = { permission: "cash.sell" } as const, manage = { permission: "cash.manage" } as const, tags = ["cash"];
   const staff = (req: Parameters<typeof requirePrincipal>[0]): Principal => { const p = requirePrincipal(req); if (p.partnerId) throw new AppError(403, "FORBIDDEN"); return p; };
   const both = { type: "object", required: ["id", "receiptId"], properties: { id: uuid, receiptId: uuid } } as const, ids = (req: { params: unknown }) => req.params as { id: string; receiptId: string };
+
+  receiptLinkRoutes(app, { db, config });
 
   // ── Kassen ──
   app.get("/api/v1/cash/registers", { config: sellRight, schema: { tags, summary: "Kassen mit Zustand" } }, async (req) => ({ value: await db.asPrincipal(staff(req), async (c) => (await c.query(`${REGISTER} ORDER BY r.active DESC, r.code`)).rows) }));
@@ -49,15 +53,15 @@ export async function cashPlugin(app: FastifyInstance, { db, config, odata }: { 
   app.patch("/api/v1/cash/registers/:id", {
     config: manage, schema: {
       tags, summary: "Name, Bontext, Meldung ans Finanzamt oder Stilllegung", params: idParams,
-      body: { type: "object", additionalProperties: false, minProperties: 1, properties: { name: { type: "string", minLength: 1, maxLength: 60 }, receiptFooter: string(500), reportedOn: { type: ["string", "null"], format: "date" }, active: { type: "boolean" } } },
+      body: { type: "object", additionalProperties: false, minProperties: 1, properties: { name: { type: "string", minLength: 1, maxLength: 60 }, receiptFooter: string(500), receiptLink: { type: "string", maxLength: 300, pattern: "^(https?://[^\\s]+)?$", description: "Adresse als QR-Code auf dem Bon; leer = keiner" }, receiptLinkText: string(80), receiptDownload: { type: "boolean", description: "Kunden laden ihren Bon über einen QR-Code auf der Kundenanzeige" }, reportedOn: { type: ["string", "null"], format: "date" }, active: { type: "boolean" } } },
     },
   }, async (req, reply) => {
-    const p = staff(req), id = idOf(req), b = req.body as { name?: string; receiptFooter?: string; reportedOn?: string | null; active?: boolean };
+    const p = staff(req), id = idOf(req), b = req.body as { name?: string; receiptFooter?: string; receiptLink?: string; receiptLinkText?: string; receiptDownload?: boolean; reportedOn?: string | null; active?: boolean };
     const r = await db.asPrincipal(p, async (c) => {
       const old = await lockRegister(c, id, false);
       assertVersion(req.headers["if-match"], old.version);
       if (b.active === false && await openShift(c, id)) throw new AppError(409, "CASH_SHIFT_OPEN");
-      await c.query("UPDATE cash_register SET name = coalesce($2, name), receipt_footer = coalesce($3, receipt_footer), reported_on = CASE WHEN $4 THEN $5::date ELSE reported_on END, active = coalesce($6, active) WHERE id = $1", [id, b.name?.trim() ?? null, b.receiptFooter ?? null, b.reportedOn !== undefined, b.reportedOn ?? null, b.active ?? null]);
+      await c.query("UPDATE cash_register SET name = coalesce($2, name), receipt_footer = coalesce($3, receipt_footer), reported_on = CASE WHEN $4 THEN $5::date ELSE reported_on END, active = coalesce($6, active), receipt_link = coalesce($7, receipt_link), receipt_link_text = coalesce($8, receipt_link_text), receipt_download = coalesce($9, receipt_download) WHERE id = $1", [id, b.name?.trim() ?? null, b.receiptFooter ?? null, b.reportedOn !== undefined, b.reportedOn ?? null, b.active ?? null, b.receiptLink ?? null, b.receiptLinkText?.trim() ?? null, b.receiptDownload ?? null]);
       return view(c, id);
     });
     return reply.header("etag", `W/"${r.version}"`).send(r);
@@ -143,8 +147,7 @@ export async function cashPlugin(app: FastifyInstance, { db, config, odata }: { 
        ORDER BY CASE WHEN $3::text IS NOT NULL THEN lower(p.name) END, p.gtin = $1 DESC, lower($1) IN (lower(p.number), nullif(lower(p.previous_number), '')) DESC, (SELECT count(*) FROM cash_receipt_line l WHERE l.product_id = p.id AND l.created_at > now() - interval '180 days') DESC, coalesce((SELECT s.available > 0 FROM stock_product_list s WHERE s.id = p.id AND p.stocked), false) DESC, p.stocked, lower(p.name), p.id LIMIT CASE WHEN $3::text IS NULL THEN 40 ELSE 120 END`, [q, like(q), group])).rows;
     const value = [];
     for (const r of rows) {
-      const price = await priceFor(c, { id: r.id, sales_price: r.sales_price }, null, "1", on), rate = small ? "0" : taxRateOn(r.tax_class as TaxClass, on);
-      value.push({ id: r.id, number: r.number, name: r.name, unit: r.unit, gtin: r.gtin, groupId: r.group_id, serial: r.tracking === "serial", available: r.available, gross: round(multiply([price.net, `1${rate.length > 1 ? `.${rate}` : `.0${rate}`}`], 4)) });
+      value.push({ id: r.id, number: r.number, name: r.name, unit: r.unit, gtin: r.gtin, groupId: r.group_id, serial: r.tracking === "serial", available: r.available, gross: await shopPrice(c, r, on, small) });
     }
     return { value };
   }));
@@ -162,19 +165,22 @@ export async function cashPlugin(app: FastifyInstance, { db, config, odata }: { 
        LEFT JOIN LATERAL (SELECT * FROM site s WHERE s.partner_id = b.id ORDER BY s.is_billing DESC, s.is_primary DESC, s.created_at LIMIT 1) s ON true
        WHERE b.is_customer AND b.status = 'active' AND b.merged_into_id IS NULL AND NOT b.counter_customer AND (b.name ILIKE $1 OR b.customer_number ILIKE $1 OR b.phone ILIKE $1 OR b.email ILIKE $1) ORDER BY lower(b.name), b.id LIMIT 20`, [like(q)])).rows;
   }) }));
-  app.get("/api/v1/cash/invoices", { config: sellRight, schema: { tags, summary: "Offene Ausgangsrechnungen nach Nummer oder Kunde", querystring: query } }, async (req) => ({ value: await db.asPrincipal(staff(req), async (c) => {
+  app.get("/api/v1/cash/invoices", { config: sellRight, schema: { tags, summary: "Offene Ausgangsrechnungen nach Rechnungs-, Auftrags- oder Reparaturnummer und Kunde; ohne Suchtext die neuesten", querystring: query } }, async (req) => ({ value: await db.asPrincipal(staff(req), async (c) => {
     const q = textOf(req);
-    if (q.length < 2) return [];
+    if (q.length === 1) return [];
     return (await c.query(
       `SELECT i.id, i.number, b.name AS "partnerName", i.invoice_date::text AS date, o.due_on::text AS "dueOn", o.open_amount::text AS open FROM open_item o JOIN invoice i ON i.id = o.invoice_id JOIN business_partner b ON b.id = o.partner_id
-       WHERE o.side = 'receivable' AND o.open_amount > 0 AND i.status = 'issued' AND (i.number ILIKE $1 OR b.name ILIKE $1) ORDER BY i.number DESC LIMIT 20`, [like(q)])).rows;
+       WHERE o.side = 'receivable' AND o.open_amount > 0 AND i.status = 'issued' AND (i.number ILIKE $1 OR b.name ILIKE $1 OR i.reference_label ILIKE $1 OR EXISTS (SELECT 1 FROM invoice_item x JOIN billable_item v ON v.id = x.billable_item_id WHERE x.invoice_id = i.id AND v.reference_label ILIKE $1)) ORDER BY i.number DESC LIMIT 20`, [like(q)])).rows;
   }) }));
 
   // ── Belege ──
   const method = oneOf(["cash", "card"]), positive = { type: "string", pattern: "^\\d{1,10}(\\.\\d{1,2})?$" } as const;
   const cart = {
-    partnerId: uuid, customer: CUSTOMER_BODY, payment: { ...method, description: "card = Vermerk über eine Zahlung am eigenständigen Kartengerät; Kartendaten werden nie erfasst" }, tendered: { ...positive, description: "bar gegeben" },
-    items: { type: "array", minItems: 1, maxItems: 50, items: { type: "object", additionalProperties: false, required: ["productId", "quantity"], properties: { productId: uuid, quantity: quantitySchema, serials: serialsSchema, discountPercent: percent } } },
+    partnerId: uuid, customer: CUSTOMER_BODY, payment: { ...method, description: "card = Vermerk über eine Zahlung am eigenständigen Kartengerät; Kartendaten werden nie erfasst" }, tendered: { ...positive, description: "bar gegeben" }, card: { ...positive, description: "geteilte Zahlung: Teil, der bei payment = cash am Kartengerät bezahlt wird" },
+    items: { type: "array", minItems: 1, maxItems: 50, items: { type: "object", additionalProperties: false, required: ["quantity"], properties: {
+      productId: { ...uuid, description: "fehlt bei einer freien Position; dann sind name, gross und taxClass nötig" }, quantity: quantitySchema, serials: serialsSchema, discountPercent: percent, discountGross: { ...positive, description: "Nachlass als Betrag mit Steuer auf die ganze Position; nicht zusammen mit discountPercent" },
+      name: { type: "string", minLength: 1, maxLength: 200, description: "Text auf Bon und Rechnung, bei Artikeln statt der Bezeichnung" }, gross: { ...positive, description: "Preis je Einheit mit Steuer, bei Artikeln statt des Artikelpreises. Belege rechnen von netto; die Vorschau nennt den genauen Betrag." }, taxClass: oneOf(["standard", "reduced"]), unit: string(20) } } },
+    discount: { type: "object", additionalProperties: false, properties: { percent, gross: positive }, description: "Nachlass auf den ganzen Verkauf nach den Nachlässen der Positionen: entweder percent oder gross (Betrag mit Steuer)" },
   };
   app.post("/api/v1/cash/registers/:id/receipts/:receiptId/start", {
     config: { ...sellRight, rateLimit: false as const }, schema: { tags, summary: "Vorgang beginnen, sobald die erste Position erfasst ist", description: "Die Kennung vergibt das Gerät (UUID Version 4). Meldet der TSE den Beginn (§ 2 KassenSichV).", params: both },
@@ -189,14 +195,51 @@ export async function cashPlugin(app: FastifyInstance, { db, config, odata }: { 
     config: sellRight, schema: { tags, summary: "Verkauf abschließen: Lagerabgang, Rechnung, Zahlung und signierter Beleg", description: "Dieselbe Kennung bucht genau einmal. Im Übungsbetrieb entsteht nur der gekennzeichnete Bon.", params: both, body: { type: "object", additionalProperties: false, required: ["items", "payment"], properties: cart } },
   }, async (req) => finishSale(x, staff(req), ids(req).id, ids(req).receiptId, req.body as SaleInput));
   app.put("/api/v1/cash/registers/:id/receipts/:receiptId/invoice", {
-    config: sellRight, schema: { tags, summary: "Offene Rechnung an der Kasse bezahlen", params: both, body: { type: "object", additionalProperties: false, required: ["invoiceId", "amount", "payment"], properties: { invoiceId: uuid, amount: positive, payment: method, tendered: positive } } },
-  }, async (req) => payInvoice(x, staff(req), ids(req).id, ids(req).receiptId, req.body as { invoiceId: string; amount: string; payment: "cash" | "card"; tendered?: string }));
+    config: sellRight, schema: { tags, summary: "Offene Rechnung an der Kasse bezahlen", params: both, body: { type: "object", additionalProperties: false, required: ["invoiceId", "amount", "payment"], properties: { invoiceId: uuid, amount: positive, payment: method, tendered: positive, card: positive } } },
+  }, async (req) => payInvoice(x, staff(req), ids(req).id, ids(req).receiptId, req.body as { invoiceId: string; amount: string; payment: "cash" | "card"; tendered?: string; card?: string }));
   app.put("/api/v1/cash/registers/:id/receipts/:receiptId/movement", {
     config: sellRight, schema: { tags, summary: "Geld einlegen oder entnehmen", params: both, body: { type: "object", additionalProperties: false, required: ["type", "amount"], properties: { type: oneOf(Object.keys(CASH_MOVEMENTS)), amount: positive, note: string(500) } } },
   }, async (req) => { const b = req.body as { type: CashMovement; amount: string; note?: string }; return moveCash(x, staff(req), ids(req).id, ids(req).receiptId, { ...b, note: b.note ?? "" }); });
   app.put("/api/v1/cash/registers/:id/receipts/:receiptId/void", {
     config: sellRight, schema: { tags, summary: "Beleg stornieren: Gegenbeleg mit Stornorechnung, Geld und Ware zurück", params: both, body: { type: "object", additionalProperties: false, required: ["receiptId", "reason"], properties: { receiptId: uuid, reason: { type: "string", minLength: 1, maxLength: 500 }, goods: oneOf(["available", "defective"]) } } },
   }, async (req) => { const b = req.body as { receiptId: string; reason: string; goods?: "available" | "defective" }; return voidReceipt(x, staff(req), ids(req).id, ids(req).receiptId, { ...b, goods: b.goods ?? "available" }); });
+  app.put("/api/v1/cash/registers/:id/receipts/:receiptId/return", {
+    config: sellRight, schema: {
+      tags, summary: "Einzelne Positionen zurücknehmen: Rechnungskorrektur, Geld und Ware zurück", description: "Der Verkauf bleibt bestehen; mehrere Rückgaben sind möglich, zusammen nie mehr als verkauft.", params: both,
+      body: { type: "object", additionalProperties: false, required: ["receiptId", "reason", "payment", "items"], properties: { receiptId: uuid, reason: { type: "string", minLength: 1, maxLength: 500 }, goods: oneOf(["available", "defective"]), payment: { ...method, description: "wie das Geld zurückgeht" },
+        items: { type: "array", minItems: 1, maxItems: 100, items: { type: "object", additionalProperties: false, required: ["position", "quantity"], properties: { position: { type: "integer", minimum: 1 }, quantity: quantitySchema, serials: serialsSchema } } } } },
+    },
+  }, async (req) => { const b = req.body as Omit<ReturnInput, "goods"> & { goods?: "available" | "defective" }; return returnItems(x, staff(req), ids(req).id, ids(req).receiptId, { ...b, goods: b.goods ?? "available" }); });
+  app.post("/api/v1/cash/receipts/:id/mail", {
+    config: { ...sellRight, rateLimit: { max: 30, timeWindow: "1 minute" } }, schema: { tags, summary: "Bon als PDF per E-Mail senden; derselbe Vorgang sendet nur einmal", params: idParams, body: { type: "object", additionalProperties: false, required: ["operationId", "recipient"], properties: { operationId: uuid, recipient: { type: "string", minLength: 3, maxLength: 254 }, confirmUndeliverable: { type: "boolean" } } } },
+  }, async (req) => mailReceipt(db, config, staff(req), idOf(req), req.body as { operationId: string; recipient: string; confirmUndeliverable?: boolean }));
+  app.get("/api/v1/cash/registers/:id/report", {
+    config: sellRight, schema: { tags, summary: "Umsatz eines Zeitraums nach Stunde, Tag, Warengruppe, Artikel und Bedienung", params: idParams, querystring: { type: "object", additionalProperties: false, required: ["from", "to"], properties: { from: dayType, to: dayType } } },
+  }, async (req) => {
+    const { from, to } = req.query as { from: string; to: string };
+    if (from > to) throw new AppError(422, "RANGE_INVALID");
+    return db.asPrincipal(staff(req), (c) => cashReport(c, idOf(req), from, to));
+  });
+
+  // ── Sperre: Die PIN entsperrt nur ein schon angemeldetes Gerät und ersetzt keine Anmeldung ──
+  const pinBody = { type: "object", additionalProperties: false, required: ["pin"], properties: { pin: { type: "string", pattern: "^\\d{4,8}$" } } } as const;
+  app.get("/api/v1/cash/pin", { config: sellRight, schema: { tags, summary: "Ist für den eigenen Zugang eine PIN festgelegt?" } }, async (req) => ({ set: await hasPin(db, staff(req)) }));
+  app.put("/api/v1/cash/pin", { config: { ...sellRight, rateLimit: { max: 10, timeWindow: "1 minute" } }, schema: { tags, summary: "Eigene PIN festlegen; verlangt eine frische Anmeldung", body: pinBody } }, async (req, reply) => {
+    const p = staff(req);
+    if (!req.auth!.fresh) throw new AppError(403, "STEP_UP_REQUIRED");
+    await setPin(db, p, (req.body as { pin: string }).pin);
+    return reply.code(204).send();
+  });
+  app.delete("/api/v1/cash/pin", { config: sellRight, schema: { tags, summary: "Eigene PIN löschen" } }, async (req, reply) => { await setPin(db, staff(req), null); return reply.code(204).send(); });
+  app.post("/api/v1/cash/unlock", { config: { ...sellRight, rateLimit: { max: 20, timeWindow: "1 minute" } }, schema: { tags, summary: "PIN prüfen; nach fünf falschen Eingaben endet die Anmeldung dieses Geräts", body: pinBody } }, async (req, reply) => {
+    const p = staff(req), result = await checkPin(db, p, (req.body as { pin: string }).pin);
+    if (result === "blocked") {
+      await db.asAuth((c) => (req.auth!.grantId ? c.query("DELETE FROM app_grant WHERE id = $1", [req.auth!.grantId]) : c.query("DELETE FROM app_session WHERE id = $1", [req.sessionId])));
+      throw new AppError(401, "CASH_PIN_BLOCKED");
+    }
+    if (result === "wrong") throw new AppError(422, "CASH_PIN_WRONG");
+    return reply.code(204).send();
+  });
   app.post("/api/v1/cash/registers/:id/receipts/:receiptId/abort", { config: sellRight, schema: { tags, summary: "Begonnenen Vorgang abbrechen; bleibt als Beleg ohne Umsatz erhalten", params: both } }, async (req) => abortSale(x, staff(req), ids(req).id, ids(req).receiptId));
 
   app.get("/api/v1/cash/registers/:id/receipts", {
@@ -204,9 +247,9 @@ export async function cashPlugin(app: FastifyInstance, { db, config, odata }: { 
   }, async (req) => db.asPrincipal(staff(req), async (c) => {
     const q = textOf(req), { shiftId } = req.query as { shiftId?: string };
     return paged((await c.query(
-      `SELECT x.id, x.number, x.kind, x.status, x.training, x.finished_at AS "finishedAt", x.gross::text, x.partner_name AS "partnerName", x.invoice_number AS "invoiceNumber", x.operator_name AS operator, x.tse_state AS "tseState", (SELECT m.method FROM cash_receipt_payment m WHERE m.receipt_id = x.id) AS method,
+      `SELECT x.id, x.number, x.kind, x.status, x.training, x.finished_at AS "finishedAt", x.gross::text, x.partner_name AS "partnerName", x.invoice_number AS "invoiceNumber", x.operator_name AS operator, x.tse_state AS "tseState", (SELECT CASE WHEN count(*) > 1 THEN 'split' ELSE min(m.method) END FROM cash_receipt_payment m WHERE m.receipt_id = x.id) AS method,
          EXISTS (SELECT 1 FROM cash_receipt v WHERE v.reverses_id = x.id) AS voided
-       FROM cash_receipt x WHERE x.register_id = $1 AND x.status <> 'open' AND ($2::uuid IS NULL OR x.shift_id = $2) AND ($3 = '' OR x.number::text = $3 OR x.invoice_number ILIKE $4 OR x.partner_name ILIKE $4) ORDER BY x.number DESC ${pageSql(req)}`, [idOf(req), shiftId ?? null, q, like(q)])).rows);
+       FROM cash_receipt x WHERE x.register_id = $1 AND x.status <> 'open' AND ($2::uuid IS NULL OR x.shift_id = $2) AND ($3 = '' OR x.number::text = $3 OR (SELECT code FROM cash_register g WHERE g.id = x.register_id) || '-' || x.number = upper($3) OR x.invoice_number ILIKE $4 OR x.partner_name ILIKE $4) ORDER BY x.number DESC ${pageSql(req)}`, [idOf(req), shiftId ?? null, q, like(q)])).rows);
   }));
   app.get("/api/v1/cash/receipts/:id", { config: sellRight, schema: { tags, summary: "Beleg", params: idParams } }, async (req) => db.asPrincipal(staff(req), (c) => viewReceipt(c, idOf(req))));
 

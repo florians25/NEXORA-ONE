@@ -18,8 +18,10 @@ export function foldCard(owner: BaseController, key: string, card: VBox, open: b
 	const parts = head.isA("sap.m.HBox") ? (head as HBox).removeAllItems() as unknown as Control[] : [head];
 	const [title, ...buttons] = parts;
 	if (head !== title) head.destroy();
+	// Die Ticketseite („board“) zeigt Karten mit Rand; dort klappt jede
+	const folds = !owner.byId("rail") || !!owner.byId("board");
 	const panel = new Panel(owner.createId(`${key}-fold`), {
-		expandable: !owner.byId("rail"), expanded: !!owner.byId("rail") || (read()[key] ?? open), backgroundDesign: "Transparent", content,
+		expandable: folds, expanded: !folds || (read()[key] ?? open), backgroundDesign: "Transparent", content,
 		headerToolbar: new OverflowToolbar({ design: "Transparent", content: [title, new ToolbarSpacer(), ...buttons] }),
 		expand: (event) => { if (!event.getParameter("triggeredByInteraction")) return; try { localStorage.setItem(KEY, JSON.stringify({ ...read(), [key]: event.getParameter("expand") })); } catch { /* gesperrter Speicher: gilt nur jetzt */ } }
 	});

@@ -1,9 +1,9 @@
 <mvc:View controllerName="nexora.web.controller.SupplierInvoice" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:u="sap.ui.unified" xmlns:f="sap.f" xmlns:form="sap.ui.layout.form" xmlns:core="sap.ui.core" xmlns:app="http://schemas.sap.com/sapui5/extension/sap.ui.core.CustomData/1">
-	<f:DynamicPage id="page" backgroundDesign="List" preserveHeaderStateOnScroll="false" visible="{= ${d>/state} === 'ready' }">
+	<f:DynamicPage id="page" class="rcPage erpPage" backgroundDesign="Standard" preserveHeaderStateOnScroll="false" visible="{= ${d>/state} === 'ready' }">
 		<f:title><f:DynamicPageTitle>
 			<f:breadcrumbs><Breadcrumbs><Link text="{i18n>pur.nav.invoices}" press=".onNavBack"/></Breadcrumbs></f:breadcrumbs>
-			<f:heading><Title id="title" text="{d>/number}" level="H1" wrapping="true"/></f:heading>
-			<f:content><ObjectStatus text="{path: 'd>/status', formatter: '.sf.invoiceStatus'}" state="{path: 'd>/status', formatter: '.sf.invoiceState'}"/></f:content>
+			<f:heading><HBox renderType="Bare" alignItems="Center" class="tkTitle"><Avatar src="sap-icon://monitor-payments" displaySize="Custom" customDisplaySize="2rem" displayShape="Square" backgroundColor="Accent6" decorative="true"/><Title id="title" text="{d>/number}" level="H1" wrapping="true"/></HBox></f:heading>
+			<f:snappedContent><ObjectStatus text="{path: 'd>/status', formatter: '.sf.invoiceStatus'}" state="{path: 'd>/status', formatter: '.sf.invoiceState'}"/></f:snappedContent>
 			<f:actions>
 					<Button id="approve" text="{i18n>pur.invoice.approve}" type="Emphasized" press=".onApprove" visible="{= !!${session>/can/purchase_approve} &amp;&amp; !!${d>/open} }"/><Button id="recipientTax" text="{i18n>acc.reverseCharge}" press=".onRecipientTax" visible="{= !!${session>/can/finance_write} &amp;&amp; !!${d>/untaxed} }"/><Button id="review" text="{i18n>pur.invoice.toReview}" press=".onReview" visible="{= !!${session>/can/purchase_write} &amp;&amp; ${d>/status} === 'received' }"/>
 					<Button id="edit" text="{i18n>edit}" press=".onEdit" visible="{= !!${session>/can/purchase_write} &amp;&amp; !!${d>/open} }"/>
@@ -15,27 +15,28 @@
 			<HBox id="steps" renderType="Bare" class="nxPath" visible="{= !!${d>/steps} }" items="{path: 'd>/steps', templateShareable: false}"><Text text="{d>name}"><customData><core:CustomData key="state" value="{d>state}" writeToDom="true"/></customData></Text></HBox>
 			<FlexBox wrap="Wrap" class="nxTiles nxFacts">
 				<ObjectAttribute title="{i18n>pur.supplier}" text="{d>/supplierName}" active="true" press=".onSupplier"/>
-				<ObjectAttribute title="{i18n>pur.supplierInvoiceNumber}" text="{d>/supplierNumber}"/>
-				<ObjectAttribute title="{i18n>pur.grossTotal}" text="{path: 'd>/grossTotal', formatter: '.of.money'}"/>
+				<ObjectStatus title="{i18n>pur.supplierInvoiceNumber}" text="{d>/supplierNumber}"/>
+				<ObjectStatus title="{i18n>pur.grossTotal}" text="{path: 'd>/grossTotal', formatter: '.of.money'}"/>
 				<ObjectStatus title="{i18n>pur.dueOn}" text="{parts: ['d>/dueOn'], formatter: '.of.day'}{= ${d>/late} ? ' (' + ${i18n>pur.overdue} + ')' : '' }" state="{= ${d>/late} ? 'Error' : 'None' }" visible="{= !!${d>/dueOn} }"/>
 				<ObjectStatus title="{i18n>pur.deviationCount}" text="{= '' + ${d>/deviations/length} }" state="Warning" visible="{= ${d>/deviations/length} > 0 }"/>
 				<ObjectStatus title="{i18n>pur.match}" text="{i18n>pur.matchOk}" state="Success" visible="{= ${d>/deviations/length} === 0 }"/>
 				<ObjectAttribute title="{i18n>pur.corrects}" text="{d>/correctsNumber}" active="true" press=".onCorrected" visible="{= !!${d>/correctsId} }"/>
-			</FlexBox>
+					<ObjectStatus class="rcBig" title="{i18n>status}" text="{path: 'd>/status', formatter: '.sf.invoiceStatus'}" state="{path: 'd>/status', formatter: '.sf.invoiceState'}"/>
+				</FlexBox>
 			<MessageStrip type="Warning" showIcon="true" visible="{= !!${d>/statusNote} }" text="{d>/statusNote}"/>
 			<MessageStrip type="Success" showIcon="true" visible="{= ${d>/status} === 'approved' }" text="{i18n>pur.invoice.handedOver}"/>
 		</VBox></f:DynamicPageHeader></f:header>
 		<f:content><VBox renderType="Bare" class="nxWorkHost"><VBox renderType="Bare" class="nxWork">
 				<VBox id="main" renderType="Bare" class="nxStack nxWorkMain"><IconTabBar id="tabs" headerMode="Inline" expandable="false" backgroundDesign="Transparent" class="nxTabs"><items>
-<IconTabFilter key="data" text="{i18n>tab.data}"><VBox id="side" renderType="Bare" class="nxStack nxWorkSide nxData">
-					<VBox id="supplierCard" renderType="Bare" class="nxCard"><Title text="{i18n>pur.supplier}" level="H2"/>
+<IconTabFilter key="data" text="{i18n>tab.data}"><VBox renderType="Bare" class="erpHead"><Title text="{i18n>erp.head}" level="H2" class="erpHeadBar"/><VBox id="side" renderType="Bare" class="nxStack nxWorkSide nxData">
+					<VBox id="supplierCard" renderType="Bare" class="nxCard"><Title text="{i18n>pur.supplier}" level="H3"/>
 						<Link text="{d>/supplierName}" emphasized="true" press=".onSupplier"/>
 						<form:SimpleForm layout="ResponsiveGridLayout" labelSpanXL="6" labelSpanL="6" labelSpanM="6" labelSpanS="6" columnsXL="1" columnsL="1" columnsM="1" backgroundDesign="Transparent" ariaLabelledBy="title">
 							<Label text="{i18n>pur.supplierInvoiceNumber}"/><Text text="{d>/supplierNumber}"/>
 							<Label text="{i18n>pur.invoiceKind}"/><Text text="{path: 'd>/kind', formatter: '.sf.invoiceKind'}"/>
 						</form:SimpleForm>
 					</VBox>
-					<VBox id="moneyCard" renderType="Bare" class="nxCard"><Title text="{i18n>mb.amounts}" level="H2"/>
+					<VBox id="moneyCard" renderType="Bare" class="nxCard erpValues"><Title text="{i18n>mb.amounts}" level="H3"/>
 						<form:SimpleForm layout="ResponsiveGridLayout" labelSpanXL="6" labelSpanL="6" labelSpanM="6" labelSpanS="6" columnsXL="1" columnsL="1" columnsM="1" backgroundDesign="Transparent" ariaLabelledBy="title">
 							<Label text="{i18n>pur.netTotal}"/><Text text="{path: 'd>/netTotal', formatter: '.of.money'}"/>
 							<Label text="{i18n>pur.tax}"/><Text text="{path: 'd>/taxTotal', formatter: '.of.money'}"/>
@@ -44,7 +45,7 @@
 							<Label text="{i18n>acc.recipientTax}"/><Text text="{= ${d>/recipientTaxText} || '–' }"/>
 						</form:SimpleForm>
 					</VBox>
-					<VBox id="infoCard" renderType="Bare" class="nxCard"><Title text="{i18n>mb.info}" level="H2"/>
+					<VBox id="infoCard" renderType="Bare" class="nxCard"><Title text="{i18n>mb.info}" level="H3"/>
 						<form:SimpleForm layout="ResponsiveGridLayout" labelSpanXL="6" labelSpanL="6" labelSpanM="6" labelSpanS="6" columnsXL="1" columnsL="1" columnsM="1" backgroundDesign="Transparent" ariaLabelledBy="title">
 							<Label text="{i18n>pur.invoiceDate}"/><Text text="{path: 'd>/invoiceDate', formatter: '.of.day'}"/>
 							<Label text="{i18n>pur.receivedOn}"/><Text text="{path: 'd>/receivedOn', formatter: '.of.day'}"/>
@@ -53,7 +54,7 @@
 							<Label text="{i18n>pur.by}"/><Text text="{d>/createdBy}"/>
 						</form:SimpleForm>
 					</VBox>
-				</VBox></IconTabFilter>
+				</VBox></VBox></IconTabFilter>
 
 						<IconTabFilter key="items" text="{i18n>pur.match}" count="{= ${d>/items/length} || '' }"><VBox renderType="Bare" class="nxStack" id="tab-items">
 				<VBox renderType="Bare" class="nxStack"><List id="deviations" headerLevel="H3" headerText="{i18n>pur.deviationsTitle}" visible="{= ${d>/deviations/length} > 0 }" items="{path: 'd>/deviations', templateShareable: false}"><StandardListItem icon="sap-icon://alert" title="{parts: ['d>code', 'd>position'], formatter: '.sf.deviation'}" wrapping="true"/></List><Table id="items" autoPopinMode="true" contextualWidth="Auto" noDataText="{i18n>pur.noLines}" items="{path: 'd>/items', templateShareable: false}">

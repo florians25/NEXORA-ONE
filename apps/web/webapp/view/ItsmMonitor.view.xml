@@ -1,10 +1,10 @@
 <mvc:View controllerName="nexora.web.controller.ItsmMonitor" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:core="sap.ui.core" xmlns:form="sap.ui.layout.form" xmlns:f="sap.f" xmlns:nx="nexora.web.control">
-	<f:DynamicPage id="page" backgroundDesign="List" preserveHeaderStateOnScroll="false" visible="{= ${w>/state} === 'ready' }">
+	<f:DynamicPage id="page" class="rcPage svPage" backgroundDesign="Standard" preserveHeaderStateOnScroll="false" visible="{= ${w>/state} === 'ready' }">
 		<f:dependents><core:CommandExecution command="Edit" execute=".onEdit"/></f:dependents>
 		<f:title><f:DynamicPageTitle>
 			<f:breadcrumbs><Breadcrumbs><Link text="{i18n>itm.mon.title}" press=".onNavBack"/></Breadcrumbs></f:breadcrumbs>
-			<f:heading><Title id="title" text="{w>/record/name}" level="H1" wrapping="true"/></f:heading>
-			<f:content><ObjectStatus id="state" text="{parts: [{value: 'itm.state.'}, 'w>/record/state'], formatter: '.itm.text'}" state="{path: 'w>/record/state', formatter: '.itm.state'}" showStateIcon="true"/></f:content>
+			<f:heading><HBox renderType="Bare" alignItems="Center" class="tkTitle"><Avatar src="sap-icon://line-chart" displaySize="Custom" customDisplaySize="2rem" displayShape="Square" backgroundColor="Accent6" decorative="true"/><Title id="title" text="{w>/record/name}" level="H1" wrapping="true"/></HBox></f:heading>
+			<f:snappedContent><ObjectStatus id="stateSmall" text="{parts: [{value: 'itm.state.'}, 'w>/record/state'], formatter: '.itm.text'}" state="{path: 'w>/record/state', formatter: '.itm.state'}" showStateIcon="true"/></f:snappedContent>
 			<f:actions>
 				<Button id="check" text="{i18n>itm.mon.check}" type="Emphasized" press=".onCheck" visible="{= !!${session>/can/tenant_write} &amp;&amp; !!${w>/record/active} &amp;&amp; ${w>/record/kind} !== 'heartbeat' }"/>
 				<Button id="renew" text="{i18n>itm.mon.renew}" press=".onRenew" visible="{= !!${session>/can/tenant_write} &amp;&amp; ${w>/record/kind} === 'heartbeat' }"/>
@@ -13,12 +13,13 @@
 			</f:actions>
 		</f:DynamicPageTitle></f:title>
 		<f:header><f:DynamicPageHeader pinnable="false"><FlexBox wrap="Wrap" class="nxTiles nxFacts">
-			<ObjectAttribute title="{i18n>itm.mon.since}" text="{path: 'w>/record/since', formatter: '.formatter.dateTime'}"/>
-			<ObjectAttribute title="{i18n>itm.mon.checked}" text="{w>/record/checked}"/>
-			<ObjectAttribute title="{i18n>itm.mon.response}" text="{w>/record/response}" visible="{= ${w>/record/kind} !== 'heartbeat' }"/>
-			<ObjectAttribute title="{i18n>itm.mon.beatAt}" text="{path: 'w>/record/beatAt', formatter: '.formatter.dateTime'}" visible="{= !!${w>/record/beatAt} }"/>
+			<ObjectStatus title="{i18n>itm.mon.since}" text="{path: 'w>/record/since', formatter: '.formatter.dateTime'}"/>
+			<ObjectStatus title="{i18n>itm.mon.checked}" text="{w>/record/checked}"/>
+			<ObjectStatus title="{i18n>itm.mon.response}" text="{w>/record/response}" visible="{= ${w>/record/kind} !== 'heartbeat' }"/>
+			<ObjectStatus title="{i18n>itm.mon.beatAt}" text="{path: 'w>/record/beatAt', formatter: '.formatter.dateTime'}" visible="{= !!${w>/record/beatAt} }"/>
 			<ObjectStatus title="{i18n>itm.mon.cert}" text="{w>/record/cert}" state="{w>/record/certState}" visible="{= !!${w>/record/certExpiresAt} }"/>
-		</FlexBox></f:DynamicPageHeader></f:header>
+					<ObjectStatus class="rcBig" title="{i18n>status}" id="state" text="{parts: [{value: 'itm.state.'}, 'w>/record/state'], formatter: '.itm.text'}" state="{path: 'w>/record/state', formatter: '.itm.state'}" showStateIcon="true"/>
+				</FlexBox></f:DynamicPageHeader></f:header>
 		<f:content>
 			<VBox renderType="Bare" class="nxWorkHost"><VBox renderType="Bare" class="nxWork">
 				<VBox renderType="Bare" id="main" class="nxStack nxWorkMain">

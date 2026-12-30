@@ -31,7 +31,10 @@
 			</CustomListItem></items>
 		</List>
 		<core:InvisibleText id="assigneeLabel" text="{i18n>assignee}"/>
-		<VBox renderType="Bare" class="nxStack">
+		<VBox id="extrasArticles" renderType="Bare" class="nxStack">
+			<List id="fittingArticles" visible="{= ${x>/fitting/length} > 0 }" items="{path: 'x>/fitting', templateShareable: false}" headerText="{i18n>tk.fitting}" headerLevel="H3" showSeparators="Inner"><CustomListItem>
+				<HBox renderType="Bare" justifyContent="SpaceBetween" alignItems="Center" class="nxRow"><VBox renderType="Bare" class="nxGrow"><Link text="{x>title}" press=".onOpenArticle" wrapping="true"/><Text class="nxMuted" text="{x>number}"/></VBox><Button icon="sap-icon://chain-link" type="Transparent" tooltip="{i18n>kb.linkArticle}: {x>title}" press=".onLink" visible="{x>/can/link}"/></HBox>
+			</CustomListItem></List>
 			<List id="ticketArticles" noDataText="{i18n>kb.noLinked}" items="{path: 'x>/articles', templateShareable: false}"><headerToolbar><Toolbar><Title text="{i18n>kb.linked}" level="H3"/></Toolbar></headerToolbar>
 				<items><CustomListItem type="Active" press=".onOpenArticle">
 					<HBox justifyContent="SpaceBetween" alignItems="Center" class="sapUiSmallMarginBeginEnd sapUiTinyMarginTopBottom">

@@ -6,6 +6,7 @@ import { ODataService } from "../../odata/service.ts";
 import { storageOf } from "../communication/index.ts";
 import { Stores } from "../communication/storage.ts";
 import { counterRoutes } from "./counter.ts";
+import { customerRoutes } from "./field.ts";
 import { operationRoutes } from "./operations.ts";
 import { photoRoutes } from "./photos.ts";
 import { closePush, pushRoutes } from "./push.ts";
@@ -22,7 +23,8 @@ export async function mobilePlugin(app: FastifyInstance, { db, config, model }: 
   stockRoutes(app, { db });
   const stores = new Stores(storage);
   const odata = new ODataService(model, db);
-  operationRoutes(app, { db, odata, stores });
+  operationRoutes(app, { db, odata, stores, config });
+  customerRoutes(app, { db });
   counterRoutes(app, { db, config, odata });
   photoRoutes(app, { db, stores, storage });
   mobileReceiptRoutes(app, { db, stores, storage });

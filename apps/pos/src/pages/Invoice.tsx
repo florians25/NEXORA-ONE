@@ -15,13 +15,14 @@ export function InvoicePage({ register, reload }: PageProps) {
   const [paying, setPaying] = useState<Method>(), [done, setDone] = useState<Receipt>();
   useEffect(() => {
     let on = true;
-    if (q.length >= 2) api.invoices(q).then((x) => { if (on) setHits(x); }, showError);
+    if (q.length !== 1) api.invoices(q).then((x) => { if (on) setHits(x); }, showError);
     return () => { on = false; };
   }, [q]);
   const amount = part.trim() ? typed(part) : chosen?.open, ok = !!chosen && amount !== undefined && cents(amount) > 0n && cents(amount) <= cents(chosen.open);
   return <div className="nx-page"><h1>{t("pos.page.invoice")}</h1>
     <SearchBox value={q} label={t("pos.invoiceFind")} onSearch={(v) => { setQ(v); setHits(undefined); setChosen(undefined); }}/>
-    {q.length >= 2 && hits && (hits.length ? <table className="pos-table"><thead><tr><th>{t("pos.invoice")}</th><th>{t("pos.customer")}</th><th>{t("pos.date")}</th><th className="pos-end">{t("pos.openAmount")}</th></tr></thead>
+    {!q && hits && hits.length > 0 && <h2>{t("pos.openInvoices")}</h2>}
+    {hits && (hits.length ? <table className="pos-table"><thead><tr><th>{t("pos.invoice")}</th><th>{t("pos.customer")}</th><th>{t("pos.date")}</th><th className="pos-end">{t("pos.openAmount")}</th></tr></thead>
       <tbody>{hits.map((i) => <tr key={i.id} aria-current={chosen?.id === i.id || undefined}><td><button type="button" className="pos-pick" onClick={() => { setChosen({ ...i, receiptId: crypto.randomUUID() }); setPart(""); }}><strong>{i.number}</strong></button></td><td>{i.partnerName}</td><td>{day(i.date)}</td><td className="pos-end pos-bold">{money(i.open)}</td></tr>)}</tbody></table>
       : <Note tone="info">{t("pos.noInvoice")}</Note>)}
     {chosen && <Card title={t("pos.payInvoice", [chosen.number])}>

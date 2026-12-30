@@ -166,7 +166,7 @@ test("Serviceanliegen ohne Gerät: Vorlage, Person in Kopie, antworten und löse
   await accessible();
   await page.getByRole("button", { name: "Senden und …" }).click();
   await page.getByRole("menuitem", { name: "Senden und lösen" }).click();
-  await expect(page.locator("[id$='--status']").filter({ visible: true }).first()).toContainText("Gelöst");
+  await expect(page.locator("[id$='--status'], [id$='--statusSmall']").filter({ visible: true }).first()).toContainText("Gelöst");
   await openSection(page, "Aufträge und Zeiten");
   await expect(page.getByText(/0:15/).filter({ visible: true }).first()).toBeVisible();
 

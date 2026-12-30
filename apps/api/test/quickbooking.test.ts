@@ -71,7 +71,8 @@ test("Regeln: Pflichtangaben, Vorschlag oder selbsttätig, Verlauf bleibt nach d
   const phone = await accountId("4920"), body = { name: "Telefon", direction: "out", accountId: phone, taxKey: "input_19" };
   const issue = async (x: object) => { const r = await accounting.call("POST", `${Q}/rules`, { ...body, ...x }); return [r.status, r.body.error?.details?.[0]?.target, code(r)]; };
   expect(await issue({})).toEqual([422, "counterparty", "BOOKING_RULE_CONDITION"]);
-  expect(await issue({ iban: "DE00" })).toEqual([422, "iban", "INVALID_IBAN"]);
+  // Die IBAN wird nicht geprüft; hier scheitert erst der Betrag
+  expect(await issue({ iban: "DE00", amountMin: "10.00", amountMax: "5.00" })).toEqual([422, "amountMax", "INVALID_VALUE"]);
   expect(await issue({ counterparty: "Funk", amountMin: "10.00", amountMax: "5.00" })).toEqual([422, "amountMax", "INVALID_VALUE"]);
   expect(await issue({ counterparty: "Funk", accountId: await accountId("1400") })).toEqual([422, "accountId", "REFERENCE_INVALID"]);
   expect(await issue({ counterparty: "Funk", accountId: await accountId("8400") })).toEqual([422, "taxKey", "TAX_KEY_ACCOUNT"]);

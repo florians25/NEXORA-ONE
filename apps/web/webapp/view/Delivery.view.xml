@@ -1,15 +1,16 @@
 <mvc:View controllerName="nexora.web.controller.Delivery" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:form="sap.ui.layout.form" xmlns:f="sap.f" xmlns:core="sap.ui.core" xmlns:app="http://schemas.sap.com/sapui5/extension/sap.ui.core.CustomData/1">
-	<f:DynamicPage id="page" backgroundDesign="List" preserveHeaderStateOnScroll="false" visible="{= ${d>/state} === 'ready' }">
+	<f:DynamicPage id="page" class="rcPage erpPage" backgroundDesign="Standard" preserveHeaderStateOnScroll="false" visible="{= ${d>/state} === 'ready' }">
 		<f:title><f:DynamicPageTitle>
 			<f:breadcrumbs><Breadcrumbs><Link text="{i18n>pur.nav.deliveries}" press=".onNavBack"/></Breadcrumbs></f:breadcrumbs>
-			<f:heading><Title id="title" text="{d>/number}" level="H1" wrapping="true"/></f:heading>
-			<f:content><ObjectStatus text="{path: 'd>/status', formatter: '.sf.deliveryStatus'}" state="{path: 'd>/status', formatter: '.sf.deliveryState'}"/></f:content>
+			<f:heading><HBox renderType="Bare" alignItems="Center" class="tkTitle"><Avatar src="sap-icon://shipping-status" displaySize="Custom" customDisplaySize="2rem" displayShape="Square" backgroundColor="Accent6" decorative="true"/><Title id="title" text="{d>/number}" level="H1" wrapping="true"/></HBox></f:heading>
+			<f:snappedContent><ObjectStatus text="{path: 'd>/status', formatter: '.sf.deliveryStatus'}" state="{path: 'd>/status', formatter: '.sf.deliveryState'}"/></f:snappedContent>
 			<f:actions>
 					<Button id="pick" text="{i18n>pur.dl.pick}" press=".onPick" visible="{= !!${session>/can/stock_write} &amp;&amp; ${d>/status} === 'draft' }"/>
 					<Button id="post" text="{i18n>pur.dl.post}" type="Emphasized" press=".onPost" visible="{= !!${session>/can/stock_write} &amp;&amp; !!${d>/draft} }"/>
 					<Button id="edit" text="{i18n>edit}" press=".onEdit" visible="{= !!${session>/can/stock_write} &amp;&amp; !!${d>/draft} }"/>
 					<Button id="split" text="{i18n>pur.split}" press=".onSplit" visible="{= !!${session>/can/stock_write} &amp;&amp; !!${d>/draft} &amp;&amp; !!${d>/salesDocumentId} }"/>
 					<Button id="handover" text="{i18n>pur.dl.handover}" type="Emphasized" press=".onHandover" visible="{= !!${session>/can/stock_write} &amp;&amp; ${d>/status} === 'posted' &amp;&amp; ${d>/kind} === 'delivery' &amp;&amp; !${d>/receiver} }"/>
+					<Button id="pickList" text="{i18n>pur.pickList}" icon="sap-icon://pdf-attachment" press=".onPickList" visible="{= !!${d>/draft} &amp;&amp; ${d>/kind} === 'delivery' }"/>
 					<Button id="pdf" text="{i18n>pur.deliveryNote}" icon="sap-icon://pdf-attachment" press=".onPdf"/>
 					<Button id="shipping" text="{i18n>pur.dl.shipping}" press=".onShipping" visible="{= !!${session>/can/stock_write} &amp;&amp; ${d>/kind} === 'delivery' &amp;&amp; ${d>/status} !== 'cancelled' }"><layoutData><OverflowToolbarLayoutData priority="AlwaysOverflow"/></layoutData></Button>
 					<Button id="cancelDelivery" text="{i18n>pur.dl.cancel}" type="Transparent" press=".onCancel" visible="{= !!${session>/can/stock_write} &amp;&amp; !!${d>/draft} }"><layoutData><OverflowToolbarLayoutData priority="AlwaysOverflow"/></layoutData></Button>
@@ -20,31 +21,32 @@
 			<FlexBox wrap="Wrap" class="nxTiles nxFacts">
 				<ObjectAttribute title="{i18n>customer}" text="{d>/partnerName}" active="true" press=".onPartner"/>
 				<ObjectAttribute title="{i18n>pur.salesOrder}" text="{d>/orderNumber}" active="true" press=".onSalesOrder" visible="{= !!${d>/salesDocumentId} &amp;&amp; !${d>/orders/1} }"/>
-				<ObjectAttribute title="{i18n>pur.salesOrders}" text="{d>/orderNumber}" visible="{= !!${d>/orders/1} }"/>
+				<ObjectStatus title="{i18n>pur.salesOrders}" text="{d>/orderNumber}" visible="{= !!${d>/orders/1} }"/>
 				<ObjectAttribute title="{i18n>pur.split.from}" text="{d>/splitFromNumber}" visible="{= !!${d>/splitFromId} }" active="true" press=".onOrigin"/>
 				<ObjectAttribute title="{i18n>pur.returnOf}" text="{d>/returnsNumber}" active="true" press=".onOriginal" visible="{= !!${d>/returnsId} }"/>
-				<ObjectAttribute title="{i18n>pur.plannedOn}" text="{path: 'd>/plannedOn', formatter: '.of.day'}" visible="{= !!${d>/plannedOn} &amp;&amp; !${d>/deliveredOn} }"/>
-				<ObjectAttribute title="{i18n>pur.deliveredOn}" text="{path: 'd>/deliveredOn', formatter: '.of.day'}" visible="{= !!${d>/deliveredOn} }"/>
-				<ObjectAttribute title="{i18n>pur.shippingLabel}" text="{path: 'd>/shipping', formatter: '.sf.shipping'}"/>
-				<ObjectAttribute title="{i18n>pur.trackingNumber}" text="{d>/carrier} {d>/trackingNumber}" visible="{= !!(${d>/carrier} || ${d>/trackingNumber}) }"/>
-			</FlexBox>
+				<ObjectStatus title="{i18n>pur.plannedOn}" text="{path: 'd>/plannedOn', formatter: '.of.day'}" visible="{= !!${d>/plannedOn} &amp;&amp; !${d>/deliveredOn} }"/>
+				<ObjectStatus title="{i18n>pur.deliveredOn}" text="{path: 'd>/deliveredOn', formatter: '.of.day'}" visible="{= !!${d>/deliveredOn} }"/>
+				<ObjectStatus title="{i18n>pur.shippingLabel}" text="{path: 'd>/shipping', formatter: '.sf.shipping'}"/>
+				<ObjectStatus title="{i18n>pur.trackingNumber}" text="{d>/carrier} {d>/trackingNumber}" visible="{= !!(${d>/carrier} || ${d>/trackingNumber}) }"/>
+					<ObjectStatus class="rcBig" title="{i18n>status}" text="{path: 'd>/status', formatter: '.sf.deliveryStatus'}" state="{path: 'd>/status', formatter: '.sf.deliveryState'}"/>
+				</FlexBox>
 			<MessageStrip type="Success" showIcon="true" visible="{= !!${d>/receiver} }" text="{i18n>pur.receivedBy}: {d>/receiver}, {path: 'd>/handedOverAt', formatter: '.formatter.dateTime'}{= ${d>/signed} ? ' (' + ${i18n>pur.signed} + ')' : '' } {d>/handoverNote}"/>
 			<MessageStrip type="Warning" showIcon="true" visible="{= !!${d>/reason} }" text="{i18n>pur.reason}: {d>/reason}"/>
 		</VBox></f:DynamicPageHeader></f:header>
 		<f:content><VBox renderType="Bare" class="nxWorkHost"><VBox renderType="Bare" class="nxWork">
 				<VBox id="main" renderType="Bare" class="nxStack nxWorkMain"><IconTabBar id="tabs" headerMode="Inline" expandable="false" backgroundDesign="Transparent" class="nxTabs"><items>
-<IconTabFilter key="data" text="{i18n>tab.data}"><VBox id="side" renderType="Bare" class="nxStack nxWorkSide nxData">
-					<VBox id="recipientCard" renderType="Bare" class="nxCard"><Title text="{i18n>mb.dl.recipient}" level="H2"/>
+<IconTabFilter key="data" text="{i18n>tab.data}"><VBox renderType="Bare" class="erpHead"><Title text="{i18n>erp.head}" level="H2" class="erpHeadBar"/><VBox id="side" renderType="Bare" class="nxStack nxWorkSide nxData">
+					<VBox id="recipientCard" renderType="Bare" class="nxCard"><Title text="{i18n>mb.dl.recipient}" level="H3"/>
 						<Link text="{d>/partnerName}" emphasized="true" press=".onPartner"/>
 						<form:SimpleForm layout="ResponsiveGridLayout" labelSpanXL="6" labelSpanL="6" labelSpanM="6" labelSpanS="6" columnsXL="1" columnsL="1" columnsM="1" backgroundDesign="Transparent" ariaLabelledBy="title">
 							<Label text="{i18n>address}"/><Text text="{= ${d>/address} || ${d>/siteName} || '–' }" renderWhitespace="true"/>
 							<Label text="{i18n>pur.receivedBy}" visible="{= !!${d>/receiver} }"/><Text text="{d>/receiver}, {path: 'd>/handedOverAt', formatter: '.formatter.dateTime'}" visible="{= !!${d>/receiver} }"/>
 						</form:SimpleForm>
 					</VBox>
-					<VBox id="billCard" renderType="Bare" class="nxCard" visible="{= !!${d>/bill/0} }"><Title text="{i18n>mb.dl.bill}" level="H2"/>
+					<VBox id="billCard" renderType="Bare" class="nxCard" visible="{= !!${d>/bill/0} }"><Title text="{i18n>mb.dl.bill}" level="H3"/>
 						<List id="billables" showSeparators="None" ariaLabelledBy="title" items="{path: 'd>/bill', templateShareable: false}"><CustomListItem><VBox renderType="Bare"><HBox renderType="Bare" justifyContent="SpaceBetween" class="nxRow"><Text text="{d>quantityText} {d>name}"/><Text class="salStrong" text="{path: 'd>net', formatter: '.of.money'}"/></HBox><HBox renderType="Bare" class="nxRow"><ObjectStatus text="{d>text}" state="{d>state}"/><Link text="{d>invoiceText}" visible="{= !!${d>invoiceId} }" press=".onInvoice"/></HBox></VBox></CustomListItem></List>
 					</VBox>
-					<VBox id="infoCard" renderType="Bare" class="nxCard"><Title text="{i18n>mb.info}" level="H2"/>
+					<VBox id="infoCard" renderType="Bare" class="nxCard"><Title text="{i18n>mb.info}" level="H3"/>
 						<form:SimpleForm layout="ResponsiveGridLayout" labelSpanXL="6" labelSpanL="6" labelSpanM="6" labelSpanS="6" columnsXL="1" columnsL="1" columnsM="1" backgroundDesign="Transparent" ariaLabelledBy="title">
 							<Label text="{i18n>pur.kindLabel}"/><Text text="{path: 'd>/kind', formatter: '.sf.deliveryKind'}"/>
 							<Label text="{i18n>pur.plannedOn}"/><Text text="{path: 'd>/plannedOn', formatter: '.of.day'}"/>
@@ -55,7 +57,7 @@
 							<Label text="{i18n>pur.internalNote}"/><Text text="{= ${d>/internalNote} || '–' }" renderWhitespace="true"/>
 						</form:SimpleForm>
 					</VBox>
-				</VBox>
+				</VBox></VBox>
 
 <VBox renderType="Bare" class="nxStack" id="tab-items">
 				<VBox renderType="Bare" class="nxStack"><Table id="items" autoPopinMode="true" contextualWidth="Auto" noDataText="{i18n>pur.noLines}" items="{path: 'd>/items', templateShareable: false}">

@@ -130,6 +130,7 @@ Erzeugtes UBL wurde am 28.12.2026 geprüft: 12 von 12 eigenen Fällen (`packages
 
 ## Offen
 
+- Die IBAN wird auf Weisung des Betreibers nirgends geprüft (Migration `0110_iban_unchecked.sql`), nur Leerzeichen werden entfernt. Eine falsche IBAN steht dann so auf Rechnungen und in der Zahlungsdatei; die Bank kann die Datei ablehnen.
 - Verkauf im Laden: Bestätigung der Steuerberatung, dass der reine Kartenvermerk keine Kassenfunktion ist; die E-Rechnung mit Kartenvermerk ist nicht mit dem Prüfwerkzeug der KoSIT geprüft.
 - Fachliche Prüfung durch eine Steuerberatung, auch für Kontenzuordnung und Texte.
 - Import der EXTF-Datei in DATEV und der SEPA-Dateien bei einer Bank sind ungetestet. Es besteht keine Verbindung zu Bank, DATEV oder ELSTER.

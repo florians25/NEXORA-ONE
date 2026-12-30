@@ -202,7 +202,7 @@ test("Anlage anlegen, abschreiben und Abgang erfassen; Monatsabschluss verlangt 
   await fill(gone, "Begründung", "Defekt");
   await press(gone, "Abgang erfassen");
   await expect(gone).toBeHidden();
-  await expect(page.getByText("Abgegangen").first()).toBeVisible();
+  await expect(page.getByText("Abgegangen").filter({ visible: true }).first()).toBeVisible();
 
   await page.goto("/#/finance/ledger?tab=periods");
   await table(page, "periods").first().click();

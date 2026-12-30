@@ -1,9 +1,9 @@
 <mvc:View controllerName="nexora.web.controller.InventoryCount" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:core="sap.ui.core" xmlns:f="sap.f" xmlns:form="sap.ui.layout.form" xmlns:nx="nexora.web.control">
-	<f:DynamicPage id="page" backgroundDesign="List" preserveHeaderStateOnScroll="false" visible="{= ${d>/state} === 'ready' }">
+	<f:DynamicPage id="page" class="rcPage erpPage" backgroundDesign="Standard" preserveHeaderStateOnScroll="false" visible="{= ${d>/state} === 'ready' }">
 		<f:title><f:DynamicPageTitle>
 			<f:breadcrumbs><Breadcrumbs><Link text="{i18n>inv.counts}" press=".onNavBack"/></Breadcrumbs></f:breadcrumbs>
-			<f:heading><Title id="title" text="{i18n>inv.count} {d>/number}" level="H1" wrapping="true"/></f:heading>
-			<f:content><ObjectStatus text="{path: 'd>/status', formatter: '.inv.countStatus'}" state="{path: 'd>/status', formatter: '.inv.countState'}"/></f:content>
+			<f:heading><HBox renderType="Bare" alignItems="Center" class="tkTitle"><Avatar src="sap-icon://inventory" displaySize="Custom" customDisplaySize="2rem" displayShape="Square" backgroundColor="Accent6" decorative="true"/><Title id="title" text="{i18n>inv.count} {d>/number}" level="H1" wrapping="true"/></HBox></f:heading>
+			<f:snappedContent><ObjectStatus text="{path: 'd>/status', formatter: '.inv.countStatus'}" state="{path: 'd>/status', formatter: '.inv.countState'}"/></f:snappedContent>
 			<f:actions>
 					<Button id="close" text="{i18n>inv.closeCount}" type="Emphasized" press=".onClose" enabled="{= ${d>/left} === 0 }" visible="{= !!${d>/open} &amp;&amp; !!${session>/can/ci_write} }"/>
 					<Button id="restMissing" text="{i18n>inv.restMissing}" press=".onRestMissing" enabled="{= ${d>/left} > 0 }" visible="{= !!${d>/open} &amp;&amp; !!${session>/can/ci_write} }"/>
@@ -15,10 +15,11 @@
 			<HBox id="steps" renderType="Bare" class="nxPath" visible="{= !!${d>/steps} }" items="{path: 'd>/steps', templateShareable: false}"><Text text="{d>name}"><customData><core:CustomData key="state" value="{d>state}" writeToDom="true"/></customData></Text></HBox>
 			<FlexBox wrap="Wrap" class="nxTiles nxFacts">
 				<ObjectAttribute title="{i18n>customer}" text="{d>/partner}" active="true" press=".onPartner"/>
-				<ObjectAttribute title="{i18n>site}" text="{= ${d>/site} || ${i18n>inv.allSites} }"/>
+				<ObjectStatus title="{i18n>site}" text="{= ${d>/site} || ${i18n>inv.allSites} }"/>
 				<ObjectStatus title="{i18n>inv.checked}" text="{d>/done} / {d>/total}" state="{= ${d>/left} === 0 ? 'Success' : 'None' }"/>
 				<ObjectStatus title="{i18n>inv.deviations}" text="{= ${d>/misplaced} + ${d>/missing} + ${d>/added} }" state="{= ${d>/missing} > 0 ? 'Error' : ${d>/misplaced} + ${d>/added} > 0 ? 'Warning' : 'None' }"/>
-			</FlexBox>
+					<ObjectStatus class="rcBig" title="{i18n>status}" text="{path: 'd>/status', formatter: '.inv.countStatus'}" state="{path: 'd>/status', formatter: '.inv.countState'}"/>
+				</FlexBox>
 		</VBox></f:DynamicPageHeader></f:header>
 		<f:content><VBox renderType="Bare" class="nxWorkHost"><VBox renderType="Bare" class="nxWork">
 				<VBox id="main" renderType="Bare" class="nxStack nxWorkMain"><VBox renderType="Bare" class="nxStack">

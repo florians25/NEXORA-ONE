@@ -1,9 +1,9 @@
 <mvc:View controllerName="nexora.web.controller.StockCount" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:core="sap.ui.core" xmlns:f="sap.f" xmlns:form="sap.ui.layout.form">
-	<f:DynamicPage id="page" backgroundDesign="List" preserveHeaderStateOnScroll="false" visible="{= ${d>/state} === 'ready' }">
+	<f:DynamicPage id="page" class="rcPage erpPage" backgroundDesign="Standard" preserveHeaderStateOnScroll="false" visible="{= ${d>/state} === 'ready' }">
 		<f:title><f:DynamicPageTitle>
 			<f:breadcrumbs><Breadcrumbs><Link text="{i18n>pur.nav.counts}" press=".onNavBack"/></Breadcrumbs></f:breadcrumbs>
-			<f:heading><Title id="title" text="{d>/number}" level="H1" wrapping="true"/></f:heading>
-			<f:content><ObjectStatus text="{path: 'd>/status', formatter: '.sf.countStatus'}" state="{path: 'd>/status', formatter: '.sf.countState'}"/></f:content>
+			<f:heading><HBox renderType="Bare" alignItems="Center" class="tkTitle"><Avatar src="sap-icon://inventory" displaySize="Custom" customDisplaySize="2rem" displayShape="Square" backgroundColor="Accent6" decorative="true"/><Title id="title" text="{d>/number}" level="H1" wrapping="true"/></HBox></f:heading>
+			<f:snappedContent><ObjectStatus text="{path: 'd>/status', formatter: '.sf.countStatus'}" state="{path: 'd>/status', formatter: '.sf.countState'}"/></f:snappedContent>
 			<f:actions>
 					<Button id="save" text="{i18n>save}" type="Emphasized" press=".onSave" enabled="{ui>/dirty}" visible="{= !!${d>/open} &amp;&amp; !!${session>/can/stock_write} }"/>
 					<Button id="postCount" text="{i18n>pur.count.post}" press=".onPost" enabled="{= !${ui>/dirty} }" visible="{= !!${d>/open} &amp;&amp; !!${session>/can/stock_write} }"/>
@@ -14,12 +14,13 @@
 		<f:header><f:DynamicPageHeader pinnable="false"><VBox renderType="Bare" class="nxStack">
 			<HBox id="steps" renderType="Bare" class="nxPath" visible="{= !!${d>/steps} }" items="{path: 'd>/steps', templateShareable: false}"><Text text="{d>name}"><customData><core:CustomData key="state" value="{d>state}" writeToDom="true"/></customData></Text></HBox>
 			<FlexBox wrap="Wrap" class="nxTiles nxFacts">
-				<ObjectAttribute title="{i18n>pur.place}" text="{d>/code} · {d>/locationName}"/>
-				<ObjectAttribute title="{i18n>pur.countDay}" text="{path: 'd>/countDay', formatter: '.of.day'}"/>
+				<ObjectStatus title="{i18n>pur.place}" text="{d>/code} · {d>/locationName}"/>
+				<ObjectStatus title="{i18n>pur.countDay}" text="{path: 'd>/countDay', formatter: '.of.day'}"/>
 				<ObjectStatus title="{i18n>pur.counted}" text="{d>/done} / {d>/total}" state="{= ${d>/done} === ${d>/total} ? 'Success' : 'None' }"/>
 				<ObjectStatus title="{i18n>pur.differences}" text="{d>/differences}" state="{= ${d>/differences} > 0 ? 'Warning' : 'None' }"/>
-				<ObjectAttribute title="{i18n>pur.countKind}" text="{= ${d>/blind} ? ${i18n>pur.countBlind} : ${i18n>pur.countSeen} }"/>
-			</FlexBox>
+				<ObjectStatus title="{i18n>pur.countKind}" text="{= ${d>/blind} ? ${i18n>pur.countBlind} : ${i18n>pur.countSeen} }"/>
+					<ObjectStatus class="rcBig" title="{i18n>status}" text="{path: 'd>/status', formatter: '.sf.countStatus'}" state="{path: 'd>/status', formatter: '.sf.countState'}"/>
+				</FlexBox>
 		</VBox></f:DynamicPageHeader></f:header>
 		<f:content><VBox renderType="Bare" class="nxWorkHost"><VBox renderType="Bare" class="nxWork">
 				<VBox id="main" renderType="Bare" class="nxStack nxWorkMain"><VBox renderType="Bare" class="nxStack"><MessageStrip type="Information" showIcon="true" visible="{= !!${d>/open} }" text="{= ${d>/blind} ? ${i18n>pur.blindHint} : ${i18n>pur.countHint} }"/><Table id="items" autoPopinMode="true" contextualWidth="Auto" noDataText="{i18n>pur.noCountItems}" items="{path: 'd>/items', templateShareable: false}">

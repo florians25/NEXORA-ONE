@@ -167,7 +167,7 @@ test("Dispositionstafel plant per Ziehen und zeigt Auslastung", async ({ page })
   await createOrder(page, title);
   const day = farDay();
   await page.goto(`/#/dispatch?date=${iso(day)}&q=${encodeURIComponent(title)}`);
-  const card = page.locator("[id$=waiting]").getByRole("listitem").filter({ hasText: title });
+  const card = page.locator("[id$=waiting]").getByRole("row").filter({ hasText: title });
   await expect(card).toBeVisible();
   await accessible(page, ["[id$=calendar-Table-listUl]", "[id$=calendar-TimesRow]"]);
   await card.dragTo(page.locator(".sapUiCalendarRowAppsInt").nth(5));
@@ -180,12 +180,16 @@ test("Dispositionstafel plant per Ziehen und zeigt Auslastung", async ({ page })
   await expect(rows.nth(1).locator("..").getByText(title)).toBeVisible();
   // Gleichwertig ohne Ziehen
   await page.locator(".sapUiCalendarApp").filter({ hasText: title }).click();
+  // Der Termin zeigt zuerst seine Einzelheiten
+  const visitCard = page.locator("[id$='--visit']");
+  await expect(visitCard).toContainText(title);
+  await visitCard.getByRole("button", { name: "Termin ändern" }).click();
   const move = dialog(page, /^Termin ändern/);
   await move.getByRole("textbox", { name: "Beginn" }).fill(german(day, "14:00"));
   await move.getByRole("textbox", { name: "Beginn" }).press("Tab");
   await move.getByRole("button", { name: "Sichern" }).click();
   await expect(move).toBeHidden();
-  await page.getByRole("option", { name: "Woche" }).click();
+  await page.getByRole("option", { name: "Woche", exact: true }).click();
   await expect(page).toHaveURL(/view=week/);
   await expect(page.locator(".sapUiCalendarApp").filter({ hasText: title })).toBeVisible();
   expectClean(page);

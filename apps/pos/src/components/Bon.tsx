@@ -5,13 +5,24 @@ import { createRoot } from "react-dom/client";
 import { useEffect, useState } from "react";
 import { showError } from "#portal/lib/feedback";
 import { t } from "#portal/lib/i18n";
-import type { Bon } from "../lib/api";
+import type { Bon, BonLine, Qr } from "../lib/api";
 
-export function BonPaper({ bon }: { bon: Bon }) {
-  return <div className="pos-bon">{bon.lines.map((l, i) => (l.rule ? <hr key={i}/> : l.space ? <div key={i} className="pos-gap"/>
-    : l.qr ? <svg key={i} viewBox={`-2 -2 ${l.qr.size + 4} ${l.qr.size + 4}`} role="img" aria-label={t("pos.qr")}><path d={l.qr.path} shapeRendering="crispEdges"/></svg>
-    : <div key={i} className={[l.bold && "pos-bold", l.big && "pos-big", l.center && "pos-center"].filter(Boolean).join(" ")}><span>{l.text}</span>{l.right && <span>{l.right}</span>}</div>))}</div>;
-}
+const Bars = ({ text, widths }: { text: string; widths: number[] }) => {
+  let x = 0;
+  const path = widths.map((w, i) => { const from = x; x += w; return i % 2 ? "" : `M${from} 0h${w}v1h${-w}z`; }).join("");
+  return <div className="pos-code"><svg viewBox={`0 0 ${x} 1`} preserveAspectRatio="none" aria-hidden="true"><path d={path}/></svg><span>{text}</span></div>;
+};
+export const QrCode = ({ qr, label }: { qr: Qr; label: string }) => <svg viewBox={`-2 -2 ${qr.size + 4} ${qr.size + 4}`} role="img" aria-label={label}><path d={qr.path} shapeRendering="crispEdges"/></svg>;
+const Row = ({ l }: { l: BonLine }) => {
+  if (l.rule) return <hr className={l.double ? "pos-double" : undefined}/>;
+  if (l.space) return <div className="pos-gap"/>;
+  if (l.logo) return <img className="pos-logo" src={l.logo} alt=""/>;
+  if (l.barcode) return <Bars {...l.barcode}/>;
+  if (l.cells) return <div className={`pos-cells${l.bold ? " pos-bold" : ""}`}>{l.cells.map((c, i) => <span key={i}>{c}</span>)}</div>;
+  if (l.qr) return <div className="pos-qr"><QrCode qr={l.qr} label={l.caption ?? t("pos.qr")}/>{l.caption && <span>{l.caption}</span>}</div>;
+  return <div className={[l.bold && "pos-bold", l.big && "pos-big", l.center && "pos-center"].filter(Boolean).join(" ")}><span>{l.text}</span>{l.right && <span>{l.right}</span>}</div>;
+};
+export const BonPaper = ({ bon }: { bon: Bon }) => <div className="pos-bon">{bon.lines.map((l, i) => <Row key={i} l={l}/>)}</div>;
 
 /** Druckt nur den Bon, 80 mm breit und so lang wie sein Inhalt. Startet der Browser mit --kiosk-printing, erscheint kein Druckfenster. */
 export async function printBon(load: () => Promise<Bon>): Promise<void> {

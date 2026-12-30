@@ -199,6 +199,21 @@ function validSpan(startedAt: string, endedAt: string, field = "endedAt"): Issue
   return to > from && to <= Date.now() + CLOCK_SKEW && to - from <= 7 * 86_400_000 ? [] : [{ field, code: "INVALID_TIME" }];
 }
 
+/** Gibt eine Zeit frei: rundet die abrechenbaren Minuten und übergibt sie in derselben Transaktion an Vertragsdeckung und Fakturavorrat. Ohne `userId` handelt das System. */
+export async function releaseEntry(c: Client, p: Principal, e: { id: string; billable: boolean; work_seconds: number; travel_seconds: number }, note: string) {
+  const s = (await c.query("SELECT * FROM time_settings")).rows[0];
+  if (!note) {
+    // Ein vermutlich vergessener Timer wird nicht versehentlich mit durchgewinkt
+    const long = await c.query("SELECT 1 FROM time_segment_valid WHERE entry_id = $1 AND ended_at - started_at > make_interval(mins => $2)", [e.id, s.forgotten_after_minutes]);
+    if (long.rowCount) throw new AppError(422, "TIME_IMPLAUSIBLE", { issues: [{ field: "note", code: "REQUIRED" }] });
+  }
+  const rule = { roundingMinutes: s.rounding_minutes, roundingMode: s.rounding_mode, minimumMinutes: s.minimum_minutes };
+  await c.query(
+    "UPDATE time_entry SET status = 'released', billable_minutes = $2, billing_rule = $3, decision_note = $4, decided_at = now(), decided_by_name = coalesce((SELECT display_name FROM app_user WHERE id = nullif($5, '')::uuid), 'System') WHERE id = $1",
+    [e.id, e.billable ? billableMinutes(e.work_seconds + e.travel_seconds, rule) : 0, JSON.stringify(rule), note, p.userId]);
+  await settleTimeEntry(c, p, e.id);
+}
+
 export async function timePlugin(app: FastifyInstance, { db }: { db: Database }) {
   const track = { permission: "time.track" };
   const mayReadAll = (p: Principal) => p.permissions.has("time.read") || p.permissions.has("time.approve");
@@ -337,19 +352,10 @@ export async function timePlugin(app: FastifyInstance, { db }: { db: Database })
       const e = await lockEntry(c, p, idOf(req), req.headers["if-match"], true);
       if (!(decision === "withdraw" ? e.status === "released" : e.status === "recorded")) throw new AppError(409, "TRANSITION_INVALID");
       if (decision !== "release" && !note.trim()) throw validationError([{ field: "note", code: "REQUIRED" }]);
-      const s = (await c.query("SELECT * FROM time_settings")).rows[0];
-      if (decision === "release" && !note.trim()) {
-        // Ein vermutlich vergessener Timer wird nicht versehentlich mit durchgewinkt
-        const long = await c.query("SELECT 1 FROM time_segment_valid WHERE entry_id = $1 AND ended_at - started_at > make_interval(mins => $2)", [e.id, s.forgotten_after_minutes]);
-        if (long.rowCount) throw new AppError(422, "TIME_IMPLAUSIBLE", { issues: [{ field: "note", code: "REQUIRED" }] });
-      }
-      const minutes = e.billable ? billableMinutes(e.work_seconds + e.travel_seconds, { roundingMinutes: s.rounding_minutes, roundingMode: s.rounding_mode, minimumMinutes: s.minimum_minutes }) : 0;
+      if (decision === "release") return releaseEntry(c, p, e, note.trim());
       await c.query(
-        `UPDATE time_entry SET status = $2, billable_minutes = $3, billing_rule = $4, decision_note = $5, decided_at = now(), decided_by_name = (SELECT display_name FROM app_user WHERE id = $6) WHERE id = $1`,
-        [e.id, { release: "released", reject: "rejected", withdraw: "recorded" }[decision], decision === "release" ? minutes : null,
-          decision === "release" ? JSON.stringify({ roundingMinutes: s.rounding_minutes, roundingMode: s.rounding_mode, minimumMinutes: s.minimum_minutes }) : "", note.trim(), p.userId]);
-      // Vertragsdeckung und Fakturavorrat in derselben Transaktion
-      if (decision === "release") await settleTimeEntry(c, p, e.id);
+        "UPDATE time_entry SET status = $2, billable_minutes = NULL, billing_rule = '', decision_note = $3, decided_at = now(), decided_by_name = (SELECT display_name FROM app_user WHERE id = $4) WHERE id = $1",
+        [e.id, decision === "reject" ? "rejected" : "recorded", note.trim(), p.userId]);
       if (decision === "withdraw") await reverseSettlement(c, p, "time_entry", e.id, note.trim());
     });
     return reply.code(204).send();

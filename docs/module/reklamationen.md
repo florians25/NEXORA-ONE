@@ -26,6 +26,7 @@ Einstiege für Kunden: Lieferung, Seriennummer, Ticket, Liste (Suche nach Serien
 
 ## Regeln
 
+- Aus einem Ticket lässt sich **auch nach dessen Abschluss** reklamieren. Hat der Kunde keine Ware bekommen, geht es um die Leistung: Dann entsteht ein eigenes Ticket, das mit dem alten verknüpft ist.
 - Bis zur Entscheidung liegt angekommene Ware als **Eigentum des Kunden** im Lager und zählt nicht zum eigenen Bestand.
 - Reklamierbar ist, was geliefert und weder zurückgenommen noch schon reklamiert ist. Seriennummern sind einzeln zu wählen.
 - Kommt weniger an als angemeldet, geht es mit der angekommenen Menge weiter.

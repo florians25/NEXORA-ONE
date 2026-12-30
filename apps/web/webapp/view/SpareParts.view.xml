@@ -1,5 +1,5 @@
 <mvc:View controllerName="nexora.web.controller.SpareParts" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:f="sap.f" xmlns:app="http://schemas.sap.com/sapui5/extension/sap.ui.core.CustomData/1">
-	<f:DynamicPage id="page">
+	<f:DynamicPage backgroundDesign="Standard" class="liPage" id="page">
 		<f:title><f:DynamicPageTitle>
 			<f:heading><Title text="{i18n>rep.spareParts}" level="H1"/></f:heading>
 			<f:actions><Button id="create" text="{i18n>rep.spareCreate}" type="Emphasized" press=".onCreate" visible="{= !!${session>/can/product_write} }"/></f:actions>

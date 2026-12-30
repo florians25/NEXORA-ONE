@@ -324,6 +324,25 @@ async function paper(c: Client, p: Principal, deliveryId: string, draft: boolean
   };
 }
 
+/** Kommissionierliste: nach Lagerplatz sortiert, mit Feld zum Abhaken. Ein Arbeitspapier, das nirgends festgeschrieben wird. */
+async function pickList(c: Client, p: Principal, deliveryId: string): Promise<PaperContent> {
+  const d = (await c.query("SELECT kind, status, partner_id, note FROM delivery WHERE id = $1", [deliveryId])).rows[0];
+  if (!d) throw new AppError(404, "NOT_FOUND");
+  if (d.kind !== "delivery" || d.status !== "draft") throw new AppError(409, "STATE_INVALID");
+  const slip = await paper(c, p, deliveryId, false);
+  const items = (await c.query(
+    `SELECT i.position, p.number, coalesce(p.gtin, '') AS gtin, i.name, i.quantity::text AS quantity, i.unit, l.code, l.name AS place, b.number AS batch, ARRAY(SELECT s.number FROM delivery_item_serial x JOIN stock_serial s ON s.id = x.serial_id WHERE x.item_id = i.id ORDER BY s.number) AS serials
+     FROM delivery_item i JOIN product p ON p.id = i.product_id JOIN stock_location l ON l.id = i.location_id LEFT JOIN stock_batch b ON b.id = i.batch_id WHERE i.delivery_id = $1 ORDER BY l.code, i.position`, [deliveryId])).rows;
+  const { kind: _kind, side: _side, signature: _signature, ...rest } = slip;
+  return {
+    ...rest, title: "Kommissionierliste", createdBy: await actorName(c, p), codes: slip.codes!.map(([label, value]) => [label === "Lieferschein Nr:" ? "Lieferung Nr:" : label, value]),
+    facts: slip.facts.filter(([label]) => !["Datum", "Lieferdatum", "Packstücke", "Sendung"].includes(label)),
+    columns: [{ title: "Platz", width: 0.17 }, { title: "Artikel", width: 0.13 }, { title: "Bezeichnung", width: 0.46, stack: true }, { title: "Menge", width: 0.14, align: "right" }, { title: "Geholt", width: 0.1, align: "right" }],
+    rows: items.map((i) => [i.code, i.number, [i.name, i.place, i.batch && `Charge ${i.batch}`, i.serials.length && `Seriennummern: ${i.serials.join(", ")}`, i.gtin && `GTIN ${i.gtin}`].filter(Boolean).join("\n"), `${germanNumber(i.quantity)} ${i.unit}`, "____"]),
+    closing: ["Nur für den internen Gebrauch, kein Lieferschein."], sign: { intro: "Ware vollständig entnommen und geprüft.", labels: ["Datum", "Kommissioniert von", "Geprüft von"] },
+  };
+}
+
 /** Beendet Gerätezuordnungen zurückgenommener Exemplare; das Gerät bleibt mit seiner Historie beim Kunden sichtbar. */
 async function endAssets(c: Client, serialIds: string[]) {
   if (!serialIds.length) return;
@@ -794,6 +813,10 @@ export async function deliveriesPlugin(app: FastifyInstance, { db }: { db: Datab
   }, async (req, reply) => {
     const p = requirePrincipal(req), b = req.body as ReturnInput, { operationId, ...payload } = b;
     return reply.code(201).send(await db.asPrincipal(p, (c) => once(c, p, operationId, "delivery.return", { delivery: idOf(req), ...payload }, () => returnDelivery(c, p, idOf(req), b))));
+  });
+  app.get("/api/v1/deliveries/:id/pick-list", { config: read, schema: meta("Kommissionierliste einer noch nicht gebuchten Lieferung als PDF, nach Lagerplatz sortiert", { params: idParams }) }, async (req, reply) => {
+    const list = await db.asPrincipal(requirePrincipal(req), (c) => pickList(c, requirePrincipal(req), idOf(req)));
+    return pdf(reply, `Kommissionierliste-${list.number}`, await renderPaper(list));
   });
   app.get("/api/v1/deliveries/:id/pdf", { config: read, schema: meta("Festgeschriebener Lieferschein, vorher als Entwurf", { params: idParams }) }, async (req, reply) => {
     const p = requirePrincipal(req);

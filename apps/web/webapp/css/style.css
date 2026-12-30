@@ -684,7 +684,7 @@ button.nxKpi:focus-visible { outline: 2px solid var(--sapContent_FocusColor); ou
 /* Leere Tabelle: eine Zeile Text statt Spaltenköpfen ohne Inhalt */
 .nxTabs .sapMListTbl:has(.sapMListTblNoData, .sapMListTblCellNoData) > thead { display: none; }
 .nxTabs .sapMListTblCellNoData { text-align: left; color: var(--sapContent_LabelColor); }
-.nxWorkSide > .nxCard:has(.sapUiFormElementLbl.nxEmpty):not(:has(.sapUiFormElementLbl:not(.nxEmpty), .sapMLnk, .sapMList, .sapMPanelContent .sapMBtn, .sapMTB .sapMBtn:not(.sapMTBHiddenElement):has(.sapMBtnContent))) { display: none; }
+:is(.nxWorkSide, .svSide) > .nxCard:has(.sapUiFormElementLbl.nxEmpty):not(:has(.sapUiFormElementLbl:not(.nxEmpty), .sapMLnk, .sapMList, .sapMPanelContent .sapMBtn, .sapMTB .sapMBtn:not(.sapMTBHiddenElement):has(.sapMBtnContent))) { display: none; }
 /* Abschnitt mit Angaben, von denen keine ausgefüllt ist: ohne Überschrift ins Leere */
 
 /* ── Reparaturseite ── */
@@ -774,3 +774,146 @@ li[data-total]:has(> .sapTntNLITwoClickAreas > a[aria-expanded])::after { top: 0
 [data-row="item"] .nxBillRow { padding-inline-start: 1.75rem; }
 [data-row="group"] .nxBillMain { font-weight: 600; }
 .nxBillables .sapMListTblCell { padding-top: 0.375rem; padding-bottom: 0.375rem; }
+
+/* ── Ticketseite: heller Kopf mit Angaben, darunter drei Spalten mit Karten auf grauem Grund ── */
+.tkHost { container-type: inline-size; }
+.tkTitle { gap: 0.625rem; min-width: 0; }
+.tkTitle > .sapFAvatar { flex: none; }
+.tkNumber.sapMText { flex: none; font-size: 1.125rem; font-weight: 700; color: var(--sapContent_LabelColor); }
+.tkHead { display: grid; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); gap: 0.5rem 2rem; align-items: start; }
+.tkHeadCol { display: flex; flex-direction: column; gap: 0.5rem; min-width: 0; }
+.tkField { display: flex; flex-direction: column; min-width: 0; }
+.tkField > .sapMLabel { font-size: 0.8125rem; line-height: 1.125rem; }
+.tkField > .sapMText, .tkField > .sapMLnk { font-size: 0.875rem; line-height: 1.25rem; overflow-wrap: anywhere; white-space: pre-line; }
+.tkBig.sapMObjStatus .sapMObjStatusText { font-size: 1.5rem; line-height: 2rem; }
+.tkPage .nxClock.nxClock { flex: none; min-width: 0; width: 100%; max-width: 20rem; }
+.tkTabs > .sapMITH.sapMITH { background: var(--sapObjectHeader_Background, #fff); margin-top: -1rem; border-bottom: 0; box-shadow: 0 0 0 100vmax var(--sapObjectHeader_Background, #fff); clip-path: inset(0 -100vmax); }
+.tkBoard { display: grid; gap: 1rem; grid-template-columns: minmax(0, 1fr); align-items: start; }
+.tkCol, .tkPanel { display: flex; flex-direction: column; gap: 1rem; min-width: 0; }
+@container (max-width: 47.99rem) { .tkLeft { display: contents; } .tkLeft > * { order: 3; } .tkLeft > .tkFirst { order: 0; } .tkMid { order: 1; } .tkRight { order: 4; } }
+@container (min-width: 48rem) { .tkBoard { grid-template-columns: minmax(16rem, 20rem) minmax(0, 1fr); } .tkRight { grid-column: 1 / -1; } }
+@container (min-width: 70rem) { .tkBoard { grid-template-columns: minmax(17rem, 3fr) minmax(0, 5fr) minmax(17rem, 3fr); } .tkRight { grid-column: auto; } }
+:is(.tkBoard, .svSide, .rcPage .nxRail) .nxCard { border: 0; border-radius: 0.5rem; background: var(--sapTile_Background); box-shadow: var(--sapContent_Shadow0); padding: 0; }
+:is(.tkBoard, .svSide, .rcPage .nxRail) .nxCard:not(.nxFold), .tkTabs .sapMITBContent > .nxCard { padding: 0.75rem 1rem; }
+:is(.tkBoard, .svSide, .rcPage .nxRail) .nxFold > .sapMPanel .sapMPanelWrappingDivTb.sapMPanelWrappingDivTb { display: flex; border-bottom: 1px solid var(--sapGroup_ContentBorderColor); flex-direction: row-reverse; padding-inline: 1rem 0.5rem; }
+:is(.tkBoard, .svSide, .rcPage .nxRail) .nxFold.nxFold > .sapMPanel .sapMPanelWrappingDivTb > .sapMBtnBase:first-child { position: static; transform: none; flex: none; }
+:is(.tkBoard, .svSide, .rcPage .nxRail) .nxFold > .sapMPanel:not(.sapMPanelExpanded) > .sapMPanelWrappingDivTb { border-bottom: 0; }
+:is(.tkBoard, .svSide, .rcPage .nxRail) .nxFold.nxFold > .sapMPanel .sapMPanelWrappingDivTb > .sapMTB.sapMPanelHeaderTB { position: static; flex: 1 1 0; width: auto; min-width: 0; margin: 0; padding: 0 !important; }
+:is(.tkBoard, .svSide, .rcPage .nxRail) .nxCard.nxCard:has(> .nxFold) { padding: 0; }
+:is(.tkBoard, .svSide, .rcPage .nxRail) .sapMSLI.sapMLIB.sapMLIB { min-height: 0; padding-block: 0.25rem; }
+:is(.tkBoard, .svSide, .rcPage .nxRail) .sapMSLIDiv.sapMSLIDiv { padding-block: 0.25rem; }
+:is(.tkBoard, .svSide, .rcPage .nxRail) .sapMSLIDescription.sapMSLIDescription { padding-block: 0.125rem 0; }
+:is(.tkBoard, .svSide, .rcPage .nxRail) .nxFold > .sapMPanel > .sapMPanelContent { padding: 0.75rem 1rem 1rem; gap: 0.375rem; }
+:is(.tkBoard, .svSide, .rcPage .nxRail) .sapMTitle { font-size: 0.9375rem; font-weight: 700; }
+:is(.tkBoard, .svSide, .rcPage .nxRail) .sapMListHdr { font-size: 0.8125rem; height: auto; line-height: 1.5rem; padding-inline: 0.25rem; }
+:is(.tkBoard, .svSide, .rcPage .nxRail) .sapMListNoData, :is(.tkBoard, .svSide, .rcPage .nxRail) .sapMListNoDataText { justify-content: flex-start; text-align: start; padding-inline-start: 0; }
+.tkGrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.75rem 1rem; }
+.tkWide { grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr)); }
+.tkBox.sapMText { padding: 0.625rem 0.75rem; border: 1px solid var(--sapField_BorderColor); border-radius: 0.375rem; background: var(--sapInformationBackground); max-height: 16rem; overflow: auto; line-height: 1.25rem; }
+.tkTalk.nxCard { display: flex; flex-direction: column; gap: 0.75rem; }
+.tkBar.sapMTB { padding: 0; margin: -0.25rem 0; }
+.tkTools { padding-top: 0.5rem; border-top: 1px solid var(--sapGroup_ContentBorderColor); }
+.tkStrip { gap: 0; border-bottom: 1px solid var(--sapGroup_ContentBorderColor); }
+.tkStrip > .sapMBtn > .sapMBtnInner.sapMBtnInner { background: transparent !important; border: 0; border-radius: 0; color: var(--sapTextColor) !important; }
+.tkStrip > .sapMBtn > .sapMToggleBtnPressed.sapMBtnInner { color: var(--sapLinkColor) !important; font-weight: 700; box-shadow: inset 0 -3px 0 var(--sapLinkColor); }
+/* Verlauf: volle Breite, Uhrzeit rechts, Kunde mit Farbkante */
+.tkPage .nxSay { max-width: none; width: 100%; }
+.tkPage .nxSayTeam .nxSay, .tkPage .nxSayNote .nxSay { flex-direction: row; margin: 0; }
+.tkPage .nxSay > .nxBubble.nxBubble { flex: 1 1 0; border: 1px solid var(--sapGroup_ContentBorderColor); border-radius: 0.375rem; background: var(--sapTile_Background); }
+.tkPage .nxSayCustomer .nxSay > .nxBubble.nxBubble { border-inline-end: 3px solid var(--sapInformativeElementColor); }
+.tkPage .nxSayNote .nxSay > .nxBubble.nxBubble { background: var(--sapWarningBackground); border-color: var(--sapCriticalBorderColor); }
+.tkPage .nxSayAt.sapMText { margin-inline-start: auto; }
+.tkDay > .sapMLIBContent { flex: 1; }
+.tkDay .sapMText { display: block; text-align: center; font-size: 0.8125rem; color: var(--sapContent_LabelColor); }
+
+.dpLower > .sapMITBContainerContent, .dpLower .sapMITBContent { background: var(--sapTile_Background) !important; }
+.dpLower .sapMITBContent { padding: 0 !important; }
+.dpLower .nxStack > .nxMuted { padding: 0 1rem 1rem; }
+/* ── Disposition: Einsatztafel oben, Auftragstabelle darunter ── */
+.dpCard { background: var(--sapTile_Background); border-radius: 0.5rem; box-shadow: var(--sapContent_Shadow0); overflow: hidden; }
+.dpPerson { gap: 0.625rem; width: 100%; min-width: 0; padding: 0.375rem 0.5rem; box-sizing: border-box; }
+.dpPerson > .sapFAvatar { flex: none; }
+.dpName.sapMText { font-weight: 700; }
+.dpLoad { gap: 0.5rem; }
+.dpLoad > .sapMPI { flex: 1 1 3rem; min-width: 2rem; height: 0.375rem; margin: 0; }
+.dpLoad > .sapMText { flex: none; font-size: 0.75rem; }
+.dpLegend { gap: 0.25rem 1.25rem; padding: 0.5rem 1rem; border-top: 1px solid var(--sapGroup_ContentBorderColor); }
+.dpKey.sapMText { font-size: 0.75rem; color: var(--sapContent_LabelColor); }
+.dpKey.sapMText::before { content: ""; display: inline-block; width: 0.75rem; height: 0.75rem; margin-inline-end: 0.375rem; border-radius: 0.125rem; vertical-align: -0.0625rem; background: var(--sapLegendColor6); }
+.dpOpen.sapMText::before { opacity: 0.45; }
+.dpProposed.sapMText::before { background: var(--sapLegendColor1); }
+.dpForced.sapMText::before { background: var(--sapLegendColor3); }
+.dpDone.sapMText::before { background: var(--sapLegendColor8); }
+.dpVisit { display: flex; flex-direction: column; gap: 0.625rem; }
+
+/* ── Einzelseiten (Service und Belege): weißer Kopf mit Angaben, weiße Reiterleiste, Karten auf grauem Grund ── */
+.rcPage .nxFacts.sapMFlexBox { align-items: flex-start; gap: 0.75rem 2.25rem; }
+.rcPage .nxFacts.sapMFlexBox > .sapMFlexItem { margin: 0; min-width: 0; }
+.rcPage .nxFacts .sapMObjectAttributeDiv, .rcPage .nxFacts .sapMObjStatus.sapMObjStatus, .rcPage .nxFacts .sapMObjectNumber { display: flex; flex-direction: column; align-items: flex-start; line-height: 1.25rem; white-space: normal; }
+.rcPage .nxFacts .sapMObjectNumberInner { display: flex; flex-direction: column-reverse; align-items: flex-start; }
+.rcPage .nxFacts .sapMObjStatusTitle::after { content: none !important; }
+.rcPage .nxFacts .sapMObjectAttributeColon { display: none; }
+.rcPage .nxFacts .sapMObjectAttributeTitle, .rcPage .nxFacts .sapMObjStatusTitle, .rcPage .nxFacts .sapMObjectNumberUnit { font-size: 0.8125rem !important; line-height: 1.125rem; color: var(--sapContent_LabelColor) !important; padding: 0; margin: 0; }
+.rcPage .nxFacts .sapMObjectNumber .sapMObjectNumberText, .rcPage .nxFacts .sapMObjectNumber .sapMObjectNumberInner { font-size: 1.25rem; line-height: 1.75rem; }
+.rcPage .nxFacts > .sapMFlexItem:has(> .rcBig) { order: 9; margin-inline-start: auto; }
+.rcPage .nxFacts .rcBig.sapMObjStatus .sapMObjStatusText { font-size: 1.5rem; line-height: 2rem; }
+.rcPage .nxWork:has(> .nxWorkMain > .nxTabs) { gap: 1rem; }
+.rcPage .nxWorkMain > .nxTabs > .sapMITH.sapMITH { background: var(--sapObjectHeader_Background, #fff); margin-top: -1rem; border-bottom: 0; box-shadow: 0 0 0 100vmax var(--sapObjectHeader_Background, #fff); clip-path: inset(0 -100vmax); }
+.rcPage .sapMITBContent .nxCard { border: 0; border-radius: 0; background: transparent; padding: 0; }
+.rcPage .nxWorkMain > :not(.nxTabs, .sapMMsgStrip, .sapUiHiddenPlaceholder, .sapUiInvisibleText),
+.rcPage .nxWorkMain > .nxTabs > .sapMITBContainerContent > .sapMITBContent > :not(.svSide, .erpHead):not(:has(> .erpHead, > .svSide)),
+.rcPage .nxWorkMain .erpHead,
+.rcPage .nxWorkMain > .nxTabs > .sapMITBContainerContent > .sapMITBContent > .nxStack:has(> .erpHead, > .svSide) > :not(.svSide, .sapMMsgStrip, .sapUiHiddenPlaceholder, .sapUiInvisibleText) { background: var(--sapTile_Background); border-radius: 0.5rem; box-shadow: var(--sapContent_Shadow0); padding: 1rem; max-width: none; box-sizing: border-box; }
+.rcPage .nxWorkMain .nxStack:has(> .erpHead, > .svSide) > :not(.sapUiHiddenPlaceholder):not(:has(> :not(.sapUiHiddenPlaceholder))) { display: none; }
+.rcPage .nxWork > .nxRail.nxStack.nxStack { border: 0; padding: 0; gap: 1rem; position: relative; }
+.rcPage .nxWork > .nxRail.nxStack > .nxCard.nxCard { background: var(--sapTile_Background); border-radius: 0.5rem; box-shadow: var(--sapContent_Shadow0); padding: 0.75rem 1rem; }
+.rcPage .nxRail > .nxCard > .sapMTitle:first-child { color: var(--sapTextColor); font-size: 0.9375rem; font-weight: 700; padding-bottom: 0.375rem; border-bottom: 1px solid var(--sapGroup_ContentBorderColor); }
+@container (min-width: 70rem) { .rcPage .nxWork:has(> .nxWorkMain > .nxTabs) > .nxRail { margin-top: 2.75rem; } }
+@container (min-width: 56rem) and (max-width: 69.99rem) { .rcPage .nxWork:has(> .nxWorkMain > .nxTabs):not(:has(.salLines)) > .nxRail { margin-top: 2.75rem; } }
+/* Service: Angaben links als Karten, Arbeit in der Mitte */
+.svPage.svPage.svPage.svPage .sapUiForm .sapUiFormElementLbl > .sapMLabel, .svPage.svPage.svPage.svPage .sapUiForm .sapUiFormElementLbl .sapMLabelInner { text-align: start !important; justify-content: flex-start !important; }
+.svSide { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(20rem, 100%), 1fr)); align-items: start; }
+.rcPage .svSide .nxCard.nxCard { background: var(--sapTile_Background); border-radius: 0.5rem; box-shadow: var(--sapContent_Shadow0); padding: 0.75rem 1rem; }
+.rcPage .svSide .nxCard.nxFold { padding: 0; }
+.svSide .nxCard > .sapMTitle:first-child, .svSide .nxCard > .sapMHBox:first-child:has(> .sapMTitle) { border-bottom: 1px solid var(--sapGroup_ContentBorderColor); margin: 0 -1rem 0.5rem; padding: 0 1rem 0.5rem; justify-content: space-between; align-items: center; }
+.svSide .nxCard > .sapMTitle:first-child { display: block; }
+.svSide .sapUiForm, .svSide .sapUiFormResGrid, .svSide .sapUiFormResGridCont { padding: 0; }
+.svSide .sapUiForm .sapUiRespGrid > div { padding-inline: 0 0.5rem; }
+.svSide .sapUiFormElementLbl > .sapMLabel, .svSide .sapUiFormElementLbl .sapMLabelInner { text-align: start !important; justify-content: flex-start !important; font-size: 0.8125rem; }
+@container (min-width: 60rem) {
+	.svPage .nxStack:has(> .svSide) { display: grid; grid-template-columns: minmax(18rem, 2fr) minmax(0, 5fr); grid-template-rows: repeat(7, auto) 1fr; gap: 0 1rem; align-items: start; }
+	.svPage .nxStack:has(> .svSide) > * { grid-column: 2; margin-bottom: 1rem; }
+	.svPage .nxStack:has(> .svSide) > .svSide { grid-column: 1; grid-row: 1 / span 8; display: flex; align-items: stretch; }
+}
+/* Belege: Kopfdaten in Spalten, Positionen als Raster */
+.rcPage .erpHead.erpHead { padding: 0 !important; overflow: hidden; }
+.erpHeadBar.sapMTitle { display: block; padding: 0.375rem 1rem; background: var(--sapList_HeaderBackground); border-bottom: 1px solid var(--sapList_HeaderBorderColor); font-size: 0.9375rem; font-weight: 700; }
+.erpPage .nxWork .nxData.nxStack.nxStack { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(21rem, 100%), 1fr)); columns: auto; gap: 0; padding: 0.75rem 0; }
+.erpPage .nxWork .nxData .nxCard.nxCard { padding: 0 1rem 0.75rem; border-inline-end: 1px solid var(--sapGroup_ContentBorderColor); }
+.erpPage .nxWork .nxData .nxCard > .sapMTitle:first-child, .erpPage .nxWork .nxData .nxCard > .sapMHBox:first-child { border: 0; margin: 0 0 0.375rem; padding: 0; min-height: 1.75rem; line-height: 1.75rem; display: flex; align-items: center; border-bottom: 1px solid var(--sapGroup_ContentBorderColor); }
+.erpPage .nxWork .nxData .nxFold > .sapMPanel > .sapMPanelContent { padding: 0.375rem 0 0; border-top: 1px solid var(--sapGroup_ContentBorderColor); }
+.erpPage .nxWork .nxData .nxFold > .sapMPanel .sapMTB { height: 1.75rem; min-height: 0; }
+.rcPage .sapMITBContent > :not(.sapUiHiddenPlaceholder) ~ :not(.sapUiHiddenPlaceholder) { margin-top: 1rem; }
+.erpPage .nxWork .nxData .nxCard .sapMTitle.sapMTitle { font-size: 0.8125rem; font-weight: 700; color: var(--sapLinkColor); }
+.rcPage .nxWork .sapUiFormElementLbl .sapMLabelColonAndRequired::before { content: none !important; }
+.erpPage .nxData .sapUiRespGrid > div { padding: 0 0 0.1875rem !important; margin: 0 !important; }
+.erpPage .nxData .sapUiFormElementLbl:not(.nxEmpty) { display: flex; align-items: center; min-height: 1.5rem; }
+.erpPage .nxData .sapUiFormElementLbl > .sapMLabel.sapMLabel { font-size: 0.8125rem; line-height: 1rem; padding-inline-end: 0.5rem; }
+.erpPage .nxData .sapUiRespGrid > div:not(.sapUiFormElementLbl) > :is(.sapMText, .sapMLnk, .sapMObjStatus) { display: block; box-sizing: border-box; width: 100%; min-height: 1.5rem; padding: 0.125rem 0.5rem; line-height: 1.125rem; font-size: 0.875rem; border: 1px solid var(--sapField_ReadOnly_BorderColor, var(--sapGroup_ContentBorderColor)); border-radius: 0.125rem; background: var(--sapField_ReadOnly_Background, var(--sapNeutralBackground)); overflow-wrap: anywhere; }
+.erpPage .nxData .erpValues .sapUiRespGrid > div:not(.sapUiFormElementLbl) > :is(.sapMText, .sapMObjStatus) { text-align: end; font-variant-numeric: tabular-nums; font-weight: 700; }
+.erpPage .sapMListTbl > thead > tr > th { background: var(--sapList_HeaderBackground); border-bottom: 1px solid var(--sapList_HeaderBorderColor); font-weight: 700; }
+.erpPage .sapMListTbl > :is(thead, tbody) > tr > :is(th, td):not(:last-child, .sapMListTblHighlightCell, .sapMListTblNoData) { border-inline-end: 1px solid var(--sapList_BorderColor); }
+.erpPage .sapMListTbl > tbody > tr.sapMLIB:nth-child(even) > td { background: color-mix(in srgb, var(--sapList_HeaderBackground) 45%, transparent); }
+/* Listen: Tabelle als weiße Karte auf grauem Grund */
+.liPage .sapFDynamicPageContent .sapMList:not(.sapMList .sapMList) { background: var(--sapTile_Background); border-radius: 0.5rem; box-shadow: var(--sapContent_Shadow0); }
+@media (max-width: 700px) { .rcPage .nxFacts > .sapMFlexItem:has(> .rcBig) { margin-inline-start: 0; } .rcPage .nxFacts.sapMFlexBox { gap: 0.5rem 1.5rem; } }
+.liPage .sapFDynamicPageContent .sapMList > .sapMTB { padding-inline: 1rem 0.5rem; }
+.dpLower .sapMObjStatusInverted .sapMObjStatusText { white-space: nowrap; }
+/* Der unsichtbare Vorlesetext der Tabellen stünde sonst rechts neben der Seite und machte sie breiter */
+.rcPage .sapMTableScreenReaderOnly { left: 0; }
+@media (max-width: 700px) {
+	.tkTitle { flex-wrap: wrap; gap: 0.25rem 0.5rem; }
+	.tkTitle:has(> .tkNumber) > .sapMTitle { flex: 1 1 100%; }
+	.tkHead { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.5rem 1rem; }
+	.tkHeadCol:has(.nxClock) { grid-column: 1 / -1; }
+}

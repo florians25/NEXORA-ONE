@@ -55,7 +55,7 @@ export const NOTIFICATION_EVENTS: readonly NotificationEvent[] = [
   { key: "system_alert", external: false, app: true, email: true, mailable: true },
 ];
 /** Meldungen an Kunden, die der Mandant einzeln abschalten kann; je Meldung gibt es die Vorlage `customer_…`. */
-export const CUSTOMER_NOTICES = ["visit_planned", "visit_confirmed", "visit_moved", "visit_cancelled", "visit_reminder", "repair_estimate", "repair_ready", "repair_pickup", "repair_returned"] as const;
+export const CUSTOMER_NOTICES = ["visit_planned", "visit_confirmed", "visit_moved", "visit_cancelled", "visit_reminder", "visit_on_the_way", "visit_delayed", "repair_estimate", "repair_ready", "repair_pickup", "repair_returned"] as const;
 export type CustomerNotice = (typeof CUSTOMER_NOTICES)[number];
 
 export const ESCALATION_RECIPIENTS = ["assignee", "team", "owner"] as const;
@@ -73,12 +73,14 @@ const SUPPLIER_DOCUMENT = ["recipient.name", "company.name", "document.type", "d
 const SALES_DOCUMENT = ["recipient.name", "company.name", "customer.name", "document.number", "document.title", "document.total", "portal.url"] as const;
 
 const VISIT = ["recipient.name", "company.name", "customer.name", "order.number", "order.title", "visit.time", "visit.place", "visit.note", "portal.url"] as const;
+const ON_SITE = ["recipient.name", "company.name", "customer.name", "order.number", "order.title", "visit.arrival", "visit.place", "portal.url"] as const;
 const REPAIR = ["recipient.name", "company.name", "customer.name", "repair.number", "repair.device", "portal.url"] as const;
 /** Kundentext mit Anrede und Unterschrift */
 const letter = (de: TemplateText, en: TemplateText) => ({
   de: { subject: de.subject, body: `Guten Tag {{recipient.name}},\n\n${de.body}\n\n{{company.name}}` }, en: { subject: en.subject, body: `Hello {{recipient.name}},\n\n${en.body}\n\n{{company.name}}` },
 });
 const WHEN_DE = "{{visit.time}}\nOrt: {{visit.place}}\nAuftrag: {{order.number}} {{order.title}}", WHEN_EN = "{{visit.time}}\nPlace: {{visit.place}}\nOrder: {{order.number}} {{order.title}}";
+const WHERE_DE = "Ort: {{visit.place}}\nAuftrag: {{order.number}} {{order.title}}", WHERE_EN = "Place: {{visit.place}}\nOrder: {{order.number}} {{order.title}}";
 
 export const MAIL_TEMPLATES: readonly MailTemplate[] = [
   {
@@ -253,6 +255,11 @@ export const MAIL_TEMPLATES: readonly MailTemplate[] = [
       { subject: "Service report {{document.number}}: {{order.title}}", body: "please find attached the service report {{document.number}} for our order {{order.number}} “{{order.title}}” as a PDF.\n\n{{message.text}}\n\n{{sender.name}}" }),
   },
   {
+    key: "cash_receipt_sent", audience: "customer", placeholders: ["recipient.name", "company.name", "document.number", "receipt.total"], ...letter(
+      { subject: "Ihr Kassenbon {{document.number}} von {{company.name}}", body: "vielen Dank für Ihren Einkauf. Anbei erhalten Sie Ihren Kassenbon {{document.number}} über {{receipt.total}} als PDF.\n\n{{company.name}}" },
+      { subject: "Your receipt {{document.number}} from {{company.name}}", body: "thank you for your purchase. Please find attached your receipt {{document.number}} for {{receipt.total}} as a PDF.\n\n{{company.name}}" }),
+  },
+  {
     key: "time_sheet_sent", audience: "customer", placeholders: ["recipient.name", "company.name", "document.number", "sheet.month", "message.text", "sender.name"], ...letter(
       { subject: "Arbeitszeitblatt {{sheet.month}} von {{company.name}}", body: "anbei erhalten Sie das Arbeitszeitblatt für {{sheet.month}} als PDF.\n\n{{message.text}}\n\n{{sender.name}}" },
       { subject: "Time sheet {{sheet.month}} from {{company.name}}", body: "please find attached the time sheet for {{sheet.month}} as a PDF.\n\n{{message.text}}\n\n{{sender.name}}" }),
@@ -291,6 +298,16 @@ export const MAIL_TEMPLATES: readonly MailTemplate[] = [
     key: "customer_visit_reminder", audience: "customer", placeholders: VISIT, ...letter(
       { subject: "Erinnerung an Ihren Termin: {{visit.time}}", body: `wir erinnern an Ihren Termin:\n\n${WHEN_DE}\n\n{{visit.note}}\n\nZum Auftrag: {{portal.url}}` },
       { subject: "Reminder of your appointment: {{visit.time}}", body: `this is a reminder of your appointment:\n\n${WHEN_EN}\n\n{{visit.note}}\n\nOpen order: {{portal.url}}` }),
+  },
+  {
+    key: "customer_visit_on_the_way", audience: "customer", placeholders: ON_SITE, ...letter(
+      { subject: "Wir sind auf dem Weg zu Ihnen", body: `wir sind auf dem Weg zu Ihnen.\n\nVoraussichtliche Ankunft: {{visit.arrival}}\n${WHERE_DE}\n\nZum Auftrag: {{portal.url}}` },
+      { subject: "We are on our way to you", body: `we are on our way to you.\n\nExpected arrival: {{visit.arrival}}\n${WHERE_EN}\n\nOpen order: {{portal.url}}` }),
+  },
+  {
+    key: "customer_visit_delayed", audience: "customer", placeholders: [...ON_SITE, "visit.time", "visit.delay"], ...letter(
+      { subject: "Wir verspäten uns um etwa {{visit.delay}}", body: `wir kommen etwa {{visit.delay}} später als vereinbart und bitten um Entschuldigung.\n\nVoraussichtliche Ankunft: {{visit.arrival}}\nVereinbart war: {{visit.time}}\n${WHERE_DE}\n\nZum Auftrag: {{portal.url}}` },
+      { subject: "We are running about {{visit.delay}} late", body: `we will arrive about {{visit.delay}} later than agreed and apologise for the delay.\n\nExpected arrival: {{visit.arrival}}\nAgreed time: {{visit.time}}\n${WHERE_EN}\n\nOpen order: {{portal.url}}` }),
   },
   {
     key: "customer_repair_estimate", audience: "customer", placeholders: [...REPAIR, "estimate.total", "estimate.valid"], ...letter(

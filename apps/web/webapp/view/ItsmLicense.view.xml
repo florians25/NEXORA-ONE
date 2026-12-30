@@ -1,19 +1,20 @@
 <mvc:View controllerName="nexora.web.controller.ItsmLicense" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:core="sap.ui.core" xmlns:form="sap.ui.layout.form" xmlns:f="sap.f">
-	<f:DynamicPage id="page" backgroundDesign="List" preserveHeaderStateOnScroll="false" visible="{= ${l>/state} === 'ready' }">
+	<f:DynamicPage id="page" class="rcPage svPage" backgroundDesign="Standard" preserveHeaderStateOnScroll="false" visible="{= ${l>/state} === 'ready' }">
 		<f:dependents><core:CommandExecution command="Edit" execute=".onEdit"/></f:dependents>
 		<f:title><f:DynamicPageTitle>
 			<f:breadcrumbs><Breadcrumbs><Link text="{i18n>itm.licenses}" press=".onNavBack"/></Breadcrumbs></f:breadcrumbs>
-			<f:heading><Title id="title" text="{l>/record/Name}" level="H1" wrapping="true"/></f:heading>
-			<f:content><ObjectStatus text="{= ${l>/record/Active} ? ${i18n>userActive} : ${i18n>userInactive} }" state="{= ${l>/record/Active} ? 'Success' : 'None' }"/></f:content>
+			<f:heading><HBox renderType="Bare" alignItems="Center" class="tkTitle"><Avatar src="sap-icon://key" displaySize="Custom" customDisplaySize="2rem" displayShape="Square" backgroundColor="Accent6" decorative="true"/><Title id="title" text="{l>/record/Name}" level="H1" wrapping="true"/></HBox></f:heading>
+			<f:snappedContent><ObjectStatus text="{= ${l>/record/Active} ? ${i18n>userActive} : ${i18n>userInactive} }" state="{= ${l>/record/Active} ? 'Success' : 'None' }"/></f:snappedContent>
 			<f:actions><Button id="assign" text="{= ${l>/record/Metric} === 'user' ? ${i18n>itm.assignUsers} : ${i18n>itm.assignDevices} }" type="Emphasized" press=".onAssign" visible="{= !!${session>/can/ci_write} }"/><Button id="edit" text="{i18n>edit}" press=".onEdit" visible="{= !!${session>/can/ci_write} }"/></f:actions>
 		</f:DynamicPageTitle></f:title>
 		<f:header><f:DynamicPageHeader pinnable="false"><FlexBox wrap="Wrap" class="nxTiles nxFacts">
-			<ObjectAttribute title="{i18n>number}" text="{l>/record/Number}"/>
+			<ObjectStatus title="{i18n>number}" text="{l>/record/Number}"/>
 			<ObjectAttribute title="{i18n>customer}" text="{l>/record/Partner/Name}" active="true" press=".onOpenPartner"/>
-			<ObjectAttribute title="{i18n>manufacturer}" text="{l>/record/Vendor}" visible="{= !!${l>/record/Vendor} }"/>
+			<ObjectStatus title="{i18n>manufacturer}" text="{l>/record/Vendor}" visible="{= !!${l>/record/Vendor} }"/>
 			<ObjectStatus title="{i18n>expiresOn}" text="{l>/expires}" state="{l>/expiresState}"/>
 			<HBox renderType="Bare" alignItems="Center" class="mcUsage"><Label id="usageLabel" text="{i18n>itm.usage}" showColon="true"/><ProgressIndicator width="9rem" ariaLabelledBy="usageLabel" percentValue="{= ${l>/record/Quantity} > 0 ? Math.min(100, 100 * ${l>/record/Assigned} / ${l>/record/Quantity}) : 0 }" displayValue="{l>/record/Assigned} / {l>/record/Quantity}" state="{= ${l>/record/Available} &lt; 0 ? 'Error' : ${l>/record/Available} === 0 ? 'Warning' : 'Success' }"/></HBox>
-		</FlexBox></f:DynamicPageHeader></f:header>
+					<ObjectStatus class="rcBig" title="{i18n>status}" text="{= ${l>/record/Active} ? ${i18n>userActive} : ${i18n>userInactive} }" state="{= ${l>/record/Active} ? 'Success' : 'None' }"/>
+				</FlexBox></f:DynamicPageHeader></f:header>
 		<f:content>
 			<VBox renderType="Bare" class="nxWorkHost"><VBox renderType="Bare" class="nxWork">
 				<VBox renderType="Bare" id="main" class="nxStack nxWorkMain">

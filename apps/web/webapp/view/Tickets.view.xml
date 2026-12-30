@@ -1,5 +1,5 @@
 <mvc:View controllerName="nexora.web.controller.Tickets" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:core="sap.ui.core" xmlns:f="sap.f" xmlns:app="http://schemas.sap.com/sapui5/extension/sap.ui.core.CustomData/1">
-	<f:DynamicPage id="page" backgroundDesign="List">
+	<f:DynamicPage backgroundDesign="Standard" class="liPage" id="page">
 		<f:dependents><core:CommandExecution command="Create" execute=".onCreate" enabled="{= !!${session>/can/ticket_create} }"/></f:dependents>
 		<f:title>
 			<f:DynamicPageTitle>

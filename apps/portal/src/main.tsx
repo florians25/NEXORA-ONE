@@ -16,6 +16,7 @@ import { applyTheme, setSession } from "./lib/session";
 import { EnrollPage, InvitePage, LoginPage } from "./pages/Entry";
 import { DeliveryPage } from "./pages/Delivery";
 import { PublicStatusPage } from "./pages/PublicStatus";
+import { ReceiptLinkPage } from "./pages/ReceiptLink";
 import { SignPage } from "./pages/Sign";
 import { StatusMailPage } from "./pages/StatusMail";
 
@@ -36,11 +37,13 @@ async function open(): Promise<boolean> {
   const delivery = takeDelivery();
   if (delivery) { applyTheme("auto"); show(<DeliveryPage token={delivery}/>); return false; }
   // Derselbe Tab öffnet einen solchen Link: Die Adresse ändert sich dann nur hinter dem #
-  window.addEventListener("hashchange", () => { if (/^#\/(sign|delivery|status-page|status-mail)\/[\w-]{43}$/.test(window.location.hash)) window.location.reload(); });
+  window.addEventListener("hashchange", () => { if (/^#\/(sign|delivery|status-page|status-mail|receipt)\/[\w-]{43}$/.test(window.location.hash)) window.location.reload(); });
   const status = /^#\/status-page\/([\w-]{43})$/.exec(window.location.hash);
   if (status) { applyTheme("auto"); show(<PublicStatusPage token={status[1]!}/>); return false; }
   const mail = /^#\/status-mail\/([\w-]{43})$/.exec(window.location.hash);
   if (mail) { applyTheme("auto"); show(<StatusMailPage token={mail[1]!}/>); return false; }
+  const bon = /^#\/receipt\/([\w-]{43})$/.exec(window.location.hash);
+  if (bon) { applyTheme("auto"); show(<ReceiptLinkPage token={bon[1]!}/>); return false; }
   let session: Session;
   try { session = await request<Session>("GET", "/api/v1/me"); } catch (e) {
     applyTheme("auto");

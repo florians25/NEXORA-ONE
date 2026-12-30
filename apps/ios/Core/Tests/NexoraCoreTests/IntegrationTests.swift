@@ -26,6 +26,18 @@ private func approve(_ request: AuthorizationRequest, email: String) async throw
     return try #require(URL(string: location))
 }
 
+/// Legt die PIN der Kasse wie im Browser fest
+private func setPIN(_ pin: String, email: String) async throws {
+    let http = URLSessionTransport(), origin = testURL!
+    func call(_ method: String, _ path: String, _ headers: [String: String] = [:], _ body: JSONValue? = nil) async throws -> HTTPResponse {
+        try await http.send(HTTPRequest(method: method, url: URL(string: origin + path)!, headers: headers.merging(["content-type": "application/json"]) { a, _ in a }, body: try body.map { .data(try Wire.encoder().encode($0)) }))
+    }
+    let login = try await call("POST", "/api/v1/auth/login", [:], ["email": .string(email), "password": "Demo-Zugang-2026!"])
+    let cookie = String(try #require(login.headers["set-cookie"]).split(separator: ";")[0])
+    let csrf = try #require(try await call("GET", "/api/v1/me", ["cookie": cookie, "x-csrf-token": "Fetch"]).headers["x-csrf-token"])
+    #expect(try await call("PUT", "/api/v1/cash/pin", ["cookie": cookie, "x-csrf-token": csrf], ["pin": .string(pin)]).status == 204)
+}
+
 /// Schneidet Antworten ab, nachdem der Server sie verarbeitet hat: der schwierigste Fall für Wiederholungen.
 private actor Unreliable: HTTPTransport {
     let inner = URLSessionTransport()
@@ -37,6 +49,15 @@ private actor Unreliable: HTTPTransport {
         let response = try await inner.send(request)
         if losing, request.method == "POST" { throw Lost() }
         return response
+    }
+}
+
+extension Workspace {
+    /// Heute im Kalender des Betriebs
+    fileprivate static func testDay() -> String {
+        let f = DateFormatter()
+        (f.locale, f.timeZone, f.dateFormat) = (Locale(identifier: "en_US_POSIX"), TimeZone(identifier: "Europe/Berlin"), "yyyy-MM-dd")
+        return f.string(from: Date())
     }
 }
 
@@ -188,6 +209,92 @@ private actor Unreliable: HTTPTransport {
             #expect(await http.renewals == before + 1)
         }
         _ = (session, engine)
+    }
+
+    /// Kasse: geteilt zahlen, Bon mit Strichcode finden, einzelne Position zurücknehmen, Auswertung, E-Mail und PIN
+    @Test func registerSplitReturnAndLock() async throws {
+        let (session, _, _, _) = try await signIn("vertrieb@nordlicht.example"), api = session.api
+        let found = try #require(try await api.cashRegisters().first { $0.code == "DEMO" }), register = found.shift == nil ? try await api.openCashRegister(found.id) : found
+        var cart = CashCart()
+        cart.add(try #require(try await api.cashProducts("412003").first), quantity: 3); cart.add(try #require(try await api.cashProducts("412024").first))
+        var free = CashLineForm(unit: "Stück")
+        (free.name, free.price, free.quantity) = ("Freie Position", "12,50", "2")
+        free.save(to: &cart)
+        var own = CashLineForm(cart.lines[1])
+        (own.name, own.price) = ("Eigener Text", "19,99")
+        own.save(to: &cart)
+        let full = try await api.cashPreview(try #require(cart.body))
+        #expect(Cash.granted(full.discount) == nil && full.lines.count == cart.lines.count)
+        cart.lines[0].reduction = .percent("10"); cart.lines[2].reduction = .gross("2.00")
+        let preview = try await api.cashPreview(try #require(cart.body))
+        #expect(preview.discount(of: 2).flatMap(Quantity.decimal) == 2 && preview.discount(of: 1) == nil)
+        // Belege rechnen von netto: Je Rechengang kann ein Cent Rundung bleiben
+        let cent = Decimal(string: "0.01")!, (whole, before) = (Quantity.decimal(full.gross)!, Quantity.decimal(preview.gross)!)
+        #expect(abs(Quantity.decimal(preview.worth(of: nil))! - whole) <= cent)
+        cart.discount = .gross("5.00")
+        let due = try await api.cashPreview(try #require(cart.body)).gross
+        #expect(abs(before - Quantity.decimal(due)! - 5) <= cent)
+        var tooHigh = cart
+        tooHigh.discount = .gross("99999.00")
+        let refused = tooHigh.body
+        await #expect(throws: ServerError.self) { _ = try await api.cashPreview(try #require(refused)) }
+        var tender = CashTender(way: .split, due: due, given: "500", card: "1,50")
+        let sold = try await api.send(try #require(CashOrder.sale(cart, at: register.id, by: tender.method, given: tender.tendered, card: tender.cardPart)))
+        #expect(sold.lines?.contains { $0.name == "Freie Position" } == true && sold.lines?.contains { $0.name.contains("Eigener Text") } == true)
+        #expect(sold.discount.flatMap(Quantity.decimal).map { $0 > 7 } == true)
+        // Ob die Kasse den Link anbietet, entscheidet ihre Einstellung
+        if register.receiptDownload == true {
+            let link = try await api.cashReceiptLink(sold.id), again = try await api.cashReceiptLink(sold.id)
+            #expect(link == again && URL(string: link.url)?.fragment != nil)
+        } else { await #expect(throws: ServerError.self) { _ = try await api.cashReceiptLink(sold.id) } }
+        #expect(sold.gross == due && sold.parts.count == 2 && sold.returnable == true && Quantity.decimal(sold.change ?? "") == Quantity.decimal(tender.change ?? ""))
+        tender.card = due
+        #expect(!tender.isReady)
+        #expect(try await api.lastCashReceipt(register.id)?.id == sold.id)
+        #expect(try await api.cashReceipt(number: try #require(Cash.receiptNumber(sold.code, register: register.code)), code: register.code, at: register.id)?.method == "split")
+        let bon = try await api.cashBon(.receipt(sold.id, copy: false))
+        #expect(bon.lines.contains { $0.barcode?.text == sold.code && $0.barcode!.widths.count > 10 } && bon.lines.contains { ($0.cells?.count ?? 0) > 1 })
+        for qr in bon.lines.compactMap(\.qr) { #expect(qr.modules.count > 100) }
+
+        var form = CashReturnForm(sold)
+        form.step(form.lines[0], by: 1)
+        form.reason = "Passt nicht"
+        let back = try await api.send(try #require(form.order(at: register.id)))
+        #expect(back.kind == "return" && Quantity.decimal(back.gross) == -(Quantity.decimal(form.estimate)!))
+        #expect(try await api.cashReceipt(sold.id).lines?.first?.left.flatMap(Quantity.decimal) == 2)
+
+        let today = Workspace.testDay(), report = try await api.cashReport(register.id, from: today, to: today)
+        #expect(report.sales >= 1 && !report.products.isEmpty && Quantity.decimal(report.returns)! > 0)
+        do { _ = try await api.mailCashReceipt(sold.id, to: "kunde@example.com", operation: UUID()) } catch let error as ServerError { #expect(error.code == "MAIL_OFF") }
+
+        // Die PIN entsteht am Computer; die App prüft sie nur
+        try await setPIN("90817", email: "vertrieb@nordlicht.example")
+        #expect(try await api.hasCashPIN())
+        do { try await api.unlockCash("4711"); Issue.record("Falsche PIN angenommen") } catch let error as ServerError { #expect(error.code == "CASH_PIN_WRONG") }
+        try await api.unlockCash("90817")
+    }
+
+    /// Unterwegs: melden, Folgeauftrag, Kundenakte, Wissen, eigene Woche
+    @Test func fieldServiceExtras() async throws {
+        let (session, engine, _, _) = try await signIn()
+        let base = try #require(await engine.current().workspace), order = try #require(base.snapshot.orders.first { !$0.status.isSettled })
+        try await engine.capture { [try $0.notifyCustomer(order: order.id, .onTheWay, minutes: 25, at: Date())] }
+        await engine.sync()
+        #expect(await engine.current().open.map(\.status) == [])
+        let told = try #require(await engine.current().workspace?.order(order.id)?.notices?.first)
+        #expect(told.kind == .onTheWay && told.minutes == 25 && RoadNotice.Outcome(rawValue: told.outcome) != nil)
+        var form = FollowUpForm(order)
+        form.title = "Folgetermin App"
+        try await engine.capture { [form] in [try $0.followUp(order: order.id, form, at: Date())] }
+        await engine.sync()
+        #expect(await engine.current().open.map(\.status) == [])
+        #expect(await engine.current().workspace?.snapshot.orders.first { $0.title == "Folgetermin App" }?.originNumber == order.number)
+
+        let file = try await session.api.customerFile(order.partnerId)
+        #expect(file.id == order.partnerId && !file.name.isEmpty && file.orders.contains { $0.title == "Folgetermin App" })
+        if let hit = try await session.api.searchKnowledge("Drucker").first { #expect(try await session.api.article(hit.id).blocks.isEmpty == false) }
+        let week = try await session.api.workWeek(WorkWeek.dates(around: Workspace.testDay()))
+        #expect(week.days.count == 7)
     }
 
     @Test func lookupsUseTheRealShapes() async throws {

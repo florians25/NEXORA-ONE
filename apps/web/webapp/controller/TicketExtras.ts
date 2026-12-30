@@ -51,12 +51,14 @@ export default class TicketExtras {
 				link: can("ticket.write") && can("knowledge.read"), create: can("knowledge.write") && can("ticket.internal"),
 				approve: can("ticket.approve"), work: can("ticket.write"), internal: can("ticket.internal")
 			};
-			const show = !!data.order || data.articles.length > 0 || rights.link || rights.create;
-			section.setVisible(show);
-			if (!show) return;
-			this.model.setData({ ...data, agents: [{ id: "", name: "–" }, ...data.agents], can: rights, found: [] });
+			const know = data.articles.length > 0 || rights.link || rights.create, order = !!data.order || data.tasks.length > 0;
+			section.setVisible(order);
+			(this.view.byId("articles") as VBox).setVisible(know);
+			if (!know && !order) return;
+			this.model.setData({ ...data, agents: [{ id: "", name: "–" }, ...data.agents], can: rights, found: [], fitting: [] });
+			if (can("knowledge.read")) void this.suggest(ticketId, data.articles as { id: string }[]);
 			const content = await (this.content ??= this.create());
-			if (!content.getParent()?.isA("sap.m.Panel")) { section.addItem(content); foldCard(this.view, "extras", section, !!data.order || data.articles.length > 0); }
+			if (!content.getParent()?.isA("sap.m.Panel")) { section.addItem(content); foldCard(this.view, "extras", section, true); }
 		} catch (e) { this.view.showError(e); }
 	}
 	private async create() {
@@ -64,9 +66,26 @@ export default class TicketExtras {
 		const content = await Fragment.load({ id: view.getId(), name: "nexora.web.fragment.TicketCatalog", controller: this }) as Control;
 		content.setModel(this.model, "x");
 		view.addDependent(content);
+		// Wissen steht bei den Empfehlungen, Bestellung und Aufgaben beim Ticket
+		const articles = this.view.byId("articles") as VBox, knowledge = this.view.byId("extrasArticles") as VBox;
+		knowledge.setModel(this.model, "x");
+		(content as VBox).removeItem(knowledge);
+		articles.addItem(knowledge);
+		foldCard(this.view, "articles", articles, true);
 		return content;
 	}
 
+	/** Veröffentlichte Artikel, die zum Betreff passen und noch nicht verknüpft sind */
+	private async suggest(ticketId: string, linked: { id: string }[]) {
+		try {
+			const title = this.view.json("t").getProperty("/Title") as string, { value } = await request<{ value: { id: string }[] }>("GET", `${K}/search?q=${encodeURIComponent(title.slice(0, 200))}`);
+			if (ticketId === this.ticketId) this.model.setProperty("/fitting", value.filter((a) => !linked.some((x) => x.id === a.id)).slice(0, 5).map((a) => ({ ...a, published: true })));
+		} catch (e) { this.view.showError(e); }
+	}
+	onLink(event: Event) {
+		const { id } = (event.getSource() as Control).getBindingContext("x")!.getObject() as { id: string };
+		void this.act(() => request("POST", `/api/v1/tickets/${this.ticketId}/articles`, { articleId: id }));
+	}
 	private async act(action: () => Promise<unknown>) {
 		const done = await this.view.run(async () => {
 			try { await action(); }

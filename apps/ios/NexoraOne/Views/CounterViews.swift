@@ -92,7 +92,7 @@ extension View {
         }
     }
     /// Auf dem großen iPad braucht ein Formular mit Unterschrift mehr Platz als das übliche Blatt.
-    @ViewBuilder fileprivate func roomySheet() -> some View {
+    @ViewBuilder func roomySheet() -> some View {
         if #available(iOS 18, *) { presentationSizing(.page) } else { self }
     }
 }

@@ -1,5 +1,6 @@
 import NexoraCore
 import SwiftUI
+import UIKit
 
 @main
 struct NexoraOneApp: App {
@@ -10,7 +11,7 @@ struct NexoraOneApp: App {
         WindowGroup {
             Group {
                 if let model = services.model {
-                    MainView().environment(model).environment(services.lock)
+                    MainView().environment(model).environment(services.lock).environment(services.registerLock)
                 } else {
                     ContentUnavailableView(L("start.failed"), systemImage: "exclamationmark.triangle", description: Text(L("start.failedText")))
                 }
@@ -24,6 +25,7 @@ struct NexoraOneApp: App {
 @MainActor
 final class Services {
     let lock = AppLock()
+    let registerLock = RegisterLock()
     let model: AppModel?
 
     init() {
@@ -43,6 +45,9 @@ final class Services {
         let session = try? Session(transport: transport, credentials: KeychainStore(), store: store, language: L("language.code"))
         model = session.map { AppModel(session: $0) }
         PushCenter.shared.model = model
+        registerLock.model = model
+        let display = CustomerDisplay.shared
+        (display.model, display.registerLock, display.appLock) = (model, registerLock, lock)
     }
 }
 
@@ -55,7 +60,9 @@ private struct Unplugged: HTTPTransport {
 private struct MainView: View {
     @Environment(AppModel.self) private var model
     @Environment(AppLock.self) private var lock
+    @Environment(RegisterLock.self) private var registerLock
     @Environment(\.scenePhase) private var scenePhase
+    @State private var cover = CoverWindow()
 
     var body: some View {
         ZStack {
@@ -63,14 +70,17 @@ private struct MainView: View {
                 // Gesperrt: auch für VoiceOver und Tastatur unerreichbar
                 .accessibilityHidden(isCovered)
                 .disabled(lock.isLocked && isSignedIn)
-            if isCovered { CoverView(showsUnlock: lock.isLocked && isSignedIn && scenePhase == .active) }
+            if isCovered { CoverView(showsUnlock: false) }
         }
+        .onChange(of: isCovered, initial: true) { updateCover() }
+        .onChange(of: showsUnlock) { updateCover() }
         .task { await model.start() }
         .onChange(of: scenePhase) { _, new in
             switch new {
             case .active:
                 Task {
                     await model.start()
+                    if isSignedIn { registerLock.lockIfIdle(); registerLock.show() }
                     if isSignedIn, lock.isLocked { await lock.unlock() }
                     await model.sync()
                 }
@@ -81,8 +91,8 @@ private struct MainView: View {
             }
         }
         .onChange(of: model.phase) { old, new in
-            if case .signedIn = old, new == .signedOut { lock.reset() }
-            if case .signedIn = new { PushCenter.shared.refresh() }
+            if case .signedIn = old, new == .signedOut { lock.reset(); registerLock.reset(); CustomerDisplay.shared.close() }
+            if case .signedIn = new { registerLock.show(); PushCenter.shared.refresh() }
         }
     }
 
@@ -94,6 +104,8 @@ private struct MainView: View {
         }
     }
     private var isSignedIn: Bool { if case .signedIn = model.phase { true } else { false } }
+    private var showsUnlock: Bool { lock.isLocked && isSignedIn && scenePhase == .active }
+    private func updateCover() { cover.update(isCovered: isCovered, showsUnlock: showsUnlock, lock: lock) }
     /// Verdeckt auch die Vorschau in der App-Übersicht
     private var isCovered: Bool { isSignedIn && (lock.isLocked || scenePhase != .active) }
 }
@@ -116,6 +128,41 @@ private struct LoadingView: View {
             Button(L("start.reset"), role: .destructive) { Task { await model.signOut() } }
             Button(L("action.cancel"), role: .cancel) {}
         } message: { Text(L("start.resetText")) }
+    }
+}
+
+/// Eigenes Fenster, damit die Sperre auch offene Blätter und bildschirmfüllende Fenster verdeckt.
+@MainActor
+private final class CoverWindow {
+    private var window: UIWindow?
+    /// Nimmt nach dem Entsperren wieder die Tastatur an, etwa das Bezahlfenster oder die Sperre der Kasse
+    private weak var previous: UIWindow?
+
+    func update(isCovered: Bool, showsUnlock: Bool, lock: AppLock) {
+        guard isCovered else {
+            window?.isHidden = true
+            window = nil
+            previous?.makeKey()
+            previous = nil
+            return
+        }
+        if window == nil, let scene = UIApplication.shared.deviceScene {
+            let cover = UIWindow(windowScene: scene)
+            // Über der Sperre der Kasse
+            cover.windowLevel = UIWindow.Level(rawValue: UIWindow.Level.alert.rawValue + 2)
+            window = cover
+        }
+        let host = UIHostingController(rootView: CoverView(showsUnlock: showsUnlock).environment(lock).tint(Theme.accent))
+        host.view.backgroundColor = .clear
+        host.view.accessibilityViewIsModal = true
+        window?.rootViewController = host
+        window?.isHidden = false
+        // Gesperrt darf auch eine angeschlossene Tastatur nichts mehr unter der Sperre bedienen
+        if lock.isLocked, let window, !window.isKeyWindow {
+            previous = window.windowScene?.keyWindow
+            previous?.endEditing(true)
+            window.makeKey()
+        }
     }
 }
 

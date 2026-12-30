@@ -370,8 +370,8 @@ async function insertItem(c: Client, p: Principal, invoiceId: string, partnerId:
 }
 const copyTax = (i: ItemRow) => ({ treatment: i.treatment!, category: i.tax_category!, rate: i.tax_rate!, note: i.tax_note, rule: i.tax_rule, version: i.tax_rules_version, reason: i.tax_reason });
 
-/** Folgebeleg mit umgekehrten Mengen; ein Storno nimmt frühere Korrekturen mit zurück. */
-export async function createFollowUp(c: Client, p: Principal, original: InvoiceRow, kind: "correction" | "cancellation", reason: string): Promise<string> {
+/** Folgebeleg mit umgekehrten Mengen; ein Storno nimmt frühere Korrekturen mit zurück. `pick` beschränkt eine Korrektur auf Teilmengen; ohne `net` rechnet die Menge den Betrag. */
+export async function createFollowUp(c: Client, p: Principal, original: InvoiceRow, kind: "correction" | "cancellation", reason: string, pick?: (i: { id: string; position: number }) => { quantity: string; net?: string } | null): Promise<string> {
   if (original.kind === "correction" || original.kind === "cancellation") throw new AppError(409, "INVOICE_FOLLOW_UP");
   const related = (await c.query("SELECT id, kind, status FROM invoice WHERE corrects_id = $1 AND status <> 'test' ORDER BY created_at", [original.id])).rows;
   if (related.some((r) => r.kind === "cancellation")) throw new AppError(409, "INVOICE_CANCELLED");
@@ -381,12 +381,15 @@ export async function createFollowUp(c: Client, p: Principal, original: InvoiceR
      SELECT tenant_id, $2, partner_id, title, reference_type, reference_id, reference_label, order_reference, customer_user, customer_cost_center, buyer_reference, format, ship_to_country, 0, discount_percent, bank_account_id, id, $3 FROM invoice WHERE id = $1 RETURNING id`, [original.id, kind, reason.trim()])).rows[0].id as string;
   let position = 1;
   for (const source of [original.id, ...(kind === "cancellation" ? related.map((r) => r.id as string) : [])])
-    for (const i of await loadItems(c, source))
+    for (const i of await loadItems(c, source)) {
+      const part = pick ? pick(i) : { quantity: i.quantity, net: i.net_amount };
+      if (!part) continue;
       await insertItem(c, p, id, original.partner_id, {
         // Abzüge der Schlussrechnung werden als gewöhnliche Zeilen zurückgenommen; kind bliebe sonst an den Abschlag gebunden
-        position: position++, kind: i.kind, deductsInvoiceId: i.deducts_invoice_id, productId: i.product_id, costCenterId: i.cost_center_id, correctsItemId: i.id, name: i.name, description: i.description, quantity: negate(i.quantity), unit: i.unit, unitCode: i.unit_code,
-        unitPrice: i.unit_price, discountPercent: i.discount_percent, netAmount: negate(i.net_amount), serviceFrom: i.from, serviceTo: i.to, taxClass: i.tax_class, supply: i.supply, tax: copyTax(i),
+        position: position++, kind: i.kind, deductsInvoiceId: i.deducts_invoice_id, productId: i.product_id, costCenterId: i.cost_center_id, correctsItemId: i.id, name: i.name, description: i.description, quantity: negate(part.quantity), unit: i.unit, unitCode: i.unit_code,
+        unitPrice: i.unit_price, discountPercent: i.discount_percent, ...(part.net === undefined ? {} : { netAmount: negate(part.net) }), serviceFrom: i.from, serviceTo: i.to, taxClass: i.tax_class, supply: i.supply, tax: copyTax(i),
       });
+    }
   await recalculate(c, p, id);
   return id;
 }

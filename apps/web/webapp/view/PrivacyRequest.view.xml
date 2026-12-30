@@ -1,20 +1,21 @@
 <mvc:View controllerName="nexora.web.controller.PrivacyRequest" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:core="sap.ui.core" xmlns:f="sap.f" xmlns:form="sap.ui.layout.form">
 	<IllustratedMessage visible="{= ${d>/state} === 'missing' }" illustrationType="sapIllus-PageNotFound" title="{i18n>notFoundTitle}" description="{i18n>notFoundText}"/>
-	<f:DynamicPage id="page" backgroundDesign="List" preserveHeaderStateOnScroll="false" visible="{= ${d>/state} !== 'missing' }">
+	<f:DynamicPage id="page" class="rcPage svPage" backgroundDesign="Standard" preserveHeaderStateOnScroll="false" visible="{= ${d>/state} !== 'missing' }">
 		<f:title><f:DynamicPageTitle>
-			<f:heading><Title text="{path: 'd>/x/kind', formatter: '.df.request'}: {d>/x/personName}" level="H1"/></f:heading>
+			<f:heading><HBox renderType="Bare" alignItems="Center" class="tkTitle"><Avatar src="sap-icon://shield" displaySize="Custom" customDisplaySize="2rem" displayShape="Square" backgroundColor="Accent6" decorative="true"/><Title text="{path: 'd>/x/kind', formatter: '.df.request'}: {d>/x/personName}" level="H1"/></HBox></f:heading>
 			<f:breadcrumbs><Breadcrumbs><Link text="{i18n>doc.privacy}" press=".onBack"/></Breadcrumbs></f:breadcrumbs>
-			<f:content><ObjectStatus text="{path: 'd>/x/status', formatter: '.df.requestStatus'}" state="{path: 'd>/x/status', formatter: '.df.requestStatusState'}"/></f:content>
+			<f:snappedContent><ObjectStatus text="{path: 'd>/x/status', formatter: '.df.requestStatus'}" state="{path: 'd>/x/status', formatter: '.df.requestStatusState'}"/></f:snappedContent>
 			<f:actions><Button id="closeCase" text="{i18n>doc.closeCase}" type="Emphasized" press=".onClose" visible="{= !!${d>/open} }"/><Button text="{i18n>doc.checkIdentity}" press=".onIdentity" visible="{= !!${d>/open} }"/><Button text="{i18n>doc.extend}" press=".onExtend" visible="{= !!${d>/mayExtend} }"/><Button text="{i18n>edit}" press=".onEdit" visible="{= !!${d>/open} }"/></f:actions>
 		</f:DynamicPageTitle></f:title>
 		<f:header><f:DynamicPageHeader pinnable="false"><VBox renderType="Bare" class="nxStack">
 			<HBox id="steps" renderType="Bare" class="nxPath" items="{path: 'd>/steps', templateShareable: false}"><Text text="{d>name}"><customData><core:CustomData key="state" value="{d>state}" writeToDom="true"/></customData></Text></HBox>
 			<FlexBox wrap="Wrap" class="nxTiles nxFacts">
-				<ObjectAttribute title="{i18n>number}" text="{d>/x/number}"/>
+				<ObjectStatus title="{i18n>number}" text="{d>/x/number}"/>
 				<ObjectStatus title="{i18n>doc.due}" text="{path: 'd>/x/dueOn', formatter: '.df.day'} {parts: ['d>/x/daysLeft', 'd>/x/status'], formatter: '.df.left'}" state="{parts: ['d>/x/daysLeft', 'd>/x/status'], formatter: '.df.leftState'}"/>
 				<ObjectStatus title="{i18n>doc.identityLabel}" text="{path: 'd>/x/identityStatus', formatter: '.df.identity'}" state="{path: 'd>/x/identityStatus', formatter: '.df.identityState'}"/>
-				<ObjectAttribute title="{i18n>assignee}" text="{path: 'd>/x/assigneeName', formatter: '.df.orDash'}"/>
-			</FlexBox>
+				<ObjectStatus title="{i18n>assignee}" text="{path: 'd>/x/assigneeName', formatter: '.df.orDash'}"/>
+					<ObjectStatus class="rcBig" title="{i18n>status}" text="{path: 'd>/x/status', formatter: '.df.requestStatus'}" state="{path: 'd>/x/status', formatter: '.df.requestStatusState'}"/>
+				</FlexBox>
 		</VBox></f:DynamicPageHeader></f:header>
 		<f:content>
 			<VBox renderType="Bare" class="nxWorkHost" busy="{= ${d>/state} === 'loading' }" busyIndicatorDelay="400"><VBox renderType="Bare" class="nxWork">

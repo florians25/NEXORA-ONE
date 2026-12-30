@@ -9,6 +9,10 @@ import { requirePrincipal } from "./auth.ts";
 import { idList } from "./rest.ts";
 import { code128 } from "./code128.ts";
 import { paperTenant } from "./supply/pdf.ts";
+import { shopPrice } from "./cash/price.ts";
+import { germanNumber, localDay } from "@nexora/domain";
+import { smallBusinessOn } from "./finance/invoices.ts";
+import { renderPriceLabels, SHEETS } from "./price-labels.ts";
 
 // Etiketten für Etikettendrucker: eine PDF-Seite je Etikett in der Größe des Materials, Codes als Vektor.
 
@@ -188,4 +192,28 @@ export async function labelsPlugin(app: FastifyInstance, { db, config }: { db: D
         .header("content-security-policy", "default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; frame-ancestors 'self'")
         .header("x-content-type-options", "nosniff").header("cache-control", "private, no-store").send(await renderLabels(labels, size, Number(q.copies)));
     });
+
+  app.get("/api/v1/labels/prices", {
+    config: { permission: "product.read" }, schema: { tags: ["labels"], summary: "Preisetiketten für den Laden: Bezeichnung, Endpreis mit Steuer und Strichcode für die Kasse, als PDF", querystring: { type: "object", additionalProperties: false, required: ["ids"], properties: {
+      ids: idList.properties.ids, format: { type: "string", pattern: `${FORMAT}|^(${Object.keys(SHEETS).join("|")})$`, default: "62x29", description: `Breite x Höhe in mm oder ein A4-Bogen: ${Object.keys(SHEETS).join(", ")}` }, copies: { type: "string", pattern: "^([1-9][0-9]?|100)$", default: "1" }, start: { type: "string", pattern: "^([1-9]|[1-5][0-9]|6[0-5])$", default: "1", description: "erster freier Platz auf dem Bogen" } } } },
+  }, async (req, reply) => {
+    const p = requirePrincipal(req), q = req.query as { ids: string; format: string; copies: string; start: string }, sheet = SHEETS[q.format], size = labelSize(q.format);
+    if (p.partnerId) throw new AppError(403, "FORBIDDEN");
+    if (!sheet && !size) throw new AppError(422, "VALIDATION", { issues: [{ field: "format", code: "INVALID_VALUE" }] });
+    if (sheet && Number(q.start) > sheet.columns * sheet.rows) throw new AppError(422, "VALIDATION", { issues: [{ field: "start", code: "INVALID_VALUE" }] });
+    const labels = await db.asPrincipal(p, async (c) => {
+      const { rows } = await c.query("SELECT id, number, name, gtin, unit, tax_class, sales_price::text FROM product WHERE id = ANY($1::uuid[]) ORDER BY number", [q.ids.split(",")]), day = localDay(Date.now(), "Europe/Berlin"), small = await smallBusinessOn(c, day), tenant = await paperTenant(c, p), out = [];
+      if (!rows.length) throw new AppError(404, "NOT_FOUND");
+      for (const r of rows) {
+        const gross = await shopPrice(c, r, day, small);
+        // Ein Etikett mit 0,00 € wäre eine falsche Auszeichnung
+        if (Number(gross) <= 0) throw new AppError(422, "LABEL_NO_PRICE", { hint: r.number });
+        out.push({ shop: tenant.name, name: r.name as string, number: r.number as string, code: (r.gtin || r.number) as string, price: `${germanNumber(gross, 2)} €`, note: `${small ? "Endpreis" : "inkl. MwSt."}${r.unit === "Stück" ? "" : ` je ${r.unit}`}` });
+      }
+      return out;
+    });
+    return reply.header("content-type", "application/pdf").header("content-disposition", 'inline; filename="Preisetiketten.pdf"')
+      .header("content-security-policy", "default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; frame-ancestors 'self'")
+      .header("x-content-type-options", "nosniff").header("cache-control", "private, no-store").send(await renderPriceLabels(labels, sheet ? { sheet, start: Number(q.start) - 1 } : { size: size! }, Number(q.copies), { regular: FONT, bold: BOLD }));
+  });
 }

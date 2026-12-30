@@ -81,11 +81,13 @@ async function solutions(c: Client, id: string) {
   if (!t) throw new AppError(404, "NOT_FOUND");
   const words = [...new Set((t.title as string).toLowerCase().split(/[^\p{L}\p{N}]+/u).filter((w) => w.length > 3))].slice(0, 20);
   const ref = `${TICKET_REF("t")}::jsonb || jsonb_build_object('resolution', t.resolution, 'resolvedAt', t.resolved_at, 'createdAt', t.created_at, 'own', t.partner_id = $2::uuid)`;
+  // Anteil der Wörter aus dem Betreff, die auch dort vorkommen: nachvollziehbar, keine Schätzung
+  const match = `jsonb_build_object('match', (SELECT round(100.0 * count(*) FILTER (WHERE position(w IN lower(t.title || ' ' || t.description)) > 0) / count(*))::int FROM unnest($5::text[]) w))`;
   const solved = words.length ? (await c.query(
-    `SELECT ${ref} AS r FROM task t, to_tsquery('german', $3) q
+    `SELECT ${ref} || ${match} AS r FROM task t, to_tsquery('german', $3) q
      WHERE t.id <> $1 AND t.status IN ('resolved', 'closed') AND t.duplicate_of IS NULL AND trim(t.resolution) <> '' AND to_tsvector('german', t.title || ' ' || t.description) @@ q
      ORDER BY t.partner_id = $2 DESC, t.category_id IS NOT DISTINCT FROM $4::uuid DESC, ts_rank(to_tsvector('german', t.title), q) DESC, t.resolved_at DESC LIMIT 5`,
-    [id, t.partner_id, words.map((w) => `'${w}':*`).join(" | "), t.category_id])).rows.map((r) => r.r) : [];
+    [id, t.partner_id, words.map((w) => `'${w}':*`).join(" | "), t.category_id, words])).rows.map((r) => r.r) : [];
   const person = t.contact_id ? (await c.query(`SELECT ${ref} AS r FROM task t WHERE t.id <> $1 AND t.partner_id = $2 AND t.contact_id = $3 ORDER BY t.created_at DESC LIMIT 5`, [id, t.partner_id, t.contact_id])).rows.map((r) => r.r) : [];
   return { solved, person };
 }

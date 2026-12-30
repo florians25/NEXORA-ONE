@@ -121,8 +121,13 @@ export default class TicketItsm {
 		(this.view.byId("steps") as VBox).addItem(steps);
 		(this.view.byId("stepsTab") as IconTabFilter).setVisible(true);
 		const groups = await fragment("TicketItsmSide") as VBox;
-		groups.getItems().forEach((card, i) => foldCard(this.view, `itm${i}`, card as VBox, i < 2));
-		side.insertItem(groups, side.indexOfItem(this.view.byId("detailCard") as Control));
+		const cards = groups.getItems() as VBox[], rail = this.view.byId("rail") as VBox;
+		cards.forEach((card, i) => {
+			foldCard(this.view, `itm${i}`, card, true);
+			card.setModel(this.model, "i");
+			if (i) rail.insertItem(card, rail.indexOfItem(this.view.byId("otherCard") as Control)); else side.insertItem(card, side.indexOfItem(this.view.byId("datesCard") as Control));
+		});
+		view.addDependent(groups);
 		if (this.can("ticket.write")) (this.view.byId("send")!.getParent()!.getParent() as HBox).insertItem(new Button(view.createId("itmReply"), { text: this.text("itm.replyTemplates"), icon: "sap-icon://text-align-justified", type: "Transparent", ariaHasPopup: "Menu", press: (event) => void this.onReplyTemplates(event.getSource()) }), 1);
 	}
 

@@ -20469,6 +20469,146 @@
         }
       }
     },
+    "/api/v1/cash/receipts/{id}/link": {
+      "post": {
+        "summary": "Link und QR-Code, mit dem der Kunde seinen Bon ohne Anmeldung lädt",
+        "tags": [
+          "cash"
+        ],
+        "description": "Gilt 30 Tage ab dem ersten Aufruf und öffnet nur diesen Bon.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/receipt-link/open": {
+      "post": {
+        "summary": "Kassenbon zum Link des Kunden",
+        "tags": [
+          "cash"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "token"
+                ],
+                "properties": {
+                  "token": {
+                    "type": "string",
+                    "pattern": "^[\\w-]{43}$"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "company": {
+                      "type": "string"
+                    },
+                    "number": {
+                      "type": "string"
+                    },
+                    "finishedAt": {
+                      "type": "string"
+                    },
+                    "gross": {
+                      "type": "string"
+                    },
+                    "discount": {
+                      "type": "string"
+                    },
+                    "training": {
+                      "type": "boolean"
+                    },
+                    "lines": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "name": {
+                            "type": "string"
+                          },
+                          "quantity": {
+                            "type": "string"
+                          },
+                          "unit": {
+                            "type": "string"
+                          },
+                          "gross": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/receipt-link/file": {
+      "post": {
+        "summary": "Derselbe Bon als PDF",
+        "tags": [
+          "cash"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "token"
+                ],
+                "properties": {
+                  "token": {
+                    "type": "string",
+                    "pattern": "^[\\w-]{43}$"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
     "/api/v1/cash/registers": {
       "get": {
         "summary": "Kassen mit Zustand",
@@ -20564,6 +20704,20 @@
                   "receiptFooter": {
                     "type": "string",
                     "maxLength": 500
+                  },
+                  "receiptLink": {
+                    "type": "string",
+                    "maxLength": 300,
+                    "pattern": "^(https?://[^\\s]+)?$",
+                    "description": "Adresse als QR-Code auf dem Bon; leer = keiner"
+                  },
+                  "receiptLinkText": {
+                    "type": "string",
+                    "maxLength": 80
+                  },
+                  "receiptDownload": {
+                    "type": "boolean",
+                    "description": "Kunden laden ihren Bon über einen QR-Code auf der Kundenanzeige"
                   },
                   "reportedOn": {
                     "type": [
@@ -20921,7 +21075,7 @@
     },
     "/api/v1/cash/invoices": {
       "get": {
-        "summary": "Offene Ausgangsrechnungen nach Nummer oder Kunde",
+        "summary": "Offene Ausgangsrechnungen nach Rechnungs-, Auftrags- oder Reparaturnummer und Kunde; ohne Suchtext die neuesten",
         "tags": [
           "cash"
         ],
@@ -21067,6 +21221,11 @@
                     "pattern": "^\\d{1,10}(\\.\\d{1,2})?$",
                     "description": "bar gegeben"
                   },
+                  "card": {
+                    "type": "string",
+                    "pattern": "^\\d{1,10}(\\.\\d{1,2})?$",
+                    "description": "geteilte Zahlung: Teil, der bei payment = cash am Kartengerät bezahlt wird"
+                  },
                   "items": {
                     "type": "array",
                     "minItems": 1,
@@ -21075,13 +21234,13 @@
                       "type": "object",
                       "additionalProperties": false,
                       "required": [
-                        "productId",
                         "quantity"
                       ],
                       "properties": {
                         "productId": {
                           "type": "string",
-                          "format": "uuid"
+                          "format": "uuid",
+                          "description": "fehlt bei einer freien Position; dann sind name, gross und taxClass nötig"
                         },
                         "quantity": {
                           "type": "string",
@@ -21099,9 +21258,51 @@
                         "discountPercent": {
                           "type": "string",
                           "pattern": "^\\d{1,3}(\\.\\d{1,2})?$"
+                        },
+                        "discountGross": {
+                          "type": "string",
+                          "pattern": "^\\d{1,10}(\\.\\d{1,2})?$",
+                          "description": "Nachlass als Betrag mit Steuer auf die ganze Position; nicht zusammen mit discountPercent"
+                        },
+                        "name": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200,
+                          "description": "Text auf Bon und Rechnung, bei Artikeln statt der Bezeichnung"
+                        },
+                        "gross": {
+                          "type": "string",
+                          "pattern": "^\\d{1,10}(\\.\\d{1,2})?$",
+                          "description": "Preis je Einheit mit Steuer, bei Artikeln statt des Artikelpreises. Belege rechnen von netto; die Vorschau nennt den genauen Betrag."
+                        },
+                        "taxClass": {
+                          "type": "string",
+                          "enum": [
+                            "standard",
+                            "reduced"
+                          ]
+                        },
+                        "unit": {
+                          "type": "string",
+                          "maxLength": 20
                         }
                       }
                     }
+                  },
+                  "discount": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "percent": {
+                        "type": "string",
+                        "pattern": "^\\d{1,3}(\\.\\d{1,2})?$"
+                      },
+                      "gross": {
+                        "type": "string",
+                        "pattern": "^\\d{1,10}(\\.\\d{1,2})?$"
+                      }
+                    },
+                    "description": "Nachlass auf den ganzen Verkauf nach den Nachlässen der Positionen: entweder percent oder gross (Betrag mit Steuer)"
                   }
                 }
               }
@@ -21207,6 +21408,11 @@
                     "pattern": "^\\d{1,10}(\\.\\d{1,2})?$",
                     "description": "bar gegeben"
                   },
+                  "card": {
+                    "type": "string",
+                    "pattern": "^\\d{1,10}(\\.\\d{1,2})?$",
+                    "description": "geteilte Zahlung: Teil, der bei payment = cash am Kartengerät bezahlt wird"
+                  },
                   "items": {
                     "type": "array",
                     "minItems": 1,
@@ -21215,13 +21421,13 @@
                       "type": "object",
                       "additionalProperties": false,
                       "required": [
-                        "productId",
                         "quantity"
                       ],
                       "properties": {
                         "productId": {
                           "type": "string",
-                          "format": "uuid"
+                          "format": "uuid",
+                          "description": "fehlt bei einer freien Position; dann sind name, gross und taxClass nötig"
                         },
                         "quantity": {
                           "type": "string",
@@ -21239,9 +21445,51 @@
                         "discountPercent": {
                           "type": "string",
                           "pattern": "^\\d{1,3}(\\.\\d{1,2})?$"
+                        },
+                        "discountGross": {
+                          "type": "string",
+                          "pattern": "^\\d{1,10}(\\.\\d{1,2})?$",
+                          "description": "Nachlass als Betrag mit Steuer auf die ganze Position; nicht zusammen mit discountPercent"
+                        },
+                        "name": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200,
+                          "description": "Text auf Bon und Rechnung, bei Artikeln statt der Bezeichnung"
+                        },
+                        "gross": {
+                          "type": "string",
+                          "pattern": "^\\d{1,10}(\\.\\d{1,2})?$",
+                          "description": "Preis je Einheit mit Steuer, bei Artikeln statt des Artikelpreises. Belege rechnen von netto; die Vorschau nennt den genauen Betrag."
+                        },
+                        "taxClass": {
+                          "type": "string",
+                          "enum": [
+                            "standard",
+                            "reduced"
+                          ]
+                        },
+                        "unit": {
+                          "type": "string",
+                          "maxLength": 20
                         }
                       }
                     }
+                  },
+                  "discount": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "percent": {
+                        "type": "string",
+                        "pattern": "^\\d{1,3}(\\.\\d{1,2})?$"
+                      },
+                      "gross": {
+                        "type": "string",
+                        "pattern": "^\\d{1,10}(\\.\\d{1,2})?$"
+                      }
+                    },
+                    "description": "Nachlass auf den ganzen Verkauf nach den Nachlässen der Positionen: entweder percent oder gross (Betrag mit Steuer)"
                   }
                 }
               }
@@ -21310,6 +21558,10 @@
                     ]
                   },
                   "tendered": {
+                    "type": "string",
+                    "pattern": "^\\d{1,10}(\\.\\d{1,2})?$"
+                  },
+                  "card": {
                     "type": "string",
                     "pattern": "^\\d{1,10}(\\.\\d{1,2})?$"
                   }
@@ -21472,6 +21724,298 @@
             "required": true
           }
         ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/cash/registers/{id}/receipts/{receiptId}/return": {
+      "put": {
+        "summary": "Einzelne Positionen zurücknehmen: Rechnungskorrektur, Geld und Ware zurück",
+        "tags": [
+          "cash"
+        ],
+        "description": "Der Verkauf bleibt bestehen; mehrere Rückgaben sind möglich, zusammen nie mehr als verkauft.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "receiptId",
+                  "reason",
+                  "payment",
+                  "items"
+                ],
+                "properties": {
+                  "receiptId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "reason": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 500
+                  },
+                  "goods": {
+                    "type": "string",
+                    "enum": [
+                      "available",
+                      "defective"
+                    ]
+                  },
+                  "payment": {
+                    "type": "string",
+                    "enum": [
+                      "cash",
+                      "card"
+                    ],
+                    "description": "wie das Geld zurückgeht"
+                  },
+                  "items": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 100,
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "position",
+                        "quantity"
+                      ],
+                      "properties": {
+                        "position": {
+                          "type": "integer",
+                          "minimum": 1
+                        },
+                        "quantity": {
+                          "type": "string",
+                          "pattern": "^\\d{1,11}(\\.\\d{1,3})?$",
+                          "description": "Menge als Zeichenkette, bis zu drei Nachkommastellen"
+                        },
+                        "serials": {
+                          "type": "array",
+                          "maxItems": 500,
+                          "items": {
+                            "type": "string",
+                            "maxLength": 100
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "receiptId",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/cash/receipts/{id}/mail": {
+      "post": {
+        "summary": "Bon als PDF per E-Mail senden; derselbe Vorgang sendet nur einmal",
+        "tags": [
+          "cash"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "operationId",
+                  "recipient"
+                ],
+                "properties": {
+                  "operationId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "recipient": {
+                    "type": "string",
+                    "minLength": 3,
+                    "maxLength": 254
+                  },
+                  "confirmUndeliverable": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/cash/registers/{id}/report": {
+      "get": {
+        "summary": "Umsatz eines Zeitraums nach Stunde, Tag, Warengruppe, Artikel und Bedienung",
+        "tags": [
+          "cash"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "in": "query",
+            "name": "from",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "in": "query",
+            "name": "to",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/cash/pin": {
+      "get": {
+        "summary": "Ist für den eigenen Zugang eine PIN festgelegt?",
+        "tags": [
+          "cash"
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      },
+      "put": {
+        "summary": "Eigene PIN festlegen; verlangt eine frische Anmeldung",
+        "tags": [
+          "cash"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "pin"
+                ],
+                "properties": {
+                  "pin": {
+                    "type": "string",
+                    "pattern": "^\\d{4,8}$"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      },
+      "delete": {
+        "summary": "Eigene PIN löschen",
+        "tags": [
+          "cash"
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/cash/unlock": {
+      "post": {
+        "summary": "PIN prüfen; nach fünf falschen Eingaben endet die Anmeldung dieses Geräts",
+        "tags": [
+          "cash"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "pin"
+                ],
+                "properties": {
+                  "pin": {
+                    "type": "string",
+                    "pattern": "^\\d{4,8}$"
+                  }
+                }
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "Default Response"
@@ -22593,8 +23137,7 @@
                 "additionalProperties": false,
                 "required": [
                   "holder",
-                  "iban",
-                  "verifiedNote"
+                  "iban"
                 ],
                 "properties": {
                   "holder": {
@@ -22612,9 +23155,8 @@
                   },
                   "verifiedNote": {
                     "type": "string",
-                    "minLength": 3,
                     "maxLength": 500,
-                    "description": "Woher die Angabe stammt und wie sie geprüft wurde"
+                    "description": "Freiwillig: woher die Angabe stammt"
                   }
                 }
               }
@@ -34219,6 +34761,30 @@
         }
       }
     },
+    "/api/v1/deliveries/{id}/pick-list": {
+      "get": {
+        "summary": "Kommissionierliste einer noch nicht gebuchten Lieferung als PDF, nach Lagerplatz sortiert",
+        "tags": [
+          "deliveries"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
     "/api/v1/deliveries/{id}/pdf": {
       "get": {
         "summary": "Festgeschriebener Lieferschein, vorher als Entwurf",
@@ -43631,6 +44197,62 @@
             "in": "query",
             "name": "copies",
             "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/labels/prices": {
+      "get": {
+        "summary": "Preisetiketten für den Laden: Bezeichnung, Endpreis mit Steuer und Strichcode für die Kasse, als PDF",
+        "tags": [
+          "labels"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f-]{36}(,[0-9a-f-]{36}){0,99}$"
+            },
+            "in": "query",
+            "name": "ids",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]{1,2}x[1-9][0-9]{0,2}$|^(a4-24|a4-40|a4-65)$",
+              "default": "62x29"
+            },
+            "in": "query",
+            "name": "format",
+            "required": false,
+            "description": "Breite x Höhe in mm oder ein A4-Bogen: a4-24, a4-40, a4-65"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^([1-9][0-9]?|100)$",
+              "default": "1"
+            },
+            "in": "query",
+            "name": "copies",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^([1-9]|[1-5][0-9]|6[0-5])$",
+              "default": "1"
+            },
+            "in": "query",
+            "name": "start",
+            "required": false,
+            "description": "erster freier Platz auf dem Bogen"
           }
         ],
         "responses": {
@@ -53171,6 +53793,7 @@
                 "purchase_order_cancelled",
                 "supplier_inquiry_cancelled",
                 "service_report_sent",
+                "cash_receipt_sent",
                 "time_sheet_sent",
                 "staff_workflow",
                 "customer_workflow",
@@ -53179,6 +53802,8 @@
                 "customer_visit_moved",
                 "customer_visit_cancelled",
                 "customer_visit_reminder",
+                "customer_visit_on_the_way",
+                "customer_visit_delayed",
                 "customer_repair_estimate",
                 "customer_repair_ready",
                 "customer_repair_pickup",
@@ -53258,6 +53883,7 @@
                 "purchase_order_cancelled",
                 "supplier_inquiry_cancelled",
                 "service_report_sent",
+                "cash_receipt_sent",
                 "time_sheet_sent",
                 "staff_workflow",
                 "customer_workflow",
@@ -53266,6 +53892,8 @@
                 "customer_visit_moved",
                 "customer_visit_cancelled",
                 "customer_visit_reminder",
+                "customer_visit_on_the_way",
+                "customer_visit_delayed",
                 "customer_repair_estimate",
                 "customer_repair_ready",
                 "customer_repair_pickup",
@@ -53372,6 +54000,7 @@
                 "purchase_order_cancelled",
                 "supplier_inquiry_cancelled",
                 "service_report_sent",
+                "cash_receipt_sent",
                 "time_sheet_sent",
                 "staff_workflow",
                 "customer_workflow",
@@ -53380,6 +54009,8 @@
                 "customer_visit_moved",
                 "customer_visit_cancelled",
                 "customer_visit_reminder",
+                "customer_visit_on_the_way",
+                "customer_visit_delayed",
                 "customer_repair_estimate",
                 "customer_repair_ready",
                 "customer_repair_pickup",
@@ -53975,7 +54606,7 @@
                   "disabledEvents": {
                     "type": "array",
                     "uniqueItems": true,
-                    "maxItems": 9,
+                    "maxItems": 11,
                     "items": {
                       "type": "string",
                       "enum": [
@@ -53984,6 +54615,8 @@
                         "visit_moved",
                         "visit_cancelled",
                         "visit_reminder",
+                        "visit_on_the_way",
+                        "visit_delayed",
                         "repair_estimate",
                         "repair_ready",
                         "repair_pickup",
@@ -57852,6 +58485,8 @@
                       "order.asset",
                       "order.update",
                       "order.status",
+                      "order.notify",
+                      "order.followup",
                       "item.create",
                       "item.update",
                       "position.create",
@@ -57896,6 +58531,31 @@
             }
           }
         },
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/mobile/customers/{id}": {
+      "get": {
+        "summary": "Kundenakte für unterwegs",
+        "tags": [
+          "mobile"
+        ],
+        "description": "Ansprechpartner, Standorte, offene und letzte Einsätze; Tickets, Geräte, Kontingente und offene Posten nur mit dem jeweiligen Leserecht. Verlangt zusätzlich partner.read.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
         "responses": {
           "200": {
             "description": "Default Response"

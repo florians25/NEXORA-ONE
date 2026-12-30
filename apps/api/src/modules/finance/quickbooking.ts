@@ -1,4 +1,4 @@
-import { add, compare, isIban, mentionsItem, namesDocument, normalizeIban, pickRule, receiptFits, suggestMatches, sureMatch, TAX_KEYS, type BankEntry, type BookingRule, type Issue, type OpenItemInfo } from "@nexora/domain";
+import { add, compare, mentionsItem, namesDocument, normalizeIban, pickRule, receiptFits, suggestMatches, sureMatch, TAX_KEYS, type BankEntry, type BookingRule, type Issue, type OpenItemInfo } from "@nexora/domain";
 import type { FastifyInstance } from "fastify";
 import type { Client, Database, Principal } from "../../db.ts";
 import { AppError, validationError } from "../../errors.ts";
@@ -173,7 +173,6 @@ export function quickBookingRoutes(app: FastifyInstance, { db }: { db: Database 
   };
   const values = async (c: Client, b: RuleInput) => {
     const issues: Issue[] = [], iban = normalizeIban(b.iban ?? ""), min = b.amountMin ?? null, max = b.amountMax ?? null;
-    if (iban && !isIban(iban)) issues.push({ field: "iban", code: "INVALID_IBAN" });
     if (!iban && !b.counterparty?.trim() && !b.purpose?.trim()) issues.push({ field: "counterparty", code: "BOOKING_RULE_CONDITION" });
     if (min?.startsWith("-")) issues.push({ field: "amountMin", code: "INVALID_VALUE" });
     if (max !== null && Number(max) < Number(min ?? "0")) issues.push({ field: "amountMax", code: "INVALID_VALUE" });

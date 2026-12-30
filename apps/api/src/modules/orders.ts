@@ -290,7 +290,7 @@ export const orders: Model = {
   TimeSettings: {
     name: "TimeSettings", type: "TimeSetting", table: "time_settings", versioned: true, permissions: { read: "order.internal", update: "tenant.write" }, search: [], defaultOrder: "ID",
     properties: {
-      ...id, RoundingMinutes: int("rounding_minutes"), RoundingMode: text("rounding_mode", 10), MinimumMinutes: int("minimum_minutes"), ForgottenAfterMinutes: int("forgotten_after_minutes"), ...stamps,
+      ...id, RoundingMinutes: int("rounding_minutes"), RoundingMode: text("rounding_mode", 10), MinimumMinutes: int("minimum_minutes"), ForgottenAfterMinutes: int("forgotten_after_minutes"), AutoRelease: flag("auto_release"), AutoReleaseMinutes: int("auto_release_minutes"), AutoDraft: flag("auto_draft"), ...stamps,
     },
     navigations: {},
   },

@@ -83,10 +83,10 @@ export default abstract class LinePage<Editor extends Lines<Row>, Row extends Ed
 		const data = this.model.getData() as Record<string, unknown>;
 		return Object.fromEntries(Object.keys(JSON.parse(this.before) as object).map((key) => [key, data[key]])) as Fields;
 	}
-	/** Erst nach dem Zeichnen; Textzeilen haben keine Menge */
+	/** Erst nach dem Zeichnen; Textzeilen haben keine Menge. Wer schon in einem Feld steht, behält es, sonst landete die Eingabe im falschen. */
 	private focusFirst() {
 		if (!this.lines.isEditable()) return;
-		setTimeout(() => { const input = this.isNew ? undefined : this.field(this.first); (input?.getDomRef() ? input : this.field("name")).focus(); }, 60);
+		setTimeout(() => { if (document.activeElement instanceof HTMLInputElement && this.page?.getDomRef()?.contains(document.activeElement)) return; const input = this.isNew ? undefined : this.field(this.first); (input?.getDomRef() ? input : this.field("name")).focus(); }, 60);
 	}
 	protected field(id: string) { return Fragment.byId(this.lines.host.getView()!.createId("line"), id) as Input; }
 	/** Prüft Pflichtfelder und Zahlen; Meldungen stehen am Feld. */

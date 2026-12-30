@@ -1,0 +1,18 @@
+<core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core">
+	<!-- Einzelheiten eines Termins auf der Einsatztafel; Modell „v“ -->
+	<Popover id="visit" title="{v>/when}" placement="Auto" contentWidth="22rem" class="sapUiContentPadding">
+		<VBox renderType="Bare" class="dpVisit">
+			<Title text="{v>/title}" level="H3" wrapping="true"/>
+			<HBox renderType="Bare" wrap="Wrap" class="nxRow"><ObjectStatus inverted="true" text="{v>/statusText}" state="{v>/statusState}"/><ObjectStatus inverted="true" text="{path: 'v>/priority', formatter: '.formatter.priority'}" state="{path: 'v>/priority', formatter: '.formatter.priorityState'}"/><ObjectStatus inverted="true" text="{v>/typeText}" state="{v>/typeState}"/></HBox>
+			<VBox renderType="Bare" class="tkField"><Label text="{i18n>dispatch.order}"/><Link text="{v>/number}" press=".onVisitOrder"/></VBox>
+			<VBox renderType="Bare" class="tkField"><Label text="{i18n>customer}"/><Text text="{v>/partner}"/></VBox>
+			<VBox renderType="Bare" class="tkField" visible="{= !!${v>/address} }"><Label text="{i18n>dispatch.address}"/><Text text="{v>/address}"/></VBox>
+			<VBox renderType="Bare" class="tkField" visible="{= !!${v>/contact} }"><Label text="{i18n>contact}"/><Text text="{v>/contact}"/></VBox>
+			<VBox renderType="Bare" class="tkField" visible="{= !!${v>/phone} }"><Label text="{i18n>phone}"/><Link text="{v>/phone}" href="{v>/tel}"/></VBox>
+			<VBox renderType="Bare" class="tkField"><Label text="{i18n>appt.technicians}"/><Text text="{v>/people}"/></VBox>
+			<VBox renderType="Bare" class="tkField" visible="{= !!${v>/note} }"><Label text="{i18n>appt.note}"/><Text text="{v>/note}"/></VBox>
+			<VBox renderType="Bare" class="tkField" visible="{= !!${v>/overrideReason} }"><Label text="{i18n>appt.overrideReason}"/><Text text="{v>/overrideReason}"/></VBox>
+		</VBox>
+		<footer><OverflowToolbar><ToolbarSpacer/><Button text="{i18n>order.open}" press=".onVisitOrder"/><Button text="{i18n>appt.move}" type="Emphasized" press=".onVisitMove" visible="{v>/movable}"/></OverflowToolbar></footer>
+	</Popover>
+</core:FragmentDefinition>

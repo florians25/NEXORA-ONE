@@ -14,6 +14,7 @@
 - **Bestellt für** Lager, Kundenauftrag oder Reparatur: Beim Anlegen gewählt, stehen die fehlenden Artikel schon in der Bestellung. Der Bezug steht an Liste, Kopf, Position und im Wareneingang.
 - **Zuordnung beim Eingang**: Ware geht auch in Teilmengen an den Auftrag, die Reparatur oder den Serviceauftrag, für den sie bestellt wurde. Teilen sich mehrere eine Position, zählt der früheste Bedarfstermin. Storno nimmt die Zuordnung zurück.
 - **Wareneingang** mit Seriennummern, Chargen, Befund, Prüfung über Quarantäne, Rücknahme und Rücksendung an den Lieferanten.
+- **Preisetiketten** für den Laden (Artikel, Artikelliste, Bestand): Bezeichnung, Endpreis mit Steuer und Strichcode für die Kasse, einzeln auf Etiketten und P-touch-Band oder auf A4-Bögen mit 24, 40 oder 65 Stück ab dem ersten freien Platz. Der Preis ist derselbe, den die Kasse berechnet. Strichcode ist die GTIN, sonst die Artikelnummer.
 - **Aufkleber für Teile** einer Reparatur oder eines Serviceauftrags direkt nach dem Wareneingang, siehe [Werkstatt](werkstatt-und-wartung.md#etiketten).
 - **Anlieferungen** zu einer Bestellung: Termin, Lieferscheinnummer, Sendung und Packstücke anmelden, auf mehrere Termine teilen, direkt vereinnahmen. Sichtbar an Bestellung und Kundenauftrag.
 - **Teillieferungen und Liefersplit**: mehrere geplante Lieferungen je Kundenauftrag nebeneinander, Aufteilung nach Menge oder Lagerort, geplanter Tag mit Überfälligkeit, Restmengen schließen und wieder öffnen, Vorgabe „nur komplett liefern“. Der Lieferschein nennt bei Teillieferungen bestellte, gelieferte und offene Menge.
@@ -66,6 +67,7 @@ Alle Tabellen haben `tenant_id`, Row Level Security, zusammengesetzte Fremdschl�
 - **Gleichzeitige Entnahmen** laufen über gesperrte Bestandszeilen; der Bestand kann nicht negativ werden. Wiederholte Buchungen erkennt der Server an der Vorgangsnummer.
 - **Direktlieferung**: Der Eingang bucht nach Transit und zugleich die Lieferung an den Kunden.
 - **Ware für einen Kundenauftrag** wird beim Eingang automatisch reserviert.
+- **Kommissionierliste** als PDF mit Strichcode für noch nicht gebuchte Lieferungen, nach Lagerplatz sortiert (Knopf an der Lieferung).
 - **Kommissionierung** nimmt je Position auch mehrere Entnahmeorte und andere Exemplare als geplant an. Weniger als geplant verlangt einen Grund; er steht in der internen Notiz, der Rest bleibt am Auftrag offen. Oberfläche und App nutzen dieselben Funktionen.
 - **Jede Lieferung hat einen Kundenauftrag.** Wer ohne liefert, bekommt ihn im Hintergrund mit den hinterlegten Kundenpreisen; so laufen Bestand, Abrechnung und Rücknahme überall gleich. Das verlangt `stock.write` und `sales.write`. Wird der Lieferentwurf verworfen, ist auch dieser Auftrag storniert. Rabatte des Auftrags sind im abrechenbaren Einzelpreis enthalten.
 - **Eingeplante Mengen** offener Lieferentwürfe sind für weitere Lieferungen desselben Auftrags vergeben. Ohne genannten Lagerort nimmt der Server erst Reserviertes, dann freien Bestand.

@@ -59,9 +59,11 @@ test("Import: fehlerhafte Zeile, korrigierte Datei, importieren und exportieren"
 
 /** Auswahl per Tastatur: Der sichtbare Text liegt über dem eigentlichen Listenfeld */
 async function choose(page: Page, name: string) {
-  await page.getByRole("combobox", { name: "Was übernehmen Sie?" }).focus();
-  await page.keyboard.press("F4");
-  await page.getByRole("option", { name, exact: true }).click();
+  await expect(async () => {
+    await page.getByRole("combobox", { name: "Was übernehmen Sie?" }).focus();
+    await page.keyboard.press("F4");
+    await page.getByRole("option", { name, exact: true }).click({ timeout: 3_000 });
+  }).toPass({ timeout: 20_000 });
   await expect(page.getByRole("listbox")).toHaveCount(0);
 }
 

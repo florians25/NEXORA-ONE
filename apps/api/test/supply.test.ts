@@ -466,6 +466,9 @@ describe("Lieferung und Retoure", () => {
     expect(await reserve(b.doc)).toMatchObject({ missing: "2.000" });
     const d = await ok(act(nord, "deliveries", { salesDocumentId: b.doc, items: [{ salesItemId: b.items[0], quantity: "2", locationId: main }] }));
     expect(await code(act(nord, `deliveries/${d.id}/post`))).toEqual([409, "STOCK_INSUFFICIENT"]);
+    const list = await nord.raw("GET", `${R}/deliveries/${d.id}/pick-list`);
+    expect([list.statusCode, list.rawPayload.subarray(0, 4).toString()]).toEqual([200, "%PDF"]);
+    expect((await mara.raw("GET", `${R}/deliveries/${d.id}/pick-list`)).statusCode).toBe(403);
     expect(await ok(act(nord, `fulfilment/${a.doc}/release`), 200)).toEqual({ released: 1 });
     await ok(act(nord, `deliveries/${d.id}/post`), 200);
   });

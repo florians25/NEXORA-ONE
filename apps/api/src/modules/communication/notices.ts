@@ -84,6 +84,60 @@ async function tellCustomer(c: Client, config: Config, a: Visit, kind: Extract<C
     }),
   });
 }
+/** Hinweise anderer Personen und deren Einstellungen sieht nur der Hintergrunddienst; dieselbe Transaktion arbeitet kurz ohne Benutzer. */
+async function inBackground<T>(c: Client, fn: () => Promise<T>): Promise<T> {
+  const actor = (await c.query("SELECT current_setting('app.user_id', true) AS id")).rows[0].id as string | null;
+  await c.query("SELECT set_config('app.user_id', '', true)");
+  const result = await fn();
+  await c.query("SELECT set_config('app.user_id', $1, true)", [actor ?? ""]);
+  return result;
+}
+/** Wie es mit einer Meldung von unterwegs ausging; der Postausgang kennt den weiteren Weg der E-Mail. */
+export type VisitOutcome = "queued" | "recorded" | "suppressed" | "portal" | "off" | "disabled" | "opted_out" | "no_address";
+export interface VisitNews { id: string; orderId: string; kind: "on_the_way" | "delayed"; minutes: number | null; at: Date }
+/** Schlüssel im Postausgang; darüber findet der Arbeitsstand den Stand der Zustellung. */
+export const visitNewsKey = (id: string) => `visit-news:${id}`;
+
+/**
+ * „Wir sind unterwegs“ oder „Wir verspäten uns“, ausgelöst von der Einsatzkraft. Sagt ehrlich, ob den Kunden etwas erreicht:
+ * über E-Mail, nur im Kundenportal oder gar nicht.
+ */
+export async function tellVisitNews(c: Client, config: Config, { id, orderId, kind, minutes, at }: VisitNews): Promise<{ outcome: VisitOutcome; arrival: Date | null }> {
+  const s = await loadNotices(c), settings = await loadSettings(c);
+  const o = (await c.query(
+    `SELECT o.tenant_id, o.partner_id, o.contact_id, o.task_id, o.number, o.title, b.name AS partner, b.email AS partner_email, coalesce(concat_ws(', ', nullif(s.street, ''), nullif(trim(s.postal_code || ' ' || s.city), '')), '') AS place
+     FROM service_order o JOIN business_partner b ON b.id = o.partner_id LEFT JOIN site s ON s.id = o.site_id WHERE o.id = $1`, [orderId])).rows[0] as Pick<Visit, "tenant_id" | "partner_id" | "contact_id" | "task_id" | "number" | "title" | "partner" | "place"> & { partner_email: string };
+  // Um welchen Termin es geht: der heutige, der jetzt am nächsten liegt
+  const visit: { starts_at: Date; ends_at: Date } | undefined = (await c.query(
+    `SELECT starts_at, ends_at FROM appointment WHERE order_id = $1 AND status = 'planned' AND (starts_at AT TIME ZONE $2)::date = (now() AT TIME ZONE $2)::date ORDER BY abs(extract(epoch FROM starts_at - now())), id LIMIT 1`, [orderId, s.time_zone])).rows[0];
+  if (kind === "delayed" && !visit) throw new AppError(409, "VISIT_NOT_TODAY");
+  const shift = (minutes ?? 0) * 60_000, now = new Date();
+  // Eine Verspätung zählt ab dem vereinbarten Beginn, aber nie in die Vergangenheit
+  const arrival = kind === "delayed" ? new Date(Math.max(visit!.starts_at.getTime() + shift, now.getTime())) : minutes ? new Date(Math.max(at.getTime() + shift, now.getTime())) : null;
+  if (s.disabled_events.includes(`visit_${kind}`)) return { outcome: "disabled", arrival };
+
+  const found = await customerOf(c, o, "order.read"), key = visitNewsKey(id), start = arrival ?? now;
+  // Ohne Ansprechpartner gilt die Adresse des Kunden selbst
+  const people = found.people.length || !o.partner_email ? found.people : [{ userId: null, email: o.partner_email, name: o.partner, language: null }];
+  const time = kind === "delayed" ? { starts_at: start, ends_at: new Date(start.getTime() + visit!.ends_at.getTime() - visit!.starts_at.getTime()) } : { starts_at: start, ends_at: start };
+  const clock = (at: Date, language: MailLanguage) => new Intl.DateTimeFormat(locale(language), { hour: "2-digit", minute: "2-digit", timeZone: s.time_zone }).format(at);
+  await inBackground(c, () => notify(c, {
+    event: "visit", key, tenantId: o.tenant_id, settings, config, template: `customer_visit_${kind}`, partnerId: o.partner_id, mailOnly: found.mailOnly, people,
+    task: o.task_id ? { id: o.task_id, partnerId: o.partner_id } : undefined,
+    data: { kind, number: o.number, title: o.title, startsAt: time.starts_at.toISOString(), endsAt: time.ends_at.toISOString(), route: `visits/${orderId}` },
+    values: (language) => ({
+      "company.name": s.company, "customer.name": o.partner, "order.number": o.number, "order.title": o.title, "visit.place": o.place || NONE,
+      "visit.arrival": !arrival ? pick(["in Kürze", "shortly"], language) : language === "en" ? `around ${clock(arrival, language)}` : `gegen ${clock(arrival, language)} Uhr`,
+      "visit.time": visit ? periodText(visit.starts_at, visit.ends_at, language, s.time_zone) : NONE, "visit.delay": pick([`${minutes} Minuten`, `${minutes} minutes`], language), "portal.url": portalUrl(config, `visits/${orderId}`),
+    }),
+  }));
+  const mail = (await c.query("SELECT status FROM mail_outbound WHERE event_key = $1 LIMIT 1", [key])).rows[0]?.status as "queued" | "recorded" | "suppressed" | undefined;
+  if (mail) return { outcome: mail, arrival };
+  if (!people[0]?.email) return { outcome: "no_address", arrival };
+  const { userId } = people[0];
+  const inPortal = userId && await inBackground(c, async () => (await c.query("SELECT 1 FROM notification WHERE event_key = $1 AND user_id = $2", [key, userId])).rowCount);
+  return { outcome: inPortal ? "portal" : effectiveMode(settings, config) === "off" ? "off" : "opted_out", arrival };
+}
 const CHANGE: Record<"assigned" | "changed" | "cancelled" | "proposed", [string, string]> = { assigned: ["Einsatz zugewiesen", "Assignment received"], changed: ["Einsatz geändert", "Assignment changed"], cancelled: ["Einsatz abgesagt", "Assignment cancelled"], proposed: ["Terminvorschlag", "Suggested time"] };
 
 /** Vergleicht den Termin mit dem, was Kunde und Einsatzkräfte zuletzt wussten, und meldet nur den Unterschied. */
@@ -156,11 +210,12 @@ export async function remindPickup(c: Client, config: Config, id: string): Promi
   const people = found.people.length || !o.partner_email ? found.people : [{ userId: null, email: o.partner_email, name: o.partner, language: null }];
   const finished = (await c.query("SELECT ($1::timestamptz AT TIME ZONE $2)::date::text AS day", [o.finished_at, s.time_zone])).rows[0].day as string;
   if (!people.length) return "no_recipient";
-  await notify(c, {
+  // Von Hand ausgelöst schreibt eine Person den Hinweis einer anderen
+  await inBackground(c, () => notify(c, {
     event: "repair_update", key: `repair-pickup:${o.id}:${o.finished_at?.getTime()}:${o.pickup_reminders}`, tenantId: o.tenant_id, settings, config, template: "customer_repair_pickup", partnerId: o.partner_id, mailOnly: found.mailOnly, people,
     task: o.task_id ? { id: o.task_id, partnerId: o.partner_id } : undefined, data: { kind: "pickup", number: o.number, title: o.device_name, route: `repairs/${o.id}` },
     values: (language) => ({ "company.name": s.company, "customer.name": o.partner, "repair.number": o.number, "repair.device": o.device_name, "portal.url": portalUrl(config, `repairs/${o.id}`), "repair.finished": dayText(finished, language) }),
-  });
+  }));
   await c.query("UPDATE repair_order SET pickup_reminded_at = now(), pickup_reminders = pickup_reminders + 1 WHERE id = $1", [o.id]);
   return "sent";
 }

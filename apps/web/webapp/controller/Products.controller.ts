@@ -13,6 +13,7 @@ import type FileUploader from "sap/ui/unified/FileUploader";
 import type { FileUploader$ChangeEvent } from "sap/ui/unified/FileUploader";
 import { customFields } from "../service/customFilter";
 import { ApiError, request } from "../service/Api";
+import { printPrices } from "../service/labels";
 import { Picker } from "../service/pick";
 import { bulkEdit } from "../service/ProductBulk";
 import { editProduct, PRODUCT_TYPES } from "./ProductForm";
@@ -62,6 +63,7 @@ export default class Products extends SalesList {
 		table.addColumn(column);
 		((table.getBindingInfo("items") as unknown as { template: ColumnListItem }).template).addCell(new Text({ text: { path, targetType: "any", formatter } }));
 	}
+	onPriceLabels() { void printPrices(this, this.picker.rows().map((r) => r.ID)); }
 	onBulk() {
 		const items = this.picker.rows().map((r) => ({ id: r.ID, version: Number(/\d+/.exec(r["@odata.etag"])?.[0]) }));
 		if (items.length) void bulkEdit(this, items).then((ok) => { if (!ok) return; this.picker.clear(); this.toast(); this.list.refresh(); });

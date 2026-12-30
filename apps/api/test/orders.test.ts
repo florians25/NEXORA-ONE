@@ -189,7 +189,10 @@ describe("Termine", () => {
     // Fünf Arbeitstage zu neun Stunden, einer davon frei (Hamburg: Allerheiligen ist kein Feiertag)
     expect(row).toMatchObject({ capacityMinutes: 4 * 540, plannedMinutes: 270 });
     expect(board.technicians.map((t: { name: string }) => t.name)).toEqual(["Alex Brandt", "Kim Petersen"]);
-    expect(board.appointments).toEqual([expect.objectContaining({ title: "Tafelauftrag", technicianIds: [kim], partner: "Bäckerei Lindental GmbH" })]);
+    expect(board.appointments).toEqual([expect.objectContaining({ title: "Tafelauftrag", technicianIds: [kim], partner: "Bäckerei Lindental GmbH", type: expect.any(String), priority: expect.any(Number) })]);
+    // Angaben für die Einzelheiten am Termin und die Auftragstabelle
+    for (const key of ["street", "postalCode", "contact", "phone", "note"]) expect(board.appointments[0]).toHaveProperty(key);
+    expect((await nord.get(`${R}/dispatch?from=2027-11-01&days=7&q=WLAN`)).body.unscheduled[0]).toHaveProperty("postalCode");
     expect((await nord.get(`${R}/dispatch?from=2027-11-01&days=7&q=access&type=`)).body.unscheduled.length).toBe(0);
     expect((await nord.get(`${R}/dispatch?from=2027-11-01&days=7&q=WLAN`)).body.unscheduled[0]).toMatchObject({ qualifications: ["Netzwerktechnik"] });
     expect((await nord.get(`${R}/my-day?day=2027-11-03`)).body.appointments).toHaveLength(1);

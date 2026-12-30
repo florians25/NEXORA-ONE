@@ -111,15 +111,18 @@ export default class FieldService extends OrderBase {
 				set: "TimeSettings", title: "fs.rounding", permission: "tenant.write", fresh: {},
 				fields: [
 					{ name: "RoundingMinutes", label: "fs.roundingMinutes", type: "number", required: true }, { name: "RoundingMode", label: "fs.roundingMode", type: "select", options: this.options("fs.mode.", ["up", "nearest"]) },
-					{ name: "MinimumMinutes", label: "fs.minimumMinutes", type: "number", required: true }, { name: "ForgottenAfterMinutes", label: "fs.forgottenAfter", type: "number", required: true }
+					{ name: "MinimumMinutes", label: "fs.minimumMinutes", type: "number", required: true }, { name: "ForgottenAfterMinutes", label: "fs.forgottenAfter", type: "number", required: true },
+					{ name: "AutoRelease", label: "fs.autoRelease", type: "check" }, { name: "AutoReleaseMinutes", label: "fs.autoReleaseMinutes", type: "number", required: true, visible: "${r>/AutoRelease}" }, { name: "AutoDraft", label: "fs.autoDraft", type: "check" }, { name: "hint", label: "rep.note", type: "strip" }
 				],
-				toBody: (v) => ({ RoundingMinutes: int(v.RoundingMinutes), RoundingMode: v.RoundingMode, MinimumMinutes: int(v.MinimumMinutes), ForgottenAfterMinutes: int(v.ForgottenAfterMinutes) })
+				toForm: (r) => ({ ...r, hint: this.text("fs.autoHint") }),
+				toBody: (v) => ({ RoundingMinutes: int(v.RoundingMinutes), RoundingMode: v.RoundingMode, MinimumMinutes: int(v.MinimumMinutes), ForgottenAfterMinutes: int(v.ForgottenAfterMinutes), AutoRelease: v.AutoRelease, AutoReleaseMinutes: int(v.AutoReleaseMinutes), AutoDraft: v.AutoDraft })
 			})
 		};
 		return kinds[name]();
 	}
 	onAdd(event: Button$PressEvent) { void this.edit(event.getSource().data("kind") as string); }
 	onOpen(event: ListItemBase$PressEvent) { void this.edit(event.getSource().data("kind") as string, event.getSource().getBindingContext("f")!.getObject() as Row); }
+	autoText(on: boolean | undefined, minutes: number | undefined) { return on ? this.text("fs.autoAfter", [String(minutes ?? 0)]) : this.text("bool.false"); }
 	onEditSettings() { void this.edit("settings", this.json("f").getProperty("/settings") as Row); }
 
 	private async edit(name: string, row?: Row) {

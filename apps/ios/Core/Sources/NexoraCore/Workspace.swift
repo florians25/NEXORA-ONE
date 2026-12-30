@@ -142,7 +142,16 @@ public struct Workspace: Sendable, Equatable {
             }
         case .stamp:
             if let kind = Worktime.Stamp(rawValue: text("kind")), let at = c.data["at"]?.stringValue.flatMap(Wire.date) { snapshot.worktime = snapshot.worktime?.applying(kind, at: at) }
-        case .createAsset, .createReport, .confirmReport, .countScan, .countSet, .pick, .postDelivery, .handOverDelivery: break
+        case .followUp:
+            guard snapshot.order(o.createdID) == nil, let origin = snapshot.order(c.target) else { return }
+            var order = Order(
+                id: o.createdID, version: 1, number: number, title: text("title"), type: text("type").isEmpty ? origin.type : text("type"), status: .new, priority: origin.priority, description: text("description"), internalNote: text("internalNote"),
+                dueOn: c.data["dueOn"]?.stringValue, plannedMinutes: c.data["plannedMinutes"]?.intValue ?? 60, workSummary: "",
+                partnerId: origin.partnerId, ticketId: origin.ticketId, ticketNumber: origin.ticketNumber, site: origin.site, contact: origin.contact, transitions: Self.transitions(.new),
+                items: [], positions: [], assets: c.data["assets"] == true ? origin.assets : [], reports: [], times: [], material: [], reservations: [])
+            (order.originId, order.originNumber) = (origin.id, origin.number)
+            snapshot.orders.append(order)
+        case .notifyCustomer, .createAsset, .createReport, .confirmReport, .countScan, .countSet, .pick, .postDelivery, .handOverDelivery: break
         case .createRepair, .updateRepair, .repairStatus, .addCheck, .recordCheck, .addLabor, .planPart, .handOverRepair: applyRepair(c, o)
         }
     }
@@ -173,7 +182,7 @@ public struct Workspace: Sendable, Equatable {
     func etag(_ id: ObjectID, version: Int) -> String {
         let last = operations.last { o in
             guard case .command(let c) = o.request else { return false }
-            if o.createdID == id, c.target == nil || c.action == .addCheck { return true }
+            if o.createdID == id, c.target == nil || c.action == .addCheck || c.action == .followUp { return true }
             if case .rejected = o.status { return false }
             return c.target == id && [.updateOrder, .orderStatus, .updateItem, .ticketStatus, .updateRepair, .repairStatus, .recordCheck, .handOverRepair].contains(c.action)
         }

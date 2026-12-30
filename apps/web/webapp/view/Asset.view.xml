@@ -1,10 +1,10 @@
 <mvc:View controllerName="nexora.web.controller.Asset" displayBlock="true" height="100%" xmlns:mvc="sap.ui.core.mvc" xmlns="sap.m" xmlns:core="sap.ui.core" xmlns:form="sap.ui.layout.form" xmlns:f="sap.f" xmlns:nx="nexora.web.control">
-	<f:DynamicPage id="page" backgroundDesign="List" preserveHeaderStateOnScroll="false" visible="{ui>/found}">
+	<f:DynamicPage id="page" class="rcPage svPage" backgroundDesign="Standard" preserveHeaderStateOnScroll="false" visible="{ui>/found}">
 		<f:dependents><core:CommandExecution command="Edit" execute=".onEdit"/></f:dependents>
 		<f:title><f:DynamicPageTitle>
 			<f:breadcrumbs><Breadcrumbs><Link text="{i18n>inv.nav}" press=".onNavBack"/></Breadcrumbs></f:breadcrumbs>
-			<f:heading><Title id="title" text="{Name}" level="H1" wrapping="true"/></f:heading>
-			<f:content><ObjectStatus text="{path: 'Status', formatter: '.formatter.status'}" state="{path: 'Status', formatter: '.formatter.ciState'}"/></f:content>
+			<f:heading><HBox renderType="Bare" alignItems="Center" class="tkTitle"><Avatar src="sap-icon://it-system" displaySize="Custom" customDisplaySize="2rem" displayShape="Square" backgroundColor="Accent6" decorative="true"/><Title id="title" text="{Name}" level="H1" wrapping="true"/></HBox></f:heading>
+			<f:snappedContent><ObjectStatus text="{path: 'Status', formatter: '.formatter.status'}" state="{path: 'Status', formatter: '.formatter.ciState'}"/></f:snappedContent>
 			<f:actions><Button id="edit" text="{i18n>edit}" type="Emphasized" press=".onEdit" visible="{= !!${session>/can/ci_write} }"/>
 					<Button id="issue" text="{i18n>inv.issue}" press=".onIssue" visible="{= !!${session>/can/ci_write} &amp;&amp; !!${inv>/partnerId} &amp;&amp; !!${inv>/present} &amp;&amp; !${inv>/contactId} &amp;&amp; ${inv>/status} !== 'in_repair' }"/>
 					<Button id="return" text="{i18n>inv.return}" press=".onReturn" visible="{= !!${session>/can/ci_write} &amp;&amp; !!${inv>/contactId} }"/>
@@ -13,16 +13,17 @@
 		<f:header><f:DynamicPageHeader pinnable="false"><VBox renderType="Bare" class="nxStack">
 			<FlexBox wrap="Wrap" class="nxTiles nxFacts">
 				<ObjectAttribute title="{i18n>partner}" text="{Partner/Name}" active="true" press=".onOpenPartner" visible="{= %{PartnerID} !== null }"/><ObjectStatus title="{i18n>partner}" text="{i18n>own.device}" visible="{= %{PartnerID} === null }"/>
-				<ObjectAttribute title="{i18n>contact}" text="{= [%{Contact/FirstName}, %{Contact/LastName}].filter(Boolean).join(' ') }" visible="{= !!%{Contact/LastName} }"/><ObjectAttribute title="{i18n>own.user}" text="{inv>/steward}" visible="{= ${inv>/partnerId} === null &amp;&amp; !!${inv>/steward} }"/>
-				<ObjectAttribute title="{i18n>serialNumber}" text="{SerialNumber}" visible="{= !!%{SerialNumber} }"/>
-				<ObjectAttribute title="{i18n>inv.room}" text="{Room}" visible="{= !!%{Room} }"/>
-				<ObjectAttribute title="{i18n>dev.lastSeen}" text="{path: 'inv>/seen/at', formatter: '.formatter.dateTime'} ({inv>/seen/source})" visible="{= !!${inv>/seen} }"/>
-			</FlexBox>
+				<ObjectStatus title="{i18n>contact}" text="{= [%{Contact/FirstName}, %{Contact/LastName}].filter(Boolean).join(' ') }" visible="{= !!%{Contact/LastName} }"/><ObjectStatus title="{i18n>own.user}" text="{inv>/steward}" visible="{= ${inv>/partnerId} === null &amp;&amp; !!${inv>/steward} }"/>
+				<ObjectStatus title="{i18n>serialNumber}" text="{SerialNumber}" visible="{= !!%{SerialNumber} }"/>
+				<ObjectStatus title="{i18n>inv.room}" text="{Room}" visible="{= !!%{Room} }"/>
+				<ObjectStatus title="{i18n>dev.lastSeen}" text="{path: 'inv>/seen/at', formatter: '.formatter.dateTime'} ({inv>/seen/source})" visible="{= !!${inv>/seen} }"/>
+					<ObjectStatus class="rcBig" title="{i18n>status}" text="{path: 'Status', formatter: '.formatter.status'}" state="{path: 'Status', formatter: '.formatter.ciState'}"/>
+				</FlexBox>
 			<MessageStrip id="foreign" type="Information" showIcon="true" text="{i18n>fd.foreignText}" visible="{= %{Managed} === false }"/>
 		</VBox></f:DynamicPageHeader></f:header>
 		<f:content><VBox renderType="Bare" class="nxWorkHost"><VBox renderType="Bare" class="nxWork">
 				<VBox id="main" renderType="Bare" class="nxStack nxWorkMain"><IconTabBar id="tabs" headerMode="Inline" expandable="false" backgroundDesign="Transparent" class="nxTabs"><items>
-<IconTabFilter key="data" text="{i18n>tab.data}"><VBox id="side" renderType="Bare" class="nxStack nxWorkSide nxData">
+<IconTabFilter key="data" text="{i18n>tab.data}"><VBox id="side" renderType="Bare" class="tkCol svSide">
 					<VBox id="deviceCard" renderType="Bare" class="nxCard"><Title text="{i18n>mb.asset.device}" level="H2"/>
 						<form:SimpleForm layout="ResponsiveGridLayout" labelSpanXL="6" labelSpanL="6" labelSpanM="6" labelSpanS="6" columnsXL="1" columnsL="1" columnsM="1" backgroundDesign="Transparent" ariaLabelledBy="title">
 							<Label text="{i18n>number}"/><Text text="{Number}"/>

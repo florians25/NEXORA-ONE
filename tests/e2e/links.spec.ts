@@ -155,7 +155,7 @@ test("Lieferung buchen, Gerät mit gleicher Seriennummer verbinden, vom Gerät z
   await openSection(page, "Herkunft aus dem Lager");
   await expect(page.getByRole("link", { name: new RegExp(serial) })).toBeVisible();
   await sound(page, "geraet-herkunft");
-  await page.locator("[id$='--origin']").getByRole("link", { name: /35/ }).click();
+  await page.locator("[id$='--origin']").getByRole("link", { name: /^Beleg 35/ }).click();
   await expect(page).toHaveURL(new RegExp(delivery.id));
   expectClean(page);
   await desk.close();

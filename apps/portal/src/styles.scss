@@ -220,3 +220,6 @@ h5 { @include type-style("heading-compact-01"); }
 .nx-month-head { display: flex; align-items: center; justify-content: space-between; max-inline-size: 20rem; }
 .nx-month { inline-size: 100%; max-inline-size: 20rem; table-layout: fixed; border-collapse: separate; border-spacing: 2px; text-align: center; font-variant-numeric: tabular-nums; th { color: $text-secondary; font-weight: 400; @include type-style("label-01"); } abbr { text-decoration: none; } td { block-size: $spacing-07; vertical-align: middle; } td[aria-current] { box-shadow: inset 0 0 0 1px $border-strong-01; } td.nx-month-planned { background: $background-brand; color: $text-on-color; font-weight: 600; } }
 .nx-icon-link { display: inline-flex; align-items: center; gap: $spacing-03; align-self: flex-start; svg { fill: currentColor; } }
+// Kassenbon vom QR-Code
+.nx-bon { list-style: none; li { padding: $spacing-03 0; border-block-end: 1px solid $border-subtle-01; } .nx-muted { display: block; } }
+.nx-bon-sum { @include type-style("heading-03"); }

@@ -1,9 +1,9 @@
 <mvc:View controllerName="nexora.web.controller.InboundDelivery" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:f="sap.f" xmlns:form="sap.ui.layout.form" xmlns:core="sap.ui.core" xmlns:app="http://schemas.sap.com/sapui5/extension/sap.ui.core.CustomData/1">
-	<f:DynamicPage id="page" backgroundDesign="List" preserveHeaderStateOnScroll="false" visible="{= ${d>/state} === 'ready' }">
+	<f:DynamicPage id="page" class="rcPage erpPage" backgroundDesign="Standard" preserveHeaderStateOnScroll="false" visible="{= ${d>/state} === 'ready' }">
 		<f:title><f:DynamicPageTitle>
 			<f:breadcrumbs><Breadcrumbs><Link text="{i18n>pur.nav.receiving}" press=".onNavBack"/></Breadcrumbs></f:breadcrumbs>
-			<f:heading><Title id="title" text="{d>/number}" level="H1" wrapping="true"/></f:heading>
-			<f:content><ObjectStatus text="{path: 'd>/status', formatter: '.sf.inboundStatus'}" state="{path: 'd>/status', formatter: '.sf.inboundState'}"/></f:content>
+			<f:heading><HBox renderType="Bare" alignItems="Center" class="tkTitle"><Avatar src="sap-icon://inbox" displaySize="Custom" customDisplaySize="2rem" displayShape="Square" backgroundColor="Accent6" decorative="true"/><Title id="title" text="{d>/number}" level="H1" wrapping="true"/></HBox></f:heading>
+			<f:snappedContent><ObjectStatus text="{path: 'd>/status', formatter: '.sf.inboundStatus'}" state="{path: 'd>/status', formatter: '.sf.inboundState'}"/></f:snappedContent>
 			<f:actions>
 					<Button id="receive" text="{i18n>pur.receive}" type="Emphasized" press=".onReceive" visible="{= !!${d>/mayChange} }"/>
 					<Button id="split" text="{i18n>pur.split}" press=".onSplit" visible="{= !!${d>/mayChange} }"/>
@@ -17,22 +17,23 @@
 				<ObjectAttribute title="{i18n>pur.order}" text="{d>/orderNumber}" active="true" press=".onOrder"/>
 				<ObjectAttribute title="{i18n>pur.supplier}" text="{d>/supplierName}" active="true" press=".onSupplier"/>
 				<ObjectStatus title="{i18n>pur.expectedOn}" text="{path: 'd>/expectedOn', formatter: '.of.day'}" state="{= ${d>/overdue} ? 'Error' : 'None' }"/>
-				<ObjectAttribute title="{i18n>pur.trackingNumber}" text="{d>/carrier} {d>/trackingNumber}" visible="{= !!(${d>/carrier} || ${d>/trackingNumber}) }"/>
+				<ObjectStatus title="{i18n>pur.trackingNumber}" text="{d>/carrier} {d>/trackingNumber}" visible="{= !!(${d>/carrier} || ${d>/trackingNumber}) }"/>
 				<ObjectAttribute title="{i18n>pur.split.from}" text="{d>/splitFromNumber}" visible="{= !!${d>/splitFromId} }" active="true" press=".onOrigin"/>
 				<ObjectAttribute title="{i18n>pur.receipt}" text="{d>/receiptNumber}" active="true" press=".onReceipt" visible="{= !!${d>/receiptId} }"/>
-			</FlexBox>
+					<ObjectStatus class="rcBig" title="{i18n>status}" text="{path: 'd>/status', formatter: '.sf.inboundStatus'}" state="{path: 'd>/status', formatter: '.sf.inboundState'}"/>
+				</FlexBox>
 		</VBox></f:DynamicPageHeader></f:header>
 		<f:content><VBox renderType="Bare" class="nxWorkHost"><VBox renderType="Bare" class="nxWork">
 				<VBox id="main" renderType="Bare" class="nxStack nxWorkMain"><IconTabBar id="tabs" headerMode="Inline" expandable="false" backgroundDesign="Transparent" class="nxTabs"><items>
-<IconTabFilter key="data" text="{i18n>tab.data}"><VBox id="side" renderType="Bare" class="nxStack nxWorkSide nxData">
-					<VBox id="supplierCard" renderType="Bare" class="nxCard"><Title text="{i18n>pur.supplier}" level="H2"/>
+<IconTabFilter key="data" text="{i18n>tab.data}"><VBox renderType="Bare" class="erpHead"><Title text="{i18n>erp.head}" level="H2" class="erpHeadBar"/><VBox id="side" renderType="Bare" class="nxStack nxWorkSide nxData">
+					<VBox id="supplierCard" renderType="Bare" class="nxCard"><Title text="{i18n>pur.supplier}" level="H3"/>
 						<Link text="{d>/supplierName}" emphasized="true" press=".onSupplier"/>
 						<form:SimpleForm layout="ResponsiveGridLayout" labelSpanXL="6" labelSpanL="6" labelSpanM="6" labelSpanS="6" columnsXL="1" columnsL="1" columnsM="1" backgroundDesign="Transparent" ariaLabelledBy="title">
 							<Label text="{i18n>pur.supplierNote}"/><Text text="{= ${d>/supplierNote} || '–' }"/>
 							<Label text="{i18n>pur.notice.origin}" visible="{= !!${d>/reported} }"/><Text text="{i18n>pur.notice.reported}" visible="{= !!${d>/reported} }"/>
 						</form:SimpleForm>
 					</VBox>
-					<VBox id="infoCard" renderType="Bare" class="nxCard"><Title text="{i18n>mb.info}" level="H2"/>
+					<VBox id="infoCard" renderType="Bare" class="nxCard"><Title text="{i18n>mb.info}" level="H3"/>
 						<form:SimpleForm layout="ResponsiveGridLayout" labelSpanXL="6" labelSpanL="6" labelSpanM="6" labelSpanS="6" columnsXL="1" columnsL="1" columnsM="1" backgroundDesign="Transparent" ariaLabelledBy="title">
 							<Label text="{i18n>pur.expectedOn}"/><Text text="{path: 'd>/expectedOn', formatter: '.of.day'}"/>
 							<Label text="{i18n>pur.packages}" visible="{= !!${d>/packages} }"/><Text text="{d>/packages}" visible="{= !!${d>/packages} }"/>
@@ -40,7 +41,7 @@
 							<Label text="{i18n>pur.remark}"/><Text text="{= ${d>/note} || '–' }" renderWhitespace="true"/>
 						</form:SimpleForm>
 					</VBox>
-				</VBox>
+				</VBox></VBox>
 
 <VBox renderType="Bare" class="nxStack" id="tab-items">
 				<VBox renderType="Bare" class="nxStack"><Table id="items" autoPopinMode="true" contextualWidth="Auto" noDataText="{i18n>pur.noLines}" items="{path: 'd>/items', templateShareable: false}">

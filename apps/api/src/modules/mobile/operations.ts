@@ -1,10 +1,12 @@
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { secretIssues, TICKET_STATUSES, WAIT_REASONS, type OrderChange, type RepairChange, type StatusChange, type WorktimeStamp } from "@nexora/domain";
+import type { Config } from "../../config.ts";
 import type { Client, Database, Principal } from "../../db.ts";
 import { AppError, validationError } from "../../errors.ts";
 import type { ODataService } from "../../odata/service.ts";
 import { requirePrincipal } from "../auth.ts";
 import { changeOrderStatus, orderStatusBody } from "../orders.ts";
+import { followUpOrder, FOLLOW_UP_BODY, NOTICE_BODY, tellFromTheRoad, type FollowUp, type RoadNotice } from "./field.ts";
 import { lockRepair, touch } from "../repair/core.ts";
 import { handOver, HANDOVER_BODY, type Handover } from "../repair/handover.ts";
 import { addChecks, addLabor, recordCheck, REPAIR_BODIES, setRepairStatus, takeIn, updateRepair, type RepairInput, type TakeIn } from "../repair/orders.ts";
@@ -21,7 +23,7 @@ import { countScan, countSet, COUNT_SCAN_BODY, COUNT_SET_BODY, type CountScan, t
 /** Kennungen und Änderungsstand; nie Inhalte, denn das Ergebnis bleibt für Wiederholungen gespeichert. */
 export interface OperationResult { id?: string; etag?: string; number?: string; sha256?: string; reportVersion?: number }
 interface Command { target: string | undefined; ifMatch: string | undefined; data: Record<string, unknown> }
-interface Context { c: Client; p: Principal; odata: ODataService; stores: Stores }
+interface Context { c: Client; p: Principal; odata: ODataService; stores: Stores; config: Config }
 interface Action {
   permission: string;
   /** weiteres Recht neben `permission` */
@@ -82,6 +84,15 @@ const ACTIONS: Record<string, Action> = {
     async run({ c, p }, { target, ifMatch, data }) {
       await changeOrderStatus(c, p, target!, ifMatch, data as unknown as OrderChange);
       return versionOf(c, "service_order", target!);
+    },
+  },
+  // Ohne Stand: Beides ändert den Auftrag nicht, um den es geht
+  "order.notify": { permission: "order.write", target: true, schema: NOTICE_BODY, run: async ({ c, p, config }, { target, data }) => ({ id: await tellFromTheRoad(c, p, config, target!, data as unknown as RoadNotice) }) },
+  "order.followup": {
+    permission: "order.write", target: true, schema: FOLLOW_UP_BODY,
+    async run({ c, p, odata }, { target, data }) {
+      const made = await followUpOrder(odata, c, p, target!, data as unknown as FollowUp);
+      return { ...await versionOf(c, "service_order", made.id), number: made.number };
     },
   },
   "item.create": viaOData("POST", "ServiceOrderItems", "order.write"),
@@ -161,7 +172,7 @@ function assertData(req: FastifyRequest, schema: object, data: object) {
   throw new AppError(400, "BAD_REQUEST", { hint: `data${first?.instancePath ?? ""} ${first?.message ?? ""}`.trim() });
 }
 
-export function operationRoutes(app: FastifyInstance, { db, odata, stores }: { db: Database; odata: ODataService; stores: Stores }) {
+export function operationRoutes(app: FastifyInstance, { db, odata, stores, config }: { db: Database; odata: ODataService; stores: Stores; config: Config }) {
   app.post("/api/v1/mobile/operations", {
     config: { permission: "order.internal", feature: "mobile_app" },
     schema: {
@@ -187,6 +198,6 @@ export function operationRoutes(app: FastifyInstance, { db, odata, stores }: { d
     // Wie an den Routen der Werkstatt: Kennwörter und PINs gelangen in keinen Text der Reparaturakte
     const secrets = action.startsWith("repair.") ? secretIssues(data) : [];
     if (secrets.length) throw validationError(secrets);
-    return db.asPrincipal(p, (c) => onceMobile(c, p, { id, action, payload: { target, ifMatch, data }, capturedAt }, () => definition.run({ c, p, odata, stores }, { target, ifMatch, data })));
+    return db.asPrincipal(p, (c) => onceMobile(c, p, { id, action, payload: { target, ifMatch, data }, capturedAt }, () => definition.run({ c, p, odata, stores, config }, { target, ifMatch, data })));
   });
 }

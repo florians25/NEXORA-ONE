@@ -53,6 +53,8 @@
 							<ObjectAttribute title="{i18n>fs.roundingMode}" text="{path: 'f>/settings/RoundingMode', formatter: '.of.roundingMode'}"/>
 							<ObjectAttribute title="{i18n>fs.minimumMinutes}" text="{f>/settings/MinimumMinutes}"/>
 							<ObjectAttribute title="{i18n>fs.forgottenAfter}" text="{f>/settings/ForgottenAfterMinutes}"/>
+							<ObjectAttribute title="{i18n>fs.autoRelease}" text="{parts: ['f>/settings/AutoRelease', 'f>/settings/AutoReleaseMinutes'], formatter: '.autoText'}"/>
+							<ObjectAttribute title="{i18n>fs.autoDraft}" text="{= ${f>/settings/AutoDraft} ? ${i18n>bool.true} : ${i18n>bool.false} }"/>
 						</FlexBox>
 						<Text class="nxMuted" text="{i18n>fs.roundingHint}"/>
 					</VBox></IconTabFilter>

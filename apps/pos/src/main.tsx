@@ -15,6 +15,8 @@ import Localization from "#portal/lib/localization";
 import { applyTheme, may, setSession } from "#portal/lib/session";
 import { EnrollPage, LoginPage } from "#portal/pages/Entry";
 import { App, NoAccess } from "./App";
+import { forgetLock } from "./components/Lock";
+import { DisplayPage } from "./pages/Display";
 
 /** Kasse für den Arbeitsplatz im Laden. Anmeldung und Rechte sind die der Mitarbeitenden, gebucht wird immer auf dem Server. */
 const show = (page: ReactNode) => { createRoot(document.getElementById("app")!).render(<FeatureFlags enableFocusWrapWithoutSentinels><ErrorBoundary>{page}<Overlays/></ErrorBoundary></FeatureFlags>); };
@@ -24,6 +26,7 @@ async function open(): Promise<boolean> {
   let session: Session;
   try { session = await request<Session>("GET", "/api/v1/me"); } catch (e) {
     applyTheme("auto");
+    forgetLock();
     show(<LoginPage unavailable={!(e instanceof ApiError && e.status === 401)}/>);
     return false;
   }
@@ -32,7 +35,7 @@ async function open(): Promise<boolean> {
   applyTheme(session.theme);
   setSession(session);
   onStepUp(confirmPerson);
-  show(session.mfaEnroll ? <EnrollPage/> : session.external || !may("cash.sell") ? <NoAccess/> : <App/>);
+  show(session.mfaEnroll ? <EnrollPage/> : session.external || !may("cash.sell") ? <NoAccess/> : window.location.hash === "#/display" ? <DisplayPage/> : <App/>);
   if (returned === "confirmed") announce(t("sec.confirmed")); else if (returned) void inform(t(ssoError(returned)));
   return true;
 }

@@ -6,6 +6,7 @@ export function cents(value: string): bigint {
   return sign ? -n : n;
 }
 export function text(n: bigint): string { const a = n < 0n ? -n : n; return `${n < 0n ? "-" : ""}${a / 100n}.${String(a % 100n).padStart(2, "0")}`; }
+export const add = (a: string, b: string) => text(cents(a) + cents(b));
 /** Eingabe wie „12,5“ oder „1.234,50“; undefined, wenn es kein Betrag ist */
 export function typed(input: string): string | undefined {
   const s = input.replace(/[\s€]/g, ""), plain = s.includes(",") ? s.replaceAll(".", "").replace(",", ".") : s;

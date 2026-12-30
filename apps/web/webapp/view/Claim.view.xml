@@ -1,9 +1,9 @@
 <mvc:View controllerName="nexora.web.controller.Claim" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:form="sap.ui.layout.form" xmlns:f="sap.f" xmlns:core="sap.ui.core" xmlns:app="http://schemas.sap.com/sapui5/extension/sap.ui.core.CustomData/1">
-	<f:DynamicPage id="page" backgroundDesign="List" preserveHeaderStateOnScroll="false" visible="{= ${d>/state} === 'ready' }">
+	<f:DynamicPage id="page" class="rcPage svPage" backgroundDesign="Standard" preserveHeaderStateOnScroll="false" visible="{= ${d>/state} === 'ready' }">
 		<f:title><f:DynamicPageTitle>
 			<f:breadcrumbs><Breadcrumbs><Link text="{i18n>clm.title}" press=".onNavBack"/></Breadcrumbs></f:breadcrumbs>
-			<f:heading><Title id="title" text="{d>/number}" level="H1" wrapping="true"/></f:heading>
-			<f:content><ObjectStatus text="{path: 'd>/status', formatter: '.sf.claimStatus'}{= ${d>/outcomeText} ? ' · ' + ${d>/outcomeText} : '' }" state="{path: 'd>/status', formatter: '.sf.claimState'}"/></f:content>
+			<f:heading><HBox renderType="Bare" alignItems="Center" class="tkTitle"><Avatar src="sap-icon://undo" displaySize="Custom" customDisplaySize="2rem" displayShape="Square" backgroundColor="Accent6" decorative="true"/><Title id="title" text="{d>/number}" level="H1" wrapping="true"/></HBox></f:heading>
+			<f:snappedContent><ObjectStatus text="{path: 'd>/status', formatter: '.sf.claimStatus'}{= ${d>/outcomeText} ? ' · ' + ${d>/outcomeText} : '' }" state="{path: 'd>/status', formatter: '.sf.claimState'}"/></f:snappedContent>
 			<f:actions>
 				<Button id="next" text="{d>/nextText}" type="Emphasized" press=".onNext" visible="{= !!${d>/nextText} }"/>
 				<Button id="edit" text="{i18n>edit}" press=".onEdit" visible="{= !!${d>/mayEdit} }"/>
@@ -20,21 +20,22 @@
 			<HBox id="steps" renderType="Bare" class="nxPath" visible="{= !!${d>/steps} }" items="{path: 'd>/steps', templateShareable: false}"><Text text="{d>name}"><customData><core:CustomData key="state" value="{d>state}" writeToDom="true"/></customData></Text></HBox>
 			<FlexBox wrap="Wrap" class="nxTiles nxFacts">
 				<ObjectAttribute title="{= ${d>/side} === 'supplier' ? ${i18n>pur.supplier} : ${i18n>customer} }" text="{d>/partnerName}" active="true" press=".onPartner"/>
-				<ObjectAttribute title="{i18n>clm.reason}" text="{path: 'd>/reason', formatter: '.sf.claimReason'}"/>
-				<ObjectAttribute title="{i18n>clm.wish}" text="{path: 'd>/wish', formatter: '.sf.claimWish'}"/>
-				<ObjectAttribute title="{i18n>clm.reference}" text="{d>/partnerReference}" visible="{= !!${d>/partnerReference} }"/>
-				<ObjectAttribute title="{i18n>clm.creditNumber}" text="{d>/creditNumber}" visible="{= !!${d>/creditNumber} }"/>
-				<ObjectAttribute title="{i18n>pur.trackingNumber}" text="{d>/shipment}" visible="{= !!${d>/shipment} }"/>
-				<ObjectAttribute title="{i18n>clm.dueOn}" text="{path: 'd>/dueOn', formatter: '.of.day'}" visible="{= !!${d>/dueOn} }"/>
+				<ObjectStatus title="{i18n>clm.reason}" text="{path: 'd>/reason', formatter: '.sf.claimReason'}"/>
+				<ObjectStatus title="{i18n>clm.wish}" text="{path: 'd>/wish', formatter: '.sf.claimWish'}"/>
+				<ObjectStatus title="{i18n>clm.reference}" text="{d>/partnerReference}" visible="{= !!${d>/partnerReference} }"/>
+				<ObjectStatus title="{i18n>clm.creditNumber}" text="{d>/creditNumber}" visible="{= !!${d>/creditNumber} }"/>
+				<ObjectStatus title="{i18n>pur.trackingNumber}" text="{d>/shipment}" visible="{= !!${d>/shipment} }"/>
+				<ObjectStatus title="{i18n>clm.dueOn}" text="{path: 'd>/dueOn', formatter: '.of.day'}" visible="{= !!${d>/dueOn} }"/>
 				<ObjectAttribute title="{i18n>clm.side.supplier.one}" text="{d>/supplierClaimNumber}" active="true" press=".onSupplierClaim" visible="{= !!${d>/supplierClaimId} }"/>
 				<ObjectAttribute title="{i18n>clm.side.customer.one}" text="{d>/sourceNumber}" active="true" press=".onSource" visible="{= !!${d>/sourceId} }"/>
-			</FlexBox>
+					<ObjectStatus class="rcBig" title="{i18n>status}" text="{path: 'd>/status', formatter: '.sf.claimStatus'}{= ${d>/outcomeText} ? ' · ' + ${d>/outcomeText} : '' }" state="{path: 'd>/status', formatter: '.sf.claimState'}"/>
+				</FlexBox>
 			<Text id="hint" class="nxMuted" text="{d>/hint}" visible="{= !!${d>/hint} }"/>
 			<MessageStrip type="Warning" showIcon="true" visible="{= !!${d>/overdue} }" text="{i18n>clm.overdue}"/>
 		</VBox></f:DynamicPageHeader></f:header>
 		<f:content><VBox renderType="Bare" class="nxWorkHost"><VBox renderType="Bare" class="nxWork">
 			<VBox id="main" renderType="Bare" class="nxStack nxWorkMain"><IconTabBar id="tabs" headerMode="Inline" expandable="false" backgroundDesign="Transparent" class="nxTabs"><items>
-				<IconTabFilter key="data" text="{i18n>tab.data}"><VBox id="side" renderType="Bare" class="nxStack nxWorkSide nxData">
+				<IconTabFilter key="data" text="{i18n>tab.data}"><VBox id="side" renderType="Bare" class="tkCol svSide">
 					<VBox id="infoCard" renderType="Bare" class="nxCard"><Title text="{i18n>mb.info}" level="H2"/>
 						<form:SimpleForm layout="ResponsiveGridLayout" labelSpanXL="4" labelSpanL="4" labelSpanM="4" labelSpanS="12" columnsXL="1" columnsL="1" columnsM="1" backgroundDesign="Transparent" ariaLabelledBy="title">
 							<Label text="{i18n>clm.description}"/><Text text="{= ${d>/description} || '–' }" renderWhitespace="true"/>

@@ -3,6 +3,7 @@ import type { Input$SuggestEvent } from "sap/m/Input";
 import type { ListItemBase$PressEvent } from "sap/m/ListItemBase";
 import { showDecimal } from "../model/salesFormatter";
 import { request } from "../service/Api";
+import { printPrices } from "../service/labels";
 import { berlinDay } from "../service/dates";
 import { R } from "./OrderBase";
 import ProductSupply from "../service/ProductSupply";
@@ -67,6 +68,7 @@ export default class Product extends SalesObject {
 	}
 
 	onNavBack() { this.router().navTo("products"); }
+	onPriceLabels() { void printPrices(this, [this.id]); }
 	onEdit() { if (this.json("o").getProperty("/editable")) void this.after(editProduct(this, this.data())); }
 
 	onMoreData() { void this.after(editProductDetails(this, this.data())); }

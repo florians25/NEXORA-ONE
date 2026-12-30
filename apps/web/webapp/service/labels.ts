@@ -3,12 +3,14 @@ import type BaseController from "../controller/BaseController";
 import { openRecord, type Field } from "../controller/RecordDialog";
 import { invalid } from "./Api";
 
-export type LabelKind = "repairs" | "receipts" | "repair-parts" | "repair-rmas" | "assets" | "serials" | "products";
+export type LabelKind = "repairs" | "receipts" | "repair-parts" | "repair-rmas" | "assets" | "serials" | "products" | "prices";
 interface Settings { format: string; own: { wide: string; high: string }; auto: boolean }
 // Der Etikettendrucker hängt am Arbeitsplatz, darum merkt sich der Browser Größe und Sofortdruck
 const STORE = "nexora.labels", LIMIT = 100, OWN = "own";
 // Bänder für Brother P-touch zuerst: die Höhe ist die Bandbreite, die Breite die Länge des Streifens
 const TAPES = ["70x24", "70x18", "60x12", "90x36"], FORMATS = [...TAPES, "62x29", "62x50", "57x32", "89x36", "100x50"];
+/** Bögen mit fertig gestanzten Etiketten; nur für Preisetiketten */
+const SHEETS: Record<string, number> = { "a4-24": 24, "a4-40": 40, "a4-65": 65 }, PRICE_STORE = "nexora.labels.prices";
 const fits = (value: string, from: number, to: number) => /^\d{1,3}$/.test(value) && Number(value) >= from && Number(value) <= to;
 
 function settings(): Settings {
@@ -71,4 +73,32 @@ export async function printLabels(owner: BaseController, kind: LabelKind, ids: s
 export async function printAfterIntake(owner: BaseController, id: string): Promise<void> {
 	const now = settings();
 	if (now.auto) await owner.run(() => print(address("repairs", [id], sizeOf(now), "1")));
+}
+
+/** Preisetiketten für den Laden: einzeln oder auf A4-Bögen, auf Wunsch ab dem ersten freien Platz */
+export async function printPrices(owner: BaseController, ids: string[]): Promise<void> {
+	if (!ids.length) return;
+	if (ids.length > LIMIT) { MessageToast.show(owner.text("lbl.limit")); return; }
+	const saved = localStorage.getItem(PRICE_STORE) ?? "", formats = [...Object.keys(SHEETS), "62x29", "57x32", "62x50", "89x36", ...TAPES];
+	const url = (v: Record<string, unknown>) => {
+		const format = String(v.format), copies = Number(v.copies), start = Number(v.start), places = SHEETS[format];
+		if (!Number.isInteger(copies) || copies < 1 || copies > 100) throw invalid(owner, "copies", "lbl.copiesInvalid");
+		if (places && (!Number.isInteger(start) || start < 1 || start > places)) throw invalid(owner, "start", "lbl.startInvalid");
+		try { localStorage.setItem(PRICE_STORE, format); } catch { /* dann eben beim nächsten Mal neu wählen */ }
+		return `/api/v1/labels/prices?${new URLSearchParams({ ids: ids.join(","), format, copies: String(copies), ...(places ? { start: String(start) } : {}) }).toString()}`;
+	};
+	const data: Record<string, unknown> = { format: formats.includes(saved) ? saved : "62x29", copies: "1", start: "1", hint: owner.text("lbl.priceHint") };
+	let chosen = data;
+	await openRecord(owner, {
+		title: owner.text("lbl.priceTitle", [String(ids.length)]), data, saveText: owner.text("lbl.print"),
+		fields: [
+			{ name: "format", label: "lbl.format", type: "select", options: formats.map((key) => ({ key, text: SHEETS[key] ? owner.text("lbl.sheet", [String(SHEETS[key])]) : TAPES.includes(key) ? owner.text("lbl.tape", key.split("x").reverse()) : `${key.replace("x", " × ")} mm` })) },
+			{ name: "copies", label: "lbl.copies", type: "number", required: true, maxLength: 3 },
+			{ name: "start", label: "lbl.start", type: "number", required: true, hint: "lbl.startHint", maxLength: 2, visible: "${r>/format}.indexOf('a4') === 0" },
+			{ name: "hint", label: "rep.note", type: "strip" }
+		],
+		changed: (_, model) => { chosen = model.getData() as Record<string, unknown>; },
+		save: (v) => print(url(v)),
+		remove: { text: owner.text("lbl.pdf"), action: async () => { window.open(url(chosen), "_blank", "noopener"); } }
+	});
 }

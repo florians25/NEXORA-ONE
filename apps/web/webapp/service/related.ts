@@ -49,5 +49,5 @@ export function addRelated(owner: BaseController, at: number, steps: NextStep[] 
 		menu: new Menu({ items: steps.map((s, i) => new MenuItem(owner.createId(s.id), { text: s.text, press: s.press, visible: `{= ${step[i]} }` })) })
 	}).addStyleClass("nxRelStep"));
 	(rail ?? owner.byId("side") as VBox).insertItem(card, at);
-	if (!rail) foldCard(owner, "related", card, true);
+	if (!rail || owner.byId("board")) foldCard(owner, "related", card, true);
 }

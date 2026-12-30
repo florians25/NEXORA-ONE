@@ -1,7 +1,7 @@
 import Avatar from "sap/m/Avatar";
 import ExpandableText from "sap/m/ExpandableText";
 import type IconTabFilter from "sap/m/IconTabFilter";
-import { loadDocumentFlow } from "../service/documentFlow";
+import { addFlowSection, loadDocumentFlow } from "../service/documentFlow";
 import { createClaim } from "../service/claims";
 import { addRelated } from "../service/related";
 import { foldByContent, foldCard } from "../service/foldCard";
@@ -57,8 +57,8 @@ interface Change<T> { old: T; new: T }
 interface OwnState { ID: string; Name: string; Status: string; WaitReason: string | null }
 interface TimelineEvent { ownState?: string; at: string; actor: string; status: Change<string> | null; waitReason: string | null; priority: Change<number> | null; assignee?: { new: string | null } }
 interface Message { ID: string; CreatedAt: string; AuthorName: string; Body: string; Visibility: string; FromCustomer: boolean }
-interface Entry { customer?: boolean; at: string; actor: string; text: string; kind: "message" | "note" | "event" | "files"; info: string; icon: string; split?: string; id?: string; pinned?: boolean; files?: Attachment[] }
-type Loaded = TicketData & { Outcome?: string | null; EscalatedAt?: string | null; pins?: string[]; find?: string; StateID?: string | null; ownStates: OwnState[] | null; state: string; events: Entry[]; all: Entry[]; show: string; editable?: boolean; assignable?: boolean; CreatedAt: string; CreatedByName: string; Messages: Message[] };
+interface Entry { customer?: boolean; at: string; actor: string; text: string; kind: "message" | "note" | "event" | "files" | "day"; info: string; icon: string; split?: string; id?: string; pinned?: boolean; files?: Attachment[] }
+type Loaded = TicketData & { Outcome?: string | null; EscalatedAt?: string | null; pins?: string[]; find?: string; StateID?: string | null; ownStates: OwnState[] | null; state: string; events: Entry[]; all: Entry[]; show: string; editable?: boolean; assignable?: boolean; CreatedAt: string; CreatedByName: string; Messages: Message[]; Source?: string; ResolvedAt: string | null; ClosedAt: string | null; UpdatedAt?: string; WaitingSince?: string | null; SlaClocks?: { Target: string; DueAt: string; StoppedAt: string | null }[] };
 
 /**
  * @namespace nexora.web.controller
@@ -85,22 +85,23 @@ export default class Ticket extends TicketActions {
 		// Dateien kommen getrennt vom Verlauf und stehen dann unter ihrer Nachricht
 		this.json("files").bindList("/value").attachChange(() => { if (this.json("t").getProperty("/state") === "ready") this.onShow(); });
 		this.custom = new RecordExtras(this, "ticket", "side", () => this.load());
-		this.assistant = new TicketAssistant(this, "side", {
+		this.assistant = new TicketAssistant(this, "hints", {
 			draft: (text, visibility) => { const old = (this.json("reply").getData() as Draft).Body.trim(); this.setReply({ Body: old ? `${old}\n\n${text}` : text, Visibility: visibility }); this.onDraft(); this.onFocusReply(); },
 			patch: async (body) => { await request("PATCH", `${O}/Tickets(${this.ticketId})`, body, { "If-Match": this.ticket()["@odata.etag"]! }); await this.ticketChanged(); }
 		});
 		this.work = TicketWork.addTo(this.getOwnerComponent() as UIComponent, this.byId("workHost") as VBox, this.session().permissions);
 		(this.byId("workTab") as IconTabFilter).setVisible(["order.read", "order.internal"].some((x) => this.may(x)));
 		this.setJson("flow", { rows: [], related: [], nodes: [], edges: [], empty: true });
+		if (this.may("ticket.internal")) { void addFlowSection(this).catch((e: unknown) => this.showError(e)); (this.byId("flowTab") as IconTabFilter).setVisible(true); }
 		if (this.may("ticket.internal")) addRelated(this, 0, [
 			{ id: "toQuote", text: this.text("rel.quote"), model: "t", path: "/toQuote", press: () => void this.onQuote() },
 			{ id: "toSale", text: this.text("rel.sale"), model: "t", path: "/toQuote", press: () => void this.onQuote(true) },
 			{ id: "toRepair", text: this.text("rel.repair"), model: "t", path: "/toRepair", press: () => this.router().navTo("repairs", { "?query": { newForTicket: this.ticketId } }) },
 			{ id: "toOrder", text: this.text("rel.order"), model: "t", path: "/toOrder", press: () => this.router().navTo("orders", { "?query": { newForTicket: this.ticketId } }) },
-			{ id: "toClaim", text: this.text("clm.create"), model: "t", path: "/toClaim", press: () => void createClaim(this, "customer", { ticketId: this.ticketId }).then((id) => { if (id) this.router().navTo("claim", { id }); }) }
+			{ id: "toClaim", text: this.text("clm.create"), model: "t", path: "/toClaim", press: () => void createClaim(this, "customer", { ticketId: this.ticketId }, undefined, () => void this.claimWork()).then((id) => { if (id) this.router().navTo("claim", { id }); }) }
 		]);
-		for (const [id, open] of [["detailCard", true], ["deviceCard", false], ["otherCard", false]] as const) { const panel = foldCard(this, id, this.byId(id) as VBox, open); if (id === "deviceCard") this.deviceFold = panel; }
-		if (this.may("ticket.internal")) this.people = new TicketPeople(this, this.byId("side") as VBox, (text) => {
+		for (const [id, open] of [["reported", true], ["detailCard", true], ["datesCard", true], ["customerCard", true], ["deviceCard", false], ["otherCard", true]] as const) { const panel = foldCard(this, id, this.byId(id) as VBox, open); if (id === "deviceCard") this.deviceFold = panel; }
+		if (this.may("ticket.internal")) this.people = new TicketPeople(this, this.byId("rail") as VBox, this.byId("hints") as VBox, (text) => {
 			const old = (this.json("reply").getData() as Draft).Body.trim();
 			this.setReply({ Body: old ? `${old}\n\n${text}` : text, Visibility: "public" }); this.onDraft(); this.onFocusReply();
 		});
@@ -118,7 +119,7 @@ export default class Ticket extends TicketActions {
 			this.router().getRoute(route)!.attachPatternMatched((event: Route$PatternMatchedEvent) => {
 				const { id } = event.getParameter("arguments") as { id: string };
 				if (id !== this.ticketId) {
-					this.json("t").setData({ state: "loading", tab: startTab(this) });
+					this.json("t").setData({ state: "loading", tab: startTab(this), panel: this.json("t").getProperty("/panel") as string | undefined });
 					const draft = readDraft(this.session().id, id) ?? EMPTY();
 					this.setReply(draft.Visibility === "internal" && !this.may("ticket.internal") ? EMPTY() : draft);
 				}
@@ -159,10 +160,10 @@ export default class Ticket extends TicketActions {
 			const same = this.json("t").getProperty("/ID") === id;
 			const show = (this.json("t").getProperty("/show") as string | undefined) ?? "all";
 			this.json("t").setData({
-				...ticket, path: this.path(ticket), outcomeText: ticket.Outcome ? this.text(`tf.outcome.${ticket.Outcome}`) : "", pins: same ? this.json("t").getProperty("/pins") as string[] | undefined ?? [] : [], find: same ? this.json("t").getProperty("/find") as string | undefined ?? "" : "", messageCount: String(all.filter((e) => e.kind !== "event").length), tab: (this.json("t").getProperty("/tab") as string | undefined) ?? startTab(this), stepCount: this.json("t").getProperty("/stepCount") as string | undefined, ownStates: editable && ["new", "in_progress", "waiting"].includes(ticket.Status) && states.value.length ? states.value : null, state: "ready", internal, canReply: !final && this.may("ticket.create"), editable, assignable: editable && internal && ticket.AssigneeID !== this.session().id,
+				...ticket, path: this.path(ticket), dates: this.dates(ticket), person: this.person(ticket), channel: this.text(`tk.channel.${ticket.Source ?? "staff"}`), panel: this.json("t").getProperty("/panel") as string | undefined ?? "context", outcomeText: ticket.Outcome ? this.text(`tf.outcome.${ticket.Outcome}`) : "", pins: same ? this.json("t").getProperty("/pins") as string[] | undefined ?? [] : [], find: same ? this.json("t").getProperty("/find") as string | undefined ?? "" : "", messageCount: String(all.filter((e) => e.kind !== "event").length), tab: (this.json("t").getProperty("/tab") as string | undefined) ?? startTab(this), stepCount: this.json("t").getProperty("/stepCount") as string | undefined, ownStates: editable && ["new", "in_progress", "waiting"].includes(ticket.Status) && states.value.length ? states.value : null, state: "ready", internal, canReply: !final && this.may("ticket.create"), editable, assignable: editable && internal && ticket.AssigneeID !== this.session().id,
 				can: Object.fromEntries(transitions.value.map((s) => [s, true])),
 				labels: Object.fromEntries(transitions.value.map((s) => [s, this.actionLabel(ticket.Status, s)])),
-				toQuote: editable && this.may("sales.write"), canFollow: editable && ["new", "in_progress", "waiting"].includes(ticket.Status), toClaim: editable && this.may("stock.write"), toRepair: editable && this.may("repair.write"), toOrder: editable && this.may("order.write"), devices: devices.value.map((x) => ({ ...x, text: (x as { Ci: { Number: string } }).Ci.Number })), others: others.value, all, events: [], show
+				toQuote: editable && this.may("sales.write"), canFollow: editable && ["new", "in_progress", "waiting"].includes(ticket.Status), toClaim: this.may("stock.write"), toRepair: this.may("repair.write"), toOrder: editable && this.may("order.write"), devices: devices.value.map((x) => ({ ...x, text: (x as { Ci: { Number: string } }).Ci.Number })), others: others.value, all, events: [], show
 			});
 			foldByContent(this.deviceFold, "deviceCard", devices.value.length > 0);
 			this.onShow();
@@ -172,7 +173,7 @@ export default class Ticket extends TicketActions {
 			if (internal) void this.loadDevices(id);
 			if (internal) {
 				const k = (ticket as { Contact?: { FirstName: string; LastName: string; Phone: string; Mobile: string } | null }).Contact;
-				void (this.desk ??= new TicketDesk(this, this.byId("side") as VBox)).load({ id, partnerId: ticket.PartnerID, phone: k?.Phone || k?.Mobile || "", person: k ? [k.FirstName, k.LastName].filter(Boolean).join(" ") : "", contactId: ticket.ContactID ?? null });
+				void (this.desk ??= new TicketDesk(this, this.byId("rail") as VBox)).load({ id, partnerId: ticket.PartnerID, phone: k?.Phone || k?.Mobile || "", person: k ? [k.FirstName, k.LastName].filter(Boolean).join(" ") : "", contactId: ticket.ContactID ?? null });
 			}
 			void this.people?.load({ id, partnerId: ticket.PartnerID, contactId: ticket.ContactID ?? null, open: editable });
 			void this.parts?.load({ kind: "ticket", id, editable });
@@ -222,6 +223,24 @@ export default class Ticket extends TicketActions {
 			this.json("t").setProperty("/contactUndeliverable", !!contact && undeliverable.includes(contact.toLowerCase()));
 		} catch (e) { this.showError(e); }
 	}
+	/** Fristen und Zeitpunkte; was noch aussteht, zeigt einen Strich */
+	private dates(ticket: Loaded): { label: string; text: string }[] {
+		const at = (value: string | null | undefined) => (value ? this.formatter.dateTime(value) : "–"), clock = (target: string) => ticket.SlaClocks?.find((c) => c.Target === target);
+		const [response, resolution] = [clock("response"), clock("resolution")];
+		return [
+			["tk.date.response", response?.DueAt], ["tk.date.responded", response?.StoppedAt], ["tk.date.resolution", resolution?.DueAt], ["tk.date.resolved", ticket.ResolvedAt],
+			["reportedAt", ticket.CreatedAt], ["tk.date.waiting", ticket.WaitingSince], ["tk.date.closed", ticket.ClosedAt], ["tk.date.changed", ticket.UpdatedAt]
+		].filter(([key], i) => this.may("ticket.internal") || i > 2 && key !== "tk.date.waiting").map(([key, value]) => ({ label: this.text(key!), text: at(value) }));
+	}
+	/** Erreichbarkeit: Angaben des Ansprechpartners, sonst die des Kunden */
+	private person(ticket: Loaded) {
+		const { Contact: k, Partner: p, Site: s } = ticket as unknown as { Contact?: Record<"FirstName" | "LastName" | "JobTitle" | "Phone" | "Mobile" | "Email", string> | null; Partner: { Phone?: string; Email?: string }; Site?: Record<"Name" | "Street" | "PostalCode" | "City" | "Country", string> | null };
+		return {
+			name: k ? [[k.FirstName, k.LastName].filter(Boolean).join(" "), k.JobTitle].filter(Boolean).join(", ") : this.text("tk.noContact"),
+			phone: k?.Phone || (k?.Mobile ? "" : p.Phone ?? ""), mobile: k?.Mobile ?? "", email: k?.Email || p.Email || "",
+			address: s ? [s.Name, this.siteAddress(s.Street, s.PostalCode, s.City, s.Country)].filter(Boolean).join("\n") : "–"
+		};
+	}
 	/** Weg des Tickets für die Leiste im Kopf; Warten und Freigabe stehen nur darin, solange sie gelten */
 	private path(ticket: Loaded): { text: string; state: string }[] {
 		const { Status } = ticket, ended = ["cancelled", "rejected"].includes(Status);
@@ -252,13 +271,17 @@ export default class Ticket extends TicketActions {
 	}
 	onShow() {
 		const { show, all, pins, find } = this.ticket(), words = (find ?? "").toLowerCase().split(/\s+/).filter(Boolean);
-		this.json("t").setProperty("/events", all.filter((e) => show === "all" || (show === "notes" ? e.kind === "note" : e.kind !== "event")).filter((e) => words.every((w) => `${e.text} ${e.actor}`.toLowerCase().includes(w))).map((e) => ({ ...e, pinned: !!e.id && !!pins?.includes(e.id), files: e.id ? this.files.of(e.id) : [] })));
+		this.json("t").setProperty("/events", all.filter((e) => show === "all" || (show === "notes" ? e.kind === "note" : e.kind !== "event")).filter((e) => words.every((w) => `${e.text} ${e.actor}`.toLowerCase().includes(w))).flatMap((e, i, shown) => {
+			const day = this.formatter.day(berlinDay(0, e.at)), entry = { ...e, pinned: !!e.id && !!pins?.includes(e.id), files: e.id ? this.files.of(e.id) : [] };
+			return i && day === this.formatter.day(berlinDay(0, shown[i - 1].at)) ? [entry] : [{ kind: "day", at: e.at, text: day } as Entry, entry];
+		}));
 	}
 	onFind() { this.onShow(); }
 	timelineItem(id: string, context: Context) {
 		const entry = context.getObject() as Entry;
 		const at = this.formatter.dateTime(entry.at);
 		// Text statt Bindung: Eingaben von Kunden dürfen nie als Bindungsausdruck gelesen werden
+		if (entry.kind === "day") { const text = new Text(); text.setText(entry.text); return new CustomListItem(id, { content: [text] }).addStyleClass("tkDay"); }
 		if (entry.kind === "event") {
 			const text = new Text();
 			text.setText(`${entry.text} (${[entry.actor, at].filter(Boolean).join(", ")})`);
@@ -300,6 +323,12 @@ export default class Ticket extends TicketActions {
 	}
 
 	// ── Bearbeiten und Status ──
+	/** Ohne gelieferte Ware geht es um die Leistung: eigenes Ticket, mit diesem verknüpft */
+	private async claimWork() {
+		MessageToast.show(this.text("clm.workTicket"), { duration: 6000 });
+		const id = await this.desk?.copy(`${this.text("clm.workTitle")}: ${this.ticket().Title}`.slice(0, 200), true);
+		if (id) this.router().navTo("ticket", { id });
+	}
 	async onCopy() { const id = await this.desk?.copy(this.ticket().Title); if (id) this.router().navTo("ticket", { id }); }
 	onEdit() { if (this.ticket().editable) void this.openTicketForm(undefined, this.ticket()); }
 	protected ticketSaved() { void this.ticketChanged(); }
@@ -332,7 +361,7 @@ export default class Ticket extends TicketActions {
 		this.json("reply").setData({ ...draft });
 		(this.byId("composer") as VBox).toggleStyleClass("nxNote", draft.Visibility === "internal");
 	}
-	onFocusReply() { this.json("t").setProperty("/tab", "talk"); this.focusReply(); }
+	onFocusReply() { this.json("t").setProperty("/tab", "data"); this.focusReply(); }
 	/** Steht der Verlauf erst nach dem Reiterwechsel auf der Seite, folgt der Fokus dem Aufbau. */
 	private focusReply() {
 		const reply = this.byId("reply") as TextArea;
@@ -391,6 +420,9 @@ export default class Ticket extends TicketActions {
 		if (this.files.hasPending()) { MessageToast.show(this.text("tf.noFiles")); return; }
 		if (await this.functions?.schedule(Body.trim())) this.resetReply(id);
 	}
+	onFollowUp() { void this.desk?.edit(); }
+	/** Rechte Spalte: Zusammenhang oder Empfehlungen */
+	onPanel(event: { getSource(): Control }) { this.json("t").setProperty("/panel", event.getSource().getId().endsWith("--panelHints") ? "hints" : "context"); this.json("t").refresh(true); }
 	onAskApproval() { void this.team?.ask(); }
 	onAskExternal() { void this.team?.askExternal(); }
 	/** Antwort, Status und Zeit in einem Schritt; ändert sich das Ticket inzwischen, bleibt der Entwurf stehen */

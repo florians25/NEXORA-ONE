@@ -1,4 +1,4 @@
-import { printLabels } from "../service/labels";
+import { printLabels, printPrices } from "../service/labels";
 import type { Button$PressEvent } from "sap/m/Button";
 import { toDecimal, toInput } from "../model/supplyFormatter";
 import type { StockProduct as Product } from "../model/supplyTypes";
@@ -29,6 +29,7 @@ export default class StockProduct extends SupplyBase {
 		}, "product");
 	}
 	onProduct() { if (this.may("product.read")) this.router().navTo("product", { id: this.key }); }
+	onPriceLabels() { void printPrices(this, [this.key]); }
 	onLabel() { void printLabels(this, "products", [this.key]); }
 	onNavBack() { this.router().navTo("stock"); }
 	onPost() { void this.after(this.supply.posting(this.doc<Product>())); }

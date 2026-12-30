@@ -64,7 +64,7 @@ export default class FinPartner extends FinanceBase {
 	}
 	onAddAccount() {
 		this.after(this.ask({
-			title: this.text("fin.addAccount"), data: { holder: this.data().name, iban: "", bic: "", verifiedNote: "" }, fields: [{ name: "holder", label: "fin.holder", required: true, maxLength: 70 }, { name: "iban", label: "fin.iban", required: true }, { name: "bic", label: "fin.bic" }, { name: "verifiedNote", label: "fin.verifiedNote", type: "area", required: true, hint: "fin.verifiedHint", maxLength: 500 }],
+			title: this.text("fin.addAccount"), data: { holder: this.data().name, iban: "", bic: "", verifiedNote: "" }, fields: [{ name: "holder", label: "fin.holder", required: true, maxLength: 70 }, { name: "iban", label: "fin.iban", required: true }, { name: "bic", label: "fin.bic" }, { name: "verifiedNote", label: "fin.verifiedNote", type: "area", hint: "fin.verifiedHint", maxLength: 500 }],
 			save: (v) => request("POST", `${F}/partners/${this.id}/accounts`, { holder: v.holder, iban: v.iban, bic: v.bic, verifiedNote: v.verifiedNote })
 		}));
 	}

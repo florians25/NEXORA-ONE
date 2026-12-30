@@ -1,5 +1,5 @@
 <mvc:View controllerName="nexora.web.controller.FinOpenItems" class="mcFlat" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:core="sap.ui.core" xmlns:f="sap.f" xmlns:form="sap.ui.layout.form" xmlns:app="http://schemas.sap.com/sapui5/extension/sap.ui.core.CustomData/1">
-	<f:DynamicPage id="page" showFooter="{= ${o>/count} > 0 }">
+	<f:DynamicPage backgroundDesign="Standard" class="liPage" id="page" showFooter="{= ${o>/count} > 0 }">
 		<f:title>
 			<f:DynamicPageTitle>
 				<f:heading><Title text="{i18n>fin.openItems}" level="H1"/></f:heading>

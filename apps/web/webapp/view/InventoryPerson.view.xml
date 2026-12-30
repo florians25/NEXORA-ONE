@@ -1,8 +1,8 @@
 <mvc:View controllerName="nexora.web.controller.InventoryPerson" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:f="sap.f" xmlns:app="http://schemas.sap.com/sapui5/extension/sap.ui.core.CustomData/1" xmlns:form="sap.ui.layout.form">
-	<f:DynamicPage id="page" backgroundDesign="List" preserveHeaderStateOnScroll="false" visible="{= ${d>/state} === 'ready' }">
+	<f:DynamicPage id="page" class="rcPage svPage" backgroundDesign="Standard" preserveHeaderStateOnScroll="false" visible="{= ${d>/state} === 'ready' }">
 		<f:title><f:DynamicPageTitle>
 			<f:breadcrumbs><Breadcrumbs><Link text="{d>/partner}" press=".onNavBack"/></Breadcrumbs></f:breadcrumbs>
-			<f:heading><Title id="title" text="{d>/name}" level="H1" wrapping="true"/></f:heading>
+			<f:heading><HBox renderType="Bare" alignItems="Center" class="tkTitle"><Avatar src="sap-icon://employee" displaySize="Custom" customDisplaySize="2rem" displayShape="Square" backgroundColor="Accent6" decorative="true"/><Title id="title" text="{d>/name}" level="H1" wrapping="true"/></HBox></f:heading>
 			<f:content></f:content>
 			<f:actions>
 					<Button id="issue" text="{i18n>inv.issue}" type="Emphasized" press=".onIssue" visible="{= !!${session>/can/ci_write} }"/>
@@ -12,14 +12,14 @@
 		<f:header><f:DynamicPageHeader pinnable="false"><VBox renderType="Bare" class="nxStack">
 			<FlexBox wrap="Wrap" class="nxTiles nxFacts">
 				<ObjectAttribute title="{i18n>customer}" text="{d>/partner}" active="true" press=".onNavBack"/>
-				<ObjectAttribute title="{i18n>jobTitle}" text="{d>/jobTitle}" visible="{= !!${d>/jobTitle} }"/>
-				<ObjectAttribute title="{i18n>inv.devicesTitle}" text="{d>/devices/length}"/>
-				<ObjectAttribute title="{i18n>itm.licenses}" text="{d>/licenses/length}"/>
+				<ObjectStatus title="{i18n>jobTitle}" text="{d>/jobTitle}" visible="{= !!${d>/jobTitle} }"/>
+				<ObjectStatus title="{i18n>inv.devicesTitle}" text="{d>/devices/length}"/>
+				<ObjectStatus title="{i18n>itm.licenses}" text="{d>/licenses/length}"/>
 			</FlexBox>
 		</VBox></f:DynamicPageHeader></f:header>
 		<f:content><VBox renderType="Bare" class="nxWorkHost"><VBox renderType="Bare" class="nxWork">
 				<VBox id="main" renderType="Bare" class="nxStack nxWorkMain"><IconTabBar id="tabs" headerMode="Inline" expandable="false" backgroundDesign="Transparent" class="nxTabs"><items>
-<IconTabFilter key="data" text="{i18n>tab.data}"><VBox id="side" renderType="Bare" class="nxStack nxWorkSide nxData">
+<IconTabFilter key="data" text="{i18n>tab.data}"><VBox id="side" renderType="Bare" class="tkCol svSide">
 					<VBox id="personCard" renderType="Bare" class="nxCard"><Title text="{i18n>contact}" level="H2"/>
 						<form:SimpleForm layout="ResponsiveGridLayout" labelSpanXL="6" labelSpanL="6" labelSpanM="6" labelSpanS="6" columnsXL="1" columnsL="1" columnsM="1" backgroundDesign="Transparent" ariaLabelledBy="title">
 							<Label text="{i18n>customer}"/><Link text="{d>/partner}" wrapping="true" press=".onNavBack"/>

@@ -3,7 +3,7 @@ import SwiftUI
 
 struct OrderView: View {
     private enum Sheet: Identifiable, Hashable {
-        case startTimer, manualTime, material, position, photo, receipt, asset, status(OrderStatus), item(ObjectID)
+        case startTimer, manualTime, material, position, photo, receipt, asset, notify, followUp, status(OrderStatus), item(ObjectID)
         var id: Self { self }
     }
     @Environment(AppModel.self) private var model
@@ -16,6 +16,7 @@ struct OrderView: View {
         if let order = model.workspace?.order(id) {
             List {
                 header(order)
+                road(order)
                 pending(order)
                 time(order)
                 checklist(order)
@@ -38,6 +39,8 @@ struct OrderView: View {
                 case .photo: PhotoCaptureView(asksForPhase: model.workspace?.snapshot.may("order.write") == true) { title, jpeg, _, phase in await model.addPhoto(.order, id: order.id, title: title, jpeg: jpeg, phase: phase) }
                 case .receipt: ReceiptCaptureView(order: order.id)
                 case .asset: LinkAssetView(order: order)
+                case .notify: NotifyView(order: order)
+                case .followUp: FollowUpView(order: order)
                 case .status(let status): OrderStatusView(order: order, status: status)
                 case .item(let itemID): if let item = order.items.first(where: { $0.id == model.workspace?.resolve(itemID) }) { ItemView(order: order.id, item: item) }
                 }
@@ -55,13 +58,14 @@ struct OrderView: View {
             VStack(alignment: .leading, spacing: 6) {
                 Text(order.title).font(.title3.bold())
                 HStack(spacing: 12) { StatusLabel(order: order.status); PriorityLabel(priority: order.priority) }
-                if let name = model.workspace?.partner(order.partnerId)?.name { Text(name) }
                 if !order.description.isEmpty { Text(order.description).font(.subheadline) }
             }
+            CustomerLink(id: order.partnerId)
             if let site = order.site {
                 if let url = Links.navigation(to: site.address) {
                     Link(destination: url) { Label { VStack(alignment: .leading) { Text(site.address); Text(L("order.navigate")).font(.caption) } } icon: { Image(systemName: "map") } }
                 }
+                if !site.address.isEmpty { CopyButton(text: site.address, title: L("order.copyAddress")) }
                 if !site.accessNote.isEmpty { LabeledContent(L("order.access"), value: site.accessNote) }
                 if order.contact == nil, let url = Links.phone(site.phone) { Link(destination: url) { Label(site.phone, systemImage: "phone") } }
             }
@@ -72,6 +76,25 @@ struct OrderView: View {
             }
             if let ticket = order.ticketId, model.workspace?.ticket(ticket) != nil {
                 RouteLink(.ticket(ticket)) { Label(order.ticketNumber ?? L("ticket.title"), systemImage: "tray.full") }
+            }
+            // Ursprung und Folgeaufträge, soweit sie auf dem Gerät sind
+            if let origin = order.originId {
+                let name = L("followUp.from", order.originNumber ?? "")
+                if model.workspace?.order(origin) != nil { RouteLink(.order(origin)) { Label(name, systemImage: "arrow.turn.left.up") } } else { Label(name, systemImage: "arrow.turn.left.up") }
+            }
+            ForEach(model.workspace?.snapshot.orders.filter { $0.originId == order.id } ?? []) { next in
+                RouteLink(.order(next.id)) { Label(L("followUp.next", [next.number, next.title].filter { !$0.isEmpty }.joined(separator: " ")), systemImage: "arrow.turn.down.right") }
+            }
+        }
+    }
+
+    /// Meldungen an den Kunden, neueste zuerst
+    @ViewBuilder private func road(_ order: Order) -> some View {
+        let notices = (order.notices ?? []).sorted { $0.at > $1.at }, canNotify = isOpen(order) && model.workspace?.snapshot.may("order.write") == true
+        if canNotify || !notices.isEmpty {
+            Section(L("road.title")) {
+                ForEach(notices) { RoadNoticeRow(notice: $0) }
+                if canNotify { Button(L("visit.notify"), systemImage: "paperplane") { sheet = .notify } }
             }
         }
     }
@@ -206,6 +229,7 @@ struct OrderView: View {
                 Button(L("order.action.\(status.rawValue)"), role: status == .cancelled ? .destructive : nil) { sheet = .status(status) }
             }
             NavigationLink(L("report.title")) { ReportView(orderID: order.id) }
+            if model.workspace?.snapshot.may("order.write") == true, !Reference.isPending(order.id) { Button(L("followUp.action"), systemImage: "plus.square.on.square") { sheet = .followUp } }
         }
     }
 }
@@ -309,6 +333,17 @@ private struct OrderStatusView: View {
                 Section { Field(L("order.workSummary"), text: $summary, axis: .vertical).lineLimit(4...12) } footer: { Text(L("order.workSummaryHint")) }
                 if order.openRequiredItems > 0 { Section { Label(L("error.checklistOpen", order.openRequiredItems), systemImage: "exclamationmark.triangle").foregroundStyle(Theme.wait) } }
                 if model.workspace?.snapshot.timer?.orderId == order.id { Section { Label(L("order.timerRunning"), systemImage: "timer").foregroundStyle(Theme.wait) } }
+            }
+            if status == .onHold {
+                Section(L("hold.title")) {
+                    ForEach(["absent", "material", "access", "postponed", "clarify"], id: \.self) { reason in
+                        let text = L("hold.\(reason)")
+                        Button { note = text } label: {
+                            HStack { Text(text).foregroundStyle(Color.primary); Spacer(); if note.hasPrefix(text) { Image(systemName: "checkmark").foregroundStyle(Theme.accent) } }.contentShape(Rectangle())
+                        }
+                        .accessibilityAddTraits(note.hasPrefix(text) ? .isSelected : [])
+                    }
+                }
             }
             Section { Field(L("order.statusNote"), text: $note, axis: .vertical).lineLimit(2...6) } footer: { Text(L("order.statusNoteHint")) }
         }

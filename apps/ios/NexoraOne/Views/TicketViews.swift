@@ -84,9 +84,9 @@ struct TicketView: View {
             VStack(alignment: .leading, spacing: 6) {
                 Text(ticket.title).font(.title3.bold())
                 HStack(spacing: 12) { Text(L("ticket.status.\(ticket.status)")).font(.caption.weight(.semibold)); PriorityLabel(priority: ticket.priority) }
-                if let name = model.workspace?.partner(ticket.partnerId)?.name { Text(name) }
                 if !ticket.description.isEmpty { Text(ticket.description).font(.subheadline).textSelection(.enabled) }
             }
+            CustomerLink(id: ticket.partnerId)
             if let due = ticket.dueAt { LabeledContent(L("ticket.due"), value: Format.dateTime(due)) }
         }
     }

@@ -45,9 +45,9 @@ private let receipt: JSONValue = ["id": "00000000-0000-4000-8000-0000000000d1", 
 
     @Test func quantityAndDiscountGoToTheServer() {
         var cart = CashCart()
-        cart.add(product(1), quantity: 3); cart.add(product(1), quantity: 2); cart.discount(product(1).id, percent: "10")
+        cart.add(product(1), quantity: 3); cart.add(product(1), quantity: 2); cart.discount(product(1).id, .percent("10"))
         #expect(cart.body?["items"] == [["productId": .string(product(1).id), "quantity": "5", "discountPercent": "10"]])
-        cart.discount(product(1).id, percent: "")
+        cart.discount(product(1).id, nil)
         #expect(cart.body?["items"] == [["productId": .string(product(1).id), "quantity": "5"]])
         #expect(CashProduct.only("p-2", in: [product(1), product(2)])?.id == product(2).id && CashProduct.only("P", in: [product(1), product(2)]) == nil && CashProduct.only("x", in: [product(1)]) != nil)
     }

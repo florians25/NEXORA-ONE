@@ -1,19 +1,20 @@
 <mvc:View controllerName="nexora.web.controller.PrivacyIncident" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:core="sap.ui.core" xmlns:f="sap.f" xmlns:form="sap.ui.layout.form" xmlns:nx="nexora.web.control">
 	<IllustratedMessage visible="{= ${d>/state} === 'missing' }" illustrationType="sapIllus-PageNotFound" title="{i18n>notFoundTitle}" description="{i18n>notFoundText}"/>
-	<f:DynamicPage id="page" backgroundDesign="List" preserveHeaderStateOnScroll="false" visible="{= ${d>/state} !== 'missing' }">
+	<f:DynamicPage id="page" class="rcPage svPage" backgroundDesign="Standard" preserveHeaderStateOnScroll="false" visible="{= ${d>/state} !== 'missing' }">
 		<f:title><f:DynamicPageTitle>
-			<f:heading><Title id="heading" text="{= ${d>/x/title} || ${i18n>doc.incident} }" level="H1"/></f:heading>
+			<f:heading><HBox renderType="Bare" alignItems="Center" class="tkTitle"><Avatar src="sap-icon://shield" displaySize="Custom" customDisplaySize="2rem" displayShape="Square" backgroundColor="Accent6" decorative="true"/><Title id="heading" text="{= ${d>/x/title} || ${i18n>doc.incident} }" level="H1"/></HBox></f:heading>
 			<f:breadcrumbs><Breadcrumbs><Link text="{i18n>doc.privacy}" press=".onBack"/></Breadcrumbs></f:breadcrumbs>
-			<f:content><ObjectStatus text="{= ${d>/x/status} === 'closed' ? ${i18n>doc.closed} : ${i18n>doc.requestStatus.open} }" state="{= ${d>/x/status} === 'closed' ? 'Success' : 'Warning' }"/></f:content>
+			<f:snappedContent><ObjectStatus text="{= ${d>/x/status} === 'closed' ? ${i18n>doc.closed} : ${i18n>doc.requestStatus.open} }" state="{= ${d>/x/status} === 'closed' ? 'Success' : 'Warning' }"/></f:snappedContent>
 			<f:actions><Button id="decide" text="{i18n>doc.decide}" type="Emphasized" press=".onDecide" visible="{= !!${d>/mayDecide} }"/><Button text="{i18n>doc.reported.authority}" press=".onReported" visible="{= !!${d>/mayReport} }"/><Button text="{i18n>doc.reported.subjects}" press=".onNotified" visible="{= !!${d>/mayNotify} }"/><Button text="{i18n>doc.closeCase}" press=".onClose" visible="{= !!${d>/mayClose} }"/><Button id="edit" text="{i18n>edit}" press=".onEdit" visible="{= !!${d>/open} }"/></f:actions>
 		</f:DynamicPageTitle></f:title>
 		<f:header><f:DynamicPageHeader pinnable="false"><VBox renderType="Bare" class="nxStack">
 			<HBox id="steps" renderType="Bare" class="nxPath" items="{path: 'd>/steps', templateShareable: false}"><Text text="{d>name}"><customData><core:CustomData key="state" value="{d>state}" writeToDom="true"/></customData></Text></HBox>
 			<FlexBox wrap="Wrap" class="nxTiles nxFacts">
-				<ObjectAttribute title="{i18n>number}" text="{d>/x/number}"/>
+				<ObjectStatus title="{i18n>number}" text="{d>/x/number}"/>
 				<ObjectStatus title="{i18n>doc.riskLabel}" text="{path: 'd>/x/risk', formatter: '.df.risk'}" state="{path: 'd>/x/risk', formatter: '.df.riskState'}"/>
 				<ObjectStatus title="{i18n>doc.decisionLabel}" text="{path: 'd>/x/decision', formatter: '.df.decision'}" state="{path: 'd>/x/decision', formatter: '.df.decisionState'}"/>
-			</FlexBox>
+					<ObjectStatus class="rcBig" title="{i18n>status}" text="{= ${d>/x/status} === 'closed' ? ${i18n>doc.closed} : ${i18n>doc.requestStatus.open} }" state="{= ${d>/x/status} === 'closed' ? 'Success' : 'Warning' }"/>
+				</FlexBox>
 		</VBox></f:DynamicPageHeader></f:header>
 		<f:content>
 			<VBox renderType="Bare" class="nxWorkHost" busy="{= ${d>/state} === 'loading' }" busyIndicatorDelay="400"><VBox renderType="Bare" class="nxWork">

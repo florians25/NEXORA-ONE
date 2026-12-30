@@ -301,13 +301,10 @@ test("Finanzangaben des Partners pflegen und Steuerfall dokumentiert entscheiden
   await press(page, "Bankverbindung anlegen");
   const account = dialog(page, "Bankverbindung anlegen");
   await fill(account, "IBAN", "DE00123456780000000000");
-  await fill(account, "Herkunft und Prüfung", "Erfunden für den Test");
-  problems.set(page, []);
+  // Die IBAN wird nicht geprüft, die Herkunft ist freiwillig
   await press(account, "Sichern");
-  await expect(account.getByRole("textbox", { name: "IBAN", exact: true })).toHaveAttribute("aria-invalid", "true");
-  expect(problems.get(page)!.every((p) => p.startsWith("422 "))).toBe(true);
-  problems.set(page, []);
-  await press(account, "Abbrechen");
+  await expect(account).toBeHidden();
+  await expect(page.getByText("DE00 1234 5678 0000 0000 00")).toBeVisible();
   await press(page, "Bearbeiten");
   const edit = dialog(page, "Finanzangaben");
   await accessible(page);

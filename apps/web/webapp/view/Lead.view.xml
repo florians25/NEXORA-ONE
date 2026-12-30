@@ -1,10 +1,10 @@
 <mvc:View controllerName="nexora.web.controller.Lead" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:f="sap.f" xmlns:core="sap.ui.core" xmlns:form="sap.ui.layout.form" xmlns:app="http://schemas.sap.com/sapui5/extension/sap.ui.core.CustomData/1">
-	<f:DynamicPage id="page" backgroundDesign="List" preserveHeaderStateOnScroll="false" visible="{= ${o>/state} === 'ready' }">
+	<f:DynamicPage id="page" class="rcPage svPage" backgroundDesign="Standard" preserveHeaderStateOnScroll="false" visible="{= ${o>/state} === 'ready' }">
 		<f:dependents><core:CommandExecution command="Edit" execute=".onEdit"/></f:dependents>
 		<f:title><f:DynamicPageTitle>
 			<f:breadcrumbs><Breadcrumbs><Link text="{i18n>sal.leads}" press=".onNavBack"/></Breadcrumbs></f:breadcrumbs>
-			<f:heading><Title id="title" text="{o>/name}" level="H1" wrapping="true"/></f:heading>
-			<f:content><HBox renderType="Bare" class="salNumber"><Text wrapping="false" text="{o>/Number}"/><ObjectStatus id="status" inverted="true" text="{path: 'o>/Status', formatter: '.sf.leadStatus'}" state="{path: 'o>/Status', formatter: '.sf.statusState'}"/></HBox></f:content>
+			<f:heading><HBox renderType="Bare" alignItems="Center" class="tkTitle"><Avatar src="sap-icon://lead" displaySize="Custom" customDisplaySize="2rem" displayShape="Square" backgroundColor="Accent6" decorative="true"/><Text class="tkNumber" wrapping="false" text="{o>/Number}"/><Title id="title" text="{o>/name}" level="H1" wrapping="true"/></HBox></f:heading>
+			<f:snappedContent><ObjectStatus id="statusSmall" inverted="true" text="{path: 'o>/Status', formatter: '.sf.leadStatus'}" state="{path: 'o>/Status', formatter: '.sf.statusState'}"/></f:snappedContent>
 			<f:actions>
 				<Button id="convert" text="{i18n>sal.convert}" type="Emphasized" press=".onConvert" visible="{= !!${o>/editable} }"/>
 				<Button text="{i18n>sal.lead.toContacted}" press=".onStatus" app:to="contacted" visible="{= !!${o>/editable} &amp;&amp; ${o>/Status} === 'new' }"/>
@@ -17,11 +17,12 @@
 		<f:header><f:DynamicPageHeader pinnable="false"><VBox renderType="Bare" class="nxStack">
 				<HBox renderType="Bare" class="nxPath" items="{path: 'o>/path', templateShareable: false}"><Text text="{o>name}"><customData><core:CustomData key="state" value="{o>state}" writeToDom="true"/></customData></Text></HBox>
 				<FlexBox wrap="Wrap" class="nxTiles nxFacts">
-					<ObjectAttribute title="{i18n>sal.leadSource}" text="{path: 'o>/Source', formatter: '.sf.source'}"/>
-					<ObjectAttribute title="{i18n>sal.received}" text="{path: 'o>/CreatedAt', formatter: '.formatter.dateTime'}"/>
-					<ObjectAttribute title="{i18n>sal.expectedValue}" text="{path: 'o>/ExpectedValue', formatter: '.sf.money'}" visible="{= !!${o>/internal} &amp;&amp; !!${o>/ExpectedValue} }"/>
-					<ObjectAttribute title="{i18n>sal.owner}" text="{o>/Owner/DisplayName}" visible="{= !!${o>/Owner/DisplayName} }"/>
+					<ObjectStatus title="{i18n>sal.leadSource}" text="{path: 'o>/Source', formatter: '.sf.source'}"/>
+					<ObjectStatus title="{i18n>sal.received}" text="{path: 'o>/CreatedAt', formatter: '.formatter.dateTime'}"/>
+					<ObjectStatus title="{i18n>sal.expectedValue}" text="{path: 'o>/ExpectedValue', formatter: '.sf.money'}" visible="{= !!${o>/internal} &amp;&amp; !!${o>/ExpectedValue} }"/>
+					<ObjectStatus title="{i18n>sal.owner}" text="{o>/Owner/DisplayName}" visible="{= !!${o>/Owner/DisplayName} }"/>
 					<ObjectAttribute title="{i18n>customer}" text="{o>/Partner/Name}" visible="{= !!${o>/Partner} }" active="true" press=".onOpenPartner"/>
+					<ObjectStatus class="rcBig" title="{i18n>status}" id="status" text="{path: 'o>/Status', formatter: '.sf.leadStatus'}" state="{path: 'o>/Status', formatter: '.sf.statusState'}"/>
 				</FlexBox>
 				<MessageStrip type="Success" showIcon="true" text="{i18n>sal.convertedHint}" visible="{= ${o>/Status} === 'converted' }"/>
 				<MessageStrip type="Warning" showIcon="true" text="{i18n>sal.lostReason}: {path: 'o>/LostReason', formatter: '.sf.lost'}" visible="{= ${o>/Status} === 'lost' }"/>
@@ -32,7 +33,7 @@
 					<IconTabBar id="tabs" headerMode="Inline" expandable="false" backgroundDesign="Transparent" class="nxTabs" selectedKey="{tab>/key}"><items>
 						<IconTabFilter key="overview" text="{i18n>tab.data}">
 							<VBox renderType="Bare" class="nxStack"><VBox renderType="Bare" class="nxStack nxRead">
-								<Title text="{i18n>sal.need}" level="H2"/><Text text="{o>/Need}" renderWhitespace="true" visible="{= !!${o>/Need} }"/><Text class="nxMuted" text="{i18n>ma.noDescription}" visible="{= !${o>/Need} }"/></VBox><VBox id="side" renderType="Bare" class="nxStack nxWorkSide nxData">
+								<Title text="{i18n>sal.need}" level="H2"/><Text text="{o>/Need}" renderWhitespace="true" visible="{= !!${o>/Need} }"/><Text class="nxMuted" text="{i18n>ma.noDescription}" visible="{= !${o>/Need} }"/></VBox><VBox id="side" renderType="Bare" class="tkCol svSide">
 					<VBox id="contactCard" renderType="Bare" class="nxCard"><Title text="{i18n>contact}" level="H2"/>
 						<Text text="{o>/Company}" class="salStrong" visible="{= !!${o>/Company} }"/>
 						<Text text="{o>/person}" visible="{= !!${o>/person} }"/><Text class="nxMuted" text="{o>/JobTitle}" visible="{= !!${o>/JobTitle} }"/>

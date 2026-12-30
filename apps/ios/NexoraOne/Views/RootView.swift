@@ -8,6 +8,8 @@ enum Route: Hashable {
     /// Laden: Arbeitsplatz am Tresen, ein Kunde mit seinen Vorgängen, das Ergebnis einer Annahme und eines Verkaufs
     case counter, customer(CounterCustomer), received(ObjectID), sold(SaleResult)
     case repairs, batch, counts, stock, pickings, receipts
+    /// Unterwegs: Kundenakte, Wissen, eigene Woche, Bestand im Fahrzeug
+    case customerFile(ObjectID), knowledge, week, vanStock
 }
 
 struct RootView: View {
@@ -88,6 +90,10 @@ struct RouteView: View {
         case .picking(let id): PickingView(id: id)
         case .pickings: PickingsView()
         case .receipts: ReceiptsView()
+        case .customerFile(let id): CustomerFileView(id: id)
+        case .knowledge: KnowledgeView()
+        case .week: WeekView()
+        case .vanStock: VanStockView()
         }
     }
 }

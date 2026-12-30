@@ -1,5 +1,5 @@
 <mvc:View controllerName="nexora.web.controller.Assets" displayBlock="true" height="100%" xmlns:mvc="sap.ui.core.mvc" xmlns="sap.m" xmlns:core="sap.ui.core" xmlns:app="http://schemas.sap.com/sapui5/extension/sap.ui.core.CustomData/1" xmlns:f="sap.f" xmlns:nx="nexora.web.control">
-	<f:DynamicPage id="page">
+	<f:DynamicPage backgroundDesign="Standard" class="liPage" id="page">
 		<f:dependents><core:CommandExecution command="Create" execute=".onCreate" enabled="{= !!${session>/can/ci_write} }"/></f:dependents>
 		<f:title>
 			<f:DynamicPageTitle>

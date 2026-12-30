@@ -5,6 +5,7 @@ import HBox from "sap/m/HBox";
 import Link from "sap/m/Link";
 import List from "sap/m/List";
 import MessageToast from "sap/m/MessageToast";
+import ObjectStatus from "sap/m/ObjectStatus";
 import Text from "sap/m/Text";
 import Title from "sap/m/Title";
 import VBox from "sap/m/VBox";
@@ -16,7 +17,7 @@ import type BaseController from "./BaseController";
 import { openRecord } from "./RecordDialog";
 
 interface Person { id: string; name: string; jobTitle: string; phone: string; mobile: string; email: string; inCopy: boolean }
-interface Past { id: string; number: string; title: string; status: string; partnerName?: string; resolution: string; resolvedAt: string | null; createdAt: string; own: boolean }
+interface Past { id: string; number: string; title: string; status: string; partnerName?: string; resolution: string; resolvedAt: string | null; createdAt: string; own: boolean; match?: number }
 interface Loaded { id: string; partnerId: string; contactId: string | null; open: boolean }
 
 const say = (text: string, css = "", lines = 0) => { const x = new Text({ wrapping: true, renderWhitespace: true, ...(lines ? { maxLines: lines } : {}) }); x.setText(text); return css ? x.addStyleClass(css) : x; };
@@ -35,7 +36,7 @@ export default class TicketPeople {
 	private ticket: Loaded = { id: "", partnerId: "", contactId: null, open: false };
 	private current: Person[] = [];
 
-	constructor(view_: BaseController, host: VBox, insert: (text: string) => void) {
+	constructor(view_: BaseController, host: VBox, hints: VBox, insert: (text: string) => void) {
 		this.view = view_;
 		this.insert = insert;
 		const { view } = this, text = (key: string) => view.text(key);
@@ -48,9 +49,8 @@ export default class TicketPeople {
 		this.pastTitle = new Title({ text: text("tw.past"), level: "H3" });
 		this.past = new List(view.createId("past"), { showSeparators: "Inner", ariaLabelledBy: [this.pastTitle] });
 		this.solvedCard = new VBox({ renderType: "Bare", visible: false, items: [solvedTitle, this.solved, this.pastTitle, this.past] }).addStyleClass("nxCard");
-		const after = host.indexOfItem(view.byId("deviceCard") as VBox) + 1;
-		host.insertItem(card, after);
-		host.insertItem(this.solvedCard, after + 1);
+		host.addItem(card);
+		hints.insertItem(this.solvedCard, 0);
 		this.solvedFold = foldCard(view, "solvedCard", this.solvedCard, true);
 		foldCard(view, "peopleCard", card, true);
 	}
@@ -76,6 +76,7 @@ export default class TicketPeople {
 			this.solvedCard.setVisible(history.solved.length + history.person.length > 0);
 			(this.view.byId("solvedTitle") as Title).setText(history.solved.length ? `${this.view.text("tw.solved")} (${history.solved.length})` : this.view.text("tw.solved"));
 			this.solvedFold.invalidate();
+			this.view.json("t").setProperty("/hintSolved", history.solved.length);
 		} catch (e) { this.view.showError(e); }
 	}
 	private person(x: Person, write: boolean) {
@@ -93,6 +94,7 @@ export default class TicketPeople {
 		return new CustomListItem({ content: [new VBox({ renderType: "Bare", items: [
 			new Link({ wrapping: true, press: () => this.open(x.id) }).setText(x.title),
 			say(x.resolution, "", 4),
+			...(x.match === undefined ? [] : [new ObjectStatus({ text: this.view.text("tw.match", [String(x.match)]), state: x.match >= 67 ? "Success" : x.match >= 34 ? "Warning" : "None", inverted: true })]),
 			say([x.own ? "" : this.view.text("tw.otherCustomer"), x.number, x.resolvedAt ? formatter.dateTime(x.resolvedAt) : ""].filter(Boolean).join(" · "), "nxMuted"),
 			new Button({ text: this.view.text("tw.useSolution"), tooltip: `${this.view.text("tw.useSolution")}: ${x.title}`, type: "Transparent", icon: "sap-icon://paste", visible: write, press: () => this.insert(x.resolution) })
 		] }).addStyleClass("sapUiTinyMarginTopBottom")] });

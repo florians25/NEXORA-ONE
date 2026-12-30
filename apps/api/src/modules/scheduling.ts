@@ -281,11 +281,11 @@ export async function schedulingPlugin(app: FastifyInstance, { db, config }: { d
       const people = await loadPeople(c, p, from, to);
       const appointments = (await c.query(
         `SELECT a.id, a.version, a.order_id AS "orderId", a.starts_at AS "startsAt", a.ends_at AS "endsAt", a.status, a.customer_state AS "customerState", a.override_reason AS "overrideReason",
-                o.number, o.title, o.type, o.status AS "orderStatus", o.priority, b.name AS partner, s.city, ARRAY(SELECT user_id FROM appointment_technician t WHERE t.appointment_id = a.id ORDER BY user_name) AS "technicianIds"
-         FROM appointment a JOIN service_order o ON o.id = a.order_id JOIN business_partner b ON b.id = a.partner_id LEFT JOIN site s ON s.id = o.site_id
+                o.number, o.title, o.type, o.status AS "orderStatus", o.priority, a.note, b.name AS partner, s.city, s.street, s.postal_code AS "postalCode", trim(k.first_name || ' ' || k.last_name) AS contact, coalesce(nullif(k.mobile, ''), nullif(k.phone, ''), nullif(s.phone, ''), nullif(b.phone, '')) AS phone, ARRAY(SELECT user_id FROM appointment_technician t WHERE t.appointment_id = a.id ORDER BY user_name) AS "technicianIds"
+         FROM appointment a JOIN service_order o ON o.id = a.order_id JOIN business_partner b ON b.id = a.partner_id LEFT JOIN site s ON s.id = o.site_id LEFT JOIN contact k ON k.id = o.contact_id
          WHERE a.status <> 'cancelled' AND a.starts_at < $2 AND a.ends_at > $1 ORDER BY a.starts_at, a.id`, [new Date(from), new Date(to)])).rows;
       const unscheduled = (await c.query(
-        `SELECT o.id, o.number, o.title, o.type, o.status, o.priority, o.planned_minutes AS "plannedMinutes", o.due_on::text AS "dueOn", o.lead_id AS "leadId", b.name AS partner, s.city,
+        `SELECT o.id, o.number, o.title, o.type, o.status, o.priority, o.planned_minutes AS "plannedMinutes", o.due_on::text AS "dueOn", o.lead_id AS "leadId", b.name AS partner, s.city, s.street, s.postal_code AS "postalCode",
                 ARRAY(SELECT q.name FROM service_order_qualification x JOIN qualification q ON q.id = x.qualification_id WHERE x.order_id = o.id ORDER BY lower(q.name)) AS qualifications
          FROM service_order o JOIN business_partner b ON b.id = o.partner_id LEFT JOIN site s ON s.id = o.site_id
          WHERE o.status IN ('new', 'in_progress', 'on_hold') AND NOT EXISTS (SELECT 1 FROM appointment a WHERE a.order_id = o.id AND a.status = 'planned')

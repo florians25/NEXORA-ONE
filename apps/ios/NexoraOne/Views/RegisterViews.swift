@@ -3,31 +3,36 @@ import SwiftUI
 
 /// Registrierkasse in voller Größe: auf dem iPad die Theke mit Ziffernblock, schmal eine Liste mit Bon
 struct RegisterView: View {
-    private enum Page: Hashable { case customer, invoices, receipts, receipt(ObjectID) }
+    private enum Page: Hashable { case customer, invoices, receipts, receipt(ObjectID), parked, report }
     private enum Sheet: Identifiable {
-        case pay(CashMethod, due: String, given: String), invoice(CashInvoice), serials(CashProduct), move, close(CashShift), printer, done(CashReceipt), paper(CashPaper)
+        case serials(CashProduct), line(CashLineForm), discount(CashDiscountTarget), move, close(CashShift), printer, lock, paper(CashPaper)
         var id: String {
             switch self {
-            case .pay(let method, _, _): "pay.\(method.rawValue)"
-            case .invoice(let x): x.id
             case .serials(let x): x.id
+            case .line(let x): "line.\(x.line?.id ?? "new")"
+            case .discount: "discount"
             case .move: "move"
             case .close: "close"
             case .printer: "printer"
-            case .done(let x): x.id
+            case .lock: "lock"
             case .paper(let x): "paper.\(x.hashValue)"
             }
         }
     }
+    /// Bezahlen und Ergebnis füllen den ganzen Bildschirm
+    private enum Stage { case pay(CashTender.Way, due: String, given: String), invoice(CashInvoice), done(CashReceipt) }
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     @Environment(\.horizontalSizeClass) private var width
+    @Environment(RegisterLock.self) private var lock
     @AppStorage("cash.register") private var registerId = ""
     @State private var registers: [CashRegister]?
     @State private var failure: String?
     @State private var cart = CashCart()
     @State private var path: [Page] = []
     @State private var sheet: Sheet?
+    @State private var window: Stage?
+    @State private var isPaying = false
     @State private var isLeaving = false
     @State private var isBusy = false
 
@@ -39,23 +44,36 @@ struct RegisterView: View {
                 .navigationTitle(register?.title ?? L("cash.title"))
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
-                    ToolbarItem(placement: .cancellationAction) { Button(L("cash.leave")) { if cart.lines.isEmpty { dismiss() } else { isLeaving = true } } }
-                    ToolbarItem(placement: .primaryAction) { if let register { menu(register) } }
+                    ToolbarItem(placement: .cancellationAction) { Button(L("cash.leave")) { if cart.lines.isEmpty { leave() } else { isLeaving = true } } }
+                    ToolbarItemGroup(placement: .primaryAction) {
+                        // Am iPad liegt die Taste groß in der Leiste unten
+                        if width != .regular, register?.shift != nil { Button(L("cash.lock"), systemImage: "lock.fill") { lockNow() } }
+                        if let register { menu(register) }
+                    }
                 }
                 .navigationDestination(for: Page.self) { page in
                     switch page {
                     case .customer: PartnerPicker(selection: $cart.partner)
-                    case .invoices: CashInvoicesView { sheet = .invoice($0) }
-                    case .receipts: CashReceiptsView(register: registerId) { path.append(.receipt($0)) }
-                    case .receipt(let id): CashReceiptView(id: id, register: registerId) { sheet = .done($0) }
+                    case .invoices: CashInvoicesView { show(.invoice($0)) }
+                    case .receipts: CashReceiptsView(register: registerId, code: register?.code ?? "") { path.append(.receipt($0)) }
+                    case .receipt(let id): CashReceiptView(id: id, register: registerId) { show(.done($0)) }
+                    case .parked: CashParkedView(register: registerId, resume: { p in Task { await resume(p) } }, discard: { p in Task { await discard(p) } })
+                    case .report: CashReportView(register: registerId)
                     }
                 }
         }
         .noticeBanner()
-        .task { await load() }
+        .background(UseWatcher(lock: lock))
+        .background(CustomerSceneRequest().accessibilityHidden(true))
+        .onAppear { CustomerDisplay.shared.open() }
+        .onReceive(NotificationCenter.default.publisher(for: UITextField.textDidChangeNotification)) { _ in lock.used() }
+        .onChange(of: cart) { lock.used() }
+        .task { await load(); await lock.refresh() }
         .sheet(item: $sheet) { present($0) }
+        .fullScreenCover(isPresented: $isPaying) { if let window { fill(window) } }
         .confirmationDialog(L("cash.abortQuestion"), isPresented: $isLeaving, titleVisibility: .visible) {
-            Button(L("cash.abort"), role: .destructive) { Task { await abort(); dismiss() } }
+            Button(L("cash.parkAndLeave")) { Task { await park(nil); leave() } }
+            Button(L("cash.abort"), role: .destructive) { Task { await abort(); leave() } }
         }
     }
 
@@ -89,13 +107,17 @@ struct RegisterView: View {
     }
     @ViewBuilder private func desk(_ register: CashRegister) -> some View {
         if width == .regular {
-            RegisterDesk(cart: $cart, actions: .init(customer: { path.append(.customer) }, invoices: { path.append(.invoices) }, receipts: { path.append(.receipts) }, move: { sheet = .move }, close: { startClosing(register) }, abort: { Task { await abort() } }),
-                         add: { add($0, quantity: $1) }, pay: { sheet = .pay($0, due: $1, given: $2) })
+            RegisterDesk(cart: $cart, actions: RegisterDesk.Actions(
+                customer: { path.append(.customer) }, invoices: { path.append(.invoices) }, receipts: { path.append(.receipts) },
+                move: { sheet = .move }, close: { startClosing(register) }, abort: { Task { await abort() } },
+                free: { sheet = .line(CashLineForm(unit: L("cash.line.piece"))) }, edit: { sheet = .line(CashLineForm($0)) },
+                park: { gross in parkOrOpen(gross) }, discount: { sheet = .discount($0) }, lock: { lockNow() }, receipt: { try await openReceipt($0) }
+            ), parked: model.parkedCash(at: registerId).count, add: { add($0, quantity: $1) }, pay: { show(.pay($0 == .cash ? .cash : .card, due: $1, given: $2)) })
         } else {
             VStack(spacing: 0) {
-                CashGoods { add($0) }
+                CashGoods(receipt: { try await openReceipt($0) }) { add($0) }
                 Divider()
-                CashBonPanel(cart: $cart, serials: { sheet = .serials($0) }, customer: { path.append(.customer) }, pay: { sheet = .pay($0, due: $1, given: "") }, abort: { Task { await abort() } }).frame(maxHeight: 340)
+                CashBonPanel(cart: $cart, serials: { sheet = .serials($0) }, edit: { sheet = .line(CashLineForm($0)) }, discount: { sheet = .discount($0) }, customer: { path.append(.customer) }, pay: { show(.pay($0 == .cash ? .cash : .card, due: $1, given: "")) }, abort: { Task { await abort() } }).frame(maxHeight: 340)
             }
         }
     }
@@ -108,12 +130,20 @@ struct RegisterView: View {
         Menu {
             // Am iPad stehen diese Funktionen unten in der Leiste
             if register.shift != nil, width != .regular {
+                Button(L("cash.free"), systemImage: "square.and.pencil") { sheet = .line(CashLineForm(unit: L("cash.line.piece"))) }
+                Button(L("cash.discountAll"), systemImage: "percent") { sheet = .discount(CashDiscountTarget()) }.disabled(cart.lines.isEmpty)
+                Button(L("cash.park"), systemImage: "tray.and.arrow.down") { Task { await park(nil) } }.disabled(cart.lines.isEmpty)
+                Button(L("cash.parkedCount", model.parkedCash(at: registerId).count), systemImage: "tray.and.arrow.up") { path.append(.parked) }.disabled(!cart.lines.isEmpty)
+                Divider()
                 Button(L("cash.payInvoice"), systemImage: "doc.text") { path.append(.invoices) }
                 Button(L("cash.receipts"), systemImage: "list.bullet.rectangle") { path.append(.receipts) }
                 Button(L("cash.move"), systemImage: "arrow.left.arrow.right") { sheet = .move }
-                Button(L("cash.close"), systemImage: "lock") { startClosing(register) }.disabled(!cart.lines.isEmpty)
+                Button(L("cash.close"), systemImage: "flag.checkered") { startClosing(register) }.disabled(!cart.lines.isEmpty)
                 Divider()
             }
+            Button(L("cash.last"), systemImage: "arrow.counterclockwise") { Task { await openLast() } }
+            Button(L("cash.report"), systemImage: "chart.bar") { path.append(.report) }
+            Button(L("cash.lock.settings"), systemImage: "lock.shield") { sheet = .lock }
             Button(L("cash.printer"), systemImage: "printer") { sheet = .printer }
             if (registers?.count ?? 0) > 1 { Button(L("cash.other"), systemImage: "arrow.triangle.swap") { registerId = "" }.disabled(!cart.lines.isEmpty) }
         } label: { Label(L("cash.menu"), systemImage: "ellipsis.circle") }
@@ -122,24 +152,52 @@ struct RegisterView: View {
 
     @ViewBuilder private func present(_ item: Sheet) -> some View {
         switch item {
-        case .pay(let method, let due, let given): CashPayView(method: method, due: due, given: given, hasKeys: width == .regular) { method, given, _ in
-            guard let order = CashOrder.sale(cart, at: registerId, by: method, given: given) else { return }
-            await book(order)
-        }
-        case .invoice(let invoice): CashPayView(method: .cash, due: invoice.open, invoice: invoice, hasKeys: width == .regular) { method, given, amount in
-            await book(.invoice(invoice.id, amount: amount, at: registerId, by: method, given: given))
-        }
         case .serials(let product): CashSerialsView(product: product, chosen: cart.lines.first { $0.id == product.id }?.serials ?? []) { put(product, serials: $0) }
         case .move: CashMoveView { await book(.movement($0, amount: $1, note: $2, at: registerId)) }
         case .close(let shift): CashCloseView(register: registerId, shift: shift) { done in
             sheet = .paper(.shift(done.id))
             await load()
         }
+        case .line(let form): CashLineView(form: form, cart: $cart)
+        case .discount(let target): CashDiscountView(target: target, current: target.line == nil ? cart.discount : target.line?.reduction) { new in
+            if let line = target.line { cart.discount(line.id, new) } else { cart.discount = new }
+        }
         case .printer: PrinterView()
-        case .done(let receipt): CashDoneView(receipt: receipt)
+        case .lock: RegisterLockSettings()
         case .paper(let paper): CashPaperView(paper: paper)
         }
     }
+    @ViewBuilder private func fill(_ window: Stage) -> some View {
+        switch window {
+        case .pay(let way, let due, let given): CashPayWindow(way: way, due: due, given: given, cancel: { closeWindow() }) { t in
+            guard let order = CashOrder.sale(cart, at: registerId, by: t.method, given: t.tendered, card: t.cardPart) else { return }
+            await book(order)
+        }
+        case .invoice(let invoice): CashPayWindow(way: .cash, due: invoice.open, invoice: invoice, cancel: { closeWindow() }) { t in
+            guard let amount = t.due else { return }
+            await book(.invoice(invoice.id, amount: amount, at: registerId, by: t.method, given: t.tendered, card: t.cardPart))
+        }
+        case .done(let receipt): CashDoneWindow(receipt: receipt, offersLink: register?.receiptDownload == true) { closeWindow() }
+        }
+    }
+    /// Offene Blätter schließen erst; zwei Übergänge gleichzeitig verschluckt das System.
+    private func show(_ new: Stage) {
+        let hadSheet = sheet != nil
+        sheet = nil
+        window = new
+        if case .done(let receipt) = new { CustomerDisplay.shared.show(receipt) }
+        guard !isPaying else { return }
+        Task {
+            if hadSheet { try? await Task.sleep(for: .milliseconds(600)) }
+            isPaying = true
+        }
+    }
+    private func closeWindow() {
+        model.notice = nil
+        isPaying = false
+        CustomerDisplay.shared.next()
+    }
+    private func leave() { CustomerDisplay.shared.close(); dismiss() }
 
     // Ablauf
     private func load() async {
@@ -157,6 +215,32 @@ struct RegisterView: View {
         // Die TSE erfährt den Beginn mit der ersten Position; scheitert das, holt es der Abschluss nach.
         if isFirst, !cart.lines.isEmpty { Task { [cart, registerId] in try? await model.api.startCashReceipt(cart.receipt, at: registerId) } }
     }
+    private func lockNow() { if lock.canLock { lock.lock() } else { sheet = .lock } }
+    private func parkOrOpen(_ gross: String?) { if cart.lines.isEmpty { path.append(.parked) } else { Task { await park(gross) } } }
+    private func park(_ gross: String?) async {
+        guard let shift = register?.shift, !cart.lines.isEmpty else { return }
+        let old = cart
+        cart = CashCart()
+        await model.park(old, at: registerId, shift: shift.id, gross: gross)
+    }
+    private func resume(_ parked: ParkedCash) async {
+        guard let shift = register?.shift, cart.lines.isEmpty else { return }
+        cart = await model.resume(parked, shift: shift.id)
+        path = []
+        try? await model.api.startCashReceipt(cart.receipt, at: registerId)
+    }
+    private func discard(_ parked: ParkedCash) async {
+        await model.dropParked(parked)
+        if parked.shift == register?.shift?.id { try? await model.api.abortCashReceipt(parked.id, at: registerId) }
+    }
+    private func openReceipt(_ text: String) async throws -> Bool {
+        guard let code = register?.code, let number = Cash.receiptNumber(text, register: code), let row = try await model.api.cashReceipt(number: number, code: code, at: registerId) else { return false }
+        path.append(.receipt(row.id))
+        return true
+    }
+    private func openLast() async {
+        _ = await model.attempt { if let row = try await model.api.lastCashReceipt(registerId) { path = [.receipt(row.id)] } else { path = [.receipts] } }
+    }
     private func abort() async {
         let old = cart.receipt
         cart = CashCart()
@@ -165,7 +249,7 @@ struct RegisterView: View {
     private func book(_ order: CashOrder) async {
         guard let receipt = await model.book(order) else {
             // Ohne Antwort zeigt die Kasse nur noch „Noch einmal senden“
-            if model.hasUnansweredCash { sheet = nil }
+            if model.hasUnansweredCash { sheet = nil; isPaying = false }
             return
         }
         finished(receipt)
@@ -173,7 +257,7 @@ struct RegisterView: View {
     private func finished(_ receipt: CashReceipt) {
         if receipt.kind == "sale" || receipt.id == cart.receipt { cart = CashCart() }
         path = []
-        sheet = .done(receipt)
+        show(.done(receipt))
         Task { await model.sync() }
     }
 }
@@ -183,6 +267,7 @@ private struct CashGoods: View {
     @Environment(AppModel.self) private var model
     @State private var search = ""
     @State private var found: [CashProduct]?
+    let receipt: @MainActor (String) async throws -> Bool
     let add: @MainActor (CashProduct) -> Void
 
     var body: some View {
@@ -224,6 +309,7 @@ private struct CashGoods: View {
         guard case .number(let text) = code else { model.notice = .key("scan.unknown"); return }
         _ = await model.attempt {
             let hits = try await model.api.cashProducts(text)
+            if hits.isEmpty, try await receipt(text) { search = ""; return }
             if let exact = CashProduct.only(text, in: hits) { add(exact); search = "" }
             else { (search, found) = (text, hits) }
         }
@@ -235,6 +321,8 @@ private struct CashBonPanel: View {
     @Environment(AppModel.self) private var model
     @Binding var cart: CashCart
     let serials: @MainActor (CashProduct) -> Void
+    let edit: @MainActor (CashCart.Line) -> Void
+    let discount: @MainActor (CashDiscountTarget) -> Void
     let customer: @MainActor () -> Void
     let pay: @MainActor (CashMethod, String) -> Void
     let abort: @MainActor () -> Void
@@ -249,7 +337,7 @@ private struct CashBonPanel: View {
             List {
                 Section {
                     if cart.lines.isEmpty { Text(L("cash.empty")).foregroundStyle(Color.secondary) }
-                    ForEach(Array(cart.lines.enumerated()), id: \.element.id) { index, line in row(line, gross: current?.gross(of: index)) }
+                    ForEach(Array(cart.lines.enumerated()), id: \.element.id) { index, line in row(line, gross: current?.gross(of: index), granted: current?.discount(of: index), worth: current?.worth(of: index)) }
                 } header: {
                     HStack {
                         Text(L("cash.bon"))
@@ -267,6 +355,7 @@ private struct CashBonPanel: View {
                     Button(L("action.retry")) { attempt += 1 }
                 }
                 if needsCustomer { Label(L("sale.needsCustomer"), systemImage: "person.crop.circle.badge.exclamationmark").labelStyle(.compact).foregroundStyle(Theme.wait) }
+                CashDiscountRow(cart: cart, granted: current?.discount)
                 HStack(alignment: .firstTextBaseline) {
                     VStack(alignment: .leading, spacing: 2) { Text(L("cash.sum")).font(.title3); if let current { Text(L("cash.tax", Format.euro(current.tax))).font(.caption).foregroundStyle(Color.secondary) } }
                     Spacer()
@@ -290,93 +379,31 @@ private struct CashBonPanel: View {
 
     private var needsCustomer: Bool { current?.needsCustomer == true && cart.partner == nil }
     private func start(_ method: CashMethod) { if let current { pay(method, current.gross) } }
-    private func row(_ line: CashCart.Line, gross: String?) -> some View {
+    private func row(_ line: CashCart.Line, gross: String?, granted: String?, worth: String?) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .firstTextBaseline) {
-                Text(line.product.name).font(.headline)
+                Text(line.title).font(.headline)
                 Spacer()
                 Text(gross.map(Format.euro) ?? "…").monospacedDigit()
             }
             .accessibilityElement(children: .combine)
+            if !line.discountText(granted).isEmpty { Text(line.discountText(granted)).font(.subheadline).foregroundStyle(Theme.good) }
             HStack(spacing: 16) {
                 if line.product.serial {
                     Button(line.serials.joined(separator: ", ")) { serials(line.product) }.font(.subheadline)
                 } else {
-                    Button { cart.step(line.id, by: -1) } label: { Image(systemName: "minus.circle").font(.title2) }.disabled(line.quantity == 1).accessibilityLabel(L("cash.less", line.product.name))
+                    Button { cart.step(line.id, by: -1) } label: { Image(systemName: "minus.circle").font(.title2) }.disabled(line.quantity == 1).accessibilityLabel(L("cash.less", line.title))
                     Text("\(line.quantity)").monospacedDigit().frame(minWidth: 24)
-                    Button { cart.step(line.id, by: 1) } label: { Image(systemName: "plus.circle").font(.title2) }.accessibilityLabel(L("cash.more", line.product.name))
+                    Button { cart.step(line.id, by: 1) } label: { Image(systemName: "plus.circle").font(.title2) }.accessibilityLabel(L("cash.more", line.title))
                     Text(line.product.unit).font(.subheadline).foregroundStyle(Color.secondary)
                 }
                 Spacer()
-                Button(role: .destructive) { cart.lines.removeAll { $0.id == line.id } } label: { Image(systemName: "trash") }.accessibilityLabel(L("sale.remove", line.product.name))
+                Button { discount(CashDiscountTarget(line: line, worth: worth)) } label: { Image(systemName: "percent") }.accessibilityLabel(L("cash.discountLine") + ": " + line.title)
+                Button { edit(line) } label: { Image(systemName: "pencil") }.accessibilityLabel(L("cash.line") + ": " + line.title)
+                Button(role: .destructive) { cart.lines.removeAll { $0.id == line.id } } label: { Image(systemName: "trash") }.accessibilityLabel(L("sale.remove", line.title))
             }
             .buttonStyle(.borderless)
         }
-    }
-}
-
-/// Bar mit Rückgeld oder Karte am eigenen Gerät; bei Rechnungen auch ein Teilbetrag
-private struct CashPayView: View {
-    @State private var method: CashMethod
-    @State private var amount: String
-    @State private var given: String
-    @FocusState private var isGiven: Bool
-    let due: String
-    let invoice: CashInvoice?
-    /// Am iPad steht der Ziffernblock im Blatt; eine Bildschirmtastatur ist nicht nötig
-    let hasKeys: Bool
-    let book: @MainActor (CashMethod, String?, String) async -> Void
-
-    init(method: CashMethod, due: String, given: String = "", invoice: CashInvoice? = nil, hasKeys: Bool = false, book: @escaping @MainActor (CashMethod, String?, String) async -> Void) {
-        (self.due, self.invoice, self.hasKeys, self.book) = (due, invoice, hasKeys, book)
-        _given = State(initialValue: given)
-        _method = State(initialValue: method)
-        _amount = State(initialValue: Quantity.display(due))
-    }
-    /// Zu zahlen; nil bei einem ungültigen oder zu hohen Teilbetrag
-    private var owed: String? {
-        guard invoice != nil else { return due }
-        guard let text = Cash.amount(amount), let value = Quantity.decimal(text), let open = Quantity.decimal(due), value <= open else { return nil }
-        return text
-    }
-    private var change: String? { owed.flatMap { given.isEmpty ? "0" : Cash.change(given: given, due: $0) } }
-
-    var body: some View {
-        Form {
-            if let invoice {
-                Section { LabeledContent(L("cash.invoice"), value: invoice.number); LabeledContent(L("cash.customer"), value: invoice.partnerName); LabeledContent(L("cash.openAmount"), value: Format.euro(invoice.open)) }
-                Section { Field(L("cash.amount"), text: $amount).keyboardType(.decimalPad) }
-            }
-            Section {
-                Picker(L("sale.payment"), selection: $method) { ForEach(CashMethod.allCases, id: \.self) { Text(L("cash.method.\($0.rawValue)")).tag($0) } }.pickerStyle(.segmented)
-                LabeledContent(L("cash.due"), value: Format.euro(owed ?? due)).font(.title2.bold())
-            }
-            if method == .cash {
-                Section {
-                    HStack {
-                        TextField(L("cash.given"), text: $given).keyboardType(.decimalPad).font(.title2).focused($isGiven)
-                        if !given.isEmpty { Button { given = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(Color.secondary) }.buttonStyle(.borderless).accessibilityLabel(L("action.clear")) }
-                    }
-                    if let owed {
-                        HStack { ForEach(Cash.suggestions(for: owed), id: \.self) { note in Button(Format.euro(note)) { given = Quantity.display(note) }.buttonStyle(.bordered) } }
-                    }
-                    LabeledContent(L("cash.change"), value: change.map(Format.euro) ?? "–").font(.title2.bold())
-                    if hasKeys, !isGiven {
-                        DeskKeypad(prefix: "pay", height: 48) { key in
-                            var pad = CashKeypad(entry: given)
-                            pad.press(key)
-                            given = pad.entry
-                        }
-                        .listRowInsets(EdgeInsets())
-                    }
-                } footer: { Text(L("cash.givenHint")) }
-            } else { Section { Text(L("cash.cardHint")) } }
-        }
-        .sheetActions(L(method == .cash ? "cash.payCash" : "cash.payCard"), confirm: L(method == .cash ? "cash.book" : "cash.cardDone"), isValid: owed != nil && (method == .card || change != nil)) {
-            guard let owed else { return }
-            await book(method, method == .cash && !given.isEmpty ? Cash.amount(given) : nil, owed)
-        }
-        .onAppear { isGiven = method == .cash && invoice == nil && !hasKeys }
     }
 }
 
@@ -437,7 +464,9 @@ private struct CashReceiptsView: View {
     @Environment(AppModel.self) private var model
     @State private var search = ""
     @State private var found: [CashReceiptRow]?
+    @State private var isScanning = false
     let register: ObjectID
+    let code: String
     let open: @MainActor (ObjectID) -> Void
     var body: some View {
         List {
@@ -446,7 +475,7 @@ private struct CashReceiptsView: View {
                     Button { open(r.id) } label: {
                         LabeledContent { Text(Format.euro(r.gross)).monospacedDigit() } label: {
                             Text("\(r.number) · \(L(r.status == "aborted" ? "cash.kind.aborted" : "cash.kind.\(r.kind)"))")
-                            Text([Format.dateTime(r.finishedAt), r.partnerName, r.voided ? L("cash.voided") : ""].filter { !$0.isEmpty }.joined(separator: " · "))
+                            Text([Format.dateTime(r.finishedAt), r.method.map { L("cash.method.\($0)") } ?? "", r.partnerName, r.voided ? L("cash.voided") : ""].filter { !$0.isEmpty }.joined(separator: " · "))
                         }
                         .foregroundStyle(Color.primary)
                     }
@@ -460,7 +489,20 @@ private struct CashReceiptsView: View {
             guard (try? await Task.sleep(for: .milliseconds(300))) != nil else { return }
             do { let new = try await model.api.cashReceipts(register, search: search); if !Task.isCancelled { found = new } } catch { if !Task.isCancelled { model.notice = Notice(error) } }
         }
+        .onSubmit(of: .search) { let text = search; Task { await take(text) } }
+        .toolbar { Button(L("scan.action"), systemImage: "qrcode.viewfinder") { isScanning = true } }
+        .sheet(isPresented: $isScanning) {
+            ScannerView { scanned in
+                if case .number(let text) = scanned { Task { await take(text) } } else { model.notice = .key("scan.unknown") }
+            }
+        }
         .navigationTitle(L("cash.receipts"))
+    }
+    /// Der Strichcode vom Bon öffnet den Beleg sofort
+    private func take(_ text: String) async {
+        _ = await model.attempt {
+            if let number = Cash.receiptNumber(text, register: code), let row = try await model.api.cashReceipt(number: number, code: code, at: register) { open(row.id) } else { search = text }
+        }
     }
 }
 
@@ -472,13 +514,34 @@ private struct CashReceiptView: View {
     let id: ObjectID
     let register: ObjectID
     let voided: @MainActor (CashReceipt) -> Void
+    @State private var isMailing = false
+    @State private var isReturning = false
+    @State private var mailed: String?
     var body: some View {
         RemoteView(load: { try await model.api.cashReceipt(id) }) { receipt, _ in
-            List {
-                Section { BonLines(paper: .receipt(id, copy: true)) }
-                Section {
-                    PrintButton(paper: .receipt(id, copy: true), title: L("cash.printAgain"))
-                    if receipt.voidable { Button(L("cash.void"), systemImage: "arrow.uturn.backward", role: .destructive) { isVoiding = true } }
+            ScrollView {
+                VStack(spacing: 24) {
+                    BonPaper(paper: .receipt(id, copy: true))
+                    VStack(spacing: 12) {
+                        PrintButton(paper: .receipt(id, copy: true), title: L("cash.printAgain"), isLarge: true)
+                        Button { isMailing = true } label: { BigLabel(title: L("cash.mail"), icon: "envelope") }
+                        if receipt.returnable == true { Button { isReturning = true } label: { BigLabel(title: L("cash.return"), icon: "arrow.uturn.backward") } }
+                        if receipt.voidable { Button(role: .destructive) { isVoiding = true } label: { BigLabel(title: L("cash.void"), icon: "xmark.circle") } }
+                        if let mailed { Label(mailed, systemImage: "envelope").labelStyle(.compact).foregroundStyle(Color.secondary) }
+                    }
+                    .buttonStyle(.bordered).frame(maxWidth: 380)
+                }
+                .padding(20).frame(maxWidth: .infinity)
+            }
+            .background(Color(.systemGroupedBackground))
+            .sheet(isPresented: $isMailing) { CashMailView(receipt: receipt) { mailed = $0 } }
+            .sheet(isPresented: $isReturning) {
+                CashReturnView(receipt: receipt, register: register) { result in
+                    isReturning = false
+                    guard let result else { return }
+                    // Erst das eigene Blatt schließen, dann den Beleg zeigen
+                    try? await Task.sleep(for: .milliseconds(600))
+                    voided(result)
                 }
             }
             .navigationTitle(L("cash.receipt", String(receipt.number)))
@@ -545,29 +608,11 @@ private struct CashCloseView: View {
     }
 }
 
-private struct CashDoneView: View {
-    @Environment(\.dismiss) private var dismiss
-    let receipt: CashReceipt
-    var body: some View {
-        List {
-            Section {
-                if let change = receipt.change, Quantity.decimal(change).map({ $0 > 0 }) == true { LabeledContent(L("cash.change"), value: Format.euro(change)).font(.largeTitle.bold()) }
-                else { LabeledContent(L("cash.sum"), value: Format.euro(receipt.gross)).font(.title.bold()) }
-                if receipt.training { Label(L("cash.trainingBon"), systemImage: "graduationcap").labelStyle(.compact).foregroundStyle(Theme.wait) }
-                if receipt.isUnsigned { Label(L("cash.unsigned"), systemImage: "exclamationmark.triangle").labelStyle(.compact).foregroundStyle(Theme.wait) }
-                PrintButton(paper: .receipt(receipt.id, copy: false), title: L("cash.print"), opensDrawer: true)
-            }
-            Section { BonLines(paper: .receipt(receipt.id, copy: false)) }
-        }
-        .finished(L("cash.receipt", String(receipt.number)), button: L("cash.next")) { dismiss() }
-    }
-}
-
 private struct CashPaperView: View {
     @Environment(\.dismiss) private var dismiss
     let paper: CashPaper
     var body: some View {
-        List { Section { PrintButton(paper: paper, title: L("cash.print")) }; Section { BonLines(paper: paper) } }.finished(L("cash.closedTitle"), button: L("cash.finish")) { dismiss() }
+        ScrollView { VStack(spacing: 24) { BonPaper(paper: paper); PrintButton(paper: paper, title: L("cash.print"), isLarge: true).buttonStyle(.bordered).frame(maxWidth: 380) }.padding(20) }.background(Color(.systemGroupedBackground)).finished(L("cash.closedTitle"), button: L("cash.finish")) { dismiss() }
     }
 }
 
@@ -577,55 +622,6 @@ extension View {
         NavigationStack {
             navigationTitle(title).navigationBarTitleDisplayMode(.inline).toolbar { ToolbarItem(placement: .confirmationAction) { Button(button, action: action).confirmStyle() } }.noticeBanner()
         }
-    }
-}
-
-/// Der Bon als Text; das Gedruckte entsteht aus denselben Zeilen.
-private struct BonLines: View {
-    @Environment(AppModel.self) private var model
-    @State private var bon: CashBon?
-    let paper: CashPaper
-    var body: some View {
-        VStack(alignment: .leading, spacing: 3) {
-            if let bon {
-                ForEach(Array(bon.lines.enumerated()), id: \.offset) { _, line in
-                    if line.rule == true { Divider() } else if line.space == true { Color.clear.frame(height: 6) } else if line.text != nil || line.right != nil {
-                        HStack(alignment: .firstTextBaseline) {
-                            if line.center == true { Spacer(minLength: 0) }
-                            Text(line.text ?? "").multilineTextAlignment(line.center == true ? .center : .leading)
-                            Spacer(minLength: 0)
-                            if let right = line.right { Text(right).monospacedDigit() }
-                        }
-                        .font(line.big == true ? .headline : line.bold == true ? .footnote.bold() : .footnote)
-                    }
-                }
-            } else { ProgressView().accessibilityLabel(L("state.loading")) }
-        }
-        .frame(maxWidth: 360).frame(maxWidth: .infinity)
-        .task { _ = await model.attempt { bon = try await model.api.cashBon(paper) } }
-    }
-}
-
-private struct PrintButton: View {
-    @Environment(AppModel.self) private var model
-    @AppStorage("cash.printer") private var printer = ""
-    @AppStorage("cash.narrow") private var isNarrow = false
-    @State private var isPrinting = false
-    let paper: CashPaper
-    let title: String
-    var opensDrawer = false
-    var body: some View {
-        Button(title, systemImage: "printer") {
-            isPrinting = true
-            Task { await print(); isPrinting = false }
-        }
-        .font(.title3).disabled(isPrinting)
-    }
-    private func print() async {
-        do {
-            if printer.isEmpty { BonPrinter.airPrint(try await model.api.cashBonPDF(paper), title: title) }
-            else { try await BonPrinter.send(try await model.api.cashBonRaw(paper, narrow: isNarrow, drawer: opensDrawer), to: printer) }
-        } catch is BonPrinter.Failure { model.notice = .key("cash.printerFailed") } catch { model.notice = Notice(error) }
     }
 }
 

@@ -99,7 +99,7 @@ private func result(_ status: String = "issued", reason: JSONValue = nil) -> JSO
         #expect(next.hasUnansweredSale)
         await fake.respond { request in request.url.path == S ? ok(result("draft", reason: ["code": "TAX_PERIOD_MISSING", "message": "Gesperrt", "details": []]), status: 201) : ok() }
         let done = await next.repeatSale()
-        #expect(done?.isIssued == false && done?.reason?.code == "FINANCE_LOCKED" && !next.hasUnansweredSale)
+        #expect(done?.isIssued == false && done?.reason?.code == "TAX_PERIOD_MISSING" && !next.hasUnansweredSale)
         let sent = await fake.bodies(S)
         #expect(sent.count == 2 && sent[0] == sent[1] && sent[0]["operationId"]?.stringValue?.count == 36 && sent[0]["payment"] == "card")
     }

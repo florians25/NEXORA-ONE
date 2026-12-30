@@ -19,7 +19,7 @@ const call = async <T>(page: Page, method: string, url: string, body?: object): 
   return (res.status() === 204 ? undefined : await res.json()) as T;
 };
 const first = async (page: Page, set: string, filter: string) => (await call<{ value: { ID: string }[] }>(page, "GET", `/odata/v4/${set}?$top=1&$filter=${encodeURIComponent(filter)}`)).value[0]!.ID;
-const status = (page: Page, text: string) => expect(page.locator("header").getByText(text, { exact: true }).or(page.locator(".sapFDynamicPageTitle").getByText(text, { exact: true })).first()).toBeVisible();
+const status = (page: Page, text: string) => expect(page.locator("header").getByText(text, { exact: true }).or(page.locator(".sapFDynamicPageTitle, .sapFDynamicPageHeader").getByText(text, { exact: true })).filter({ visible: true }).first()).toBeVisible();
 
 /** Eingekauft, eingetroffen und an die Bäckerei geliefert */
 async function sold(page: Page) {
@@ -132,5 +132,36 @@ test("Liste: Kunden und Lieferanten, Ware über die Seriennummer suchen, Gutschr
   await headerAction(page, "Entscheiden");
   await mask(page, /^Entscheiden/).getByRole("button", { name: "Entscheiden" }).click();
   await status(page, "Erledigt · Gutschrift");
+  await expectClean(page);
+});
+
+test("Abgeschlossenes Ticket: gelieferte Ware und Arbeit lassen sich noch reklamieren", async ({ page }) => {
+  test.setTimeout(120_000);
+  await login(page, "inhaber@nordlicht.example");
+  const x = await sold(page), bakery = await first(page, "BusinessPartners", "contains(Name,'Bäckerei')");
+  const solved = async (partner: string) => {
+    const id = (await call<{ ID: string }>(page, "POST", "/odata/v4/Tickets", { PartnerID: partner, Title: unique("Fertig"), Description: "erledigt", Type: "incident" })).ID;
+    await call(page, "POST", `/api/v1/tickets/${id}/status`, { status: "in_progress" });
+    await call(page, "POST", `/api/v1/tickets/${id}/status`, { status: "resolved", resolution: "Getauscht" });
+    await call(page, "POST", `/api/v1/tickets/${id}/status`, { status: "closed" });
+    return id;
+  };
+  await page.goto(`/#/tickets/${await solved(bakery)}`);
+  await page.getByRole("button", { name: /^Folgevorgang anlegen/ }).filter({ visible: true }).click();
+  await page.getByRole("menuitem", { name: "Reklamation anlegen" }).click();
+  const create = mask(page, "Reklamation eines Kunden");
+  await expect(create).toBeVisible();
+  expect(x.serial).toBeTruthy();
+  await create.getByRole("button", { name: "Abbrechen" }).click();
+
+  // Ohne gelieferte Ware geht es um die Leistung
+  const other = (await call<{ ID: string }>(page, "POST", "/odata/v4/BusinessPartners", { Kind: "company", Name: unique("Neukunde"), IsCustomer: true })).ID;
+  await page.goto(`/#/tickets/${await solved(other)}`);
+  await page.getByRole("button", { name: /^Folgevorgang anlegen/ }).filter({ visible: true }).click();
+  await page.getByRole("menuitem", { name: "Reklamation anlegen" }).click();
+  const copy = page.getByRole("dialog");
+  await expect(copy.getByRole("textbox", { name: "Betreff" })).toHaveValue(/^Reklamation: Fertig/);
+  await copy.getByRole("button", { name: /Kopieren|Anlegen/ }).click();
+  await expect(page.getByRole("heading", { name: /Reklamation: Fertig/ }).filter({ visible: true }).first()).toBeVisible();
   await expectClean(page);
 });

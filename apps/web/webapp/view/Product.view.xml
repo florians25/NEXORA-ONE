@@ -1,26 +1,27 @@
 <mvc:View controllerName="nexora.web.controller.Product" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:core="sap.ui.core" xmlns:form="sap.ui.layout.form" xmlns:f="sap.f">
-	<f:DynamicPage id="page" backgroundDesign="List" preserveHeaderStateOnScroll="false" visible="{= ${o>/state} === 'ready' }">
+	<f:DynamicPage id="page" class="rcPage erpPage" backgroundDesign="Standard" preserveHeaderStateOnScroll="false" visible="{= ${o>/state} === 'ready' }">
 		<f:dependents><core:CommandExecution command="Edit" execute=".onEdit"/></f:dependents>
 		<f:title><f:DynamicPageTitle>
 			<f:breadcrumbs><Breadcrumbs><Link text="{i18n>sal.products}" press=".onNavBack"/></Breadcrumbs></f:breadcrumbs>
-			<f:heading><Title id="title" text="{o>/Name}" level="H1" wrapping="true"/></f:heading>
-			<f:content><ObjectStatus text="{= ${o>/Active} ? ${i18n>sal.active} : ${i18n>sal.inactive} }" state="{= ${o>/Active} ? 'Success' : 'None' }"/></f:content>
-			<f:actions><Button id="edit" text="{i18n>edit}" type="Emphasized" press=".onEdit" visible="{= !!${o>/editable} }"/><Button id="moreData" text="{i18n>sal.moreData}" press=".onMoreData" visible="{= !!${o>/editable} }"><layoutData><OverflowToolbarLayoutData priority="AlwaysOverflow"/></layoutData></Button><Button id="copy" text="{i18n>sal.product.copy}" press=".onCopy" visible="{= !!${o>/editable} }"><layoutData><OverflowToolbarLayoutData priority="AlwaysOverflow"/></layoutData></Button></f:actions>
+			<f:heading><HBox renderType="Bare" alignItems="Center" class="tkTitle"><Avatar src="sap-icon://product" displaySize="Custom" customDisplaySize="2rem" displayShape="Square" backgroundColor="Accent6" decorative="true"/><Title id="title" text="{o>/Name}" level="H1" wrapping="true"/></HBox></f:heading>
+			<f:snappedContent><ObjectStatus text="{= ${o>/Active} ? ${i18n>sal.active} : ${i18n>sal.inactive} }" state="{= ${o>/Active} ? 'Success' : 'None' }"/></f:snappedContent>
+			<f:actions><Button id="edit" text="{i18n>edit}" type="Emphasized" press=".onEdit" visible="{= !!${o>/editable} }"/><Button id="priceLabels" text="{i18n>lbl.prices}" icon="sap-icon://tags" press=".onPriceLabels"/><Button id="moreData" text="{i18n>sal.moreData}" press=".onMoreData" visible="{= !!${o>/editable} }"><layoutData><OverflowToolbarLayoutData priority="AlwaysOverflow"/></layoutData></Button><Button id="copy" text="{i18n>sal.product.copy}" press=".onCopy" visible="{= !!${o>/editable} }"><layoutData><OverflowToolbarLayoutData priority="AlwaysOverflow"/></layoutData></Button></f:actions>
 		</f:DynamicPageTitle></f:title>
 		<f:header><f:DynamicPageHeader pinnable="false"><VBox renderType="Bare" class="nxStack">
 			<FlexBox wrap="Wrap" class="nxTiles nxFacts">
-				<ObjectAttribute title="{i18n>sal.productKind}" text="{path: 'o>/type', formatter: '.sf.kind'}"/>
-				<ObjectAttribute title="{i18n>sal.salesPrice}" text="{path: 'o>/SalesPrice', formatter: '.sf.price'} {i18n>sal.per} {o>/Unit}"/>
-				<ObjectAttribute title="{i18n>sal.purchasePrice}" text="{path: 'o>/PurchasePrice', formatter: '.sf.price'}" visible="{= !!${o>/costs} }"/>
-				<ObjectAttribute title="{i18n>sal.marginRate}" text="{path: 'o>/margin', formatter: '.sf.percent'}" visible="{= ${o>/margin} !== null }"/>
-				<ObjectAttribute title="{i18n>sal.hourly}" text="{path: 'o>/hourly', formatter: '.sf.price'}" visible="{= !!${o>/hourly} }"/>
+				<ObjectStatus title="{i18n>sal.productKind}" text="{path: 'o>/type', formatter: '.sf.kind'}"/>
+				<ObjectStatus title="{i18n>sal.salesPrice}" text="{path: 'o>/SalesPrice', formatter: '.sf.price'} {i18n>sal.per} {o>/Unit}"/>
+				<ObjectStatus title="{i18n>sal.purchasePrice}" text="{path: 'o>/PurchasePrice', formatter: '.sf.price'}" visible="{= !!${o>/costs} }"/>
+				<ObjectStatus title="{i18n>sal.marginRate}" text="{path: 'o>/margin', formatter: '.sf.percent'}" visible="{= ${o>/margin} !== null }"/>
+				<ObjectStatus title="{i18n>sal.hourly}" text="{path: 'o>/hourly', formatter: '.sf.price'}" visible="{= !!${o>/hourly} }"/>
 				<ObjectStatus title="{i18n>pur.available}" text="{parts: ['goods>/available', 'goods>/unit'], formatter: '.goods.sf.amount'}" state="{= ${goods>/shortage} ? 'Warning' : 'None' }" visible="{= !!${goods>/hasStock} }"/>
-			</FlexBox>
+					<ObjectStatus class="rcBig" title="{i18n>status}" text="{= ${o>/Active} ? ${i18n>sal.active} : ${i18n>sal.inactive} }" state="{= ${o>/Active} ? 'Success' : 'None' }"/>
+				</FlexBox>
 		</VBox></f:DynamicPageHeader></f:header>
 		<f:content><VBox renderType="Bare" class="nxWorkHost"><VBox renderType="Bare" class="nxWork">
 				<VBox id="main" renderType="Bare" class="nxStack nxWorkMain"><IconTabBar id="tabs" headerMode="Inline" expandable="false" backgroundDesign="Transparent" class="nxTabs"><items>
-<IconTabFilter key="data" text="{i18n>tab.data}"><VBox id="side" renderType="Bare" class="nxStack nxWorkSide nxData">
-					<VBox id="dataCard" renderType="Bare" class="nxCard"><Title text="{i18n>sal.masterData}" level="H2"/>
+<IconTabFilter key="data" text="{i18n>tab.data}"><VBox renderType="Bare" class="erpHead"><Title text="{i18n>erp.head}" level="H2" class="erpHeadBar"/><VBox id="side" renderType="Bare" class="nxStack nxWorkSide nxData">
+					<VBox id="dataCard" renderType="Bare" class="nxCard"><Title text="{i18n>sal.masterData}" level="H3"/>
 						<Text id="description" text="{o>/Description}" renderWhitespace="true" visible="{= !!${o>/Description} }"/>
 						<form:SimpleForm layout="ResponsiveGridLayout" labelSpanXL="6" labelSpanL="6" labelSpanM="6" labelSpanS="6" columnsXL="1" columnsL="1" columnsM="1" backgroundDesign="Transparent" ariaLabelledBy="title">
 							<Label text="{i18n>number}"/><Text text="{o>/Number}"/>
@@ -33,7 +34,7 @@
 							<Label text="{i18n>sal.successor}" visible="{= !!${o>/SuccessorID} }"/><Link text="{o>/Successor/Name} ({o>/Successor/Number})" wrapping="true" press=".onSuccessor" visible="{= !!${o>/SuccessorID} }"/>
 						</form:SimpleForm>
 					</VBox>
-					<VBox id="makerCard" renderType="Bare" class="nxCard"><Title text="{= ${o>/goods} ? ${i18n>sal.logistics} : ${i18n>sal.furtherData} }" level="H2"/>
+					<VBox id="makerCard" renderType="Bare" class="nxCard"><Title text="{= ${o>/goods} ? ${i18n>sal.logistics} : ${i18n>sal.furtherData} }" level="H3"/>
 						<form:SimpleForm layout="ResponsiveGridLayout" labelSpanXL="6" labelSpanL="6" labelSpanM="6" labelSpanS="6" columnsXL="1" columnsL="1" columnsM="1" backgroundDesign="Transparent" ariaLabelledBy="title">
 							<Label text="{i18n>sal.stocked}" visible="{= !!${o>/goods} }"/><Text text="{= ${o>/Stocked} ? ${i18n>bool.true} : ${i18n>bool.false} }" visible="{= !!${o>/goods} }"/>
 							<Label text="{i18n>sal.trackingLabel}" visible="{= !!${o>/Stocked} }"/><Text text="{path: 'o>/Tracking', formatter: '.sf.tracking'}" visible="{= !!${o>/Stocked} }"/>
@@ -49,7 +50,7 @@
 							<Label text="{i18n>sal.website}" visible="{= !!${o>/Website} }"/><Link text="{o>/Website}" href="{o>/Website}" target="_blank" wrapping="true" visible="{= !!${o>/Website} }"/>
 						</form:SimpleForm>
 					</VBox>
-				</VBox></IconTabFilter>
+				</VBox></VBox></IconTabFilter>
 
 						<IconTabFilter key="components" text="{i18n>sal.componentList}" count="{= ${o>/Components/length} || '' }" visible="{= !!${o>/bundle} }"><VBox renderType="Bare" class="nxStack" id="tab-components">
 				<Table id="components" noDataText="{i18n>sal.noComponents}" autoPopinMode="true" ariaLabelledBy="componentsTitle" items="{path: 'o>/Components', templateShareable: false}">

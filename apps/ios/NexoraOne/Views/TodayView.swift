@@ -11,6 +11,7 @@ struct TodayView: View {
             if let workspace = model.workspace {
                 if let worktime = workspace.snapshot.worktime { WorktimeSection(worktime: worktime) }
                 if let timer = workspace.snapshot.timer { Section(L("today.timer")) { TimerCard(timer: timer) } }
+                NextVisitSection(workspace: workspace)
                 Section(L("today.appointments")) {
                     let today = workspace.snapshot.appointments.filter { workspace.day(of: $0.startsAt) == workspace.day(of: Date()) }
                     if today.isEmpty { Text(L("today.noAppointments")).foregroundStyle(.secondary) }
@@ -20,6 +21,11 @@ struct TodayView: View {
                     let open = workspace.snapshot.orders.filter { !$0.status.isSettled }
                     if open.isEmpty { Text(L("today.noOrders")).foregroundStyle(.secondary) }
                     ForEach(open.prefix(8)) { OrderRow(order: $0) }
+                }
+                Section(L("today.tools")) {
+                    RouteLink(.vanStock) { Label(L("van.title"), systemImage: "box.truck") }
+                    if workspace.snapshot.may("knowledge.read") { RouteLink(.knowledge) { Label(L("knowledge.title"), systemImage: "book") } }
+                    if workspace.snapshot.may("order.internal") { RouteLink(.week) { Label(L("week.title"), systemImage: "chart.bar") } }
                 }
                 Section(L("today.tickets")) {
                     let mine = workspace.snapshot.tickets.filter { $0.mine && ($0.priority <= 2 || $0.isOverdue(at: Date()) || $0.unanswered) }

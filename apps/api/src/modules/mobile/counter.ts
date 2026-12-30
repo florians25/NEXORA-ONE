@@ -1,12 +1,12 @@
 import { createHash } from "node:crypto";
-import { compare, isQuantity, isWhole, multiply, round, SMALL_AMOUNT, subtract } from "@nexora/domain";
+import { add, allocate, compare, divide, isQuantity, isZero, lineNet, isWhole, multiply, round, SMALL_AMOUNT, subtract, taxRateOn, type TaxClass } from "@nexora/domain";
 import type { FastifyInstance } from "fastify";
 import type { Config } from "../../config.ts";
 import type { Client, Database, Principal } from "../../db.ts";
 import { AppError, message, pickLang, toAppError, validationError } from "../../errors.ts";
 import type { ODataService } from "../../odata/service.ts";
 import { requirePrincipal } from "../auth.ts";
-import { createDraft, issueInvoice, Preview, recalculate, viewInvoice } from "../finance/invoices.ts";
+import { createDraft, issueInvoice, Preview, recalculate, smallBusinessOn, viewInvoice } from "../finance/invoices.ts";
 import { create, createWalkIn, CUSTOMER_BODY, type NewCustomer } from "../repair/intake.ts";
 import { uuid } from "../rest.ts";
 import { complete, lockDocument, settleOrder, transferItems } from "../sales/documents.ts";
@@ -17,9 +17,14 @@ import { completeDelivery, openOrder, resolveLines } from "../supply/deliveries.
 // Verkauf im Laden: Auftrag, Lieferung und Rechnungsentwurf in einem Schritt mit der vorhandenen Preis-, Lager- und Steuerlogik.
 // Über diese Routen kommt nie Bargeld. Bare Zahlungen erfasst nur die Registrierkasse mit TSE (modules/cash, § 146a AO); sie nutzt `sell` mit.
 
-export interface Item { productId: string; quantity: string; serials?: string[]; /** Nachlass in Prozent, nur an der Registrierkasse */ discountPercent?: string }
-export interface Sale { partnerId?: string; customer?: NewCustomer; payment?: "transfer" | "card" | "cash"; items: Item[] }
-interface Drafted { invoiceId: string; /** verkaufte Position je Rechnungszeile */ origin: number[]; orderId: string; version: number; orderNumber: string; needs: "COUNTER_CUSTOMER" | "COUNTER_CUSTOMER_LIMIT" | null }
+export interface Item {
+  /** fehlt bei einer freien Position; dann sind Text, Preis und Steuersatz nötig */ productId?: string; quantity: string; serials?: string[]; /** Nachlass in Prozent, nur an der Registrierkasse */ discountPercent?: string; /** Nachlass als Betrag mit Steuer auf die ganze Position; nie zusammen mit Prozent */ discountGross?: string;
+  /** Text auf Bon und Rechnung statt der Artikelbezeichnung */ name?: string; /** Preis je Einheit mit Steuer statt des Artikelpreises */ gross?: string; taxClass?: "standard" | "reduced"; unit?: string;
+}
+/** Nachlass auf den ganzen Verkauf, nach den Nachlässen der Positionen: entweder Prozent oder Betrag mit Steuer */
+export interface SaleDiscount { percent?: string; gross?: string }
+export interface Sale { partnerId?: string; customer?: NewCustomer; payment?: "transfer" | "card" | "cash"; items: Item[]; discount?: SaleDiscount }
+interface Drafted { invoiceId: string; /** verkaufte Position je Rechnungszeile */ origin: number[]; /** Betrag mit Steuer je Rechnungszeile vor dem Nachlass; null = keiner gewährt */ before: (string | null)[]; orderId: string; version: number; orderNumber: string; needs: "COUNTER_CUSTOMER" | "COUNTER_CUSTOMER_LIMIT" | null }
 
 /** Zum Vergleich einer Wiederholung genügt die Prüfsumme; Name und Rufnummer stehen nur beim Kunden selbst. */
 const masked = <T extends { customer?: NewCustomer }>(b: T) => b.customer ? { ...b, customer: createHash("sha256").update(JSON.stringify(Object.entries(b.customer).sort(([x], [y]) => x < y ? -1 : 1))).digest("hex") } : b;
@@ -38,6 +43,35 @@ async function counterCustomer(odata: ODataService, c: Client, p: Principal): Pr
 /** Nachlass auf den schon vereinbarten Rabatt */
 const combined = (agreed: string, extra: string) => round(subtract("100", multiply([subtract("100", agreed), subtract("100", extra), "0.01"], 6)));
 
+type Line = ReturnType<typeof complete>;
+/**
+ * Nachlässe der Kasse auf die fertigen Zeilen. Prozente bleiben als Rabatt der Zeile sichtbar; Beträge gehen in den Einzelpreis,
+ * je Steuersatz auf den Cent verteilt. Weil Rechnungen von netto rechnen, kann die Summe um einen Cent abweichen; Rechnung und Bon zeigen immer dieselbe. Liefert je Zeile den Betrag davor.
+ */
+function reduce(lines: Line[], origin: number[], b: Sale, rateOf: (tax: TaxClass) => string): (string | null)[] {
+  const factor = (l: Line) => add("1", divide(rateOf(l.taxClass), "100", 4)), grossOf = (l: Line) => multiply([lineNet(l), factor(l)]), given = (v?: string) => v !== undefined && !isZero(v);
+  const before = lines.map((l) => grossOf(l)), touched = lines.map(() => false);
+  const percent = (at: number[], value: string, field: string) => { if (compare(value, "100") > 0) throw invalid(field, "CASH_DISCOUNT_HIGH"); for (const i of at) { lines[i] = { ...lines[i]!, discountPercent: combined(lines[i]!.discountPercent, value) }; touched[i] = true; } };
+  const amount = (at: number[], value: string, field: string) => {
+    const worth = at.map((i) => grossOf(lines[i]!)), whole = add("0.00", ...worth);
+    if (compare(value, whole) > 0) throw invalid(field, "CASH_DISCOUNT_HIGH");
+    const left = allocate(subtract(whole, value), worth);
+    for (const group of Map.groupBy(at.map((i, n) => ({ i, left: left[n]! })), ({ i }) => rateOf(lines[i]!.taxClass)).values()) {
+      const rest = add("0.00", ...group.map((x) => x.left)), nets = isZero(rest) ? group.map(() => "0") : allocate(divide(rest, factor(lines[group[0]!.i]!), 2), group.map((x) => x.left));
+      group.forEach(({ i }, n) => { const l = lines[i]!; lines[i] = { ...l, unitPrice: divide(nets[n]!, l.quantity, 4), discountPercent: "0", priceSource: "manual" }; touched[i] = true; });
+    }
+  };
+  for (const [index, x] of b.items.entries()) {
+    const at = origin.flatMap((o, i) => (o === index ? [i] : []));
+    if (given(x.discountPercent) && given(x.discountGross)) throw invalid(`items/${index}/discountGross`);
+    if (given(x.discountPercent)) percent(at, x.discountPercent!, `items/${index}/discountPercent`); else if (given(x.discountGross)) amount(at, x.discountGross!, `items/${index}/discountGross`);
+  }
+  const all = lines.map((_, i) => i), d = b.discount;
+  if (given(d?.percent) && given(d?.gross)) throw invalid("discount/gross");
+  if (given(d?.percent)) percent(all, d!.percent!, "discount/percent"); else if (given(d?.gross)) amount(all, d!.gross!, "discount/gross");
+  return before.map((v, i) => (touched[i] ? v : null));
+}
+
 /** Ein Exemplar wird dort entnommen, wo es liegt; geraten wird es nie. */
 async function serialSources(c: Client, productId: string, serials: string[], field: string): Promise<{ locationId: string; serials: string[] }[]> {
   const { rows } = await c.query(
@@ -55,14 +89,30 @@ export async function sell(odata: ODataService, c: Client, p: Principal, b: Sale
   if (!partner) throw invalid("partnerId", "REFERENCE_INVALID");
 
   const day = await today(c), lines: ReturnType<typeof complete>[] = [], stocked: boolean[] = [], origin: number[] = [];
-  if (new Set(b.items.map((x) => x.productId)).size !== b.items.length) throw invalid("items", "DUPLICATE");
+  const untaxed = await smallBusinessOn(c, day), rateOf = (tax: TaxClass) => (untaxed ? "0" : taxRateOn(tax, day)), known = b.items.flatMap((x) => x.productId ?? []);
+  /** Eingegeben wird der Endpreis; Belege rechnen von netto */
+  const netOf = (gross: string, tax: TaxClass) => divide(gross, add("1", divide(rateOf(tax), "100", 4)), 4);
+  if (new Set(known).size !== known.length) throw invalid("items", "DUPLICATE");
   for (const [index, x] of b.items.entries()) {
-    const at = `items/${index}`, product = await loadProduct(c, x.productId);
+    const at = `items/${index}`;
+    if (!x.productId) {
+      for (const field of ["name", "gross", "taxClass"] as const) if (!x[field]?.trim()) throw invalid(`${at}/${field}`, "REQUIRED");
+      if (!isQuantity(x.quantity) || compare(x.quantity, "0") <= 0) throw invalid(`${at}/quantity`);
+      lines.push(complete({ kind: "item", name: x.name!, quantity: x.quantity, unit: x.unit?.trim() || "Stück", unitPrice: netOf(x.gross!, x.taxClass!), taxClass: x.taxClass!, priceSource: "manual" }));
+      stocked.push(false); origin.push(index);
+      continue;
+    }
+    if (x.taxClass) throw invalid(`${at}/taxClass`);
+    const product = await loadProduct(c, x.productId);
     if (!product.active) throw invalid(`${at}/productId`, "PRODUCT_INACTIVE");
     if (!isQuantity(x.quantity) || compare(x.quantity, "0") <= 0) throw invalid(`${at}/quantity`);
     const sold = await productLines(c, product.id, partnerId, x.quantity, day, false);
-    for (const line of sold.lines) { lines.push(complete({ ...line, kind: "item", ...(x.discountPercent ? { discountPercent: combined(line.discountPercent, x.discountPercent) } : {}) })); stocked.push(line.stocked); origin.push(index); }
+    // Ein Paket hat mehrere Zeilen mit eigenen Steuersätzen; Text und Preis gehören dann in die Bestandteile
+    if (sold.lines.length > 1 && (x.name || x.gross !== undefined)) throw invalid(x.name ? `${at}/name` : `${at}/gross`, "CASH_BUNDLE_FIXED");
+    const own = { ...(x.name?.trim() ? { name: x.name } : {}), ...(x.gross === undefined ? {} : { unitPrice: netOf(x.gross, product.tax_class), discountPercent: "0", priceSource: "manual" }) };
+    for (const line of sold.lines) { lines.push(complete({ ...line, kind: "item", ...own })); stocked.push(line.stocked); origin.push(index); }
   }
+  const before = reduce(lines, origin, b, rateOf);
   const order = await openOrder(c, p, { partnerId, title: "Verkauf im Laden", paymentTermId: partner.payment_term_id, day }, lines);
 
   // Leistungen gehen direkt in den Fakturavorrat, Lagerware über die Lieferung
@@ -91,8 +141,10 @@ export async function sell(odata: ODataService, c: Client, p: Principal, b: Sale
   // Rechnung und Bon in der Reihenfolge des Verkaufs; ein Paket hat mehrere Zeilen
   const places = (await c.query(
     `UPDATE invoice_item i SET position = x.n FROM (SELECT i.id, array_position($2::uuid[], coalesce(d.sales_item_id, b.source_id)) AS line, row_number() OVER (ORDER BY array_position($2::uuid[], coalesce(d.sales_item_id, b.source_id)), i.position)::int AS n
-       FROM invoice_item i JOIN billable_item b ON b.id = i.billable_item_id LEFT JOIN delivery_item d ON d.id = b.source_id AND b.source_type = 'delivery_item' WHERE i.invoice_id = $1) x WHERE i.id = x.id RETURNING x.n, x.line`, [id, order.items.map((i) => i.id)])).rows as { n: number; line: number }[];
-  const sold = places.sort((x, y) => x.n - y.n).map((x) => origin[x.line - 1]!);
+       FROM invoice_item i JOIN billable_item b ON b.id = i.billable_item_id LEFT JOIN delivery_item d ON d.id = b.source_id AND b.source_type = 'delivery_item' WHERE i.invoice_id = $1) x WHERE i.id = x.id RETURNING x.n, x.line, i.quantity::text`, [id, order.items.map((i) => i.id)])).rows as { n: number; line: number; quantity: string }[];
+  const sold = places.sort((x, y) => x.n - y.n).map((x) => x.line - 1);
+  // Kommt eine Position aus mehreren Lagerplätzen, teilen sich ihre Rechnungszeilen den Betrag vor dem Nachlass nach Menge
+  const shares = places.map((x) => { const all = places.filter((y) => y.line === x.line), full = before[x.line - 1]!; return full ? allocate(full, all.map((y) => y.quantity))[all.indexOf(x)]! : null; });
   // Übergeben wird in Deutschland, auch wenn der Kunde anderswo wohnt
   await c.query("UPDATE invoice SET ship_to_country = 'DE' WHERE id = $1", [id]);
   if (b.payment === "card" || b.payment === "cash") await c.query("UPDATE invoice SET payment_method = $2, net_days = 0, discount_days = 0, terms_discount_percent = 0 WHERE id = $1", [id, b.payment]);
@@ -102,7 +154,7 @@ export async function sell(odata: ODataService, c: Client, p: Principal, b: Sale
   if (small && !view.business && view.issues.some((i) => i.code === "INVOICE_BUYER_ADDRESS")) await c.query("UPDATE invoice SET format = 'pdf' WHERE id = $1", [id]);
   // Ohne Namen gibt es niemanden, der später überweist, und über 250 € fehlen der Rechnung Pflichtangaben
   const needs = !anonymous ? null : !small ? "COUNTER_CUSTOMER_LIMIT" as const : b.payment === "transfer" ? "COUNTER_CUSTOMER" as const : null;
-  return { invoiceId: id, origin: sold, orderId: order.id, version: (await c.query("SELECT version FROM invoice WHERE id = $1", [id])).rows[0].version, orderNumber: order.number, needs };
+  return { invoiceId: id, origin: sold.map((i) => origin[i]!), before: shares, orderId: order.id, version: (await c.query("SELECT version FROM invoice WHERE id = $1", [id])).rows[0].version, orderNumber: order.number, needs };
 }
 
 const summary = (v: Awaited<ReturnType<typeof viewInvoice>>) => ({

@@ -1,9 +1,9 @@
 <mvc:View controllerName="nexora.web.controller.BillingRun" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:core="sap.ui.core" xmlns:f="sap.f" xmlns:form="sap.ui.layout.form">
-	<f:DynamicPage id="page" backgroundDesign="List" preserveHeaderStateOnScroll="false" visible="{= ${run>/state} === 'ready' }">
+	<f:DynamicPage id="page" class="rcPage erpPage" backgroundDesign="Standard" preserveHeaderStateOnScroll="false" visible="{= ${run>/state} === 'ready' }">
 		<f:title><f:DynamicPageTitle>
 			<f:breadcrumbs><Breadcrumbs><Link text="{i18n>con.runs}" press=".onNavBack"/></Breadcrumbs></f:breadcrumbs>
-			<f:heading><Title id="title" text="{i18n>con.run} {run>/number}" level="H1"/></f:heading>
-			<f:content><ObjectStatus text="{path: 'run>/status', formatter: '.cf.runStatus'}" state="{path: 'run>/status', formatter: '.cf.runState'}"/></f:content>
+			<f:heading><HBox renderType="Bare" alignItems="Center" class="tkTitle"><Avatar src="sap-icon://repost" displaySize="Custom" customDisplaySize="2rem" displayShape="Square" backgroundColor="Accent6" decorative="true"/><Title id="title" text="{i18n>con.run} {run>/number}" level="H1"/></HBox></f:heading>
+			<f:snappedContent><ObjectStatus text="{path: 'run>/status', formatter: '.cf.runStatus'}" state="{path: 'run>/status', formatter: '.cf.runState'}"/></f:snappedContent>
 			<f:actions>
 				<Button id="approve" text="{i18n>con.run.approve}" type="Emphasized" press=".onApprove" visible="{= !!${session>/can/billing_run} &amp;&amp; ${run>/status} === 'preview' &amp;&amp; ${run>/lineCount} > 0 }"/>
 				<Button id="retry" text="{i18n>con.run.retry}" type="Emphasized" press=".onRetry" visible="{= !!${session>/can/billing_run} &amp;&amp; ${run>/status} === 'failed' }"/>
@@ -14,11 +14,12 @@
 		<f:header><f:DynamicPageHeader pinnable="false"><VBox renderType="Bare" class="nxStack">
 			<HBox id="steps" renderType="Bare" class="nxPath" items="{path: 'run>/steps', templateShareable: false}"><Text text="{run>name}"><customData><core:CustomData key="state" value="{run>state}" writeToDom="true"/></customData></Text></HBox>
 			<FlexBox wrap="Wrap" class="nxTiles nxFacts">
-				<ObjectAttribute title="{i18n>con.run.asOf}" text="{path: 'run>/asOf', formatter: '.cf.day'}"/>
+				<ObjectStatus title="{i18n>con.run.asOf}" text="{path: 'run>/asOf', formatter: '.cf.day'}"/>
 				<ObjectNumber number="{path: 'run>/invoiceTotal', formatter: '.cf.money'}" unit="{i18n>con.run.invoice}"/>
 				<ObjectNumber number="{path: 'run>/accountTotal', formatter: '.cf.money'}" unit="{i18n>con.run.account}"/>
-				<ObjectAttribute title="{i18n>con.run.progress}" text="{run>/settledCount} / {run>/lineCount} {run>/skippedText}"/>
-			</FlexBox>
+				<ObjectStatus title="{i18n>con.run.progress}" text="{run>/settledCount} / {run>/lineCount} {run>/skippedText}"/>
+					<ObjectStatus class="rcBig" title="{i18n>status}" text="{path: 'run>/status', formatter: '.cf.runStatus'}" state="{path: 'run>/status', formatter: '.cf.runState'}"/>
+				</FlexBox>
 		</VBox></f:DynamicPageHeader></f:header>
 		<f:content>
 			<VBox renderType="Bare" class="nxWorkHost"><VBox renderType="Bare" class="nxWork">

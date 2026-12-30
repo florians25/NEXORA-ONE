@@ -14,7 +14,7 @@ const first = async (page: Page, set: string, filter = "") => {
   const { value } = await (await page.request.get(`/odata/v4/${set}?$top=1${filter ? `&$filter=${encodeURIComponent(filter)}` : ""}`)).json() as { value: { ID: string; Name: string }[] };
   return value[0]!;
 };
-const status = (page: Page, text: string) => expect(page.locator("[id$='--status']").filter({ visible: true }).first()).toContainText(text);
+const status = (page: Page, text: string) => expect(page.locator("[id$='--status'], [id$='--statusSmall']").filter({ visible: true }).first()).toContainText(text);
 
 test("Annahme, Diagnose, Freigabe im Portal, Reparatur, Endprüfung und Übergabe", async ({ page, browser, baseURL }) => {
   test.setTimeout(180_000);

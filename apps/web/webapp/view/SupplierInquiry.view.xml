@@ -1,8 +1,8 @@
 <mvc:View controllerName="nexora.web.controller.SupplierInquiry" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:core="sap.ui.core" xmlns:f="sap.f" xmlns:form="sap.ui.layout.form" xmlns:app="http://schemas.sap.com/sapui5/extension/sap.ui.core.CustomData/1">
-	<f:DynamicPage id="page" backgroundDesign="List" preserveHeaderStateOnScroll="false" visible="{= ${d>/state} === 'ready' }">
+	<f:DynamicPage id="page" class="rcPage erpPage" backgroundDesign="Standard" preserveHeaderStateOnScroll="false" visible="{= ${d>/state} === 'ready' }">
 		<f:title><f:DynamicPageTitle>
 			<f:breadcrumbs><Breadcrumbs><Link text="{i18n>pur.nav.inquiries}" press=".onNavBack"/></Breadcrumbs></f:breadcrumbs>
-			<f:heading><Title id="title" text="{d>/number}" level="H1" wrapping="true"/></f:heading>
+			<f:heading><HBox renderType="Bare" alignItems="Center" class="tkTitle"><Avatar src="sap-icon://email-read" displaySize="Custom" customDisplaySize="2rem" displayShape="Square" backgroundColor="Accent6" decorative="true"/><Title id="title" text="{d>/number}" level="H1" wrapping="true"/></HBox></f:heading>
 			<f:content><ObjectStatus text="{path: 'd>/status', formatter: '.sf.inquiryStatus'}" state="{path: 'd>/status', formatter: '.sf.inquiryState'}"/><ObjectStatus id="newMessages" class="sapUiSmallMarginBegin" text="{d>/newMessages}" state="Information" active="true" press=".onShowMessages" visible="{= !!${d>/newMessages} }"/></f:content>
 			<f:actions>
 					<Button id="send" text="{i18n>pur.inq.send}" type="Emphasized" press=".onSend" visible="{= !!${d>/draft} }"/>
@@ -16,16 +16,16 @@
 		<f:header><f:DynamicPageHeader pinnable="false"><VBox renderType="Bare" class="nxStack">
 			<HBox id="steps" renderType="Bare" class="nxPath" visible="{= !!${d>/steps} }" items="{path: 'd>/steps', templateShareable: false}"><Text text="{d>name}"><customData><core:CustomData key="state" value="{d>state}" writeToDom="true"/></customData></Text></HBox>
 			<FlexBox wrap="Wrap" class="nxTiles nxFacts">
-				<ObjectAttribute title="{i18n>pur.inq.for}" text="{path: 'd>/references', formatter: '.sf.purpose'}" visible="{= !!${d>/references/0} }"/>
+				<ObjectStatus title="{i18n>pur.inq.for}" text="{path: 'd>/references', formatter: '.sf.purpose'}" visible="{= !!${d>/references/0} }"/>
 				<ObjectStatus title="{i18n>mb.inq.offers}" text="{d>/quotes} / {d>/suppliers/length}" state="{= ${d>/quotes} > 0 ? 'Success' : 'None' }"/>
 				<ObjectStatus title="{i18n>pur.inq.dueOn}" text="{path: 'd>/dueOn', formatter: '.of.day'}" state="{= ${d>/overdue} ? 'Error' : 'None' }" visible="{= !!${d>/dueOn} }"/>
-				<ObjectAttribute title="{i18n>pur.inq.neededOn}" text="{path: 'd>/neededOn', formatter: '.of.day'}" visible="{= !!${d>/neededOn} }"/>
+				<ObjectStatus title="{i18n>pur.inq.neededOn}" text="{path: 'd>/neededOn', formatter: '.of.day'}" visible="{= !!${d>/neededOn} }"/>
 			</FlexBox>
 		</VBox></f:DynamicPageHeader></f:header>
 		<f:content><VBox renderType="Bare" class="nxWorkHost"><VBox renderType="Bare" class="nxWork">
 				<VBox id="main" renderType="Bare" class="nxStack nxWorkMain"><IconTabBar id="tabs" headerMode="Inline" expandable="false" backgroundDesign="Transparent" class="nxTabs"><items>
-<IconTabFilter key="data" text="{i18n>tab.data}"><VBox id="side" renderType="Bare" class="nxStack nxWorkSide nxData">
-					<VBox id="infoCard" renderType="Bare" class="nxCard"><Title text="{i18n>mb.info}" level="H2"/>
+<IconTabFilter key="data" text="{i18n>tab.data}"><VBox renderType="Bare" class="erpHead"><Title text="{i18n>erp.head}" level="H2" class="erpHeadBar"/><VBox id="side" renderType="Bare" class="nxStack nxWorkSide nxData">
+					<VBox id="infoCard" renderType="Bare" class="nxCard"><Title text="{i18n>mb.info}" level="H3"/>
 						<form:SimpleForm layout="ResponsiveGridLayout" labelSpanXL="6" labelSpanL="6" labelSpanM="6" labelSpanS="6" columnsXL="1" columnsL="1" columnsM="1" backgroundDesign="Transparent" ariaLabelledBy="title">
 							<Label text="{i18n>pur.inq.dueOn}"/><Text text="{path: 'd>/dueOn', formatter: '.of.day'}"/>
 							<Label text="{i18n>pur.inq.neededOn}"/><Text text="{path: 'd>/neededOn', formatter: '.of.day'}"/>
@@ -34,7 +34,7 @@
 							<Label text="{i18n>pur.inq.awardNote}"/><Text text="{= ${d>/awardNote} || '–' }" renderWhitespace="true"/>
 						</form:SimpleForm>
 					</VBox>
-				</VBox></IconTabFilter>
+				</VBox></VBox></IconTabFilter>
 
 						<IconTabFilter key="items" text="{= ${d>/compared} ? ${i18n>pur.inq.compare} : ${i18n>positions} }"><VBox renderType="Bare" class="nxStack" id="tab-items">
 				<VBox renderType="Bare" class="nxStack">

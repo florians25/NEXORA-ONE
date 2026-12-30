@@ -108,6 +108,8 @@ test("Schon einmal gelöst: Lösung zum Thema, eigener Kunde zuerst, dazu frühe
   const now = await ticket("Kalenderfreigabe funktioniert nicht");
   const s = await ok(nord.get(`${T}/${now.ID}/solutions`), 200);
   expect(s.solved.map((x: Json) => [x.id, x.own, x.resolution])).toEqual([[own.ID, true, "Rechte im Kalender ergänzt."], [foreign.ID, false, "Freigabe neu gesetzt."]]);
+  // Anteil der Wörter des Betreffs, die im anderen Ticket vorkommen
+  for (const x of s.solved) { expect(x.match).toBeGreaterThan(0); expect(x.match).toBeLessThan(100); }
   expect(s.person[0]).toMatchObject({ id: own.ID });
   expect(s.person.map((x: Json) => x.id)).not.toContain(foreign.ID);
   expect((await sued.get(`${T}/${now.ID}/solutions`)).status).toBe(404);

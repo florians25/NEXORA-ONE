@@ -46,7 +46,7 @@ test("Texte: die Kasse verwendet nur vorhandene Schlüssel und jeden eigenen", (
   const keys = [...new Set([...code.matchAll(/\bt\("([\w.]+)"|"((?:pos|por|sec)\.[\w.]+)"/g)].map((m) => (m[1] ?? m[2])!))].filter((k) => !k.endsWith("."));
   expect(keys.length).toBeGreaterThan(150);
   expect(keys.filter((k) => !all.has(k))).toEqual([]);
-  expect(own.filter((k) => k.startsWith("pos.") && !/^pos\.(page|mode|moveType|receiptKind)\./.test(k) && !keys.includes(k) && !["pos.cash", "pos.card"].includes(k))).toEqual([]);
+  expect(own.filter((k) => k.startsWith("pos.") && !/^pos\.(page|mode|range|moveType|receiptKind)\./.test(k) && !keys.includes(k) && !["pos.cash", "pos.card"].includes(k))).toEqual([]);
 });
 
 test("OpenUI5: gleiche Version überall, alle Bibliotheken von packages/ui in apps/web", () => {

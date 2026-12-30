@@ -1,10 +1,10 @@
 <mvc:View controllerName="nexora.web.controller.Document" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:core="sap.ui.core" xmlns:f="sap.f" xmlns:form="sap.ui.layout.form">
 	<IllustratedMessage visible="{= ${d>/state} === 'missing' }" illustrationType="sapIllus-PageNotFound" title="{i18n>notFoundTitle}" description="{i18n>notFoundText}"/>
-	<f:DynamicPage id="page" backgroundDesign="List" preserveHeaderStateOnScroll="false" visible="{= ${d>/state} !== 'missing' }">
+	<f:DynamicPage id="page" class="rcPage svPage" backgroundDesign="Standard" preserveHeaderStateOnScroll="false" visible="{= ${d>/state} !== 'missing' }">
 		<f:title><f:DynamicPageTitle>
-			<f:heading><Title text="{= ${d>/x/title} || ${i18n>doc.document} }" level="H1"/></f:heading>
+			<f:heading><HBox renderType="Bare" alignItems="Center" class="tkTitle"><Avatar src="sap-icon://document" displaySize="Custom" customDisplaySize="2rem" displayShape="Square" backgroundColor="Accent6" decorative="true"/><Title text="{= ${d>/x/title} || ${i18n>doc.document} }" level="H1"/></HBox></f:heading>
 			<f:breadcrumbs><Breadcrumbs><Link text="{i18n>doc.nav}" press=".onList"/></Breadcrumbs></f:breadcrumbs>
-			<f:content><ObjectStatus text="{= ${d>/x/visibility} === 'customer' ? ${i18n>doc.visibility.customer} : ${i18n>doc.visibility.internal} }" state="{= ${d>/x/visibility} === 'customer' ? 'Information' : 'None' }"/></f:content>
+			<f:snappedContent><ObjectStatus text="{= ${d>/x/visibility} === 'customer' ? ${i18n>doc.visibility.customer} : ${i18n>doc.visibility.internal} }" state="{= ${d>/x/visibility} === 'customer' ? 'Information' : 'None' }"/></f:snappedContent>
 			<f:actions>
 				<Button text="{i18n>doc.preview}" icon="sap-icon://show" type="Emphasized" press=".onPreview" visible="{parts: ['d>/current/mimeType', 'd>/current/scanStatus'], formatter: '.df.previewable'}"/>
 				<Button text="{i18n>doc.download}" icon="sap-icon://download" press=".onDownload" visible="{= !!${d>/current} }"/>
@@ -15,12 +15,13 @@
 		</f:DynamicPageTitle></f:title>
 		<f:header><f:DynamicPageHeader pinnable="false"><VBox renderType="Bare" class="nxStack">
 			<FlexBox wrap="Wrap" class="nxTiles nxFacts">
-				<ObjectAttribute title="{i18n>number}" text="{d>/x/number}"/>
-				<ObjectAttribute title="{i18n>doc.class}" text="{d>/x/className}"/>
+				<ObjectStatus title="{i18n>number}" text="{d>/x/number}"/>
+				<ObjectStatus title="{i18n>doc.class}" text="{d>/x/className}"/>
 				<ObjectAttribute title="{i18n>customer}" text="{d>/x/partnerName}" active="{= !!${session>/can/partner_read} }" press=".onOpenPartner" visible="{= !!${d>/x/partnerId} }"><customData><core:CustomData key="id" value="{d>/x/partnerId}"/></customData></ObjectAttribute>
-				<ObjectAttribute title="{i18n>doc.date}" text="{path: 'd>/x/documentDate', formatter: '.df.day'}"/>
+				<ObjectStatus title="{i18n>doc.date}" text="{path: 'd>/x/documentDate', formatter: '.df.day'}"/>
 				<ObjectStatus title="{i18n>doc.retention}" text="{parts: ['d>/x/retentionEnd', 'd>/x/years', 'd>/x/onHold'], formatter: '.df.retention'}" state="{parts: ['d>/x/retentionEnd', 'd>/x/onHold'], formatter: '.df.retentionState'}"/>
-			</FlexBox>
+					<ObjectStatus class="rcBig" title="{i18n>status}" text="{= ${d>/x/visibility} === 'customer' ? ${i18n>doc.visibility.customer} : ${i18n>doc.visibility.internal} }" state="{= ${d>/x/visibility} === 'customer' ? 'Information' : 'None' }"/>
+				</FlexBox>
 		</VBox></f:DynamicPageHeader></f:header>
 		<f:content>
 			<VBox renderType="Bare" class="nxWorkHost" busy="{= ${d>/state} === 'loading' }" busyIndicatorDelay="400"><VBox renderType="Bare" class="nxWork">

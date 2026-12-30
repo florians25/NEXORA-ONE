@@ -13,13 +13,13 @@ export interface Register {
   tse_id: string | null; tse_client_id: string | null; tse_key: string; tse_secret: string; tse_admin: string; tse_info: Partial<TseInfo>; last_receipt: number; last_shift: number; version: number; tenant_id: string;
 }
 export interface Shift { id: string; number: number; training: boolean; opened_at: Date; opened_by_name: string; opening_amount: string; closed_at: Date | null }
-export type ReceiptKind = "sale" | "invoice_payment" | "void" | "opening" | "deposit" | "withdrawal" | "difference";
+export type ReceiptKind = "sale" | "invoice_payment" | "void" | "return" | "opening" | "deposit" | "withdrawal" | "difference";
 export type Method = "cash" | "card";
 export interface ReceiptRow {
   id: string; register_id: string; shift_id: string; number: number | null; kind: ReceiptKind; status: "open" | "finished" | "aborted"; training: boolean; request_hash: string; started_at: Date; finished_at: Date | null; gross: string;
   partner_id: string | null; partner_name: string; invoice_id: string | null; invoice_number: string; tse_state: "none" | "pending" | "signed" | "failed"; tse_revision: number;
 }
-export interface LineInput { businessCase: string; productId?: string | null; article?: string; name: string; quantity: string; unit?: string; net: string; tax: string; gross: string; taxRate: string; taxKey: CashTaxKey }
+export interface LineInput { businessCase: string; productId?: string | null; article?: string; name: string; quantity: string; unit?: string; net: string; tax: string; gross: string; /** Nachlass an der Kasse, im Betrag schon abgezogen */ discount?: string; taxRate: string; taxKey: CashTaxKey; /** zurückgegebene Position des Verkaufs */ returns?: number }
 
 export async function lockRegister(c: Client, id: string, use = true): Promise<Register> {
   const r = (await c.query("SELECT * FROM cash_register WHERE id = $1 FOR UPDATE", [id])).rows[0] as Register | undefined;
@@ -36,9 +36,10 @@ export async function requireShift(c: Client, registerId: string): Promise<Shift
 
 /** Beleg beginnen; eine Wiederholung liefert den vorhandenen. Die Uhrzeit setzt immer der Server. */
 export async function beginReceipt(c: Client, p: Principal, r: Register, s: Shift, id: string, kind: ReceiptKind, reversesId: string | null = null): Promise<ReceiptRow> {
+  const back = kind === "return";
   await c.query(
-    `INSERT INTO cash_receipt (id, tenant_id, register_id, shift_id, kind, training, operator_id, operator_name, tse_state, reverses_id) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) ON CONFLICT (id) DO NOTHING`,
-    [id, p.tenantId, r.id, s.id, kind, s.training, p.userId, await actorName(c, p), r.tse_ready ? "pending" : "none", reversesId]);
+    `INSERT INTO cash_receipt (id, tenant_id, register_id, shift_id, kind, training, operator_id, operator_name, tse_state, reverses_id, returns_id) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) ON CONFLICT (id) DO NOTHING`,
+    [id, p.tenantId, r.id, s.id, kind, s.training, p.userId, await actorName(c, p), r.tse_ready ? "pending" : "none", back ? null : reversesId, back ? reversesId : null]);
   const row = (await c.query("SELECT * FROM cash_receipt WHERE id = $1 FOR UPDATE", [id])).rows[0] as ReceiptRow | undefined;
   if (!row || row.register_id !== r.id) throw new AppError(409, "OPERATION_REUSED");
   return row;
@@ -51,8 +52,8 @@ export interface Finish {
 export async function finishReceipt(c: Client, p: Principal, r: Register, receipt: ReceiptRow, x: Finish): Promise<number> {
   for (const [i, l] of x.lines.entries())
     await c.query(
-      `INSERT INTO cash_receipt_line (tenant_id, receipt_id, position, business_case, product_id, article, name, quantity, unit, unit_gross, net, tax, gross, tax_rate, tax_key) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)`,
-      [p.tenantId, receipt.id, i + 1, l.businessCase, l.productId ?? null, l.article ?? "", l.name.slice(0, 255), l.quantity, l.unit ?? "", isZero(l.quantity) ? "0" : divide(l.gross, l.quantity, 5), l.net, l.tax, l.gross, l.taxRate, l.taxKey]);
+      `INSERT INTO cash_receipt_line (tenant_id, receipt_id, position, business_case, product_id, article, name, quantity, unit, unit_gross, net, tax, gross, tax_rate, tax_key, returns_position, discount) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17)`,
+      [p.tenantId, receipt.id, i + 1, l.businessCase, l.productId ?? null, l.article ?? "", l.name.slice(0, 255), l.quantity, l.unit ?? "", isZero(l.quantity) ? "0" : divide(l.gross, l.quantity, 5), l.net, l.tax, l.gross, l.taxRate, l.taxKey, l.returns ?? null, x.kind === "sale" ? l.discount ?? "0" : "0"]);
   for (const m of x.payments) if (!isZero(m.amount)) await c.query("INSERT INTO cash_receipt_payment (tenant_id, receipt_id, method, amount, payment_id) VALUES ($1,$2,$3,$4,$5)", [p.tenantId, receipt.id, m.method, m.amount, m.paymentId ?? null]);
   const number = await nextReceipt(c, r);
   await c.query(
@@ -127,20 +128,25 @@ export async function sign(db: Database, config: Config, p: Principal, receiptId
 export async function viewReceipt(c: Client, id: string) {
   const r = (await c.query(
     `SELECT x.id, x.number, x.kind, x.status, x.training, x.started_at AS "startedAt", x.finished_at AS "finishedAt", x.operator_name AS operator, x.gross::text, x.tendered::text, x.partner_id AS "partnerId", x.partner_name AS "partnerName",
-       x.invoice_id AS "invoiceId", x.invoice_number AS "invoiceNumber", x.reverses_id AS "reversesId", o.number AS "reversesNumber", (SELECT v.number FROM cash_receipt v WHERE v.reverses_id = x.id) AS "voidedBy", x.note, x.register_id AS "registerId", g.code AS "registerCode",
+       x.invoice_id AS "invoiceId", x.invoice_number AS "invoiceNumber", coalesce(x.reverses_id, x.returns_id) AS "reversesId", o.number AS "reversesNumber", (SELECT v.number FROM cash_receipt v WHERE v.reverses_id = x.id) AS "voidedBy", x.note, coalesce((SELECT b.email FROM business_partner b WHERE b.id = x.partner_id AND NOT b.counter_customer), '') AS email, x.register_id AS "registerId", g.code AS "registerCode",
        g.serial_number AS "registerSerial", s.id AS "shiftId", s.number AS "shiftNumber", json_build_object('state', x.tse_state, 'number', x.tse_number::text, 'startedAt', x.tse_started_at, 'finishedAt', x.tse_finished_at, 'counter', x.tse_counter::text, 'signature', x.tse_signature, 'qr', x.tse_qr,
        'serial', coalesce(g.tse_info ->> 'serial', '')) AS tse
-     FROM cash_receipt x JOIN cash_register g ON g.id = x.register_id JOIN cash_shift s ON s.id = x.shift_id LEFT JOIN cash_receipt o ON o.id = x.reverses_id WHERE x.id = $1`, [id])).rows[0];
+     FROM cash_receipt x JOIN cash_register g ON g.id = x.register_id JOIN cash_shift s ON s.id = x.shift_id LEFT JOIN cash_receipt o ON o.id = coalesce(x.reverses_id, x.returns_id) WHERE x.id = $1`, [id])).rows[0];
   if (!r) throw new AppError(404, "NOT_FOUND");
-  const lines = (await c.query(`SELECT position, business_case AS "businessCase", product_id AS "productId", article, name, quantity::text, unit, unit_gross::text AS "unitGross", net::text, tax::text, gross::text, tax_rate::text AS "taxRate", tax_key AS "taxKey" FROM cash_receipt_line WHERE receipt_id = $1 ORDER BY position`, [id])).rows;
+  const lines = (await c.query(`SELECT position, business_case AS "businessCase", product_id AS "productId", article, name, quantity::text, unit, unit_gross::text AS "unitGross", net::text, tax::text, gross::text, discount::text, tax_rate::text AS "taxRate", tax_key AS "taxKey",
+       CASE WHEN $2 = 'sale' THEN (l.quantity + coalesce((SELECT sum(b.quantity) FROM cash_receipt_line b JOIN cash_receipt r ON r.id = b.receipt_id WHERE r.returns_id = $1 AND b.returns_position = l.position), 0))::text ELSE '0' END AS left,
+       ARRAY(SELECT s.number FROM invoice_item i JOIN billable_item v ON v.id = i.billable_item_id AND v.source_type = 'delivery_item' JOIN delivery_item_serial x ON x.item_id = v.source_id JOIN stock_serial s ON s.id = x.serial_id
+         WHERE $2 = 'sale' AND i.invoice_id = $3 AND i.position = l.position AND s.status IN ('delivered', 'installed') ORDER BY s.number) AS serials
+     FROM cash_receipt_line l WHERE receipt_id = $1 ORDER BY position`, [id, r.kind, r.invoiceId])).rows;
   const payments = (await c.query("SELECT method, amount::text FROM cash_receipt_payment WHERE receipt_id = $1 ORDER BY method", [id])).rows as { method: Method; amount: string }[];
+  const returned = lines.some((l) => r.kind === "sale" && compare(l.left, l.quantity) !== 0), free = r.status === "finished" && r.voidedBy === null;
   const cash = payments.find((m) => m.method === "cash")?.amount;
-  return { ...r, lines, payments, change: r.tendered && cash ? add(r.tendered, negate(cash)) : null, voidable: r.status === "finished" && r.voidedBy === null && (r.kind === "sale" || r.kind === "invoice_payment") } as ReceiptView;
+  return { ...r, lines, payments, discount: add("0.00", ...lines.map((l) => l.discount)), change: r.tendered && cash ? add(r.tendered, negate(cash)) : null, voidable: free && !returned && (r.kind === "sale" || r.kind === "invoice_payment"), returnable: free && r.kind === "sale" && lines.some((l) => !isZero(l.left)) } as ReceiptView;
 }
 export interface ReceiptView {
-  id: string; number: number | null; kind: ReceiptKind; status: string; training: boolean; startedAt: Date; finishedAt: Date | null; operator: string; gross: string; tendered: string | null; change: string | null; partnerId: string | null; partnerName: string;
-  invoiceId: string | null; invoiceNumber: string; reversesId: string | null; reversesNumber: number | null; voidedBy: number | null; note: string; registerId: string; registerCode: string; registerSerial: string; shiftId: string; shiftNumber: number; voidable: boolean;
+  id: string; number: number | null; kind: ReceiptKind; status: string; training: boolean; startedAt: Date; finishedAt: Date | null; operator: string; gross: string; /** Nachlass aller Positionen */ discount: string; tendered: string | null; change: string | null; partnerId: string | null; partnerName: string;
+  invoiceId: string | null; invoiceNumber: string; reversesId: string | null; reversesNumber: number | null; voidedBy: number | null; note: string; registerId: string; registerCode: string; registerSerial: string; shiftId: string; shiftNumber: number; voidable: boolean; returnable: boolean; email: string;
   tse: { state: string; number: string | null; startedAt: string | null; finishedAt: string | null; counter: string | null; signature: string; qr: string; serial: string };
-  lines: { position: number; businessCase: string; productId: string | null; article: string; name: string; quantity: string; unit: string; unitGross: string; net: string; tax: string; gross: string; taxRate: string; taxKey: number }[];
+  lines: { position: number; businessCase: string; productId: string | null; article: string; name: string; quantity: string; unit: string; unitGross: string; net: string; tax: string; gross: string; discount: string; taxRate: string; taxKey: number; left: string; serials: string[] }[];
   payments: { method: Method; amount: string }[];
 }

@@ -73,7 +73,7 @@ export async function viewShift(c: Client, id: string) {
        r.code AS "registerCode", r.name AS "registerName", r.serial_number AS "registerSerial" FROM cash_shift s JOIN cash_register r ON r.id = s.register_id WHERE s.id = $1`, [id])).rows[0];
   if (!s) throw new AppError(404, "NOT_FOUND");
   const data = await shiftData(c, id), sums = cashSummary(data.lines, data.payments);
-  const n = (await c.query("SELECT count(*) FILTER (WHERE kind = 'sale' AND status = 'finished')::int AS sales, count(*) FILTER (WHERE kind = 'void')::int AS voids, count(*) FILTER (WHERE status = 'aborted')::int AS aborted, count(*) FILTER (WHERE tse_state = 'failed')::int AS unsigned, min(number) AS first, max(number) AS last FROM cash_receipt WHERE shift_id = $1", [id])).rows[0];
+  const n = (await c.query("SELECT count(*) FILTER (WHERE kind = 'sale' AND status = 'finished')::int AS sales, count(*) FILTER (WHERE kind IN ('void', 'return'))::int AS voids, count(*) FILTER (WHERE status = 'aborted')::int AS aborted, count(*) FILTER (WHERE tse_state = 'failed')::int AS unsigned, min(number) AS first, max(number) AS last FROM cash_receipt WHERE shift_id = $1", [id])).rows[0];
   return { ...s, counts: n, summary: sums, expected: s.expected ?? sums.cash, difference: s.counted === null ? null : subtract(s.counted, s.expected) } as ShiftView;
 }
 export interface ShiftView {

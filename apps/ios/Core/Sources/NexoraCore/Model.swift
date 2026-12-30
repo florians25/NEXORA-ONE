@@ -96,6 +96,10 @@ public struct Order: Codable, Sendable, Equatable, Identifiable {
     public var transitions: [OrderStatus]
     public var items: [ChecklistItem]; public var positions: [Position]; public var assets: [Asset]; public var reports: [Report]
     public var times: [TimeEntry]; public var material: [MaterialMovement]; public var reservations: [Reservation]
+    /// Auftrag, aus dem dieser entstand; fehlt bei älteren Servern
+    public var originId: ObjectID? = nil; public var originNumber: String? = nil
+    /// Was dem Kunden von unterwegs gemeldet wurde, das Neueste zuerst
+    public var notices: [RoadNotice]? = nil
 
     public var openRequiredItems: Int { items.filter { $0.required && $0.state == .open }.count }
     public var doneItems: Int { items.filter { $0.state != .open }.count }

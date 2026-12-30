@@ -263,6 +263,7 @@ test("KI-Hilfe: ab Werk aus, Einwilligung, Vorschau mit Schwärzung, Entwurf nur
   await page.route("**/api/v1/ai/tickets/*/run", (r) => r.fulfill({ json: { id: "00000000-0000-0000-0000-000000000000", kind: "reply", text: "Guten Tag, wir prüfen das." } }));
   await page.route("**/api/v1/ai/requests/*/used", (r) => r.fulfill({ status: 204 }));
   await go(page, `tickets/${t.ID}`);
+  await page.getByRole("button", { name: "Empfehlungen", exact: true }).click();
   await page.getByRole("button", { name: "Antwort entwerfen" }).click();
   const sent = dialog(page).getByRole("textbox", { name: "Gesendeter Text" });
   await expect(sent).toHaveValue(/\[TELEFON 1\]/);

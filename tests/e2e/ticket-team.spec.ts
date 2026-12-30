@@ -62,14 +62,14 @@ test("Freigabe: im Ticket erbeten, im Portal entschieden; Kolleg:innen sehen, we
   await owner.reload();
   await expect(owner.getByText("Freigegeben", { exact: true })).toBeVisible();
   await expect(owner.getByText(/Freigabe erteilt: Dürfen wir/)).toBeVisible();
-  await expect(owner.locator("[id$='--status']").filter({ visible: true }).first()).toContainText("In Bearbeitung");
+  await expect(owner.locator("[id$='--status'], [id$='--statusSmall']").filter({ visible: true }).first()).toContainText("In Bearbeitung");
 
   // Zurückstellen bis zu einem Termin
   await owner.getByRole("textbox", { name: "Nachricht" }).fill("Wir melden uns morgen früh.");
   await owner.getByRole("button", { name: "Senden und …" }).click();
   await owner.getByRole("menuitem", { name: /zurückstellen bis/ }).click();
   await mask(owner, /zurückstellen/).getByRole("button", { name: "Senden und zurückstellen" }).click();
-  await expect(owner.locator("[id$='--status']").filter({ visible: true }).first()).toContainText(/Wartet|Wartend/);
+  await expect(owner.locator("[id$='--status'], [id$='--statusSmall']").filter({ visible: true }).first()).toContainText(/Wartet|Wartend/);
   await owner.setViewportSize({ width: 390, height: 844 });
   await owner.reload();
   await expect(owner.getByRole("button", { name: "Senden", exact: true })).toBeVisible();

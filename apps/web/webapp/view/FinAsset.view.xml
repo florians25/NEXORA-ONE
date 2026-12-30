@@ -1,8 +1,8 @@
 <mvc:View controllerName="nexora.web.controller.FinAsset" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:core="sap.ui.core" xmlns:f="sap.f" xmlns:form="sap.ui.layout.form" xmlns:app="http://schemas.sap.com/sapui5/extension/sap.ui.core.CustomData/1">
-	<f:DynamicPage id="page" backgroundDesign="List" preserveHeaderStateOnScroll="false">
+	<f:DynamicPage id="page" class="rcPage erpPage" backgroundDesign="Standard" preserveHeaderStateOnScroll="false">
 		<f:title><f:DynamicPageTitle><f:breadcrumbs><Breadcrumbs><Link text="{i18n>acc.assets}" press=".onBack"/></Breadcrumbs></f:breadcrumbs>
-			<f:heading><Title id="heading" text="{= ${d>/number} ? ${d>/number} + ' ' + ${d>/name} : ${i18n>acc.asset} }" level="H1" wrapping="true"/></f:heading>
-			<f:content><ObjectStatus text="{= ${d>/status} === 'disposed' ? ${i18n>acc.status.disposed} : ${i18n>acc.status.active} }" state="{= ${d>/status} === 'disposed' ? 'None' : 'Success' }" visible="{= !!${d>/status} }"/></f:content>
+			<f:heading><HBox renderType="Bare" alignItems="Center" class="tkTitle"><Avatar src="sap-icon://building" displaySize="Custom" customDisplaySize="2rem" displayShape="Square" backgroundColor="Accent6" decorative="true"/><Title id="heading" text="{= ${d>/number} ? ${d>/number} + ' ' + ${d>/name} : ${i18n>acc.asset} }" level="H1" wrapping="true"/></HBox></f:heading>
+			<f:snappedContent><ObjectStatus text="{= ${d>/status} === 'disposed' ? ${i18n>acc.status.disposed} : ${i18n>acc.status.active} }" state="{= ${d>/status} === 'disposed' ? 'None' : 'Success' }" visible="{= !!${d>/status} }"/></f:snappedContent>
 			<f:actions><Button text="{i18n>edit}" type="Emphasized" press=".onEdit" visible="{= !!${session>/can/finance_write} &amp;&amp; ${d>/status} === 'active' }"/><Button text="{i18n>acc.dispose}" press=".onDispose" visible="{= !!${session>/can/finance_write} &amp;&amp; ${d>/status} === 'active' }"/></f:actions>
 		</f:DynamicPageTitle></f:title>
 		<f:header><f:DynamicPageHeader pinnable="false"><VBox renderType="Bare" class="nxStack">
@@ -10,10 +10,11 @@
 				<ObjectNumber id="bookValue" number="{path: 'd>/bookValue', formatter: '.ff.money'}" unit="{i18n>acc.bookValue}"/>
 				<ObjectNumber number="{path: 'd>/cost', formatter: '.ff.money'}" unit="{i18n>acc.cost}"/>
 				<ObjectNumber number="{path: 'd>/depreciated', formatter: '.ff.money'}" unit="{i18n>acc.depreciated}"/>
-				<ObjectAttribute title="{i18n>acc.purchasedOn}" text="{path: 'd>/purchasedOn', formatter: '.ff.day'}"/>
+				<ObjectStatus title="{i18n>acc.purchasedOn}" text="{path: 'd>/purchasedOn', formatter: '.ff.day'}"/>
 				<ObjectAttribute title="{i18n>acc.costCenter}" text="{d>/costCenter}" visible="{= !!${d>/costCenter} }" active="{= !!${session>/can/controlling_read} }" press=".onCenter"/>
-				<ObjectAttribute title="{i18n>fin.reason}" text="{d>/disposalReason}" visible="{= ${d>/status} === 'disposed' }"/>
-			</FlexBox>
+				<ObjectStatus title="{i18n>fin.reason}" text="{d>/disposalReason}" visible="{= ${d>/status} === 'disposed' }"/>
+					<ObjectStatus class="rcBig" title="{i18n>status}" text="{= ${d>/status} === 'disposed' ? ${i18n>acc.status.disposed} : ${i18n>acc.status.active} }" state="{= ${d>/status} === 'disposed' ? 'None' : 'Success' }" visible="{= !!${d>/status} }"/>
+				</FlexBox>
 		</VBox></f:DynamicPageHeader></f:header>
 		<f:content>
 			<VBox renderType="Bare" class="nxWorkHost" busy="{d>/loading}" busyIndicatorDelay="400"><VBox renderType="Bare" class="nxWork">

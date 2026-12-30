@@ -10,12 +10,52 @@ import SwiftUI
     func current(_ cart: CashCart) -> CashPreview? { previewed == cart.body ? preview : nil }
     func calculate(_ cart: CashCart, with model: AppModel) async {
         problem = nil
-        guard let body = cart.body else { (preview, previewed) = (nil, nil); return }
+        guard let body = cart.body else { (preview, previewed) = (nil, nil); CustomerDisplay.shared.show(cart, nil); return }
         guard (try? await Task.sleep(for: .milliseconds(200))) != nil else { return }
         do {
             let new = try await model.api.cashPreview(body)
-            if !Task.isCancelled { (preview, previewed) = (new, body) }
-        } catch { if !Task.isCancelled { (preview, previewed, problem) = (nil, nil, Notice(error).text) } }
+            if !Task.isCancelled { (preview, previewed) = (new, body); CustomerDisplay.shared.show(cart, new) }
+        } catch { if !Task.isCancelled { (preview, previewed, problem) = (nil, nil, Notice(error).text); CustomerDisplay.shared.show(cart, nil) } }
+    }
+}
+
+/// Rabatt auf eine Position oder, ohne Position, auf den ganzen Bon
+struct CashDiscountTarget {
+    var line: CashCart.Line?
+    /// Am Ziffernblock schon getippt
+    var typed = ""
+    var worth: String?
+}
+
+extension CashDiscount {
+    var text: String { percent.map { Quantity.display($0) + " %" } ?? Format.euro(gross ?? "0") }
+}
+extension CashCart.Line {
+    /// Vereinbarter Satz und was der Server für diese Zeile wirklich abzieht
+    func discountText(_ granted: String?) -> String {
+        let rate = reduction?.percent.map { L("cash.discount", Quantity.display($0)) } ?? ""
+        guard let granted else { return rate }
+        return rate.isEmpty ? L("cash.discountValue", Format.euro(granted)) : rate + " −" + Format.euro(granted)
+    }
+}
+
+/// „Rabatt gesamt“ über der Summe; nennt auch den Rabatt auf den ganzen Bon
+struct CashDiscountRow: View {
+    let cart: CashCart
+    let granted: String?
+    var body: some View {
+        if let granted = Cash.granted(granted) {
+            HStack(alignment: .firstTextBaseline) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(L("cash.discountSum"))
+                    if let all = cart.discount { Text(L("cash.discountAll") + " " + all.text).font(.caption).foregroundStyle(Color.secondary) }
+                }
+                Spacer()
+                Text("−" + Format.euro(granted)).monospacedDigit()
+            }
+            .foregroundStyle(Theme.good)
+            .accessibilityElement(children: .combine).accessibilityIdentifier("discount.sum")
+        }
     }
 }
 
@@ -24,11 +64,18 @@ struct RegisterDesk: View {
     struct Actions {
         let customer: @MainActor () -> Void, invoices: @MainActor () -> Void, receipts: @MainActor () -> Void
         let move: @MainActor () -> Void, close: @MainActor () -> Void, abort: @MainActor () -> Void
+        /// Freie Position erfassen, markierte Zeile ändern
+        let free: @MainActor () -> Void, edit: @MainActor (CashCart.Line) -> Void
+        /// Parkt den Bon mit seiner Summe; ohne Bon öffnet es die geparkten
+        let park: @MainActor (String?) -> Void, discount: @MainActor (CashDiscountTarget) -> Void, lock: @MainActor () -> Void
+        /// Öffnet den Beleg zu einem Strichcode vom Bon; false, wenn es keiner ist
+        let receipt: @MainActor (String) async throws -> Bool
     }
     private struct TotalKey: Equatable { var body: JSONValue?; var attempt: Int }
     @Environment(AppModel.self) private var model
     @Binding var cart: CashCart
     let actions: Actions
+    let parked: Int
     let add: @MainActor (CashProduct, Int) -> Void
     /// Zahlart, Summe und was am Ziffernblock schon als gegeben eingetippt ist
     let pay: @MainActor (CashMethod, String, String) -> Void
@@ -97,7 +144,7 @@ struct RegisterDesk: View {
                 ScrollView {
                     VStack(spacing: 0) {
                         if cart.lines.isEmpty { Text(L("cash.empty")).foregroundStyle(Color.secondary).padding(24) }
-                        ForEach(Array(cart.lines.enumerated()), id: \.element.id) { index, item in row(item, gross: current?.gross(of: index)) }
+                        ForEach(Array(cart.lines.enumerated()), id: \.element.id) { index, item in row(item, gross: current?.gross(of: index), granted: current?.discount(of: index)) }
                     }
                     .frame(maxWidth: .infinity)
                 }
@@ -107,14 +154,14 @@ struct RegisterDesk: View {
         }
         .background(Color(.systemBackground))
     }
-    private func row(_ item: CashCart.Line, gross: String?) -> some View {
+    private func row(_ item: CashCart.Line, gross: String?, granted: String?) -> some View {
         let isMarked = item.id == line?.id
-        let details = [item.count > 1 ? L("cash.each", Format.euro(item.product.gross)) : "", item.discount.isEmpty ? "" : L("cash.discount", Quantity.display(item.discount)), item.serials.joined(separator: ", ")].filter { !$0.isEmpty }.joined(separator: " · ")
-        return Button { marked = item.id } label: {
+        let details = [item.count > 1 ? L("cash.each", Format.euro(item.each)) : "", item.discountText(granted), item.serials.joined(separator: ", ")].filter { !$0.isEmpty }.joined(separator: " · ")
+        return Button { if isMarked { actions.edit(item) } else { marked = item.id } } label: {
             HStack(alignment: .firstTextBaseline, spacing: 12) {
                 Text("\(item.count)").monospacedDigit().frame(width: 32, alignment: .trailing)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(item.product.name)
+                    Text(item.title)
                     if !details.isEmpty { Text(details).font(.caption) }
                 }
                 Spacer(minLength: 0)
@@ -128,6 +175,7 @@ struct RegisterDesk: View {
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(isMarked ? .isSelected : [])
+        .accessibilityHint(isMarked ? L("cash.line") : "")
         .accessibilityIdentifier("line.\(item.product.number)")
         .id(item.id)
     }
@@ -140,8 +188,9 @@ struct RegisterDesk: View {
             if needsCustomer { Label(L("sale.needsCustomer"), systemImage: "person.crop.circle.badge.exclamationmark").labelStyle(.compact).foregroundStyle(Theme.wait) }
             HStack(alignment: .firstTextBaseline) {
                 if pad.isEmpty {
-                    Text(line?.product.name ?? " ").lineLimit(1)
+                    Text(line?.title ?? " ").lineLimit(1)
                     Spacer()
+                    if let line { Button(L("cash.lineShort"), systemImage: "pencil") { actions.edit(line) }.font(.subheadline).accessibilityIdentifier("line.edit") }
                     if let line, line.product.serial { Button(L("cash.serials")) { add(line.product, 1) }.font(.subheadline) }
                 } else {
                     Text(pad.times.map { L("cash.times", String($0)) } ?? L("cash.typed"))
@@ -150,6 +199,7 @@ struct RegisterDesk: View {
                 }
             }
             .font(.title3).frame(minHeight: 28)
+            CashDiscountRow(cart: cart, granted: current?.discount)
             HStack(alignment: .firstTextBaseline) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(L("cash.sum")).font(.title3)
@@ -170,30 +220,40 @@ struct RegisterDesk: View {
         return DeskKeypad(height: height, top: [
             DeskKey(id: "clear", text: "C", name: L("cash.key.clear"), press: { pad.clear() }),
             DeskKey(id: "times", text: "×", name: L("cash.key.times"), isOff: !pad.canMultiply, press: { pad.multiply() }),
-            DeskKey(id: "void", text: L("cash.key.void"), name: line.map { L("sale.remove", $0.product.name) }, isOff: line == nil, press: remove),
+            DeskKey(id: "void", text: L("cash.key.void"), name: line.map { L("sale.remove", $0.title) }, isOff: line == nil, press: remove),
             DeskKey(id: "number", text: L("cash.key.number"), isOff: !pad.isNumber, press: { let text = pad.entry; Task { await find(text) } }),
         ], side: [
             DeskKey(id: "scan", icon: "qrcode.viewfinder", name: L("scan.action"), press: { isScanning = true }),
             DeskKey(id: "discount", text: "%", name: L("cash.key.discount"), isOff: line == nil || pad.discount == nil, press: {
-                if let line, let percent = pad.discount { cart.discount(line.id, percent: percent); pad.clear() }
+                if let line, let percent = pad.discount { cart.discount(line.id, percent.isEmpty ? nil : .percent(percent)); pad.clear() }
             }),
-            DeskKey(id: "more", text: "+1", name: line.map { L("cash.more", $0.product.name) }, isOff: !isLoose, press: { step(1) }),
-            DeskKey(id: "less", text: "−1", name: line.map { L("cash.less", $0.product.name) }, isOff: !isLoose || line?.quantity == 1, press: { step(-1) }),
+            DeskKey(id: "more", text: "+1", name: line.map { L("cash.more", $0.title) }, isOff: !isLoose, press: { step(1) }),
+            DeskKey(id: "less", text: "−1", name: line.map { L("cash.less", $0.title) }, isOff: !isLoose || line?.quantity == 1, press: { step(-1) }),
         ]) { pad.press($0) }
     }
     private var bar: some View {
         HStack(spacing: 0) {
-            BarKey(title: L("cash.payInvoice"), icon: "doc.text", press: actions.invoices)
+            BarKey(title: L("cash.free"), icon: "square.and.pencil", press: actions.free)
+            BarKey(title: L("cash.discountLine"), icon: "percent", press: { if let line { discount(line) } }).disabled(cart.lines.isEmpty)
+            BarKey(title: L("cash.discountAll"), icon: "cart.badge.minus", press: { discount(nil) }).disabled(cart.lines.isEmpty)
+            BarKey(title: cart.lines.isEmpty ? L("cash.parkedCount", parked) : L("cash.park"), icon: cart.lines.isEmpty ? "tray.and.arrow.up" : "tray.and.arrow.down", press: { pad.clear(); actions.park(current?.gross) }).disabled(cart.lines.isEmpty && parked == 0)
             BarKey(title: L("cash.receipts"), icon: "list.bullet.rectangle", press: actions.receipts)
+            BarKey(title: L("cash.payInvoice"), icon: "doc.text", press: actions.invoices)
             BarKey(title: L("cash.moveShort"), icon: "arrow.left.arrow.right", press: actions.move)
-            BarKey(title: L("cash.close"), icon: "lock", press: actions.close).disabled(!cart.lines.isEmpty)
-            Spacer(minLength: 0)
+            BarKey(title: L("cash.close"), icon: "flag.checkered", press: actions.close).disabled(!cart.lines.isEmpty)
+            BarKey(title: L("cash.lock"), icon: "lock.fill", press: actions.lock)
             BarKey(title: L("cash.abort"), icon: "xmark", press: { isAborting = true }).disabled(cart.lines.isEmpty)
                 .confirmationDialog(L("cash.abortQuestion"), isPresented: $isAborting, titleVisibility: .visible) {
                     Button(L("cash.abort"), role: .destructive) { pad.clear(); actions.abort() }
                 }
         }
         .background(Color(.secondarySystemBackground))
+    }
+    /// Was am Ziffernblock schon steht, wandert in das Rabatt-Blatt.
+    private func discount(_ item: CashCart.Line?) {
+        let place = item.flatMap { chosen in cart.lines.firstIndex { $0.id == chosen.id } }
+        actions.discount(CashDiscountTarget(line: item, typed: pad.times == nil ? pad.entry : "", worth: current?.worth(of: place)))
+        pad.clear()
     }
 
     // Ablauf
@@ -218,6 +278,7 @@ struct RegisterDesk: View {
     private func find(_ text: String) async {
         _ = await model.attempt {
             let hits = try await model.api.cashProducts(text)
+            if hits.isEmpty, try await actions.receipt(text) { pad.clear(); search = ""; return }
             if let hit = CashProduct.only(text, in: hits) { take(hit) } else { pad.clear(); search = text }
         }
     }
@@ -391,8 +452,8 @@ private struct BarKey: View {
     let press: @MainActor () -> Void
     var body: some View {
         Button { press() } label: {
-            VStack(spacing: 4) { Image(systemName: icon).font(.title3); Text(title).font(.caption).lineLimit(1) }
-                .foregroundStyle(Color.primary).padding(.horizontal, 12).frame(minWidth: 96, minHeight: 60).contentShape(Rectangle())
+            VStack(spacing: 4) { Image(systemName: icon).font(.title3); Text(title).font(.caption).lineLimit(2).multilineTextAlignment(.center).minimumScaleFactor(0.8) }
+                .foregroundStyle(Color.primary).padding(.horizontal, 4).frame(maxWidth: .infinity, minHeight: 64).contentShape(Rectangle())
         }
         .buttonStyle(PressStyle())
         .accessibilityLabel(title)
@@ -400,7 +461,7 @@ private struct BarKey: View {
 }
 
 /// Flächige Taste: gedrückt dunkler, gesperrt blass
-private struct PressStyle: ButtonStyle {
+struct PressStyle: ButtonStyle {
     @Environment(\.isEnabled) private var isEnabled
     func makeBody(configuration: Configuration) -> some View {
         configuration.label.brightness(configuration.isPressed ? -0.12 : 0).opacity(isEnabled ? 1 : 0.4)

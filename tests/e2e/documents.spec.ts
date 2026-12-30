@@ -123,7 +123,7 @@ test("Prüflauf und Prüfexport laufen im Hintergrund und liefern ein Ergebnis",
   await page.getByRole("tab", { name: "Prüfexporte" }).click();
   await press(page, "Prüfexport anfordern");
   await press(dialog(page, "Prüfexport anfordern"), "Anfordern");
-  await expect(page.getByText("Fertig").first()).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByText("Fertig", { exact: true }).filter({ visible: true }).first()).toBeVisible({ timeout: 60_000 });
   const [file] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: /^Herunterladen/ }).filter({ visible: true }).first().click()]);
   expect(file.suggestedFilename()).toMatch(/\.zip$/);
   expectClean(page);
@@ -146,7 +146,7 @@ test("Betroffenenanfrage: aufnehmen, Person zuordnen, Identität, Auskunft, Absc
   await fill(dialog(page, "Identität prüfen"), "Vorgehen", "Rückruf unter der bekannten Nummer");
   await press(dialog(page, "Identität prüfen"), "Sichern");
   await press(page, "Auskunft zusammenstellen");
-  await expect(page.getByText("Fertig")).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByText("Fertig", { exact: true }).filter({ visible: true }).first()).toBeVisible({ timeout: 60_000 });
   await accessible(page);
   await press(page, "Abschließen");
   await fill(dialog(page, "Abschließen"), "Antwort und Ergebnis", "Auskunft per Post versandt");

@@ -108,7 +108,7 @@ export class Worker {
     return rows.length;
   }
   private async plan() {
-    await this.context.db.pool.query("SELECT schedule_jobs(), schedule_time_sheet_jobs(), schedule_contract_jobs(), schedule_sales_jobs(), schedule_itsm_jobs(), schedule_document_jobs(), schedule_repair_jobs(), schedule_controlling_jobs(), schedule_workflow_jobs(), schedule_notice_jobs(), schedule_operations_jobs(), schedule_desk_jobs(), schedule_knowledge_jobs(), schedule_device_jobs(), schedule_worktime_jobs(), schedule_monitor_jobs(), forget_status_subscribers()");
+    await this.context.db.pool.query("SELECT schedule_jobs(), schedule_time_sheet_jobs(), schedule_time_billing_jobs(), schedule_contract_jobs(), schedule_sales_jobs(), schedule_itsm_jobs(), schedule_document_jobs(), schedule_repair_jobs(), schedule_controlling_jobs(), schedule_workflow_jobs(), schedule_notice_jobs(), schedule_operations_jobs(), schedule_desk_jobs(), schedule_knowledge_jobs(), schedule_device_jobs(), schedule_worktime_jobs(), schedule_monitor_jobs(), forget_status_subscribers()");
     await pulse(this.context.db);
   }
   /** Plant fällige Daueraufgaben und arbeitet, bis nichts mehr ansteht. */

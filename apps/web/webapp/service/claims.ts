@@ -21,14 +21,16 @@ export const age = (owner: BaseController, day: string | null, days: number | nu
 
 /**
  * Reklamation anlegen: Beleg, Ware, Grund, Wunsch. Mit `query` steht die Herkunft fest, sonst sucht die Person danach.
+ * `nothing` übernimmt, wenn es keine Ware zu reklamieren gibt.
  * Liefert die Kennung der neuen Reklamation.
  */
-export async function createClaim(owner: BaseController, side: Side, query: Record<string, string> = {}, preset?: Preset): Promise<string | undefined> {
+export async function createClaim(owner: BaseController, side: Side, query: Record<string, string> = {}, preset?: Preset, nothing?: () => void): Promise<string | undefined> {
 	const customer = side === "customer", free = !Object.keys(query).length, operationId = newId(), supply = new SupplyDialogs(owner), columns = ["clm.claimable"];
 	let sources: Source[] = [], id = "", timer: ReturnType<typeof setTimeout>, asked = 0;
 	const load = async (more: Record<string, string>) => { sources = (await request<{ value: Source[] }>("GET", `${CLAIMS}/sources?${new URLSearchParams({ side, ...query, ...more }).toString()}`)).value; };
 	if (!free) {
 		if (!(await owner.run(() => load({})))) return undefined;
+		if (!sources.length && nothing) { nothing(); return undefined; }
 		if (!sources.length) { MessageToast.show(owner.text("clm.nothing"), { duration: 6000 }); return undefined; }
 	}
 	const documents = (): Option[] => [...new Map(sources.map((s) => [s.documentId, { key: s.documentId, text: [s.documentNumber, ...(free ? [s.partnerName] : customer ? [] : [s.partnerName]), age(owner, s.day, s.days)].join(" · ") }])).values()];

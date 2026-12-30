@@ -61,7 +61,7 @@ export const mask = (page: Page, name?: string | RegExp) => name === undefined
   : page.getByRole("dialog", { name }).or(page.locator(".nxMask").filter({ has: page.getByRole("heading", { level: 1, name }) }));
 /** Reiter, unter denen ein Abschnitt stehen kann (siehe service/tidyPages.ts und die Ansichten mit `tabs`) */
 const TABS: [string, string[]][] = [
-  ["Leistungsnachweise", []], ["Abrechnung", ["Positionen"]],
+  ["Leistungsnachweise", []], ["Übersicht", ["Daten", "Verlauf"]], ["Abrechnung", ["Positionen"]],
   ["Daten", ["Überblick", "Gerät", "Laufzeiten", "Einzelheiten", "Zusammenfassung", "Annahme und Befund", "Prüfungen", "Stammdaten", "Ansprechpartner", "Standorte", "Interne Angaben", "Übersicht", "Termine", "Aufgaben und Checkliste", "Eigene Felder und Abläufe", "Positionen"]],
   ["Arbeit und Kosten", ["Ausgeführte Arbeiten"]], ["Teile", ["Entnahmen und Rückgaben"]], ["Technik und Benutzer", ["Herkunft aus dem Lager"]], ["Hersteller und Rückgabe", ["Hersteller und Austausch", "Altteile und Rückgabe"]],
   ["Service", ["Tickets", "Aufträge", "Projekte", "Arbeitszeitblatt"]], ["Vertrieb und Verträge", ["Vertrieb", "Verträge"]], ["Inventar", ["Geräte"]],
@@ -96,9 +96,10 @@ export async function headerAction(page: Page, name: string | RegExp) {
   const button = page.getByRole("button", { name, exact: typeof name === "string" }).filter({ visible: true }).first();
   const more = page.getByRole("button", { name: "Zusätzliche Optionen" }).filter({ visible: true });
   await expect(button.or(more).first()).toBeVisible();
-  // Lädt die Seite gerade neu, schließt sich das Menü wieder: dann noch einmal öffnen
+  // Lädt die Seite gerade neu, schließt sich das Menü wieder: dann noch einmal öffnen. Seiten haben auch mehrere Leisten mit eigenem Menü.
+  let turn = 0;
   await expect(async () => {
-    if (!(await button.isVisible())) await more.first().click({ timeout: 3_000 });
+    if (!(await button.isVisible())) await more.nth(turn++ % Math.max(1, await more.count())).click({ timeout: 3_000 });
     await button.click({ timeout: 3_000 });
   }).toPass({ timeout: 30_000 });
 }

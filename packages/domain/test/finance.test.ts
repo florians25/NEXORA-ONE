@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  add, BASE_RATES, checkInvoice, checkRoutingId, decideTax, decodeXml, defaultInterest, defaultStart, encodeWindows1252, entryKeys, invoiceTotals, isBalanced, isCreditorId, isIban, nextDunningLevel, pairLines, parseAmount,
+  add, BASE_RATES, checkInvoice, checkRoutingId, decideTax, decodeXml, defaultInterest, defaultStart, encodeWindows1252, entryKeys, invoiceTotals, isBalanced, isCreditorId, nextDunningLevel, pairLines, parseAmount,
   parseXml, paymentDates, postInvoice, proportion, readBankCsv, readCamt053, readEInvoice, sepaText, smallBusinessWatch, suggestMatches, TAX_RULES, writeCii, writeExtf, writePain001, writePain008,
   type BankEntry, type EInvoice, type InvoiceCheckInput, type OpenItemInfo, type TaxInput,
 } from "../src/index.ts";
@@ -172,10 +172,7 @@ const camt = (closing: string) => `<Document xmlns="urn:iso:std:iso:20022:tech:x
     <NtryDtls><TxDtls><AmtDtls><TxAmt><Amt Ccy="EUR">10.00</Amt></TxAmt></AmtDtls><RltdPties><Cdtr><Nm>A</Nm></Cdtr></RltdPties></TxDtls><TxDtls><AmtDtls><TxAmt><Amt Ccy="EUR">20.00</Amt></TxAmt></AmtDtls><RltdPties><Cdtr><Nm>B</Nm></Cdtr></RltdPties></TxDtls></NtryDtls></Ntry>
   <Ntry><Amt Ccy="EUR">5.00</Amt><CdtDbtInd>CRDT</CdtDbtInd><Sts><Cd>PDNG</Cd></Sts><BookgDt><Dt>2026-12-03</Dt></BookgDt></Ntry></Stmt></BkToCstmrStmt></Document>`;
 describe("Bank", () => {
-  it("prüft IBAN und Gläubiger-ID", () => {
-    expect(isIban("DE89370400440532013000")).toBe(true);
-    expect(isIban("DE88370400440532013000")).toBe(false);
-    expect(isIban("DE8937040044053201300")).toBe(false);
+  it("prüft die Gläubiger-ID", () => {
     expect(isCreditorId("DE98ZZZ09999999999")).toBe(true);
     expect(isCreditorId("DE99ZZZ09999999999")).toBe(false);
   });
