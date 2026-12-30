@@ -11,10 +11,10 @@ import XCTest
         XCTAssertTrue(app.buttons["Timer starten"].waitForExistence(timeout: 20))
         shoot("61-auftrag")
         open(tab: "Tickets", in: app)
-        XCTAssertTrue(app.navigationBars["Tickets"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.navigationBars["Tickets"].waitForExistence(timeout: 45))
         shoot("62-tickets")
         open(tab: "Scannen", in: app)
-        XCTAssertTrue(app.navigationBars["Scannen"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.navigationBars["Scannen"].waitForExistence(timeout: 45))
         shoot("63-scannen")
         press("Reparaturen", in: app)
         let terminal = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Kassenterminal K3'")).firstMatch

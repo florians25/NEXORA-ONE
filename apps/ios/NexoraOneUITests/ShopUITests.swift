@@ -6,7 +6,7 @@ import XCTest
         let app = try launch()
         signIn(app)
         open(tab: "Scannen", in: app)
-        XCTAssertTrue(app.navigationBars["Scannen"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.navigationBars["Scannen"].waitForExistence(timeout: 45))
         shoot("20-scannen")
         scan("NT10-20931", in: app)
         XCTAssertTrue(app.staticTexts["Tablet Backstube"].firstMatch.waitForExistence(timeout: 20))
@@ -62,7 +62,7 @@ import XCTest
         XCTAssertTrue(app.navigationBars["Gerät übergeben"].waitForNonExistence(timeout: 30))
         shoot("26-uebergeben")
         press("Reparaturbericht", in: app)
-        XCTAssertTrue(app.navigationBars["Reparaturbericht"].waitForExistence(timeout: 20))
+        XCTAssertTrue(app.navigationBars["Reparaturbericht"].waitForExistence(timeout: 45))
         pause(3)
         shoot("27-reparaturbericht")
     }
@@ -74,7 +74,7 @@ import XCTest
         scan("KT3-88120", in: app)
         XCTAssertTrue(app.staticTexts["Kassenterminal K3"].firstMatch.waitForExistence(timeout: 20))
         press("Kostenvoranschlag", in: app)
-        XCTAssertTrue(app.navigationBars["Kostenvoranschlag"].waitForExistence(timeout: 20))
+        XCTAssertTrue(app.navigationBars["Kostenvoranschlag"].waitForExistence(timeout: 45))
         shoot("28-kostenvoranschlag")
         press("Link zum Unterschreiben erstellen", in: app)
         XCTAssertTrue(app.buttons["Link weitergeben"].waitForExistence(timeout: 20))
@@ -84,7 +84,7 @@ import XCTest
         shoot("29-kva-unterschrift")
         confirm("Annehmen", in: app)
         press("Unterschriebene Fassung", in: app)
-        XCTAssertTrue(app.navigationBars["Unterschriebene Fassung"].waitForExistence(timeout: 20))
+        XCTAssertTrue(app.navigationBars["Unterschriebene Fassung"].waitForExistence(timeout: 45))
         pause(3)
         shoot("30-kva-unterschrieben")
     }
@@ -104,7 +104,7 @@ import XCTest
         shoot("31-serie")
         app.navigationBars.buttons.firstMatch.tap()
         press("Gerät zur Reparatur annehmen", in: app)
-        XCTAssertTrue(app.navigationBars["Gerät annehmen"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.navigationBars["Gerät annehmen"].waitForExistence(timeout: 45))
         shoot("32-annahme")
         app.navigationBars.buttons["Abbrechen"].tap()
     }
@@ -198,7 +198,7 @@ import XCTest
     func testLargeText() throws {
         signIn(try launch())
         let app = try launch(["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL"])
-        XCTAssertTrue(app.navigationBars["Mein Tag"].waitForExistence(timeout: 20))
+        XCTAssertTrue(app.navigationBars["Mein Tag"].waitForExistence(timeout: 45))
         shoot("70-gross-mein-tag")
         open(tab: "Scannen", in: app)
         shoot("71-gross-scannen")

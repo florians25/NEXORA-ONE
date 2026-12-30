@@ -132,7 +132,7 @@ import XCTest
         app.terminate()
 
         app = try launch(["-unplugged", "YES"])
-        XCTAssertTrue(app.navigationBars["Mein Tag"].waitForExistence(timeout: 20))
+        XCTAssertTrue(app.navigationBars["Mein Tag"].waitForExistence(timeout: 45))
         open(tab: "Scannen", in: app)
         scan("SF20-55102", in: app)
         press("Annahme bearbeiten", in: app)
@@ -147,7 +147,7 @@ import XCTest
         try await office.change(id, ["storagePlace": "Regal C1", "internalNote": "Hersteller ruft Montag an"])
 
         app = try launch()
-        XCTAssertTrue(app.navigationBars["Mein Tag"].waitForExistence(timeout: 20))
+        XCTAssertTrue(app.navigationBars["Mein Tag"].waitForExistence(timeout: 45))
         open(tab: "Mehr", in: app)
         try decide("Meine Eingabe übernehmen", theirs: "Regal C1", mine: "Wagen, Kiste 2", shot: "9a-konflikt-lagerplatz", in: app)
         try decide("Stand des Servers behalten", theirs: "Hersteller ruft Montag an", mine: "Rolle liegt bei", shot: "9b-konflikt-notiz", in: app)

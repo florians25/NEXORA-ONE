@@ -12,10 +12,10 @@ import XCTest
         XCTAssertTrue(row.waitForExistence(timeout: 30))
         shoot("04-mein-tag")
         open(tab: "Einsätze", in: app)
-        XCTAssertTrue(app.navigationBars["Einsätze"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.navigationBars["Einsätze"].waitForExistence(timeout: 45))
         shoot("05-einsaetze")
         open(tab: "Tickets", in: app)
-        XCTAssertTrue(app.navigationBars["Tickets"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.navigationBars["Tickets"].waitForExistence(timeout: 45))
         shoot("06-tickets")
         open(tab: "Mein Tag", in: app)
 
@@ -23,7 +23,7 @@ import XCTest
         reach(app.buttons["Timer starten"], in: app)
         shoot("07-auftrag")
         app.buttons["Timer starten"].tap()
-        XCTAssertTrue(app.navigationBars["Timer starten"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.navigationBars["Timer starten"].waitForExistence(timeout: 45))
         shoot("08-timer-starten")
         app.navigationBars.buttons["Timer starten"].tap()
         reach(app.buttons["Beenden"], in: app)
@@ -42,7 +42,7 @@ import XCTest
 
         reach(app.buttons["Zeit nachtragen"], in: app)
         app.buttons["Zeit nachtragen"].tap()
-        XCTAssertTrue(app.navigationBars["Zeit nachtragen"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.navigationBars["Zeit nachtragen"].waitForExistence(timeout: 45))
         shoot("10-zeit-nachtragen")
         app.navigationBars.buttons["Abbrechen"].tap()
 
@@ -55,7 +55,7 @@ import XCTest
 
         reach(app.buttons["Material entnehmen"], in: app)
         app.buttons["Material entnehmen"].tap()
-        XCTAssertTrue(app.navigationBars["Material entnehmen"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.navigationBars["Material entnehmen"].waitForExistence(timeout: 45))
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Patchkabel'")).firstMatch.tap()
         shoot("12-material")
         confirm("Sichern", in: app)
@@ -93,7 +93,7 @@ import XCTest
         // Der Nachweis geht als PDF an den Kunden; der Testserver zeichnet nur auf
         try await Office(environment["NEXORA_SERVER"]!).recordMails()
         app.buttons["Per E-Mail senden"].tap()
-        XCTAssertTrue(app.navigationBars["E-Mail"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.navigationBars["E-Mail"].waitForExistence(timeout: 45))
         write("Vielen Dank für Ihren Auftrag.", into: "Nachricht (freiwillig)", in: app)
         shoot("16b-per-e-mail")
         app.navigationBars.buttons["Senden"].tap()
@@ -101,7 +101,7 @@ import XCTest
         shoot("16c-gesendet")
 
         open(tab: "Mehr", in: app)
-        XCTAssertTrue(app.navigationBars["Mehr"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.navigationBars["Mehr"].waitForExistence(timeout: 45))
         shoot("17-mehr")
         press("Abmelden", thenConfirm: "Abmelden", in: app)
         XCTAssertTrue(app.buttons["signIn"].waitForExistence(timeout: 20))

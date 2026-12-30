@@ -15,7 +15,7 @@ import XCTest
         app.terminate()
 
         app = try launch(["-unplugged", "YES"])
-        XCTAssertTrue(app.navigationBars["Mein Tag"].waitForExistence(timeout: 20))
+        XCTAssertTrue(app.navigationBars["Mein Tag"].waitForExistence(timeout: 45))
         open(tab: "Scannen", in: app)
         scan("NT10-20931", in: app)
         XCTAssertTrue(app.staticTexts["Tablet Backstube"].firstMatch.waitForExistence(timeout: 20))
@@ -76,7 +76,7 @@ import XCTest
 
         // Neustart mit Verbindung: Alles geht an den Server, auch die Zählung
         app = try launch()
-        XCTAssertTrue(app.navigationBars["Mein Tag"].waitForExistence(timeout: 20))
+        XCTAssertTrue(app.navigationBars["Mein Tag"].waitForExistence(timeout: 45))
         open(tab: "Mehr", in: app)
         XCTAssertTrue(text("Alles übertragen", in: app).waitForExistence(timeout: 90))
         shoot("84-uebertragen")

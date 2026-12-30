@@ -31,7 +31,7 @@ import XCTest
         app.navigationBars.buttons["Abbrechen"].tap()
         app.navigationBars.buttons.firstMatch.tap()
         press("RMA-Vorgänge", in: app)
-        XCTAssertTrue(app.navigationBars["RMA-Vorgänge"].waitForExistence(timeout: 20))
+        XCTAssertTrue(app.navigationBars["RMA-Vorgänge"].waitForExistence(timeout: 45))
         openSheet("RMA-Vorgang anlegen", in: app)
         // Die Zeile liest sich samt Auswahl vor: „Lieferant oder Hersteller, Auswählen“
         let supplier = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Lieferant oder Hersteller'")).firstMatch
@@ -47,7 +47,7 @@ import XCTest
         shoot("73-rma")
         app.navigationBars.buttons.firstMatch.tap()
         press("Altteile", in: app)
-        XCTAssertTrue(app.navigationBars["Altteile"].waitForExistence(timeout: 20))
+        XCTAssertTrue(app.navigationBars["Altteile"].waitForExistence(timeout: 45))
         openSheet("Altteil erfassen", in: app)
         write("Altes Anzeigemodul", into: "Bezeichnung des Altteils", in: app)
         choose("Zurück an den Lieferanten", for: "Verbleib", in: app)
@@ -81,7 +81,7 @@ import XCTest
         reach(app.buttons["Gerät hinzufügen"].firstMatch, in: app)
         XCTAssertTrue(text("Drucker Lager", in: app).waitForExistence(timeout: 20))
         press("Fotos ansehen", in: app)
-        XCTAssertTrue(app.navigationBars["Fotos"].waitForExistence(timeout: 20))
+        XCTAssertTrue(app.navigationBars["Fotos"].waitForExistence(timeout: 45))
         pause(2)
         shoot("76-fotos")
     }

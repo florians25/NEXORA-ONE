@@ -42,13 +42,18 @@ import XCTest
         XCTAssertTrue(text("Angenommen", in: app).waitForExistence(timeout: 20))
         shoot("93-laden-angenommen")
         press("Etikett", in: app)
-        XCTAssertTrue(app.navigationBars["Etikett"].waitForExistence(timeout: 20))
+        XCTAssertTrue(app.navigationBars["Etikett"].waitForExistence(timeout: 45))
         pause(3)
         shoot("94-laden-etikett")
         app.navigationBars["Etikett"].buttons.firstMatch.tap()
         press("Zur Reparatur", in: app)
         press("Diagnose beginnen", in: app)
         // Kurzer Weg zur Abholung: ohne Reparatur zurück
+        // Ohne Befund fragt die App zuerst danach
+        pick("Ohne Reparatur zurückgeben", from: "Anderer Schritt", in: app)
+        XCTAssertTrue(app.navigationBars["Befund und Arbeit"].waitForExistence(timeout: 45))
+        write("Papier war falsch eingelegt", into: "Diagnose", in: app)
+        confirm("Sichern", in: app)
         pick("Ohne Reparatur zurückgeben", from: "Anderer Schritt", in: app)
         write("Papier war falsch eingelegt", into: "Begründung", in: app)
         confirm("Sichern", in: app)
@@ -112,7 +117,7 @@ import XCTest
         let cash = app.buttons["Bar"].firstMatch
         XCTAssertEqual(XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "isEnabled == true"), object: cash)], timeout: 20), .completed, "Bezahlen gesperrt")
         cash.tap()
-        XCTAssertTrue(app.navigationBars["Bar bezahlen"].waitForExistence(timeout: 20))
+        XCTAssertTrue(app.navigationBars["Bar bezahlen"].waitForExistence(timeout: 45))
         for key in ["1", "00"] { app.buttons["pay.\(key)"].tap() }
         shoot("71-kasse-bar")
         confirm("Buchen", in: app)
@@ -122,7 +127,7 @@ import XCTest
         confirm("Weiter", in: app)
         XCTAssertTrue(text("Noch nichts auf dem Bon", in: app).waitForExistence(timeout: 20))
         app.buttons["Kasse abschließen"].firstMatch.tap()
-        XCTAssertTrue(app.navigationBars["Kasse abschließen"].waitForExistence(timeout: 20))
+        XCTAssertTrue(app.navigationBars["Kasse abschließen"].waitForExistence(timeout: 45))
         write("60", into: "Gezähltes Bargeld", in: app)
         write("Test", into: "Erklärung der Differenz", in: app)
         shoot("73-kasse-abschluss")

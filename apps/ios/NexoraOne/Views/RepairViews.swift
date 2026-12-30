@@ -154,6 +154,12 @@ struct RepairView: View {
     }
     private func go(_ r: Repair, _ step: Repair.Step) {
         if step.to == "handed_over" { sheet = .handover; return }
+        // Fehlt noch eine Angabe, sagt die App welche und öffnet gleich die Stelle dafür
+        if let issue = step.issues.first {
+            model.notice = .server(L("repair.missing", step.issues.map { L("repair.issue.\($0)") }.joined(separator: ", ")))
+            sheet = target(of: issue, r)
+            return
+        }
         if r.needsNote(step.to) || r.needsOutcome(step.to) { sheet = .status(step); return }
         isWorking = true
         Task {
