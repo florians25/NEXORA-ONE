@@ -46,7 +46,7 @@ test("Reparatur: Aufwand über dem Voranschlag, Hinweis in der Glocke, Kunde inf
   await call("POST", `${R}/repairs/${id}/estimates`, { items: [{ productId, quantity: "1", unitPrice: "500" }] });
   const estimate = (await call("GET", `${R}/repairs/${id}`)).estimates[0];
   await call("POST", `${R}/repair-estimates/${estimate.id}/decision`, { decision: "accept", name: "Mara Lindental", sha256: estimate.sha256, channel: "phone" });
-  await call("POST", `${R}/repairs/${id}/charges`, { kind: "external", name: "Datenrettung", amount: "560" });
+  await call("POST", `${R}/repairs/${id}/charges`, { kind: "external", name: "Datenrettung", amount: "60" });
   await page.goto(`/#/workshop/repairs/${id}`);
   await expect(page.getByRole("heading", { level: 1, name: new RegExp(device) })).toBeVisible();
   await expect(page.getByText(/Angenommen waren/)).toHaveCount(0); // 12 % liegen unter der Schwelle
@@ -88,6 +88,60 @@ test("Reparatur: Aufwand über dem Voranschlag, Hinweis in der Glocke, Kunde inf
   expectClean(page);
 });
 
+test("Reparatur nach angenommenem Voranschlag: Zeit zählt gegen die Vereinbarung, Mehrzeit warnt beim Buchen und kommt nur auf Wunsch dazu", async ({ page, browser }) => {
+  await login(page, "inhaber@nordlicht.example");
+  const call = await caller(page), device = unique("Notebook"), partnerId = await bakery(call), title = unique("Startet nicht");
+  const ticket = (await call("POST", `${O}/Tickets`, { PartnerID: partnerId, Type: "incident", Title: title, Description: "bleibt dunkel" })).ID as string;
+  const { id } = await call("POST", `${R}/repairs`, { partnerId, taskId: ticket, deviceName: device, serialNumber: unique("SN").replace(" ", "-"), symptom: "startet nicht", accessories: "Netzteil", condition: "gut", backupDuty: "not_needed", accessDuty: "not_needed", receive: true });
+  await call("POST", `${R}/repairs/${id}/status`, { status: "diagnosis" });
+  await call("PATCH", `${R}/repairs/${id}`, { diagnosis: "Netzteil defekt" });
+  const productId = (await call("GET", `${O}/Products?$select=ID&$filter=${encodeURIComponent("Name eq 'Werkstattarbeit'")}`)).value[0].ID as string;
+  await call("POST", `${R}/repairs/${id}/estimates`, { items: [{ productId, quantity: "1", unitPrice: "90" }] });
+  const estimate = (await call("GET", `${R}/repairs/${id}`)).estimates[0];
+  await call("POST", `${R}/repair-estimates/${estimate.id}/decision`, { decision: "accept", name: "Mara Lindental", sha256: estimate.sha256, channel: "phone" });
+
+  await page.goto(`/#/workshop/repairs/${id}`);
+  await page.getByRole("tab", { name: /^Arbeit/ }).click();
+  await page.getByRole("button", { name: "Arbeitszeit erfassen", exact: true }).filter({ visible: true }).click();
+  await expect(dialog(page).getByText("Laut Voranschlag sind noch 1:00 h von 1:00 h frei.")).toBeVisible();
+  await dialog(page).getByRole("spinbutton", { name: /Minuten/ }).or(dialog(page).getByRole("textbox", { name: /Minuten/ })).first().fill("90");
+  await dialog(page).getByRole("textbox", { name: /Tätigkeit|Beschreibung/ }).fill("Netzteil getauscht");
+  await dialog(page).getByRole("button", { name: "Sichern" }).click();
+  await expect(page.getByText("Gebucht sind jetzt 1:30 h, der angenommene Voranschlag sieht 1:00 h vor. Das sind 0:30 h mehr.")).toBeVisible();
+  await shot(page, "mehrzeit-meldung");
+  await page.getByRole("button", { name: "OK", exact: true }).click();
+  await expect(page.getByText(/0:30 h mehr werden nicht berechnet/)).toBeVisible();
+  await shot(page, "mehrzeit");
+  await axe(page);
+  expect((await call("GET", `${R}/repairs/${id}`)).net).toBe("90.00");
+
+  await page.getByRole("button", { name: "Mehrzeit berechnen", exact: true }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Mehrzeit berechnen", exact: true }).click();
+  await expect(page.getByText(/0:30 h mehr werden zusätzlich berechnet/)).toBeVisible();
+  await page.getByRole("tab", { name: /^Rechnung/ }).click();
+  await expect(page.getByRole("heading", { name: "Voranschlag, Fassung 1: Wie angenommen, Mehrzeit zusätzlich" })).toBeVisible();
+  await expect(page.getByText("Werkstattarbeit über dem Voranschlag").filter({ visible: true })).toBeVisible();
+  await shot(page, "voranschlag-stand");
+  await axe(page);
+
+  // Im Kundenportal führen Anliegen und Reparatur zueinander
+  const mara = await (await browser.newContext({ locale: "de-DE" })).newPage();
+  await portalLogin(mara, "mara@lindental.example");
+  await mara.goto(`/portal/#/tickets/${ticket}`);
+  await expect(mara.getByRole("heading", { name: "Reparaturen dazu" })).toBeVisible();
+  await shot(mara, "portal-anliegen");
+  await axe(mara);
+  await mara.getByRole("link", { name: new RegExp(device) }).click();
+  await expect(mara.getByRole("heading", { level: 1, name: device })).toBeVisible();
+  await expect(mara.getByText(/Mehrzeit|0:30/)).toHaveCount(0);
+  await shot(mara, "portal-reparatur");
+  await axe(mara);
+  await mara.getByRole("link", { name: new RegExp(title) }).click();
+  await expect(mara).toHaveURL(new RegExp(`tickets/${ticket}`));
+  await mara.context().close();
+  expectClean(page);
+});
+
 test("Kundenauftrag aus Kostenvoranschlag: Warnung am Auftrag und am Voranschlag, Schwelle unter Firmendaten", async ({ page }) => {
   await login(page, "inhaber@nordlicht.example");
   const call = await caller(page), title = unique("Umzug Kasse");
@@ -97,7 +151,7 @@ test("Kundenauftrag aus Kostenvoranschlag: Warnung am Auftrag und am Voranschlag
   await call("PUT", `${R}/sales/documents/${quote}/items`, { items: [line("Umzug", "400")] });
   await call("POST", `${R}/sales/documents/${quote}/send`, {});
   await call("POST", `${R}/sales/documents/${quote}/decision`, { decision: "accept", name: "Mara Lindental", channel: "phone" });
-  const order = (await call("POST", `${R}/sales/documents/${quote}/order`, {})).id as string;
+  const order = (await call("GET", `${R}/sales/documents/${quote}`)).orders[0].id as string; // entsteht mit der Zusage
   await page.goto(`/#/sales-orders/${order}`);
   await expect(page.getByRole("heading", { level: 1, name: title })).toBeVisible();
   await expect(page.getByText(/Angenommen waren/)).toHaveCount(0);

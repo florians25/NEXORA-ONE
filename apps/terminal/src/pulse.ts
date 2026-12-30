@@ -1,5 +1,4 @@
 import type { App } from "./app.ts";
-import { minutes } from "./format.ts";
 
 // Statuszeile: laufende Uhr und was gerade offen ist. Fragt nur nach, solange jemand arbeitet; eine verlassene Sitzung soll ablaufen dürfen.
 
@@ -11,6 +10,11 @@ const COUNTS = [
 ];
 /** Gearbeitete Minuten ohne Pausen */
 export const worked = (t: Timer, now: number): number => (t.segments?.length ? t.segments.filter((x) => x.kind !== "break").reduce((n, x) => n + (x.endedAt ? Date.parse(x.endedAt) : now) - Date.parse(x.startedAt), 0) : t.startedAt ? now - Date.parse(t.startedAt) : 0) / 60_000;
+/** Zeile unten rechts, ausgeschrieben: woran die Zeit läuft und wie lange schon */
+export function tracked(t: Timer, paused: boolean, spent: number): string {
+  const n = Math.floor(spent), long = n < 1 ? "" : n < 60 ? `${n} Min.` : `${Math.floor(n / 60)}:${String(n % 60).padStart(2, "0")} Std.`, on = t.ticketNumber ? ` für Ticket ${t.ticketNumber}` : t.orderNumber ? ` für Auftrag ${t.orderNumber}` : t.description ? `: ${t.description}` : "";
+  return `Zeiterfassung${on}, ${paused ? "Pause" : "läuft"}${long ? (paused ? ` nach ${long}` : ` seit ${long}`) : paused ? "" : ", gerade gestartet"}`;
+}
 export class Pulse {
   private counts = new Map<string, number>(); private timer: Timer | null = null; private at = 0; private api: unknown = null;
   async refresh(app: App): Promise<void> {
@@ -28,6 +32,6 @@ export class Pulse {
   line(app: App): { left: string; right: string } {
     if (this.api !== app.api) return { left: "", right: "" };
     const t = this.timer, paused = t && (t.paused ?? (t.segments?.length ? !t.segments.some((x) => !x.endedAt && x.kind !== "break") : false));
-    return { left: COUNTS.filter((c) => this.counts.get(c.code)).map((c) => `${c.name} ${this.counts.get(c.code)!}`).join("   "), right: t ? `${paused ? "Pause" : "Uhr läuft"} ${minutes(worked(t, app.now().getTime()))} ${t.ticketNumber ?? t.orderNumber ?? t.description}`.trim() : "" };
+    return { left: COUNTS.filter((c) => this.counts.get(c.code)).map((c) => `${c.name} ${this.counts.get(c.code)!}`).join("   "), right: t ? tracked(t, Boolean(paused), worked(t, app.now().getTime())) : "" };
   }
 }

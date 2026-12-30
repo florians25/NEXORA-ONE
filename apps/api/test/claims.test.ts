@@ -96,6 +96,7 @@ test("Defekte Ware: Kunde, Rücknahme, Lieferant, Ersatz und erledigt", async ()
   expect((await one("SELECT count(*)::int AS n FROM stock_reconciliation")).n).toBe(0);
   const flow = await ok(owner, "GET", `/api/v1/document-flow/claim/${made.id}`);
   expect(flow.nodes.map((n: any) => n.type)).toEqual(expect.arrayContaining(["delivery", "claim", "goods_receipt"]));
+  expect(flow.nodes.map((n: any) => n.variant)).toContain("delivery_return");
 });
 
 test("Gutschrift, Mengen und Teilankunft", async () => {

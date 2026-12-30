@@ -10,6 +10,7 @@ import { nextNumber } from "../fields.ts";
 import { paperTenant, paperText } from "../letterhead.ts";
 import { assertVersion } from "../rest.ts";
 import { assertOnlineContract, isConsumer } from "../consumer.ts";
+import { continueEstimate, salesTime } from "./agreed.ts";
 import { salesOverrun } from "../repair/overrun.ts";
 import { signatureState } from "../signature-state.ts";
 import { renderSalesDocument, type SalesPdf } from "./pdf.ts";
@@ -108,7 +109,7 @@ export async function documentView(c: Client, p: Principal, id: string) {
        WHERE d.id IN (SELECT to_id FROM document_flow WHERE from_type = 'quote' AND from_id = $1 AND to_type = 'order') ORDER BY d.created_at`, id) : [],
     quote: d.kind === "order" ? (await list(
       `SELECT d.id, d.number, d.revision, d.title, d.estimate FROM sales_document d WHERE d.id IN (SELECT from_id FROM document_flow WHERE to_type = 'order' AND to_id = $1 AND from_type = 'quote') LIMIT 1`, id))[0] ?? null : null,
-    ...(p.permissions.has("sales.read") && !p.partnerId ? { overrun: await salesOverrun(c, id) } : {}),
+    ...(p.permissions.has("sales.read") && !p.partnerId ? { overrun: await salesOverrun(c, id), agreedTime: d.kind === "order" && d.agreed ? await salesTime(c, id) : null } : {}),
     transfers: d.kind === "order" ? await list(
       `SELECT t.id, t.item_id AS "itemId", i.name, i.unit, t.quantity, t.percent, t.net_amount AS "netAmount", t.service_from::text AS "serviceFrom", t.service_to::text AS "serviceTo", t.created_by_name AS "createdBy", t.created_at AS "createdAt",
               t.withdrawn_at AS "withdrawnAt", t.withdrawn_by_name AS "withdrawnBy", billable_state(b.id) AS "billableStatus"
@@ -294,7 +295,7 @@ export async function decideQuote(c: Client, p: Principal, d: DocumentRow, x: De
   const remote = x.channel === "portal" || x.channel === "link";
   if (!file || ((remote || x.sha256 !== undefined) && x.sha256 !== file.sha256)) throw new AppError(409, "QUOTE_OUTDATED");
   const accept = x.decision === "accept";
-  if (accept && remote) await assertOnlineContract(c, d.partner_id);
+  if (accept && remote && !(d.estimate && x.channel === "portal")) await assertOnlineContract(c, d.partner_id);
   // Das Team darf eine rechtzeitig mündlich erklärte Annahme nachtragen, der Kunde selbst nach Ablauf nicht mehr
   if (accept && remote && d.valid_until! < today()) throw new AppError(409, "QUOTE_EXPIRED");
   const selected = accept ? [...new Set(x.selectedItemIds ?? [])] : [];
@@ -308,6 +309,8 @@ export async function decideQuote(c: Client, p: Principal, d: DocumentRow, x: De
   if (accept && d.opportunity_id)
     await c.query(
       `UPDATE opportunity o SET stage_id = s.id, probability = 100, stage_since = now(), closed_at = now() FROM pipeline_stage s WHERE o.id = $1 AND o.closed_at IS NULL AND s.tenant_id = o.tenant_id AND s.kind = 'won'`, [d.opportunity_id]);
+  // Ein Kostenvoranschlag geht nach der Zusage von selbst weiter; beim Angebot entscheidet der Vertrieb über Teilmengen und Termin
+  if (accept && d.estimate) await continueEstimate(c, p, d.id);
 }
 
 // ── Kundenauftrag ──
@@ -326,7 +329,7 @@ export async function orderFromQuote(c: Client, p: Principal, d: DocumentRow, in
     if (compare(quantity, open.get(id)!) > 0) throw new AppError(409, "SALES_QUANTITY");
   }
   const order = await insertDocument(c, d, {
-    kind: "order", estimate: false, number: await nextNumber(c, "sales_order"), status: "open", document_date: today(), delivery_date: input.deliveryDate ?? d.delivery_date, ...await paperText(c, "order"), ...(input.customerReference ? { customer_reference: input.customerReference.trim() } : {}),
+    kind: "order", estimate: false, agreed: d.estimate, number: await nextNumber(c, "sales_order"), status: "open", document_date: today(), delivery_date: input.deliveryDate ?? d.delivery_date, ...await paperText(c, "order"), ...(input.customerReference ? { customer_reference: input.customerReference.trim() } : {}),
   });
   let position = 0;
   for (const i of items) {

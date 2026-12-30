@@ -47,5 +47,5 @@ Für Angebote und Kostenvoranschläge aus Vertrieb und Werkstatt (`modules/signi
 - **Unterschriebene Fassung:** das ursprüngliche PDF mit eingesetzter Unterschrift und einer Nachweisseite (Name, Weg, Zeitpunkt, Prüfsumme). Sie ist unveränderlich.
 - **Link:** Er erscheint nur einmal, gespeichert ist allein seine Prüfsumme. Er gilt bis zum Ablauf des Angebots; ein neuer Link macht den alten ungültig, Zurückziehen geht jederzeit. Das Geheimnis verschwindet nach dem Öffnen aus der Adresszeile. Wer den Link hat, kann unterschreiben.
 - **E-Mail:** nur mit eingerichtetem und freigegebenem Versand; sonst den Link kopieren.
-- **Privatkunden** können nicht aus der Ferne annehmen (409 `CONSUMER_ONLINE`), weil Widerrufsbelehrung und Bestellschaltfläche fehlen. Vor Ort geht es.
+- **Privatkunden** nehmen Kostenvoranschläge angemeldet im Portal an; die Schaltfläche heißt „Zahlungspflichtig beauftragen“, ein Hinweis nennt das Widerrufsrecht (Weisung des Betreibers vom 30.12.2026, rechtlich ungeprüft). Die Widerrufsbelehrung stellt der Betrieb selbst bereit. Angebote und der persönliche Link bleiben gesperrt (409 `CONSUMER_ONLINE`).
 - **Rechtlich** ist das eine einfache elektronische Signatur, keine fortgeschrittene oder qualifizierte. Wo das Gesetz Schriftform verlangt, reicht sie nicht. Eine rechtliche Prüfung steht aus.

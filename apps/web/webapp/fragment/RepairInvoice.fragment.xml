@@ -1,5 +1,14 @@
 <VBox xmlns="sap.m" renderType="Bare" class="nxStack">
 	<MessageStrip id="billingState" type="Information" showIcon="true" text="{d>/billingHint}" visible="{= !!${d>/billingHint} }"/>
+	<Table id="estimateState" visible="{= !!${d>/estTitle} }" autoPopinMode="true" contextualWidth="Auto" ariaLabelledBy="estimateStateTitle" items="{path: 'd>/estRows', templateShareable: false}">
+		<headerToolbar><OverflowToolbar><Title id="estimateStateTitle" text="{d>/estTitle}" level="H2"/></OverflowToolbar></headerToolbar>
+		<columns><Column importance="High"><Text text="{i18n>name}"/></Column><Column importance="High" width="9rem" hAlign="End"><Text text="{i18n>rep.est.agreed}"/></Column><Column importance="High" width="9rem" hAlign="End"><Text text="{i18n>rep.est.current}"/></Column></columns>
+		<items><ColumnListItem>
+			<ObjectIdentifier title="{d>name}" text="{d>hint}"/>
+			<Text text="{path: 'd>agreed', formatter: '.of.money'}"/>
+			<ObjectNumber number="{path: 'd>current', formatter: '.of.money'}" state="{d>state}" emphasized="false"/>
+		</ColumnListItem></items>
+	</Table>
 	<Table id="billing" autoPopinMode="true" contextualWidth="Auto" noDataText="{i18n>rep.nothingToBill}" ariaLabelledBy="billingTitle" items="{path: 'd>/billLines', templateShareable: false}">
 		<headerToolbar><OverflowToolbar><Title id="billingTitle" text="{= ${d>/billed} ? ${i18n>rep.billTitle} : ${i18n>rep.billingPreview} }" level="H2"/><ToolbarSpacer/><Button id="createInvoice" text="{i18n>rep.createInvoice}" type="Emphasized" press=".onCreateInvoice" visible="{= !!${d>/mayInvoice} }"/></OverflowToolbar></headerToolbar>
 		<columns><Column importance="High"><Text text="{i18n>name}"/></Column><Column importance="Medium" width="7rem" hAlign="End"><Text text="{i18n>pur.quantity}"/></Column><Column importance="High" width="8rem" hAlign="End"><Text text="{i18n>rep.net}"/></Column><Column importance="High" width="16rem" visible="{= !!${d>/billed} }"><Text text="{i18n>status}"/></Column></columns>

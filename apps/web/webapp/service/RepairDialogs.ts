@@ -48,7 +48,7 @@ export default class RepairDialogs {
 				{ name: "serialMissingReason", label: "rep.serialMissing", maxLength: 300, visible: "!${r>/serialNumber}" }, { name: "contactId", label: "contact", type: "select" }, { name: "siteId", label: "site", type: "select" }, { name: "ownerName", label: "rep.ownerName", hint: "rep.ownerHint" }
 			]),
 			...block("mb.faultState", [
-				{ name: "symptom", label: "rep.symptom", type: "area", required: true, maxLength: 5000 }, { name: "condition", label: "rep.condition", type: "area", maxLength: 5000 }, { name: "accessories", label: "rep.accessories", maxLength: 2000, hint: "rep.accessoriesHint" },
+				{ name: "symptom", label: "rep.symptom", type: "area", required: true, maxLength: 5000 }, { name: "condition", label: "rep.condition", type: "area", maxLength: 5000 }, { name: "accessories", label: "rep.accessories", maxLength: 2000, hint: "rep.accessoriesHint" }, { name: "budgetLimit", label: "rep.budgetLimit", type: "number", hint: "rep.budgetHint" },
 				{ name: "backupDuty", label: "rep.backupDuty", type: "select", options: [NONE, ...this.options("rep.backup.", ["customer", "provider", "not_needed"])] },
 				{ name: "accessDuty", label: "rep.accessDuty", type: "select", options: [NONE, ...this.options("rep.access.", ["not_needed", "customer_present", "on_request", "vault"])] }, { name: "vaultReference", label: "rep.vaultReference", maxLength: 300, hint: "rep.vaultHint", visible: "${r>/accessDuty} === 'vault'" }
 			]),
@@ -59,7 +59,8 @@ export default class RepairDialogs {
 			]),
 			...block("mb.billing", [
 				{ name: "billing", label: "rep.billingLabel", type: "select", options: this.options("rep.billing.", ["effort", "flat", "warranty", "contract", "goodwill"]) }, { name: "contractId", label: "rep.contract", type: "select", visible: billing("contract") }, { name: "flatPrice", label: "rep.flatPrice", type: "number", required: true, visible: billing("flat") },
-				{ name: "billingReason", label: "rep.billingReason", required: true, visible: billing("goodwill") }, { name: "budgetLimit", label: "rep.budgetLimit", type: "number", hint: "rep.budgetHint" },
+				{ name: "billingReason", label: "rep.billingReason", required: true, visible: billing("goodwill") },
+				...(isNew ? [] : [{ name: "estimateBilling", label: "rep.estBilling", type: "select", visible: billing("effort"), hint: "rep.estBillingHint", options: [{ key: "", text: this.text("rep.estBilling.default") }, ...this.options("rep.estBilling.", ["agreed", "agreed_plus", "effort"])] } satisfies Field]),
 				...(isNew ? [] : [{ name: "diagnosisFee", label: "rep.diagnosisFee", type: "number" } satisfies Field, { name: "feeCredited", label: "rep.feeCredited", type: "check", hint: "rep.feeCreditedHint" } satisfies Field]),
 				{ name: "internalNote", label: "rep.internalNote", type: "area", maxLength: 5000 }
 			])

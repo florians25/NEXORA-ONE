@@ -35,6 +35,7 @@
 					<ObjectStatus class="rcBig" title="{i18n>status}" id="status" text="{path: 'd>/status', formatter: '.rf.status'}" state="{path: 'd>/status', formatter: '.rf.statusState'}"/>
 				</FlexBox>
 				<HBox renderType="Bare" wrap="Wrap" class="mbNote" visible="{= !!${d>/rework} }"><MessageStrip id="rework" type="Information" showIcon="true" text="{d>/rework}"/><Button id="reworkSet" text="{= ${d>/reworkOf} ? ${i18n>rep.reworkUndo} : ${i18n>rep.reworkSet} }" press=".onRework" visible="{= !!${d>/editable} }"/><Button id="reworkOpen" text="{i18n>rep.reworkOpen}" type="Transparent" press=".onOpenRework"/></HBox>
+				<HBox renderType="Bare" wrap="Wrap" class="mbNote" visible="{= !!${d>/timeWarn} }"><MessageStrip id="timeWarn" type="Warning" showIcon="true" text="{d>/timeWarn}"/><Button id="chargeExtra" text="{i18n>rep.est.charge}" press=".onChargeExtraTime" visible="{= !!${d>/mayCharge} }"/></HBox>
 				<HBox renderType="Bare" wrap="Wrap" class="mbNote" visible="{= !!${d>/overrunWarn} }"><MessageStrip id="overrun" type="Warning" showIcon="true" text="{d>/overrunWarn}"/><Button id="overrunInform" text="{i18n>est.over.inform}" press=".onOverrunInformed" visible="{= !!${d>/write} }"/></HBox>
 				<MessageStrip id="overrunInformed" type="Information" showIcon="true" text="{d>/overrunInformed}" visible="{= !!${d>/overrunInformed} }"/>
 				<MessageStrip id="reach" type="Warning" showIcon="true" text="{d>/reach}" visible="{= !!${d>/reach} }"/>
@@ -85,7 +86,7 @@
 						<form:SimpleForm layout="ResponsiveGridLayout" labelSpanXL="5" labelSpanL="5" labelSpanM="5" labelSpanS="5" columnsXL="1" columnsL="1" columnsM="1" backgroundDesign="Transparent" ariaLabelledBy="title">
 							<Label text="{i18n>rep.toBill}"/><ObjectNumber id="net" number="{path: 'd>/net', formatter: '.of.money'}"/>
 							<Label text="{i18n>rep.billingLabel}"/><Text text="{path: 'd>/billing', formatter: '.rf.billing'}"/>
-							<Label text="{i18n>rep.approvedLimit}"/><ObjectStatus id="limit" text="{path: 'd>/approval/limit', formatter: '.of.money'} ({= ${d>/approval/overBudget} ? ${i18n>rep.overBudget} : ${d>/approval/authorised} ? ${i18n>rep.authorised} : ${i18n>rep.notAuthorised} })" state="{= ${d>/approval/overBudget} ? 'Error' : ${d>/approval/authorised} ? 'Success' : 'Warning' }"/>
+							<Label text="{i18n>rep.approvedLimit}"/><ObjectStatus id="limit" text="{path: 'd>/approval/limit', formatter: '.of.money'} ({= ${d>/approval/source} === 'order' ? ${i18n>rep.byOrder} : ${d>/approval/overBudget} ? ${i18n>rep.overBudget} : ${d>/approval/authorised} ? ${i18n>rep.authorised} : ${i18n>rep.notAuthorised} })" state="{= ${d>/approval/overBudget} ? 'Error' : ${d>/approval/authorised} ? 'Success' : 'Warning' }"/>
 							<Label text="{i18n>rep.releasedBy}"/><Text text="{= ${d>/releasedBy} || '–' }"/>
 						</form:SimpleForm>
 						<VBox id="costs" renderType="Bare"/>

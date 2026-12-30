@@ -7,7 +7,7 @@ import { FormView } from "../src/app.ts";
 import { ListView } from "../src/list.ts";
 import { MENU } from "../src/menu.ts";
 import { tree, type Flow } from "../src/modules/flow.ts";
-import { worked } from "../src/pulse.ts";
+import { tracked, worked } from "../src/pulse.ts";
 import { Person, startSystem } from "./driver.ts";
 
 let s: Awaited<ReturnType<typeof startSystem>>, p: Person;
@@ -110,7 +110,11 @@ describe("Statuszeile und Schrift", () => {
     await p.home(); await p.until("Reparaturen 4");
     const at = Date.parse("2026-07-01T10:00:00Z"); expect(worked({ ticketNumber: null, orderNumber: null, description: "", segments: [{ kind: "work", startedAt: "2026-07-01T08:00:00Z", endedAt: "2026-07-01T09:00:00Z" }, { kind: "break", startedAt: "2026-07-01T09:00:00Z", endedAt: "2026-07-01T09:30:00Z" }, { kind: "work", startedAt: "2026-07-01T09:30:00Z", endedAt: null }] }, at)).toBe(90);
   });
-  it("zeigt eine gestartete Uhr", async () => { await go("uh"); for (let i = 0; i < 8 && !p.focus.includes("Was wird"); i++) await p.press("ENTER"); await p.press("Bestand prüfen", "F10"); await p.home(); await p.press("DOWN"); await p.desk.refresh(); p.see("Uhr läuft 0:00 Bestand prüfen"); });
+  it("schreibt aus, woran die Zeit läuft, und beendet sie wieder", async () => { await go("uh"); for (let i = 0; i < 8 && !p.focus.includes("Was wird"); i++) await p.press("ENTER"); await p.press("Bestand prüfen", "F10"); await p.home(); await p.press("DOWN"); await p.desk.refresh(); p.see("Zeiterfassung: Bestand prüfen, läuft, gerade gestartet"); await go("uh"); await p.choose("Beenden"); await p.desk.refresh(); expect(p.text).not.toContain("Zeiterfassung: Bestand"); });
+  it("nennt Vorgang und Dauer", () => {
+    const t = { ticketNumber: "8000001", orderNumber: null, description: "" };
+    expect(tracked(t, false, 0.4)).toBe("Zeiterfassung für Ticket 8000001, läuft, gerade gestartet"); expect(tracked(t, false, 12)).toBe("Zeiterfassung für Ticket 8000001, läuft seit 12 Min."); expect(tracked(t, true, 72)).toBe("Zeiterfassung für Ticket 8000001, Pause nach 1:12 Std.");
+  });
   it("wechselt nur in ein Fenster, das sich gemeldet hat, und läuft nie doppelt", async () => {
     const folder = () => mkdtempSync(join(tmpdir(), "nexora-fenster-")), a = folder(), waiting = answered(a, 5000);
     expect(report(join(a, "da"))).toBe(true); expect(await waiting).toBe(true); expect(existsSync(a)).toBe(false);

@@ -221,8 +221,8 @@ describe("Kostenvoranschlag", () => {
   });
   test("Aufwand über der Annahme: Warnung am Auftrag, ein Hinweis, Kunde informiert, im Portal nichts", async () => {
     const q = await accepted([item("Installation", { quantity: "2", unit: "Stunde", unitCode: "HUR", unitPrice: "50" }), item("Festpreis", { unitPrice: "100" })], { Estimate: true, Title: "Umzug mit Mehraufwand" });
-    expect(q.overrun).toMatchObject({ accepted: "200.00", current: "0.00", warn: false });
-    const made = await view((await post(q, "order")).body.id, owner);
+    expect(q.overrun).toMatchObject({ accepted: "200.00", current: "200.00", warn: false });
+    const made = await view(q.orders[0]!.id, owner);
     expect(made.overrun).toMatchObject({ accepted: "200.00", current: "200.00", excess: "0.00", threshold: 15, warn: false, informed: null });
     const service = (await owner.call("POST", `${R}/sales/documents/${made.id}/service-orders`, { title: "Umzug", items: [{ id: made.items[0]!.id, quantity: "2" }] }, tag(made))).body.id as string;
     const type = (await sys.owner.query("SELECT t.id, t.tenant_id, u.id AS user_id FROM activity_type t JOIN business_partner b ON b.tenant_id = t.tenant_id, app_user u WHERE t.name = 'Installation' AND b.id = $1 AND u.email = 'technik@nordlicht.example'", [bakery])).rows[0];
@@ -264,7 +264,7 @@ describe("Kostenvoranschlag", () => {
     const fixed = await accepted([item("Fest")]);
     expect((await view((await post(fixed, "order")).body.id)).overrun).toBeNull();
   });
-  test("Kunde sieht die Art, nimmt an und der Vertrieb legt daraus den Auftrag an", async () => {
+  test("Kunde sieht die Art, nimmt an und der Auftrag entsteht daraus von selbst", async () => {
     const d = await sent([item("Umzug", { unitCost: "42.42" })], { Estimate: true });
     const waiting = (await mara.get(`${R}/portal/home`)).body.waiting as { id: string; kind: string }[];
     expect(waiting.find((w) => w.id === d.id)).toMatchObject({ kind: "cost_estimate" });
@@ -275,9 +275,11 @@ describe("Kostenvoranschlag", () => {
     expect((await mara.call("POST", `${R}/portal/quotes/${d.id}/decision`, { decision: "accept", name: "Mara Lindental", sha256: seen.sha256 })).status).toBe(200);
     await sys.worker.drain();
     expect((await sales.get(`${R}/notifications`)).body.value).toContainEqual(expect.objectContaining({ event: "sales_decision", data: expect.objectContaining({ route: `quotes/${d.id}`, subject: "cost_estimate", accepted: true }) }));
-    const made = await post(await view(d.id), "order");
-    expect(made.status, JSON.stringify(made.body)).toBe(200);
-    expect(await view(made.body.id)).toMatchObject({ kind: "order", estimate: false, quote: { id: d.id, estimate: true } });
+    // Der Auftrag steht schon; ein zweiter ließe sich nur über mehr Menge anlegen
+    const { orders } = await view(d.id);
+    expect(orders).toHaveLength(1);
+    expect(await view(orders[0]!.id)).toMatchObject({ kind: "order", estimate: false, status: "open", quote: { id: d.id, estimate: true } });
+    expect((await post(await view(d.id), "order")).status).toBe(409);
   });
 });
 

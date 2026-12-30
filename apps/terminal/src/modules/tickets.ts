@@ -98,7 +98,7 @@ async function ticket(app: App, id: string) {
       ],
       more: [
         ...materialMore(app, t, parts),
-        ...(app.api.may("time.track") ? [{ label: "Uhr für dieses Ticket starten", run: () => startTimer(app, { taskId: id }) }] : []),
+        ...(app.api.may("time.track") ? [{ label: "Zeiterfassung starten oder beenden", run: () => startTimer(app, { taskId: id }) }] : []),
         ...(app.api.may("order.write") ? [{ label: "Serviceauftrag anlegen", run: async (v: RecordView) => { await newServiceOrder(app, { ...t, TicketID: id }, { id: str(t.PartnerID), name: str(partner.Name) }); await v.refresh(app); } }] : []),
         ...(app.api.may("stock.write") || app.api.may("purchase.write") ? [{ label: "Reklamation anlegen", hint: "auch nach Abschluss", run: () => newClaim(app, { side: "customer", ticketId: id, partner: { id: str(t.PartnerID), name: str(partner.Name) } }) }] : []),
         ...(app.api.may("ticket.create") ? [{ label: "Rückruf oder Wiedervorlage", run: () => newFollowUp(app, { taskId: id, partner: { id: str(t.PartnerID), name: str(partner.Name) }, person: `${str(contact.FirstName)} ${str(contact.LastName)}`.trim(), phone: str(contact.Phone) || str(contact.Mobile) || str(partner.Phone) }) }, { label: "Ticket kopieren", run: () => newTicket(app, { id: str(t.PartnerID), name: str(partner.Name) }, t) }] : []),

@@ -76,8 +76,8 @@ function commas(parts: (string | undefined)[], width: number): string[] {
 
 /** Setzt ein Formular auf Seiten; jede Seite hat höchstens 62 Zeilen */
 export function layout(paper: Paper, house: House, printed = "", kind: FrameKind = "d"): string[][] {
-  const foot = lines(paper.footer ?? "", WIDTH).slice(0, 2), pages: string[][] = [], bottom = LINES - 2 - foot.length, name = `${plain(paper.title)}${paper.number ? ` ${paper.number}` : ""}`;
-  // Fassung D: Briefkopf in Breitschrift, Strichlinien statt doppelter
+  const foot = lines(paper.footer ?? "", WIDTH).slice(0, 4), pages: string[][] = [], bottom = LINES - 2 - foot.length, name = `${plain(paper.title)}${paper.number ? ` ${paper.number}` : ""}`;
+  // Fassung D: Firmenname in Breitschrift, im Beleg Strichlinien statt doppelter
   const old = kind === "d", rule = old ? LINE : HEAVY;
   let page: string[] = [];
   const push = (...text: string[]) => { page.push(...text); };
@@ -88,11 +88,12 @@ export function layout(paper: Paper, house: House, printed = "", kind: FrameKind
       const value = paper.code ?? paper.number, wide = value ? columns(value) : 0, code = wide && wide <= 44 ? { col: WIDTH - QUIET - wide, rows: 3, value: value! } : null, w = code ? code.col - QUIET - 1 : WIDTH;
       const top = BOLD + cut(house.name, w).trimEnd();
       const broad = (text: string) => { const t = plain(text); return 2 * t.length <= w ? WIDE + t : BOLD + cut(t, w).trimEnd(); };
-      if (old) push(code ? withCode(broad(house.name), code) : broad(house.name), ...(house.city ? [broad(house.city)] : []));
-      else push(code ? withCode(top, code) : top, ...commas([house.street, house.city, ...reach], w));
+      // Briefkopf: Firma groß, darunter Anschrift und Erreichbarkeit, eine Linie über die ganze Breite schließt ihn ab
+      const first = old ? broad(house.name) : top;
+      push(code ? withCode(first, code) : first, ...commas([house.street, house.city], w), ...commas(reach, w));
       while (page.length < (code ? 3 : 2)) push("");
       if (code && page[3] !== undefined) page[3] = `${cut(page[3], code.col)}${" ".repeat(Math.max(0, Math.floor((wide - code.value.length) / 2)))}${code.value}`; else if (code) push(" ".repeat(code.col + Math.max(0, Math.floor((wide - code.value.length) / 2))) + code.value);
-      if (old) { const side = [house.street, ...reach].flatMap((x) => (x ? lines(x, WIDTH - WINDOW.beside) : [])).slice(0, 3); while (page.length < (code ? 4 : 2)) push(""); push(...side.map((x) => " ".repeat(WINDOW.beside) + x), ""); } else push(HEAVY, "");
+      push(HEAVY, "");
       if (paper.address?.length) { while (page.length < WINDOW.from - 1) push(""); push(...letterHead(paper.address, paper.refs, [house.name, house.street, house.city].filter(Boolean).join(", "), old ? "-" : "=")); } else if (paper.refs.length) push(...wideBox(paper.refs, rule), "");
       const title = spaced(paper.title), number = paper.number ? `   ${paper.number}` : "";
       if (old) push(BOLD + cut(`**** ${plain(paper.title)} ****${paper.number ? `  ${paper.number}` : ""}`, WIDTH).trimEnd(), "");

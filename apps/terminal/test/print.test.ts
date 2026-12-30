@@ -63,7 +63,7 @@ describe("Formulare", () => {
     // zwei Spalten Ruhezone sind zehn Module
     for (const r of rows.slice(0, code.rows)) expect([...r.text.trimEnd()].length).toBeLessThanOrEqual(code.col - 2);
     expect(code.col * 5 + modules + 10).toBeLessThanOrEqual(WIDTH * 5);
-    expect(rows[code.rows]!.text.trim()).toBe("RE-2026-00017");
+    expect(rows[code.rows]!.text).toMatch(/ {2}RE-2026-00017$/);
   });
 });
 

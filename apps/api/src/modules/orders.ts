@@ -8,6 +8,8 @@ import { AppError, assertValid } from "../errors.ts";
 import type { EntitySet, Model, Row } from "../odata/edm.ts";
 import { requirePrincipal } from "./auth.ts";
 import { reverseOrderPositions, settleOrderPositions } from "./contracts/settle.ts";
+import { todayOf } from "./contracts/store.ts";
+import { billAgreed } from "./sales/agreed.ts";
 import { customValues, defaults, flag, id, nextNumber, prop, stamps, text } from "./fields.ts";
 import { generateMaintenance } from "./repair/maintenance.ts";
 import { assertVersion, idOf, idParams, uuid } from "./rest.ts";
@@ -356,7 +358,7 @@ export async function changeOrderStatus(c: Client, p: Principal, orderId: string
             completed_at = CASE WHEN $2 = 'completed' THEN now() WHEN $2 = 'closed' THEN completed_at END,
             closed_at = CASE WHEN $2 IN ('closed', 'cancelled') THEN now() END
      WHERE id = $1`, [order.id, change.status, change.note?.trim() ?? "", change.workSummary?.trim() ?? "", p.userId]);
-  if (change.status === "completed") await settleOrderPositions(c, p, order.id);
+  if (change.status === "completed") { await settleOrderPositions(c, p, order.id); await billAgreed(c, p, order.id, await todayOf(c, p)); }
   else if (order.status === "completed" && change.status === "in_progress") await reverseOrderPositions(c, p, order.id, change.note?.trim() ?? "");
 }
 

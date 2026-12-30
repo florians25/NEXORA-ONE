@@ -13,7 +13,7 @@ import salesFormatter from "../model/salesFormatter";
 import { quantity, toDecimal } from "../model/supplyFormatter";
 import { request } from "../service/Api";
 import { addDocumentSection, loadDocumentSection } from "../service/documents";
-import { informOverrun, overrunTexts } from "../service/estimateOverrun";
+import { estimateView, informOverrun, overrunTexts } from "../service/estimateOverrun";
 import { foldCard } from "../service/foldCard";
 import { billing, createInvoice } from "../service/repairInvoice";
 import { calmActions } from "../service/tidyPages";
@@ -35,7 +35,8 @@ const NEEDS_NOTE = ["cancelled"], SETTLED = ["ready", "handed_over", "closed", "
 /** Schritte in der Kopfzeile; Freigabe und Teile braucht nicht jede Reparatur. */
 const STEPS = ["received", "diagnosis", "waiting_approval", "parts", "in_repair", "quality", "ready", "handed_over"];
 /** Fehlt nur noch der Text zur Arbeit, fragt der Schritt selbst danach. */
-const asksWork = (t?: Transition) => t?.to === "quality" && t.issues.length === 1 && t.issues[0] === "workSummary";
+/** Was der Schritt gleich selbst erfragt, statt darauf zu warten: Diagnose und ausgeführte Arbeiten */
+const asksWork = (t?: Transition) => !!t?.issues.length && ["parts", "in_repair", "quality"].includes(t.to) && t.issues.every((i) => i === "diagnosis" || i === "workSummary");
 
 /**
  * Reparatur: Annahme, Diagnose, Freigabe, Teile, Arbeit, Übergabe.
@@ -59,7 +60,7 @@ export default class Repair extends RepairService {
 			const next = o.transitions.find((t) => t.to === this.following(o));
 			const settled = SETTLED.includes(o.status), write = this.may("repair.write");
 			return {
-				...overrunTexts(this, o.overrun), ...billing(this, o, settled), tab: shownTab(this, "d", o.id), steps: this.steps(o),
+				...overrunTexts(this, o.overrun), ...estimateView(this, o.estimateState, write && !settled), ...billing(this, o, settled), tab: shownTab(this, "d", o.id), steps: this.steps(o),
 				estimates: o.estimates.map((e) => ({ ...e, signatureText: signatureText(this, e.signature) })), settled, write, refsEditable: write && !["closed", "cancelled"].includes(o.status), makeText: [o.manufacturer, o.model].filter(Boolean).join(" "), editable: write && !settled, partsEditable: write && !settled && o.status !== "registered", next: write && next ? next.to : "", nextOpen: !!next && (!next.issues.length || next.to === "waiting_approval" || asksWork(next)), nextText: next ? this.doing(o, next.to) : "", moreSteps: write && o.transitions.length > 1,
 				unplanned: this.unplanned(o),
 				missing: next?.issues.length && !asksWork(next) ? this.text("rep.missingFor", [this.rf.status.call(this, next.to), next.issues.map((i) => this.text(`rep.issue.${i}`)).join(" · ")]) : "",
@@ -92,11 +93,9 @@ export default class Repair extends RepairService {
 	}
 	private steps(o: Doc) {
 		const at = STEPS.indexOf(o.status === "external" ? "in_repair" : o.status), all = o.status === "closed";
-		const skipped = (step: string) => (step === "waiting_approval" && !o.approval.authorised) || (step === "parts" && !o.parts.length);
-		return STEPS.map((step, i) => {
-			const state = i === at && !all ? "current" : !all && i > at ? "open" : skipped(step) ? "skipped" : "done";
-			return { name: this.text(`mb.step.${step}`), state };
-		});
+		const skipped = (step: string) => (step === "waiting_approval" && !o.estimates.some((e) => e.status === "accepted")) || (step === "parts" && !o.parts.length);
+		// Ein Voranschlag ist freiwillig: Ohne ihn gibt es auch keinen Schritt „Freigabe“
+		return STEPS.map((step, i) => ({ name: this.text(`mb.step.${step}`), step, state: i === at && !all ? "current" : !all && i > at ? "open" : skipped(step) ? "skipped" : "done" })).filter((x) => x.step !== "waiting_approval" || x.state === "current" || o.estimates.length);
 	}
 	/** Üblicher nächster Schritt; alle anderen stehen im Menü */
 	private following(o: Doc) {
@@ -132,6 +131,11 @@ export default class Repair extends RepairService {
 		}));
 	}
 	onRework() { const o = this.repair(); void this.after(this.run(() => this.post(`repairs/${o.id}/rework`, { orderId: o.reworkOf ? null : o.reworkCandidate!.id }, o.version))); }
+	/** Mehrzeit nur mit Einverständnis des Kunden: Der Dialog sagt, was danach gilt */
+	onChargeExtraTime() {
+		const o = this.repair();
+		MessageBox.confirm(this.text("rep.est.chargeHint"), { title: this.text("rep.est.charge"), actions: [this.text("rep.est.charge"), MessageBox.Action.CANCEL], emphasizedAction: this.text("rep.est.charge"), onClose: (a: string | null) => { if (a === this.text("rep.est.charge")) void this.change(() => request("PATCH", `${R}/repairs/${o.id}`, { estimateBilling: "agreed_plus" }, etag(o.version))); } });
+	}
 	onOverrunInformed() { const o = this.repair(); void this.after(informOverrun(this, (body) => this.post(`repairs/${o.id}/estimate-overrun/informed`, body, o.version))); }
 	onOpenRework() { const o = this.repair(); this.router().navTo("repair", { id: (o.reworkOf ?? o.reworkCandidate)!.id }); }
 	onRemindPickup() { const o = this.repair(); void this.after(this.run(() => this.post(`repairs/${o.id}/pickup-reminder`, {}, o.version))); }
@@ -229,10 +233,15 @@ export default class Repair extends RepairService {
 		let version = o.version;
 		const move = (body: object = {}) => this.post(`repairs/${o.id}/status`, { status: to, ...body }, version);
 		// Erst die Arbeit festhalten, dann den Status setzen; beim zweiten Versuch gilt der neue Stand
-		const document = async (work: unknown) => { if ((work as string | undefined)?.trim()) version = await this.saveWork(work as string, version); };
+		const document = async (work: unknown) => { if ((work as string | undefined)?.trim()) version = await this.saveWork(work as string, version); }, open = o.transitions.find((t) => t.to === to);
 		const work: Field[] = o.workSummary.trim() ? [] : [{ name: "workSummary", label: "rep.workSummary", type: "area", required: to === "quality", maxLength: 10000, hint: "rep.workHint" }];
-		if (work.length && (asksWork(o.transitions.find((t) => t.to === to)) || (to === "ready" && o.status === "quality"))) {
-			await this.after(openRecord(this, { title: this.text(`rep.do.${to}`), saveText: this.text(`rep.do.${to}`), data: { workSummary: "" }, fields: work, save: async (v) => { await document(v.workSummary); return move(); } }));
+		if (asksWork(open) || (work.length && to === "ready" && o.status === "quality")) {
+			const diagnosis: Field[] = open?.issues.includes("diagnosis") ? [{ name: "diagnosis", label: "rep.diagnosis", type: "area", required: true, maxLength: 10000 }] : [], done = to === "quality" || to === "ready" ? work : [];
+			await this.after(openRecord(this, { title: this.text(`rep.do.${to}`), saveText: this.text(`rep.do.${to}`), data: { diagnosis: "", workSummary: "" }, fields: [...diagnosis, ...done], save: async (v) => {
+				if (diagnosis.length && (v.diagnosis as string).trim()) ({ version } = await request<{ version: number }>("PATCH", `${R}/repairs/${o.id}`, { diagnosis: v.diagnosis }, etag(version)));
+				await document(v.workSummary);
+				return move();
+			} }));
 			return;
 		}
 		if (to === "ready" && o.status !== "quality") {
@@ -272,12 +281,14 @@ export default class Repair extends RepairService {
 			const { value } = await request<{ value: { id: string; day: string; userName: string; minutes: number; reference: string | null }[] }>("GET", `${R}/repairs/${o.id}/time-entries`);
 			entries = value.map((t) => ({ key: t.id, text: [this.of.day(t.day), t.userName, this.of.minutes(t.minutes), t.reference].filter(Boolean).join(" · ") }));
 		}))) return;
-		const own = "!${r>/timeEntryId}";
+		const own = "!${r>/timeEntryId}", state = o.estimateState, left = state?.plannedMinutes == null ? null : state.plannedMinutes - state.bookedMinutes;
+		let time: { planned: number; booked: number; excess: number } | undefined;
 		await this.after(openRecord(this, {
-			title: this.text("rep.addLabor"), data: { timeEntryId: "", minutes: "15", kind: o.status === "diagnosis" ? "diagnosis" : o.status === "quality" ? "quality" : "repair", workOn: "", description: "" },
-			fields: [...(entries.length ? [{ name: "timeEntryId", label: "rep.timeEntry", type: "select", options: [{ key: "", text: this.text("rep.newTime") }, ...entries] } satisfies Field] : []), { name: "minutes", label: "rep.minutes", type: "number", required: true, visible: own }, { name: "kind", label: "rep.kind", type: "select", options: this.options("rep.labor.", ["diagnosis", "repair", "quality"]) }, { name: "workOn", label: "rep.workOn", type: "date", visible: own }, { name: "description", label: "description", type: "area" }],
-			save: (v) => this.post(`repairs/${o.id}/labor`, { kind: v.kind, description: v.description, ...(v.timeEntryId ? { timeEntryId: v.timeEntryId } : { minutes: Number.parseInt(v.minutes as string, 10) || 0, ...(v.workOn ? { workOn: v.workOn } : {}) }) })
+			title: this.text("rep.addLabor"), data: { left: left === null ? "" : left > 0 ? this.text("rep.est.left", [this.of.minutes(left), this.of.minutes(state!.plannedMinutes!)]) : this.text("rep.est.none", [this.of.minutes(state!.plannedMinutes!)]), timeEntryId: "", minutes: "15", kind: o.status === "diagnosis" ? "diagnosis" : o.status === "quality" ? "quality" : "repair", workOn: "", description: "" },
+			fields: [...(left === null ? [] : [{ name: "left", label: "rep.note", type: "strip" } satisfies Field]), ...(entries.length ? [{ name: "timeEntryId", label: "rep.timeEntry", type: "select", options: [{ key: "", text: this.text("rep.newTime") }, ...entries] } satisfies Field] : []), { name: "minutes", label: "rep.minutes", type: "number", required: true, visible: own }, { name: "kind", label: "rep.kind", type: "select", options: this.options("rep.labor.", ["diagnosis", "repair", "quality"]) }, { name: "workOn", label: "rep.workOn", type: "date", visible: own }, { name: "description", label: "description", type: "area" }],
+			save: async (v) => { ({ time } = await this.post(`repairs/${o.id}/labor`, { kind: v.kind, description: v.description, ...(v.timeEntryId ? { timeEntryId: v.timeEntryId } : { minutes: Number.parseInt(v.minutes as string, 10) || 0, ...(v.workOn ? { workOn: v.workOn } : {}) }) }) as { time?: typeof time }); }
 		}));
+		if (time?.excess) MessageBox.warning(this.text("rep.est.overNow", [this.of.minutes(time.booked), this.of.minutes(time.planned), this.of.minutes(time.excess)]));
 	}
 	async onAddCharge() {
 		let suppliers: Option[] = [];

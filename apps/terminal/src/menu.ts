@@ -59,7 +59,7 @@ export const MENU: Group[] = [
   { title: "FINANZEN", items: [
     { no: "71", code: "RG", label: "Rechnungen", need: "invoice.internal", run: (a, q) => invoiceList(a, q) }, { no: "72", code: "OP", label: "Offene Posten", need: "finance.read", run: openItems }, { no: "73", code: "ER", label: "Eingangsrechnungen", need: "purchase.read", run: (a, q) => incomingList(a, q), count: { set: "SupplierInvoices", filter: "Status eq 'received' or Status eq 'review'" } }, { no: "74", code: "MA", label: "Mahnungen", need: "finance.read", run: (a) => dunningList(a) },
   ] },
-  { title: "ZEITEN", items: [{ no: "81", code: "ZE", label: "Meine Woche", need: "time.read", run: times }, { no: "82", code: "UH", label: "Uhr starten", need: "time.track", run: (a) => startTimer(a) }] },
+  { title: "ZEITEN", items: [{ no: "81", code: "ZE", label: "Meine Woche", need: "time.read", run: times }, { no: "82", code: "UH", label: "Zeit starten, beenden", need: "time.track", run: (a) => startTimer(a) }] },
   { title: "PERSÖNLICH", items: [{ no: "91", code: "PC", label: "PIN zum Entsperren", need: "cash.sell", run: choosePin }, { no: "92", code: "DR", label: "Drucker", need: "", run: setupPrinter }, { no: "93", code: "RN", label: "Rechner", need: "", run: calculator }, { no: "94", code: "SG", label: "Schriftgröße", need: "", run: chooseFont }] },
 ];
 const allowed = (app: App, i: Item) => !i.need || app.api.may(i.need);

@@ -29,7 +29,7 @@ class TimeView implements View {
   draw(s: Screen) {
     const h = s.height - 3, a = this.active, start = a && (a.startedAt ?? a.segments?.[0]?.startedAt), total = this.rows.reduce((n, e) => n + work(e), 0), room = h - 8, from = Math.max(0, Math.min(this.at - Math.floor(room / 2), this.rows.length - room));
     s.box(0, 1, s.width, h, S.frame, `Woche ${day(this.from)} bis ${day(plusDays(this.from, 6))}`);
-    s.put(2, 2, a ? fit(`Uhr ${this.paused ? "angehalten" : "läuft"}${start ? ` seit ${time(start)}` : ""}: ${[a.ticketNumber && `Ticket ${a.ticketNumber}`, a.orderNumber && `Auftrag ${a.orderNumber}`, a.activity, a.description].filter(Boolean).join(", ")}`, s.width - 4) : "Keine Uhr läuft. F2 startet sie.", a ? S.good : S.dim);
+    s.put(2, 2, a ? fit(`Zeiterfassung ${this.paused ? "angehalten" : "läuft"}${start ? ` seit ${time(start)}` : ""}: ${[a.ticketNumber && `Ticket ${a.ticketNumber}`, a.orderNumber && `Auftrag ${a.orderNumber}`, a.activity, a.description].filter(Boolean).join(", ")}`, s.width - 4) : "Es läuft keine Zeiterfassung. F2 startet sie.", a ? S.good : S.dim);
     s.rule(0, 3, s.width, S.frame);
     const w = [14, 13, 6, s.width - 62, 12, 12], row = (y: number, t: string[], style: typeof S.text | typeof S.head | typeof S.select) => { let x = 2; t.forEach((v, i) => { s.put(x, y, fit(v, w[i]!, i === 2 ? "right" : "left"), style as typeof S.text); x += w[i]! + 1; }); };
     row(4, ["Tag", "Zeit", "Dauer", "Tätigkeit", "Vorgang", "Status"], S.head);
@@ -49,7 +49,7 @@ class TimeView implements View {
       case "-": case "left": return go(-7);
       case "f5": return this.load(app);
       case "enter": if (e?.taskId) await open(app, "ticket", e.taskId); else if (e?.orderId) await open(app, "order", e.orderId); else if (e) app.say("Diese Zeit gehört zu keinem Ticket oder Auftrag."); return;
-      case "f2": if (this.active) { if (await act({ action: "stop", entryId: this.active.id })) { await this.load(app); app.say("Uhr gestoppt, Zeit gebucht.", "good"); } } else if (await startTimer(app)) await this.load(app); return;
+      case "f2": if (this.active) { if (await act({ action: "stop", entryId: this.active.id })) { await this.load(app); app.say("Zeiterfassung beendet, Zeit gebucht.", "good"); } } else if (await startTimer(app)) await this.load(app); return;
       case "f3": if (this.active && (await act({ action: this.paused ? "resume" : "pause", entryId: this.active.id }))) await this.load(app); return;
       case "f7": { const no = await app.form("Zeit nachtragen", [{ key: "number", label: "Ticket oder Auftrag", required: true, max: 20, help: "Nummer des Vorgangs" }], (v) => target(app, str(v.number)), "Weiter"); if (no) { await bookTime(app, no); await this.load(app); } return; }
       case "f12": return printOut(app, [{ name: "Stundenzettel", paper: () => ({ title: "Stundenzettel", refs: [["Name", this.me], ["Von", day(this.from)], ["Bis", day(plusDays(this.from, 6))]], blocks: [{ table: [{ title: "Tag", width: 13 }, { title: "Zeit", width: 11 }, { title: "Dauer", width: 6, right: true }, { title: "Tätigkeit", width: 1, grow: true }, { title: "Vorgang", width: 8 }], rows: this.rows.map((x) => ({ cells: [`${weekday(x.day)} ${day(x.day)}`, `${time(x.segments[0]?.startedAt)}-${time(x.segments[x.segments.length - 1]?.endedAt)}`, minutes(work(x)), x.activity, str(x.ticketNumber ?? x.orderNumber ?? x.projectNumber)], more: [x.description, x.partner].filter(Boolean).join(", ") })) }, { sums: [{ label: "Stunden der Woche", value: minutes(this.rows.reduce((n, x) => n + work(x), 0)), strong: true }] }, { signatures: ["Datum, Mitarbeiter", "Datum, geprüft"] }] }) }]);
@@ -64,9 +64,16 @@ async function target(app: App, no: string): Promise<{ taskId?: string; orderId?
   throw new ServerError(0, "VALIDATION", "Bitte prüfen.", [{ field: "number", code: "UNKNOWN", message: "Diese Nummer gibt es nicht." }]);
 }
 export async function startTimer(app: App, to?: { taskId?: string; orderId?: string }): Promise<boolean> {
-  const types = await app.run(() => options(app, "ActivityTypes"));
-  if (!types) return false;
-  return ask(app, null, "Uhr starten", [...(to ? [] : [{ key: "number", label: "Ticket oder Auftrag", max: 20, help: "Leer lassen: ohne Vorgang" }]), { key: "activityTypeId", label: "Tätigkeit", kind: "select", required: true, options: types }, { key: "kind", label: "Zeitart", kind: "select", required: true, options: [{ id: "work", name: "Arbeit" }, { id: "travel", name: "Anfahrt" }] }, { key: "description", label: "Was wird gemacht?", max: 2000 }, { key: "billable", label: "Berechenbar", kind: "check", value: true }], "Uhr läuft.", async (v) => {
+  const known = await app.run(async () => ({ types: await options(app, "ActivityTypes"), active: (await app.api.get<{ active: Active | null }>(`${T}/timer`)).active }));
+  if (!known) return false;
+  const { types, active } = known;
+  if (active) {
+    const on = active.ticketNumber ? `Ticket ${active.ticketNumber}` : active.orderNumber ? `Auftrag ${active.orderNumber}` : active.description || "ohne Vorgang";
+    const what = await app.choose<"stop" | "start">(`Zeiterfassung läuft: ${on}`, [{ label: "Beenden und Zeit buchen", value: "stop" }, { label: "Andere Zeiterfassung starten", value: "start" }]);
+    if (!what) return false;
+    if (what === "stop") return step(app, null, "Zeiterfassung beendet, Zeit gebucht.", () => app.api.call("POST", `${T}/operations`, { id: crypto.randomUUID(), action: "stop", entryId: active.id }));
+  }
+  return ask(app, null, "Zeiterfassung starten", [...(to ? [] : [{ key: "number", label: "Ticket oder Auftrag", max: 20, help: "Leer lassen: ohne Vorgang" }]), { key: "activityTypeId", label: "Tätigkeit", kind: "select", required: true, options: types }, { key: "kind", label: "Zeitart", kind: "select", required: true, options: [{ id: "work", name: "Arbeit" }, { id: "travel", name: "Anfahrt" }] }, { key: "description", label: "Was wird gemacht?", max: 2000 }, { key: "billable", label: "Berechenbar", kind: "check", value: true }], "Zeiterfassung läuft.", async (v) => {
     const link = to ?? (v.number ? await target(app, str(v.number)) : {});
     await app.api.call("POST", `${T}/operations`, { id: crypto.randomUUID(), action: "start", ...link, kind: v.kind, activityTypeId: v.activityTypeId, description: v.description, billable: v.billable });
   }, "Starten");

@@ -15,7 +15,7 @@ const VISIBLE = ["sent", "accepted", "rejected", "expired", "superseded"];
 const str = { type: "string" } as const, nullableText = { type: ["string", "null"] } as const, amount = { type: "string", description: "Dezimalzahl als Zeichenkette" } as const;
 const summary = {
   id: str, number: { type: "string", description: "mit Fassung, z. B. 3000001-F2" }, revision: { type: "integer" }, estimate: { type: "boolean", description: "Kostenvoranschlag: geschätzte Kosten statt Festpreis" }, title: str, status: { type: "string", enum: VISIBLE }, documentDate: str, validUntil: str, sentAt: str, decidedAt: nullableText,
-  net: amount, tax: amount, gross: amount, currency: str, decidable: { type: "boolean", description: "kann jetzt angenommen oder abgelehnt werden (Status, Gültigkeit und Recht sales.accept)" }, acceptable: { type: "boolean", description: "false: Verbraucher; annehmen nur außerhalb des Portals" }, smallBusiness: { type: "boolean", description: "Aussteller weist keine Umsatzsteuer aus (§ 19 UStG)" },
+  net: amount, tax: amount, gross: amount, currency: str, decidable: { type: "boolean", description: "kann jetzt angenommen oder abgelehnt werden (Status, Gültigkeit und Recht sales.accept)" }, consumer: { type: "boolean", description: "Verbraucher: Die Schaltfläche muss die Zahlungspflicht nennen" }, acceptable: { type: "boolean", description: "false: Angebot an Verbraucher; annehmen nur außerhalb des Portals" }, smallBusiness: { type: "boolean", description: "Aussteller weist keine Umsatzsteuer aus (§ 19 UStG)" },
 } as const;
 const listSchema = { type: "object", properties: { value: { type: "array", items: { type: "object", properties: summary } }, more: { type: "boolean" } } } as const;
 const totalsShape = {
@@ -59,12 +59,13 @@ async function ownQuote(c: Client, partnerId: string, id: string): Promise<Docum
 async function head(c: Client, p: Principal, d: DocumentRow) {
   const items = await loadItems(c, d.id);
   const totals = salesTotals(items.map(toLine), d.discount_percent, d.delivery_date ?? d.document_date, d.small_business);
+  const consumer = await isConsumer(c, d.partner_id);
   const lapsed = d.status === "sent" && d.valid_until! < today();
   return {
     items, totals, open: {
       id: d.id, number: documentNumber(d), revision: d.revision, estimate: d.estimate, title: d.title, status: lapsed ? "expired" : d.status, documentDate: d.document_date, validUntil: d.valid_until, sentAt: d.sent_at, decidedAt: d.decided_at,
       net: totals.net, tax: totals.tax, gross: totals.gross, currency: d.currency, decidable: d.status === "sent" && !lapsed && p.permissions.has("sales.accept"),
-      acceptable: !(await isConsumer(c, d.partner_id)), smallBusiness: d.small_business,
+      acceptable: d.estimate || !consumer, consumer, smallBusiness: d.small_business,
     },
   };
 }

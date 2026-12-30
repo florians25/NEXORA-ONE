@@ -16,20 +16,19 @@ const KIND: Record<string, { name: string; words?: Record<string, string>; opens
   claim: { name: "Reklamation", words: CLAIM, opens: "claim" }, contract: { name: "Vertrag", words: CONTRACT, opens: "contract" }, project: { name: "Projekt", words: PROJECT, opens: "project" }, change: { name: "Änderung", words: CHANGE, opens: "change" }, asset: { name: "Gerät", words: CI, opens: "asset" }, serial: { name: "Seriennummer", words: SERIAL, opens: "stockSerial" }, product: { name: "Artikel", opens: "product" },
   dunning: { name: "Mahnung", words: { proposed: "Vorschlag", released: "Freigegeben", discarded: "Verworfen" } }, payment: { name: "Zahlung" }, billing_run: { name: "Abrechnungslauf" }, lead: { name: "Anfrage" }, opportunity: { name: "Verkaufschance" }, problem: { name: "Problem" }, major: { name: "Großstörung" }, einvoice_inbound: { name: "E-Rechnung" }, fixed_asset: { name: "Anlage" },
 };
-const VARIANT: Record<string, string> = { estimate: "Kostenvoranschlag", claim_supplier: "Reklamation beim Lieferanten", cancellation: "Stornorechnung", correction: "Rechnungskorrektur", advance: "Abschlagsrechnung", partial: "Teilrechnung", final: "Schlussrechnung" };
+const VARIANT: Record<string, string> = { estimate: "Kostenvoranschlag", claim_supplier: "Reklamation beim Lieferanten", delivery_return: "Rücknahme vom Kunden", supplier_return: "Rücksendung an Lieferanten", receipt_reversal: "Storno Wareneingang", cancellation: "Stornorechnung", correction: "Rechnungskorrektur", advance: "Abschlagsrechnung", partial: "Teilrechnung", final: "Schlussrechnung" };
 /** Unbekannte Stände bleiben leer statt als englisches Wort zu erscheinen */
 const state = (n: Node) => { const words = KIND[n.type]?.words; return words ? words[n.status] ?? "" : ""; };
 export interface Branch { node: Node; lead: string }
 /** Baum aus den Verbindungen: jeder Beleg einmal, Vorgänger oben */
 export function tree(f: Flow): Branch[] {
   const at = new Map(f.nodes.map((n) => [n.key, n])), seen = new Set<string>(), out: Branch[] = [], sorted = [...f.nodes].sort((a, b) => a.depth - b.depth || a.number.localeCompare(b.number)), targets = new Set(f.edges.filter((e) => e.from !== e.to && at.has(e.from)).map((e) => e.to));
-  const walk = (n: Node, lead: string, last: boolean, root: boolean) => {
-    if (seen.has(n.key)) return;
-    seen.add(n.key); out.push({ node: n, lead: root ? "" : `${lead}${last ? "└─" : "├─"} ` });
-    const next = [...new Set(f.edges.filter((e) => e.from === n.key).map((e) => e.to))].flatMap((k) => { const c = at.get(k); return c && !seen.has(k) ? [c] : []; });
-    next.forEach((c, i) => { walk(c, root ? "" : `${lead}${last ? "   " : "│  "}`, i === next.length - 1, false); });
-  };
-  for (const n of [...sorted.filter((x) => !targets.has(x.key)), ...sorted]) walk(n, "", true, true);
+  // Erst zuordnen, dann zeichnen: Ein Beleg mit zwei Vorgängern steht nur unter einem, und beim anderen darf keine Linie ins Leere laufen
+  const below = new Map<string, Node[]>(), roots: Node[] = [];
+  const place = (n: Node) => { seen.add(n.key); const mine: Node[] = []; below.set(n.key, mine); for (const e of f.edges) { const c = e.from === n.key ? at.get(e.to) : undefined; if (c && !seen.has(c.key)) { mine.push(c); place(c); } } };
+  for (const n of [...sorted.filter((x) => !targets.has(x.key)), ...sorted]) if (!seen.has(n.key)) { roots.push(n); place(n); }
+  const draw = (n: Node, lead: string, last: boolean, root: boolean) => { out.push({ node: n, lead: root ? "" : `${lead}${last ? "└─" : "├─"} ` }); below.get(n.key)!.forEach((c, i, all) => { draw(c, root ? "" : `${lead}${last ? "   " : "│  "}`, i === all.length - 1, false); }); };
+  for (const n of roots) draw(n, "", true, true);
   return out;
 }
 
@@ -46,7 +45,7 @@ class FlowView implements View {
     this.rows.slice(from, from + room).forEach(({ node: n, lead }, i) => {
       const focus = from + i === this.at, style = focus ? S.select : n.depth === 0 ? S.strong : n.readable ? S.text : S.dim;
       if (focus) s.fill(1, 4 + i, s.width - 2, 1, S.select);
-      line(4 + i, [`${lead}${VARIANT[n.variant ?? ""] ?? KIND[n.type]?.name ?? "Beleg"} ${n.number}`, n.readable ? n.title : "ohne Leserecht", state(n), day(n.date), money(n.amount)], style);
+      line(4 + i, [`${lead}${VARIANT[n.variant ?? ""] ?? KIND[n.type]?.name ?? "Beleg"} ${n.number || (n.readable && n.status === "draft" ? "(noch ohne Nummer)" : "")}`, n.readable ? n.title : "ohne Leserecht", state(n), day(n.date), money(n.amount)], style);
       if (!focus && lead) s.put(2, 4 + i, lead, S.frame);
     });
     const note = this.rows.length === 1 ? "Zu diesem Beleg gehört noch kein anderer." : `${this.rows.length} Belege${this.cut ? ", es gibt noch weitere" : ""}. Gelb ist der, von dem Sie kommen.`;

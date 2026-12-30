@@ -19,7 +19,7 @@ const str = { type: "string" } as const, maybe = { type: ["string", "null"] } as
 const summary = { id: str, number: str, device: str, serialNumber: str, status: str, outcome: maybe, progress: { type: "integer" }, receivedAt: maybe, promisedOn: maybe, finishedAt: maybe, updatedAt: str, waiting: { type: "boolean", description: "ein Voranschlag oder eine Löschung wartet auf Ihre Entscheidung" } } as const;
 const estimateSchema = {
   type: ["object", "null"], properties: {
-    id: str, revision: { type: "integer" }, status: str, note: str, validUntil: str, net: amount, tax: amount, gross: amount, createdAt: str, sha256: { type: "string", description: "Prüfsumme des PDF; für die Entscheidung unverändert zurücksenden" }, decidable: { type: "boolean" }, signed: { type: "boolean", description: "unterschriebene Fassung vorhanden" }, acceptable: { type: "boolean", description: "false: Verbraucher; annehmen nur außerhalb des Portals" },
+    id: str, revision: { type: "integer" }, status: str, note: str, validUntil: str, net: amount, tax: amount, gross: amount, createdAt: str, sha256: { type: "string", description: "Prüfsumme des PDF; für die Entscheidung unverändert zurücksenden" }, decidable: { type: "boolean" }, consumer: { type: "boolean", description: "Verbraucher: Die Schaltfläche muss die Zahlungspflicht nennen" }, signed: { type: "boolean", description: "unterschriebene Fassung vorhanden" }, acceptable: { type: "boolean", description: "false: Verbraucher; annehmen nur außerhalb des Portals" },
     decidedBy: maybe, decidedAt: maybe, decisionNote: maybe, items: { type: "array", items: { type: "object", properties: { name: str, description: str, quantity: amount, unit: str, unitPrice: amount, net: amount } } },
   },
 } as const;
@@ -29,6 +29,7 @@ const detailSchema = {
     steps: { type: "array", items: { type: "object", properties: { status: str, at: str } } },
     erasures: { type: "array", items: { type: "object", properties: { id: str, action: str, subject: str, method: str, status: str, decidable: { type: "boolean" }, decidedBy: str, decidedAt: maybe, executedAt: maybe } } },
     files: { type: "array", items: { type: "object", properties: { id: str, fileName: str, phase: str, size: { type: "integer" } } } },
+    ticket: { type: ["object", "null"], description: "Anliegen, aus dem die Reparatur entstand", properties: { id: str, number: str, title: str } },
     loan: { type: ["object", "null"], properties: { product: str, serial: str, dueOn: str } },
   },
 } as const;
@@ -47,6 +48,12 @@ export const waitingRepairs = (c: Client, p: Principal, limit: number): Promise<
    LEFT JOIN LATERAL (SELECT min(created_at) AS created_at FROM repair_erasure WHERE order_id = o.id AND status = 'requested') x ON true
    WHERE o.partner_id = $1 AND (e.id IS NOT NULL OR x.created_at IS NOT NULL) ORDER BY 5 DESC LIMIT $2`, [ownPartner(p), limit])).rows);
 
+/** Laufende Reparaturen für die Startseite des Portals, abholbereite zuerst */
+export const runningRepairs = (c: Client, p: Principal, limit: number) => elevated(c, p, async () => {
+  const { rows } = await c.query(`SELECT x.*, count(*) OVER ()::int AS total FROM (${HEAD} AND o.status NOT IN ('handed_over', 'closed', 'cancelled')) x ORDER BY x.status = 'ready' DESC, x."updatedAt" DESC, x.id LIMIT $2`, [ownPartner(p), limit]);
+  return { count: (rows[0]?.total as number | undefined) ?? 0, value: rows.map(({ total: _, ...r }) => present(r)) };
+});
+
 export async function portalRepairRoutes(app: FastifyInstance, { db, stores }: { db: Database; stores: Stores }) {
   const read = { permission: "repair.read" }, accept = { permission: "repair.accept" };
   const meta = (summaryText: string, more: object = {}) => ({ tags: ["portal"], summary: summaryText, ...more });
@@ -59,12 +66,13 @@ export async function portalRepairRoutes(app: FastifyInstance, { db, stores }: {
   });
   app.get("/api/v1/portal/repairs/:id", { config: read, schema: meta("Eigene Reparatur mit Verlauf, aktuellem Voranschlag und offenen Freigaben", { params: idParams, response: { 200: detailSchema } }) }, async (req) => {
     const p = requirePrincipal(req), partnerId = ownPartner(p), id = idOf(req), may = p.permissions.has("repair.accept");
-    return db.asPrincipal(p, (c) => elevated(c, p, async () => {
+    return db.asPrincipal(p, async (c) => {
+      const view = await elevated(c, p, async () => {
       const head = (await c.query(`${HEAD} AND o.id = $2`, [partnerId, id])).rows[0];
       if (!head) throw new AppError(404, "NOT_FOUND");
       const rows = async (sql: string) => (await c.query(sql, [id])).rows;
       const day = await today(c);
-      const [more] = await rows(`SELECT symptom, accessories, condition, diagnosis, work_summary AS "workSummary", backup_duty AS "backupDuty", EXISTS (SELECT 1 FROM repair_paper WHERE order_id = $1 AND kind = 'intake') AS "hasIntake", EXISTS (SELECT 1 FROM repair_paper WHERE order_id = $1 AND kind = 'report') AS "hasReport" FROM repair_order WHERE id = $1`);
+      const [more] = await rows(`SELECT task_id AS "taskId", symptom, accessories, condition, diagnosis, work_summary AS "workSummary", backup_duty AS "backupDuty", EXISTS (SELECT 1 FROM repair_paper WHERE order_id = $1 AND kind = 'intake') AS "hasIntake", EXISTS (SELECT 1 FROM repair_paper WHERE order_id = $1 AND kind = 'report') AS "hasReport" FROM repair_order WHERE id = $1`);
       const [estimate] = await rows(
         `SELECT e.id, e.revision, e.status, e.note, e.valid_until::text AS "validUntil", e.net_total::text AS net, e.tax_total::text AS tax, e.gross_total::text AS gross, e.created_at AS "createdAt", r.sha256, d.name AS "decidedBy", d.created_at AS "decidedAt", d.note AS "decisionNote",
                 ARRAY(SELECT json_build_object('name', i.name, 'description', i.description, 'quantity', i.quantity::text, 'unit', i.unit, 'unitPrice', i.unit_price::text, 'net', i.net_amount::text) FROM repair_estimate_item i WHERE i.estimate_id = e.id ORDER BY i.position) AS items
@@ -74,10 +82,21 @@ export async function portalRepairRoutes(app: FastifyInstance, { db, stores }: {
       const [loan] = await rows(`SELECT p.name AS product, s.number AS serial, l.due_on::text AS "dueOn" FROM repair_loan l JOIN stock_serial s ON s.id = l.serial_id JOIN product p ON p.id = s.product_id WHERE l.order_id = $1 AND l.returned_on IS NULL ORDER BY l.created_at DESC LIMIT 1`);
       return {
         ...present(head), ...more, loan: loan ?? null, steps: steps.map(iso), erasures: erasures.map((x) => ({ ...iso(x), decidable: may && x.status === "requested" })),
-        estimate: estimate ? { ...iso(estimate), decidable: may && estimate.status === "sent" && estimate.validUntil >= day, acceptable: !(await isConsumer(c, partnerId)), signed: Boolean((await c.query("SELECT 1 FROM signature_proof WHERE estimate_id = $1", [estimate.id])).rowCount) } : null,
+        estimate: estimate ? { ...iso(estimate), decidable: may && estimate.status === "sent" && estimate.validUntil >= day, consumer: await isConsumer(c, partnerId), signed: Boolean((await c.query("SELECT 1 FROM signature_proof WHERE estimate_id = $1", [estimate.id])).rowCount) } : null,
         files: await rows(`SELECT id, file_name AS "fileName", phase, size_bytes::int AS size FROM repair_file WHERE order_id = $1 AND customer_visible AND scan_status IN ('clean', 'unscanned') ORDER BY created_at`),
       };
-    }));
+      });
+      // Das Anliegen liest der Kunde mit seinen eigenen Rechten: Was er dort nicht sieht, wird auch hier nicht genannt
+      const ticket = p.permissions.has("ticket.read") ? (await c.query("SELECT t.id, t.number, t.title FROM task t WHERE t.id = $1", [view.taskId])).rows[0] : null;
+      return { ...view, ticket: ticket ?? null };
+    });
+  });
+  app.get("/api/v1/portal/tickets/:id/repairs", { config: read, schema: meta("Reparaturen zu einem eigenen Anliegen, neueste zuerst", { params: idParams, response: { 200: { type: "object", properties: { value: { type: "array", items: { type: "object", properties: summary } } } } } }) }, async (req) => {
+    const p = requirePrincipal(req), partnerId = ownPartner(p), id = idOf(req);
+    return db.asPrincipal(p, async (c) => {
+      if (!p.permissions.has("ticket.read") || !(await c.query("SELECT 1 FROM task WHERE id = $1", [id])).rowCount) throw new AppError(404, "NOT_FOUND");
+      return { value: (await elevated(c, p, async () => (await c.query(`${HEAD} AND o.task_id = $2 ORDER BY o.created_at DESC, o.id`, [partnerId, id])).rows)).map(present) };
+    });
   });
   for (const [path, kind] of [["intake", "intake"], ["report", "report"]] as const)
     app.get(`/api/v1/portal/repairs/:id/${path}.pdf`, { config: read, schema: meta(kind === "intake" ? "Annahmebeleg" : "Reparaturbericht", { params: idParams }) }, async (req, reply) => {
@@ -101,7 +120,7 @@ export async function portalRepairRoutes(app: FastifyInstance, { db, stores }: {
 
   app.post("/api/v1/portal/repairs/:id/estimate-decision", {
     config: accept, schema: meta("Voranschlag annehmen oder ablehnen", {
-      description: "estimateId und sha256 binden die Entscheidung an genau das angesehene PDF und ersetzen If-Match. Das ist keine qualifizierte elektronische Signatur. Fehler: 409 ESTIMATE_FINAL, ESTIMATE_EXPIRED, ESTIMATE_OUTDATED, CONSUMER_ONLINE.",
+      description: "estimateId und sha256 binden die Entscheidung an genau das angesehene PDF und ersetzen If-Match. Das ist keine qualifizierte elektronische Signatur. Fehler: 409 ESTIMATE_FINAL, ESTIMATE_EXPIRED, ESTIMATE_OUTDATED.",
       params: idParams, body: decisionBody({ estimateId: uuid, sha256: { type: "string", pattern: "^[0-9a-f]{64}$" }, signature: signatureSchema }, ["estimateId", "sha256"]), response: { 200: { type: "object", properties: { status: str } } } }),
   }, async (req) => {
     const p = requirePrincipal(req), partnerId = ownPartner(p), b = req.body as Omit<Decision, "channel"> & { estimateId: string; signature?: string };

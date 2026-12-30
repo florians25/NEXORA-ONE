@@ -8,7 +8,7 @@ import { openRecord, type RecordView } from "../record.ts";
 import { S } from "../screen.ts";
 import { address, ask, ifMatch, partnerAddress, positions, reason, step, type Position } from "./common.ts";
 import { mayCreate, newArticle } from "./article.ts";
-import { buyFor, offerSecure, secure } from "./demand.ts";
+import { buyFor, offerSecure, outcome, secure } from "./demand.ts";
 import { editLines, type GridLine, type Totals } from "./grid.ts";
 import { articleId, articleInfo, articles, contacts, partnerField, sites } from "./lookups.ts";
 import { open, register } from "./open.ts";
@@ -100,6 +100,17 @@ async function document(app: App, id: string) {
   await openRecord(app, async () => {
     const d = await app.api.get<Doc>(url), v = ifMatch(d.version), call = (path: string, body: object = {}) => app.api.call<{ mailed?: boolean; id?: string }>("POST", `${url}/${path}`, body, v), quote = d.kind === "quote", draft = d.status === "draft", editable = write && (quote ? draft : d.status === "open");
     const sent = (r: { mailed?: boolean } | undefined, mail: boolean, what: string) => { if (r) app.say(!mail ? `${what} festgeschrieben.` : r.mailed ? `${what} festgeschrieben und per E-Mail unterwegs.` : `${what} festgeschrieben. Die E-Mail wurde nur aufgezeichnet, nicht versendet.`, "good"); };
+    // Aus dem Entwurf heraus: Der Beleg wird zuerst festgeschrieben, denn zugesagt wird immer eine feste Fassung
+    const decide = async (view: RecordView) => { let accepted = false; if (!(await ask(app, view, draft ? `${kindName(d)} ist angenommen` : "Entscheidung des Kunden", [...(draft ? [] : [{ key: "decision", label: "Antwort", kind: "select" as const, required: true, value: "accept", options: [{ id: "accept", name: "Angenommen" }, { id: "reject", name: "Abgelehnt" }] }]), { key: "name", label: "Wer hat entschieden?", required: true, max: 200, value: str(d.contact?.name) }, { key: "channel", label: "Weg", kind: "select", required: true, options: CHANNEL, ...(draft ? { help: "F10 schreibt den Beleg fest und bucht die Zusage." } : {}) }, { key: "note", label: "Bemerkung", kind: "long" }], "Entscheidung festgehalten.", async (x) => {
+      if (draft && (await app.api.get<Doc>(url)).status === "draft") await call("send", { mail: false });
+      const { version } = await app.api.get<Doc>(url);
+      await app.api.call("POST", `${url}/decision`, { decision: "accept", ...x }, ifMatch(version));
+      accepted = d.estimate && x.decision !== "reject";
+    })) || !accepted) return;
+      // Beim Kostenvoranschlag entsteht der Auftrag samt Reservierung und Bestellvorschlag von selbst
+      const order = (await app.run(() => app.api.get<Doc>(url)))?.orders[0];
+      if (order && app.api.may("stock.read")) await outcome(app, `Kundenauftrag ${order.number} angelegt`, `orderId=${order.id}`); else if (order) app.say(`Kundenauftrag ${order.number} angelegt.`, "good");
+    };
     const fix = async (view: RecordView, path: string, what: string) => { let mail = false; const r = await app.form(what, [{ key: "mail", label: "Auch per E-Mail", kind: "check", help: `An ${d.contact?.email || d.partner.email || "den Kunden"}. F10 schreibt den Beleg fest.` }], (x) => { mail = Boolean(x.mail); return call(path, { mail }); }, "Festschreiben"); sent(r, mail, what); if (r) await view.refresh(app); };
     return {
       flow: [quote ? "quote" : "order", id], title: `${kindName(d)} ${d.number}`, status: { text: d.expired ? "Abgelaufen" : word(DOC, d.status), ...(d.status === "accepted" || d.status === "completed" ? { tone: S.good } : d.status === "rejected" || d.status === "cancelled" || d.expired ? { tone: S.bad } : {}) },
@@ -119,7 +130,7 @@ async function document(app: App, id: string) {
       actions: [
         ...(editable ? [{ key: "f2", label: "Positionen", run: async (view: RecordView) => { if (await lines(app, d)) { if (!quote) await offerSecure(app, id, d.number); if (!app.status.text) app.say("Positionen gespeichert.", "good"); await view.refresh(app); } } }] : []),
         ...(write && quote && draft ? [{ key: "f3", label: "Versenden", run: (view: RecordView) => fix(view, "send", kindName(d)) }] : []),
-        ...(write && quote && d.status === "sent" ? [{ key: "f3", label: "Entscheidung", run: (view: RecordView) => ask(app, view, "Entscheidung des Kunden", [{ key: "decision", label: "Antwort", kind: "select", required: true, options: [{ id: "accept", name: "Angenommen" }, { id: "reject", name: "Abgelehnt" }] }, { key: "name", label: "Wer hat entschieden?", required: true, max: 200, value: str(d.contact?.name) }, { key: "channel", label: "Weg", kind: "select", required: true, options: CHANNEL }, { key: "note", label: "Bemerkung", kind: "long" }], "Entscheidung festgehalten.", (x) => call("decision", x)) }] : []),
+        ...(write && quote && (draft || d.status === "sent") ? [{ key: draft ? "f6" : "f3", label: draft ? "Angenommen" : "Annehmen, ablehnen", run: decide }] : []),
         ...(write && quote && d.status === "accepted" && !d.orders.length ? [{ key: "f3", label: "Auftrag anlegen", run: async (view: RecordView) => { let made: string | undefined; await ask(app, view, "Auftrag aus Angebot", [{ key: "customerReference", label: "Bestellnr. des Kunden", max: 200, value: d.customerReference }, { key: "deliveryDate", label: "Liefertermin", kind: "date" }], "Auftrag angelegt.", async (x) => { made = (await call("order", x)).id; }, "Anlegen"); if (made) { const o = await app.run(() => app.api.get<Doc>(`${P}/documents/${made!}`)); if (o) await offerSecure(app, o.id, o.number); await document(app, made); } } }] : []),
         ...(write && !quote && d.status === "open" ? [{ key: "f3", label: "Bestätigung", run: (view: RecordView) => fix(view, "confirmation", "Auftragsbestätigung") }] : []),
         ...(editable ? [{ key: "f4", label: "Ändern", run: (view: RecordView) => head(app, d, view) }] : []),

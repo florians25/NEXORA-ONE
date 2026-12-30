@@ -10,14 +10,14 @@ import { linkDocuments } from "../erp.ts";
 import { nextNumber } from "../fields.ts";
 import { assertVersion, idOf, idParams, uuid } from "../rest.ts";
 import { actorName, amountSchema, invalid, noteSchema, nullableDay, nullableUuid, today } from "../supply/core.ts";
-import { changeStatus, costLines, deviceStatus, facts, laborRate, loadRepair, lockRepair, logEvent, netOf, ownCosts, requireOpen, touch, type RepairRow } from "./core.ts";
+import { agreedWork, ESTIMATE_BILLING, changeStatus, costLines, deviceStatus, facts, laborRate, loadRepair, lockRepair, logEvent, netOf, ownCosts, requireOpen, touch, type RepairRow } from "./core.ts";
 import { createWalkIn, CUSTOMER_BODY, DEVICE_BODY, openTicket, registerDevice, type NewCustomer, type NewDevice } from "./intake.ts";
 import type { ODataService } from "../../odata/service.ts";
 import { refreshSla } from "../sla.ts";
 import { reworkState } from "./extras.ts";
 import { signatureState } from "../signature-state.ts";
 import { isConsumer } from "../consumer.ts";
-import { repairOverrun } from "./overrun.ts";
+import { estimateState, repairOverrun } from "./overrun.ts";
 import { intakePaper, readPaper, reportPaper, savePaper, sendPdf } from "./papers.ts";
 import { renderPaper } from "../supply/pdf.ts";
 
@@ -31,6 +31,7 @@ const FIELDS = {
   vaultReference: ["vault_reference", line(300)], internalNote: ["internal_note", line(5000)], priority: ["priority", { type: "integer", minimum: 1, maximum: 4 }], assigneeId: ["assignee_id", nullableUuid], storagePlace: ["storage_place", line(100)],
   customerOrderNo: ["customer_order_no", line(100)], customerUser: ["customer_user", line(100)], customerCostCenter: ["customer_cost_center", line(100)],
   desiredOn: ["desired_on", nullableDay], promisedOn: ["promised_on", nullableDay], faultCodeId: ["fault_code_id", nullableUuid], diagnosis: ["diagnosis", line(10_000)], workSummary: ["work_summary", line(10_000)],
+  estimateBilling: ["estimate_billing", { type: ["string", "null"], enum: [...ESTIMATE_BILLING, null] }],
   billing: ["billing", { type: "string", enum: REPAIR_BILLING }], billingReason: ["billing_reason", line(1000)], flatPrice: ["flat_price", nullableAmount], diagnosisFee: ["diagnosis_fee", amountSchema], feeCredited: ["fee_credited", { type: "boolean" }], budgetLimit: ["budget_limit", nullableAmount],
 } as const satisfies Record<string, readonly [string, object]>;
 type Field = keyof typeof FIELDS;
@@ -101,7 +102,7 @@ async function detail(c: Client, p: Principal, o: RepairRow) {
   return {
     id: o.id, version: o.version, number: o.number, status: o.status, outcome: o.outcome, partnerId: o.partner_id, serviceOrderId: o.service_order_id, ...Object.fromEntries((Object.entries(FIELDS) as [Field, readonly [keyof RepairRow, object]][]).map(([k, [column]]) => [k, o[column]])),
     ...names, receivedAt: o.received_at, finishedAt: o.finished_at, closedAt: o.closed_at, releasedBy: o.released_by_name, releasedAt: o.released_at, createdBy: o.created_by_name, createdAt: o.created_at, ...transitionsOf(o, f, p),
-    approval: f.approval, overrun: await repairOverrun(c, o), net: netOf(lines), costLines: lines.map(({ cost: _cost, source: _source, ...l }) => l), ...(costs ? { costs } : {}),
+    approval: f.approval, overrun: await repairOverrun(c, o), estimateState: await estimateState(c, o), net: netOf(lines), costLines: lines.map(({ cost: _cost, source: _source, ...l }) => l), ...(costs ? { costs } : {}),
     checks: await q(`SELECT id, version, phase, position, title, required, unit, min_value::text AS "minValue", max_value::text AS "maxValue", measured::text, result, note, done_by_name AS "doneBy", done_at AS "doneAt" FROM repair_check WHERE order_id = $1 ORDER BY phase, position, created_at, id`),
     labor: await q(`SELECT l.id, l.version, l.user_id AS "userId", u.display_name AS "userName", l.kind, l.description, l.work_on::text AS "workOn", l.minutes, l.hourly_rate::text AS "hourlyRate", l.time_entry_id AS "timeEntryId" FROM repair_labor l JOIN app_user u ON u.id = l.user_id WHERE l.order_id = $1 ORDER BY l.work_on, l.created_at`),
     charges: await q(`SELECT x.id, x.version, x.kind, x.name, x.charge_on::text AS "chargeOn", x.amount::text, ${may("sales.internal") ? "x.cost_amount::text" : "NULL"} AS "costAmount", x.supplier_id AS "supplierId", b.name AS "supplierName" FROM repair_charge x LEFT JOIN business_partner b ON b.id = x.supplier_id WHERE x.order_id = $1 ORDER BY x.charge_on, x.created_at`),
@@ -234,7 +235,7 @@ export async function recordCheck(c: Client, p: Principal, id: string, ifMatch: 
   return { ...rows[0], orderVersion: await touch(c, x.order_id) };
 }
 interface LaborInput { kind?: string; description?: string; workOn?: string | null; minutes?: number; userId?: string; timeEntryId?: string; hourlyRate?: string }
-export async function addLabor(c: Client, p: Principal, id: string, b: LaborInput): Promise<{ id: string; version: number }> {
+export async function addLabor(c: Client, p: Principal, id: string, b: LaborInput): Promise<{ id: string; version: number; time?: { planned: number; booked: number; excess: number } }> {
   const o = await lockRepair(c, id, null);
   requireOpen(o);
   let row = { userId: b.userId ?? p.userId, day: b.workOn ?? (await today(c)), minutes: b.minutes ?? 0, description: b.description ?? "" };
@@ -250,7 +251,9 @@ export async function addLabor(c: Client, p: Principal, id: string, b: LaborInpu
   if (b.hourlyRate !== undefined) { if (!p.permissions.has("sales.write")) throw new AppError(403, "FORBIDDEN"); if (!isPrice(b.hourlyRate)) throw invalid("hourlyRate"); }
   const { rows } = await c.query("INSERT INTO repair_labor (tenant_id, partner_id, order_id, user_id, kind, description, work_on, minutes, hourly_rate, cost_rate, time_entry_id) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING id",
     [p.tenantId, o.partner_id, o.id, row.userId, b.kind ?? (o.status === "diagnosis" ? "diagnosis" : "repair"), row.description.trim(), row.day, row.minutes, b.hourlyRate ?? rate, cost, b.timeEntryId ?? null]);
-  return { id: rows[0].id, version: await touch(c, o.id) };
+  // Wer bucht, erfährt sofort, wenn der angenommene Voranschlag weniger Zeit vorsieht
+  const work = await agreedWork(c, o);
+  return { id: rows[0].id, version: await touch(c, o.id), ...(work?.planned != null ? { time: { planned: work.planned, booked: work.booked, excess: work.excess } } : {}) };
 }
 
 export async function repairOrderRoutes(app: FastifyInstance, { db, odata }: { db: Database; odata: ODataService }) {

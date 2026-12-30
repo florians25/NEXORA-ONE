@@ -9,7 +9,7 @@ bestätigen; Angebote und Kostenvoranschläge mit optionalen Positionen ansehen,
 Seriennummern und noch Offenem; Rechnungen mit Zahlungsstand, Zahlungsweg, PDF, E-Rechnung (XML) und Kontoauszug als PDF; Verträge mit
 Laufzeit, Kündigungstag, Guthaben und Kontingenten samt Verlauf; Geräte mit freigegebenen Inventarangaben und „Änderung melden“, Unternehmen, Konto, Benachrichtigungen; Portalbenutzer für Kunden-Admins.
 
-- **Startseite** auch mit Stand der Dienste, freien Guthaben, bald endenden Garantien und Kontakt zum Dienstleister.
+- **Startseite** auch mit laufenden Reparaturen (Status, Fortschritt, Zusagetermin, abholbereite zuerst), Stand der Dienste, freien Guthaben, bald endenden Garantien und Kontakt zum Dienstleister.
 - **Suche** (`#/search`) über Anliegen, Geräte, Termine, Reparaturen, Angebote, Rechnungen, Verträge und Projekte; je Art nur mit Leserecht.
 - **Auswertung** (`#/report`) über 3, 6 oder 12 Kalendermonate: gemeldete und gelöste Anliegen, eingehaltene Fristen, mittlere Lösungszeit, Bewertungen, Einsätze, Reparaturen, auffällige Geräte. Fristen zählen erst, wenn sie beendet oder abgelaufen sind.
 - Externe werden aus der internen Anwendung zur gleichen Sache im Portal umgeleitet (`portalAddress`), Interne aus
@@ -19,6 +19,7 @@ Laufzeit, Kündigungstag, Guthaben und Kontingenten samt Verlauf; Geräte mit fr
 - Dateien unter `/portal/assets/` tragen eine Prüfsumme im Namen und bleiben ein Jahr im Browser; die Startseite nie.
 - Hinweise zu Terminen und Reparaturen öffnen den Vorgang; Kunden stellen sie im Konto unter „Termine“ und „Reparaturen“ ein.
 - Links in E-Mails an Kunden und Einladungen externer Benutzer führen ins Portal.
+- **Anliegen und Reparatur** verweisen aufeinander: die Reparatur auf das Anliegen, aus dem sie entstand, das Anliegen auf seine Reparaturen mit Stand (`GET /api/v1/portal/tickets/:id/repairs`). Genannt wird nur, was der Kunde mit seinen Rechten sieht.
 - **Unterschreiben ohne Anmeldung:** `#/sign` zeigt ein Angebot oder einen Kostenvoranschlag zum persönlichen Link, siehe [Belege](belege.md#unterschrift).
 
 ## Eigener Dienst

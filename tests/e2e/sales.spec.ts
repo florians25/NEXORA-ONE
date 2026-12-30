@@ -111,8 +111,8 @@ test("Vom Angebot über Annahme und Auftrag bis zur Abrechnung", async ({ page }
   await page.goBack();
   await expect(page.getByText("0 von 2 Positionen")).toBeAttached();
   await openSection(page, "Belegfluss");
-  await expect(page.getByRole("link", { name: /^15\d{5}, Serviceauftrag/ })).toBeVisible();
-  await page.getByRole("link", { name: /^30\d{5}, Angebot/ }).click();
+  await expect(page.getByRole("link", { name: /^Serviceauftrag 15\d{5}$/ })).toBeVisible();
+  await page.getByRole("table", { name: "Belegfluss" }).getByRole("link", { name: /^Angebot 30\d{5}/ }).click();
   await expect(page).toHaveURL(/#\/quotes\//);
   expectClean(page);
 });
@@ -147,7 +147,7 @@ test("Kostenvoranschlag: anlegen, PDF-Vorschau, versenden und als Angebot übern
   await press(page.getByRole("alertdialog").or(mask(page)).filter({ hasText: "Die Preise gelten darin als fest" }), "Als Angebot übernehmen");
   await expect(page.getByText(/^30\d{5}/).filter({ visible: true }).first()).toBeVisible();
   await openSection(page, "Belegfluss");
-  await expect(page.getByRole("link", { name: /^23\d{5}, Kostenvoranschlag/ })).toBeVisible();
+  await expect(page.getByRole("link", { name: /^Kostenvoranschlag 23\d{5}/ })).toBeVisible();
   expectClean(page);
 });
 

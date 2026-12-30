@@ -9,7 +9,7 @@ import { showDecimal } from "../model/salesFormatter";
 import { request } from "../service/Api";
 import { berlinDay } from "../service/dates";
 import { orderSteps, type OrderSteps, type StepKind } from "../service/orderSteps";
-import { informOverrun, overrunTexts, type Overrun } from "../service/estimateOverrun";
+import { agreedTimeText, informOverrun, overrunTexts, type AgreedTime, type Overrun } from "../service/estimateOverrun";
 import { isUndeliverable, sendAnyway } from "../service/undeliverable";
 import { loadDocumentFlow } from "../service/documentFlow";
 import { R } from "./OrderBase";
@@ -28,7 +28,7 @@ export interface Item extends Line { id: string; ordered: string; scheduled: str
 export interface Doc {
 	id: string; version: number; kind: "quote" | "order"; estimate: boolean; number: string; revision: number; status: string; title: string; documentDate: string; validUntil: string | null; followUpOn: string | null; discountPercent: string; netTotal: string; expired: boolean;
 	partner: Ref & { number: string; email: string; status: string }; contact: (Ref & { email: string }) | null; opportunity: (Ref & { number: string; title: string }) | null; items: Item[]; totals: { net: string; gross: string; margin?: string };
-	signature?: Signature; overrun?: Overrun | null; files: { id: string; sha256: string }[]; orders: { id: string }[]; quote: Ref | null; transfers: { withdrawnAt: string | null }[]; revisions: { id: string; status: string }[];
+	signature?: Signature; overrun?: Overrun | null; agreedTime?: AgreedTime | null; files: { id: string; sha256: string }[]; orders: { id: string }[]; quote: Ref | null; transfers: { withdrawnAt: string | null }[]; revisions: { id: string; status: string }[];
 }
 const has = (value: string | null | undefined) => /[1-9]/.test(value ?? "") && !value!.startsWith("-");
 
@@ -75,7 +75,7 @@ export default class SalesDocument extends SalesObject {
 		};
 		const billed = sum(items.filter((i) => !i.stocked).map((i) => i.openBilling));
 		return {
-			...doc, hasGoods: !quote && this.may("stock.read") && items.some((i) => i.stocked), ...overrunTexts(this, doc.overrun), activities, history, may, path: quote ? this.quotePath(doc) : [], internal: this.internal(), isQuote: quote, items: undefined, all: doc.items,
+			...doc, hasGoods: !quote && this.may("stock.read") && items.some((i) => i.stocked), ...overrunTexts(this, doc.overrun), ...agreedTimeText(this, doc.agreedTime), activities, history, may, path: quote ? this.quotePath(doc) : [], internal: this.internal(), isQuote: quote, items: undefined, all: doc.items,
 			progress: items.filter((i) => quote || !i.stocked || !this.may("stock.read")).map((i) => ({ ...i, billedText: has(i.billedPercent) ? `${showDecimal(i.billedPercent)} %` : this.sf.amount(i.billedQuantity, i.unit), billedShare: has(i.billedPercent) ? this.sf.share(i.billedPercent, "100") : this.sf.share(i.billedQuantity, i.quantity) })),
 			openBilling: billed, openText: items.some((i) => !i.stocked) ? this.text("sal.openLines", [String(billed), String(items.filter((i) => !i.stocked).length)]) : "", next: this.hint(doc), signatureText: signatureText(this, doc.signature)
 		} as object;

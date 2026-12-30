@@ -38,7 +38,7 @@ export function QuotesPage() {
 interface Item { id: string; name: string; description: string; bundle: string | null; kind: string; optional: boolean; selected: boolean; quantity: string; unit: string; unitPrice: string; discountPercent: string; net: string }
 interface Totals { subtotal: string; discount: string; net: string; tax: string; gross: string; taxes: { rate: string; net: string; tax: string }[] }
 interface Data extends Totals {
-  number: string; estimate: boolean; title: string; status: string; validUntil: string; decidable: boolean; acceptable: boolean; signed: boolean; smallBusiness: boolean; sha256: string; items: Item[]; intro: string; closing: string; discountPercent: string; documentDate: string; deliveryDate: string | null;
+  number: string; estimate: boolean; title: string; status: string; validUntil: string; decidable: boolean; acceptable: boolean; consumer: boolean; signed: boolean; smallBusiness: boolean; sha256: string; items: Item[]; intro: string; closing: string; discountPercent: string; documentDate: string; deliveryDate: string | null;
   customerReference: string | null; contact: string | null; decision: { decision: "accept" | "reject"; name: string; at: string; note: string } | null;
 }
 
@@ -125,8 +125,9 @@ function Decision({ decision, quote, gross, chosen, send, onClose, reload }: { d
     if (done) announce(t(accept ? "por.done.quoteAccepted" : quote.estimate ? "por.done.estimateRejected" : "por.done.quoteRejected"));
     await reload();
   };
-  return <Dialog title={title} action={title} danger={!accept} busy={form.busy} onClose={onClose} onAction={() => void submit()}>
+  return <Dialog title={title} action={accept && quote.consumer ? t("por.do.orderPaid") : title} danger={!accept} busy={form.busy} onClose={onClose} onAction={() => void submit()}>
     <p>{quote.estimate ? t(accept ? "por.acceptEstimateMeaning" : "por.rejectEstimateMeaning", [quote.number]) : t(accept ? "por.acceptMeaning" : "por.rejectMeaning", [quote.number])}</p>
+    {accept && quote.consumer && <p>{t("por.withdrawal")}</p>}
     {accept && <div className="nx-hint"><Sums items={[[t(quote.estimate ? "por.estimateGross" : "por.gross"), money(gross), "quote--decisionGross"]]}/><p>{chosen}</p></div>}
     <TextField {...form.bind("name")} label={t("por.name")} required maxLength={200}/>
     <LongText {...form.bind("note")} label={t(accept ? "por.note" : "por.rejectWhy")} rows={3} maxLength={2000}/>

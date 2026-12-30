@@ -105,17 +105,18 @@ export default class Repairs extends SupplyList {
 
 	// ── Einstellungen ──
 	async onSettings() {
-		interface Settings { diagnosisFee: string; laborRate: string | null; laborCostRate?: string | null; estimateValidDays: number; pickupReminderDays: number | null; reworkMonths: number; laborProductId: string | null; laborProductName: string; diagnosisProductId: string | null; diagnosisProductName: string; version: number }
+		interface Settings { diagnosisFee: string; laborRate: string | null; laborCostRate?: string | null; estimateValidDays: number; pickupReminderDays: number | null; reworkMonths: number; estimateBilling: string; laborProductId: string | null; laborProductName: string; diagnosisProductId: string | null; diagnosisProductName: string; version: number }
 		let s: Settings | undefined;
 		if (!(await this.run(async () => { s = await request<Settings>("GET", `${R}/repair-settings`); }))) return;
 		if (await openRecord(this, {
-			title: this.text("rep.settings"), data: { diagnosisFee: toInput(s!.diagnosisFee, 2), laborRate: toInput(s!.laborRate, 2), laborCostRate: toInput(s!.laborCostRate, 2), estimateValidDays: String(s!.estimateValidDays), pickupReminderDays: String(s!.pickupReminderDays ?? ""), reworkMonths: String(s!.reworkMonths),
+			title: this.text("rep.settings"), data: { diagnosisFee: toInput(s!.diagnosisFee, 2), laborRate: toInput(s!.laborRate, 2), laborCostRate: toInput(s!.laborCostRate, 2), estimateValidDays: String(s!.estimateValidDays), pickupReminderDays: String(s!.pickupReminderDays ?? ""), reworkMonths: String(s!.reworkMonths), estimateBilling: s!.estimateBilling,
 				laborProductId: s!.laborProductId ?? "", laborProductName: s!.laborProductName, diagnosisProductId: s!.diagnosisProductId ?? "", diagnosisProductName: s!.diagnosisProductName },
 			fields: [{ name: "diagnosisFee", label: "rep.diagnosisFee", type: "number", required: true }, { name: "laborRate", label: "rep.laborRate", type: "number", hint: "rep.laborRateHint" }, { name: "laborCostRate", label: "rep.laborCostRate", type: "number" }, { name: "estimateValidDays", label: "rep.validDays", type: "number", required: true },
 				{ name: "laborProductId", label: "rep.laborProduct", type: "product", nameIn: "laborProductName", hint: "rep.laborProductHint" }, { name: "diagnosisProductId", label: "rep.diagnosisProduct", type: "product", nameIn: "diagnosisProductName", hint: "pur.productHint" },
-				{ name: "pickupReminderDays", label: "rep.pickupReminderDays", type: "number", maxLength: 2, hint: "rep.pickupReminderHint" }, { name: "reworkMonths", label: "rep.reworkMonths", type: "number", required: true, maxLength: 2 }],
+				{ name: "pickupReminderDays", label: "rep.pickupReminderDays", type: "number", maxLength: 2, hint: "rep.pickupReminderHint" }, { name: "reworkMonths", label: "rep.reworkMonths", type: "number", required: true, maxLength: 2 },
+				{ name: "estimateBilling", label: "rep.estBilling", type: "select", hint: "rep.estBillingHint", options: ["agreed", "agreed_plus", "effort"].map((k) => ({ key: k, text: this.text(`rep.estBilling.${k}`) })) }],
 			changed: (name, model) => { if (name.endsWith("ProductId")) chosenProduct(model, `/${name}`, `/${name.replace(/Id$/, "Name")}`); },
-			save: (v) => request("PATCH", `${R}/repair-settings`, { diagnosisFee: toDecimal(v.diagnosisFee), laborRate: toDecimal(v.laborRate) || null, laborCostRate: toDecimal(v.laborCostRate) || null, estimateValidDays: Number(v.estimateValidDays), pickupReminderDays: v.pickupReminderDays ? Number(v.pickupReminderDays) : null, reworkMonths: Number(v.reworkMonths), laborProductId: v.laborProductId || null, diagnosisProductId: v.diagnosisProductId || null }, etag(s!.version))
+			save: (v) => request("PATCH", `${R}/repair-settings`, { diagnosisFee: toDecimal(v.diagnosisFee), laborRate: toDecimal(v.laborRate) || null, laborCostRate: toDecimal(v.laborCostRate) || null, estimateValidDays: Number(v.estimateValidDays), pickupReminderDays: v.pickupReminderDays ? Number(v.pickupReminderDays) : null, reworkMonths: Number(v.reworkMonths), estimateBilling: v.estimateBilling, laborProductId: v.laborProductId || null, diagnosisProductId: v.diagnosisProductId || null }, etag(s!.version))
 		})) this.toast();
 	}
 	async onFaultCodes() {

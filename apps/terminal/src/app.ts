@@ -50,7 +50,7 @@ export class App {
   now: () => Date = () => new Date();
   onDraw: (s: Screen) => void = () => undefined;
   onQuit: () => void = () => undefined;
-  /** F11 sperrt sofort; nach einer Pause sperrt das Programm selbst */
+  /** F11 sperrt sofort. Von selbst sperrt das Programm nur im Hauptmenü: Ist etwas geöffnet, wird daran gearbeitet, auch wenn gerade niemand tippt */
   onLock: (() => void) | null = null;
   /** Nach jedem Bild: hält die Kundenanzeige auf dem Stand der Kasse */
   onShow: (() => void) | null = null;
@@ -92,8 +92,9 @@ export class App {
   }
   fail(e: unknown) {
     if (e instanceof ServerError) {
-      if (e.status === 401 && this.api.session) { this.api.session = null; this.onExpired(); }
-      this.say(e.status === 401 && e.code === "AUTH_REQUIRED" ? "Die Anmeldung ist abgelaufen. Bitte neu anmelden." : explain(e), "bad");
+      // Nur diese Antwort heißt: Sitzung zu Ende. Ein falsches Passwort beim Bestätigen kommt auch mit 401 und darf niemanden abmelden
+      if (e.status === 401 && e.code === "AUTH_REQUIRED" && this.api.session) this.onExpired();
+      this.say(e.status === 401 && e.code === "AUTH_REQUIRED" ? "Die Anmeldung ist abgelaufen. Mit dem Passwort geht es an derselben Stelle weiter." : explain(e), "bad");
       return;
     }
     this.say("Unerwarteter Fehler im Programm.", "bad");
@@ -114,7 +115,7 @@ export class App {
     this.draw();
   }
   /** Regelmäßig aufgerufen: Uhr und Sperre nach einer Pause */
-  tick() { if (this.onLock && this.lockAfter && !this.busy && Date.now() - this.touched > this.lockAfter * 60_000) this.onLock(); this.onTick?.(); this.draw(); }
+  tick() { if (this.onLock && this.lockAfter && !this.busy && this.stack.length === 1 && (this.top?.idle?.() ?? true) && Date.now() - this.touched > this.lockAfter * 60_000) this.onLock(); this.onTick?.(); this.draw(); }
   /** Jede Sekunde: schreibt nur die Uhr neu, das übrige Bild und die Schreibmarke bleiben stehen */
   second() { if (this.top?.bare) return; this.bar(this.screen); this.top?.clock?.(this.screen, this.now()); this.onDraw(this.screen); }
   resize(width: number, height: number) { this.screen = new Screen(Math.max(80, width), Math.max(24, height)); this.draw(); }

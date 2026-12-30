@@ -48,9 +48,9 @@ registerDocumentType({ type: "lead", table: "sales_lead", permission: "sales.rea
 // Die Phasen einer Verkaufschance sind frei benannt; der Status nennt deshalb nur offen, gewonnen oder verloren
 registerDocumentType({ type: "opportunity", table: "opportunity", permission: "sales.read", number: "t.number", title: "t.title", status: "(SELECT s.kind FROM pipeline_stage s WHERE s.id = t.stage_id)", date: "(t.created_at AT TIME ZONE 'Europe/Berlin')::date", route: "opportunities/{id}" });
 const erp = { title: "''", status: "t.status" };
-registerDocumentType({ ...erp, type: "delivery", table: "delivery", permission: "stock.read", number: "t.number", date: "t.delivered_on", route: "stock/deliveries/{id}" });
+registerDocumentType({ ...erp, type: "delivery", table: "delivery", permission: "stock.read", number: "t.number", variant: "CASE WHEN t.kind = 'return' THEN 'delivery_return' END", date: "t.delivered_on", route: "stock/deliveries/{id}" });
 registerDocumentType({ ...erp, type: "inbound_delivery", table: "inbound_delivery", permission: "stock.read", number: "t.number", date: "t.expected_on", route: "stock/inbound/{id}" });
-registerDocumentType({ ...erp, type: "goods_receipt", table: "goods_receipt", permission: "stock.read", number: "t.number", status: "''", date: "t.delivered_on", route: "stock/receipts/{id}" });
+registerDocumentType({ ...erp, type: "goods_receipt", table: "goods_receipt", permission: "stock.read", number: "t.number", variant: "CASE t.kind WHEN 'return' THEN 'supplier_return' WHEN 'reversal' THEN 'receipt_reversal' END", status: "''", date: "t.delivered_on", route: "stock/receipts/{id}" });
 registerDocumentType({ ...erp, type: "claim", table: "claim", permission: "stock.read", number: "t.number", variant: "CASE t.side WHEN 'supplier' THEN 'claim_supplier' END", date: "(t.created_at AT TIME ZONE 'Europe/Berlin')::date", route: "stock/claims/{id}" });
 registerDocumentType({ ...erp, type: "supplier_inquiry", table: "supplier_inquiry", permission: "purchase.read", number: "t.number", date: "(t.created_at AT TIME ZONE 'Europe/Berlin')::date", route: "purchase/inquiries/{id}" });
 registerDocumentType({ ...erp, type: "purchase_agreement", table: "purchase_agreement", permission: "purchase.read", number: "t.number", date: "t.valid_from", route: "purchase/agreements/{id}" });

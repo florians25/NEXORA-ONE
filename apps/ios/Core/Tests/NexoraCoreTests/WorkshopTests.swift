@@ -167,7 +167,7 @@ private let id = "00000000-0000-4000-8000-0000000000a1", part = "00000000-0000-4
         let r = try #require(await rig.workspace().repair(made.createdID))
         #expect(r.status == "received" && r.partnerName == "Bäckerei" && r.taskNumber == "INC-1" && r.assigneeId == Fixture.user)
         _ = try await rig.engine.capture { [try $0.setStatus(r, to: "diagnosis", at: now)] }
-        #expect(await rig.workspace().repair(made.createdID)?.nextStep?.issues == ["diagnosis", "REPAIR_NOT_AUTHORISED"])
+        #expect(await rig.workspace().repair(made.createdID)?.nextStep?.issues == ["diagnosis"])
         await rig.server.respond { q in q.method == "GET" ? Fixture.snapshotResponse() : ok(["id": .string(id), "etag": "W/\"1\"", "number": "RA-1"]) }
         await rig.engine.sync()
         let sent = await rig.server.bodies("/api/v1/mobile/operations")

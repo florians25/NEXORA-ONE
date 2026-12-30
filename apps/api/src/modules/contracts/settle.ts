@@ -6,6 +6,7 @@ import type { Client, Principal } from "../../db.ts";
 import { AppError } from "../../errors.ts";
 import { addBillable, type Billable } from "../erp.ts";
 import { billTimeToOrder, projectOf, withdrawProjectTransfer } from "../projects/settle.ts";
+import { overAgreed } from "../sales/agreed.ts";
 import { lockAccount, postEntry, releaseFor, reservedFor, reverseEntry, usableOn } from "./accounts.ts";
 import { cancelBillables } from "./billing.ts";
 import { dateDe, decimalDe, moneyDe, todayOf } from "./store.ts";
@@ -70,6 +71,10 @@ export async function settleTimeEntry(c: Client, p: Principal, entryId: string) 
     if (done) return save(c, p, generation, { ...common, state: "uncovered", minutes: e.billable_minutes, billed: done.net, transferId: done.transferId, detail: { project: project.number, order: done.order } });
     projectBlock = "Auftragsmenge überschritten: Klärung nötig";
   }
+  // Aus einem angenommenen Kostenvoranschlag: berechnet wird die vereinbarte Leistung, nicht daneben die Zeit
+  const agreed = !project && e.order_id ? await overAgreed(c, e.order_id, e.id, e.billable_minutes) : null;
+  if (agreed && !agreed.excess) return save(c, p, generation, { ...common, state: "not_billable", detail: { order: agreed.order, agreed: true } });
+  if (agreed) { e.billable_minutes = agreed.excess; projectBlock = "Mehr Zeit als im angenommenen Kostenvoranschlag: Klärung nötig"; }
 
   const match = decideCoverage(projectBlock ? [] : await coverageRules(c, e.partner_id, e.day), e.activity_type_id, await devicesOf(c, { orderId: e.order_id, taskId: e.task_id }));
   const contractId = match.rule?.contractId ?? null;

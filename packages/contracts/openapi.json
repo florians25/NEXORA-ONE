@@ -37690,6 +37690,18 @@
                     "type": "string",
                     "maxLength": 10000
                   },
+                  "estimateBilling": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "enum": [
+                      "agreed",
+                      "agreed_plus",
+                      "effort",
+                      null
+                    ]
+                  },
                   "billing": {
                     "type": "string",
                     "enum": [
@@ -38008,6 +38020,18 @@
                   "workSummary": {
                     "type": "string",
                     "maxLength": 10000
+                  },
+                  "estimateBilling": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "enum": [
+                      "agreed",
+                      "agreed_plus",
+                      "effort",
+                      null
+                    ]
                   },
                   "billing": {
                     "type": "string",
@@ -41530,6 +41554,10 @@
                         "decidable": {
                           "type": "boolean"
                         },
+                        "consumer": {
+                          "type": "boolean",
+                          "description": "Verbraucher: Die Schaltfläche muss die Zahlungspflicht nennen"
+                        },
                         "signed": {
                           "type": "boolean",
                           "description": "unterschriebene Fassung vorhanden"
@@ -41662,6 +41690,24 @@
                         }
                       }
                     },
+                    "ticket": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "description": "Anliegen, aus dem die Reparatur entstand",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "number": {
+                          "type": "string"
+                        },
+                        "title": {
+                          "type": "string"
+                        }
+                      }
+                    },
                     "loan": {
                       "type": [
                         "object",
@@ -41676,6 +41722,96 @@
                         },
                         "dueOn": {
                           "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/portal/tickets/{id}/repairs": {
+      "get": {
+        "summary": "Reparaturen zu einem eigenen Anliegen, neueste zuerst",
+        "tags": [
+          "portal"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "value": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "number": {
+                            "type": "string"
+                          },
+                          "device": {
+                            "type": "string"
+                          },
+                          "serialNumber": {
+                            "type": "string"
+                          },
+                          "status": {
+                            "type": "string"
+                          },
+                          "outcome": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "progress": {
+                            "type": "integer"
+                          },
+                          "receivedAt": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "promisedOn": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "finishedAt": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "updatedAt": {
+                            "type": "string"
+                          },
+                          "waiting": {
+                            "type": "boolean",
+                            "description": "ein Voranschlag oder eine Löschung wartet auf Ihre Entscheidung"
+                          }
                         }
                       }
                     }
@@ -41789,7 +41925,7 @@
         "tags": [
           "portal"
         ],
-        "description": "estimateId und sha256 binden die Entscheidung an genau das angesehene PDF und ersetzen If-Match. Das ist keine qualifizierte elektronische Signatur. Fehler: 409 ESTIMATE_FINAL, ESTIMATE_EXPIRED, ESTIMATE_OUTDATED, CONSUMER_ONLINE.",
+        "description": "estimateId und sha256 binden die Entscheidung an genau das angesehene PDF und ersetzen If-Match. Das ist keine qualifizierte elektronische Signatur. Fehler: 409 ESTIMATE_FINAL, ESTIMATE_EXPIRED, ESTIMATE_OUTDATED.",
         "requestBody": {
           "required": true,
           "content": {
@@ -42266,6 +42402,14 @@
                     "type": "integer",
                     "minimum": 1,
                     "maximum": 60
+                  },
+                  "estimateBilling": {
+                    "type": "string",
+                    "enum": [
+                      "agreed",
+                      "agreed_plus",
+                      "effort"
+                    ]
                   },
                   "laborProductId": {
                     "type": [
@@ -46179,9 +46323,13 @@
                             "type": "boolean",
                             "description": "kann jetzt angenommen oder abgelehnt werden (Status, Gültigkeit und Recht sales.accept)"
                           },
+                          "consumer": {
+                            "type": "boolean",
+                            "description": "Verbraucher: Die Schaltfläche muss die Zahlungspflicht nennen"
+                          },
                           "acceptable": {
                             "type": "boolean",
-                            "description": "false: Verbraucher; annehmen nur außerhalb des Portals"
+                            "description": "false: Angebot an Verbraucher; annehmen nur außerhalb des Portals"
                           },
                           "smallBusiness": {
                             "type": "boolean",
@@ -46287,9 +46435,13 @@
                       "type": "boolean",
                       "description": "kann jetzt angenommen oder abgelehnt werden (Status, Gültigkeit und Recht sales.accept)"
                     },
+                    "consumer": {
+                      "type": "boolean",
+                      "description": "Verbraucher: Die Schaltfläche muss die Zahlungspflicht nennen"
+                    },
                     "acceptable": {
                       "type": "boolean",
-                      "description": "false: Verbraucher; annehmen nur außerhalb des Portals"
+                      "description": "false: Angebot an Verbraucher; annehmen nur außerhalb des Portals"
                     },
                     "smallBusiness": {
                       "type": "boolean",

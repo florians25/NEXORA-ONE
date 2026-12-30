@@ -43,6 +43,7 @@
 				</FlexBox>
 				<MessageStrip id="orderHint" text="{ord>/hint}" showIcon="true" visible="{= !!${ord>/hint} }" type="{ord>/hintType}"/>
 				<MessageStrip text="{o>/next}" showIcon="true" visible="{= !!${o>/next} }" type="{= ${o>/status} === 'expired' || ${o>/expired} ? 'Warning' : 'Information' }"/>
+				<MessageStrip id="agreedTime" type="{= ${o>/agreedOver} ? 'Warning' : 'Information' }" showIcon="true" text="{o>/agreedTime}" visible="{= !!${o>/agreedTime} }"/>
 				<HBox renderType="Bare" wrap="Wrap" class="mbNote" visible="{= !!${o>/overrunWarn} }"><MessageStrip id="overrun" type="Warning" showIcon="true" text="{o>/overrunWarn}"/><Button id="overrunInform" text="{i18n>est.over.inform}" press=".onOverrunInformed" visible="{= !!${o>/may/inform} }"/></HBox>
 				<MessageStrip id="overrunInformed" type="Information" showIcon="true" text="{o>/overrunInformed}" visible="{= !!${o>/overrunInformed} }"/>
 				<MessageStrip id="signature" text="{o>/signatureText}" showIcon="true" visible="{= !!${o>/signatureText} }"/>

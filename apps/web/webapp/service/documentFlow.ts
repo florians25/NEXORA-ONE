@@ -5,6 +5,7 @@ import type ResourceBundle from "sap/base/i18n/ResourceBundle";
 import type ResourceModel from "sap/ui/model/resource/ResourceModel";
 import HashChanger from "sap/ui/core/routing/HashChanger";
 import type { MapEdge, MapNode } from "../control/ServiceMap";
+import { flowTree, type FlowRow } from "./flowTree";
 import orderFormatter from "../model/orderFormatter";
 import { request } from "./Api";
 
@@ -38,21 +39,28 @@ export async function loadDocumentFlow(owner: BaseController, type: string, id: 
 		...n, ...flowTexts(owner, n), quantities: quantities(n),
 		direction: owner.text(n.depth === 0 ? "flow.self" : n.depth < 0 ? "flow.before" : "flow.after")
 	}));
-	const nodes: MapNode[] = [self, ...flow.nodes.filter((n) => n !== self)].map((n) => {
-		const row = rows.find((r) => r.key === n.key)!, long = `${row.typeText} · ${row.statusText}`;
-		return { id: n.key, name: n.readable && n.number ? n.number : row.typeText,
-			// Gekürzter Text stünde im Widerspruch zum vorgelesenen Namen; Status und Datum stehen vollständig in der Tabelle
-			detail: !n.readable ? owner.text("flow.hidden") : row.statusText && long.length <= 28 ? long : row.typeText, depth: n.depth, css: n.readable ? "" : "nxMapOff", inert: !n.readable };
+	const byKey = new Map(rows.map((r) => [r.key, r]));
+	const tree: FlowRow[] = flowTree(flow.nodes, flow.edges).map(({ node: n, lead }) => {
+		const r = byKey.get(n.key)!;
+		return { name: `${r.typeText} ${n.number || (n.readable && n.status === "draft" ? owner.text("flow.noNumber") : "")}`.trim(), relation: r.direction, title: n.readable ? n.title : owner.text("flow.hidden"), quantities: r.quantities, status: r.statusText,
+			date: orderFormatter.day(n.date), amount: n.amount === null ? "" : orderFormatter.money(n.amount), href: n.route && n.depth !== 0 ? `#/${n.route.replace(/^\//, "")}` : "", self: n.depth === 0, readable: n.readable, lead };
 	});
-	const edges: MapEdge[] = flow.edges.map((e) => ({ source: e.from, target: e.to, directed: true, label: e.items.length ? owner.text("flow.items", [String(e.items.length)]) : "" }));
-	owner.setJson("flow", { rows, related: rows.filter((r) => r.depth !== 0).map((r) => ({ ...r, icon: `sap-icon://${FLOW_ICONS[r.type] ?? "document"}`, heading: r.readable ? [r.number, r.title].filter(Boolean).join(" · ") : owner.text("flow.hidden") })), nodes, edges, truncated: flow.truncated, empty: flow.nodes.length < 2 });
+	const nodes: MapNode[] = [self, ...flow.nodes.filter((n) => n !== self)].map((n) => {
+		const r = byKey.get(n.key)!, long = `${r.typeText} · ${r.statusText}`;
+		// Gekürzter Text stünde im Widerspruch zum vorgelesenen Namen; Status und Datum stehen vollständig im Baum
+		return { id: n.key, name: n.readable && n.number ? n.number : r.typeText, detail: !n.readable ? owner.text("flow.hidden") : r.statusText && long.length <= 28 ? long : r.typeText, depth: n.depth, css: n.readable ? "" : "nxMapOff", inert: !n.readable };
+	});
+	const mapEdges: MapEdge[] = flow.edges.map((e) => ({ source: e.from, target: e.to, directed: true, label: e.items.length ? owner.text("flow.items", [String(e.items.length)]) : "" }));
+	const heads = ["flow.document", "flow.about", "status", "flow.date", "sal.net"].map((k) => owner.text(k));
+	owner.setJson("flow", { related: rows.filter((r) => r.depth !== 0).map((r) => ({ ...r, icon: `sap-icon://${FLOW_ICONS[r.type] ?? "document"}`, heading: r.readable ? [r.number, r.title].filter(Boolean).join(" · ") : owner.text("flow.hidden") })), tree, heads, nodes, edges: mapEdges, truncated: flow.truncated, empty: flow.nodes.length < 2 });
 }
 /** Stellt den Belegfluss in den Platz `filesHost`; geladen wird er danach mit `loadDocumentFlow`. */
 export async function addFlowSection(owner: BaseController) {
-	owner.setJson("flow", { rows: [], related: [], nodes: [], edges: [], empty: true });
+	owner.setJson("flow", { related: [], tree: [], heads: [], nodes: [], edges: [], empty: true });
 	(owner.byId("filesHost") as VBox).addItem(await owner.loadFragment({ name: "nexora.web.fragment.DocumentFlow", addToDependents: false }) as Control);
 }
+/** Auswahl in der Grafik */
 export function openFlowNode(owner: BaseController, key: string) {
-	const route = (owner.json("flow").getProperty("/rows") as Node[]).find((n) => n.key === key)?.route;
+	const route = (owner.json("flow").getProperty("/related") as Node[]).find((n) => n.key === key)?.route;
 	if (route) HashChanger.getInstance().setHash(route);
 }

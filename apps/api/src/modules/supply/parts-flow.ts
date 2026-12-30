@@ -96,7 +96,7 @@ export function stageOf(l: Pick<Line, "quantity" | "reserved" | "done" | "missin
 }
 
 /** Reserviert für den Auftrag, was da ist, und meldet den Rest als Bedarf. */
-async function coverOrder(c: Client, p: Principal, orderId: string, number: string, partnerId: string, note: string) {
+export async function coverOrder(c: Client, p: Principal, orderId: string, number: string, partnerId: string, note: string) {
   for (const s of (await c.query(
     `SELECT s.id, s.product_id, (s.open - s.reserved - s.on_order - s.requested)::text AS open, i.sourcing, i.needed_on::text AS needed_on, coalesce(b.merged_into_id, b.id) AS supplier_id
      FROM sales_item_supply s JOIN sales_item i ON i.id = s.id LEFT JOIN business_partner b ON b.id = i.supplier_id WHERE s.document_id = $1 AND s.open > s.reserved + s.on_order + s.requested ORDER BY s.product_id, s.id`, [orderId])).rows) {

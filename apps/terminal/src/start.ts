@@ -15,7 +15,7 @@ import { fit, S, type Screen } from "./screen.ts";
 
 /** Kopf der Anmeldung */
 export const signOnHead = (server: string) => ({ name: "NEXORA ONE", line: "Service und Warenwirtschaft", facts: [["Arbeitsplatz", hostname()], ["Server", new URL(server).host]] as [string, string][] });
-interface Seat { api: Api; stack: View[]; pin: boolean; name: string }
+interface Seat { api: Api; stack: View[]; pin: boolean; name: string; email: string }
 export class Desk {
   app: App;
   seats: Seat[] = [];
@@ -46,6 +46,7 @@ export class Desk {
       if (pick === undefined) continue;
       if (pick === "new") { if (!(await this.signIn()) && !this.seats.length) return app.onQuit(); continue; }
       if (pick === "gone") { this.seats = this.seats.filter((s) => s.api.session); continue; }
+      if ("ended" in pick) { const here = this.sit(pick.ended); this.expired(); await here; continue; }
       await this.sit(pick);
     }
   }
@@ -65,7 +66,7 @@ export class Desk {
     if (!who || !api.session) return false;
     saveConfig({ email: who });
     const old = this.seats.find((s) => s.name === api.session!.displayName && s.api.session?.tenant.id === api.session!.tenant.id);
-    if (old) { await old.api.logout(); old.api = api; this.seats = [...this.seats]; } else this.seats.push({ api, stack: [], pin: false, name: api.session.displayName });
+    if (old) { await old.api.logout(); old.api = api; old.email = who; this.seats = [...this.seats]; } else this.seats.push({ api, stack: [], pin: false, name: api.session.displayName, email: who });
     const seat = old ?? this.seats[this.seats.length - 1]!;
     seat.pin = await hasPin(api);
     await this.sit(seat);
@@ -95,13 +96,31 @@ export class Desk {
     void hasPin(seat.api).then((pin) => { seat.pin = pin; this.app.draw(); });
     this.back();
   }
-  private expired() { if (!this.now) return; this.seats = this.seats.filter((s) => s !== this.now); this.back(); }
+  /** Sitzung am Server zu Ende: Das Passwort genügt, alle offenen Fenster und Eingaben bleiben, wie sie sind */
+  private renewing = false;
+  private expired() { if (this.now && !this.renewing) { this.renewing = true; void this.renew(this.now).finally(() => { this.renewing = false; }); } }
+  private async renew(seat: Seat) {
+    const app = this.app; let code = false;
+    app.onHotkey = null;
+    const view = new FormView<boolean>("Anmeldung", [{ key: "password", label: "Passwort", kind: "secret", required: true }, { key: "code", label: "Sicherheitscode", max: 20, help: "Code aus der Authenticator-App", when: () => code }], async (v: Values) => {
+      try { await seat.api.login(seat.email, String(v.password), v.code ? String(v.code) : undefined); } catch (e) { if (e instanceof ServerError && e.code.startsWith("MFA")) code = true; throw e; }
+      return true;
+    }, "Weiterarbeiten");
+    const head = signOnHead(seat.api.base);
+    view.head = { ...head, facts: [["Angemeldet als", seat.name], ...head.facts] };
+    const ok = await app.open(view);
+    if (this.now !== seat) return;
+    if (ok) { app.onHotkey = (name) => hotkey(app, name); void this.pulse.refresh(app); app.say("Wieder angemeldet. Bitte den letzten Schritt noch einmal auslösen.", "good"); return; }
+    this.seats = this.seats.filter((s) => s !== seat); seat.api.session = null; this.back();
+  }
 }
 const hasPin = async (api: Api): Promise<boolean> => (api.may("cash.sell") ? (await api.get<{ set: boolean }>("/api/v1/cash/pin").catch(() => ({ set: false }))).set : false);
 
+/** `ended`: die Sitzung am Server ist inzwischen abgelaufen, die offenen Fenster warten noch */
+type Unlocked = Seat | "new" | "gone" | { ended: Seat };
 /** Gesperrter Bildschirm: Nummer, dann PIN – oder das Passwort, solange keine PIN festgelegt ist */
-class LockView implements View<Seat | "new" | "gone"> {
-  title = "Gesperrt"; seats: Seat[]; who: Seat | null; line = new Line(); done?: (r: Seat | "new" | "gone" | undefined) => void;
+class LockView implements View<Unlocked> {
+  title = "Gesperrt"; seats: Seat[]; who: Seat | null; line = new Line(); done?: (r: Unlocked | undefined) => void;
   constructor(seats: Seat[]) { this.seats = seats; this.who = seats.length === 1 ? seats[0]! : null; }
   keys() { return this.who ? [{ key: "enter", label: "Entsperren" }, ...(this.seats.length > 1 ? [{ key: "esc", label: "Andere Person" }] : []), { key: "f2", label: "Neu anmelden" }] : [{ key: "1-9", label: "Person" }, { key: "f2", label: "Neu anmelden" }]; }
   draw(s: Screen) {
@@ -118,13 +137,15 @@ class LockView implements View<Seat | "new" | "gone"> {
     const seat = this.who, secret = this.line.value;
     if (!secret) return;
     this.line.set("");
-    let gone = false;
+    let gone = false, ended = false;
     const ok = await app.run(async () => {
       try { await (seat.pin ? seat.api.call("POST", "/api/v1/cash/unlock", { pin: secret }) : seat.api.call("POST", "/api/v1/me/confirm", { password: secret })); return true; } catch (e) {
-        if (e instanceof ServerError && e.status === 401 && ["AUTH_REQUIRED", "CASH_PIN_BLOCKED"].includes(e.code)) { gone = true; seat.api.session = null; throw new ServerError(401, "GONE", "Die Anmeldung ist beendet. Bitte neu anmelden."); }
+        if (e instanceof ServerError && e.code === "AUTH_REQUIRED") { ended = true; return false; }
+        if (e instanceof ServerError && e.code === "CASH_PIN_BLOCKED") { gone = true; seat.api.session = null; throw new ServerError(401, "GONE", "Die Anmeldung ist beendet. Bitte neu anmelden."); }
         throw e;
       }
     });
+    if (ended) return app.close(this, { ended: seat });
     if (gone) return app.close(this, "gone" as const);
     if (ok) app.close(this, seat);
   }

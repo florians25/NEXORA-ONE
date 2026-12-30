@@ -100,12 +100,34 @@ describe("Annahme", () => {
     const { id } = await ok(tech.call("POST", `${R}/repairs`, { partnerId: ticket.partner_id, taskId: ticket.id, ...intake }));
     const flow = await ok(nord.get(`${R}/document-flow/repair/${id}`), 200);
     expect(flow.nodes.map((n: Json) => n.type).sort()).toEqual(["repair", "ticket"]);
+    // Der Kunde findet beides gegenseitig, aber nur mit Zugriff auf das Anliegen
+    const buyer = ticket.partner_id === bakery ? mara : voss, other = buyer === mara ? voss : mara;
+    expect((await ok(buyer.get(`${R}/portal/repairs/${id}`), 200)).ticket).toMatchObject({ id: ticket.id, title: expect.stringContaining("Kasse") });
+    const linked = await ok(buyer.get(`${R}/portal/tickets/${ticket.id}/repairs`), 200);
+    expect(linked.value).toMatchObject([{ id, status: "registered" }]);
+    expect(Object.keys(linked.value[0])).not.toContain("internalNote");
+    expect([(await other.get(`${R}/portal/tickets/${ticket.id}/repairs`)).status, (await tech.get(`${R}/portal/tickets/${ticket.id}/repairs`)).status]).toEqual([404, 403]);
     expect((await books.call("POST", `${R}/repairs`, { partnerId: bakery, ...intake })).status).toBe(403);
     expect((await books.get(`${R}/repairs/${id}`)).status).toBe(200);
   });
 });
 
 describe("Reparatur mit Voranschlag, Freigabe, Teilen, Qualitätsprüfung und Abrechnung", () => {
+  test("ohne Voranschlag und Limit genügt der Auftrag: Teil entnehmen, reparieren, prüfen, abrechnen", async () => {
+    const part = await product();
+    await opening(part, "1");
+    const id = await diagnosed();
+    const line = await ok(post(tech, `repairs/${id}/parts`, { productId: part, quantity: "1" }));
+    expect((await load(id)).approval).toMatchObject({ source: "order", limit: null, authorised: true, overBudget: false });
+    await ok(status(id, "in_repair"), 200);
+    await ok(post(tech, `repair-parts/${line.id}/issue`, { operationId: randomUUID(), quantity: "1", locationId: main }));
+    await ok(patch(id, { workSummary: "Teil getauscht" }), 200);
+    await ok(status(id, "quality"), 200); await ok(status(id, "ready"), 200);
+    const done = await load(id);
+    expect([done.status, done.outcome]).toEqual(["ready", "repaired"]);
+    expect(Number(done.net)).toBeGreaterThan(0);
+    expect(done.estimates).toEqual([]);
+  });
   test("Hauptablauf vom Portal bis zum Fakturavorrat", async () => {
     const part = await product();
     await opening(part, "2");
@@ -113,10 +135,10 @@ describe("Reparatur mit Voranschlag, Freigabe, Teilen, Qualitätsprüfung und Ab
     const planned = await ok(post(tech, `repairs/${id}/parts`, { productId: part, quantity: "1" }));
     expect([planned.reserved, planned.requested]).toEqual(["1.000", "0"]);
     const [line] = (await load(id)).parts;
-    // Ohne Freigabe bleibt das Teil im Regal und die Reparatur beginnt nicht
-    expect(await code(post(tech, `repair-parts/${line.id}/issue`, { operationId: randomUUID(), quantity: "1", locationId: main }))).toEqual([409, "REPAIR_NOT_AUTHORISED"]);
-    expect(await code(status(id, "in_repair"))).toEqual([409, "REPAIR_NOT_AUTHORISED"]);
     await estimate(id, [{ productId: work, quantity: "1", unitPrice: "92" }, { productId: part, quantity: "1", unitPrice: "80" }]);
+    // Solange der Voranschlag auf Antwort wartet, bleibt das Teil im Regal und die Reparatur beginnt nicht
+    expect(await code(post(tech, `repair-parts/${line.id}/issue`, { operationId: randomUUID(), quantity: "1", locationId: main }))).toEqual([409, "STATE_INVALID"]);
+    expect(await code(status(id, "in_repair"))).toEqual([409, "REPAIR_NOT_AUTHORISED"]);
 
     // Kunde sieht und entscheidet genau die Fassung mit der Prüfsumme
     const seen = await ok(mara.get(`${R}/portal/repairs/${id}`), 200);
@@ -149,7 +171,7 @@ describe("Reparatur mit Voranschlag, Freigabe, Teilen, Qualitätsprüfung und Ab
     await ok(status(id, "in_repair", { note: "Lüfter läuft unrund" }), 200);
     await ok(status(id, "quality"), 200);
     await ok(status(id, "ready"), 200);
-    expect(await billed(id)).toEqual([{ name: "Werkstattarbeit", net: "73.50", status: "open", source: "repair_labor", key: "g0" }, { name: expect.stringContaining("Ersatzteil"), net: "80.00", status: "open", source: "repair_part", key: "g0" }]);
+    expect(await billed(id)).toEqual([{ name: "Werkstattarbeit", net: "92.00", status: "open", source: "repair_estimate_item", key: "g0" }, { name: expect.stringContaining("Ersatzteil"), net: "80.00", status: "open", source: "repair_part", key: "g0" }]);
 
     // Nach der Freigabe ruht der Inhalt; Wiederöffnen storniert und rechnet neu ab
     expect(await code(post(tech, `repairs/${id}/labor`, { minutes: 5 }))).toEqual([409, "REPAIR_SETTLED"]);
@@ -159,7 +181,7 @@ describe("Reparatur mit Voranschlag, Freigabe, Teilen, Qualitätsprüfung und Ab
     expect((await billed(id)).map((b) => b.status)).toEqual(["cancelled", "cancelled"]);
     await ok(status(id, "quality"), 200);
     await ok(status(id, "ready"), 200);
-    expect((await billed(id)).filter((b) => b.status === "open").map((b) => [b.net, b.key])).toEqual([["73.50", "g1"], ["80.00", "g1"]]);
+    expect((await billed(id)).filter((b) => b.status === "open").map((b) => [b.net, b.key])).toEqual([["92.00", "g1"], ["80.00", "g1"]]);
 
     // Übergabe mit Unterschrift, danach Abschluss erst ohne offene Altteile
     expect(await code(status(id, "handed_over"))).toEqual([409, "TRANSITION_INVALID"]);
@@ -173,7 +195,7 @@ describe("Reparatur mit Voranschlag, Freigabe, Teilen, Qualitätsprüfung und Ab
     await ok(post(tech, `repair-old-parts/${old.id}/settle`, { note: "zurückgesendet" }), 200);
     await ok(status(id, "closed"), 200);
     const full = await load(id, nord);
-    expect(full).toMatchObject({ status: "closed", outcome: "repaired", progress: 100, net: "153.50", costs: { labor: "34.50", parts: "50.00", total: "84.50" } });
+    expect(full).toMatchObject({ status: "closed", outcome: "repaired", progress: 100, net: "172.00", costs: { labor: "34.50", parts: "50.00", total: "84.50" } });
     expect(await load(id)).not.toHaveProperty("costs"); // Technik sieht keine Kosten
   });
 
@@ -309,6 +331,7 @@ describe("Aufwand über dem angenommenen Voranschlag", () => {
     const id = await diagnosed();
     await estimate(id, [{ productId: flatRate, quantity: "1", unitPrice: "80" }]);
     await accepted(id);
+    await ok(patch(id, { estimateBilling: "effort" }), 200);
     const decide = (decision: string) => ok(nord.call("POST", `${R}/time-entries/${entry.id}/decision`, { decision, note: "Prüfung" }, any), 204);
     await decide("release");
     await ok(post(tech, `repairs/${id}/labor`, { timeEntryId: entry.id }));
@@ -364,12 +387,58 @@ describe("Reparatur in der Abrechnung", () => {
     expect(inv.items.map((x: Json) => x.description.split("\n")[1])).toEqual(["Ihre Bestellung: PO-4711", "Ihre Bestellung: PO-4712"]);
   });
 
-  test("erfasste Arbeitszeit geht den zugesagten Leistungen vor", async () => {
+  test("Weiterführung: vereinbarte Leistungen gelten, Zeit zählt dagegen, Mehrzeit warnt und wird nur auf Wunsch berechnet", async () => {
+    const id = await diagnosed(), hours = [{ productId: work, quantity: "2", unitPrice: "90" }];
+    await ok(post(tech, `repairs/${id}/charges`, { kind: "external", name: "Vorprüfung", amount: "20" }));
+    await estimate(id, hours);
+    const e = (await load(id)).estimates[0];
+    await ok(post(tech, `repair-estimates/${e.id}/decision`, { decision: "accept", name: "Mara Lindental", sha256: e.sha256, channel: "phone" }), 200);
+    const book = (minutes: number) => ok(post(tech, `repairs/${id}/labor`, { minutes, description: "Getauscht" }));
+    expect(await book(30)).toMatchObject({ time: { planned: 120, booked: 30, excess: 0 } });
+    // Was schon vor dem Voranschlag erfasst war, steckt in ihm; Späteres kommt hinzu
+    expect(await load(id)).toMatchObject({ net: "180.00", costLines: [{ kind: "agreed", net: "180.00" }], estimateState: { mode: "agreed", plannedMinutes: 120, bookedMinutes: 30, excessMinutes: 0, agreed: "180.00", current: "180.00" } });
+    await ok(post(tech, `repairs/${id}/charges`, { kind: "shipping", name: "Versand", amount: "9" }));
+    expect(await book(150)).toMatchObject({ time: { planned: 120, booked: 180, excess: 60 } });
+    expect(await load(id)).toMatchObject({ net: "189.00", estimateState: { excessMinutes: 60, rows: [{ kind: "work", agreed: "180.00", current: "180.00", over: false }, { kind: "other", agreed: "0.00", current: "9.00", over: true }] } });
+    // Ein Hinweis je Voranschlag, nicht je Buchung
+    await sys.worker.drain(); await book(15); await sys.worker.drain();
+    const told = await all("SELECT data FROM notification WHERE event = 'estimate_overrun' AND data->>'route' = $1 AND data ? 'minutes'", [`workshop/repairs/${id}`]);
+    expect(told.map((n) => n.data.minutes)).toEqual([60]);
+
+    expect((await patch(id, { estimateBilling: "irgendwie" })).status).toBe(400);
+    await ok(patch(id, { estimateBilling: "agreed_plus" }), 200);
+    const plus = await load(id);
+    expect(plus.costLines).toMatchObject([{ kind: "agreed", net: "180.00" }, { kind: "labor", name: "Werkstattarbeit über dem Voranschlag", quantity: "1.000" }, { kind: "labor", quantity: "0.250" }, { kind: "charge", net: "9.00" }]);
+    expect(Number(plus.net)).toBeGreaterThan(189);
+    // Mehr als zugesagt verlangt vor der Endprüfung eine neue Freigabe; wie angenommen geht es weiter
+    await ok(patch(id, { workSummary: "Getauscht", estimateBilling: "agreed" }), 200);
+    const [shipping] = (await load(id)).charges.filter((x: Json) => x.name === "Versand");
+    await ok(tech.call("DELETE", `${R}/repair-charges/${shipping.id}`, undefined, any), 204);
+    if ((await load(id)).status !== "in_repair") await ok(status(id, "in_repair"), 200);
+    await ok(status(id, "quality"), 200); await ok(status(id, "ready"), 200);
+    expect((await billed(id)).map((b) => [b.net, b.source])).toEqual([["180.00", "repair_estimate_item"]]);
+  });
+  test("Zeiten aus der Zeiterfassung werden neben dem Voranschlag nicht noch einmal berechnet", async () => {
+    const order = await one("SELECT id, partner_id FROM service_order WHERE title LIKE 'Bondrucker%'"), type = await one("SELECT id FROM activity_type WHERE tenant_id = $1 AND name = 'Installation'", [tenant]);
+    const entry = await one("INSERT INTO time_entry (tenant_id, user_id, partner_id, order_id, activity_type_id, billable, status, source, day, work_seconds) VALUES ($1,$2,$3,$4,$5,true,'recorded','manual',(now() AT TIME ZONE 'Europe/Berlin')::date,1800) RETURNING id", [tenant, alex, order.partner_id, order.id, type.id]);
+    await ok(nord.call("POST", `${R}/time-entries/${entry.id}/decision`, { decision: "release" }, any), 204);
+    const open = async () => (await one("SELECT coalesce(sum(net_amount), 0)::text AS n FROM billable_item WHERE source_type = 'time_entry' AND source_id = $1 AND status <> 'cancelled'", [entry.id])).n;
+    expect(Number(await open())).toBeGreaterThan(0);
+    const id = await finished();
+    await ok(status(id, "in_repair", { note: "Nacharbeit" }), 200);
+    await ok(post(tech, `repairs/${id}/labor`, { timeEntryId: entry.id }));
+    expect((await load(id)).net).toBe("180.00");
+    await ok(status(id, "quality"), 200); await ok(status(id, "ready"), 200);
+    expect(Number(await open())).toBe(0);
+    expect((await group(id)).openNet).toBe("180.00");
+  });
+  test("auf Wunsch nach gebuchter Zeit: erfasste Arbeitszeit geht den zugesagten Leistungen vor", async () => {
     const id = await diagnosed();
     await estimate(id, [{ productId: work, quantity: "2", unitPrice: "90" }]);
     const e = (await load(id)).estimates[0];
     await ok(post(tech, `repair-estimates/${e.id}/decision`, { decision: "accept", name: "Mara Lindental", sha256: e.sha256, channel: "phone" }), 200);
     expect((await load(id)).net).toBe("180.00");
+    await ok(patch(id, { estimateBilling: "effort" }), 200);
     await ok(post(tech, `repairs/${id}/labor`, { minutes: 30, description: "Getauscht" }));
     expect((await load(id)).costLines).toMatchObject([{ kind: "labor", quantity: "0.500" }]);
   });
@@ -675,7 +744,7 @@ describe("Übersicht und Trennung", () => {
     expect(a.finished).toBe(a.rows.length);
     expect(a.totals.withoutCost).toBe(0);
     const main1 = a.rows.find((r: Json) => r.number === "7000001");
-    expect(main1).toMatchObject({ revenue: "334.00", cost: "185.50", result: "148.50" });
+    expect(main1).toMatchObject({ revenue: "357.00", cost: "185.50", result: "171.50" });
     const t = await ok(tech.get(`${R}/repairs/analytics?from=${from}&to=${to}`), 200);
     expect(t).not.toHaveProperty("totals");
     expect(t.rows[0]).not.toHaveProperty("cost");

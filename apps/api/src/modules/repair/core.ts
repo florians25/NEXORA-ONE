@@ -14,12 +14,15 @@ import { actorName, openReservations, releaseReservation, today } from "../suppl
 
 // Gemeinsame Bausteine der Werkstatt: Auftrag sperren, Lage ermitteln, Status führen, Kosten und Abrechnung aus einer Quelle.
 
+export const ESTIMATE_BILLING = ["agreed", "agreed_plus", "effort"] as const;
+export type EstimateBilling = (typeof ESTIMATE_BILLING)[number];
+
 export interface RepairRow {
   id: string; version: number; number: string; partner_id: string; site_id: string | null; contact_id: string | null; task_id: string | null; ci_id: string | null; contract_id: string | null; service_order_id: string | null;
   device_name: string; manufacturer: string; model: string; serial_number: string; serial_missing_reason: string; owner_name: string; symptom: string; accessories: string; condition: string;
   backup_duty: string | null; access_duty: string | null; vault_reference: string; internal_note: string; priority: number; assignee_id: string | null; storage_place: string; customer_order_no: string; customer_user: string; customer_cost_center: string; received_at: Date | null; desired_on: string | null; promised_on: string | null;
   status: RepairStatus; outcome: RepairOutcome | null; fault_code_id: string | null; diagnosis: string; work_summary: string; billing: RepairBilling; billing_reason: string; flat_price: string | null; diagnosis_fee: string; fee_credited: boolean; rework_of_id: string | null; pickup_reminded_at: Date | null; pickup_reminders: number;
-  budget_limit: string | null; billing_generation: number; released_by_name: string; released_at: Date | null; finished_at: Date | null; closed_at: Date | null; ci_status_before: string; created_by_name: string; created_at: Date;
+  estimate_billing: EstimateBilling | null; budget_limit: string | null; billing_generation: number; released_by_name: string; released_at: Date | null; finished_at: Date | null; closed_at: Date | null; ci_status_before: string; created_by_name: string; created_at: Date;
 }
 const ORDER = "SELECT *, desired_on::text AS desired_on, promised_on::text AS promised_on, flat_price::text AS flat_price, diagnosis_fee::text AS diagnosis_fee, budget_limit::text AS budget_limit FROM repair_order";
 export async function loadRepair(c: Client, id: string): Promise<RepairRow> {
@@ -65,6 +68,7 @@ export async function ownCosts(c: Client, orderId: string): Promise<{ labor: str
 export async function costLines(c: Client, o: RepairRow, outcome: RepairOutcome | null = null): Promise<CostLine[]> {
   if (FREE_BILLING.includes(o.billing)) return [];
   const day = await today(c), lines: CostLine[] = [];
+  let included: Date | null = null;
   const flat = (kind: CostLine["kind"], type: string, name: string, amount: string, cost: string | null = null): CostLine =>
     ({ kind, source: { type, id: o.id }, productId: null, name, quantity: "1", unit: "Pauschale", unitCode: "C62", unitPrice: amount, net: lineAmount("1", amount), taxClass: "standard", cost, day });
   const fee = () => { if (!isZero(o.diagnosis_fee)) lines.push(flat("diagnosis", "repair_diagnosis", "Diagnosepauschale", o.diagnosis_fee)); };
@@ -72,19 +76,31 @@ export async function costLines(c: Client, o: RepairRow, outcome: RepairOutcome 
   if (o.billing === "flat") lines.push(flat("flat", "repair_flat", "Reparaturpauschale", o.flat_price!));
   else {
     if (!o.fee_credited) fee();
-    for (const l of (await c.query("SELECT id, kind, description, minutes, hourly_rate::text, round(cost_rate * minutes / 60, 2)::text AS cost, work_on::text AS day FROM repair_labor WHERE order_id = $1 AND time_entry_id IS NULL ORDER BY work_on, created_at, id", [o.id])).rows) {
+    const work = await agreedWork(c, o), fixed = work && work.mode !== "effort", known = (await ownCosts(c, o.id)).labor;
+    const agreed = (x: AgreedWork["items"][number], cost: string | null = null) => lines.push({ kind: "agreed", source: { type: "repair_estimate_item", id: x.id }, productId: x.product_id, name: x.name, quantity: x.quantity, unit: x.unit, unitCode: x.unit_code, unitPrice: x.unit_price, net: x.net, taxClass: x.tax_class, cost, day });
+    // Wie angenommen: Die Leistungen stehen fest, gebuchte Zeit zählt nur dagegen. Ihre eigenen Kosten trägt die erste Leistung
+    if (fixed) work.items.filter(isService).forEach((x, i) => agreed(x, i ? "0.00" : work.booked ? known : null));
+    included = fixed ? work.at : null;
+    let covered = fixed ? work.planned ?? Infinity : 0;
+    for (const l of (await c.query(`SELECT id, minutes, hourly_rate::text, cost_rate::text, round(cost_rate * minutes / 60, 2)::text AS cost, work_on::text AS day FROM repair_labor WHERE order_id = $1 ${fixed ? "" : "AND time_entry_id IS NULL"} ORDER BY work_on, created_at, id`, [o.id])).rows) {
+      const inside = Math.min(covered, l.minutes);
+      covered -= inside; l.minutes -= inside;
+      if (!l.minutes || (fixed && work.mode === "agreed")) continue;
+      if (fixed) l.cost = "0.00";
       const price = priceMinutes(l.minutes, l.hourly_rate ?? "0");
       lines.push({
-        kind: "labor", source: { type: "repair_labor", id: l.id }, productId: null, name: "Werkstattarbeit", quantity: price.quantity, unit: price.unit === "h" ? "Std." : "Pauschale", unitCode: price.unit === "h" ? "HUR" : "C62", unitPrice: price.unitPrice,
+        kind: "labor", source: { type: "repair_labor", id: l.id }, productId: null, name: fixed ? "Werkstattarbeit über dem Voranschlag" : "Werkstattarbeit", quantity: price.quantity, unit: price.unit === "h" ? "Std." : "Pauschale", unitCode: price.unit === "h" ? "HUR" : "C62", unitPrice: price.unitPrice,
         net: price.amount, taxClass: "standard", cost: l.cost, day: l.day, ...(l.hourly_rate === null ? { blocked: "Stundensatz der Werkstatt fehlt" } : {}),
       });
     }
     // Ohne erfasste Arbeitszeit und Fremdleistung gelten die Dienstleistungen des angenommenen Voranschlags; sonst fehlte die Arbeit auf der Rechnung. Versand kommt hinzu, alles andere ersetzt sie
-    if (!(await c.query("SELECT 1 FROM repair_labor WHERE order_id = $1 UNION ALL SELECT 1 FROM repair_charge WHERE order_id = $1 AND kind <> 'shipping' LIMIT 1", [o.id])).rowCount)
-      for (const x of (await c.query(
-        `SELECT i.id, i.product_id, i.name, i.unit, i.quantity::text, i.unit_price::text, i.net_amount::text AS net, i.tax_class, coalesce(p.unit_code, 'C62') AS unit_code FROM repair_estimate_item i LEFT JOIN product p ON p.id = i.product_id
-         WHERE i.kind IN ('labor', 'flat') AND i.estimate_id = (SELECT id FROM repair_estimate WHERE order_id = $1 AND status = 'accepted' ORDER BY revision DESC LIMIT 1) ORDER BY i.position`, [o.id])).rows)
-        lines.push({ kind: "agreed", source: { type: "repair_estimate_item", id: x.id }, productId: x.product_id, name: x.name, quantity: x.quantity, unit: x.unit, unitCode: x.unit_code, unitPrice: x.unit_price, net: x.net, taxClass: x.tax_class, cost: null, day });
+    if (work && !fixed && !(await c.query("SELECT 1 FROM repair_labor WHERE order_id = $1 UNION ALL SELECT 1 FROM repair_charge WHERE order_id = $1 AND kind <> 'shipping' LIMIT 1", [o.id])).rowCount) for (const x of work.items.filter(isService)) agreed(x);
+    // Ware ohne Bestandsführung wird nicht zum Teil der Reparatur; vereinbart ist sie trotzdem
+    const loose = work?.items.filter((x) => x.kind === "part" && !x.stocked) ?? [];
+    if (loose.length) {
+      const planned = new Set((await c.query("SELECT product_id FROM repair_part WHERE order_id = $1", [o.id])).rows.map((x) => x.product_id as string));
+      for (const x of loose) if (!planned.has(x.product_id ?? "")) agreed(x);
+    }
     for (const x of (await c.query(
       `SELECT s.id, s.product_id, s.name, s.unit, s.unit_price::text, (CASE WHEN $2 THEN s.issued ELSE greatest(s.quantity, s.issued) END)::text AS quantity, p.unit_code, p.tax_class,
               (SELECT CASE WHEN count(*) = count(m.unit_cost) THEN coalesce(sum(round(CASE WHEN m.kind = 'issue_return' THEN -m.quantity ELSE m.quantity END * m.unit_cost, 2)), 0) END FROM stock_movement m
@@ -94,14 +110,37 @@ export async function costLines(c: Client, o: RepairRow, outcome: RepairOutcome 
         kind: "part", source: { type: "repair_part", id: x.id }, productId: x.product_id, name: x.name, quantity: x.quantity, unit: x.unit, unitCode: x.unit_code, unitPrice: x.unit_price, net: lineAmount(x.quantity, x.unit_price), taxClass: x.tax_class, cost: x.cost, day,
       });
   }
-  for (const x of (await c.query("SELECT id, name, amount::text, cost_amount::text, charge_on::text AS day FROM repair_charge WHERE order_id = $1 ORDER BY charge_on, created_at, id", [o.id])).rows)
+  // Was vor dem Voranschlag erfasst war, floss in ihn ein; später kommt es hinzu
+  for (const x of (await c.query("SELECT id, name, amount::text, cost_amount::text, charge_on::text AS day FROM repair_charge WHERE order_id = $1 AND ($2::timestamptz IS NULL OR created_at > $2) ORDER BY charge_on, created_at, id", [o.id, included])).rows)
     if (!isZero(x.amount)) lines.push({ ...flat("charge", "repair_charge", x.name, x.amount, x.cost_amount), source: { type: "repair_charge", id: x.id }, day: x.day });
   return lines;
 }
+/** Der angenommene Voranschlag und die Zeit dagegen. `services`: vereinbarte Leistungen; `planned`: Minuten daraus, null ohne Stundenposition. */
+export interface AgreedWork {
+  id: string; revision: number; at: Date; net: string; mode: EstimateBilling; planned: number | null; booked: number; excess: number;
+  items: { id: string; kind: string; product_id: string | null; name: string; unit: string; quantity: string; unit_price: string; net: string; tax_class: TaxClass; unit_code: string; stocked: boolean }[];
+}
+export const isService = (x: { kind: string }) => x.kind === "labor" || x.kind === "flat";
+export async function agreedWork(c: Client, o: RepairRow): Promise<AgreedWork | null> {
+  if (o.billing !== "effort") return null;
+  const e = (await c.query(`SELECT e.id, e.revision, e.created_at AS at, e.net_total::text AS net, (SELECT estimate_billing FROM repair_settings) AS preset, (SELECT coalesce(sum(minutes), 0)::int FROM repair_labor WHERE order_id = $1) AS booked
+    FROM repair_estimate e WHERE e.order_id = $1 AND e.status = 'accepted' ORDER BY e.revision DESC LIMIT 1`, [o.id])).rows[0];
+  if (!e) return null;
+  const items = (await c.query(
+    `SELECT i.id, i.kind, i.product_id, i.name, i.unit, i.quantity::text, i.unit_price::text, i.net_amount::text AS net, i.tax_class, coalesce(p.unit_code, 'C62') AS unit_code, coalesce(p.stocked, false) AS stocked
+     FROM repair_estimate_item i LEFT JOIN product p ON p.id = i.product_id WHERE i.estimate_id = $1 ORDER BY i.position`, [e.id])).rows as AgreedWork["items"];
+  const services = items.filter(isService), hours = services.filter((x) => x.unit_code === "HUR");
+  const planned = hours.length ? Math.round(hours.reduce((n, x) => n + Number(x.quantity) * 60, 0)) : null;
+  return { id: e.id, revision: e.revision, at: e.at, net: e.net, items, planned, booked: e.booked, excess: planned === null ? 0 : Math.max(0, e.booked - planned), mode: services.length ? o.estimate_billing ?? e.preset : "effort" };
+}
 export const netOf = (lines: Pick<CostLine, "net">[]) => add("0", ...lines.map((l) => l.net));
 
-export interface Approval { limit: string | null; source: "free" | "estimate" | "budget" | null; authorised: boolean; overBudget: boolean; total: string }
-/** Was der Kunde freigegeben hat: der zuletzt angenommene Voranschlag oder das Limit aus der Annahme, der höhere Betrag zählt. */
+export interface Approval { limit: string | null; source: "free" | "estimate" | "budget" | "order" | null; authorised: boolean; overBudget: boolean; total: string }
+/**
+ * Was der Kunde freigegeben hat: der zuletzt angenommene Voranschlag oder das Limit aus der Annahme, der höhere Betrag zählt.
+ * Ein Voranschlag ist freiwillig: Gibt es weder ihn noch ein Limit, genügt der Reparaturauftrag selbst (Quelle „order“, ohne Obergrenze).
+ * Ein verschickter oder abgelehnter Voranschlag hält dagegen auf, bis der Kunde zustimmt.
+ */
 export async function approval(c: Client, o: RepairRow): Promise<Approval> {
   const total = netOf(await costLines(c, o));
   if (FREE_BILLING.includes(o.billing)) return { limit: null, source: "free", authorised: true, overBudget: false, total };
@@ -109,6 +148,7 @@ export async function approval(c: Client, o: RepairRow): Promise<Approval> {
   const budget = o.budget_limit;
   const source = accepted !== undefined && (budget === null || compare(accepted, budget) >= 0) ? "estimate" : budget !== null ? "budget" : null;
   const limit = source === "estimate" ? accepted! : source === "budget" ? budget : null;
+  if (limit === null && !(await c.query("SELECT 1 FROM repair_estimate WHERE order_id = $1 AND status <> 'superseded'", [o.id])).rowCount) return { limit: null, source: "order", authorised: true, overBudget: false, total };
   const overBudget = limit !== null && compare(total, limit) > 0;
   return { limit, source, authorised: limit !== null && !overBudget, overBudget, total };
 }
@@ -143,6 +183,13 @@ async function settle(c: Client, p: Principal, o: RepairRow, outcome: RepairOutc
   // Zeiten, die gesondert berechnet werden, dürfen einer kostenlosen oder pauschalen Reparatur nicht unbemerkt angehängt sein
   if (o.billing !== "effort" && (await c.query(
     `SELECT 1 FROM repair_labor l JOIN billable_item b ON b.source_type = 'time_entry' AND b.source_id = l.time_entry_id WHERE l.order_id = $1 AND b.status <> 'cancelled' AND b.net_amount > 0 LIMIT 1`, [o.id])).rowCount) throw new AppError(409, "REPAIR_TIME_BILLED");
+  // Im angenommenen Voranschlag enthaltene Zeit wird nicht ein zweites Mal über die Zeiterfassung berechnet
+  const work = outcome === "repaired" ? await agreedWork(c, o) : null;
+  if (work && work.mode !== "effort") {
+    const { rows } = await c.query("SELECT b.id, b.status FROM repair_labor l JOIN billable_item b ON b.source_type = 'time_entry' AND b.source_id = l.time_entry_id WHERE l.order_id = $1 AND b.status <> 'cancelled' AND b.net_amount > 0", [o.id]);
+    if (rows.some((b) => ["drafted", "invoiced"].includes(b.status))) throw new AppError(409, "REPAIR_TIME_BILLED");
+    if (rows.length) { await cancelBillables(c, rows.map((b) => b.id)); await logEvent(c, p, o.id, "estimate", "Zeiten aus der Zeiterfassung sind im Voranschlag enthalten und werden nicht zusätzlich berechnet"); }
+  }
   for (const l of await costLines(c, o, outcome))
     await addBillable(c, p, {
       partnerId: o.partner_id, source: { ...l.source, key: `g${o.billing_generation}` }, reference: { type: "repair", id: o.id, label: o.number }, productId: l.productId, name: l.name, description: `Reparatur ${o.number}, ${o.device_name}${o.serial_number ? `, Seriennummer ${o.serial_number}` : ""}`.slice(0, 500),

@@ -57,6 +57,10 @@ export async function planEstimateParts(c: Client, p: Principal, o: RepairRow, a
 }
 /** Hinweise an andere schreibt nur der Hintergrunddienst */
 export async function onPartsToOrder(c: Client, job: Job) {
+  if (job.payload.order) {
+    const d = (await c.query("SELECT number, title FROM sales_document WHERE id = $1", [job.ref_id])).rows[0] as { number: string; title: string };
+    return notifyStaff(c, job.tenant_id, null, "purchase.write", "parts_to_order", `parts-to-order:${job.id}`, { ...d, count: job.payload.count, route: `sales-orders/${job.ref_id}` });
+  }
   const o = await loadRepair(c, job.ref_id!);
   await notifyStaff(c, job.tenant_id, null, "purchase.write", "parts_to_order", `parts-to-order:${job.id}`, { number: o.number, title: o.device_name, count: job.payload.count, route: `workshop/repairs/${o.id}` });
 }

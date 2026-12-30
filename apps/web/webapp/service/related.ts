@@ -1,3 +1,4 @@
+import HashChanger from "sap/ui/core/routing/HashChanger";
 import Button from "sap/m/Button";
 import CustomListItem from "sap/m/CustomListItem";
 import HBox from "sap/m/HBox";
@@ -38,7 +39,7 @@ export function addRelated(owner: BaseController, at: number, steps: NextStep[] 
 	const rail = owner.byId("rail") as VBox | undefined, step = steps.map((s) => `!!\${${s.model}>${s.path}}`);
 	const card = new VBox(owner.createId("relatedCard"), { renderType: "Bare", visible: `{= ${["${flow>/related/length} > 0", ...step].join(" || ")} }` }).addStyleClass("nxCard");
 	const list = new List(owner.createId("related"), { showSeparators: "None", growing: true, growingThreshold: 5, visible: "{= ${flow>/related/length} > 0 }", ariaLabelledBy: [owner.createId("relatedTitle")!] });
-	list.bindItems({ path: "flow>/related", templateShareable: false, template: relatedRow("flow", (event) => owner.onFlowNode({ getParameter: () => event.getSource().getBindingContext("flow")!.getProperty("key") as string } as never)) });
+	list.bindItems({ path: "flow>/related", templateShareable: false, template: relatedRow("flow", (event) => { const route = event.getSource().getBindingContext("flow")!.getProperty("route") as string | null; if (route) HashChanger.getInstance().setHash(route); }) });
 	card.addItem(new Title(owner.createId("relatedTitle"), { text: owner.text("rel.title"), level: "H2" }));
 	card.addItem(list);
 	card.addItem(new Text({ text: "{i18n>flow.truncated}", visible: "{= !!${flow>/truncated} }" }).addStyleClass("nxMuted"));

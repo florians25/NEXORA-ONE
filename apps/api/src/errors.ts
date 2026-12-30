@@ -560,7 +560,7 @@ const MESSAGES: Record<string, [de: string, en: string]> = {
   REPAIR_ACTIVE: ["Für dieses Gerät läuft bereits eine Reparatur.", "A repair for this device is already in progress."],
   REPAIR_NO_RECIPIENT: ["Zu diesem Kunden ist keine E-Mail-Adresse hinterlegt.", "No email address is stored for this customer."],
   REPAIR_MAIL_OFF: ["Der E-Mail-Versand ist ausgeschaltet. Es wurde keine Erinnerung verschickt.", "Email delivery is switched off. No reminder was sent."],
-  REPAIR_NOT_AUTHORISED: ["Es fehlt die Freigabe des Kunden: ein angenommener Voranschlag oder ein Freigabelimit.", "Customer approval is missing: an accepted estimate or an approved limit."],
+  REPAIR_NOT_AUTHORISED: ["Der Voranschlag ist noch nicht angenommen. Bitte die Entscheidung des Kunden abwarten oder ein Freigabelimit eintragen.", "The estimate has not been accepted yet. Wait for the customer’s decision or enter an approved limit."],
   REPAIR_BUDGET: ["Die Kosten liegen über dem freigegebenen Betrag. Bitte senden Sie einen neuen Voranschlag.", "The cost exceeds the approved amount. Please send a new estimate."],
   REPAIR_ESTIMATE_MISSING: ["Es gibt keinen offenen Voranschlag.", "There is no pending estimate."],
   REPAIR_ESTIMATE_EMPTY: ["Der Voranschlag enthält keine Positionen.", "The estimate has no items."],

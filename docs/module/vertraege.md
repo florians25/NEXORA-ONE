@@ -75,7 +75,7 @@ Verbraucher sind Geschäftspartner der Art `person`. Die Regel gilt für Verträ
 | § 309 Nr. 9 a BGB | Hinweis bei mehr als zwei Jahren Erstlaufzeit |
 | § 309 Nr. 9 b BGB | feste Verlängerung wird nicht angewandt, der Vertrag läuft unbefristet weiter |
 | § 309 Nr. 9 c BGB | höchstens ein Monat Kündigungsfrist |
-| § 312k BGB | Hinweis; eine Kündigungsschaltfläche ist nötig, sobald Verträge online abgeschlossen werden können. Privatkunden können im Portal nichts Kostenpflichtiges annehmen oder bestellen. |
+| § 312k BGB | Hinweis; eine Kündigungsschaltfläche ist nötig, sobald Verträge online abgeschlossen werden können. Privatkunden können im Portal nur Kostenvoranschläge annehmen, sonst nichts Kostenpflichtiges. |
 
 Die Aktivierung verlangt eine bestätigte Prüfung der Hinweise. Das ersetzt keine Rechtsberatung.
 

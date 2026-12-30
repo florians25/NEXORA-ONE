@@ -82,7 +82,7 @@ UBL wird beim Empfang gelesen und mit KoSIT geprüft (EN 16931, am 27.12.2026 dr
 | Basiszins 2,27 % | Sekundärquelle | 01.01.2025 | sekundär | ebenda |
 | Laufzeit, Verlängerung, Frist bei Verbrauchern | § 309 Nr. 9 a–c BGB | Verträge ab 01.03.2022 | ungeprüft | `packages/domain/test/contracts.test.ts` |
 | Kostenvoranschlag ohne Gewähr, Anzeige einer wesentlichen Überschreitung | § 649 BGB | Verträge ab 01.01.2018, zuvor § 650 BGB | ungeprüft | Hinweis im PDF, `apps/api/test/sales.test.ts`; interne Warnung ab einer Schwelle des Betriebs (Voreinstellung 15 %, keine Rechtsaussage), `estimate-overrun.spec.ts`; die Anzeige beim Kunden bleibt Aufgabe des Teams, **kein** automatischer Versand. Wortlaut und Schwelle rechtlich prüfen |
-| Bestell- und Kündigungsschaltfläche, Widerruf | §§ 312g, 312j, 312k BGB | – | ungeprüft | Privatkunden können aus der Ferne nichts Kostenpflichtiges annehmen oder bestellen (`CONSUMER_ONLINE`); `legal-2027.test.ts` |
+| Bestell- und Kündigungsschaltfläche, Widerruf | §§ 312g, 312j, 312k BGB | – | ungeprüft | Privatkunden können aus der Ferne nichts Kostenpflichtiges annehmen oder bestellen (`CONSUMER_ONLINE`). Ausnahme auf Weisung des Betreibers seit 30.12.2026: Kostenvoranschläge angemeldet im Portal, Schaltfläche „Zahlungspflichtig beauftragen“ und Hinweis auf den Widerruf; Widerrufsbelehrung und Widerrufsfunktion fehlen im System; `legal-2027.test.ts` |
 | Endpreise für Verbraucher | PAngV | 28.05.2022 | ungeprüft | Portal und Voranschlag nennen Bruttopreise; `legal-2027.test.ts` |
 
 Mahngebühren setzt das System nie automatisch an.

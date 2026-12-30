@@ -12,7 +12,7 @@ import { OPEN_APPROVALS } from "./desk/ticket-team.ts";
 import { model } from "./model.ts";
 import { addMembership, issueInvite } from "./provisioning.ts";
 import { homeExtras, portalOverviewRoutes } from "./portal-overview.ts";
-import { waitingRepairs } from "./repair/portal.ts";
+import { runningRepairs, waitingRepairs } from "./repair/portal.ts";
 import { assertVersion, idOf, idParams, uuid } from "./rest.ts";
 
 /** Wer Portalbenutzer verwaltet. Bewusst nicht `user.manage`: dieses Recht gilt für den ganzen Mandanten. */
@@ -112,6 +112,7 @@ export async function portalPlugin(app: FastifyInstance, { db, config }: { db: D
         openTickets: (await rows(`SELECT count(*)::int AS n FROM task t WHERE ${OPEN}`))[0].n as number,
         tickets: await rows(`SELECT t.id, t.number, t.title, t.type, t.status, t.wait_reason AS "waitReason", t.updated_at AS "updatedAt" FROM task t WHERE ${OPEN} ORDER BY t.updated_at DESC LIMIT 5`),
       } : {};
+      const running = may("repair.read") ? { repairs: await runningRepairs(c, p, 5) } : {};
       const appointments = may("order.read") ? {
         appointments: await rows(`SELECT o.id, o.number, o.title, a.starts_at AS "startsAt", a.ends_at AS "endsAt", a.customer_state AS "customerState", s.name AS site
           FROM appointment a JOIN service_order o ON o.id = a.order_id LEFT JOIN site s ON s.id = o.site_id
@@ -119,7 +120,7 @@ export async function portalPlugin(app: FastifyInstance, { db, config }: { db: D
       } : {};
       const devices = may("ci.read") ? { devices: (await rows("SELECT count(*)::int AS n FROM configuration_item WHERE present"))[0].n as number } : {};
       const invoices = may("invoice.read") ? { invoices: await elevated(c, p, () => customerOpenItems(c, p.partnerId, 5)) } : {};
-      return { waiting: [...waiting, ...repairs], ...tickets, ...appointments, ...devices, ...invoices, ...await homeExtras(c, p) };
+      return { waiting: [...waiting, ...repairs], ...tickets, ...running, ...appointments, ...devices, ...invoices, ...await homeExtras(c, p) };
     });
   });
 

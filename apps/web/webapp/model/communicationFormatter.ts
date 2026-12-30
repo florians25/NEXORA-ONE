@@ -48,6 +48,7 @@ function noticeText(this: Controller, event: string | null, data: Notice["data"]
 	if (event === "supplier_notice") return bundle(this).getText("comm.notice.supplier_notice", [data.partner, data.title])!;
 	if (event === "supplier_reply") return bundle(this).getText(data.reason === "review" ? "comm.notice.supplier_reply_check" : "comm.notice.supplier_reply", [data.actor])!;
 	if (event === "expense_refund") return bundle(this).getText("comm.notice.expense_refund", [financeFormatter.money(String(data.total ?? "")), financeFormatter.day(String(data.day ?? ""))])!;
+	if (event === "estimate_overrun" && data.minutes) return bundle(this).getText("comm.notice.estimate_time", [`${Math.floor(Number(data.minutes) / 60)}:${String(Number(data.minutes) % 60).padStart(2, "0")} h`])!;
 	if (event === "estimate_overrun") return data.percent ? bundle(this).getText("comm.notice.estimate_overrun", [data.percent])! : bundle(this).getText("comm.notice.estimate_overrun_plain")!;
 	if (event === "worktime_overtime") return bundle(this).getText(`comm.notice.worktime_${data.kind}`, [duration(Number(data.minutes)), monthText(String(data.month))])!;
 	if (event === "time_sheet_due") return bundle(this).getText("comm.notice.time_sheet_due", [monthText(String(data.month))])!;

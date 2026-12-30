@@ -4,7 +4,7 @@ import { request } from "nexora/ui/service/Api";
 import { Actions, Card, Facts, List, Meta, Muted, Page, Showall, Status } from "../components/base";
 import { SearchBox } from "../components/form";
 import { WAITING } from "../lib/areas";
-import { amount, appointment, dateTime, day, money, payState, relative, span, ticketStatus } from "../lib/format";
+import { amount, appointment, dateTime, day, money, payState, relative, repairStatus, span, ticketStatus } from "../lib/format";
 import { lookup, t } from "../lib/i18n";
 import { go } from "../lib/routes";
 import { may, session } from "../lib/session";
@@ -13,6 +13,7 @@ import { usePage } from "../lib/usePage";
 interface Home {
   waiting: { kind: string; id: string; title: string; number: string | null; startsAt: string | null; until: string | null }[];
   openTickets: number; tickets?: { id: string; title: string; number: string; status: string; waitReason: string | null; updatedAt: string }[];
+  repairs?: { count: number; value: { id: string; number: string; device: string; status: string; progress: number; promisedOn: string | null; waiting: boolean }[] };
   appointments?: { id: string; title: string; startsAt: string; endsAt: string; customerState: string; site: string | null }[];
   invoices?: { count: number; total: string; overdue: string; value: { invoiceId: string | null; number: string; state: string; dueOn: string; open: string }[] };
   provider: { name: string; phone: string; email: string };
@@ -50,6 +51,10 @@ export function HomePage() {
       <div className="nx-grid">
         {m.tickets && <Card><List title={`${t("por.openTickets")} (${m.openTickets})`} action={<Showall to="#/tickets" of={t("por.openTickets")}/>} items={m.tickets} empty={t("por.noOpenTickets")} to={(x) => `#/tickets/${x.id}`}>
           {(x) => <><strong>{x.title}</strong><Meta><Status {...ticketStatus(x.status, x.waitReason)}/><Muted>{x.number}</Muted><Muted>{relative(x.updatedAt)}</Muted></Meta></>}
+        </List></Card>}
+        {m.repairs && m.repairs.count > 0 && <Card><List title={`${t("por.repairsOpen")} (${m.repairs.count})`} action={<Showall to="#/repairs" of={t("por.repairsOpen")}/>} items={m.repairs.value} to={(x) => `#/repairs/${x.id}`}>
+          {(x) => <><strong>{x.device}</strong><Meta><Status {...repairStatus(x.status)}/>{x.waiting && x.status !== "waiting_approval" && <Status text={t("por.repair.waiting")} tone="warning"/>}<Muted>{x.number}</Muted>{x.promisedOn && x.status !== "ready" && <Muted>{`${t("por.repair.promised")} ${day(x.promisedOn)}`}</Muted>}</Meta>
+            <ProgressBar label={`${x.device}: ${repairStatus(x.status).text}`} hideLabel size="small" value={x.progress}/></>}
         </List></Card>}
         {m.appointments && <Card><List title={t("por.nextVisits")} action={<Showall to="#/visits" of={t("por.nextVisits")}/>} items={m.appointments} empty={t("por.noVisits")} to={(x) => `#/visits/${x.id}`}>
           {(x) => <><strong>{span(x.startsAt, x.endsAt)}</strong><span>{x.title}</span><Meta><Status {...appointment("planned", x.customerState, x.endsAt)}/>{x.site && <Muted>{x.site}</Muted>}</Meta></>}

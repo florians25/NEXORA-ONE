@@ -133,7 +133,7 @@ export async function decideEstimate(c: Client, p: Principal, estimateId: string
   if (e.status !== "sent") throw new AppError(409, "ESTIMATE_FINAL");
   if (d.decision === "accept" && e.valid < (await today(c))) throw new AppError(409, "ESTIMATE_EXPIRED");
   if ((await readPaper(c, "estimate", estimateId))?.sha256 !== d.sha256) throw new AppError(409, "ESTIMATE_OUTDATED");
-  if (d.decision === "accept" && (d.channel === "portal" || d.channel === "link")) await assertOnlineContract(c, o.partner_id);
+  if (d.decision === "accept" && d.channel === "link") await assertOnlineContract(c, o.partner_id);
   const status = d.decision === "accept" ? "accepted" : "rejected";
   // Eine neue Annahme löst die vorige ab; so gilt immer genau eine Freigabe
   if (d.decision === "accept") await c.query("UPDATE repair_estimate SET status = 'superseded' WHERE order_id = $1 AND status = 'accepted'", [o.id]);

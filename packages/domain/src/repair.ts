@@ -59,7 +59,7 @@ export interface RepairFacts {
   condition: string; accessories: string; symptom: string; diagnosis: string; workSummary: string;
   serialNumber: string; serialMissingReason: string;
   backupDuty: string | null; accessDuty: string | null;
-  /** Freigabe des Kunden liegt vor und deckt den aktuellen Stand */
+  /** Der Kunde hat zugestimmt, oder es gibt keinen Voranschlag, dem er zustimmen müsste; der aktuelle Stand ist gedeckt */
   authorised: boolean;
   /** Es gibt eine Freigabe, die erwarteten Kosten liegen aber darüber */
   overBudget: boolean;

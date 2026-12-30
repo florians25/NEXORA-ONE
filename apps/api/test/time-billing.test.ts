@@ -78,6 +78,43 @@ test("gibt Zeiten nach der Frist frei, lässt frische, zurückgenommene und ungl
   expect((await drafts()).rows).toEqual([{ status: "draft", number: null, net: "220.50", partner_id: bakery }]);
 });
 
+test("angenommener Kostenvoranschlag: Auftrag entsteht von selbst, die Leistung geht mit dem Serviceauftrag in den Entwurf, Zeit wird nicht doppelt berechnet", async () => {
+  const D = `${R}/sales/documents`, { product_id: productId } = await one("SELECT product_id FROM activity_type WHERE id = $1", [activity]);
+  const get = (id: string) => ok(nord.get(`${D}/${id}`)), tag = (d: { version: number }) => ({ "if-match": `W/"${d.version}"` });
+  const agreed = async (quantity: string) => {
+    const id = (await ok(nord.call("POST", `${O}/SalesDocuments`, { Kind: "quote", Estimate: true, PartnerID: bakery, Title: "Umzug" }), 201)).ID;
+    await ok(nord.call("PUT", `${D}/${id}/items`, { items: [{ kind: "item", productId, name: "Technikerstunde", quantity, unit: "Std.", unitCode: "HUR", unitPrice: "100", taxClass: "standard" }] }, tag(await get(id))));
+    await ok(nord.call("POST", `${D}/${id}/send`, { mail: false }, tag(await get(id))));
+    await ok(nord.call("POST", `${D}/${id}/decision`, { decision: "accept", name: "Mara Lindental", channel: "phone" }, tag(await get(id))));
+    const [order] = (await get(id)).orders, sales = await get(order.id);
+    const service = (await ok(nord.call("POST", `${D}/${order.id}/service-orders`, { title: "Umzug", items: [{ id: sales.items[0].id, quantity }] }, tag(sales)))).id as string;
+    return { order: order.id as string, service };
+  };
+  const finish = async (o: string) => { for (const body of [{ status: "in_progress" }, { status: "completed", workSummary: "Erledigt" }]) await ok(tech.call("POST", `${R}/service-orders/${o}/status`, body, { "if-match": `W/"${(await one("SELECT version FROM service_order WHERE id = $1", [o])).version}"` }), 204); };
+  const lines = async (order: string, service: string) => (await sys.owner.query("SELECT source_type, net_amount::text AS net, status FROM billable_item WHERE reference_id = ANY($1::uuid[]) ORDER BY source_type", [[order, service]])).rows;
+
+  // Im Rahmen: nur die vereinbarte Leistung, und zwar von selbst als Entwurf
+  const a = await agreed("2"), within = await book(a.service, 1);
+  await sys.worker.drain();
+  expect(await entry(within)).toMatchObject({ status: "released" });
+  expect(await lines(a.order, a.service)).toEqual([]);
+  expect((await get(a.order)).agreedTime).toMatchObject({ planned: 120, booked: 60, excess: 0 });
+  await finish(a.service);
+  await sys.worker.drain(); await sys.worker.drain();
+  expect(await lines(a.order, a.service)).toEqual([{ source_type: "sales_item", net: "200.00", status: "drafted" }]);
+  expect((await sys.owner.query("SELECT status, net_total::text AS net FROM invoice WHERE reference_id = $1", [a.order])).rows).toEqual([{ status: "draft", net: "200.00" }]);
+
+  // Darüber: Die Mehrzeit wartet auf eine Entscheidung, also entsteht kein Entwurf für sie
+  const b = await agreed("1");
+  await book(b.service, 1); await book(b.service, 1);
+  await sys.worker.drain();
+  expect(await lines(b.order, b.service)).toMatchObject([{ source_type: "time_entry", status: "blocked" }]);
+  expect(await get(b.order)).toMatchObject({ agreedTime: { planned: 60, booked: 120, excess: 60 }, overrun: { accepted: "100.00", current: "198.00", warn: true } });
+  await finish(b.service);
+  await sys.worker.drain(); await sys.worker.drain();
+  expect(await lines(b.order, b.service)).toMatchObject([{ source_type: "sales_item", net: "100.00" }, { source_type: "time_entry", net: "98.00", status: "blocked" }]);
+});
+
 test("Altbestand vor der Einführung wird nicht rückwirkend abgerechnet", async () => {
   const id = await book(await order(), 1);
   await sys.owner.query("UPDATE time_settings SET auto_since = now() + interval '1 minute' WHERE tenant_id = $1", [tenant]);

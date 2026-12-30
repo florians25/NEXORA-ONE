@@ -91,6 +91,7 @@ extension Repair {
         let limit = budgetLimit.flatMap(Quantity.decimal), total = Quantity.decimal(approval.total ?? "0") ?? 0
         (approval.limit, approval.source) = (budgetLimit, budgetLimit == nil ? nil : "budget")
         approval.overBudget = limit.map { total > $0 } ?? false
-        approval.authorised = limit != nil && !approval.overBudget
+        // Ohne Limit genügt der Auftrag selbst, solange kein Voranschlag auf Antwort wartet; das letzte Wort hat der Server
+        approval.authorised = (limit != nil || !open.estimate) && !approval.overBudget
     }
 }

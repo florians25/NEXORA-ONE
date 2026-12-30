@@ -53,7 +53,7 @@ extension Workspace {
                 id: o.createdID, version: 1, number: o.result?.number ?? "", status: received ? "received" : "registered", outcome: nil, progress: 0, partnerId: partner, partnerName: self.partner(partner)?.name ?? o.label ?? "", siteName: nil, contactName: nil,
                 assigneeName: c.data["assigneeId"]?.stringValue == user.id ? user.name : nil, taskNumber: ticket(c.data["taskId"]?.stringValue)?.number, ciId: c.data["ciId"]?.stringValue, assigneeId: c.data["assigneeId"]?.stringValue,
                 deviceName: "", manufacturer: "", model: "", serialNumber: "", serialMissingReason: "", symptom: "", accessories: "", condition: "", backupDuty: nil, accessDuty: nil, vaultReference: "", priority: 3, storagePlace: "", promisedOn: nil, budgetLimit: nil,
-                diagnosis: "", workSummary: "", internalNote: "", billing: "effort", transitions: [], open: .init(material: 0, checks: 0, rma: 0, loans: 0, oldParts: 0, erasures: 0, estimate: false), approval: .init(limit: nil, source: nil, total: "0", authorised: false, overBudget: false),
+                diagnosis: "", workSummary: "", internalNote: "", billing: "effort", transitions: [], open: .init(material: 0, checks: 0, rma: 0, loans: 0, oldParts: 0, erasures: 0, estimate: false), approval: .init(limit: nil, source: nil, total: "0", authorised: true, overBudget: false),
                 checks: [], labor: [], parts: [], files: [], events: [], handover: nil, sources: [])
             Self.write(c.data, to: &r)
             event(&r, r.status, "")

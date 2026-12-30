@@ -17,13 +17,27 @@ describe("Vom Voranschlag bis zum reservierten Teil", () => {
     await p.press("412021", "ENTER"); await p.until("Fixiereinheit MX 450 - frei 0 Stück, ohne Lieferant"); await p.press("2", "ENTER", "ENTER"); p.see("328,00");
     // Ohne Diagnose fragt dasselbe Fenster danach
     await p.press("F10"); p.see("Diagnose *", "Gültig bis"); await p.press("Heizt nicht mehr, Einheit tauschen", "F10"); p.see("Voranschlag ausgestellt");
-    await p.press("F9"); await p.choose("Entscheidung zum Voranschlag"); for (let i = 0; i < 8 && !p.focus.includes("Wer hat"); i++) await p.press("ENTER");
+    await p.press("F3"); p.see("Voranschlag über", "Angenommen"); for (let i = 0; i < 8 && !p.focus.includes("Wer hat"); i++) await p.press("ENTER");
     await p.press("Frau Beispiel", "F10");
     p.see("Voranschlag angenommen", "Bestellvorschlag erstellt:", "2 Stück Fixiereinheit MX 450", "J = Jetzt bestellen");
     const [r] = await requests("412021"); expect(r).toMatchObject({ Status: "open", Reference: "7000005" });
     await p.press("j"); p.see("2 Stück Fixiereinheit MX 450", "Gleich als bestellt", "noch kein Lieferant"); await p.press("Alpen", "F10");
     order = /Bestellung (\d{7}) als bestellt/.exec(p.status)?.[1] ?? ""; expect(order, p.text).not.toBe("");
     expect((await requests("412021"))[0]).toMatchObject({ Status: "ordered", OrderNumber: order });
+  });
+  it("bucht einen Kostenvoranschlag im Verkauf direkt aus dem Entwurf als angenommen", async () => {
+    const partner = (await p.app.api.list("BusinessPartners", { filter: "IsCustomer eq true", top: 1 })).rows[0]!.ID!, made = await p.app.api.call<{ id: string; ID?: string }>("POST", "/odata/v4/SalesDocuments", { Kind: "quote", Estimate: true, PartnerID: partner, Title: "Überspannungsschaden" });
+    const id = String(made.ID ?? made.id), doc = async () => p.app.api.get<{ number: string; version: number; status: string; decision: { decision: string; name: string } | null; orders: { status: string }[] }>(`/api/v1/sales/documents/${id}`), product = (await p.app.api.list("Products", { filter: "Number eq '412021'" })).rows[0]!;
+    await p.app.api.call("PUT", `/api/v1/sales/documents/${id}/items`, { items: [{ kind: "item", productId: product.ID, name: "Fixiereinheit MX 450", quantity: "1", unit: "Stück", unitPrice: "164", taxClass: "standard" }] }, { "if-match": `W/"${(await doc()).version}"` });
+    await go((await doc()).number); p.see("Kostenvoranschlag", "Entwurf"); await p.press("F6"); p.see("ist angenommen", "Wer hat entschieden?");
+    await p.press("\x15", "Frau Beispiel", "F10"); p.see("Kundenauftrag", "angelegt", "Fixiereinheit MX 450"); await p.press("ESC");
+    expect(await doc()).toMatchObject({ status: "accepted", decision: { decision: "accept", name: "Frau Beispiel" }, orders: [{ status: "open" }] }); p.see("Angenommen");
+  });
+  it("nimmt bei der Annahme eine Freigabe bis zu einem Betrag auf", async () => {
+    await p.app.api.call("POST", "/api/v1/repairs", { partnerId: (await p.app.api.list("BusinessPartners", { filter: "IsCustomer eq true", top: 1 })).rows[0]!.ID, deviceName: "Prüfdrucker", symptom: "zieht nicht ein", condition: "gut", accessories: "keins", serialMissingReason: "unleserlich", backupDuty: "not_needed", accessDuty: "not_needed", budgetLimit: "150.00", receive: true });
+    const row = (await p.app.api.list("Repairs", { search: "Prüfdrucker", top: 1 })).rows[0]!;
+    await go(String(row.Number)); p.see("Freigabe", "bis 150,00 EUR netto"); await p.home();
+    await p.press("rp", "ENTER", "F2"); p.see("Geräteannahme", "Freigabe bis EUR netto");
   });
   it("reserviert die gelieferte Ware für die Reparatur", async () => {
     await go(order); await p.press("F3"); p.see(`Wareneingang ${order}`);

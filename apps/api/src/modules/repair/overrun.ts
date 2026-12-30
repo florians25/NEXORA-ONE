@@ -1,14 +1,15 @@
 import {
-  add, billableMinutes, compare, countsInTotal, decideCoverage, discountedUnitPrice, divide, estimateOverrun, isZero, lineAmount, netAfterDiscount, pickRate, priceMinutes, type BillingRule, type EstimateOverrun,
+  add, billableMinutes, compare, countsInTotal, decideCoverage, discountedUnitPrice, divide, estimateOverrun, isZero, lineAmount, netAfterDiscount, percentOf, pickRate, priceMinutes, type BillingRule, type EstimateOverrun,
 } from "@nexora/domain";
 import type { Client, Principal } from "../../db.ts";
 import { AppError } from "../../errors.ts";
 import type { Job } from "../communication/jobs.ts";
 import { coverageRules, devicesOf, loadRates } from "../contracts/settle.ts";
 import { projectOf } from "../projects/settle.ts";
+import { salesTime } from "../sales/agreed.ts";
 import { loadItems, toLine } from "../sales/documents.ts";
 import { actorName } from "../supply/core.ts";
-import { costLines, loadRepair, netOf, type RepairRow } from "./core.ts";
+import { agreedWork, costLines, isService, loadRepair, netOf, type RepairRow } from "./core.ts";
 import { notifyStaff } from "./maintenance.ts";
 
 // Angenommener Kostenvoranschlag gegen bisherigen Aufwand, in der Werkstatt und im Vertrieb. Alle Beträge netto und nur intern;
@@ -80,11 +81,29 @@ async function acceptedRepair(c: Client, o: RepairRow): Promise<Accepted | null>
 /** Kosten der Reparatur wie in der Abrechnung, dazu Zeiten aus der Zeiterfassung, die dort gesondert berechnet werden. */
 async function repairSum(c: Client, o: RepairRow): Promise<string> {
   const linked = "IN (SELECT time_entry_id FROM repair_labor WHERE order_id = $1)";
-  return add(netOf(await costLines(c, o, o.outcome)), await sumBillables(c, `b.source_type = 'time_entry' AND b.source_id ${linked}`, [o.id]), await valueOpenTimes(c, `e.id ${linked}`, o.id));
+  const net = netOf(await costLines(c, o, o.outcome)), work = await agreedWork(c, o);
+  if (work && work.mode !== "effort") return net; // die Zeit steckt im Voranschlag
+  return add(net, await sumBillables(c, `b.source_type = 'time_entry' AND b.source_id ${linked}`, [o.id]), await valueOpenTimes(c, `e.id ${linked}`, o.id));
 }
 export async function repairOverrun(c: Client, o: RepairRow): Promise<OverrunState | null> {
   const a = await acceptedRepair(c, o);
   return a && stateOf(c, a, await repairSum(c, o));
+}
+/** Angenommen gegen Stand je Kostenart, dazu die Stunden; Grundlage der Anzeige in Web und DOS */
+export async function estimateState(c: Client, o: RepairRow) {
+  const work = await agreedWork(c, o);
+  if (!work) return null;
+  const lines = await costLines(c, o, o.outcome), goods = new Set(work.items.filter((x) => x.kind === "part").map((x) => x.id));
+  const agreed = (test: (x: { kind: string }) => boolean) => add("0.00", ...work.items.filter(test).map((x) => x.net));
+  const part = (l: (typeof lines)[number]) => l.kind === "part" || goods.has(l.source.id), labor = (l: (typeof lines)[number]) => !part(l) && (l.kind === "labor" || l.kind === "agreed");
+  return {
+    id: work.id, revision: work.revision, mode: work.mode, plannedMinutes: work.planned, bookedMinutes: work.booked, excessMinutes: work.excess, agreed: work.net, current: add("0.00", netOf(lines)),
+    rows: [
+      { kind: "work", agreed: agreed(isService), current: add("0.00", netOf(lines.filter(labor))) },
+      { kind: "parts", agreed: agreed((x) => x.kind === "part"), current: add("0.00", netOf(lines.filter(part))) },
+      { kind: "other", agreed: agreed((x) => x.kind === "charge"), current: add("0.00", netOf(lines.filter((l) => !part(l) && !labor(l)))) },
+    ].filter((x) => !isZero(x.agreed) || !isZero(x.current)).map((x) => ({ ...x, over: compare(x.current, x.agreed) > 0 })),
+  };
 }
 export async function informRepair(c: Client, p: Principal, o: RepairRow, note: string) {
   const a = await acceptedRepair(c, o);
@@ -100,6 +119,12 @@ async function acceptedQuote(c: Client, documentId: string): Promise<Accepted | 
        AND (id = $1 OR id IN (SELECT from_id FROM document_flow WHERE from_type = 'quote' AND to_type = 'order' AND to_id = $1)) LIMIT 1`, [documentId])).rows[0];
   return q ? { column: "quote_id", ...q } : null;
 }
+/** Vom Wert noch nicht freigegebener Zeiten der Teil, der über den vereinbarten Stunden liegt */
+async function openShare(c: Client, orderId: string, fixed: boolean, value: string): Promise<string> {
+  if (!fixed || isZero(value)) return value;
+  const time = await salesTime(c, orderId);
+  return time?.open ? percentOf(value, divide(String(time.openExcess * 100), String(time.open), 4)) : "0.00";
+}
 /**
  * Bisheriger Aufwand aller Aufträge aus dem Voranschlag. Vereinbarte Positionen zählen voll; wo dazu gearbeitet wird (Serviceauftrag, Projektzeit),
  * gilt der höhere Betrag aus Vereinbarung und dem, was dafür berechnet wird: Übergaben, Zeiten, Fahrt, Spesen und Material.
@@ -107,7 +132,7 @@ async function acceptedQuote(c: Client, documentId: string): Promise<Accepted | 
 async function salesSum(c: Client, quoteId: string): Promise<string> {
   let sum = "0.00";
   const orders = (await c.query(
-    `SELECT d.id, d.discount_percent::text AS discount FROM sales_document d WHERE d.kind = 'order' AND d.status <> 'cancelled' AND d.id IN (SELECT to_id FROM document_flow WHERE from_type = 'quote' AND from_id = $1 AND to_type = 'order')`, [quoteId])).rows as { id: string; discount: string }[];
+    `SELECT d.id, d.agreed, d.discount_percent::text AS discount FROM sales_document d WHERE d.kind = 'order' AND d.status <> 'cancelled' AND d.id IN (SELECT to_id FROM document_flow WHERE from_type = 'quote' AND from_id = $1 AND to_type = 'order')`, [quoteId])).rows as { id: string; agreed: boolean; discount: string }[];
   for (const o of orders) {
     const project = (await c.query("SELECT id, time_item_id FROM project WHERE source_document_id = $1", [o.id])).rows as { id: string; time_item_id: string | null }[];
     let planned = "0.00", effort = "0.00";
@@ -120,7 +145,11 @@ async function salesSum(c: Client, quoteId: string): Promise<string> {
     }
     const services = "SELECT to_id FROM document_flow WHERE from_type = 'order' AND from_id = $1 AND to_type = 'service_order' UNION SELECT l.order_id FROM project_link l JOIN project j ON j.id = l.project_id WHERE j.source_document_id = $1 AND l.order_id IS NOT NULL";
     const times = `(e.order_id IN (${services}) OR e.project_id IN (SELECT id FROM project WHERE source_document_id = $1) OR e.task_id IN (SELECT l.task_id FROM project_link l JOIN project j ON j.id = l.project_id WHERE j.source_document_id = $1))`;
-    effort = add(effort, await sumBillables(c, `b.source_type = 'time_entry' AND b.source_id IN (SELECT e.id FROM time_entry e WHERE ${times}) OR b.source_type <> 'time_entry' AND b.reference_type = 'service_order' AND b.reference_id IN (${services})`, [o.id]), await valueOpenTimes(c, times, o.id));
+    // Aus einem Kostenvoranschlag: die Vereinbarung gilt, darüber hinaus kommt nur die Mehrzeit hinzu
+    const fixed = o.agreed && !project.length;
+    const extra = add(await sumBillables(c, `b.source_type = 'time_entry' AND b.source_id IN (SELECT e.id FROM time_entry e WHERE ${times}) OR b.source_type <> 'time_entry' AND b.reference_type = 'service_order' AND b.reference_id IN (${services})`, [o.id]), await openShare(c, o.id, fixed, await valueOpenTimes(c, times, o.id)));
+    if (fixed) { sum = add(sum, planned, extra); continue; }
+    effort = add(effort, extra);
     sum = add(sum, compare(effort, planned) > 0 ? effort : planned);
   }
   return sum;
@@ -141,10 +170,14 @@ async function checkRepair(c: Client, tenantId: string, id: string) {
   const o = await loadRepair(c, id), a = await acceptedRepair(c, o);
   if (!a) return;
   const s = await stateOf(c, a, await repairSum(c, o)), raised = await raise(c, tenantId, a, s);
+  const work = await agreedWork(c, o), about = { number: o.number, title: o.device_name, route: `workshop/repairs/${o.id}` };
+  // Wer schon die Warnung zum Betrag hat, braucht keine zweite zur Zeit
+  if (work?.excess && !s.warn && !s.informed) await notifyStaff(c, tenantId, o.assignee_id, "repair.release", "estimate_overrun", `estimate-time:${work.id}`, { ...about, minutes: work.excess });
   if (raised) await notifyStaff(c, tenantId, o.assignee_id, "repair.release", "estimate_overrun", `estimate-overrun:${raised}`, { number: o.number, title: o.device_name, percent: s.percent, route: `workshop/repairs/${o.id}` });
 }
 async function checkQuote(c: Client, tenantId: string, q: { id: string; net: string; order_id: string; number: string; title: string; owner_id: string | null }) {
-  const a: Accepted = { column: "quote_id", id: q.id, net: q.net }, s = await stateOf(c, a, await salesSum(c, q.id)), raised = await raise(c, tenantId, a, s);
+  const a: Accepted = { column: "quote_id", id: q.id, net: q.net }, s = await stateOf(c, a, await salesSum(c, q.id)), raised = await raise(c, tenantId, a, s), time = await salesTime(c, q.order_id);
+  if (time?.excess && !s.warn && !s.informed) await notifyStaff(c, tenantId, q.owner_id, "sales.write", "estimate_overrun", `estimate-time:${q.id}`, { number: q.number, title: q.title, minutes: time.excess, route: `sales-orders/${q.order_id}` });
   if (raised) await notifyStaff(c, tenantId, q.owner_id, "sales.write", "estimate_overrun", `estimate-overrun:${raised}`, { number: q.number, title: q.title, percent: s.percent, route: `sales-orders/${q.order_id}` });
 }
 /** Mit Bezug: eine Reparatur nach einer Änderung. Ohne: alle laufenden Vorgänge des Mandanten, weil Zeiten und Material zu Aufträgen an vielen Stellen entstehen. */

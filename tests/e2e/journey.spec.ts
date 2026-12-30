@@ -102,7 +102,7 @@ test("Vom Anliegen im Portal bis zur bezahlten Rechnung", async ({ page, browser
     // Belegfluss vom Ticket bis zur Zahlung
     await office.reload();
     await openSection(office, "Belegfluss");
-    const flow = office.getByRole("grid", { name: "Vorgänger und Nachfolger" });
+    const flow = office.getByRole("table", { name: "Belegfluss" });
     for (const [kind, relation] of [["Ticket 80", "Vorgänger"], ["Serviceauftrag 15", "Vorgänger"], [`Rechnung ${invoice}`, "Dieser Beleg"], ["Zahlung ", "Nachfolger"]] as const)
       await expect(flow.getByRole("row").filter({ hasText: kind }).filter({ hasText: relation })).toHaveCount(1);
     expectClean(page);

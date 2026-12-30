@@ -133,7 +133,15 @@ describe("Verbraucher im Portal", () => {
     });
     expect((await ok(mara.get(`${R}/catalog/services/${service.id}`))).orderable).toBe(true);
   });
-  test("Reparatur: Voranschlag nicht online annehmbar, Annahmebeleg nennt Bruttopreise und das Wahlrecht", () => asConsumer(async () => {
+  test("Kostenvoranschlag aus dem Verkauf: angemeldet im Portal annehmbar", () => asConsumer(async () => {
+    const quote = await ok(sales.call("POST", `${O}/SalesDocuments`, { PartnerID: bakery, Title: "Privat", Estimate: true }), 201);
+    const saved = (await ok(sales.call("PUT", `${R}/sales/documents/${quote.ID}/items`, { items: [{ kind: "item", productId: (await sys.owner.query("SELECT id FROM product WHERE name = 'Hauptplatine Kassenterminal K3'")).rows[0].id, name: "Einrichtung", quantity: "1", unitPrice: "100" }] }, { "if-match": quote["@odata.etag"] }))).document;
+    await ok(sales.call("POST", `${R}/sales/documents/${quote.ID}/send`, {}, etag(saved)));
+    const seen = await ok(mara.get(`${R}/portal/quotes/${quote.ID}`));
+    expect(seen).toMatchObject({ estimate: true, decidable: true, acceptable: true, consumer: true });
+    expect(await ok(mara.call("POST", `${R}/portal/quotes/${quote.ID}/decision`, { decision: "accept", name: "Mara Lindental", sha256: seen.sha256 }))).toMatchObject({ status: "accepted" });
+  }));
+  test("Reparatur: Voranschlag im Portal annehmbar, laufend auf der Startseite, Annahmebeleg nennt Bruttopreise und das Wahlrecht", () => asConsumer(async () => {
     const intake = { deviceName: "Notebook privat", serialNumber: "SN-PRIVAT", symptom: "Startet nicht", accessories: "keins", condition: "gut", backupDuty: "customer", accessDuty: "customer_present", receive: true }, any = { "if-match": "*" };
     const create = async (more: object) => (await ok(tech.call("POST", `${R}/repairs`, { partnerId: bakery, ...intake, ...more }), 201)).id as string;
     const paper = async (id: string) => { const pdf = await tech.raw("GET", `${R}/repairs/${id}/intake.pdf`); expect(pdf.statusCode).toBe(200); return text(pdf.rawPayload); };
@@ -146,10 +154,13 @@ describe("Verbraucher im Portal", () => {
     await ok(tech.call("PATCH", `${R}/repairs/${id}`, { diagnosis: "Netzteil defekt" }, any));
     await ok(tech.call("POST", `${R}/repairs/${id}/estimates`, { items: [{ productId: (await sys.owner.query("SELECT id FROM product WHERE name = 'Hauptplatine Kassenterminal K3'")).rows[0].id, quantity: "1", unitPrice: "80" }] }, any), 201);
     const { estimate } = await ok(mara.get(`${R}/portal/repairs/${id}`));
-    expect(estimate).toMatchObject({ decidable: true, acceptable: false, gross: "95.20" });
+    expect(estimate).toMatchObject({ decidable: true, consumer: true, gross: "95.20" });
     const decide = (decision: string) => mara.call("POST", `${R}/portal/repairs/${id}/estimate-decision`, { decision, name: "Mara Lindental", estimateId: estimate.id, sha256: estimate.sha256 });
-    expect(await code(decide("accept"))).toEqual([409, "CONSUMER_ONLINE"]);
-    expect(await ok(decide("reject"))).toMatchObject({ status: "rejected" });
+    const home = (await ok(mara.get(`${R}/portal/home`))).repairs;
+    expect(home.count).toBeGreaterThanOrEqual(2);
+    expect(home.value.find((r: Json) => r.id === id)).toMatchObject({ device: "Notebook privat", status: "waiting_approval", waiting: true });
+    expect(await ok(decide("accept"))).toMatchObject({ status: "accepted" });
+    expect((await ok(mara.get(`${R}/portal/home`))).repairs.value.find((r: Json) => r.id === id)).toMatchObject({ waiting: false });
   }));
 });
 

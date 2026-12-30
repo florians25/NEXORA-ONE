@@ -9,7 +9,7 @@ import { Dialog, LongText, PickFiles } from "../components/form";
 import { useFiles, type Attachment } from "../components/useFiles";
 import { announce, run } from "../lib/feedback";
 import { openTab } from "../lib/open";
-import { dateTime, day, decimal, ticketStatus } from "../lib/format";
+import { dateTime, day, decimal, repairStatus, ticketStatus } from "../lib/format";
 import { lookup, t } from "../lib/i18n";
 import { may, session } from "../lib/session";
 import { useForm } from "../lib/useForm";
@@ -26,10 +26,11 @@ interface Extras { order: { serviceName: string; answers: { label: string; displ
 interface Rating { possible: boolean; rating: { score: number; comment: string } | null }
 interface Approval { id: string; question: string; status: "open" | "approved" | "declined"; note: string; contactName: string | null; askedByName: string; askedAt: string; decidedByName: string; decidedAt: string | null; canDecide: boolean }
 interface Urgent { possible: boolean; open: { at: string; name: string } | null }
+interface Repair { id: string; number: string; device: string; status: string; promisedOn: string | null; finishedAt: string | null; waiting: boolean }
 interface Reason { action: string; status: string }
 
 async function load(id: string) {
-  const [ticket, transitions, timeline, devices, extras, rating, custom, approvals, urgent, materials] = await Promise.all([
+  const [ticket, transitions, timeline, devices, extras, rating, custom, approvals, urgent, materials, repairs] = await Promise.all([
     request<Data>("GET", `${O}/Tickets(${id})?$expand=Site($select=Name),Messages,Request`),
     request<{ value: string[] }>("GET", `/api/v1/tickets/${id}/transitions`),
     request<{ value: Event[] }>("GET", `/api/v1/tickets/${id}/timeline`),
@@ -40,11 +41,12 @@ async function load(id: string) {
     request<{ value: Approval[] }>("GET", `/api/v1/portal/tickets/${id}/approvals`),
     request<Urgent>("GET", `/api/v1/portal/tickets/${id}/escalation`),
     request<{ value: { ID: string; Name: string; Quantity: string; Unit: string; Ci: { Name: string } | null }[] }>("GET", `${O}/Tickets(${id})/Materials?$expand=Ci($select=Name)`),
+    may("repair.read") ? request<{ value: Repair[] }>("GET", `/api/v1/portal/tickets/${id}/repairs`) : { value: [] },
   ]);
   const open = approvals.value.filter((a) => a.status === "open");
   const { Status: status } = ticket, can = (to: string) => transitions.value.includes(to), create = may("ticket.create");
   return {
-    ticket, extras, rating, urgent, materials: materials.value, approvals: approvals.value, events: timeline.value, devices: devices.value.flatMap((d) => d.Ci ?? []), fields: custom.fields.filter((f) => f.value),
+    ticket, extras, rating, urgent, materials: materials.value, repairs: repairs.value, approvals: approvals.value, events: timeline.value, devices: devices.value.flatMap((d) => d.Ci ?? []), fields: custom.fields.filter((f) => f.value),
     canReply: !FINAL.includes(status) && create, canWithdraw: can("cancelled"),
     todo: status === "resolved" && can("closed") ? "confirm" : status === "approval" && can("in_progress") ? "approval" : status === "waiting" && ticket.WaitReason === "customer" && create && !open.length ? "answer" : "",
   };
@@ -131,7 +133,7 @@ export function TicketPage({ id }: PageProps) {
     await page.reload();
   };
 
-  return <Page page={page}>{({ ticket, extras, rating, urgent, materials, approvals, events, devices, fields, canReply, canWithdraw, todo }) => <>
+  return <Page page={page}>{({ ticket, extras, rating, urgent, materials, repairs, approvals, events, devices, fields, canReply, canWithdraw, todo }) => <>
     <Back to="#/tickets">{t("por.backToTickets")}</Back>
     <div><h1>{ticket.Title}</h1><Meta><Status id="ticket--status" {...ticketStatus(ticket.Status, ticket.WaitReason)}/><Muted>{ticket.Number}</Muted><Muted>{lookup("por.type.", ticket.Type)}</Muted></Meta></div>
     <Steps {...progress(ticket.Status, events)}/>
@@ -164,6 +166,8 @@ export function TicketPage({ id }: PageProps) {
         <Card><FileList files={files} canUpload={canReply}/></Card>
       </div>
       <div className="nx-stack">
+        {repairs.length > 0 && <Card><List title={t("por.ticket.repairs")} items={repairs} to={(r) => `#/repairs/${r.id}`}>{(r) => <><strong>{r.device}</strong>
+          <Meta><Status {...repairStatus(r.status)}/><Muted>{r.number}</Muted>{r.promisedOn && !r.finishedAt && <Muted>{`${t("por.repair.promised")} ${day(r.promisedOn)}`}</Muted>}{r.waiting && <Status text={t("por.repair.waiting")} tone="warning"/>}</Meta></>}</List></Card>}
         <Card title={t("por.details")}>
           <Facts items={[[t("por.reportedAt"), dateTime(ticket.CreatedAt)], [t("por.new.site"), ticket.Site?.Name]]}/>
           {devices.length > 0 && <div><Muted id="ticket--devices">{t("por.title.devices")}</Muted><ul role="list" aria-labelledby="ticket--devices">{devices.map((d) => <li key={d.ID}><a className="cds--link" href={`#/devices/${d.ID}`}>{d.Name}</a></li>)}</ul></div>}
