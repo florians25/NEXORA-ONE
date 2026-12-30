@@ -31,6 +31,8 @@ describe("Statusmodell der Reparatur", () => {
     expect(codes({ authorised: false }, { status: "in_repair" })).toEqual(["REPAIR_NOT_AUTHORISED"]);
     expect(codes({ authorised: false, overBudget: true }, { status: "quality" })).toEqual(["REPAIR_BUDGET"]);
     expect(codes({ estimateOpen: false }, { status: "waiting_approval" })).toEqual(["REPAIR_ESTIMATE_MISSING"]);
+    // Mehrkosten in der Endprüfung: zurückstellen geht, dort entsteht der neue Voranschlag
+    expect(codes({ status: "quality", authorised: false, overBudget: true }, { status: "in_repair", note: "Mehrkosten" })).toEqual([]);
   });
   test("offenes Material, nicht bestandene Prüfung und RMA sperren den Abschluss; Prüfpunkte sind freiwillig", () => {
     expect(codes({ status: "in_repair", openMaterial: 1 }, { status: "quality" })).toEqual(["REPAIR_MATERIAL_OPEN"]);

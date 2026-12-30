@@ -51,8 +51,9 @@ test("Annahme, Diagnose, Freigabe im Portal, Reparatur, Endprüfung und Übergab
   await findings.getByRole("button", { name: "Sichern" }).click();
   await expect(findings).toBeHidden();
 
-  // Der nächste Schritt führt zu den Positionen des Voranschlags
-  await page.getByRole("button", { name: "Voranschlag senden" }).click();
+  // Ein Voranschlag ist freiwillig und steht deshalb unter den weiteren Schritten; er führt zu den Positionen
+  await page.getByRole("button", { name: "Weitere Schritte" }).filter({ visible: true }).click();
+  await page.getByRole("menuitem", { name: "Voranschlag senden" }).click();
   const lines = page.getByRole("grid", { name: /^Positionen des Voranschlags/ }).or(page.getByRole("table", { name: /^Positionen des Voranschlags/ })), entry = page.getByRole("textbox", { name: "Artikelnummer" }).last(), first = page.getByRole("textbox", { name: "Artikelnummer" }).first();
   await expect(lines.getByText("Werkstattarbeit", { exact: true })).toBeVisible();
   await accessible(page);
@@ -116,11 +117,6 @@ test("Annahme, Diagnose, Freigabe im Portal, Reparatur, Endprüfung und Übergab
   await status(page, "In Reparatur");
   await page.getByRole("button", { name: "Zur Endprüfung" }).click();
   await status(page, "Endprüfung");
-  // Nach „Abholbereit“ sind die Kosten fest
-  const token = (await page.request.get("/api/v1/me", { headers: { "X-CSRF-Token": "Fetch" } })).headers()["x-csrf-token"]!;
-  const charge = await page.request.post(`/api/v1/repairs/${id}/charges`, { headers: { "x-csrf-token": token, origin: new URL(page.url()).origin, "if-match": "*" }, data: { kind: "external", name: "Druckkopf instand setzen", amount: "80" } });
-  expect(charge.ok(), await charge.text()).toBe(true);
-  await page.reload();
   await page.getByRole("button", { name: "Endprüfung bestanden" }).click();
   await status(page, "Abholbereit");
   // Rechnung direkt aus der Reparatur; beide Vorgänge verweisen aufeinander

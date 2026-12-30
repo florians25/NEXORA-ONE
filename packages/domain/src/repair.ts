@@ -96,7 +96,9 @@ export function checkRepairChange(r: RepairFacts, change: RepairChange): Issue[]
   }
   if (change.status === "waiting_approval") need("estimate", r.estimateOpen, "REPAIR_ESTIMATE_MISSING");
   if (["parts", "in_repair", "external", "quality"].includes(change.status)) need("diagnosis", Boolean(r.diagnosis.trim()));
-  if (["parts", "in_repair", "quality"].includes(change.status) || (change.status === "external" && !FREE_BILLING.includes(r.billing))) need("estimate", r.authorised, r.overBudget ? "REPAIR_BUDGET" : "REPAIR_NOT_AUTHORISED");
+  // Zurück aus Endprüfung oder Abholbereit geht immer: Nur dort lässt sich bei Mehrkosten ein neuer Voranschlag stellen
+  const putBack = back && ["quality", "ready"].includes(r.status);
+  if ((!putBack && ["parts", "in_repair", "quality"].includes(change.status)) || (change.status === "external" && !FREE_BILLING.includes(r.billing))) need("estimate", r.authorised, r.overBudget ? "REPAIR_BUDGET" : "REPAIR_NOT_AUTHORISED");
   if (change.status === "quality") {
     need("workSummary", Boolean(r.workSummary.trim()));
     need("parts", !r.openMaterial, "REPAIR_MATERIAL_OPEN");
