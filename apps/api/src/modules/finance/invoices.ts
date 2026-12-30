@@ -51,6 +51,15 @@ export interface TaxPeriod { scheme: TaxScheme; accounting: "accrual" | "cash" }
 export const taxPeriodOn = async (c: Client, day: string): Promise<TaxPeriod | null> =>
   (await c.query("SELECT scheme, accounting FROM tax_period WHERE valid_from <= $1 ORDER BY valid_from DESC LIMIT 1", [day])).rows[0] ?? null;
 
+/** Welcher Steuermodus einem Entwurf fehlt: Vorschlag ab Jahresbeginn des frühesten offenen Tags mit dem Verfahren, das danach schon gilt */
+async function missingTaxMode(c: Client, inv: InvoiceRow, date: string, items: ItemRow[]) {
+  if (inv.status !== "draft") return null;
+  const days = items.filter((i) => !i.treatment && i.tax_reason === "SCHEME_MISSING").map((i) => i.to ?? date);
+  if (!(await taxPeriodOn(c, date))) days.push(date);
+  if (!days.length) return null;
+  const day = days.sort()[0]!, next = (await c.query("SELECT scheme, accounting FROM tax_period ORDER BY valid_from LIMIT 1")).rows[0] as TaxPeriod | undefined;
+  return { day, validFrom: `${day.slice(0, 4)}-01-01`, scheme: next?.scheme ?? "regular", accounting: next?.accounting ?? "accrual" };
+}
 /** Kleinunternehmer am genannten Tag; ohne hinterlegten Zeitraum gilt die Regelbesteuerung */
 export const smallBusinessOn = async (c: Client, day: string): Promise<boolean> => (await taxPeriodOn(c, day))?.scheme === "small_business";
 
@@ -99,6 +108,11 @@ export async function recalculate(c: Client, p: Principal, id: string) {
   const days = items.filter((i) => i.kind === "item").flatMap((i) => [i.from, i.to]).filter((x): x is string => !!x).sort();
   await c.query("UPDATE invoice SET line_total = $2, discount_total = $3, net_total = $4, tax_total = $5, gross_total = $6, service_from = $7, service_to = $8 WHERE id = $1",
     [id, totals.lineTotal, totals.discount, totals.net, totals.tax, totals.gross, days[0] ?? null, days.at(-1) ?? null]);
+}
+
+/** Nach einer Änderung am Steuermodus: Entwürfe rechnen sonst erst bei der nächsten Bearbeitung neu. */
+export async function recalculateDrafts(c: Client, p: Principal) {
+  for (const { id } of (await c.query("SELECT v.id FROM invoice v WHERE v.status = 'draft' AND EXISTS (SELECT 1 FROM invoice_item i WHERE i.invoice_id = v.id AND i.kind = 'item' AND NOT i.tax_manual AND i.corrects_item_id IS NULL) ORDER BY v.id")).rows) await recalculate(c, p, id);
 }
 
 /** Umsatz des Jahres vor dem genannten; null, wenn weder eingetragen noch aus den eigenen Rechnungen sicher über der Grenze */
@@ -398,7 +412,7 @@ export async function createFollowUp(c: Client, p: Principal, original: InvoiceR
 export async function viewInvoice(c: Client, p: Principal, id: string) {
   const inv = (await c.query(`${SELECT} WHERE i.id = $1`, [id])).rows[0] as InvoiceRow | undefined;
   if (!inv) throw new AppError(404, "NOT_FOUND");
-  const { doc, items, issues, business } = await assemble(c, p, inv, inv.status);
+  const { doc, items, issues, business } = await assemble(c, p, inv, inv.status), taxMode = await missingTaxMode(c, inv, doc.date, items);
   const list = async (sql: string) => (await c.query(sql, [id])).rows;
   const open = (await c.query(`SELECT id, version, amount, open_amount AS open, due_on::text AS "dueOn", discount_on::text AS "discountOn", dunning_level AS "dunningLevel", dunning_blocked AS "dunningBlocked" FROM open_item WHERE invoice_id = $1`, [id])).rows[0] ?? null;
   // Vorgänge, aus denen abgerechnet wird: der Bezug der Rechnung und die der übernommenen Leistungen
@@ -415,7 +429,7 @@ export async function viewInvoice(c: Client, p: Principal, id: string) {
     id: inv.id, version: inv.version, number: inv.number, kind: inv.kind, status: inv.status, partnerId: inv.partner_id, title: inv.title, date: inv.day, effectiveDate: doc.date, dueOn: doc.dueOn, discountOn: doc.discountOn,
     reference: { type: inv.reference_type, id: inv.reference_id, label: inv.reference_label }, orderReference: inv.order_reference, customerUser: inv.customer_user, customerCostCenter: inv.customer_cost_center, buyerReference: inv.buyer_reference, format: inv.format, shipToCountry: inv.ship_to_country, netDays: inv.net_days, discountDays: inv.discount_days,
     termsDiscountPercent: inv.terms_discount_percent, discountPercent: inv.discount_percent, paymentMethod: inv.payment_method, bankAccountId: inv.bank_account_id, mandateId: inv.mandate_id, intro: inv.intro_text, closing: inv.closing_text, internalNote: inv.internal_note,
-    correctsId: inv.corrects_id, correctionReason: inv.correction_reason, business, seller: doc.seller, buyer: doc.buyer, totals: doc.totals, notes: doc.notes, advances: doc.advances, issuedAt: inv.issued_at, issuedBy: inv.issued_by_name, hasXml: Boolean(inv.xml_file_id), taxModeMissing: inv.status === "draft" && !(await taxPeriodOn(c, doc.date)),
+    correctsId: inv.corrects_id, correctionReason: inv.correction_reason, business, seller: doc.seller, buyer: doc.buyer, totals: doc.totals, notes: doc.notes, advances: doc.advances, issuedAt: inv.issued_at, issuedBy: inv.issued_by_name, hasXml: Boolean(inv.xml_file_id), taxModeMissing: !!taxMode, taxMode,
     items: items.map((i) => ({
       id: i.id, position: i.position, kind: i.kind, billableItemId: i.billable_item_id, productId: i.product_id, article: i.article, costCenterId: i.cost_center_id, correctsItemId: i.corrects_item_id, name: i.name, description: i.description, quantity: i.quantity, unit: i.unit, unitCode: i.unit_code,
       unitPrice: i.unit_price, discountPercent: i.discount_percent, netAmount: i.net_amount, serviceFrom: i.from, serviceTo: i.to, taxClass: i.tax_class, supply: i.supply, treatment: i.treatment, category: i.tax_category, rate: i.tax_rate, taxNote: i.tax_note,

@@ -277,6 +277,30 @@ test("Zahllauf vorbereiten, SEPA-Datei erzeugen und abbrechen", async ({ page })
   expectClean(page);
 });
 
+test("Fehlender Steuermodus lässt sich im Rechnungsentwurf festlegen", async ({ page }) => {
+  await login(page, "buchhaltung@nordlicht.example");
+  await createInvoice(page, unique("Altauftrag"));
+  // Leistung vor dem ersten hinterlegten Zeitraum
+  await page.evaluate(async () => {
+    const id = /[0-9a-f-]{36}/.exec(location.hash)![0], url = `/api/v1/invoices/${id}`, token = (await fetch("/api/v1/me", { headers: { "x-csrf-token": "Fetch" } })).headers.get("x-csrf-token")!;
+    const inv = await (await fetch(url)).json() as { version: number; items: { id: string }[] };
+    const r = await fetch(`${url}/items/${inv.items[0]!.id}`, { method: "PATCH", headers: { "x-csrf-token": token, "content-type": "application/json", "if-match": `W/"${inv.version}"` }, body: JSON.stringify({ serviceFrom: "2024-12-20", serviceTo: "2024-12-20" }) });
+    if (!r.ok) throw new Error(await r.text());
+  });
+  await page.reload();
+  await expect(page.getByText(/Für den 20\.12\.2024 ist kein Steuermodus festgelegt/)).toBeVisible();
+  await accessible(page);
+  if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}/steuer1.png` });
+  await page.getByRole("link", { name: "Steuermodus festlegen" }).click();
+  const mode = dialog(page, "Steuermodus festlegen");
+  if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}/steuer2.png` });
+  await press(mode, "Sichern");
+  await expect(mode).toBeHidden();
+  await expect(page.getByText(/ist kein Steuermodus festgelegt/)).toBeHidden();
+  await expect(page.getByText(/^Regelsatz/).filter({ visible: true }).first()).toBeVisible();
+  expectClean(page);
+});
+
 test("Finanzangaben des Partners pflegen und Steuerfall dokumentiert entscheiden", async ({ page }) => {
   await login(page, "buchhaltung@nordlicht.example");
   await createInvoice(page, unique("Steuerfall"));
@@ -285,8 +309,8 @@ test("Finanzangaben des Partners pflegen und Steuerfall dokumentiert entscheiden
   const tax = dialog(page, /^Steuer der Position/);
   await expect(tax.getByText(/§ 12/)).toBeVisible();
   await accessible(page);
-  await press(tax, "Entscheidung dokumentieren");
-  const decide = dialog(page, "Entscheidung dokumentieren");
+  await press(tax, "Steuerfall wählen");
+  const decide = dialog(page, "Steuerfall wählen");
   await fill(decide, "Begründung und Grundlage", "Erfundener Testfall");
   await press(decide, "Sichern");
   await expect(decide).toBeHidden();

@@ -9,7 +9,7 @@ import { requirePrincipal } from "../auth.ts";
 import { assertVersion, day as dayType, idOf, idParams, uuid } from "../rest.ts";
 import { exactNumber, oneOf, string, today } from "./base.ts";
 import { vatChecks } from "./vat-check.ts";
-import { taxPeriodOn, turnover } from "./invoices.ts";
+import { recalculateDrafts, taxPeriodOn, turnover } from "./invoices.ts";
 import { toolVersions } from "./validator.ts";
 
 // Finanzeinstellungen, Steuerzeiträume, Freigabe-Tor und Finanzangaben zu Geschäftspartnern
@@ -90,18 +90,21 @@ export function settingsRoutes(app: FastifyInstance, { db, config }: { db: Datab
   app.post("/api/v1/finance/tax-periods", { config: write, schema: { tags, summary: "Steuermodus ab einem Tag festlegen", body: { type: "object", additionalProperties: false, required: ["validFrom", "scheme", "accounting"], properties: { validFrom: dayType, scheme, accounting, note: string(1000) } } } }, async (req, reply) => {
     const p = requirePrincipal(req), b = req.body as { validFrom: string; scheme: string; accounting: string; note?: string };
     await db.asPrincipal(p, async (c) => {
-      // Ein neuer Zeitraum darf festgeschriebene Belege nicht nachträglich umdeuten
-      if ((await c.query("SELECT 1 FROM invoice WHERE status = 'issued' AND invoice_date >= $1 LIMIT 1", [b.validFrom])).rowCount) throw new AppError(409, "TAX_PERIOD_USED");
+      // Ein neuer Zeitraum darf festgeschriebene Belege nicht nachträglich umdeuten. Er gilt nur bis zum nächsten schon hinterlegten
+      if ((await c.query("SELECT 1 FROM invoice WHERE status = 'issued' AND invoice_date >= $1 AND invoice_date < coalesce((SELECT min(valid_from) FROM tax_period WHERE valid_from > $1), 'infinity') LIMIT 1", [b.validFrom])).rowCount) throw new AppError(409, "TAX_PERIOD_USED");
       await c.query("INSERT INTO tax_period (tenant_id, valid_from, scheme, accounting, note) VALUES ($1,$2,$3,$4,$5)", [p.tenantId, b.validFrom, b.scheme, b.accounting, b.note?.trim() ?? ""]);
+      await recalculateDrafts(c, p);
     });
     return reply.code(201).send();
   });
   app.delete("/api/v1/finance/tax-periods/:id", { config: write, schema: { tags, summary: "Ungenutzten Steuerzeitraum entfernen", params: idParams } }, async (req, reply) => {
-    await db.asPrincipal(requirePrincipal(req), async (c) => {
+    const p = requirePrincipal(req);
+    await db.asPrincipal(p, async (c) => {
       const t = (await c.query("SELECT valid_from FROM tax_period WHERE id = $1", [idOf(req)])).rows[0];
       if (!t) throw new AppError(404, "NOT_FOUND");
       if ((await c.query("SELECT 1 FROM invoice WHERE status = 'issued' AND invoice_date >= $1 LIMIT 1", [t.valid_from])).rowCount) throw new AppError(409, "TAX_PERIOD_USED");
       await c.query("DELETE FROM tax_period WHERE id = $1", [idOf(req)]);
+      await recalculateDrafts(c, p);
     });
     return reply.code(204).send();
   });

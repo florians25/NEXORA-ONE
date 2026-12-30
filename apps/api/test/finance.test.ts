@@ -249,6 +249,22 @@ describe("Rechnungen", () => {
     expect(inv.items[0].taxReason).toBe("VAT_ID_UNCHECKED");
     await sys.owner.query("UPDATE business_partner SET vat_id = 'ATU12345678' WHERE id = $1", [austria]);
   });
+  test("Leistung vor dem ersten Steuermodus: Entwurf nennt die Lücke und rechnet sich nach dem Festlegen selbst neu", async () => {
+    const earlier = `${Number(today.slice(0, 4)) - 1}-12-20`, period = (validFrom: string) => other.call("POST", `${F}/tax-periods`, { validFrom, scheme: "regular", accounting: "accrual" });
+    const partner = (await other.get("/odata/v4/BusinessPartners")).body.value[0].ID;
+    let inv = (await other.call("POST", "/api/v1/invoices", { partnerId: partner })).body;
+    inv = (await other.call("POST", `/api/v1/invoices/${inv.id}/items`, { name: "Maus", quantity: "2", unit: "Stück", unitPrice: "50", serviceFrom: earlier }, etag(inv))).body;
+    expect((await period(today)).status).toBe(201);
+    const at = async () => (await other.get(`/api/v1/invoices/${inv.id}`)).body;
+    expect(await at()).toMatchObject({ taxModeMissing: true, taxMode: { day: earlier, validFrom: `${earlier.slice(0, 4)}-01-01`, scheme: "regular", accounting: "accrual" }, items: [{ treatment: null, taxReason: "SCHEME_MISSING" }] });
+    expect((await period(`${earlier.slice(0, 4)}-01-01`)).status).toBe(201);
+    expect(await at()).toMatchObject({ taxModeMissing: false, taxMode: null, totals: { net: "100.00", tax: "19.00" }, items: [{ treatment: "standard" }] });
+    // Ohne Zeitraum ist der Fall wieder offen
+    for (const x of (await other.get(`${F}/settings`)).body.periods) expect((await other.call("DELETE", `${F}/tax-periods/${x.id}`)).status).toBe(204);
+    inv = await at();
+    expect(inv.items[0].taxReason).toBe("SCHEME_MISSING");
+    expect((await other.call("DELETE", `/api/v1/invoices/${inv.id}`, undefined, etag(inv))).status).toBeLessThan(300);
+  });
   test("Kleinunternehmer im anderen Mandanten: Hinweistext ohne Steuer, Schwelle nur als Hinweis", async () => {
     expect((await other.call("POST", `${F}/tax-periods`, { validFrom: "2025-01-01", scheme: "small_business", accounting: "cash" })).status).toBe(201);
     const s = (await other.get(`${F}/settings`)).body;

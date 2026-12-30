@@ -35,7 +35,7 @@ interface Item {
 interface Invoice {
 	id: string; version: number; number: string | null; kind: string; status: "draft" | "issued" | "test"; issuedAt: string | null; issuedBy: string; partnerId: string; partnerName: string; title: string; date: string | null; dueOn: string; discountOn: string | null; orderReference: string; customerUser: string; customerCostCenter: string; buyerReference: string; format: string; shipToCountry: string | null;
 	netDays: number; discountDays: number; termsDiscountPercent: string; discountPercent: string; paymentMethod: string; bankAccountId: string | null; mandateId: string | null; intro: string; closing: string; internalNote: string; correctsId: string | null; correctionReason: string;
-	items: Item[]; notes: string[]; issues: object[]; taxModeMissing: boolean; totals: { gross: string }; openItem: { id: string; amount: string; open: string; dueOn: string } | null; hasXml: boolean; buyer: { email?: string };
+	items: Item[]; notes: string[]; issues: { code: string; message: string }[]; taxModeMissing: boolean; taxMode: { day: string; validFrom: string; scheme: string; accounting: string } | null; totals: { gross: string }; openItem: { id: string; amount: string; open: string; dueOn: string } | null; hasXml: boolean; buyer: { email?: string };
 	sources: Source[]; entries: { id: string }[]; ledger: boolean;
 	related: { id: string; number: string | null; kind: string; status: string; gross: string; date: string | null }[];
 	payments: { kind: string; paidOn: string; reference: string; amount: string; discount: string; writeOff: string; note: string }[]; mails: { recipient: string; status: string; detail: string; bounce: string; bounceCode: string; createdAt: string }[];
@@ -103,6 +103,7 @@ export default class FinInvoice extends AccountingBase {
 		this.json("v").setData({
 			...inv, stateText: t(stateKey), stateColor, sent: this.sent(inv), next: !owed ? "" : open!.startsWith("-") || late || open !== inv.openItem!.amount || this.sent(inv) || tried ? "pay" : "send",
 			sources, sourceText: sources.length > 1 ? t("fin.sources", [sources[0].name, String(sources.length - 1)]) : sources[0]?.name ?? "", sourceOpen: sources.some((s) => s.route), titleShown: !!inv.title && !inv.sources.some((s) => s.label === inv.title),
+			...this.taxGap(inv, draft),
 			state: "ready", tab: shownTab(this, "v", inv.id), steps: this.steps(inv), heading: inv.number ? `${kind} ${inv.number}` : `${kind} (${t("fin.status.draft")})`, draft, mayIssue: draft && !inv.taxModeMissing && this.may("invoice.issue"), late, mayDun: late && !open.startsWith("-") && this.may("finance.read"),
 			mayPay: !!open && open !== "0.00" && this.may("finance.write"), mayCorrect: inv.status === "issued" && !inv.correctsId && this.may("invoice.issue"),
 			kindText: kind, issuedText: inv.issuedAt ? [inv.issuedBy, this.ff.dateTime(inv.issuedAt)].filter(Boolean).join(", ") : "–", serviceText: this.serviceText(inv),
@@ -257,6 +258,18 @@ export default class FinInvoice extends AccountingBase {
 	}
 
 	// ── Steuer ──
+	/** Sagt, warum die Steuer offen ist, und bietet den passenden Schritt an: Steuermodus festlegen oder Steuerfall wählen */
+	private taxGap(inv: Invoice, draft: boolean) {
+		const open = inv.items.filter((x) => !x.treatment), cases = open.filter((x) => x.taxReason !== "SCHEME_MISSING");
+		return {
+			// Der eigene Hinweis nennt Grund und Lösung; die allgemeine Meldung stünde nur doppelt da
+			issues: open.length ? inv.issues.filter((x) => x.code !== "INVOICE_TAX_OPEN") : inv.issues,
+			taxModeText: inv.taxMode ? this.text("fin.taxModeMissing", [this.ff.day(inv.taxMode.day)]) : "", maySetMode: draft && !!inv.taxMode && this.may("finance.write"),
+			taxCaseText: cases.length ? this.text("fin.taxCaseOpen", [cases.map((x) => String(x.position)).join(", "), this.ff.review.call(this, cases[0].taxReason)]) : "", mayDecideTax: draft && !!cases.length && this.may("invoice.issue") && !inv.correctsId
+		};
+	}
+	onTaxOpen(event: { getSource(): Control }) { const item = this.item(event as never); if (item.treatment || this.inv().status !== "draft") this.showTax(item); else if (item.taxReason === "SCHEME_MISSING") this.onTaxMode(); else this.showTax(item); }
+	onTaxCase() { const item = this.inv().items.find((x) => !x.treatment && x.taxReason !== "SCHEME_MISSING"); if (item) this.decide(item); }
 	private showTax(item: Item) {
 		const inv = this.inv();
 		this.json("t").setData({ ...item, supplyText: `${this.text(`fin.supply.${item.supply}`)}, ${this.text(`fin.class.${item.taxClass}`)}`, mayDecide: inv.status === "draft" && !inv.correctsId && item.kind !== "deduction" && this.may("invoice.issue") });
@@ -266,13 +279,19 @@ export default class FinInvoice extends AccountingBase {
 	onDecideTax() {
 		const item = this.json("t").getData() as Item;
 		this.taxDialog().close();
+		this.decide(item);
+	}
+	/** Gleiche offene Fälle derselben Rechnung lassen sich zusammen entscheiden */
+	private decide(item: Item) {
+		const same = item.treatment ? [] : this.inv().items.filter((x) => x.id !== item.id && !x.treatment && x.taxReason === item.taxReason), why = item.treatment ? "" : this.ff.review.call(this, item.taxReason);
 		void this.ask({
-			title: this.text("fin.decide"), data: { hint: this.text("fin.decideHint"), treatment: item.treatment ?? "standard", rate: input(item.rate) || "0", note: item.taxNote, reason: item.taxManual ? item.taxReason : "" }, numbers: ["rate"],
+			title: this.text("fin.decide"), data: { hint: [why, this.text("fin.decideHint")].filter(Boolean).join(" "), all: true, treatment: item.treatment ?? "standard", rate: input(item.rate) || "0", note: item.taxNote, reason: item.taxManual ? item.taxReason : "" }, numbers: ["rate"],
 			fields: [
 				{ name: "hint", label: "fin.important", type: "strip" }, { name: "treatment", label: "fin.taxTreatment", type: "select", options: this.options("fin.tax.", TREATMENTS) }, { name: "rate", label: "fin.taxRate", type: "number", visible: "${r>/treatment} === 'standard' || ${r>/treatment} === 'reduced'" },
-				{ name: "note", label: "fin.taxNote", type: "area", maxLength: 500, hint: "fin.taxNoteHint", visible: "${r>/treatment} !== 'standard' && ${r>/treatment} !== 'reduced'" }, { name: "reason", label: "fin.decisionReason", type: "area", required: true, hint: "fin.decisionReasonHint" }
+				{ name: "note", label: "fin.taxNote", type: "area", maxLength: 500, hint: "fin.taxNoteHint", visible: "${r>/treatment} !== 'standard' && ${r>/treatment} !== 'reduced'" }, { name: "reason", label: "fin.decisionReason", type: "area", required: true, hint: "fin.decisionReasonHint" },
+				...(same.length ? [{ name: "all", label: "fin.decideAll", type: "check" as const }] : [])
 			],
-			save: (v) => this.change("PUT", `/items/${item.id}/tax-decision`, { treatment: v.treatment, reason: v.reason, ...(v.treatment === "standard" || v.treatment === "reduced" ? { rate: v.rate } : v.note ? { note: v.note } : {}) })
+			save: async (v) => { for (const x of [item, ...(v.all ? same : [])]) await this.change("PUT", `/items/${x.id}/tax-decision`, { treatment: v.treatment, reason: v.reason, ...(v.treatment === "standard" || v.treatment === "reduced" ? { rate: v.rate } : v.note ? { note: v.note } : {}) }); }
 		});
 	}
 	onWithdrawTax() { const { id } = this.json("t").getData() as Item; this.taxDialog().close(); void this.act(() => this.change("DELETE", `/items/${id}/tax-decision`)); }
@@ -345,5 +364,15 @@ export default class FinInvoice extends AccountingBase {
 	}
 	/** Abgezogene Abschlagsrechnung öffnen */
 	onChain(event: ListItemBase$PressEvent) { const { number } = this.row<{ number: string }>(event, "v"), id = this.inv().related.find((r) => r.number === number)?.id; if (id) this.router().navTo("finInvoice", { id }); }
-	onTaxMode() { this.router().navTo("finSettings", {}); }
+	/** Der Steuermodus lässt sich gleich hier festlegen; danach rechnet der Server alle Entwürfe neu */
+	onTaxMode() {
+		const mode = this.inv().taxMode;
+		if (!mode) return;
+		if (!this.may("finance.write")) { this.router().navTo("finSettings", {}); return; }
+		void this.ask({
+			title: this.text("fin.taxModeAdd"), data: { hint: this.text("fin.taxModeHint", [this.ff.day(mode.day)]), validFrom: mode.validFrom, scheme: mode.scheme, accounting: mode.accounting },
+			fields: [{ name: "hint", label: "fin.important", type: "strip" }, { name: "scheme", label: "fin.taxScheme", type: "select", options: this.options("fin.scheme.", ["regular", "small_business"]) }, { name: "accounting", label: "fin.accountingMode", type: "select", options: this.options("fin.accounting.", ["accrual", "cash"]) }, { name: "validFrom", label: "fin.validFrom", type: "date", required: true }],
+			save: (v) => request("POST", `${F}/tax-periods`, { validFrom: v.validFrom, scheme: v.scheme, accounting: v.accounting })
+		}).then((ok) => { if (ok) { this.toast(); void this.load(); } });
+	}
 }

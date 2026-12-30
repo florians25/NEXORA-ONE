@@ -37,7 +37,7 @@ export default class FinSettings extends FinanceBase {
 	// ── Steuermodus ──
 	onAddPeriod() {
 		this.after(this.ask({
-			title: this.text("fin.addTaxPeriod"), data: { validFrom: this.today(), scheme: "regular", accounting: "accrual", note: "" },
+			title: this.text("fin.addTaxPeriod"), data: { validFrom: (this.data() as { periods?: unknown[] }).periods?.length ? this.today() : `${this.today().slice(0, 4)}-01-01`, scheme: "regular", accounting: "accrual", note: "" },
 			fields: [{ name: "validFrom", label: "fin.validFrom", type: "date", required: true }, { name: "scheme", label: "fin.taxScheme", type: "select", options: this.options("fin.scheme.", ["regular", "small_business"]) }, { name: "accounting", label: "fin.accountingMode", type: "select", options: this.options("fin.accounting.", ["accrual", "cash"]) }, { name: "note", label: "fin.note" }],
 			save: (v) => request("POST", `${F}/tax-periods`, { validFrom: v.validFrom, scheme: v.scheme, accounting: v.accounting, note: v.note })
 		}));

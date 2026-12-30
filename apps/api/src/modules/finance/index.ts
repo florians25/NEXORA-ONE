@@ -10,7 +10,7 @@ import { fixedAssetRoutes } from "./fixedassets.ts";
 import { dunningRoutes } from "./dunning.ts";
 import { inboundRoutes } from "./inbound.ts";
 import { expenseRoutes, onExpenseRefund } from "./expenses.ts";
-import { invoiceRoutes } from "./invoices.ts";
+import { invoiceRoutes, recalculateDrafts } from "./invoices.ts";
 import { overviewRoutes } from "./overview.ts";
 import { portalInvoiceRoutes } from "./portal.ts";
 import { paymentRoutes } from "./payments.ts";
@@ -18,12 +18,12 @@ import { quickBookingRoutes } from "./quickbooking.ts";
 import { receiptHandlers, receiptRoutes } from "./receipts.ts";
 import { settingsRoutes } from "./settings.ts";
 import { runCheck } from "./validator.ts";
-import type { JobHandler } from "../communication/jobs.ts";
+import { systemPrincipal, type JobHandler } from "../communication/jobs.ts";
 import type { Stores } from "../communication/storage.ts";
 import { storageOf } from "../communication/index.ts";
 
 /** Hintergrundaufgaben des Finanzmoduls */
-export const financeHandlers: Record<string, JobHandler> = { "finance.supplier_invoice": { tx: onSupplierInvoice }, "finance.check": { run: runCheck }, "finance.expense_refund": { tx: onExpenseRefund }, ...receiptHandlers };
+export const financeHandlers: Record<string, JobHandler> = { "finance.supplier_invoice": { tx: onSupplierInvoice }, "finance.retax": { tx: (c, job) => recalculateDrafts(c, systemPrincipal(job.tenant_id)) }, "finance.check": { run: runCheck }, "finance.expense_refund": { tx: onExpenseRefund }, ...receiptHandlers };
 
 /** Rechnungen und Finanzen */
 export async function financePlugin(app: FastifyInstance, { db, config, stores }: { db: Database; config: Config; stores: Stores }) {

@@ -87,7 +87,8 @@
 				</VBox></VBox>
 
 						<VBox renderType="Bare" class="nxStack">
-					<MessageStrip type="Warning" showIcon="true" visible="{= !!${v>/taxModeMissing} }" text="{i18n>fin.taxModeMissing}"><link><Link text="{i18n>fin.taxModeAdd}" press=".onTaxMode" visible="{= !!${session>/can/finance_read} }"/></link></MessageStrip>
+					<MessageStrip type="Warning" showIcon="true" visible="{= !!${v>/taxModeMissing} }" text="{v>/taxModeText}"><link><Link text="{i18n>fin.taxModeAdd}" press=".onTaxMode" visible="{= !!${v>/maySetMode} }"/></link></MessageStrip>
+					<MessageStrip type="Warning" showIcon="true" visible="{= !!${v>/taxCaseText} }" text="{v>/taxCaseText}"><link><Link text="{i18n>fin.taxCaseChoose}" press=".onTaxCase" visible="{= !!${v>/mayDecideTax} }"/></link></MessageStrip>
 					<MessageStrip type="Information" showIcon="true" visible="{= !!${v>/correctionReason} }" text="{i18n>fin.reason}: {v>/correctionReason}"/>
 					<core:Fragment fragmentName="nexora.web.fragment.FinIssues" type="XML"/>
 					<VBox renderType="Bare" class="mcItems"><Table id="items" class="salLines" contextualWidth="Auto" noDataText="{i18n>fin.noItems}" ariaLabelledBy="itemsTitle" items="{path: 'v>/items', templateShareable: false}">
@@ -109,7 +110,7 @@
 							<Text text="{path: 'v>quantity', formatter: '.ff.quantity'} {v>unit}" wrapping="false"/>
 							<Text text="{path: 'v>unitPrice', formatter: '.ff.price'}" wrapping="false"/>
 							<Text visible="{= ${v>discountPercent} !== '0.00' }" text="{path: 'v>discountPercent', formatter: '.ff.percent'}" wrapping="false"/>
-							<ObjectStatus tooltip="{path: 'v>taxReason', formatter: '.ff.review'}" text="{= ${v>treatment} ? ${path: 'v>treatment', formatter: '.ff.treatment'} + ' · ' + ${path: 'v>rate', formatter: '.ff.percent'} : ${i18n>fin.taxOpenShort} }" state="{= ${v>treatment} ? 'None' : 'Error' }"/>
+							<ObjectStatus active="{= !${v>treatment} }" press=".onTaxOpen" tooltip="{path: 'v>taxReason', formatter: '.ff.review'}" text="{= ${v>treatment} ? ${path: 'v>treatment', formatter: '.ff.treatment'} + ' · ' + ${path: 'v>rate', formatter: '.ff.percent'} : ${i18n>fin.taxOpenShort} }" state="{= ${v>treatment} ? 'None' : 'Error' }"/>
 							<Text class="salStrong" text="{path: 'v>netAmount', formatter: '.ff.money'}" wrapping="false"/>
 							<Button icon="sap-icon://overflow" type="Transparent" tooltip="{i18n>sal.moreActions}: {v>name}" ariaHasPopup="Menu" press=".onItemMenu"/>
 						</ColumnListItem></items>

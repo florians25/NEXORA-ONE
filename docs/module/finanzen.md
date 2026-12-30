@@ -5,6 +5,7 @@ Dieses Modul trifft keine Steuer- oder Rechtsentscheidung. Rechnungen lassen sic
 ## Umfang
 
 - **Freigabe-Tor**: Name, Datum, Umfang, Steuermodus und freigegebene Steuerfälle. Vorher gibt es nur Entwürfe und Testbelege mit Aufdruck „ENTWURF/TEST – keine Rechnung“ in eigenem Nummernkreis.
+- **Steuermodus**: gilt nach dem Leistungsdatum, nicht nach dem Rechnungsdatum. Fehlt er für einen Tag, nennt der Rechnungsentwurf den Tag und bietet „Steuermodus festlegen“ an (Recht `finance.write`); andere offene Fälle führen über „Steuerfall wählen“ zur begründeten Entscheidung (`invoice.issue`). Jeder neue oder gelöschte Zeitraum rechnet alle Entwürfe neu. Ein Zeitraum vor dem ersten hinterlegten ist erlaubt, solange in ihm keine festgeschriebene Rechnung liegt.
 - **Ausgangsrechnungen** frei oder aus dem Fakturavorrat: Rechnung, Abschlags-, Teil- und Schlussrechnung, Korrektur, Storno. Festschreiben vergibt Nummer, PDF/A-3, XML, offenen Posten, Buchung und Siegel in einer Transaktion.
 - **E-Rechnung** erzeugen (XRechnung als CII oder UBL, ZUGFeRD; je Kunde in den Finanzangaben wählbar) und empfangen (Upload, Anhang einer eingegangenen E-Mail, auf Wunsch [automatisch aus dem Postfach](kommunikation.md#e-rechnungen-aus-dem-postfach)), mit Dublettenprüfung und Übergabe an die Eingangsrechnungen.
 - **Offene Posten und Zahlungen**: Teilzahlung, Skonto, Ausbuchung, Guthaben, Verrechnung, Rücklastschrift, Einlesen von CAMT.053 und CSV mit Vorschlägen, SEPA-Dateien pain.001 und pain.008.
