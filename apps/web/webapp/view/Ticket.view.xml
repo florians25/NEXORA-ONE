@@ -84,19 +84,6 @@
 							<VBox renderType="Bare" class="tkGrid" items="{path: 't>/dates', templateShareable: false}"><VBox renderType="Bare" class="tkField"><Label text="{t>label}"/><Text text="{t>text}"/></VBox></VBox>
 						</VBox>
 						<VBox id="extras" renderType="Bare" class="nxCard" visible="false"><Title text="{i18n>tk.order}" level="H2"/></VBox>
-						<VBox id="deviceCard" renderType="Bare" class="nxCard" visible="{= !!${session>/can/ci_read} }">
-						<HBox renderType="Bare" justifyContent="SpaceBetween" alignItems="Center"><Title text="{i18n>assets}{= ${t>/devices} &amp;&amp; ${t>/devices}.length ? ' (' + ${t>/devices}.length + ')' : '' }" level="H2"/><Button id="addDevice" icon="sap-icon://add" type="Transparent" tooltip="{i18n>tk.addDevice}" press=".onAddDevice" visible="{= !!${t>/editable} &amp;&amp; !!${session>/can/ci_write} }"/></HBox>
-						<List id="devices" items="{path: 't>/devices', templateShareable: false}" noDataText="{i18n>tk.noDevices}" showSeparators="Inner" mode="{= !!${t>/editable} &amp;&amp; !!${session>/can/ci_write} ? 'Delete' : 'None' }" delete=".onRemoveDevice" ariaLabelledBy="title">
-							<StandardListItem title="{t>Ci/Name}" description="{t>text}" info="{path: 't>Ci/Type', formatter: '.formatter.ciType'}" type="Navigation" press=".onOpenDevice" wrapping="true"/>
-						</List>
-						<List id="earlier" headerText="{i18n>fd.lastTime}" headerLevel="H3" visible="{= !!${t>/earlier} &amp;&amp; ${t>/earlier}.length > 0 }" items="{path: 't>/earlier', templateShareable: false}" showSeparators="Inner">
-							<StandardListItem title="{t>heading}" description="{t>text}" info="{t>statusText}" infoState="{t>state}" type="Navigation" press=".onOpenEntry" wrapping="true"/>
-						</List>
-						<List id="ticketRepairs" headerText="{i18n>rep.repairs}" headerLevel="H3" visible="{= !!${t>/repairs} &amp;&amp; ${t>/repairs}.length > 0 }" items="{path: 't>/repairs', templateShareable: false}" showSeparators="Inner">
-							<StandardListItem title="{t>heading}" description="{t>text}" info="{t>statusText}" infoState="{t>state}" type="Navigation" press=".onOpenEntry" wrapping="true"/>
-						</List>
-					</VBox>
-						<VBox id="coverageHost" renderType="Bare" class="nxCard" visible="false"/>
 					</VBox>
 					<VBox renderType="Bare" class="tkCol tkMid">
 						<VBox id="customerCard" renderType="Bare" class="nxCard">
@@ -111,6 +98,21 @@
 								<VBox renderType="Bare" class="tkField" visible="{= !!${t>/internal} }"><Label text="{i18n>email}"/><Link text="{t>/person/email}" href="{parts: ['t>/person/email', 't>/Number', 't>/Title'], formatter: '.mail'}" ariaLabelledBy="mailLabel" visible="{= !!${t>/person/email} }"/><Text text="–" visible="{= !${t>/person/email} }"/><ObjectStatus text="{i18n>mbx.undeliverable}" state="Error" icon="sap-icon://email" visible="{= !!${t>/contactUndeliverable} }"/></VBox>
 							</VBox>
 							<core:InvisibleText id="callLabel" text="{i18n>tk.call}"/><core:InvisibleText id="mailLabel" text="{i18n>tk.mail}"/>
+						</VBox>
+						<VBox renderType="Bare" class="tkPair">
+						<VBox id="deviceCard" renderType="Bare" class="nxCard" visible="{= !!${session>/can/ci_read} }">
+						<HBox renderType="Bare" justifyContent="SpaceBetween" alignItems="Center"><Title text="{i18n>assets}{= ${t>/devices} &amp;&amp; ${t>/devices}.length ? ' (' + ${t>/devices}.length + ')' : '' }" level="H2"/><Button id="addDevice" icon="sap-icon://add" type="Transparent" tooltip="{i18n>tk.addDevice}" press=".onAddDevice" visible="{= !!${t>/editable} &amp;&amp; !!${session>/can/ci_write} }"/></HBox>
+						<List id="devices" items="{path: 't>/devices', templateShareable: false}" noDataText="{i18n>tk.noDevices}" showSeparators="Inner" mode="{= !!${t>/editable} &amp;&amp; !!${session>/can/ci_write} ? 'Delete' : 'None' }" delete=".onRemoveDevice" ariaLabelledBy="title">
+							<StandardListItem title="{t>Ci/Name}" description="{t>text}" info="{path: 't>Ci/Type', formatter: '.formatter.ciType'}" type="Navigation" press=".onOpenDevice" wrapping="true"/>
+						</List>
+						<List id="earlier" headerText="{i18n>fd.lastTime}" headerLevel="H3" visible="{= !!${t>/earlier} &amp;&amp; ${t>/earlier}.length > 0 }" items="{path: 't>/earlier', templateShareable: false}" showSeparators="Inner">
+							<StandardListItem title="{t>heading}" description="{t>text}" info="{t>statusText}" infoState="{t>state}" type="Navigation" press=".onOpenEntry" wrapping="true"/>
+						</List>
+						<List id="ticketRepairs" headerText="{i18n>rep.repairs}" headerLevel="H3" visible="{= !!${t>/repairs} &amp;&amp; ${t>/repairs}.length > 0 }" items="{path: 't>/repairs', templateShareable: false}" showSeparators="Inner">
+							<StandardListItem title="{t>heading}" description="{t>text}" info="{t>statusText}" infoState="{t>state}" type="Navigation" press=".onOpenEntry" wrapping="true"/>
+						</List>
+					</VBox>
+						<VBox id="coverageHost" renderType="Bare" class="nxCard" visible="false"/>
 						</VBox>
 						<VBox id="talk" renderType="Bare" class="nxCard tkTalk">
 							<core:InvisibleText id="visibilityLabel" text="{i18n>col.visibility}"/>
