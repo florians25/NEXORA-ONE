@@ -221,8 +221,16 @@ test("Sitzungen und Protokoll filtern; der Filter steht in der Adresse", async (
   await expect(other.getByRole("button", { name: "Anmelden" })).toBeVisible();
   await other.context().close();
 
+  // Die Antwort auf den ersten Filter trifft absichtlich nach der zweiten ein und darf sie nicht überschreiben
+  await page.route(/security\/events\?.*group=device/, async (route) => { await new Promise((done) => setTimeout(done, 2_500)); await route.continue(); });
+  const late = page.waitForResponse(/security\/events\?.*group=device/);
+  const early = page.waitForRequest(/security\/events\?.*group=device/);
   await page.goto("/#/security/events?group=device");
+  await early;
   await page.goto("/#/security/events?group=login");
+  await expect(main(page).getByText("Sitzung beendet").first()).toBeVisible();
+  await late;
+  await page.waitForTimeout(300);
   await expect(main(page).getByText("Sitzung beendet").first()).toBeVisible();
   await accessible(page);
   await shot(page, "protokoll");

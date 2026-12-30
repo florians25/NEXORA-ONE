@@ -134,10 +134,14 @@ export default class Security extends BaseController {
 	}
 
 	// ── Protokoll ──
+	private eventsRun = 0;
 	private async loadEvents(before?: string) {
+		const run = ++this.eventsRun;
 		const { q, group, from, to } = this.json("s").getData() as Record<string, string>;
 		const query = new URLSearchParams(Object.entries({ q, group, from, to, before: before ?? "" }).filter(([, v]) => v)).toString();
 		const page = await request<{ value: object[]; next: string | null }>("GET", `${S}/events?${query}`);
+		// Nach einem schnellen Filterwechsel darf die ältere Antwort die neue nicht überschreiben
+		if (run !== this.eventsRun) return;
 		this.patch(this.json("s"), { events: before ? [...(this.json("s").getProperty("/events") as object[]), ...page.value] : page.value, next: page.next });
 	}
 	onMore() { void this.run(() => this.loadEvents(this.json("s").getProperty("/next") as string)); }

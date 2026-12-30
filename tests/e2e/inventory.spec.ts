@@ -112,7 +112,7 @@ test("Inventur: scannen, unbekanntes Gerät, fehlend, Abschluss übernimmt die A
   await page.getByRole("button", { name: "Inventur starten" }).click();
   const dialog = mask(page);
   await dialog.getByRole("button", { name: "Inventur starten" }).click();
-  await expect(page.getByRole("heading", { name: /^Inventur 51/, level: 1 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /^Inventur 54/, level: 1 })).toBeVisible();
 
   const scan = page.getByRole("searchbox", { name: "Etikett scannen" });
   await scan.fill(k.items[0]!.Number);
