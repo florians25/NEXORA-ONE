@@ -17,7 +17,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { id: einsatz, device: iPhone 17 Pro, os: macos-26, appearance: light, tests: "-skip-testing:NexoraOneUITests/ShopUITests -skip-testing:NexoraOneUITests/TourUITests -skip-testing:NexoraOneUITests/CaptureUITests -skip-testing:NexoraOneUITests/PickingUITests -skip-testing:NexoraOneUITests/DeskUITests -skip-testing:NexoraOneUITests/CounterUITests" }
+          - { id: einsatz, device: iPhone 17 Pro, os: macos-26, appearance: light, tests: "-skip-testing:NexoraOneUITests/ShopUITests -skip-testing:NexoraOneUITests/TourUITests -skip-testing:NexoraOneUITests/CaptureUITests -skip-testing:NexoraOneUITests/PickingUITests -skip-testing:NexoraOneUITests/DeskUITests -skip-testing:NexoraOneUITests/CounterUITests -skip-testing:NexoraOneUITests/WarmUpUITests" }
           - { id: werkstatt, device: iPhone 17 Pro, os: macos-26, appearance: light, tests: "-only-testing:NexoraOneUITests/ShopUITests -only-testing:NexoraOneUITests/PickingUITests" }
           - { id: erfassung, device: iPhone 17 Pro, os: macos-26, appearance: light, tests: "-only-testing:NexoraOneUITests/CaptureUITests" }
           - { id: annahme, device: iPhone 17 Pro, os: macos-26, appearance: light, tests: "-only-testing:NexoraOneUITests/DeskUITests" }
@@ -72,6 +72,12 @@ jobs:
           for _ in $(seq 8); do xcrun simctl openurl "$DEVICE" http://localhost:3000/ && break; sleep 10; done
           sleep 45
           xcrun simctl terminate "$DEVICE" com.apple.mobilesafari || true
+      # Den ersten Ablauf nach dem Kaltstart trafen sonst Zeitüberschreitungen. Das Ergebnis zählt nicht, die Tests danach zählen alle
+      - name: App im Simulator vorwärmen
+        env: { TEST_RUNNER_NEXORA_SERVER: "http://localhost:3000", TEST_RUNNER_NEXORA_WARMUP: "1" }
+        run: |
+          xcodebuild test-without-building -project apps/ios/NexoraOne.xcodeproj -scheme NexoraOne -destination "id=$DEVICE" -derivedDataPath "$RUNNER_TEMP/build" -parallel-testing-enabled NO -only-testing:NexoraOneUITests/WarmUpUITests > "$RUNNER_TEMP/warm.log" 2>&1 || true
+          grep -E "Test Case|Anmeldeseite geladen" "$RUNNER_TEMP/warm.log" || tail -20 "$RUNNER_TEMP/warm.log"
       - name: Tests im Simulator
         env:
           TEST_RUNNER_NEXORA_SERVER: http://localhost:3000

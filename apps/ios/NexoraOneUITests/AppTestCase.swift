@@ -320,3 +320,16 @@ import XCTest
         return (try JSONSerialization.jsonObject(with: data) as? [String: Any] ?? [:], response)
     }
 }
+
+/// Kein Prüfschritt: Weckt vor den Tests App, Bedienungshilfen und Anmeldefenster im frisch gestarteten Simulator. Meldet niemanden an.
+@MainActor final class WarmUpUITests: AppTestCase {
+    func testWarmUp() throws {
+        guard environment["NEXORA_WARMUP"] != nil else { throw XCTSkip("Nur zum Vorwärmen") }
+        let app = try launch()
+        guard app.buttons["signIn"].waitForExistence(timeout: 60) else { return }
+        app.buttons["signIn"].tap()
+        let mail = app.webViews.firstMatch.textFields.firstMatch
+        print("Anmeldeseite geladen: \(mail.waitForExistence(timeout: 90))")
+        app.terminate()
+    }
+}
