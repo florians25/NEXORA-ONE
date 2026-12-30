@@ -13,6 +13,7 @@ import { ApiError, request } from "./service/Api";
 import { showMaintenance } from "./service/MaintenanceNotice";
 import { keepDialogFocus } from "./service/dialogFocus";
 import { nameSuggestionLists } from "./service/suggestions";
+import { pageFailed } from "./service/pageFailed";
 import { tidyPages } from "./service/tidyPages";
 
 /**
@@ -34,7 +35,7 @@ export default class Component extends UIComponent {
 		});
 		// Eine Seite lässt sich nicht laden: Fehlerseite statt leerer Fläche. OpenUI5 meldet das nur im Protokoll.
 		Log.addLogListener({ __implements__sap_base_Log_Listener: true, onLogEntry: (entry) => {
-			if (entry.message.startsWith("The following error occurred while displaying routing target") && !entry.message.includes("'failed'")) void this.getTargets()!.display("failed");
+			if (entry.message.startsWith("The following error occurred while displaying routing target") && !entry.message.includes("'failed'")) void pageFailed(this, entry.message);
 		} });
 	}
 

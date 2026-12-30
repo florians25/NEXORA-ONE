@@ -86,7 +86,7 @@ export async function buildGateway(config: GatewayConfig) {
 
   await app.register(async (pages) => {
     await pages.register(helmet, helmetOptions(config.isSecure));
-    await pages.register(staticFiles, { root: config.dist, serve: false, cacheControl: false });
+    await pages.register(staticFiles, { root: config.dist, serve: false, cacheControl: false, preCompressed: true });
     pages.get("/healthz", { logLevel: "warn" }, async (_req, reply) => { reply.header("cache-control", "no-store"); return { status: "ok" }; });
     pages.get("/readyz", { logLevel: "warn" }, async (_req, reply) => {
       if (isMaintained() || !(await isUp())) throw outage();

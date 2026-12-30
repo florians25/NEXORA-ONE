@@ -2,6 +2,7 @@ import type { FastifyInstance } from "fastify";
 import type { Database } from "../db.ts";
 import { AppError } from "../errors.ts";
 import { requirePrincipal } from "./auth.ts";
+import { body, str } from "./security/context.ts";
 import { pendingDecisions } from "./workflow/approvals.ts";
 
 const TODAY = "(now() AT TIME ZONE 'Europe/Berlin')::date";
@@ -40,6 +41,16 @@ const COUNTS: [key: string, permission: string, sql: string][] = [
 ];
 
 export async function navigationPlugin(app: FastifyInstance, { db }: { db: Database }) {
+  // Sonst erfährt der Betrieb nie davon: Der Grund stünde nur im Protokoll des Browsers
+  app.post("/api/v1/client-errors", {
+    config: { rateLimit: { max: 20, timeWindow: "1 minute" } },
+    schema: { tags: ["system"], summary: "Eine Seite der Oberfläche ließ sich nicht anzeigen; der Grund kommt ins Protokoll des Servers", body: body(["page", "message"], { page: str(200), message: str(1000) }) },
+  }, async (req, reply) => {
+    requirePrincipal(req);
+    const { page, message } = req.body as { page: string; message: string };
+    req.log.warn({ page, message }, "Seite im Browser nicht darstellbar");
+    return reply.code(204).send();
+  });
   app.get("/api/v1/navigation/counts", { schema: { tags: ["system"], summary: "Offene Vorgänge je Eintrag der Seitennavigation, nur für Bereiche mit Leserecht und ohne Nullwerte" } }, async (req) => {
     const p = requirePrincipal(req);
     if (p.partnerId) throw new AppError(403, "FORBIDDEN");

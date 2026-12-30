@@ -3,6 +3,7 @@ import cookie from "@fastify/cookie";
 import helmet from "@fastify/helmet";
 import rateLimit from "@fastify/rate-limit";
 import staticFiles from "@fastify/static";
+import { webPages } from "./web-files.ts";
 import swagger from "@fastify/swagger";
 import Fastify from "fastify";
 import { portalUrl, siteUrl, type Config } from "./config.ts";
@@ -164,15 +165,19 @@ export async function buildApp(config: Config, db: Database) {
   await app.register(mobilePlugin, { db, config, model });
 
   if (config.webDist) {
-    await app.register(staticFiles, { root: config.webDist, serve: false, cacheControl: false });
+    await app.register(staticFiles, { root: config.webDist, serve: false, cacheControl: false, preCompressed: true });
     const page = { config: { public: true, rateLimit: false as const }, logLevel: "warn" as const, schema: { hide: true } };
     const file = (req: { params: unknown }) => (req.params as { "*": string })["*"] || "index.html";
+    const web = webPages(config.webDist), KEEP = "public, max-age=31536000, immutable";
+    for (const at of ["/", "/index.html"]) app.get(at, page, async (_req, reply) => reply.header("cache-control", "no-cache").type("text/html; charset=utf-8").send(await web.start()));
+    // Ein noch offenes Fenster fragt nach dem alten Stand: Es erhält die heutige Datei, die sich aber niemand merken darf
+    app.get("/v/:build/*", page, async (req, reply) => reply.header("cache-control", (req.params as { build: string }).build === await web.build() ? KEEP : "no-store").sendFile(file(req)));
     app.get("/*", page, (req, reply) => reply.header("cache-control", "no-cache").sendFile(file(req)));
     const { portalDist, posDist } = config;
     // Namen unter assets/ enthalten eine Prüfsumme des Inhalts und ändern sich mit ihm
     const part = (at: string, root: string) => {
       app.get(at, page, (_req, reply) => reply.redirect(`${at}/`, 308));
-      app.get(`${at}/*`, page, (req, reply) => reply.header("cache-control", file(req).startsWith("assets/") ? "public, max-age=31536000, immutable" : "no-cache").sendFile(file(req), root));
+      app.get(`${at}/*`, page, (req, reply) => reply.header("cache-control", file(req).startsWith("assets/") ? KEEP : "no-cache").sendFile(file(req), root));
     };
     if (config.posAddress) {
       for (const at of ["/kasse", "/kasse/*"]) app.get(at, page, (_req, reply) => reply.redirect(new URL("/", config.posAddress).href, 302));

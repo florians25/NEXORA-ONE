@@ -1,5 +1,6 @@
 <mvc:View controllerName="nexora.web.controller.Failed" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc">
 	<Page showHeader="false">
+		<footer><Toolbar visible="{= !!${failure>/detail} }"><Text id="reason" class="nxMuted" text="{i18n>err.reason} {failure>/detail}" tooltip="{failure>/detail}" wrapping="false"/><ToolbarSpacer/><Button icon="sap-icon://copy" type="Transparent" tooltip="{i18n>err.copy}" press=".onCopy"/></Toolbar></footer>
 		<IllustratedMessage illustrationType="sapIllus-UnableToLoad" title="{i18n>err.title}" description="{i18n>err.text}">
 			<additionalContent>
 				<Button text="{i18n>mnt.reload}" type="Emphasized" press=".onReload"/>

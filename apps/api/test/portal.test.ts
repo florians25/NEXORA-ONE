@@ -1,6 +1,8 @@
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, utimes, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { gunzipSync, gzipSync } from "node:zlib";
+import { buildApp } from "../src/app.ts";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { startTestSystem, TestClient, type TestSystem } from "./harness.ts";
 
@@ -41,6 +43,35 @@ async function joined(c: TestClient, roles: string[]) {
 }
 
 describe("Auslieferung", () => {
+  test("Dateien der internen Anwendung tragen den Stand in der Adresse und kommen gepackt", async () => {
+    const root = await mkdtemp(join(tmpdir(), "nexora-web-"));
+    try {
+      await mkdir(join(root, "resources"));
+      await writeFile(join(root, "index.html"), `<link href="css/touch.css"><script src="resources/sap-ui-core.js" data-roots='{"nexora.web": "./"}'></script>`);
+      await writeFile(join(root, "Component-preload.js"), "eins");
+      await writeFile(join(root, "resources/sap-ui-core.js"), "ui5");
+      await writeFile(join(root, "resources/sap-ui-core.js.gz"), gzipSync("ui5"));
+      const app = await buildApp({ ...sys.config, webDist: root }, sys.db);
+      try {
+        const get = (url: string, headers = {}) => app.inject({ method: "GET", url, headers }), page = await get("/");
+        const build = /href="v\/([0-9a-f]{12})\/css\/touch.css"/.exec(page.body)![1]!;
+        expect(page.headers["cache-control"]).toBe("no-cache");
+        expect(page.body).toContain(`src="v/${build}/resources/sap-ui-core.js"`);
+        expect(page.body).toContain(`{"nexora.web": "./v/${build}/"}`);
+        const file = await get(`/v/${build}/Component-preload.js`);
+        expect([file.statusCode, file.body, file.headers["cache-control"]]).toEqual([200, "eins", "public, max-age=31536000, immutable"]);
+        expect((await get("/v/alt/Component-preload.js")).headers["cache-control"]).toBe("no-store");
+        const packed = await get(`/v/${build}/resources/sap-ui-core.js`, { "accept-encoding": "gzip" });
+        expect([packed.headers["content-encoding"], gunzipSync(packed.rawPayload).toString()]).toEqual(["gzip", "ui5"]);
+        expect(packed.headers.vary).toContain("accept-encoding");
+        expect((await get(`/v/${build}/%2e%2e/package.json`)).statusCode).toBe(404);
+        // Neuer Stand, neue Adresse
+        await writeFile(join(root, "Component-preload.js"), "zwei");
+        await utimes(join(root, "Component-preload.js"), new Date(), new Date(Date.now() + 5000));
+        expect((await get("/")).body).not.toContain(build);
+      } finally { await app.close(); }
+    } finally { await rm(root, { recursive: true, force: true }); }
+  });
   test("das Portal liegt neben der internen Anwendung, OpenUI5 nur einmal", async () => {
     const get = (url: string) => sys.app.inject({ method: "GET", url });
     expect((await get("/")).body).toBe("intern");

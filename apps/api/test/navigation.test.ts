@@ -41,3 +41,10 @@ test("Zahlen gibt es nur für lesbare Bereiche des eigenen Mandanten, für Kunde
   expect((await counts("mara@lindental.example")).status).toBe(403);
   expect((await sys.app.inject({ method: "GET", url: "/api/v1/navigation/counts" })).statusCode).toBe(401);
 });
+
+test("Eine Seite ließ sich nicht anzeigen: Meldung nur mit Sitzung, begrenzte Länge", async () => {
+  const client = await sys.login("technik@nordlicht.example"), url = "/api/v1/client-errors", report = { page: "#/tickets/{id}", message: "ticket: Error: script load error" };
+  expect((await client.call("POST", url, report)).status).toBe(204);
+  expect((await client.call("POST", url, { ...report, message: "x".repeat(1001) })).status).toBe(400);
+  expect((await sys.app.inject({ method: "POST", url, payload: report })).statusCode).toBe(401);
+});

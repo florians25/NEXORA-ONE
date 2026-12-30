@@ -4,8 +4,8 @@
   "private": true,
   "scripts": {
     "start": "node thirdparty.mjs && ui5 serve --port 8080",
-    "build": "node thirdparty.mjs && ui5 build --all --include-task generateVersionInfo --clean-dest --dest dist && node prune.mjs",
-    "build:app": "node thirdparty.mjs && ui5 build --include-dependency nexora.ui --dest dist",
+    "build": "node thirdparty.mjs && ui5 build --all --include-task generateVersionInfo --clean-dest --dest dist && node prune.mjs && node compress.mjs dist",
+    "build:app": "node thirdparty.mjs && ui5 build --include-dependency nexora.ui --dest dist && node compress.mjs dist --clean",
     "lint": "ui5lint",
     "typecheck": "tsc -p tsconfig.json"
   },

@@ -5190,6 +5190,46 @@
         }
       }
     },
+    "/api/v1/client-errors": {
+      "post": {
+        "summary": "Eine Seite der Oberfläche ließ sich nicht anzeigen; der Grund kommt ins Protokoll des Servers",
+        "tags": [
+          "system"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "page",
+                  "message"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "page": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  "message": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 1000
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
     "/api/v1/navigation/counts": {
       "get": {
         "summary": "Offene Vorgänge je Eintrag der Seitennavigation, nur für Bereiche mit Leserecht und ohne Nullwerte",

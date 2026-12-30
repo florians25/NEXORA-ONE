@@ -76,10 +76,22 @@ test("Lässt sich eine Seite nicht laden, erscheint eine Fehlerseite statt einer
   await login(page, "technik@nordlicht.example");
   await page.goto("/#/tickets");
   await expect(page.getByRole("heading", { name: "Da ist etwas schiefgelaufen" })).toBeVisible();
+  await expect(page.getByText(/Technischer Grund: tickets: /)).toBeVisible();
   await axe(page);
   await shot(page, "fehlerseite");
   await page.getByRole("button", { name: "Startseite", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Startseite" })).toBeVisible();
+});
+
+test("Fehlt eine Datei nur einmal, lädt die Seite von selbst neu", async ({ page }) => {
+  let missed = 0;
+  await login(page, "technik@nordlicht.example");
+  await page.route("**/Component-preload.js", (r) => r.abort());
+  await page.route("**/view/Tickets.view.xml", (r) => (missed++ ? r.continue() : r.abort()));
+  await page.goto("/?neu#/tickets");
+  await expect(page.getByRole("heading", { name: "Tickets", level: 1 })).toBeVisible({ timeout: 20_000 });
+  expect(missed).toBeGreaterThan(1);
+  await expect(page.getByRole("heading", { name: "Da ist etwas schiefgelaufen" })).toBeHidden();
 });
 
 test("Kundenportal: gelbe Warnung, Wartefenster mit erhaltenen Eingaben, Bitte um Neuladen", async ({ page }) => {
