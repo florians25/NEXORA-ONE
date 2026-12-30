@@ -84,8 +84,11 @@ test("Festpreisprojekt: planen, Balkenplan mit Tastatur, starten, melden, abnehm
   const task = plan.getByRole("button", { name: "Aufnahme" });
   await task.press("Alt+Shift+ArrowRight");
   await expect(page.getByText(/^Aufnahme: Dauer jetzt 2 Arbeitstage/)).toBeVisible();
-  await task.press("Alt+ArrowRight");
-  await expect(page.getByText(/^Aufnahme beginnt jetzt am/)).toBeVisible();
+  // Der Plan zeichnet sich nach der Meldung neu; ein Tastendruck genau dabei träfe die alte Zeile
+  await expect(async () => {
+    await task.press("Alt+ArrowRight");
+    await expect(page.getByText(/^Aufnahme beginnt jetzt am/)).toBeVisible({ timeout: 5_000 });
+  }).toPass();
 
   await press(page, "Projekt starten");
   await press(page.getByRole("alertdialog").or(dialog(page, /./)).last(), "Projekt starten");

@@ -78,15 +78,15 @@ export default abstract class LineEditor<Host extends OrderBase, Stored, Row ext
 
 	/** Zeigt den gespeicherten Stand oder einen ungesicherten Entwurf derselben Version. */
 	show(doc: { id: string; version: number; items: Stored[]; totals: object }, editable: boolean) {
-		this.leave();
+		const draft = this.drafts.get(doc.id), keep = editable && draft?.version === doc.version;
+		// Trifft derselbe Stand verspätet noch einmal ein, bleibt eine offene Positionsseite samt Eingaben stehen
+		if (!keep || doc.id !== this.id) this.leave();
 		this.clearSelection();
 		if (doc.id !== this.id) this.entry = blankEntry();
 		this.id = doc.id;
 		this.version = doc.version;
 		clearTimeout(this.timer);
 		this.turn++;
-		const draft = this.drafts.get(doc.id);
-		const keep = editable && draft?.version === doc.version;
 		if (draft && !keep) { this.drafts.delete(doc.id); if (editable) MessageToast.show(this.host.text("sal.draftOutdated"), { duration: 6000 }); }
 		const rows = keep ? draft.rows : doc.items.map((x) => this.edit(x));
 		this.describe(rows);
