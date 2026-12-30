@@ -3,6 +3,7 @@ import { App } from "./app.ts";
 import { address, loadConfig, saveConfig } from "./config.ts";
 import { runDisplay } from "./display.ts";
 import { Desk } from "./start.ts";
+import { prepare } from "./console.ts";
 import { attach } from "./tty.ts";
 
 // Aufruf: nexora [--kasse | --anzeige] [nexora.meine-firma.de] – die Adresse merkt sich das Programm, Passwörter und PIN nie
@@ -12,6 +13,7 @@ async function main() {
   const app = new App(new Api("https://nexora.invalid")), display = flags.includes("--anzeige");
   let detach: () => void = () => undefined, end: () => void = () => undefined;
   const start = (title: string) => { try { detach = attach(app, title); } catch (e) { console.error((e as Error).message); process.exit(1); } };
+  if (await prepare()) process.exit(0);
   if (display) { app.onQuit = () => { end(); detach(); process.exit(0); }; start("Nexora One - Kundenanzeige"); end = runDisplay(app); return; }
   const desk = new Desk(app);
   desk.direct = flags.includes("--kasse");

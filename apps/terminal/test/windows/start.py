@@ -1,5 +1,7 @@
 """Startet nexora-dos.exe in einer echten Windows-Konsole (ConPTY), prüft das erste Bild und beendet das Programm mit der Tastatur."""
+import os
 import re
+import subprocess
 import sys
 import threading
 import time
@@ -7,7 +9,8 @@ import time
 from winpty import PtyProcess
 
 seen = []
-program = PtyProcess.spawn([sys.argv[1], "nexora.invalid"], dimensions=(40, 120))
+# NEXORA_FENSTER: in dieser Konsole bleiben, statt ein eigenes Fenster zu öffnen
+program = PtyProcess.spawn([sys.argv[1], "nexora.invalid"], dimensions=(40, 120), env=dict(os.environ, NEXORA_FENSTER="1"))
 
 
 def read():
@@ -43,3 +46,11 @@ program.write("\x1b")
 wait(lambda: "Die Eingaben verwerfen?" in text(), 15, "Rückfrage bei Esc")
 program.write("j")
 wait(lambda: not program.isalive(), 15, "Beenden")
+
+# Nur Auskunft, kein Prüfschritt: Der Rechner im Ablauf hat vielleicht keinen Bildschirm für ein eigenes Fenster
+second = PtyProcess.spawn([sys.argv[1], "nexora.invalid"], dimensions=(40, 120), env={k: v for k, v in os.environ.items() if k != "NEXORA_FENSTER"})
+time.sleep(20)
+name = os.path.basename(sys.argv[1])
+found = name in subprocess.run(["tasklist", "/FI", f"IMAGENAME eq {name}"], capture_output=True, text=True).stdout
+print("Auskunft: ohne Vorgabe", "läuft in dieser Konsole" if second.isalive() else "läuft in eigenem Fenster" if found else "ist beendet, ohne ein Fenster zu öffnen")
+subprocess.run(["taskkill", "/F", "/IM", name], capture_output=True)

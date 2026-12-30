@@ -8,16 +8,19 @@ import { openFile } from "../output.ts";
 import { openRecord, type RecordView } from "../record.ts";
 import { S } from "../screen.ts";
 import { ask, ifMatch, partnerAddress, positions, serials, serialsAt, step, stockProducts, locations } from "./common.ts";
+import { mayCreate, newArticle } from "./article.ts";
+import { buyFor, outcome } from "./demand.ts";
 import { editLines, type GridLine } from "./grid.ts";
 import { ServerError } from "../api.ts";
-import { customers, map, options, products } from "./lookups.ts";
+import { articleId, articleInfo, articles, customers, map, options } from "./lookups.ts";
 import { open, register } from "./open.ts";
+import { newClaim } from "./supply.ts";
 
 const R = "/api/v1/repairs";
 const BACKUP = { not_needed: "Nicht nötig", customer: "Kunde sichert selbst", provider: "Wir sichern" }, ACCESS = { not_needed: "Nicht nötig", customer_present: "Kunde gibt selbst ein", on_request: "Auf Nachfrage", vault: "Im Tresor hinterlegt" }, RESULT = { open: "Offen", passed: "Bestanden", failed: "Nicht bestanden", not_applicable: "Entfällt" }, LABOR = { repair: "Reparatur", diagnosis: "Diagnose", quality: "Prüfung" }, WAY = { pickup: "Abholung", delivery: "Lieferung", shipping: "Versand", disposed: "Entsorgt" }, ESTIMATE: Record<string, string> = { sent: "Ausgestellt", accepted: "Angenommen", rejected: "Abgelehnt", superseded: "Ersetzt", expired: "Abgelaufen" };
 /** Was vor einem Statuswechsel fehlt */
 const MISSING: Record<string, string> = { symptom: "Fehlerbeschreibung", condition: "Zustand des Geräts", accessories: "Zubehör", serialNumber: "Seriennummer oder Grund", backupDuty: "Verantwortung für die Datensicherung", accessDuty: "Zugang zum Gerät", diagnosis: "Diagnose", workSummary: "ausgeführte Arbeiten", note: "Begründung", REPAIR_ESTIMATE_MISSING: "Kostenvoranschlag", REPAIR_BUDGET: "neue Freigabe wegen Mehrkosten", REPAIR_NOT_AUTHORISED: "Freigabe des Kunden", REPAIR_MATERIAL_OPEN: "offenes Material", REPAIR_MATERIAL_ISSUED: "Rückgabe entnommener Teile", REPAIR_CHECKS_FAILED: "nicht bestandene Prüfung", REPAIR_CHECKS_OPEN: "offene Prüfungen", REPAIR_RMA_OPEN: "offener RMA-Vorgang", REPAIR_LOAN_OPEN: "Rückgabe des Leihgeräts", REPAIR_OLD_PART_OPEN: "Verbleib der Altteile", REPAIR_ERASURE_OPEN: "offene Löschfreigabe", REPAIR_OUTCOME_REQUIRED: "Ergebnis" };
-interface Part { id: string; productId: string; productNumber: string; tracking: string; name: string; unit: string; quantity: string; unitPrice: string; reserved: string; issued: string; missing: string }
+interface Part { id: string; productId: string; productNumber: string; tracking: string; name: string; unit: string; quantity: string; unitPrice: string; reserved: string; issued: string; missing: string; orders?: { id: string; number: string; expectedOn: string | null }[] }
 interface Estimate { id: string; revision: number; status: string; note: string; validUntil: string | null; net: string; tax: string; gross: string; sha256: string; createdAt: string; decidedBy: string | null; items: { name: string; number: string; description: string; quantity: string; unit: string; unitPrice: string; net: string }[] }
 interface Check { id: string; version: number; phase: string; title: string; required: boolean; unit: string; result: string; measured: string | null; note: string }
 interface Repair {
@@ -31,8 +34,9 @@ export async function repairList(app: App, search = "") {
     title: "Reparaturen", search,
     filters: [{ id: live, name: "In der Werkstatt" }, { id: "Status eq 'waiting_approval'", name: "Wartet auf Freigabe" }, { id: "Status eq 'parts'", name: "Wartet auf Teile" }, { id: "Status eq 'ready'", name: "Abholbereit" }, { id: `${live} and Overdue eq true`, name: "Zusage überschritten" }, { id: "", name: "Alle" }],
     load: (q, skip, filter) => app.api.list("Repairs", { search: q, filter, orderby: "CreatedAt desc", top: 100, skip, count: true }),
-    columns: [{ title: "Nummer", width: 8, get: (r) => str(r.Number) }, { title: "Gerät", width: 3, grow: true, get: (r) => str(r.DeviceName) }, { title: "Seriennummer", width: 15, get: (r) => str(r.SerialNumber) }, { title: "Kunde", width: 3, grow: true, get: (r) => str(r.PartnerName) }, { title: "Status", width: 17, get: (r) => word(REPAIR, r.Status), tone: (r) => (r.Status === "ready" ? S.good : r.Status === "waiting_approval" ? S.strong : undefined) }, { title: "Zusage", width: 10, get: (r) => day(r.PromisedOn), tone: (r) => (r.Overdue ? S.bad : undefined) }],
+    columns: [{ title: "Nummer", width: 8, get: (r) => str(r.Number) }, { title: "Gerät", width: 3, grow: true, get: (r) => str(r.DeviceName) }, { title: "Seriennummer", width: 15, minor: true, get: (r) => str(r.SerialNumber) }, { title: "Kunde", width: 3, grow: true, get: (r) => str(r.PartnerName) }, { title: "Status", width: 17, get: (r) => word(REPAIR, r.Status), tone: (r) => (r.Status === "ready" ? S.good : r.Status === "waiting_approval" ? S.strong : undefined) }, { title: "Zusage", width: 10, get: (r) => day(r.PromisedOn), tone: (r) => (r.Overdue ? S.bad : undefined) }],
     open: (r) => repair(app, str(r.ID)),
+    ...(app.api.may("repair.write") ? { batch: [{ label: "Etiketten drucken", run: (rows) => openFile(app, "Etiketten", `/api/v1/labels/repairs?ids=${rows.map((r) => str(r.ID)).join(",")}`) }] } : {}),
     actions: app.api.may("repair.write") ? [{ key: "f2", label: "Annahme", free: true, run: async (_r, view) => { await intake(app); await view.load(app, true); } }, { key: "f6", label: "Etikett", run: (r) => openFile(app, `Etikett ${str(r.Number)}`, `/api/v1/labels/repairs?ids=${str(r.ID)}`) }] : [],
   });
 }
@@ -59,7 +63,7 @@ async function repair(app: App, id: string) {
   await openRecord(app, async () => {
     const r = await app.api.get<Repair>(url), v = ifMatch(r.version), sent = r.estimates.find((e) => e.status === "sent"), closed = ["handed_over", "closed", "cancelled"].includes(r.status), ready = r.parts.filter((p) => Number(p.reserved) > 0);
     return {
-      title: `Reparatur ${r.number}`, status: { text: `${word(REPAIR, r.status)}${r.outcome ? `, ${word(REPAIR_OUTCOME, r.outcome)}` : ""}`, ...(r.status === "ready" ? { tone: S.good } : {}) },
+      flow: ["repair", id], title: `Reparatur ${r.number}`, status: { text: `${word(REPAIR, r.status)}${r.outcome ? `, ${word(REPAIR_OUTCOME, r.outcome)}` : ""}`, ...(r.status === "ready" ? { tone: S.good } : {}) },
       tabs: [
         { name: "Gerät", blocks: [
           { text: `${r.deviceName}${r.model && !r.deviceName.includes(r.model) ? ` ${r.model}` : ""}`, tone: S.strong },
@@ -69,7 +73,7 @@ async function repair(app: App, id: string) {
           ...(r.handover ? [{ head: "Übergabe" }, { text: `${stamp(r.handover.handedOverAt)}  ${word(WAY, r.handover.way)} an ${r.handover.name}. ${r.handover.note}` }] : []),
         ] },
         { name: "Teile & Arbeit", blocks: [
-          { head: "Teile" }, { table: [{ title: "Artikel", width: 8 }, { title: "Bezeichnung", width: 1, grow: true }, { title: "Menge", width: 6, right: true }, { title: "Bereit", width: 6, right: true }, { title: "Entn.", width: 6, right: true }, { title: "Fehlt", width: 6, right: true }, { title: "Preis", width: 10, right: true }], rows: r.parts.map((p) => [p.productNumber, p.name, amount(p.quantity), amount(p.reserved), amount(p.issued), amount(p.missing), price(p.unitPrice)]), empty: "Keine Teile geplant.", ...(write && !closed ? { open: (n: number) => issue(app, view(), r.parts[n]!) } : {}) },
+          { head: "Teile" }, { table: [{ title: "Artikel", width: 8 }, { title: "Bezeichnung", width: 1, grow: true }, { title: "Menge", width: 6, right: true }, { title: "Bereit", width: 6, right: true }, { title: "Entn.", width: 6, right: true }, { title: "Fehlt", width: 6, right: true }, { title: "Bestellt", width: 19 }, { title: "Preis", width: 10, right: true }], rows: r.parts.map((p) => [p.productNumber, p.name, amount(p.quantity), amount(p.reserved), amount(p.issued), amount(p.missing), (p.orders ?? []).map((o) => `${o.number}${o.expectedOn ? ` ${day(o.expectedOn)}` : ""}`).join(", "), price(p.unitPrice)]), empty: "Keine Teile geplant.", ...(write && !closed ? { open: (n: number) => issue(app, view(), r.parts[n]!) } : {}) },
           { head: "Arbeit" }, { table: [{ title: "Tag", width: 10 }, { title: "Art", width: 10 }, { title: "Tätigkeit", width: 1, grow: true }, { title: "Dauer", width: 6, right: true }, { title: "Von", width: 14 }], rows: r.labor.map((l) => [day(l.workOn), word(LABOR, l.kind), l.description, minutes(l.minutes), l.userName]), empty: "Noch keine Arbeit gebucht." },
           { head: "Stand der Kosten" }, { table: [{ title: "Bezeichnung", width: 1, grow: true }, { title: "Menge", width: 12, right: true }, { title: "Preis", width: 10, right: true }, { title: "Netto EUR", width: 11, right: true }], rows: r.costLines.map((c) => [c.name, `${amount(c.quantity)} ${c.unit}`, price(c.unitPrice), money(c.net)]) }, { text: `Summe netto EUR ${money(r.net)}`, tone: S.strong },
         ] },
@@ -85,11 +89,13 @@ async function repair(app: App, id: string) {
         { key: "f8", label: "Kunde", run: () => open(app, "partner", r.partnerId) },
       ],
       more: [
-        ...(write && sent ? [{ label: "Entscheidung zum Voranschlag", hint: `${money(sent.gross)} EUR`, run: (w: RecordView) => ask(app, w, `Voranschlag über ${money(sent.gross)} EUR`, [{ key: "decision", label: "Antwort", kind: "select", required: true, options: [{ id: "accept", name: "Angenommen" }, { id: "reject", name: "Abgelehnt" }] }, { key: "name", label: "Wer hat entschieden?", required: true, max: 200, value: r.contactName ?? "" }, { key: "channel", label: "Weg", kind: "select", required: true, options: [{ id: "phone", name: "Telefon" }, { id: "onsite", name: "Am Tresen" }, { id: "written", name: "Schriftlich" }] }, { key: "note", label: "Bemerkung", kind: "long" }], "Entscheidung festgehalten.", (x) => app.api.call("POST", `/api/v1/repair-estimates/${sent.id}/decision`, { ...x, sha256: sent.sha256 })) }] : []),
+        ...(write && sent ? [{ label: "Entscheidung zum Voranschlag", hint: `${money(sent.gross)} EUR`, run: async (w: RecordView) => { let accepted = false; const ok = await ask(app, w, `Voranschlag über ${money(sent.gross)} EUR`, [{ key: "decision", label: "Antwort", kind: "select", required: true, options: [{ id: "accept", name: "Angenommen" }, { id: "reject", name: "Abgelehnt" }] }, { key: "name", label: "Wer hat entschieden?", required: true, max: 200, value: r.contactName ?? "" }, { key: "channel", label: "Weg", kind: "select", required: true, options: [{ id: "phone", name: "Telefon" }, { id: "onsite", name: "Am Tresen" }, { id: "written", name: "Schriftlich" }] }, { key: "note", label: "Bemerkung", kind: "long" }], "Entscheidung festgehalten.", (x) => { accepted = x.decision === "accept"; return app.api.call("POST", `/api/v1/repair-estimates/${sent.id}/decision`, { ...x, sha256: sent.sha256 }); }); if (ok && accepted) { await outcome(app, `Voranschlag angenommen, Reparatur ${r.number}`, `repairId=${id}`); await w.refresh(app); } } }] : []),
+        ...(!closed && app.api.may("purchase.write", "stock.read") && r.parts.some((p) => Number(p.missing) > 0) ? [{ label: "Fehlende Teile bestellen", run: async (w: RecordView) => { await buyFor(app, `repairId=${id}`); await w.refresh(app); } }] : []),
         ...(write && !closed ? [{ label: "Kostenvoranschlag erstellen", run: (w: RecordView) => estimate(app, r, w) },
           { label: "Prüfung ergänzen", run: (w: RecordView) => ask(app, w, "Prüfung", [{ key: "title", label: "Prüfung", required: true, max: 200 }, { key: "phase", label: "Phase", kind: "select", required: true, options: [{ id: "quality", name: "Endprüfung" }, { id: "diagnosis", name: "Diagnose" }] }, { key: "required", label: "Pflicht", kind: "check", value: true }, { key: "unit", label: "Einheit", max: 20, help: "Nur für Messwerte, etwa V" }], "Prüfung ergänzt.", (x) => app.api.call("POST", `${url}/checks`, { items: [x] }), "Ergänzen") },
           { label: "Prüfungen aus Vorlage", run: async (w: RecordView) => { const list = await app.run(() => options(app, "ChecklistTemplates")); if (!list) return; if (!list.length) return app.say("Es gibt noch keine Vorlage.", "bad"); const t = await app.choose("Vorlage", list.map((x) => ({ label: x.name, value: x.id }))); if (t) await step(app, w, "Prüfungen übernommen.", () => app.api.call("POST", `${url}/checks`, { templateId: t, phase: "quality" })); } },
           { label: "Annahmedaten ändern", run: (w: RecordView) => ask(app, w, "Reparatur ändern", [{ key: "symptom", label: "Fehler", kind: "long", required: true, value: r.symptom }, { key: "condition", label: "Zustand", max: 2000, value: r.condition }, { key: "accessories", label: "Zubehör", max: 2000, value: r.accessories }, { key: "serialNumber", label: "Seriennummer", max: 100, value: r.serialNumber }, { key: "storagePlace", label: "Lagerplatz", max: 100, value: r.storagePlace }, { key: "promisedOn", label: "Zugesagt bis", kind: "date", value: r.promisedOn }, { key: "internalNote", label: "Interne Notiz", kind: "long", value: r.internalNote }], "Gespeichert.", (x) => app.api.call("PATCH", url, x, v)) }] : []),
+        ...(app.api.may("stock.write", "stock.read") ? [{ label: "Reklamation anlegen", hint: "Ware des Kunden", run: () => newClaim(app, { side: "customer", query: { partnerId: r.partnerId }, ...(r.taskId ? { ticketId: r.taskId } : {}) }) }] : []),
         ...(r.taskId ? [{ label: "Ticket öffnen", hint: str(r.taskNumber), run: () => open(app, "ticket", r.taskId) }] : []), ...(r.ciId ? [{ label: "Gerät öffnen", run: () => open(app, "asset", r.ciId) }] : []),
         ...(app.api.may("repair.write") ? [{ label: "Etikett als PDF", run: () => openFile(app, `Etikett ${r.number}`, `/api/v1/labels/repairs?ids=${id}`) }] : []),
       ],
@@ -132,21 +138,23 @@ async function issue(app: App, view: RecordView, p: Part) {
 async function estimate(app: App, r: Repair, view: RecordView) {
   if (!["diagnosis", "waiting_approval", "parts", "in_repair"].includes(r.status)) return app.say("Voranschläge gibt es ab dem Status In Diagnose bis zur Fertigmeldung. F2 ändert den Status.", "bad");
   interface Draft { productId: string | null; number: string; name: string; label: string; description: string; quantity: string; unit: string; unitPrice: string; taxClass: string }
-  if (!r.diagnosis.trim()) return app.say("Erst die Diagnose festhalten (F4), dann den Voranschlag erstellen.", "bad");
   const url = `${R}/${r.id}`, line = (x: Draft): GridLine => ({ kind: "item", number: x.number, name: x.productId ? x.name : `(Artikel fehlt) ${x.label}`, description: x.description, quantity: x.quantity, unit: x.unit, unitPrice: x.unitPrice, discountPercent: "0", taxClass: x.taxClass, rest: { productId: x.productId } });
-  let issueWith: object[] = [];
+  let issueWith: object[] = [], version = r.version;
   const draft = await app.run(() => app.api.get<{ items: Draft[] }>(`${url}/estimate-draft`)), pick = async (id: string, quantity: string) => [line(await app.api.get<Draft>(`${url}/estimate-products/${id}?quantity=${quantity}`))], items = (rows: GridLine[]) => rows.map((x) => ({ productId: x.rest.productId, quantity: x.quantity, unitPrice: x.unitPrice }));
   if (!draft) return;
   const done = await editLines(app, {
-    title: `Kostenvoranschlag ${r.number}`, lines: draft.items.map(line), texts: false, articles: true, action: "Ausstellen", search: products(app, "Active eq true"), pick,
-    article: async (text, quantity) => { const p = (await app.api.list("ProductList", { filter: `Number eq '${text.replaceAll("'", "''")}' and Active eq true`, top: 1 })).rows[0]; return p ? pick(str(p.ID), quantity) : undefined; },
+    title: `Kostenvoranschlag ${r.number}`, lines: draft.items.map(line), texts: false, info: articleInfo(app), articles: true, ...(mayCreate(app) ? { create: (text: string) => newArticle(app, { text }) } : {}), action: "Ausstellen", search: articles(app), pick,
+    article: async (text, quantity) => { const id = await articleId(app, text); return id ? pick(id, quantity) : undefined; },
     calculate: async (rows) => { const c = await app.api.call<{ nets: string[]; totals: { net: string; tax: string; gross: string } }>("POST", `${url}/estimate-calculate`, { items: items(rows) }); return { nets: c.nets, ...c.totals }; },
     save: async (rows) => {
       if (rows.some((x) => !x.rest.productId)) throw new ServerError(0, "PRODUCT", "Zu einer Zeile fehlt der Artikel. F3 nimmt sie heraus, F4 sucht einen Artikel.");
       const list = items(rows); issueWith = rows.map((x, i) => ({ ...list[i]!, ...(x.description ? { description: x.description } : {}) }));
     },
   });
-  if (done) await ask(app, view, `Kostenvoranschlag ${r.number} ausstellen`, [{ key: "note", label: "Hinweis für den Kunden", kind: "long" }, { key: "validUntil", label: "Gültig bis", kind: "date", value: today(14) }], "Voranschlag ausgestellt. Enter im Reiter Voranschläge öffnet das PDF.", (v) => app.api.call("POST", `${url}/estimates`, { items: issueWith, ...(v.note ? { note: v.note } : {}), validUntil: v.validUntil }, ifMatch(r.version)), "Ausstellen");
+  if (done) await ask(app, view, `Kostenvoranschlag ${r.number} ausstellen`, [...(r.diagnosis.trim() ? [] : [{ key: "diagnosis", label: "Diagnose", kind: "long" as const, required: true, help: "Ohne Diagnose gibt es keinen Voranschlag. Sie steht danach auch in der Reparatur." }]), { key: "note", label: "Hinweis für den Kunden", kind: "long" }, { key: "validUntil", label: "Gültig bis", kind: "date", value: today(14) }], "Voranschlag ausgestellt. Enter im Reiter Voranschläge öffnet das PDF.", async (v) => {
+    if (v.diagnosis) { version = (await app.api.call<{ version: number }>("PATCH", url, { diagnosis: v.diagnosis }, ifMatch(version))).version; }
+    await app.api.call("POST", `${url}/estimates`, { items: issueWith, ...(v.note ? { note: v.note } : {}), validUntil: v.validUntil }, ifMatch(version));
+  }, "Ausstellen");
 }
 const quoteSheet = async (app: App, r: Repair, e: Estimate): Promise<Paper> => ({ title: "Kostenvoranschlag", number: `${r.number}/${e.revision}`, code: r.number, mark: COPY, address: await partnerAddress(app, r.partnerId), refs: [["Reparatur", r.number], ["Fassung", String(e.revision)], ["Gültig bis", day(e.validUntil)], ["Stand", word(ESTIMATE, e.status)]], blocks: [positions(e.items.map((i, n) => ({ position: n + 1, name: i.name, quantity: i.quantity, unit: i.unit, unitPrice: i.unitPrice, netAmount: i.net }))), { sums: [{ label: "Netto", value: money(e.net) }, { label: "MwSt.", value: money(e.tax) }, { label: "GESAMT EUR", value: money(e.gross), strong: true }] }, { signatures: ["Datum", "Auftrag erteilt"] }] });
 /** Annahmeschein für den Kunden oder Zettel am Gerät */

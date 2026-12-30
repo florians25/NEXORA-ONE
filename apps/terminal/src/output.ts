@@ -1,3 +1,4 @@
+import { FRAMES, type FrameKind } from "./frame.ts";
 import { execFile } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
@@ -32,7 +33,7 @@ export function printerData(pages: string[][], mode: PrinterMode = "escp", form 
     const rows = page.map(parse), last = rows.findLastIndex((l) => l.text.trim() || l.codes.length);
     rows.slice(0, last + 1).forEach((line, y) => {
       const text = encode850(line.text.trimEnd());
-      out.push(...(line.bold && mode !== "text" ? [E, 0x45, ...text, E, 0x46] : text));
+      out.push(...(line.bold && mode !== "text" ? [E, 0x45, ...text, E, 0x46] : line.wide && mode !== "text" ? [E, 0x57, 1, ...text, E, 0x57, 0] : text));
       for (const c of line.codes) if (!c.rows) { if (mode !== "text") out.push(13, E, 0x24, (c.col * 5) & 255, (c.col * 5) >> 8, 0x0f, ...encode850(c.value), 0x12); else if (!text.length) out.push(...encode850(c.value)); }
       const codes = mode === "text" ? [] : rows.flatMap((l, from) => (from <= y ? l.codes.filter((c) => y < from + c.rows) : []));
       if (mode === "text" || !codes.length) { out.push(13, 10); return; }
@@ -93,11 +94,13 @@ const NOW = new Intl.DateTimeFormat("de-DE", { timeZone: "Europe/Berlin", dateSt
 export interface Printable { name: string; paper: () => Paper | Promise<Paper> }
 export interface Original { name: string; path: string }
 
+interface Sheets { pages: string[][]; /** Seiten, auf denen ein Brief beginnt */ starts?: number[] }
+const frame = (): FrameKind => { const f = loadConfig().frame; return FRAMES.some((x) => x.id === f) ? f! : "d"; };
 /** Druckauswahl: am Bildschirm, als PDF, auf dem Formulardrucker; dazu das festgeschriebene Original */
 export async function printOut(app: App, forms: Printable[], originals: Original[] = []): Promise<void> {
   const form = forms.length > 1 ? await app.choose("Was drucken?", forms.map((f) => ({ label: f.name, value: f }))) : forms[0];
   if (!form) return;
-  const made = await app.run(async () => { const paper = await form.paper(); return { paper, pages: layout(paper, await house(app), NOW.format(app.now()).replace(",", "")) }; });
+  const made = await app.run(async () => { const paper = await form.paper(); const h = await house(app), at = NOW.format(app.now()).replace(",", ""), make = (): Sheets => ({ pages: layout(paper, h, at, frame()) }); return { paper, make, pages: make().pages }; });
   if (!made) return;
   const name = `${made.paper.title}${made.paper.number ? ` ${made.paper.number}` : ""}`;
   type What = "view" | "pdf" | "print" | "setup" | Original;
@@ -105,12 +108,12 @@ export async function printOut(app: App, forms: Printable[], originals: Original
     { label: "Am Bildschirm ansehen", value: "view" }, { label: "Als PDF öffnen", value: "pdf" }, { label: "Auf den Formulardrucker", hint: loadConfig().formPrinter || "nicht eingerichtet", value: "print" },
     ...originals.map((o): Choice<What> => ({ label: o.name, hint: "PDF", value: o })), { label: "Formulardrucker einrichten", value: "setup" },
   ]);
-  if (what === "view") await app.open(new PaperView(name, made.pages, made.paper));
+  if (what === "view") await app.open(new PaperView(name, made.make, made.paper));
   else if (what) await send(app, name, made.pages, made.paper, what);
 }
-async function send(app: App, name: string, pages: string[][], paper: Paper, what: "pdf" | "print" | "setup" | Original) {
+async function send(app: App, name: string, pages: string[][], paper: Paper, what: "pdf" | "print" | "setup" | Original, starts?: number[]) {
   if (what === "setup") return setupPrinter(app);
-  if (what === "pdf") { const made = await app.run(async () => pdf(pages, name, { letter: Boolean(paper.address?.length), xml: paper.xml ? await app.api.file(paper.xml) : undefined })); return made && openPdf(app, name, made); }
+  if (what === "pdf") { const made = await app.run(async () => pdf(pages, name, { letter: starts ?? Boolean(paper.address?.length), xml: paper.xml ? await app.api.file(paper.xml) : undefined })); return made && openPdf(app, name, made); }
   if (what !== "print") return openFile(app, `${name} ${what.name}`, what.path);
   if (!loadConfig().formPrinter) await setupPrinter(app);
   const { formPrinter, formMode, formLines } = loadConfig();
@@ -119,22 +122,34 @@ async function send(app: App, name: string, pages: string[][], paper: Paper, wha
   if (sent) app.say(`${name} an den Drucker geschickt.`, "good");
 }
 
+/** Mehrere Vorgänge in einem Zug: hintereinander auf den Formulardrucker oder in eine Datei */
+export async function printMany(app: App, name: string, papers: () => Promise<Paper[]>): Promise<void> {
+  const made = await app.run(async () => { const list = await papers(), h = await house(app), at = NOW.format(app.now()).replace(",", ""), make = (): Sheets => { const starts: number[] = [], pages: string[][] = []; for (const p of list) { if (p.address?.length) starts.push(pages.length); pages.push(...layout(p, h, at, frame())); } return { pages, starts }; }; return { ...make(), make, count: list.length }; });
+  if (!made?.count) return;
+  const what = await app.choose<"view" | "pdf" | "print">(`${made.count} Vorgänge (${made.pages.length} Blatt)`, [{ label: "Am Bildschirm ansehen", value: "view" }, { label: "Als ein PDF öffnen", value: "pdf" }, { label: "Auf den Formulardrucker", hint: loadConfig().formPrinter || "nicht eingerichtet", value: "print" }]);
+  const paper: Paper = { title: name, refs: [], blocks: [] };
+  if (what === "view") await app.open(new PaperView(name, made.make, paper));
+  else if (what) await send(app, name, made.pages, paper, what, made.starts);
+}
+
 /** Druckvorschau: das Formular Zeile für Zeile */
 class PaperView implements View {
   title: string; at = 0; done?: (r: unknown) => void;
-  private pages: string[][]; private paper: Paper; private room = 20; private rows: (PageLine & { page: number })[];
-  constructor(title: string, pages: string[][], paper: Paper) { this.title = title; this.paper = paper; this.pages = pages; this.rows = pages.flatMap((p, page) => p.map((line) => ({ ...parse(line), page }))); }
-  keys() { return [{ key: "f2", label: "Drucken" }, { key: "f3", label: "PDF" }, { key: "enter", label: "Blättern" }, { key: "esc", label: "Zurück" }]; }
+  private pages: string[][] = []; private paper: Paper; private starts: number[] | undefined; private make: () => Sheets; private room = 20; private rows: (PageLine & { page: number })[] = [];
+  constructor(title: string, make: () => Sheets, paper: Paper) { this.title = title; this.make = make; this.paper = paper; this.lay(); }
+  private lay() { const { pages, starts } = this.make(); this.pages = pages; this.starts = starts; this.rows = pages.flatMap((p, page) => p.map((line) => ({ ...parse(line), page }))); }
+  keys() { return [{ key: "f2", label: "Drucken" }, { key: "f3", label: "PDF" }, { key: "f6", label: "Rahmen" }, { key: "enter", label: "Blättern" }, { key: "esc", label: "Zurück" }]; }
   draw(s: Screen) {
     this.room = s.height - 3; this.at = Math.max(0, Math.min(this.at, this.rows.length - this.room));
     const x = Math.floor((s.width - 80) / 2), page = this.rows[Math.min(this.at + this.room, this.rows.length) - 1]?.page ?? 0;
-    this.rows.slice(this.at, this.at + this.room).forEach((r, i) => { s.put(x, 1 + i, fit(r.text, 80), r.bold ? S.strong : S.text); for (const c of r.codes) s.put(x + c.col, 1 + i, c.rows ? "[ Strichcode ]" : fit(c.value, 40), S.dim); });
+    this.rows.slice(this.at, this.at + this.room).forEach((r, i) => { s.put(x, 1 + i, fit(r.wide ? [...r.text].join(" ") : r.text, 80), r.bold ? S.strong : S.text); for (const c of r.codes) s.put(x + c.col, 1 + i, c.rows ? "[ Strichcode ]" : fit(c.value, 40), S.dim); });
     s.put(0, s.height - 2, fit(` Blatt ${page + 1} von ${this.pages.length}`, s.width), S.strong);
   }
   key(k: Key, app: App) {
     if (k.name === "esc") return app.close(this);
-    if (k.name === "f2") return send(app, this.title, this.pages, this.paper, "print");
-    if (k.name === "f3") return send(app, this.title, this.pages, this.paper, "pdf");
+    if (k.name === "f2") return send(app, this.title, this.pages, this.paper, "print", this.starts);
+    if (k.name === "f3") return send(app, this.title, this.pages, this.paper, "pdf", this.starts);
+    if (k.name === "f6") { const next = FRAMES[(FRAMES.findIndex((x) => x.id === frame()) + 1) % FRAMES.length]!; saveConfig({ frame: next.id }); this.lay(); return app.say(`Rahmen: ${next.name}. Gilt für alle Ausdrucke.`); }
     this.at += ({ down: 1, up: -1, pagedown: this.room, pageup: -this.room, enter: this.room, home: -this.rows.length, end: this.rows.length } as Record<string, number>)[k.name] ?? 0;
   }
 }

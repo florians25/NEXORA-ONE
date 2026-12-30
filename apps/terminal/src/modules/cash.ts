@@ -1,21 +1,23 @@
-import { add, CASH_MOVEMENTS, compare, isZero, negate } from "@nexora/domain";
+import { add, CASH_MOVEMENTS, compare, divide, isZero, negate } from "@nexora/domain";
 import { dialog, Line, type App, type View } from "../app.ts";
 import { ServerError } from "../api.ts";
 import { loadConfig, saveConfig } from "../config.ts";
 import { amount, day, money, stamp, str, typed, word } from "../format.ts";
 import type { Shown } from "../display.ts";
+import type { Paper } from "../forms.ts";
 import type { Key } from "../keys.ts";
 import { openList } from "../list.ts";
 import { printerAddress, sendToPrinter } from "../print.ts";
 import { openRecord, type RecordView } from "../record.ts";
 import { fit, S, type Screen, type Style } from "../screen.ts";
+import { positions } from "./common.ts";
 
 const C = "/api/v1/cash";
 interface Register { id: string; code: string; name: string; mode: string; active: boolean; shift: { id: string; number: number; training: boolean; openedBy: string } | null }
 interface Product { id: string; number: string; name: string; unit: string; serial: boolean; available: string | null; gross: string }
 interface Customer { id: string; number: string; name: string; street: string; city: string }
 interface Preview { net: string; tax: string; gross: string; needsCustomer: boolean; /** gewährter Rabatt insgesamt */ discount: string; lines: { item: number; gross: string; discount: string }[] }
-interface Receipt { id: string; number: number; kind: string; training: boolean; finishedAt: string; operator: string; gross: string; tendered: string | null; change: string | null; partnerName: string; invoiceNumber: string; note: string; voidable: boolean; returnable: boolean; email: string; voidedBy: number | null; reversesNumber: number | null; tse: { state: string }; lines: { position: number; name: string; quantity: string; unit: string; gross: string; left: string; serials: string[] }[]; payments: { method: string; amount: string }[] }
+interface Receipt { id: string; number: number; kind: string; training: boolean; finishedAt: string; operator: string; gross: string; tendered: string | null; change: string | null; partnerName: string; invoiceNumber: string; note: string; voidable: boolean; returnable: boolean; email: string; voidedBy: number | null; reversesNumber: number | null; registerCode: string; registerSerial: string; discount: string; tse: { state: string; number: string | null; startedAt: string | null; finishedAt: string | null; counter: string | null; signature: string; serial: string }; lines: { position: number; article: string; unitGross: string; net: string; tax: string; discount: string; taxRate: string; taxKey: number; name: string; quantity: string; unit: string; gross: string; left: string; serials: string[] }[]; payments: { method: string; amount: string }[] }
 interface Shift { number: number; opening: string; expected: string; counts: { sales: number; voids: number; aborted: number; unsigned: number }; summary: { revenue: string; cash: string; card: string } }
 /** `name` und `gross` ersetzen Text und Preis des Artikels; eine freie Position hat statt eines Artikels einen Steuersatz */
 /** Prozent oder Euro, nie beides */
@@ -85,6 +87,7 @@ export class SaleView implements View {
   private empty(): Cart { return { receiptId: crypto.randomUUID(), shiftId: this.register.shift?.id ?? "", items: [], partner: null, discount: null }; }
   private get training() { return this.register.mode !== "live"; }
   private body() { return { items: this.cart.items.map((i) => ({ ...(i.product.id ? { productId: i.product.id, ...(i.name ? { name: i.name } : {}), ...(i.gross ? { gross: i.gross } : {}) } : { name: i.product.name, gross: i.product.gross, unit: i.product.unit, taxClass: i.taxClass }), quantity: i.quantity, ...(i.serials.length ? { serials: i.serials } : {}), ...(!i.discount ? {} : "percent" in i.discount ? { discountPercent: i.discount.percent } : { discountGross: i.discount.gross }) })), ...(this.cart.discount ? { discount: this.cart.discount } : {}), ...(this.cart.partner ? { partnerId: this.cart.partner.id } : {}) }; }
+  idle() { return this.mode === "scan" && !this.line.value; }
   keys() {
     if (this.mode === "paid") return [{ key: "j", label: "Bon drucken" }, { key: "e", label: "Per E-Mail" }, { key: "enter", label: "Nächster Kunde" }];
     if (this.mode === "tender") return [{ key: "enter", label: "Buchen" }, { key: "f9", label: "Rest mit Karte" }, { key: "esc", label: "Zurück" }];
@@ -352,10 +355,30 @@ async function receipts(app: App, register: Register) {
     open: (r) => receipt(app, register, r.id),
   });
 }
+/** Barverkauf auf A4. Der Kassenbeleg bleibt der Bon; dieser Ausdruck nennt dessen Nummer und Prüfwert. */
+const EXACT = new Intl.DateTimeFormat("de-DE", { timeZone: "Europe/Berlin", dateStyle: "medium", timeStyle: "medium" }), exact = (t: string | null) => (t ? EXACT.format(new Date(t)).replace(",", "") : "");
+export const saleSheet = (r: Receipt, footer = ""): Paper => {
+  const code = `${r.registerCode}-${r.number}`, rates = new Map<string, { rate: string; net: string; tax: string }>(), t = r.tse, off = !isZero(r.discount);
+  for (const l of r.lines) { const k = rates.get(l.taxRate); rates.set(l.taxRate, { rate: l.taxRate, net: add(k?.net ?? "0.00", l.net), tax: add(k?.tax ?? "0.00", l.tax) }); }
+  const one = rates.size === 1 ? [...rates.values()][0] : undefined;
+  return {
+    title: "Barverkauf", number: code, mark: r.training ? "ÜBUNG - KEIN GÜLTIGER BELEG" : "Kassenquittung", refs: [["Beleg", code], ["Datum", exact(r.finishedAt)], ["Bediener", r.operator], ["Kunde", r.partnerName], ["Rechnung", r.invoiceNumber], ["Zahlung", r.payments.map((p) => word(METHOD, p.method)).join(", ")]],
+    blocks: [
+      positions(r.lines.map((l) => ({ position: l.position, productNumber: l.article, name: l.name, quantity: l.quantity, unit: l.unit, unitPrice: isZero(l.discount) ? l.unitGross : divide(add(l.gross, l.discount), l.quantity, 2), netAmount: l.gross, ...(isZero(l.discount) ? {} : { description: `Rabatt ${money(l.discount)} EUR` }), ...(l.serials.length ? { serials: l.serials } : {}) }))),
+      { sums: [...(one ? [] : [...rates.values()]).flatMap((x) => [{ label: `Netto ${amount(x.rate)} %`, value: money(x.net) }, { label: `MwSt. ${amount(x.rate)} %`, value: money(x.tax) }]), { label: "GESAMT EUR", value: money(r.gross), strong: true }] },
+      // Ein Steuersatz passt in einen Satz, mehrere stehen im Summenblock
+      ...(one ? [{ text: `Im Rechnungsbetrag sind ${amount(one.rate)} % MwSt = EUR ${money(one.tax)} enthalten, Netto EUR ${money(one.net)}.` }] : []), { text: `Preise einschließlich MwSt.${off ? ` Im Preis berücksichtigter Rabatt: ${money(r.discount)} EUR.` : ""}` }, ...(r.tendered && r.change && !isZero(r.change) ? [{ due: [["Gegeben", money(r.tendered)], ["Rückgeld", money(r.change)]] as [string, string][] }] : []),
+      ...(r.training || r.voidedBy ? [] : [{ note: "BETRAG DANKEND ERHALTEN" }]), { blank: 1 },
+      { text: [`Zweitausdruck zum Kassenbeleg ${code}. Seriennr. Kasse ${r.registerSerial}.`, t.state === "signed" ? `TSE ${t.serial}, Transaktion ${t.number}, Signaturzähler ${t.counter}, Beginn ${exact(t.startedAt)}, Ende ${exact(t.finishedAt)}. Prüfwert ${t.signature}` : r.training ? "Übungsbetrieb ohne TSE." : "TSE ausgefallen."].join("\n") },
+    ], footer,
+  };
+};
 async function receipt(app: App, register: Register, id: string) {
   await openRecord(app, async () => {
     const r = await app.api.get<Receipt>(`${C}/receipts/${id}`), goods = { key: "goods", label: "Ware", kind: "select" as const, required: true, options: [{ id: "available", name: "Zurück ins Lager" }, { id: "defective", name: "Defekt" }] }, reason = { key: "reason", label: "Grund", required: true, max: 500 };
     return {
+      // Steuerfreie Zeilen brauchen den Grund, und den kennt nur der Bon
+      ...(r.kind === "sale" && app.api.may("tenant.read") && r.lines.every((l) => l.taxKey <= 2) ? { forms: [{ name: "Barverkauf A4", paper: async () => { /* Die Steuernummer des Verkaufstags steht nur im Bon */ const bon = await app.api.get<{ lines: { text?: string }[] }>(`${C}/receipts/${id}/print?format=json`); return saleSheet(r, bon.lines.find((l) => /^(USt-IdNr\.|Steuernummer) /.test(l.text ?? ""))?.text ?? ""); } }] } : {}),
       title: `Beleg ${register.code}-${r.number}`, status: { text: `${word(KIND, r.kind)}${r.training ? " · Übung" : ""}`, ...(r.voidedBy ? { tone: S.bad } : {}) },
       tabs: [{ name: "Beleg", blocks: [
         { facts: [["Zeit", stamp(r.finishedAt)], ["Bediener", r.operator], ["Kunde", r.partnerName], ["Rechnung", r.invoiceNumber], ["Gegeben", money(r.tendered)], ["Rückgeld", money(r.change)], ...(r.voidedBy ? [["Storniert mit", String(r.voidedBy), S.bad] as [string, string, typeof S.bad]] : []), ...(r.reversesNumber ? [["Zu Beleg", String(r.reversesNumber)] as [string, string]] : []), ["TSE", r.tse.state === "signed" ? "Signiert" : r.training ? "Übungsbetrieb" : "Ohne Signatur"], ["Bemerkung", r.note]] },

@@ -7,9 +7,12 @@ import { openFile } from "../output.ts";
 import { openRecord, type RecordView } from "../record.ts";
 import { S } from "../screen.ts";
 import { address, ask, ifMatch, partnerAddress, positions, reason, step, type Position } from "./common.ts";
+import { mayCreate, newArticle } from "./article.ts";
+import { buyFor, offerSecure, secure } from "./demand.ts";
 import { editLines, type GridLine, type Totals } from "./grid.ts";
-import { contacts, partnerField, products, sites } from "./lookups.ts";
+import { articleId, articleInfo, articles, contacts, partnerField, sites } from "./lookups.ts";
 import { open, register } from "./open.ts";
+import { newClaim } from "./supply.ts";
 
 const P = "/api/v1/sales";
 interface Item extends Position { id: string; kind: "item" | "text"; productId: string | null; productNumber: string | null; description: string; unitPrice: string; discountPercent: string; netAmount: string; taxClass: string; delivered: string; ordered: string; [key: string]: unknown }
@@ -40,7 +43,7 @@ async function list(app: App, kind: "quote" | "order", search: string) {
     title: quote ? "Angebote und Kostenvoranschläge" : "Kundenaufträge", search,
     filters: quote ? [{ id: `${K} and (Status eq 'draft' or Status eq 'sent' or Status eq 'accepted')`, name: "Laufende" }, { id: `${K} and Status eq 'draft'`, name: "Entwürfe" }, { id: `${K} and Status eq 'sent'`, name: "Versendet" }, { id: `${K} and Status eq 'accepted'`, name: "Angenommen" }, { id: K, name: "Alle" }] : [{ id: `${K} and Status eq 'open'`, name: "Offene" }, { id: `${K} and Status eq 'completed'`, name: "Abgeschlossen" }, { id: K, name: "Alle" }],
     load: (q, skip, filter) => app.api.list("SalesDocuments", { search: q, filter, orderby: "CreatedAt desc", top: 100, skip, count: true, expand: "Partner($select=Name)" }),
-    columns: [{ title: "Nummer", width: 8, get: (r) => str(r.Number) }, ...(quote ? [{ title: "Art", width: 5, get: (r: Row) => (r.Estimate ? "KV" : "Ang.") }] : []), { title: "Titel", width: 4, grow: true, get: (r) => str(r.Title) }, { title: "Kunde", width: 3, grow: true, get: (r) => str(sub(r, "Partner").Name) }, { title: "Status", width: 12, get: (r) => word(DOC, r.Status), tone: (r) => (r.Status === "accepted" ? S.good : r.Status === "draft" ? S.strong : undefined) }, { title: "Netto EUR", width: 12, right: true, get: (r) => money(r.NetTotal) }, { title: "Vom", width: 10, get: (r) => day(r.DocumentDate) }],
+    columns: [{ title: "Nummer", width: 8, get: (r) => str(r.Number) }, ...(quote ? [{ title: "Art", width: 5, get: (r: Row) => (r.Estimate ? "KV" : "Ang.") }] : []), { title: "Titel", width: 4, grow: true, get: (r) => str(r.Title) }, { title: "Kunde", width: 3, grow: true, get: (r) => str(sub(r, "Partner").Name) }, { title: "Status", width: 12, get: (r) => word(DOC, r.Status), tone: (r) => (r.Status === "accepted" ? S.good : r.Status === "draft" ? S.strong : undefined) }, { title: "Netto EUR", width: 12, right: true, get: (r) => money(r.NetTotal) }, { title: "Vom", width: 10, minor: true, get: (r) => day(r.DocumentDate) }],
     open: (r) => document(app, str(r.ID)),
     actions: app.api.may("sales.write") ? [{ key: "f2", label: "Neu", free: true, run: async (_r, view) => { await (quote ? newQuote(app) : newOrder(app)); await view.load(app, true); } }, { key: "f6", label: "Kopieren", run: async (r, view) => { const d = await app.run(() => app.api.get<Doc>(`${P}/documents/${str(r.ID)}`)); if (d) await copy(app, d); await view.load(app, true); } }] : [],
   });
@@ -55,19 +58,30 @@ async function create(app: App, kind: "quote" | "order", partner?: { id: string;
   ], (v) => { const { partnerId, ...rest } = v; return app.api.create("SalesDocuments", { Kind: kind, PartnerID: partnerId, ...Object.fromEntries(Object.entries(rest).filter(([, x]) => x !== null && x !== "")) }); }, "Weiter zu den Positionen");
   if (!made) return;
   const d = await app.run(() => app.api.get<Doc>(`${P}/documents/${str(made.ID)}`));
-  if (d) await lines(app, d);
+  if (d && (await lines(app, d)) && !quote) await offerSecure(app, d.id, d.number);
   await document(app, str(made.ID));
 }
 async function lines(app: App, d: Doc): Promise<boolean> {
   const pick = async (id: string, quantity: string) => (await app.api.get<{ lines: Item[] }>(`${P}/products/${id}/lines?partnerId=${d.partner.id}&quantity=${quantity}`)).lines.map(toGrid);
   return editLines(app, {
-    title: `${kindName(d)} ${d.number} - ${d.partner.name}`, texts: true, lines: d.items.map(toGrid), search: products(app, "Active eq true"), pick,
-    article: async (text, quantity) => { const r = await app.api.list("ProductList", { filter: `Number eq '${text.replaceAll("'", "''")}' and Active eq true`, top: 1 }); return r.rows[0] ? pick(str(r.rows[0].ID), quantity) : undefined; },
+    title: `${kindName(d)} ${d.number} - ${d.partner.name}`, texts: true, info: articleInfo(app), ...(mayCreate(app) ? { create: (text: string) => newArticle(app, { text }) } : {}), lines: d.items.map(toGrid), search: articles(app), pick,
+    article: async (text, quantity) => { const id = await articleId(app, text); return id ? pick(id, quantity) : undefined; },
     calculate: async (rows): Promise<Totals> => { const r = await app.api.call<{ nets: string[]; totals: Doc["totals"] }>("POST", `${P}/calculate`, { items: rows.map(toItem), discountPercent: d.discountPercent }); return { nets: r.nets, ...r.totals }; },
     save: (rows) => app.api.call("PUT", `${P}/documents/${d.id}/items`, { items: rows.map(toItem) }, ifMatch(d.version)),
   });
 }
 async function copy(app: App, d: Doc, estimate?: boolean) { const r = await app.run(() => app.api.call<{ id: string }>("POST", `${P}/documents/${d.id}/copy`, estimate === undefined ? {} : { estimate }, ifMatch(d.version)), "Kopie als Entwurf angelegt."); if (r) await document(app, r.id); }
+
+/** Neuer Auftrag mit denselben Positionen; Mengen und Preise wie in der Vorlage */
+async function template(app: App, d: Doc) {
+  if (!(await app.confirm(`Neuen Auftrag für ${d.partner.name} mit denselben ${d.items.length} Positionen anlegen?`, "Auftrag anlegen"))) return;
+  const id = await app.run(async () => {
+    const made = await app.api.create("SalesDocuments", { Kind: "order", PartnerID: d.partner.id, Title: d.title, ...(d.contact ? { ContactID: d.contact.id } : {}), ...(d.site ? { SiteID: d.site.id } : {}), ...(d.intro ? { Intro: d.intro } : {}), ...(d.closing ? { Closing: d.closing } : {}), ...(Number(d.discountPercent) ? { DiscountPercent: Number(d.discountPercent) } : {}) }), fresh = await app.api.get<Doc>(`${P}/documents/${str(made.ID)}`);
+    await app.api.call("PUT", `${P}/documents/${fresh.id}/items`, { items: d.items.map((i) => { const { id: _, ...item } = toItem(toGrid(i)) as Record<string, unknown>; return item; }) }, ifMatch(fresh.version));
+    return fresh.id;
+  });
+  if (id) { app.say("Neuer Auftrag nach dieser Vorlage angelegt.", "good"); await document(app, id); }
+}
 
 /** Angebot, Kostenvoranschlag oder Auftrag auf Papier; Summen und Steuer stammen vom Server */
 export async function paper(app: App, d: Doc): Promise<Paper> {
@@ -76,7 +90,7 @@ export async function paper(app: App, d: Doc): Promise<Paper> {
     title: d.kind === "order" ? "Auftragsbestätigung" : kindName(d), number: `${d.number}${d.revision > 1 ? `/${d.revision}` : ""}`, code: d.number, mark: fixed ? COPY : DRAFT, address: await partnerAddress(app, d.partner.id, where).then((a) => address(a[0], d.contact?.name, ...a.slice(1))),
     refs: [["Nummer", d.number], ["Datum", day(d.documentDate)], ["Kunden-Nr.", d.partner.number], ["Bearbeiter", str(d.owner?.name)], ["Ihr Zeichen", d.customerReference], [d.kind === "quote" ? "Gültig bis" : "Liefertermin", day(d.kind === "quote" ? d.validUntil : d.deliveryDate)]],
     blocks: [{ text: d.title }, ...(d.intro ? [{ blank: 1 }, { text: d.intro }] : []), { blank: 1 }, positions(d.items),
-      { sums: [...(Number(d.totals.discount) ? [{ label: "Zwischensumme", value: money(d.totals.subtotal) }, { label: `Rabatt ${amount(d.discountPercent)} %`, value: `-${money(d.totals.discount)}` }] : []), { label: "Netto EUR", value: money(d.totals.net) }, ...d.totals.taxes.map((t) => ({ label: `MwSt. ${amount(t.rate)} % auf ${money(t.net)}`, value: money(t.tax) })), { label: "GESAMT EUR", value: money(d.totals.gross), strong: true }] },
+      { sums: [...(Number(d.totals.discount) ? [{ label: "Summe Positionen", value: money(d.totals.subtotal) }, { label: `Rabatt ${amount(d.discountPercent)} %`, value: `-${money(d.totals.discount)}` }] : []), { label: "Netto EUR", value: money(d.totals.net) }, ...d.totals.taxes.map((t) => ({ label: `MwSt. ${amount(t.rate)} % auf ${money(t.net)}`, value: money(t.tax) })), { label: "GESAMT EUR", value: money(d.totals.gross), strong: true }] },
       ...(d.closing ? [{ blank: 1 }, { text: d.closing }] : []), ...(d.paymentTerm ? [{ text: `Zahlung: ${d.paymentTerm.name}` }] : []),
       ...(d.kind === "quote" ? [{ signatures: ["Ort, Datum", "Unterschrift des Kunden"] }] : [])],
   };
@@ -88,7 +102,7 @@ async function document(app: App, id: string) {
     const sent = (r: { mailed?: boolean } | undefined, mail: boolean, what: string) => { if (r) app.say(!mail ? `${what} festgeschrieben.` : r.mailed ? `${what} festgeschrieben und per E-Mail unterwegs.` : `${what} festgeschrieben. Die E-Mail wurde nur aufgezeichnet, nicht versendet.`, "good"); };
     const fix = async (view: RecordView, path: string, what: string) => { let mail = false; const r = await app.form(what, [{ key: "mail", label: "Auch per E-Mail", kind: "check", help: `An ${d.contact?.email || d.partner.email || "den Kunden"}. F10 schreibt den Beleg fest.` }], (x) => { mail = Boolean(x.mail); return call(path, { mail }); }, "Festschreiben"); sent(r, mail, what); if (r) await view.refresh(app); };
     return {
-      title: `${kindName(d)} ${d.number}`, status: { text: d.expired ? "Abgelaufen" : word(DOC, d.status), ...(d.status === "accepted" || d.status === "completed" ? { tone: S.good } : d.status === "rejected" || d.status === "cancelled" || d.expired ? { tone: S.bad } : {}) },
+      flow: [quote ? "quote" : "order", id], title: `${kindName(d)} ${d.number}`, status: { text: d.expired ? "Abgelaufen" : word(DOC, d.status), ...(d.status === "accepted" || d.status === "completed" ? { tone: S.good } : d.status === "rejected" || d.status === "cancelled" || d.expired ? { tone: S.bad } : {}) },
       tabs: [
         { name: "Positionen", blocks: [
           { facts: [["Kunde", `${d.partner.number}  ${d.partner.name}`], ["Titel", d.title], ["Datum", day(d.documentDate)], [quote ? "Gültig bis" : "Liefertermin", day(quote ? d.validUntil : d.deliveryDate)]] }, { text: "" },
@@ -103,17 +117,21 @@ async function document(app: App, id: string) {
         ] },
       ],
       actions: [
-        ...(editable ? [{ key: "f2", label: "Positionen", run: async (view: RecordView) => { if (await lines(app, d)) { app.say("Positionen gespeichert.", "good"); await view.refresh(app); } } }] : []),
+        ...(editable ? [{ key: "f2", label: "Positionen", run: async (view: RecordView) => { if (await lines(app, d)) { if (!quote) await offerSecure(app, id, d.number); if (!app.status.text) app.say("Positionen gespeichert.", "good"); await view.refresh(app); } } }] : []),
         ...(write && quote && draft ? [{ key: "f3", label: "Versenden", run: (view: RecordView) => fix(view, "send", kindName(d)) }] : []),
         ...(write && quote && d.status === "sent" ? [{ key: "f3", label: "Entscheidung", run: (view: RecordView) => ask(app, view, "Entscheidung des Kunden", [{ key: "decision", label: "Antwort", kind: "select", required: true, options: [{ id: "accept", name: "Angenommen" }, { id: "reject", name: "Abgelehnt" }] }, { key: "name", label: "Wer hat entschieden?", required: true, max: 200, value: str(d.contact?.name) }, { key: "channel", label: "Weg", kind: "select", required: true, options: CHANNEL }, { key: "note", label: "Bemerkung", kind: "long" }], "Entscheidung festgehalten.", (x) => call("decision", x)) }] : []),
-        ...(write && quote && d.status === "accepted" && !d.orders.length ? [{ key: "f3", label: "Auftrag anlegen", run: async (view: RecordView) => { let made: string | undefined; await ask(app, view, "Auftrag aus Angebot", [{ key: "customerReference", label: "Bestellnr. des Kunden", max: 200, value: d.customerReference }, { key: "deliveryDate", label: "Liefertermin", kind: "date" }], "Auftrag angelegt.", async (x) => { made = (await call("order", x)).id; }, "Anlegen"); if (made) await document(app, made); } }] : []),
+        ...(write && quote && d.status === "accepted" && !d.orders.length ? [{ key: "f3", label: "Auftrag anlegen", run: async (view: RecordView) => { let made: string | undefined; await ask(app, view, "Auftrag aus Angebot", [{ key: "customerReference", label: "Bestellnr. des Kunden", max: 200, value: d.customerReference }, { key: "deliveryDate", label: "Liefertermin", kind: "date" }], "Auftrag angelegt.", async (x) => { made = (await call("order", x)).id; }, "Anlegen"); if (made) { const o = await app.run(() => app.api.get<Doc>(`${P}/documents/${made!}`)); if (o) await offerSecure(app, o.id, o.number); await document(app, made); } } }] : []),
         ...(write && !quote && d.status === "open" ? [{ key: "f3", label: "Bestätigung", run: (view: RecordView) => fix(view, "confirmation", "Auftragsbestätigung") }] : []),
         ...(editable ? [{ key: "f4", label: "Ändern", run: (view: RecordView) => head(app, d, view) }] : []),
         ...(!quote && d.status === "open" && app.api.may("stock.write") ? [{ key: "f6", label: "Liefern", run: async () => { const r = await app.run(() => deliver(app, id), "Lieferung als Entwurf angelegt."); if (r) await open(app, "delivery", r.id); } }] : []),
+        ...(write && !quote ? [{ key: "n", label: "Nochmal", run: () => template(app, d) }] : []),
         { key: "f8", label: "Kunde", run: () => open(app, "partner", d.partner.id) },
       ],
       more: write ? [
-        { label: "Als Angebot kopieren", run: () => copy(app, d, false) }, { label: "Als Kostenvoranschlag kopieren", run: () => copy(app, d, true) },
+        ...(!quote && app.api.may("stock.write", "stock.read") ? [{ label: "Reklamation anlegen", hint: "gelieferte Ware", run: () => newClaim(app, { side: "customer", query: { salesDocumentId: id } }) }] : []),
+        ...(!quote && d.status === "open" && app.api.may("stock.write", "stock.read") ? [{ label: "Ware sichern", hint: "reservieren, Rest bestellen", run: async (view: RecordView) => { await secure(app, id, d.number); await view.refresh(app); } }] : []),
+        ...(!quote && d.status === "open" && app.api.may("purchase.write", "stock.read") ? [{ label: "Fehlende Ware bestellen", run: async (view: RecordView) => { await buyFor(app, `orderId=${id}`); await view.refresh(app); } }] : []),
+        ...(quote ? [] : [{ label: "Nochmal als neuer Auftrag", run: () => template(app, d) }]), { label: "Als Angebot kopieren", run: () => copy(app, d, false) }, { label: "Als Kostenvoranschlag kopieren", run: () => copy(app, d, true) },
         ...(quote && !draft && d.status !== "superseded" ? [{ label: "Neue Fassung beginnen", run: async () => { const r = await app.run(() => call("revisions"), "Neue Fassung angelegt."); if (r?.id) await document(app, r.id); } }] : []),
         ...(quote && d.status === "sent" ? [{ label: "Per E-Mail nachfassen", run: async (view: RecordView) => { if (!(await app.confirm("Den Kunden jetzt per E-Mail erinnern?", "Erinnern"))) return; const r = await app.run(() => call("remind")); if (r) app.say(r.mailed ? "Erinnerung ist unterwegs." : "Die Erinnerung wurde nur aufgezeichnet, nicht versendet.", "good"); await view.refresh(app); } }] : []),
         ...(quote && draft && d.revision === 1 ? [{ label: "Entwurf löschen", run: async (view: RecordView) => { if ((await app.confirm("Diesen Entwurf löschen?", "Löschen", true)) && (await app.run(async () => { await app.api.call("DELETE", url, undefined, v); return true; }, "Entwurf gelöscht."))) app.close(view); } }] : []),

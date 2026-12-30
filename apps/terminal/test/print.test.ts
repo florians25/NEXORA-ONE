@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import { code128 } from "../../api/src/modules/code128.ts";
 import { asset } from "../src/assets.ts";
 import { subset } from "../src/font.ts";
+import { calm, FRAMES } from "../src/frame.ts";
 import { positions } from "../src/modules/common.ts";
 import { barcode, layout, LINES, parse, plain, WIDTH, type House, type Paper } from "../src/forms.ts";
 import { encode850, fileName, printerData } from "../src/output.ts";
@@ -19,27 +20,37 @@ const widths = (rects: { x: number; w: number }[], module: number) => rects.flat
 const rectsOf = (data: Uint8Array) => { const by = new Map<string, { x: number; w: number; h: number }[]>(); for (const m of Buffer.from(data).toString("latin1").matchAll(/^([\d.]+) ([\d.]+) ([\d.]+) ([\d.]+) re$/gm)) by.set(m[2]!, [...(by.get(m[2]!) ?? []), { x: Number(m[1]), w: Number(m[3]), h: Number(m[4]) }]); return [...by.values()]; };
 
 describe("Formulare", () => {
-  it("bleibt auf 80 Zeichen und 66 Zeilen und trägt den Betrag über", () => {
-    const pages = layout(paper(40), house, "30.12.2026 18:00");
+  const kinds = FRAMES.map((f) => f.id), text = (page: string[]) => page.map((l) => parse(l).text);
+  it.each(kinds)("bleibt in Fassung %s auf 79 Zeichen und 62 Zeilen und trägt den Betrag über", (kind) => {
+    const pages = layout(paper(40), house, "30.12.2026 18:00", kind);
     expect(pages.length).toBeGreaterThan(2);
-    for (const p of pages) { expect(p).toHaveLength(LINES); for (const l of p) expect([...parse(l).text].length).toBeLessThanOrEqual(WIDTH); }
-    const text = pages.map((p) => p.map((l) => parse(l).text).join("\n"));
-    const sums = text.map((t) => [...t.matchAll(/Übertrag.*?([\d,.]+)$/gm)].map((m) => m[1]));
+    for (const p of pages) { expect(p).toHaveLength(LINES); for (const l of p.map(parse)) expect([...l.text].length * (l.wide ? 2 : 1)).toBeLessThanOrEqual(WIDTH); }
+    const all = pages.map((p) => text(p).join("\n")), sums = all.map((x) => [...x.matchAll(/Übertrag.*?([\d,.]+)[ |]*$/gim)].map((m) => m[1]));
     expect(sums[0]).toHaveLength(1); expect(sums[1]![0]).toBe(sums[0]![0]);
     expect(Number(sums[0]![0]!.replace(",", ".")) / 2.5 % 1).toBe(0);
-    expect(text[0]).toContain("*** ENTWURF ***"); expect(text[0]).toContain("Fortsetzung auf Blatt 2"); expect(text.at(-1)).toContain("GESAMT");
+    expect(all[0]).toMatch(/\*\* ENTWURF \*\*/); expect(all[0]).toContain("Fortsetzung auf Blatt 2"); expect(all.at(-1)).toContain("GESAMT");
   });
-  it("setzt alle Linien gleich breit und die Trenner jeder Tabellenzeile an dieselbe Stelle", () => {
-    const rows = layout(paper(40), house).flat().map((l) => parse(l).text), table = rows.filter((l) => l.includes(" | ")), at = (l: string) => [...l].flatMap((ch, i) => (ch === "|" ? [i] : [])).join();
-    expect(new Set(table.map(at)).size).toBe(1);
-    for (const l of rows.filter((x) => /^[=-]+$/.test(x))) expect(l).toHaveLength(WIDTH);
-    // Kommastellen untereinander, Beträge bündig rechts
-    for (const l of table.filter((x) => /\d,\d\d$/.test(x))) expect(l).toHaveLength(WIDTH);
-    expect(rows.join("\n")).not.toMatch(/[═║│─+]/);
+  it.each(kinds)("richtet in Fassung %s Trenner und Beträge aus, trennt mit dichter Punktreihe und nicht nach der letzten Position", (kind) => {
+    const rows = text(layout(paper(3), house, "", kind)[0]!), at = (l: string) => [...l].flatMap((ch, i) => (ch === "|" ? [i] : [])).join();
+    const items = rows.filter((l) => /Artikel mit langem/.test(l)), dots = rows.filter((l) => /^\|?\.{4}[.|]*$/.test(l));
+    expect(items).toHaveLength(3); expect(dots).toHaveLength(2); for (const l of dots) { expect(l).toHaveLength(WIDTH); expect(at(l)).toBe(at(items[0]!)); }
+    expect(new Set(items.map(at)).size).toBe(1); expect(new Set(items.map((l) => l.indexOf("2,50"))).size).toBe(1);
+    expect(rows.find((l) => l.includes("GESAMT"))!.indexOf("100,00")).toBe(items[0]!.indexOf("2,50") - 2);
+    expect(rows.join("\n")).not.toMatch(/[═║│─]/);
   });
-  it("hält eine Position samt Seriennummern und Strichcode auf einem Blatt", () => {
+  it("rückt Zusätze und Seriennummern ein und bricht nie mit einem einzelnen Wort um", () => {
+    const all = text(layout({ ...paper(0), blocks: [positions([{ ...item(1), name: "Datensicherung in der Cloud mit 500 GB", description: "Einrichtung im Schulungsraum der Zweigstelle nach Absprache mit der Verwaltung, einschließlich Beschriftung.", serials: Array.from({ length: 9 }, (_, i) => `AX3-7001${i}`) }])] }, house).flat()), name = all.find((l) => l.includes("Datensicherung"))!.indexOf("Datensicherung");
+    expect(all.find((l) => l.includes("Einrichtung im"))!.indexOf("Einrichtung")).toBe(name + 2); expect(all.find((l) => l.includes("S/N AX3-70010"))!.indexOf("S/N")).toBe(name + 2);
+    expect(calm("Datensicherung Cloud 500 GB", 26)).toEqual(["Datensicherung Cloud", "500 GB"]);
+  });
+  it.each(kinds)("lässt in Fassung %s die Summen nie allein auf einem Blatt", (kind) => { for (let n = 8; n < 48; n++) { const last = text(layout(paper(n), house, "", kind).at(-1)!).join("\n"); expect(last, String(n)).toContain("GESAMT"); expect(last.replace(/[\s|]+/g, " "), String(n)).toMatch(new RegExp(`Nummer (Zweite Zeile )?${n}\\b|(^| )${n} 41200${n % 10} `)); } });
+  it.each(kinds)("hält in Fassung %s eine Position samt Zusätzen und Strichcode auf einem Blatt", (kind) => {
     const long: Paper = { title: "Kommissionierliste", number: "1", refs: [], blocks: [{ table: [{ title: "Artikel", width: 10 }, { title: "Bezeichnung", width: 1, grow: true }], rows: Array.from({ length: 25 }, (_, i) => ({ cells: [`N${i}`, "Ware"], more: `Anfang ${i}\nEnde ${i}`, code: "412001" })) }] };
-    for (const page of layout(long, house)) { const t = page.join("\n"); for (const m of t.matchAll(/Anfang (\d+)\b/g)) expect(t).toMatch(new RegExp(`Ende ${m[1]}\\b`)); expect(t.match(/Artikel +\| Bezeichnung/g)).toHaveLength(1); }
+    for (const page of layout(long, house, "", kind)) { const t = text(page).join("\n"); for (const m of t.matchAll(/Anfang (\d+)\b/g)) expect(t).toMatch(new RegExp(`Ende ${m[1]}\\b`)); expect(t.match(/Artikel[ |]+Bezeichnung/g)).toHaveLength(1); }
+  });
+  it("führt Zahlungsbedingungen mit Punkten untereinander, auch bei großen Beträgen", () => {
+    const [skonto, full] = text(layout({ ...paper(1), blocks: [{ due: [["Zahlbar bis 06.01.2027 mit 12,75 % Skonto", "9.876.543,21"], ["Zahlbar bis 13.01.2027 ohne Abzug", "999,00"]] }] }, house)[0]!).filter((l) => l.startsWith("Zahlbar"));
+    expect(skonto).toMatch(/^Zahlbar bis 06\.01\.2027 mit 12,75 % Skonto \.{4} 9\.876\.543,21 EUR$/); expect(full).toMatch(/ohne Abzug \.+ +999,00 EUR$/); expect(full).toHaveLength(skonto!.length); expect(skonto!.length).toBeLessThanOrEqual(WIDTH);
   });
   it("druckt nur Zeichen, die der Drucker kennt", () => {
     expect(plain("„Ä“ – 5 €\u001b[2J…")).toBe('"Ä" - 5 EUR?[2J...');
@@ -88,9 +99,9 @@ describe("Strichcode", () => {
 
 /** Alles, was auf Seite 1 schwarz wird, in Millimetern von links oben; Schrifthöhe großzügig gerechnet */
 const inked = (data: Uint8Array) => {
-  const s = Buffer.from(data).toString("latin1"), page = /stream\nBT\n([\s\S]*?)\nendstream/.exec(s)![1]!, mm = (v: number) => v * 25.4 / 72, [, x0, y0] = /TL ([\d.]+) ([\d.]+) Td/.exec(page)!.map(Number), out: { text: string; left: number; right: number; top: number; bottom: number }[] = [], pitch = 6;
+  const s = Buffer.from(data).toString("latin1"), page = /stream\nBT\n([\s\S]*?)\nendstream/.exec(s)![1]!, mm = (v: number) => v * 25.4 / 72, [, x0, y0] = /TL ([\d.]+) ([\d.]+) Td/.exec(page)!.map(Number), out: { text: string; left: number; right: number; top: number; bottom: number }[] = [], pitch = 6.3;
   const add = (text: string, x: number, y: number, w: number) => { const t = text.replace(/\\([\\()])/g, "$1"), from = t.search(/\S/); if (from >= 0) for (const m of t.matchAll(/\S+(?: \S+)*/g)) out.push({ text: m[0], left: mm(x + m.index * w), right: mm(x + (m.index + m[0].length) * w), top: mm(841.89 - y - 8.5), bottom: mm(841.89 - y + 2.5) }); };
-  [...page.split("\nET\n")[0]!.matchAll(/\((.*)\) Tj T\*/g)].forEach((m, i) => { add(m[1]!, x0!, y0! - i * 12, pitch); });
+  [...page.split("\nET\n")[0]!.matchAll(/\((.*)\) Tj(?: 100 Tz)? T\*/g)].forEach((m, i) => { add(m[1]!, x0!, y0! - i * 12.6, pitch); });
   for (const m of page.matchAll(/BT \/F1 [\d.]+ Tf ([\d.]+) ([\d.]+) Td \((.*)\) Tj ET/g)) add(m[3]!, Number(m[1]), Number(m[2]), pitch * 0.6);
   for (const m of page.matchAll(/([\d.]+) ([\d.]+) ([\d.]+) ([\d.]+) re/g)) { const [x, y, w, h] = m.slice(1).map(Number) as [number, number, number, number]; out.push({ text: "|", left: mm(x), right: mm(x + w), top: mm(841.89 - y - h), bottom: mm(841.89 - y) }); }
   return { ink: out, marks: [...page.matchAll(/([\d.]+) ([\d.]+) m ([\d.]+) [\d.]+ l S/g)].map((m) => ({ y: mm(841.89 - Number(m[2])), left: mm(Number(m[1])), right: mm(Number(m[3])) })) };

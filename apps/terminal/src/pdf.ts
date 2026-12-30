@@ -5,15 +5,15 @@ import { asset } from "./assets.ts";
 import { subset, type Font } from "./font.ts";
 import { barcode, MODULES, parse } from "./forms.ts";
 
-// PDF/A-3b ohne Bibliothek: eine Festbreitenschrift und Balken. Ergibt das Druckbild eines Nadeldruckers auf A4, 12 Zeichen und 6 Zeilen je Zoll.
-const WIDTH = 595.28, HEIGHT = 841.89, PITCH = 6, LEADING = 12, MODULE = PITCH / MODULES, MM = 72 / 25.4;
+// PDF/A-3b ohne Bibliothek: eine Festbreitenschrift und Balken. Ergibt das Druckbild eines Nadeldruckers auf A4, 5 % größer als dessen 12 Zeichen und 6 Zeilen je Zoll.
+const WIDTH = 595.28, HEIGHT = 841.89, PITCH = 6.3, LEADING = 12.6, MODULE = PITCH / MODULES, MM = 72 / 25.4;
 const LEFT = 25 * MM, TOP = HEIGHT - 36;
 /** Falzmarken und Lochmarke nach DIN 5008, Form B: Abstand von oben und Länge in Millimetern */
 const MARKS = [[105, 5], [148.5, 8], [210, 5]] as const;
 /** WinAnsi deckt Latin-1 ab; anderes hat forms.ts schon gewandelt */
 const literal = (text: string) => `(${text.replace(/[\\()]/g, "\\$&").replace(/[^\x20-\x7e\xa1-\xff]/g, "?")})`;
 const n = (v: number) => v.toFixed(2), escape = (t: string) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-export interface PdfOptions { /** Brief für das Fensterkuvert: mit Falz- und Lochmarken */ letter?: boolean; /** festgeschriebene ZUGFeRD-Datei, unverändert eingebettet */ xml?: Uint8Array | undefined; now?: Date }
+export interface PdfOptions { /** Brief für das Fensterkuvert: mit Falz- und Lochmarken */ letter?: boolean | /** Blätter, mit denen ein Brief beginnt */ number[]; /** festgeschriebene ZUGFeRD-Datei, unverändert eingebettet */ xml?: Uint8Array | undefined; now?: Date }
 
 let fonts: Font[] | null = null;
 const loadFonts = () => (fonts ??= (["mono.ttf", "mono-bold.ttf"] as const).map((f) => subset(asset(f), Array.from({ length: 224 }, (_, i) => i + 32))));
@@ -47,12 +47,12 @@ ${o.xml ? facturX("EN 16931") : ""}
   }
   for (const [i, page] of pages.entries()) {
     let bold = false;
-    const rows = page.map(parse), text = rows.map((line) => { const font = line.bold === bold ? "" : `/F${line.bold ? 2 : 1} ${size.toFixed(4)} Tf `; bold = line.bold; return `${font}${literal(line.text)} Tj T*`; }).join("\n");
+    const rows = page.map(parse), text = rows.map((line) => { const font = line.bold === bold ? "" : `/F${line.bold ? 2 : 1} ${size.toFixed(4)} Tf `; bold = line.bold; return `${font}${line.wide ? `200 Tz ${literal(line.text)} Tj 100 Tz` : `${literal(line.text)} Tj`} T*`; }).join("\n");
     const codes = rows.flatMap((line, y) => line.codes.map((c) => ({ ...c, y, x: LEFT + c.col * PITCH })));
     const small = codes.filter((c) => !c.rows).map((c) => `BT /F1 ${(size * 0.6).toFixed(4)} Tf ${n(c.x)} ${n(TOP - c.y * LEADING)} Td ${literal(c.value)} Tj ET\n`).join("");
     // Striche als gefüllte Rechtecke, oben und unten mit etwas Abstand zu den Textzeilen
     const bars = codes.filter((c) => c.rows).flatMap((c) => { let { x } = c; return barcode(c.value)!.flatMap((w, k) => { const at = x; x += w * MODULE; return k % 2 ? [] : [`${n(at)} ${n(TOP + 9 - (c.y + c.rows) * LEADING)} ${n(w * MODULE)} ${n(c.rows * LEADING - 3)} re`]; }); });
-    const marks = o.letter && !i ? MARKS.map(([y, w]) => `${n(4 * MM)} ${n(HEIGHT - y * MM)} m ${n((4 + w) * MM)} ${n(HEIGHT - y * MM)} l S`) : [];
+    const marks = (Array.isArray(o.letter) ? o.letter.includes(i) : o.letter && !i) ? MARKS.map(([y, w]) => `${n(4 * MM)} ${n(HEIGHT - y * MM)} m ${n((4 + w) * MM)} ${n(HEIGHT - y * MM)} l S`) : [];
     put(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${WIDTH} ${HEIGHT}] /Resources << /Font << /F1 4 0 R /F2 7 0 R >> >> /Contents ${first + i * 2 + 1} 0 R >>`);
     stream("", Buffer.from(`BT\n/F1 ${size.toFixed(4)} Tf ${LEADING} TL ${n(LEFT)} ${n(TOP)} Td\n${text}\nET\n${small}${bars.length ? `0 g\n${bars.join("\n")}\nf\n` : ""}${marks.length ? `0.4 w\n${marks.join("\n")}\n` : ""}`, "latin1"), false);
   }

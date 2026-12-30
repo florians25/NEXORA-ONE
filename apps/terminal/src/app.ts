@@ -1,6 +1,8 @@
+import { AsyncLocalStorage } from "node:async_hooks";
 import type { Api } from "./api.ts";
 import { ServerError } from "./api.ts";
 import type { Key } from "./keys.ts";
+import { calculate } from "./calculate.ts";
 import { chars, fit, S, Screen, wrap, type Style } from "./screen.ts";
 
 // Fenster liegen übereinander wie Blätter auf einem Stapel. Das oberste bekommt die Tasten; schließt es, geht das Ergebnis an den Aufrufer zurück.
@@ -15,6 +17,12 @@ export interface View<R = unknown> {
   keys(): FunctionKey[];
   draw(s: Screen, app: App): void;
   key(k: Key, app: App): void | Promise<void>;
+  /** Steht hier gerade nichts in einer Eingabe? Dann öffnet „/“ die Kürzelzeile. Ohne Angabe: ja. */
+  idle?(): boolean;
+  /** Hilfe zu F1; ohne sie erscheint die allgemeine */
+  help?(): string;
+  /** Übernimmt ein Ergebnis des Rechners; false, wenn es hier nicht passt */
+  accept?(value: string): boolean;
   /** gesetzt beim Öffnen */
   done?: (result: R | undefined) => void;
 }
@@ -26,6 +34,9 @@ export const today = (offset = 0) => new Intl.DateTimeFormat("sv-SE", { timeZone
 
 /** Wortlaut des Servers; der allgemeine Satz entfällt, sobald die einzelnen Meldungen genauer sind */
 export const explain = (e: ServerError): string => { const own = [...new Set(e.issues.map((i) => i.message).filter((m) => m && m !== e.message))]; return (own.length && e.code === "VALIDATION" ? own : [e.message, ...own]).join(" "); };
+
+/** Im Stillen geöffnet: die Vorschau einer Liste liest eine Akte, ohne Fenster, Meldung oder Sperre der Tastatur */
+export const quiet = new AsyncLocalStorage<{ data?: unknown }>();
 
 export class App {
   api: Api;
@@ -43,13 +54,23 @@ export class App {
   onShow: (() => void) | null = null;
   lockAfter = 10;
   /** Umschalt+F-Taste springt von überall; das aktuelle Fenster bleibt darunter liegen */
+  /** Schrift größer, kleiner oder zurück */
+  onZoom: ((by: number) => unknown) | null = null;
   onHotkey: ((name: string) => unknown) | null = null;
+  /** Allgemeine Hilfe */
+  help = "";
+  /** Zeile über den Funktionstasten: offene Zahlen und laufende Uhr */
+  onInfo: (() => { left: string; right: string }) | null = null;
+  onTick: (() => void) | null = null;
+  /** Letzte Eingaben je Feld, für F3; Geheimes kommt nie hinein */
+  readonly recall = new WeakMap<object, Map<string, { text: string; id?: string }>>();
   onExpired: () => void = () => undefined;
-  private touched = Date.now();
+  touched = Date.now();
   constructor(api: Api, width = 80, height = 25) { this.api = api; this.screen = new Screen(width, height); }
 
   get top(): View | undefined { return this.stack[this.stack.length - 1]; }
   open<R>(view: View<R>): Promise<R | undefined> {
+    if (quiet.getStore()) return Promise.resolve(undefined);
     return new Promise((resolve) => { view.done = resolve; this.stack.push(view as View); this.draw(); });
   }
   close<R>(view: View<R>, result?: R) {
@@ -60,9 +81,10 @@ export class App {
     view.done?.(result);
     this.draw();
   }
-  say(text: string, tone: "info" | "good" | "bad" = "info") { this.status = { text, tone }; this.draw(); }
+  say(text: string, tone: "info" | "good" | "bad" = "info") { if (quiet.getStore()) return; this.status = { text, tone }; this.draw(); }
   /** Führt eine Anfrage aus; Fehler erscheinen mit dem Wortlaut des Servers. `undefined` heißt: hat nicht geklappt. */
   async run<T>(work: () => Promise<T>, done = ""): Promise<T | undefined> {
+    if (quiet.getStore()) return work();
     this.busy++; this.draw();
     try { const r = await work(); this.say(done, "good"); return r; } catch (e) { this.fail(e); return undefined; } finally { this.busy--; this.draw(); /* und noch einmal, wenn der Aufrufer das Ergebnis eingesetzt hat */ setImmediate(() => { this.draw(); }); }
   }
@@ -81,13 +103,16 @@ export class App {
     // Während eine Buchung läuft, darf kein Tastendruck eine zweite auslösen
     if (this.busy) return;
     if (k.name === "f11" && this.onLock) return this.onLock();
-    if (this.onHotkey && ((k.shift && /^f\d+$/.test(k.name)) || (k.ctrl && k.name === "k"))) { this.status = { text: "", tone: "info" }; try { await this.onHotkey(k.name); } catch (e) { this.fail(e); } this.draw(); return; }
+    if ((k.alt || k.ctrl) && ["+", "-", "0"].includes(k.name) && this.onZoom) { this.onZoom(k.name === "+" ? 1 : k.name === "-" ? -1 : 0); return; }
+    if (this.onHotkey && ((k.shift && /^f\d+$/.test(k.name)) || (k.ctrl && k.name === "k") || (k.text === "/" && (this.top?.idle?.() ?? true)))) { this.status = { text: "", tone: "info" }; try { await this.onHotkey(k.name); } catch (e) { this.fail(e); } this.draw(); return; }
+    const help = k.name === "f1" && !k.shift ? this.top?.help?.() ?? (this.onHotkey ? this.help : "") : "";
+    if (help) { await this.message("Hilfe", help); return; }
     if (this.status.tone !== "info" || this.status.text) this.status = { text: "", tone: "info" };
     try { await this.top?.key(k, this); } catch (e) { this.fail(e); }
     this.draw();
   }
   /** Regelmäßig aufgerufen: Uhr und Sperre nach einer Pause */
-  tick() { if (this.onLock && this.lockAfter && !this.busy && Date.now() - this.touched > this.lockAfter * 60_000) this.onLock(); this.draw(); }
+  tick() { if (this.onLock && this.lockAfter && !this.busy && Date.now() - this.touched > this.lockAfter * 60_000) this.onLock(); this.onTick?.(); this.draw(); }
   resize(width: number, height: number) { this.screen = new Screen(Math.max(80, width), Math.max(24, height)); this.draw(); }
 
   draw() {
@@ -110,6 +135,7 @@ export class App {
     if (this.busy) s.put(0, s.height - 2, fit(" Einen Moment …", s.width), S.strong);
     // Lange Fehlermeldungen brauchen mehr als eine Zeile; abgeschnitten nützen sie nichts
     else if (this.status.text) { const lines = wrap(this.status.text, s.width - 2).slice(0, 4); lines.forEach((t, i) => { s.put(0, s.height - 1 - lines.length + i, fit(` ${t}`, s.width), tone); }); }
+    else if (this.onInfo) { const { left, right } = this.onInfo(); s.put(1, s.height - 2, fit(left, Math.max(0, s.width - chars(right).length - 3)), S.dim); s.put(s.width - chars(right).length - 1, s.height - 2, right, S.good); }
     s.fill(0, s.height - 1, s.width, 1, S.bar);
     const size = (f: FunctionKey, air: number) => f.key.length + chars(f.label).length + air, all = this.top?.keys() ?? [], over = (list: FunctionKey[], air: number) => list.reduce((n, f) => n + size(f, air), 0) > s.width;
     const keys = over(all, 1) ? all.filter((f) => !f.minor) : all, tight = over(keys, 3);
@@ -182,9 +208,10 @@ class MessageView implements View {
 class ConfirmView implements View<boolean> {
   title = "Bestätigen"; overlay = true; text: string; yes: string; danger: boolean; done?: (r: boolean | undefined) => void;
   constructor(text: string, yes: string, danger: boolean) { this.text = text; this.yes = yes; this.danger = danger; }
+  idle() { return false; }
   keys() { return [{ key: "j", label: this.yes }, { key: "n", label: "Nein" }]; }
   draw(s: Screen) {
-    const lines = wrap(this.text, 52), d = dialog(s, this.title, 58, lines.length + 6, this.danger ? S.error : S.dialog), style = this.danger ? S.error : S.dialog;
+    const width = Math.min(s.width - 8, 72), lines = wrap(this.text, width - 6), d = dialog(s, this.title, width, lines.length + 6, this.danger ? S.error : S.dialog), style = this.danger ? S.error : S.dialog;
     lines.forEach((t, i) => { s.put(d.x, d.y + 1 + i, t, style); });
     s.put(d.x, d.y + lines.length + 2, ` J = ${this.yes} `, S.button); s.put(d.x + chars(this.yes).length + 8, d.y + lines.length + 2, " N = Nein ", S.button);
   }
@@ -231,14 +258,25 @@ export interface Field {
   find?: (q: string, values: Values) => Promise<{ id: string; name: string; hint?: string }[]>;
   /** Anzeige zu einem vorbelegten `lookup` */
   shown?: string;
+  /** Prüfung gleich beim Verlassen; der Text erscheint am Feld */
+  check?: (value: string) => string;
   /** Feld nur zeigen, wenn die Bedingung gilt */
   when?: (values: Values) => boolean;
+  /** Tippen ersetzt die Vorgabe, statt sie zu ergänzen */
+  retype?: boolean;
 }
-const isoDay = (input: string): string | undefined => {
+export const isoDay = (input: string): string | undefined => {
   const t = input.trim().toLowerCase(), rel = /^([+-])(\d{1,3})$/.exec(t);
   if (t === "h" || t === "heute") return today();
   if (t === "m" || t === "morgen") return today(1);
   if (rel) return today(Number(t));
+  if (t === "g" || t === "gestern") return today(-1);
+  if (t === "u" || t === "ultimo") { const d = new Date(`${today().slice(0, 7)}-01T12:00:00Z`); d.setUTCMonth(d.getUTCMonth() + 1); d.setUTCDate(0); return d.toISOString().slice(0, 10); }
+  // Mo … So: der nächste solche Tag, nie heute
+  const wd = ["so", "mo", "di", "mi", "do", "fr", "sa"].indexOf(t);
+  if (wd >= 0) return today((wd - new Date(`${today()}T12:00:00Z`).getUTCDay() + 6) % 7 + 1);
+  const weeks = /^\+(\d{1,2})w$/.exec(t);
+  if (weeks) return today(Number(weeks[1]) * 7);
   const m = /^(\d{1,2})[.\s]?(\d{1,2})(?:[.\s]?(\d{2}|\d{4}))?\.?$/.exec(t) ?? (/^\d{4}-\d{2}-\d{2}$/.test(t) ? [t, t.slice(8), t.slice(5, 7), t.slice(0, 4)] : null);
   if (!m) return undefined;
   const year = m[3] ? (m[3].length === 2 ? `20${m[3]}` : m[3]) : today().slice(0, 4), iso = `${year}-${m[2]!.padStart(2, "0")}-${m[1]!.padStart(2, "0")}`, d = new Date(`${iso}T12:00:00Z`);
@@ -252,6 +290,8 @@ export class FormView<T> implements View<T> {
   private ids = new Map<string, string>();
   private errors = new Map<string, string>();
   private touched = false;
+  /** Schriftzug unter den Feldern, nur im Startbild */
+  logo: string[] = [];
   constructor(title: string, fields: Field[], submit: (v: Values) => Promise<T>, action: string) {
     this.title = title; this.fields = fields; this.submit = submit; this.action = action;
     for (const f of fields) {
@@ -274,19 +314,25 @@ export class FormView<T> implements View<T> {
   private get field(): Field { return this.shown[this.at] ?? this.shown[0]!; }
   private move(from: number, step: number) {
     const list = this.shown;
-    for (let i = from; i >= 0 && i < list.length; i += step) if (list[i]!.kind !== "head") { this.at = i; const l = this.lines.get(list[i]!.key)!; l.at = [...l.value].length; l.fresh = list[i]!.kind === "number" || list[i]!.kind === "date"; return true; }
+    for (let i = from; i >= 0 && i < list.length; i += step) if (list[i]!.kind !== "head") { this.at = i; const l = this.lines.get(list[i]!.key)!; l.at = [...l.value].length; l.fresh = list[i]!.kind === "number" || list[i]!.kind === "date" || list[i]!.retype === true; return true; }
     return false;
+  }
+  idle() { const f = this.field; return f.kind !== "secret" && (f.kind === "select" || f.kind === "check" || !this.lines.get(f.key)!.value || (f.kind === "lookup" && this.lines.get(f.key)!.fresh)); }
+  accept(value: string) { const f = this.field; if (f.kind !== "number") return false; const l = this.lines.get(f.key)!; l.set(value.replace(".", ",")); l.fresh = true; this.errors.delete(f.key); this.touched = true; return true; }
+  help() {
+    const f = this.field, kind = { text: "Freier Text.", secret: "Die Eingabe bleibt verborgen.", number: "Eine Zahl, mit Komma oder Punkt. Auch eine Rechnung wie 3*12,50 oder 100+19%. Umschalt+F8 öffnet den Rechner, F10 dort übernimmt das Ergebnis.", date: "Ein Tag: 31.12., 31.12.2026, 3112, H = heute, G = gestern, M = morgen, Mo bis So = nächster solcher Tag, +7 = in sieben Tagen, +2W = in zwei Wochen, U = Monatsende.", long: "Mehrzeiliger Text. F2 beginnt eine neue Zeile.", check: "Leertaste schaltet um.", select: `Zur Wahl: ${(f.options ?? []).slice(0, 12).map((o) => o.name).join(", ")}${(f.options?.length ?? 0) > 12 ? " …" : ""}.`, lookup: "Anfang des Namens oder die Nummer tippen, Enter sucht. F4 zeigt die Liste.", head: "" }[f.kind ?? "text"];
+    return [f.label.toUpperCase(), f.help ?? "", kind, f.required ? "Pflichtfeld." : "Darf leer bleiben.", f.max ? `Höchstens ${f.max} Zeichen.` : "", "", "Enter geht weiter, Pfeil hoch zurück, F3 wiederholt die letzte Eingabe in diesem Feld, F10 schließt ab. / in einem leeren Feld öffnet die Kürzelzeile, die Maske bleibt darunter stehen."].filter((x, i) => x || i === 5).join("\n");
   }
   keys() {
     const f = this.field;
-    return [{ key: "enter", label: "Weiter" }, { key: "f10", label: this.action }, ...(f?.kind === "select" || f?.kind === "lookup" ? [{ key: "f4", label: "Auswahl" }] : []), ...(f?.kind === "long" ? [{ key: "f2", label: "Neue Zeile" }] : []), { key: "esc", label: "Abbrechen" }];
+    return [{ key: "enter", label: "Weiter" }, { key: "f10", label: this.action }, ...(f?.kind === "select" || f?.kind === "lookup" ? [{ key: "f4", label: "Auswahl" }] : []), ...(f?.kind === "long" ? [{ key: "f2", label: "Neue Zeile" }] : []), ...(f?.kind === "secret" ? [] : [{ key: "f3", label: "Wie zuletzt" }]), { key: "f1", label: "Hilfe zum Feld" }, { key: "esc", label: "Abbrechen" }];
   }
   draw(s: Screen) {
-    const list = this.shown, label = Math.min(26, Math.max(...list.filter((f) => f.kind !== "head").map((f) => chars(f.label).length + 2), 12)), room = s.width - label - 10, height = s.height - 3;
+    const list = this.shown, tall = s.height >= 44 ? 9 : s.height >= 36 ? 6 : 5, label = Math.min(Math.max(26, Math.floor(s.width * 0.42)), Math.max(...list.filter((f) => f.kind !== "head").map((f) => chars(f.label).length + 2), 12)), room = s.width - label - 10, height = s.height - 3;
     s.box(0, 1, s.width, height, S.frame, this.title);
     const rows: { y: number; f: Field; focus: boolean }[] = [];
     let y = 0;
-    list.forEach((f, i) => { rows.push({ y, f, focus: i === this.at }); y += f.kind === "long" ? 6 : f.kind === "head" ? 2 : 1; });
+    list.forEach((f, i) => { rows.push({ y, f, focus: i === this.at }); y += f.kind === "long" ? tall + 1 : f.kind === "head" ? 2 : 1; });
     // Lange Masken rollen so, dass das aktuelle Feld sichtbar bleibt
     const here = rows[this.at]?.y ?? 0, visible = height - 5, from = Math.max(0, Math.min(here - Math.floor(visible / 2), y - visible));
     for (const { y: row, f, focus } of rows) {
@@ -296,15 +342,16 @@ export class FormView<T> implements View<T> {
       const line = this.lines.get(f.key)!, x = 4 + label, wrong = this.errors.get(f.key), style = focus ? S.focus : S.field;
       s.put(3, at, `${f.label}${f.required ? " *" : ""}`, wrong ? S.bad : focus ? S.strong : S.label);
       if (f.kind === "check") { s.put(x, at, line.value === "1" ? "[X]" : "[ ]", style); if (focus) s.cursor = { x: x + 1, y: at }; }
-      else if (f.kind === "select") { const name = f.options?.find((o) => o.id === line.value)?.name ?? ""; s.put(x, at, fit(` ${name}`, Math.min(room, 42)), style); s.put(x + Math.min(room, 42), at, "▼", focus ? S.strong : S.label); if (focus) s.cursor = { x: x + 1, y: at }; }
+      else if (f.kind === "select") { const name = f.options?.find((o) => o.id === line.value)?.name ?? ""; const w = Math.min(room, Math.max(42, ...(f.options ?? []).map((o) => chars(o.name).length + 2))); s.put(x, at, fit(` ${name}`, w), style); s.put(x + w, at, "▼", focus ? S.strong : S.label); if (focus) s.cursor = { x: x + 1, y: at }; }
       else if (f.kind === "long") {
-        const width = room, all = wrap(line.value, width), before = wrap([...line.value].slice(0, line.at).join(""), width), cy = before.length - 1, first = Math.max(0, cy - 4);
-        for (let i = 0; i < 5; i++) if (at + i < height - 1) s.put(x, at + i, fit(all[first + i] ?? "", width), style);
+        const width = room, all = wrap(line.value, width), before = wrap([...line.value].slice(0, line.at).join(""), width), cy = before.length - 1, first = Math.max(0, cy - tall + 1);
+        for (let i = 0; i < tall; i++) if (at + i < height - 1) s.put(x, at + i, fit(all[first + i] ?? "", width), style);
         if (focus) s.cursor = { x: x + Math.min(width - 1, before[cy]!.length), y: at + cy - first };
-      } else { const width = f.kind === "date" ? 12 : f.kind === "number" ? 14 : Math.min(room, f.max && f.max < 60 ? f.max + 1 : 60); line.draw(s, x, at, width, style, focus, f.kind === "secret"); if (f.kind === "lookup") s.put(x + width, at, "▼", focus ? S.strong : S.label); }
+      } else { const width = f.kind === "date" ? 12 : f.kind === "number" ? 14 : Math.min(room, f.max && f.max < 60 ? f.max + 1 : Math.max(60, Math.min(100, Math.floor(s.width * 0.6)))); line.draw(s, x, at, width, style, focus, f.kind === "secret"); if (f.kind === "lookup") s.put(x + width, at, "▼", focus ? S.strong : S.label); }
     }
+    if (this.logo.length) { const w = chars(this.logo[0]!).length, top = Math.max(3 + y + 1, Math.floor((height - this.logo.length) / 2)); if (top + this.logo.length < height - 2) this.logo.forEach((t, i) => { s.put(Math.floor((s.width - w) / 2), top + i, t, S.strong); }); }
     s.rule(0, height - 2, s.width, S.frame);
-    const f = this.field, note = (f && this.errors.get(f.key)) ?? f?.help ?? (f?.kind === "date" ? "Tag wie 31.12. oder H = heute, M = morgen, +7 = in einer Woche" : f?.kind === "lookup" ? "Anfang tippen, Enter sucht. F4 zeigt alle." : f?.kind === "select" ? "Leertaste oder F4 zeigt die Auswahl, ein Buchstabe springt." : f?.kind === "check" ? "Leertaste schaltet um." : "");
+    const f = this.field, note = (f && this.errors.get(f.key)) ?? f?.help ?? (f?.kind === "date" ? "Tag wie 31.12., H = heute, M = morgen, Mo = nächster Montag, +7 = in einer Woche, U = Monatsende" : f?.kind === "lookup" ? "Anfang tippen, Enter sucht. F4 zeigt alle." : f?.kind === "select" ? "Leertaste oder F4 zeigt die Auswahl, ein Buchstabe springt." : f?.kind === "check" ? "Leertaste schaltet um." : f?.kind === "number" ? "Rechnen geht auch hier, etwa 3*12,50 oder 100+19%." : "");
     s.put(2, height - 1, fit(note, s.width - 4), f && this.errors.has(f.key) ? S.bad : S.dim);
   }
   /** Prüft das aktuelle Feld; Nachschlagen löst dabei den getippten Text auf */
@@ -312,7 +359,13 @@ export class FormView<T> implements View<T> {
     const f = this.field, line = this.lines.get(f.key)!;
     this.errors.delete(f.key);
     if (f.kind === "date" && line.value.trim()) { const iso = isoDay(line.value); if (!iso) { this.errors.set(f.key, "Diesen Tag gibt es nicht."); return false; } line.set(germanDay(iso)); }
-    if (f.kind === "number" && line.value.trim() && !/^-?\d{1,3}(\.\d{3})*(,\d+)?$|^-?\d+([.,]\d+)?$/.test(line.value.trim())) { this.errors.set(f.key, "Bitte eine Zahl eingeben."); return false; }
+    if (f.kind === "number" && line.value.trim() && !/^-?\d{1,3}(\.\d{3})*(,\d+)?$|^-?\d+([.,]\d+)?$/.test(line.value.trim())) {
+      const sum = calculate(line.value);
+      if (sum === null) { this.errors.set(f.key, "Bitte eine Zahl oder Rechnung eingeben."); return false; }
+      line.set(sum.replace(".", ","));
+    }
+    const wrong = line.value.trim() && f.kind !== "secret" ? (f.check?.(line.value.trim()) ?? (/e-?mail|recipient/i.test(f.key) && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(line.value.trim()) ? "Diese E-Mail-Adresse ist unvollständig." : "")) : "";
+    if (wrong) { this.errors.set(f.key, wrong); return false; }
     if (f.kind === "lookup" && !this.ids.has(f.key) && (line.value.trim() || all)) return this.find(app, f, line.value.trim());
     return true;
   }
@@ -337,22 +390,30 @@ export class FormView<T> implements View<T> {
       if (f.kind === "lookup") await this.find(app, f, "");
       return;
     }
+    if (k.name === "f3" && f.kind !== "secret") {
+      const last = app.recall.get(app.api)?.get(f.key);
+      if (!last || (f.kind === "select" && !f.options?.some((o) => o.id === last.text)) || (f.kind === "lookup" && !last.id)) return app.say("Für dieses Feld gibt es noch keine letzte Eingabe.");
+      line.set(last.text); if (f.kind === "lookup") this.ids.set(f.key, last.id!);
+      this.touched = true; this.errors.delete(f.key); return;
+    }
     if (f.kind === "check" && (k.name === " " || k.name === "x")) { line.set(line.value === "1" ? "" : "1"); this.touched = true; return; }
     if (f.kind === "long") {
       if (k.name === "f2" || (k.name === "enter" && (k.alt || k.shift))) { const c = [...line.value]; c.splice(line.at++, 0, "\n"); line.value = c.join(""); this.touched = true; return; }
     }
     if (["enter", "tab", "down"].includes(k.name)) {
       if (!(await this.leave(app))) return;
+      // Pflichtfelder gleich rot zeigen, ohne das Weitergehen zu sperren
+      if (f.required && f.kind !== "check" && !line.value.trim()) this.errors.set(f.key, "Bitte ausfüllen.");
       if (!this.move(this.at + 1, 1) && k.name === "enter") await this.save(app);
       return;
     }
-    if (k.name === "up" || k.name === "shift-tab") { this.move(this.at - 1, -1); return; }
+    if (k.name === "up" || k.name === "shift-tab") { if (f.kind === "date" || f.kind === "number") await this.leave(app); this.move(this.at - 1, -1); return; }
     if (k.name === "pagedown") { this.move(Math.min(this.shown.length - 1, this.at + 8), -1); return; }
     if (k.name === "pageup") { this.move(Math.max(0, this.at - 8), 1); return; }
     if (f.kind === "select") { if (k.text) { const list = f.options ?? [], now = list.findIndex((o) => o.id === line.value), next = [...list.slice(now + 1), ...list.slice(0, now + 1)].find((o) => o.name.toLowerCase().startsWith(k.name)); if (next) { line.set(next.id); this.touched = true; } } return; }
     if (f.kind === "check") return;
     if (f.max && k.text && !line.fresh && [...line.value].length >= f.max) return;
-    if (line.key(k, f.kind === "number" ? /^[\d.,-]$/ : undefined) && (k.text || ["backspace", "delete"].includes(k.name) || k.ctrl)) { this.touched = true; this.errors.delete(f.key); this.ids.delete(f.key); }
+    if (line.key(k, f.kind === "number" ? /^[\d.,\-+*/x()%:]$/i : undefined) && (k.text || ["backspace", "delete"].includes(k.name) || k.ctrl)) { this.touched = true; this.errors.delete(f.key); this.ids.delete(f.key); }
   }
   private async save(app: App) {
     if (!(await this.leave(app))) return;
@@ -366,6 +427,9 @@ export class FormView<T> implements View<T> {
         throw e;
       }
     });
-    if (saved) app.close(this, r);
+    if (!saved) return;
+    const memory = app.recall.get(app.api) ?? new Map<string, { text: string; id?: string }>(); app.recall.set(app.api, memory);
+    for (const f of list) { const text = this.lines.get(f.key)?.value ?? "", id = this.ids.get(f.key); if (text && f.kind !== "secret" && f.kind !== "head") memory.set(f.key, { text, ...(f.kind === "lookup" && id ? { id } : {}) }); }
+    app.close(this, r);
   }
 }

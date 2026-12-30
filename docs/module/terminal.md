@@ -12,6 +12,7 @@ nexora-dos.exe --anzeige                 Kundenanzeige für den zweiten Bildschi
 
 - Aus den Quellen: `node apps/terminal/src/main.ts http://localhost:3000`.
 - Das Fenster braucht mindestens 80 × 25 Zeichen, die Schrift Consolas oder Lucida Console.
+- **Schriftgröße:** Die EXE richtet Schrift und Fenster beim Start nach Auflösung und Skalierung des Bildschirms (rund 87 % der freien Fläche, Ziel 112 × 34 Zeichen). Alt mit Plus und Minus ändert die Größe, Alt+0 setzt zurück, Menü 94 wählt fest; die Wahl bleibt gemerkt. Im Windows Terminal darf ein Programm die Schrift nicht ändern, deshalb öffnet sich die EXE dort neu im klassischen Konsolenfenster. Wer das nicht will, wählt in Menü 94 „Wie in Windows eingestellt“. **Auf einem echten Windows ist das noch nicht geprüft**, nur die Rechnung der Größen.
 - Gemerkt werden Adresse, letzte E-Mail, Drucker und Favoriten in `%APPDATA%\Nexora\terminal.json`, nie Passwort oder PIN.
 - **F11** sperrt. Mit eigener PIN (Menü 91) geht es in Sekunden weiter, und eine zweite Person kann sich daneben anmelden. Fünf falsche Eingaben beenden die Sitzung. Die offenen Fenster bleiben je Person erhalten.
 
@@ -22,12 +23,22 @@ nexora-dos.exe --anzeige                 Kundenanzeige für den zweiten Bildschi
 | Service | Tickets, Serviceaufträge mit Zeiten und Material, Einsatzplan, Anrufe, Rückrufe, Tagesübersicht |
 | Kunden | Partner, Verträge (ansehen), Projekte, Wissen, Änderungen |
 | Werkstatt | Geräteannahme, Diagnose, Kostenvoranschlag, Prüfungen, Abholung, Geräte, Reklamationen |
-| Verkauf | Angebote, Aufträge, Lieferungen mit Kommissionieren und Rückgabe |
-| Kasse | Barverkauf, freie Positionen, Rabatt je Position und auf den Bon, Parken, Storno, Rückgabe, Kassenabschluss |
-| Lager, Einkauf | Bestand, Wareneingang mit Seriennummern, Umlagern, Verlust, Inventur, Bestellungen |
-| Finanzen | Rechnungen, Zahlungen, offene Posten, Eingangsrechnungen |
+| Verkauf | Angebote, Aufträge, Lieferungen mit Kommissionieren und Rückgabe, Auftrag noch einmal anlegen |
+| Kasse | Barverkauf, freie Positionen, Rabatt je Position und auf den Bon, Parken, Storno, Rückgabe, Kassenabschluss, Barverkauf auf A4 |
+| Lager, Einkauf | Artikel anlegen, ändern und kopieren, Konditionen der Lieferanten, Bestand, Wareneingang mit Seriennummern, Umlagern, Verlust, Inventur, Bestellungen, Bestellvorschläge, Lieferantenanfragen, Rahmenverträge |
+| Finanzen | Rechnungen, Zahlungen, offene Posten, Eingangsrechnungen, Mahnläufe (ansehen, Vorschlag) |
 
-Einrichtung, Auswertungen, Rahmenverträge, Lieferantenanfragen, Mahnläufe und Dokumente bleiben der Weboberfläche vorbehalten.
+Einrichtung und Auswertungen bleiben der Weboberfläche vorbehalten. Dokumente lassen sich suchen und als PDF öffnen.
+
+**Kürzel.** Jeder Menüpunkt hat zwei Buchstaben: `RP` öffnet die Reparaturen, `RP 7000003` den Vorgang, `?` zeigt alle. `/` öffnet in jeder Maske die Sprungzeile, danach geht es an derselben Stelle weiter. `B` zeigt in einem Vorgang den Belegfluss.
+
+**Felder.** F1 erklärt das Feld, F3 holt die letzte Eingabe. Zahlenfelder rechnen (`3*12,50`, `100+19%`), Datumsfelder verstehen `h`, `m`, `mo`, `+7` und `u`.
+
+**Artikel.** Menü 56 oder F2 in der Artikelliste. Ist eine Nummer beim Erfassen unbekannt, fragt das Programm, legt den Artikel an und übernimmt ihn in den Beleg; aus einer Bestellung heraus steht der Lieferant schon da. Seriennummern, Mindestbestand und Lieferant stehen in derselben Maske. Pakete (Stücklisten) entstehen nur in der Weboberfläche.
+
+**Reklamationen.** Menü 25 oder `R` im Beleg: Lieferung, Wareneingang, Rechnung, Seriennummer; über F9 bei Auftrag, Bestellung, Reparatur, Ticket, Partner und Artikel. Mehrere Positionen auf einmal gehen. F2 führt immer den nächsten Schritt aus (annehmen, entscheiden, an den Lieferanten reklamieren, Ersatz bestellen, ausliefern), `N` bestellt den Ersatz neu. Die Rechnung nennt ihren Auftrag nicht mit Kennung; von dort zeigt die Auswahl deshalb alle reklamierbare Ware des Kunden.
+
+**Nachbestellen.** `N` im Artikel, in der Bestellung, im Auftrag und in der Reklamation, F8 in der Artikelliste und bei erledigten Bestellvorschlägen. Vorgeschlagen ist, was bis zum Zielbestand fehlt. Nimmt ein Kunde einen Voranschlag an oder ist ein Auftrag erfasst, meldet das Programm fehlende Teile und bestellt sie auf Wunsch gleich.
 
 **Suchen und scannen.** Im Hauptmenü führt eine Menünummer zur Liste. Eine gescannte Beleg-, Serien- oder Artikelnummer öffnet den Vorgang sofort, ebenso in jeder Liste (siebenstellige Nummern) und über Umschalt+F3. Alles andere wird gesucht. Hat ein Beleg hier keine Maske, nennt das Programm ihn und verweist auf die Weboberfläche.
 
@@ -39,15 +50,17 @@ Zeigt Firma, Artikel, Rabatt, Summe, Gegeben und Rückgeld, danach „Vielen Dan
 
 ## Drucken
 
-F12 druckt jede Liste und jeden Vorgang: am Bildschirm, als PDF (nach `Dokumente\Nexora`) oder auf dem Formulardrucker (Menü 92). Formulare gibt es für Angebot, Kostenvoranschlag, Auftragsbestätigung, Lieferschein, Kommissionierliste, Rechnung und Korrektur, Bestellung, Wareneingangsschein, Retourenschein, Annahmeschein und Reparaturzettel. Alle Linien bestehen aus Zeichen (`=`, `-`, `|`), PDF und Druckerausgabe haben denselben Aufbau.
+F12 druckt jede Liste und jeden Vorgang: am Bildschirm, als PDF (nach `Dokumente\Nexora`) oder auf dem Formulardrucker (Menü 92). Formulare gibt es für Angebot, Kostenvoranschlag, Auftragsbestätigung, Lieferschein, Kommissionierliste, Rechnung und Korrektur, Bestellung, Wareneingangsschein, Retourenschein, Annahmeschein und Reparaturzettel. Alle Linien bestehen aus Zeichen (`=`, `-`, `.`, `|`), PDF und Druckerausgabe haben denselben Aufbau. Zwischen den Positionen steht eine Punktreihe. F6 in der Ansicht wechselt zwischen vier Fassungen des Positionsblocks und merkt sie sich.
 
+- **Zahlungsbedingungen**: je Bedingung eine Zeile, zuerst Skonto. Nach einer Teilzahlung nennt die Rechnung den Rest und kein Skonto mehr.
+- **Barverkauf A4**: F12 im Kassenbeleg. Der Beleg bleibt der Bon; das Blatt nennt dessen Nummer und Prüfwert.
 - **Strichcode** (Code 128) mit der Belegnummer oben rechts, auf der Kommissionierliste zusätzlich je Position: GTIN, sonst Artikelnummer.
 - **Fensterkuvert**: Die Anschrift liegt im Fenster nach DIN 5008 Form B, mit Falz- und Lochmarke. Zugesichert ist das nur im PDF bei Druck in Originalgröße. Am Nadeldrucker hängt es davon ab, wie das Papier eingelegt ist (Druckbeginn 25 mm von links); Falzmarken druckt er nicht.
 - **ZUGFeRD**: Das PDF einer festgeschriebenen Rechnung enthält dieselbe XML-Datei wie das Original auf dem Server und ist als PDF/A-3b aufgebaut. Entwürfe und Rechnungen ohne diese XML tragen sie nicht und behaupten es auch nicht. veraPDF 1.28.2 bestätigt PDF/A-3b, die XML ist Byte für Byte gleich. An Kunden geht per E-Mail weiter das Original vom Server; der DOS-Ausdruck heißt deshalb „Zweitausdruck“.
 - **Nadeldrucker**: im Netz über TCP (Anschluss 9100), ESC/P mit 24 oder 9 Nadeln, die Strichcodes als Punktgrafik. In der Einstellung „Reiner Text“ fehlen die Strichcodes. Drucker nur mit USB erreicht das Programm nicht, dort hilft das PDF.
 - **Bondrucker**: ESC/POS im Netz, eingerichtet in der Kasse unter F12.
 
-Mahnungen gibt es nur als PDF vom Server.
+Mahnungen und Dokumente gibt es nur als PDF vom Server.
 
 ## Herunterladen
 
@@ -64,4 +77,4 @@ Ergebnis in `apps/terminal/dist`: `nexora-dos.exe` (rund 100 MB, braucht keine I
 
 ## Tests
 
-`apps/terminal/test`: Tasten und Eingaben, Formulare (Lage der Anschrift, Strichcodes aus den gedruckten Balken zurückgelesen, XML), dazu Abläufe gegen die echte Schnittstelle: Anmelden, Sperren, Personenwechsel, Ticket, Verkauf mit Rabatten, Kundenanzeige und das Öffnen gescannter Belege.
+`apps/terminal/test`: Tasten und Eingaben, Formulare (Lage der Anschrift, Strichcodes aus den gedruckten Balken zurückgelesen, XML), dazu Abläufe gegen die echte Schnittstelle: Anmelden, Sperren, Personenwechsel, Ticket, Verkauf mit Rabatten, Kundenanzeige das Öffnen gescannter Belege, Artikel, Nachbestellen und Reklamation bis zur Ersatzbestellung.

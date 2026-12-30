@@ -41,6 +41,11 @@ describe("Kasse mit Kundenanzeige", () => {
     await p.press("F10", "20"); expect(shown(read())).toMatch(/Rückgeld\s+10,00/);
     await p.press("ENTER"); expect(read()).toMatchObject({ state: "paid", gross: "10,00", given: "20,00", change: "10,00" });
     expect(shown(read())).toContain("Vielen Dank"); await p.press("n"); expect(read().state).toBe("idle");
+    // Derselbe Verkauf auf A4, Steuernummer aus dem Bon
+    const depth = p.app.stack.length; await p.press("F7"); p.see("Belege");
+    await p.press("ENTER", "F12"); p.see("Barverkauf DEMO-"); await p.choose("Am Bildschirm ansehen"); let sheet = p.text; for (let n = 0; n < 4; n++) sheet += await p.press("\x1b[6~");
+    for (const x of ["**** Barverkauf ****", "Kabel konfektioniert", "KEIN GÜLTIGER BELEG", "Rückgeld", "Steuernummer 48/000/00000"]) expect(sheet).toContain(x);
+    while (p.app.stack.length > depth) await p.press("ESC");
   });
   it("nennt dem Kunden nie einen Namen und zeigt gesperrt nur das Willkommen", async () => {
     await p.press("9,90 Ware", "ENTER", "ENTER", "F4", "Voss", "ENTER"); if (p.app.stack.length > 2) await p.press("ENTER");

@@ -19,7 +19,7 @@ export const subs = (row: Record<string, unknown>, name: string): Record<string,
 export const PRIORITY: Record<string, string> = { "1": "Kritisch", "2": "Hoch", "3": "Mittel", "4": "Niedrig" };
 export const priorityTone = (p: unknown): Style | undefined => (Number(p) === 1 ? S.bad : Number(p) === 2 ? S.strong : undefined);
 export const TICKET: Record<string, string> = { new: "Neu", approval: "Genehmigung", in_progress: "In Bearbeitung", waiting: "Wartend", resolved: "Gelöst", closed: "Abgeschlossen", rejected: "Abgelehnt", cancelled: "Storniert" };
-export const TICKET_TYPE: Record<string, string> = { incident: "Störung", service_request: "Anfrage" };
+export const TICKET_TYPE: Record<string, string> = { incident: "Störung", request: "Serviceanfrage", material: "Materialanforderung" };
 export const WAIT: Record<string, string> = { customer: "auf den Kunden", supplier: "auf Lieferanten", appointment: "auf den Termin" };
 export const ORDER: Record<string, string> = { new: "Neu", scheduled: "Geplant", in_progress: "In Arbeit", on_hold: "Angehalten", completed: "Erledigt", closed: "Abgeschlossen", cancelled: "Storniert" };
 export const ORDER_TYPE: Record<string, string> = { remote: "Fernwartung", onsite: "Vor Ort", installation: "Installation", maintenance: "Wartung", project: "Projekteinsatz" };
@@ -54,3 +54,13 @@ export const monday = (d: string): string => plusDays(d, -((new Date(`${d}T12:00
 export const price = (v: unknown): string => (str(v) === "" ? "" : germanNumber(str(v), 4).replace(/0{1,2}$/, ""));
 /** Zahl für ein Eingabefeld: ohne Tausenderpunkte und ohne überflüssige Nullen */
 export const typed = (v: unknown): string => str(v).replace(/^(-?\d+)\.0+$/, "$1").replace(/(\.\d*?[1-9])0+$/, "$1");
+/** Woher ein Bestellvorschlag stammt */
+export const DEMAND: Record<string, string> = { manual: "Von Hand", minimum_stock: "Mindestbestand", sales_order: "Kundenauftrag", service_order: "Serviceauftrag", repair: "Reparatur" };
+export const CI: Record<string, string> = { planned: "Geplant", stock: "Am Lager", active: "Aktiv", in_repair: "In Reparatur", lost: "Verloren", retired: "Ausgemustert", disposed: "Entsorgt" };
+export const CONTRACT: Record<string, string> = { draft: "Entwurf", active: "Aktiv", paused: "Pausiert", terminated: "Gekündigt", ended: "Beendet", cancelled: "Verworfen" };
+export const PROJECT: Record<string, string> = { draft: "In Planung", active: "Läuft", on_hold: "Pausiert", completed: "Abgeschlossen", cancelled: "Abgebrochen" };
+export const CHANGE: Record<string, string> = { draft: "Entwurf", approval: "Genehmigung", approved: "Genehmigt", implementing: "In Umsetzung", review: "In Prüfung", closed: "Abgeschlossen", rejected: "Abgelehnt", cancelled: "Storniert" };
+export const INBOUND: Record<string, string> = { announced: "Angekündigt", open: "Angekündigt", received: "Eingegangen", cancelled: "Verworfen" };
+export const CLAIM: Record<string, string> = { open: "Angemeldet", received: "Ware da", sent: "Zurückgesendet", decided: "Entschieden", done: "Erledigt", cancelled: "Zurückgezogen" };
+export const RECEIVED: Record<string, string> = { received: "Zu prüfen", review: "In Klärung", approved: "Freigegeben", rejected: "Zurückgewiesen", cancelled: "Verworfen" };
+export const SERIAL: Record<string, string> = { in_stock: "Am Lager", delivered: "Ausgeliefert", installed: "Verbaut", scrapped: "Verschrottet", lost: "Verloren", returned_supplier: "Beim Lieferanten", new: "Neu", consumed: "Verbraucht", voided: "Rückgängig" };

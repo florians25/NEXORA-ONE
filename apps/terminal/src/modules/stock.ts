@@ -1,6 +1,6 @@
 import { Line, type App, type View } from "../app.ts";
 import { ServerError, type Row } from "../api.ts";
-import { amount, day, price, PURCHASE, stamp, str, typed, word } from "../format.ts";
+import { amount, day, price, PURCHASE, SERIAL, stamp, str, typed, word } from "../format.ts";
 import type { Paper } from "../forms.ts";
 import type { Key } from "../keys.ts";
 import { openList } from "../list.ts";
@@ -8,13 +8,18 @@ import { openFile, printOut } from "../output.ts";
 import { openRecord, type RecordView } from "../record.ts";
 import { fit, S, type Screen, type Style } from "../screen.ts";
 import { ifMatch, locations, serials, serialsAt, stateField, STATE, step, stockProducts } from "./common.ts";
+import { copyArticle, editArticle, mayCreate, newArticle, offerForm } from "./article.ts";
+import { refill, reorder, type Again } from "./demand.ts";
 import { open, register } from "./open.ts";
+import { newClaim } from "./supply.ts";
 
-const P = "/api/v1/stock", KIND: Record<string, string> = { goods: "Ware", service: "Leistung", bundle: "Paket", labor: "Leistung" }, SERIAL: Record<string, string> = { in_stock: "Am Lager", delivered: "Ausgeliefert", installed: "Verbaut", scrapped: "Verschrottet", lost: "Verloren", returned_supplier: "Beim Lieferanten", new: "Neu", consumed: "Verbraucht", voided: "Rückgängig" };
+const P = "/api/v1/stock", KIND: Record<string, string> = { goods: "Ware", service: "Leistung", bundle: "Paket", labor: "Leistung" };
 const MOVE: Record<string, string> = { opening: "Anfangsbestand", receipt: "Wareneingang", transfer: "Umlagerung", state_change: "Zustand geändert", delivery: "Lieferung", customer_return: "Rückgabe Kunde", supplier_return: "Rückgabe Lieferant", issue_service: "Service, berechnet", issue_warranty: "Garantie", issue_consumable: "Verbrauch", loss: "Verlust", scrap: "Verschrottung", inventory_gain: "Inventur Mehrbestand", inventory_loss: "Inventur Fehlbestand", custody_in: "Fremdware angenommen", custody_out: "Fremdware zurück", reversal: "Storno", reserve: "Reserviert", release: "Reservierung aufgehoben", delivery_return: "Rückgabe Lieferung", issue_return: "Rückgabe Verbrauch" };
 
+/** Zeile der Artikelliste als Nachbestellung */
+const again = (r: Row & { stock?: Row }): Again => ({ productId: str(r.ID), name: str(r.Name), unit: str(r.Unit), quantity: r.stock ? refill({ available: str(r.stock.Available), onOrder: str(r.stock.OnOrder), targetStock: str(r.stock.TargetStock ?? "0") }) : "1" });
 export async function productList(app: App, search = "") {
-  const stock = app.api.may("stock.read"), buy = app.api.may("purchase.read");
+  const stock = app.api.may("stock.read"), buy = app.api.may("purchase.read"), buyer = app.api.may("purchase.write", "stock.write");
   await openList<Row & { stock?: Row }>(app, {
     title: "Artikel und Bestand", search,
     filters: [{ id: "Active eq true", name: "Aktive" }, { id: "Active eq true and Stocked eq true", name: "Lagerartikel" }, { id: "Active eq true and Kind eq 'service'", name: "Leistungen" }, { id: "Active eq false", name: "Ausgelaufen" }],
@@ -22,9 +27,9 @@ export async function productList(app: App, search = "") {
       const r = await app.api.list("ProductList", { search: q, filter, orderby: "Number", top: 60, skip, count: true }), goods = r.rows.filter((x) => x.Stocked), levels = stock && goods.length ? (await app.api.list("StockProducts", { filter: goods.map((g) => `ID eq ${str(g.ID)}`).join(" or "), top: 60 })).rows : [];
       return { count: r.count, rows: r.rows.map((x) => { const s = levels.find((l) => l.ID === x.ID); return { ...x, ...(s ? { stock: s } : {}) }; }) };
     },
-    columns: [{ title: "Nummer", width: 9, get: (r) => str(r.Number) }, { title: "Bezeichnung", width: 1, grow: true, get: (r) => str(r.Name) }, ...(stock ? [{ title: "Frei", width: 7, right: true, get: (r: Row & { stock?: Row }) => amount(r.stock?.Available), tone: (r: Row & { stock?: Row }) => (r.stock?.Shortage ? S.bad : S.good) }, { title: "Bestellt", width: 8, right: true, get: (r: Row & { stock?: Row }) => (Number(r.stock?.OnOrder) ? amount(r.stock?.OnOrder) : "") }] : []), { title: "Einh.", width: 8, get: (r) => str(r.Unit) }, { title: "VK netto", width: 10, right: true, get: (r) => price(r.SalesPrice) }, ...(buy ? [{ title: "EK netto", width: 10, right: true, get: (r: Row) => price(r.PurchasePrice) }] : []), { title: "Gruppe", width: 14, get: (r) => str(r.GroupName) }],
-    open: (r) => product(app, str(r.ID)),
-    actions: [...(app.api.may("stock.write") ? [{ key: "f2", label: "Umlagern", free: true, run: async (r: Row | undefined, view: { load: (a: App, k: boolean) => Promise<void> }) => { await posting(app, "transfer", r?.Stocked ? { id: str(r.ID), name: str(r.Name) } : undefined); await view.load(app, true); } }] : []), { key: "f6", label: "Preisetikett", run: (r: Row) => labels(app, [str(r.ID)]) }],
+    columns: [{ title: "Nummer", width: 9, get: (r) => str(r.Number) }, { title: "Bezeichnung", width: 1, grow: true, get: (r) => str(r.Name) }, ...(stock ? [{ title: "Frei", width: 7, right: true, get: (r: Row & { stock?: Row }) => amount(r.stock?.Available), tone: (r: Row & { stock?: Row }) => (r.stock?.Shortage ? S.bad : S.good) }, { title: "Bestellt", width: 8, right: true, get: (r: Row & { stock?: Row }) => (Number(r.stock?.OnOrder) ? amount(r.stock?.OnOrder) : "") }] : []), { title: "Einh.", width: 8, get: (r) => str(r.Unit) }, { title: "VK netto", width: 10, right: true, get: (r) => price(r.SalesPrice) }, ...(buy ? [{ title: "EK netto", width: 10, right: true, get: (r: Row) => price(r.PurchasePrice) }] : []), { title: "Gruppe", width: 14, minor: true, get: (r) => str(r.GroupName) }],
+    open: (r) => product(app, str(r.ID)), batch: [...(buyer ? [{ label: "Nachbestellen", run: (rows: (Row & { stock?: Row })[]) => reorder(app, rows.filter((r) => r.Stocked).map(again)) }] : []), { label: "Preisetiketten", run: (rows) => labels(app, rows.map((r) => str(r.ID))) }],
+    actions: [...(mayCreate(app) ? [{ key: "f2", label: "Neu", free: true, run: async (_r: Row | undefined, view: { load: (a: App, k: boolean) => Promise<void> }) => { const id = await newArticle(app); if (id) { await product(app, id); await view.load(app, true); } } }] : []), ...(buyer ? [{ key: "f8", label: "Nachbestellen", run: async (r: Row & { stock?: Row }) => (r.Stocked ? reorder(app, [again(r)]) : app.say("Das ist kein Lagerartikel.", "bad")) }] : []), ...(app.api.may("stock.write") ? [{ key: "f3", label: "Umlagern", free: true, run: async (r: Row | undefined, view: { load: (a: App, k: boolean) => Promise<void> }) => { await posting(app, "transfer", r?.Stocked ? { id: str(r.ID), name: str(r.Name) } : undefined); await view.load(app, true); } }] : []), { key: "f6", label: "Preisetikett", run: (r: Row) => labels(app, [str(r.ID)]) }],
   });
 }
 /** Preisetikett mit Strichcode für die Kasse; die Datei kommt fertig vom Server */
@@ -40,7 +45,7 @@ async function product(app: App, id: string) {
       stocked ? app.api.list("StockSerials", { filter: `ProductID eq ${id}`, orderby: "Number", top: 200 }) : null, app.api.may("sales.internal") ? app.api.list("ProductPrices", { filter: `ProductID eq ${id}`, orderby: "MinQuantity", expand: "PriceList,Partner", top: 100 }).catch(() => null) : null]);
     const write = app.api.may("stock.write") && Boolean(s), me = { id, name: str(p.Name) };
     return {
-      title: `Artikel ${str(p.Number)}`, status: { text: p.Active ? (s ? (s.shortage ? "Bestand knapp" : "Am Lager") : word(KIND, p.Kind)) : "Ausgelaufen", ...(s?.shortage ? { tone: S.bad } : { tone: S.good }) },
+      flow: ["product", id], title: `Artikel ${str(p.Number)}`, status: { text: p.Active ? (s ? (s.shortage ? "Bestand knapp" : "Am Lager") : word(KIND, p.Kind)) : "Ausgelaufen", ...(s?.shortage ? { tone: S.bad } : { tone: S.good }) },
       tabs: [
         { name: "Artikel", blocks: [{ text: str(p.Name), tone: S.strong }, { facts: [["Nummer", str(p.Number)], ["Art", word(KIND, p.Kind)], ["Hersteller", str(p.Manufacturer)], ["Herstellernr.", str(p.ManufacturerNumber)], ["GTIN", str(p.Gtin)], ["Gruppe", str(p.GroupName)], ["Einheit", str(p.Unit)], ["VK netto", price(p.SalesPrice)], ...(app.api.may("purchase.read") ? [["EK netto", price(p.PurchasePrice)] as [string, string], ["Lieferant", str(p.MainSupplier)] as [string, string]] : [])] },
           ...(s ? [{ head: "Bestand" }, { facts: [["Frei verfügbar", amount(s.available), s.shortage ? S.bad : S.good] as [string, string, typeof S.good], ["Reserviert", amount(s.reserved)] as [string, string], ["Gesperrt", amount(s.blocked)] as [string, string], ["Defekt", amount(s.defective)] as [string, string], ["Bestellt", amount(s.onOrder)] as [string, string], ["Mindestbestand", amount(s.minimumStock)] as [string, string]] }, { table: [{ title: "Ort", width: 10 }, { title: "Name", width: 1, grow: true }, { title: "Zustand", width: 15 }, { title: "Charge", width: 12 }, { title: "Menge", width: 10, right: true }], rows: s.balances.map((b) => [b.code, `${b.name}${b.ownerName ? ` (Eigentum ${b.ownerName})` : ""}`, word({ ...STATE, reserved: "Reserviert" }, b.state), str(b.batch), amount(b.quantity)]), empty: "Kein Bestand." }, ...(s.purchases.length ? [{ head: "Bestellt" }, { table: [{ title: "Bestellung", width: 10 }, { title: "Lieferant", width: 1, grow: true }, { title: "Status", width: 16 }, { title: "Offen", width: 8, right: true }, { title: "Erwartet", width: 10 }], rows: s.purchases.map((o) => [o.number, o.supplier, word(PURCHASE, o.status), amount(o.open), day(o.expectedOn)]), open: (n: number) => open(app, "purchaseOrder", s.purchases[n]?.id) }] : [])] : [])] },
@@ -49,10 +54,14 @@ async function product(app: App, id: string) {
         ...(exact?.rows.length ? [{ name: `Seriennummern (${exact.rows.length})`, blocks: [{ table: [{ title: "Seriennummer", width: 20 }, { title: "Status", width: 14 }, { title: "Ort", width: 9 }, { title: "Kunde", width: 1, grow: true }], rows: exact.rows.map((x) => [str(x.Number), word(SERIAL, x.Status), str(x.LocationCode), str(x.PartnerName)]), open: (n: number) => serial(app, str(exact.rows[n]?.ID)) }] }] : []),
       ],
       actions: [
-        ...(write ? [{ key: "f2", label: "Umlagern", run: async (v: RecordView) => { await posting(app, "transfer", me); await v.refresh(app); } }, { key: "f3", label: "Verlust", run: async (v: RecordView) => { await posting(app, "loss", me); await v.refresh(app); } }, { key: "f4", label: "Zustand", run: async (v: RecordView) => { await posting(app, "state_change", me); await v.refresh(app); } }] : []),
+        ...(mayCreate(app) ? [{ key: "f2", label: "Ändern", run: async (v: RecordView) => { if (await editArticle(app, id)) await v.refresh(app); } }] : []), ...(s && app.api.may("purchase.write", "stock.write") ? [{ key: "n", label: "Nachbestellen", run: async (v: RecordView) => { await reorder(app, [{ productId: id, name: me.name, unit: str(p.Unit), quantity: refill(s) }]); await v.refresh(app); } }] : []),
+        ...(write ? [{ key: "f7", label: "Umlagern", run: async (v: RecordView) => { await posting(app, "transfer", me); await v.refresh(app); } }, { key: "f3", label: "Verlust", run: async (v: RecordView) => { await posting(app, "loss", me); await v.refresh(app); } }, { key: "f4", label: "Zustand", run: async (v: RecordView) => { await posting(app, "state_change", me); await v.refresh(app); } }] : []),
         { key: "f6", label: "Preisetikett", run: () => labels(app, [id]) },
       ],
-      more: write ? [{ label: "Anfangsbestand buchen", run: async (v: RecordView) => { await posting(app, "opening", me); await v.refresh(app); } }, { label: "Verschrotten", run: async (v: RecordView) => { await posting(app, "scrap", me); await v.refresh(app); } }] : [],
+      more: [
+        ...(mayCreate(app) ? [{ label: "Als Vorlage kopieren", hint: "neuer Artikel", run: async () => { const made = await copyArticle(app, id); if (made) await product(app, made); } }] : []), ...(app.api.may("purchase.write") && p.Kind !== "bundle" ? [{ label: "Lieferanten und Konditionen", run: async (v: RecordView) => { if (await offerForm(app, id)) await v.refresh(app); } }] : []),
+        ...(s && (app.api.may("stock.write") || app.api.may("purchase.write")) ? [{ label: "Reklamation anlegen", run: () => newClaim(app, { query: { productId: id } }) }] : []),
+        ...(write ? [{ label: "Anfangsbestand buchen", run: async (v: RecordView) => { await posting(app, "opening", me); await v.refresh(app); } }, { label: "Verschrotten", run: async (v: RecordView) => { await posting(app, "scrap", me); await v.refresh(app); } }] : [])],
     };
   });
 }
@@ -90,11 +99,11 @@ async function serial(app: App, id: string) {
   await openRecord(app, async () => {
     const s = await app.api.get<Exact>(`${P}/serials/${id}`);
     return {
-      title: `Seriennummer ${s.number}`, status: { text: word(SERIAL, s.status) },
+      flow: ["serial", id], title: `Seriennummer ${s.number}`, status: { text: word(SERIAL, s.status) },
       tabs: [{ name: "Exemplar", blocks: [{ facts: [["Artikel", `${s.productNumber}  ${s.productName}`], ["Hersteller", s.manufacturer], ["Zustand", word({ ...STATE, reserved: "Reserviert" }, s.state)], ["Lagerort", str(s.locationName)], ["Kunde", str(s.partnerName)], ["Eigentum", str(s.ownerName)], ["Garantie bis", day(s.warrantyUntil)], ["Gerät", str(s.ciNumber)]] },
         { head: "Vorgänge" }, { table: [{ title: "Nummer", width: 10 }, { title: "Vorgang", width: 1, grow: true }, { title: "Zeit", width: 12 }], rows: s.links.map((l) => [l.number, l.label, stamp(l.at)]), empty: "Keine.", open: (n) => open(app, LINK[s.links[n]!.type] ?? s.links[n]!.type, s.links[n]!.id) },
         { head: "Bewegungen" }, { table: [{ title: "Zeit", width: 12 }, { title: "Vorgang", width: 20 }, { title: "Von", width: 9 }, { title: "Nach", width: 9 }, { title: "Beleg", width: 9 }, { title: "Bemerkung", width: 1, grow: true }], rows: s.movements.map((m) => [stamp(m.createdAt), word(MOVE, m.kind), str(m.from), str(m.to), str(m.documentNumber), [m.partnerName, m.reason].filter(Boolean).join(", ")]) }] }],
-      actions: [{ key: "f2", label: "Artikel", run: () => open(app, "product", s.productId) }, ...(s.partnerId ? [{ key: "f8", label: "Kunde", run: () => open(app, "partner", s.partnerId) }] : []), ...(s.ciId ? [{ key: "f6", label: "Gerät", run: () => open(app, "asset", s.ciId) }] : [])],
+      actions: [{ key: "f2", label: "Artikel", run: () => open(app, "product", s.productId) }, ...(app.api.may(s.partnerId ? "stock.write" : "purchase.write") ? [{ key: "r", label: "Reklamation", run: () => newClaim(app, { side: s.partnerId ? "customer" : "supplier", query: { serialId: id } }) }] : []), ...(s.partnerId ? [{ key: "f8", label: "Kunde", run: () => open(app, "partner", s.partnerId) }] : []), ...(s.ciId ? [{ key: "f6", label: "Gerät", run: () => open(app, "asset", s.ciId) }] : [])],
     };
   });
 }
@@ -126,6 +135,7 @@ register("stockCount", count);
 class CountView implements View {
   title = "Inventur"; c: Count; at = 0; line = new Line(); done?: (r: unknown) => void;
   constructor(c: Count) { this.c = c; this.at = Math.max(0, c.items.findIndex((i) => i.counted === null)); }
+  idle() { return !this.line.value; }
   keys() { return this.c.status === "open" ? [{ key: "enter", label: "Eintragen" }, { key: "f2", label: "Ergänzen" }, { key: "f4", label: "Grund" }, { key: "f10", label: "Buchen" }, { key: "f9", label: "Verwerfen" }, { key: "f12", label: "Drucken" }, { key: "esc", label: "Zurück" }] : [{ key: "f12", label: "Drucken" }, { key: "esc", label: "Zurück" }]; }
   draw(s: Screen) {
     const h = s.height - 3, room = h - 5, c = this.c, from = Math.max(0, Math.min(this.at - Math.floor(room / 2), c.items.length - room)), cols = [9, s.width - 71, 13, 10, 10, 20];

@@ -1,42 +1,66 @@
 import { wrap } from "./screen.ts";
 
-// Der Rahmen um Positionen und Summen, überall derselbe und nur aus Zeichen, die jeder Nadeldrucker kennt: = außen und unter dem Kopf,
-// - zwischen den Positionen, | zwischen den Spalten. Alle Linien gehen über die ganze Breite, der Text beginnt und endet bündig mit ihnen.
+// Positionsblock und Summen, überall derselbe und nur aus Zeichen, die jeder Nadeldrucker kennt. Vier Fassungen stehen zur Wahl:
+// a) offen: keine senkrechten Striche, === um den Kopf
+// b) Kasten: ringsum geschlossen, die Summen hängen im selben Kasten
+// d) Nadeldrucker: Vorgabe; nur Strichlinien um den Kopf, Summen direkt unter der letzten Spalte mit kurzen Linien
+// c) Liste: eine Zeile je Position, nur der Betrag ist abgesetzt, Summen mit Punkten geführt
+export type FrameKind = "a" | "b" | "c" | "d";
+export const FRAMES: { id: FrameKind; name: string }[] = [{ id: "d", name: "Nadeldrucker 1990" }, { id: "a", name: "Klassisch offen" }, { id: "b", name: "Geschlossener Kasten" }, { id: "c", name: "Kompakte Liste" }];
 
-export interface PaperColumn { title: string; width: number; grow?: boolean; right?: boolean }
+export interface PaperColumn { title: string; /** Einheit zur Menge davor */ unit?: boolean; width: number; grow?: boolean; right?: boolean }
 export interface PaperRow { cells: string[]; /** steht unter der Bezeichnung */ more?: string; /** Betrag der Zeile für den Übertrag */ amount?: string; /** Strichcode unter der Bezeichnung; der erste, der in die Zelle passt */ code?: string | string[] }
 
-/** Zahlen stehen mit dem Komma untereinander, eine Einheit dahinter linksbündig */
-function align(cells: string[]): string[] {
-  const parts = cells.map((c) => /^(\(?[-+]?\d[\d.]*)(,\d+)?(\D.*)?$/.exec(c)), most = (n: number) => Math.max(0, ...parts.map((p) => p?.[n]?.length ?? 0)), a = most(1), b = most(2), c = most(3);
-  return cells.map((t, i) => { const p = parts[i]; return p ? `${p[1]!.padStart(a)}${(p[2] ?? "").padEnd(b)}${(p[3] ?? "").padEnd(c)}` : t; });
-}
-const SPLIT = " | ";
-export interface Grid { /** erste Spalte jeder Zelle */ at: number[]; main: number; heavy: string; light: string; row(cells: string[]): string; cells: string[][]; widths: number[] }
+export interface Grid { kind: FrameKind; /** erste Stelle jeder Zelle */ at: number[]; main: number; widths: number[]; head: string; row(cells: string[]): string; blank: string;
+  /** Linien über dem Kopf, darunter und am Ende */ top: string; under: string; end: string;
+  /** Ende, wenn die Summen direkt anschließen */ into: string;
+  /** Trennung zweier Positionen, für alle Fassungen nur hier festgelegt */ between: string; /** Um den Übertrag */ carry: string }
 /** Spaltenbreiten aus dem Inhalt; die Bezeichnung bekommt den Rest. `wide` sind Beträge, die zusätzlich in die letzte Spalte passen müssen. */
-export function grid(columns: PaperColumn[], rows: string[][], width: number, wide: string[] = []): Grid {
-  const last = columns.length - 1, body = rows.map((r) => [...r]);
-  columns.forEach((c, i) => { if (c.right) align(body.map((r) => r[i] ?? "")).forEach((t, n) => { body[n]![i] = t; }); });
-  const longest = (i: number) => Math.max(columns[i]!.title.length, ...body.map((r) => r[i]?.length ?? 0), ...(i === last ? wide.map((t) => t.length) : []));
+export function grid(columns: PaperColumn[], rows: string[][], width: number, wide: string[] = [], kind: FrameKind = "d"): Grid {
+  // Im Kasten rückt die Einheit in die Mengenspalte, sonst bliebe für die Bezeichnung zu wenig
+  const last = columns.length - 1, box = kind === "b", pair = (i: number) => box && columns[i + 1]?.unit === true, lead = box ? "| " : "", tail = box ? " |" : "", gap = columns.map((_, i) => (i === last ? "" : pair(i) ? " " : box || (kind === "c" && i === last - 1) ? " | " : kind === "d" && i === last - 1 ? "    " : "  "));
+  const longest = (i: number) => Math.max(pair(i) || (box && columns[i]!.unit) ? 1 : columns[i]!.title.length, ...rows.map((r) => r[i]?.length ?? 0), ...(i === last ? wide.map((x) => x.length) : []));
   // Zahlen brechen nie um; andere Spalten höchstens so breit wie vorgesehen, darüber hinaus wird umbrochen
-  const widths = columns.map((c, i) => (c.grow ? 0 : c.right ? longest(i) : Math.min(longest(i), Math.max(c.width, c.title.length)))), growing = columns.flatMap((c, i) => (c.grow ? [i] : [])), weight = growing.reduce((n, i) => n + columns[i]!.width, 0);
-  const free = width - (columns.length - 1) * SPLIT.length - widths.reduce((a, b) => a + b, 0);
+  const widths = columns.map((c, i) => (c.grow ? 0 : c.right ? longest(i) : Math.min(longest(i), Math.max(c.width, box && c.unit ? 1 : c.title.length)))), growing = columns.flatMap((c, i) => (c.grow ? [i] : [])), weight = growing.reduce((n, i) => n + columns[i]!.width, 0);
+  const free = width - lead.length - tail.length - gap.reduce((n, x) => n + x.length, 0) - widths.reduce((a, b) => a + b, 0);
   let rest = free;
   growing.forEach((i, n) => { const w = n === growing.length - 1 ? rest : Math.floor((free * columns[i]!.width) / weight); widths[i] = Math.max(6, w); rest -= widths[i]!; });
   if (!growing.length) widths[last]! += Math.max(0, free);
-  const at: number[] = []; let x = 0; for (const w of widths) { at.push(x); x += w + SPLIT.length; }
-  const row = (cells: string[]) => widths.map((w, i) => (columns[i]!.right ? (cells[i] ?? "").slice(0, w).padStart(w) : (cells[i] ?? "").slice(0, w).padEnd(w))).join(SPLIT);
-  return { at, widths, main: growing[0] ?? 0, cells: body, row, heavy: "=".repeat(width), light: "-".repeat(width) };
+  columns.forEach((c, i) => { if (pair(i)) widths[i]! += Math.max(0, c.title.length - widths[i]! - widths[i + 1]! - 1); });
+  const at: number[] = []; let x = lead.length; widths.forEach((w, i) => { at.push(x); x += w + gap[i]!.length; });
+  const row = (cells: string[]) => lead + widths.map((w, i) => (columns[i]!.right ? (cells[i] ?? "").slice(0, w).padStart(w) : (cells[i] ?? "").slice(0, w).padEnd(w)) + gap[i]!).join("") + tail;
+  const titles = row(columns.map((c, i) => (pair(i) || (box && c.unit) ? "" : c.title))), n = columns.findIndex((_, i) => pair(i)), both = n < 0 ? 0 : widths[n]! + 1 + widths[n + 1]!;
+  const head = n < 0 ? titles : titles.slice(0, at[n]) + columns[n]!.title.padStart(Math.min(both, Math.max(widths[n]!, columns[n]!.title.length))).padEnd(both) + titles.slice(at[n]! + both);
+  const blank = row([]), ruled = blank.replace(/[^|]/g, "-").replaceAll("|", "+"), short = "-".repeat(widths[last]!).padStart(width), heavy = "=".repeat(width), light = "-".repeat(width), shut = `+${"=".repeat(width - 2)}+`;
+  return { kind, at, widths, main: growing[0] ?? 0, row, head, blank, between: blank.replace(/[^|]/g, "."), ...(box ? { top: shut, under: ruled, end: shut, into: ruled, carry: ruled } : kind === "a" ? { top: heavy, under: heavy, end: heavy, into: heavy, carry: "" } : kind === "d" ? { top: light, under: light, end: light, into: "", carry: short } : { top: light, under: light, end: heavy, into: heavy, carry: light }) };
 }
+/** Umbruch ohne einsames Schlusswort: „Datensicherung Cloud“ und „500 GB“ statt „GB“ allein */
+export function calm(text: string, width: number): string[] {
+  const out = wrap(text, width), last = out.at(-1)!, before = out.at(-2)?.split(" ") ?? [];
+  if (before.length < 3 || last.includes(" ") || last.length + 1 + before.at(-1)!.length > width) return out;
+  return [...out.slice(0, -2), before.slice(0, -1).join(" "), `${before.at(-1)!} ${last}`];
+}
+/** Folgezeilen von „S/N …“ stehen unter der ersten Nummer */
+const extra = (text: string, width: number): string[] => text.split("\n").flatMap((t) => { const hang = /^S\/N /.test(t) ? 4 : 0, [first = "", ...rest] = wrap(t, width); return hang && rest.length ? [first, ...wrap(rest.join(" "), width - hang).map((x) => " ".repeat(hang) + x)] : [first, ...rest]; });
 /** Zeilen einer Position: lange Texte brechen in ihrer Zelle um */
 export function cellLines(g: Grid, columns: PaperColumn[], cells: string[], more = ""): string[] {
-  const parts = cells.map((t, i) => (columns[i]!.right ? [t] : wrap(t, g.widths[i]!)));
-  if (more) parts[g.main]!.push(...wrap(more, g.widths[g.main]! - 2).map((t) => `  ${t}`));
-  return Array.from({ length: Math.max(...parts.map((p) => p.length)) }, (_, n) => g.row(parts.map((p) => p[n] ?? "")));
+  const parts = cells.map((x, i) => (columns[i]!.right ? [x] : calm(x, g.widths[i]!))), last = columns.length - 1, reach = g.at[last]! - 3 - g.at[g.main]!, narrow = more ? extra(more, g.widths[g.main]! - 2) : [];
+  // Kurze Zusätze bleiben in ihrer Spalte. Längere laufen ohne senkrechte Striche bis vor die letzte Spalte, sonst wird aus einem Satz ein Turm.
+  const wide = narrow.length > 2 && g.main < last - 1;
+  if (!wide) parts[g.main]!.push(...narrow.map((x) => `  ${x}`));
+  const top = Array.from({ length: Math.max(...parts.map((p) => p.length)) }, (_, n) => g.row(parts.map((p) => p[n] ?? "")));
+  return wide ? [...top, ...extra(more, reach - 2).map((x) => `${g.blank.slice(0, g.at[g.main]!)}  ${x.padEnd(reach - 2)}${g.blank.slice(g.at[last]! - 3)}`)] : top;
 }
 export interface Sum { label: string; value: string; strong?: boolean; /** mit einer Linie davor */ parted?: boolean }
-/** Summenblock rechts: Die Beträge stehen unter der letzten Spalte, die Bezeichnungen beginnen mit einer Spalte der Tabelle */
-export function sumLines(sums: Sum[], width: number, at?: number[]): { text: string; strong?: boolean | undefined }[] {
-  const value = Math.max(...sums.map((s) => s.value.length)), label = Math.max(...sums.map((s) => s.label.length)) + 2, left = Math.min(at?.findLast((c) => width - c >= label + value) ?? width, width - Math.max(label + value, 40)), pad = " ".repeat(left), rule = (ch: string) => ({ text: pad + ch.repeat(width - left) });
-  return sums.flatMap((s, i) => { const row = { text: `${pad}${s.label.padEnd(width - left - value)}${s.value.padStart(value)}`, strong: s.strong }; return s.strong ? [...(i ? [rule("=")] : []), row, rule("=")] : [...(s.parted ? [rule("-")] : []), row]; });
+/** Summenblock rechts unter der Tabelle. Mit `at` schließt er an sie an: Beträge unter Beträgen, Bezeichnungen möglichst unter einer Spalte. */
+export function sumLines(sums: Sum[], width: number, at?: number[], kind: FrameKind = "d"): { text: string; strong?: boolean | undefined }[] {
+  const box = kind === "b", edge = box ? 2 : 0, inner = width - edge, gap = box || kind === "c" ? " | " : kind === "d" ? "    " : "  ", value = Math.max(...sums.map((s) => s.value.length), at?.length ? inner - at.at(-1)! : 0), label = Math.max(...sums.map((s) => s.label.length)) + (kind === "c" ? 4 : 0), need = label + gap.length + value;
+  const left = at?.findLast((c) => inner - c >= need && inner - c <= need + 10) ?? inner - Math.max(need, 38 - edge), room = inner - left - gap.length - value;
+  const line = (text: string) => (box ? `| ${text.slice(2)} |` : text), rule = (ch: string) => ({ text: kind === "d" ? " ".repeat(left) + ch.repeat(inner - left) : box ? `+${"-".repeat(width - 2)}+` : " ".repeat(left) + ch.repeat(inner - left) }), name = (x: string) => (kind === "c" ? `${x} `.padEnd(room, ".") : x.padEnd(room));
+  const out: { text: string; strong?: boolean | undefined }[] = sums.flatMap((s, i) => { const row = { text: line(`${" ".repeat(left)}${name(s.label)}${gap}${s.value.padStart(value)}`), strong: s.strong }; return s.strong ? [...(i && kind !== "d" ? [rule("=")] : []), row, ...(box ? [] : [rule("=")])] : [...(s.parted ? [rule("-")] : []), row]; });
+  const shut = { text: `+${"=".repeat(width - 2)}+` };
+  // Eine Zeile Luft vor den Summen; ohne Tabelle davor setzt sie forms.ts
+  if (kind === "d") return [rule("-"), ...out];
+  if (at) out.unshift({ text: box ? `|${" ".repeat(width - 2)}|` : "" });
+  return box ? [...(at ? [] : [shut]), ...out, shut] : out;
 }

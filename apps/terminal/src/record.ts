@@ -1,6 +1,7 @@
-import type { App, FunctionKey, View } from "./app.ts";
+import { quiet, type App, type FunctionKey, type View } from "./app.ts";
 import type { Paper } from "./forms.ts";
 import type { Key } from "./keys.ts";
+import { openFlow } from "./modules/flow.ts";
 import { printOut, type Original, type Printable } from "./output.ts";
 import { chars, fit, S, wrap, type Screen, type Style } from "./screen.ts";
 
@@ -16,40 +17,48 @@ export interface RecordData { title: string; status?: { text: string; tone?: Sty
   /** Seltenere Schritte hinter F9 */
   more?: { label: string; hint?: string; run: (view: RecordView, app: App) => unknown }[];
   /** Eigene Formulare für F12; ohne sie druckt die Akte sich selbst */
-  forms?: Printable[]; originals?: Original[] }
+  forms?: Printable[]; originals?: Original[];
+  /** Belegart und Kennung für den Belegfluss, Taste B */
+  flow?: [type: string, id: string] }
 /** „Vertrag 9000005“: Die Nummer wird Strichcode und steht für sich. Wissen und Änderungen kennt der Scanner nicht */
 const numbered = (title: string) => { const m = /^(Wissen|Änderung) /.test(title) ? null : /^(\D*\S)\s+(\d{4,}[A-Za-z0-9/-]*)$/.exec(title); return m ? { title: m[1]!, number: m[2]! } : { title }; };
 /** Die Akte als Ausdruck: alle Reiter untereinander */
 export const overview = (d: RecordData): Paper => ({ ...numbered(d.title), refs: d.status ? [["Status", d.status.text]] : [], blocks: d.tabs.flatMap((t) => [...(d.tabs.length > 1 && !(t.blocks[0] && "head" in t.blocks[0]) ? [{ head: t.name }] : []), ...t.blocks.map((b): Paper["blocks"][number] => ("facts" in b ? { facts: b.facts.filter((f) => f !== null).map((f): [string, string] => [f[0], f[1]]) } : "table" in b ? { table: b.table.map((c) => ({ ...c, title: c.title })), rows: b.rows.map((cells) => ({ cells })), ...(b.empty ? { empty: b.empty } : {}) } : "head" in b ? { head: b.head } : { text: b.text }))]) });
 
-interface Drawn { cells: { x: number; text: string; style: Style }[]; pick?: () => unknown }
+export interface Drawn { cells: { x: number; text: string; style: Style }[]; pick?: () => unknown }
+/** Bausteine einer Akte als Bildschirmzeilen; auch für die Vorschau neben einer Liste */
+export function drawn(blocks: Block[], width: number, app: App): Drawn[] {
+  const out: Drawn[] = [], inner = width - 4;
+  for (const b of blocks) {
+    if ("facts" in b && !b.facts.some(Boolean)) continue;
+    if ("head" in b) { if (out.length) out.push({ cells: [] }); out.push({ cells: [{ x: 2, text: `── ${b.head} `.padEnd(inner, "─"), style: S.label }] }); }
+    else if ("facts" in b) {
+      const two = b.columns !== 1 && inner >= 74, half = two ? Math.floor(inner / 2) : inner, facts = b.facts.filter((f) => f !== null), label = Math.min(20, Math.max(8, ...facts.map((f) => chars(f[0]).length + 1))), per = two ? Math.ceil(facts.length / 2) : facts.length;
+      for (let i = 0; i < per; i++) out.push({ cells: [facts[i], two ? facts[i + per] : undefined].flatMap((f, n) => (f ? [{ x: 2 + n * half, text: fit(f[0], label), style: S.label }, { x: 2 + n * half + label, text: fit(f[1] || "–", half - label - 1), style: f[2] ?? S.text }] : [])) });
+    } else if ("text" in b) for (const text of wrap(b.text, inner)) out.push({ cells: [{ x: 2, text, style: b.tone ?? S.text }] });
+    else {
+      // In schmalen Fenstern weichen vorn die Zählspalten, damit die Bezeichnung lesbar bleibt
+      let keep = b.table.map((_, n) => n);
+      const taken = () => keep.reduce((n, c) => n + (b.table[c]!.grow ? 0 : b.table[c]!.width + 1), 0);
+      while (keep.some((c) => b.table[c]!.grow) && inner - taken() < 20) { const out_ = keep.find((c, n) => !b.table[c]!.grow && n < keep.length - 1); if (out_ === undefined) break; keep = keep.filter((c) => c !== out_); }
+      const table = keep.map((c) => b.table[c]!), weight = table.filter((c) => c.grow).reduce((n, c) => n + c.width, 0), space = inner - taken();
+      const sizes = table.map((c) => (c.grow ? Math.max(10, Math.floor(space * c.width / weight) - 1) : c.width));
+      const line = (texts: string[], style: Style): Drawn["cells"] => { let x = 2; return keep.map((c, i) => { const text = texts[c] ?? "", at = x; x += sizes[i]! + 1; return { x: at, text: fit(text, sizes[i]!, table[i]!.right ? "right" : "left"), style }; }).filter((c) => c.x < width - 2); };
+      out.push({ cells: line(b.table.map((c) => c.title), S.head) });
+      if (!b.rows.length) out.push({ cells: [{ x: 2, text: b.empty ?? "Keine Einträge.", style: S.dim }] });
+      b.rows.forEach((r, i) => out.push({ cells: line(r, S.text), ...(b.open ? { pick: () => b.open!(i, app) } : {}) }));
+    }
+  }
+  return out;
+}
 /** Akte mit Reitern (1 … 9) und Aktionen auf F-Tasten. Nach jeder Aktion wird neu geladen. */
 export class RecordView implements View {
   title = ""; load: () => Promise<RecordData>; data: RecordData | null = null; tab = 0; from = 0; at = 0; done?: (r: unknown) => void;
   private rows: Drawn[] = []; private page = 10;
   constructor(load: () => Promise<RecordData>) { this.load = load; }
   async refresh(app: App) { const status = app.status; const d = await app.run(this.load); if (d) { this.data = d; this.title = d.title; this.tab = Math.min(this.tab, d.tabs.length - 1); if (status.text) app.say(status.text, status.tone); else app.draw(); } }
-  keys(): FunctionKey[] { return [...[...(this.data?.actions ?? [])].sort((a, b) => Number(a.key.slice(1)) - Number(b.key.slice(1))), ...(this.data?.more?.length ? [{ key: "f9", label: "Mehr" }] : []), { key: "f5", label: "Neu laden", minor: true }, { key: "f12", label: "Drucken" }, { key: "esc", label: "Zurück" }]; }
+  keys(): FunctionKey[] { return [...[...(this.data?.actions ?? [])].sort((a, b) => order(a.key) - order(b.key)), ...(this.data?.more?.length ? [{ key: "f9", label: "Mehr" }] : []), ...(this.data?.flow ? [{ key: "b", label: "Belegfluss" }] : []), { key: "f5", label: "Neu laden", minor: true }, { key: "f12", label: "Drucken" }, { key: "esc", label: "Zurück" }]; }
 
-  private layout(width: number, app: App): Drawn[] {
-    const out: Drawn[] = [], inner = width - 4;
-    for (const b of this.data?.tabs[this.tab]?.blocks ?? []) {
-      if ("head" in b) { if (out.length) out.push({ cells: [] }); out.push({ cells: [{ x: 2, text: `── ${b.head} `.padEnd(inner, "─"), style: S.label }] }); }
-      else if ("facts" in b) {
-        const two = b.columns !== 1 && inner >= 74, half = two ? Math.floor(inner / 2) : inner, facts = b.facts.filter((f) => f !== null), label = Math.min(20, Math.max(8, ...facts.map((f) => chars(f[0]).length + 1))), per = two ? Math.ceil(facts.length / 2) : facts.length;
-        for (let i = 0; i < per; i++) out.push({ cells: [facts[i], two ? facts[i + per] : undefined].flatMap((f, n) => (f ? [{ x: 2 + n * half, text: fit(f[0], label), style: S.label }, { x: 2 + n * half + label, text: fit(f[1] || "–", half - label - 1), style: f[2] ?? S.text }] : [])) });
-      } else if ("text" in b) for (const text of wrap(b.text, inner)) out.push({ cells: [{ x: 2, text, style: b.tone ?? S.text }] });
-      else {
-        const fixed = b.table.filter((c) => !c.grow).reduce((n, c) => n + c.width + 1, 0), growing = b.table.filter((c) => c.grow), weight = growing.reduce((n, c) => n + c.width, 0);
-        const sizes = b.table.map((c) => (c.grow ? Math.max(10, Math.floor((inner - fixed) * c.width / weight) - 1) : c.width));
-        const line = (texts: string[], style: Style): Drawn["cells"] => { let x = 2; return texts.map((text, i) => { const at = x; x += sizes[i]! + 1; return { x: at, text: fit(text, sizes[i]!, b.table[i]!.right ? "right" : "left"), style }; }).filter((c) => c.x < width - 2); };
-        out.push({ cells: line(b.table.map((c) => c.title), S.head) });
-        if (!b.rows.length) out.push({ cells: [{ x: 2, text: b.empty ?? "Keine Einträge.", style: S.dim }] });
-        b.rows.forEach((r, i) => out.push({ cells: line(r, S.text), ...(b.open ? { pick: () => b.open!(i, app) } : {}) }));
-      }
-    }
-    return out;
-  }
   draw(s: Screen, app: App) {
     const height = s.height - 3;
     s.box(0, 1, s.width, height, S.frame, this.data?.title ?? "");
@@ -59,7 +68,7 @@ export class RecordView implements View {
     let x = 2;
     this.data.tabs.forEach((t, i) => { const text = ` ${i + 1} ${t.name} `; s.put(x, 2, text, i === this.tab ? S.select : S.dim); x += chars(text).length + 1; });
     s.rule(0, 3, s.width, S.frame);
-    this.rows = this.layout(s.width, app); this.page = height - 4;
+    this.rows = drawn(this.data.tabs[this.tab]?.blocks ?? [], s.width, app); this.page = height - 4;
     const picks = this.rows.flatMap((r, i) => (r.pick ? [i] : []));
     this.at = Math.max(0, Math.min(this.at, picks.length - 1));
     const here = picks[this.at];
@@ -85,6 +94,7 @@ export class RecordView implements View {
     if (k.name === "pagedown") { this.from += this.page; return; }
     if (k.name === "pageup") { this.from -= this.page; return; }
     if (k.name === "f5") return this.refresh(app);
+    if (k.name === "b" && this.data?.flow) return openFlow(app, ...this.data.flow);
     if (k.name === "f12" && this.data) { const d = this.data; return printOut(app, d.forms?.length ? d.forms : [{ name: d.title, paper: () => overview(d) }], d.originals); }
     if (k.name === "f9" && this.data?.more?.length) { const m = await app.choose("Mehr", this.data.more.map((x) => ({ label: x.label, hint: x.hint ?? "", value: x }))); if (m) await m.run(this, app); return; }
     if (k.name === "enter") { await picks[this.at]?.pick?.(); return; }
@@ -92,10 +102,14 @@ export class RecordView implements View {
     if (action) { await action.run(this, app); }
   }
 }
+/** Funktionstasten nach Nummer, dann die Buchstaben */
+const order = (key: string) => Number(/^f(\d+)$/.exec(key)?.[1] ?? 99);
 /** Zuletzt geöffnete Akten je Anmeldung */
 const recent = new WeakMap<object, { title: string; again: () => Promise<void> }[]>();
 export const recents = (app: App) => recent.get(app.api) ?? [];
 export async function openRecord(app: App, load: (view: RecordView) => Promise<RecordData>): Promise<void> {
+  const peek = quiet.getStore();
+  if (peek) { peek.data = await load(new RecordView(() => load(view))); return; }
   const view: RecordView = new RecordView(() => load(view)), closed = app.open(view);
   await view.refresh(app);
   if (!view.data) { const status = app.status; app.close(view); app.say(status.text, status.tone); return; }

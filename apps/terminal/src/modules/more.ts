@@ -1,7 +1,7 @@
 import type { App, View } from "../app.ts";
 import { today } from "../app.ts";
 import type { Row } from "../api.ts";
-import { amount, berlinDay, BILLING, CONTRACT_KIND, day, minutes, money, monday, ORDER, price, REPAIR, stamp, str, sub, subs, TICKET, time, word } from "../format.ts";
+import { amount, berlinDay, BILLING, CHANGE, CI, CONTRACT, CONTRACT_KIND, day, minutes, monday, money, ORDER, price, PROJECT, REPAIR, stamp, str, sub, subs, TICKET, time, word } from "../format.ts";
 import { openList } from "../list.ts";
 import type { Key } from "../keys.ts";
 import { printOut } from "../output.ts";
@@ -13,13 +13,13 @@ import { open, register } from "./open.ts";
 
 // ── Geräte ──
 const CI_TYPE: Record<string, string> = { workstation: "Arbeitsplatz", server: "Server", vm: "Virtuelle Maschine", network: "Netzwerk", printer: "Drucker", mobile: "Mobilgerät", cloud_service: "Cloud-Dienst", domain: "Domain", certificate: "Zertifikat", software: "Software", service: "Dienst", other: "Sonstiges" };
-const CI: Record<string, string> = { planned: "Geplant", stock: "Am Lager", active: "Aktiv", in_repair: "In Reparatur", lost: "Verloren", retired: "Ausgemustert", disposed: "Entsorgt" };
+
 const SPEC: Record<string, string> = { os: "Betriebssystem", cpu: "Prozessor", ram: "Arbeitsspeicher", storage: "Speicher", hostname: "Hostname", ip: "IP-Adresse", mac: "MAC-Adresse", firmware: "Firmware", phone: "Rufnummer", imei: "IMEI", url: "Adresse (URL)", registrar: "Registrar", nameserver: "Nameserver", issuer: "Aussteller", release: "Version" };
 interface Asset { lifecycle: { from: string; to: string; reason: string; by: string; at: string }[]; holders: { name?: string; from?: string; to?: string | null }[]; specs: Record<string, unknown> }
 export async function assetList(app: App, search = "") {
   await openList<Row>(app, {
     title: "Geräte", search, filters: [{ id: "Status ne 'retired' and Status ne 'disposed'", name: "Im Einsatz" }, { id: "", name: "Alle" }], filter: "", load: (q, skip, filter) => app.api.list("ConfigurationItems", { search: q, filter, orderby: "Number", top: 100, skip, count: true, expand: "Partner($select=Name)" }),
-    columns: [{ title: "Nummer", width: 8, get: (r) => str(r.Number) }, { title: "Gerät", width: 1, grow: true, get: (r) => str(r.Name) }, { title: "Art", width: 13, get: (r) => word(CI_TYPE, r.Type) }, { title: "Seriennummer", width: 16, get: (r) => str(r.SerialNumber) }, { title: "Kunde", width: 1, grow: true, get: (r) => str(sub(r, "Partner").Name) }, { title: "Status", width: 12, get: (r) => word(CI, r.Status), tone: (r) => (r.Status === "active" ? S.good : undefined) }],
+    columns: [{ title: "Nummer", width: 8, get: (r) => str(r.Number) }, { title: "Gerät", width: 1, grow: true, get: (r) => str(r.Name) }, { title: "Art", width: 13, minor: true, get: (r) => word(CI_TYPE, r.Type) }, { title: "Seriennummer", width: 16, minor: true, get: (r) => str(r.SerialNumber) }, { title: "Kunde", width: 1, grow: true, get: (r) => str(sub(r, "Partner").Name) }, { title: "Status", width: 12, get: (r) => word(CI, r.Status), tone: (r) => (r.Status === "active" ? S.good : undefined) }],
     open: (r) => asset(app, str(r.ID)),
   });
 }
@@ -31,7 +31,7 @@ async function asset(app: App, id: string) {
       app.api.may("order.internal") ? app.api.list("ServiceOrderAssets", { filter: `CiID eq ${id}`, expand: "Order", top: 50 }).catch(() => null) : null]);
     const contact = sub(c, "Contact"), site = sub(c, "Site"), tickets = subs(c, "TicketLinks").map((l) => sub(l, "Ticket")).filter((t) => t.ID);
     return {
-      title: `Gerät ${str(c.Number)}`, status: { text: word(CI, c.Status), ...(c.Status === "active" ? { tone: S.good } : {}) },
+      flow: ["asset", id], title: `Gerät ${str(c.Number)}`, status: { text: word(CI, c.Status), ...(c.Status === "active" ? { tone: S.good } : {}) },
       tabs: [{ name: "Gerät", blocks: [{ text: str(c.Name), tone: S.strong }, { facts: [["Kunde", str(sub(c, "Partner").Name)], ["Standort", [site.Name, site.City].filter(Boolean).join(", ")], ["Raum", str(c.Room)], ["Benutzer", `${str(contact.FirstName)} ${str(contact.LastName)}`.trim()], ["Art", word(CI_TYPE, c.Type)], ["Hersteller", str(c.Manufacturer)], ["Modell", str(c.Model)], ["Seriennummer", str(c.SerialNumber)], ["Inventarnr.", str(c.InventoryNumber)], ["Garantie bis", day(c.WarrantyUntil), c.WarrantyUntil && str(c.WarrantyUntil) < today() ? S.bad : undefined], ["Läuft ab", day(c.ExpiresOn)], ["Gekauft", day(c.PurchasedOn)]] }, ...(c.Notes ? [{ head: "Notiz" }, { text: str(c.Notes) }] : []), ...(more && Object.keys(more.specs).length ? [{ head: "Ausstattung" }, { facts: Object.entries(more.specs).map(([k, v]): [string, string] => [word(SPEC, k), str(v)]) }] : [])] },
         { name: "Historie", blocks: [
           { head: "Tickets" }, { table: [{ title: "Nummer", width: 8 }, { title: "Titel", width: 1, grow: true }, { title: "Status", width: 15 }], rows: tickets.map((t) => [str(t.Number), str(t.Title), word(TICKET, t.Status)]), empty: "Keine.", open: (n) => open(app, "ticket", tickets[n]?.ID) },
@@ -45,13 +45,13 @@ async function asset(app: App, id: string) {
 register("asset", asset);
 
 // ── Verträge ──
-const CONTRACT: Record<string, string> = { draft: "Entwurf", active: "Aktiv", paused: "Pausiert", terminated: "Gekündigt", ended: "Beendet", cancelled: "Verworfen" }, ENTRY: Record<string, string> = { opening: "Anfang", grant: "Zugang", payment: "Zahlung", refund: "Rückerstattung", correction: "Korrektur", consumption: "Verbrauch", reservation: "Vormerkung", release: "Freigabe", expiry: "Verfall", topup: "Aufladung", settlement: "Abrechnung" };
+const ENTRY: Record<string, string> = { opening: "Anfang", grant: "Zugang", payment: "Zahlung", refund: "Rückerstattung", correction: "Korrektur", consumption: "Verbrauch", reservation: "Vormerkung", release: "Freigabe", expiry: "Verfall", topup: "Aufladung", settlement: "Abrechnung" };
 interface Contract { monthlyValue: string; yearlyValue: string; term: { termEnd: string | null; noticeBy: string | null; renewsOn: string | null }; items: { position: number; name: string; quantity: string; unit: string; unitPrice: string; intervalMonths: number; validFrom: string; validTo: string | null }[]; lines: { from: string; to: string; name: string; amount: string; billableStatus: string }[]; termination: Record<string, unknown> | null }
 const balance = (v: unknown, unit: unknown) => (str(v) === "" ? "" : unit === "money" ? `${money(v)} EUR` : `${Number(v) < 0 ? "-" : ""}${minutes(Math.abs(Number(v)))} Std.`);
 export async function contractList(app: App, search = "") {
   await openList<Row>(app, {
     title: "Verträge", search, filters: [{ id: "Status eq 'active' or Status eq 'paused' or Status eq 'terminated'", name: "Laufende" }, { id: "Status eq 'terminated'", name: "Gekündigte" }, { id: "", name: "Alle" }], load: (q, skip, filter) => app.api.list("Contracts", { search: q, filter, orderby: "Number desc", top: 100, skip, count: true, expand: "Partner($select=Name)" }),
-    columns: [{ title: "Nummer", width: 8, get: (r) => str(r.Number) }, { title: "Titel", width: 1, grow: true, get: (r) => str(r.Title) }, { title: "Kunde", width: 1, grow: true, get: (r) => str(sub(r, "Partner").Name) }, { title: "Art", width: 16, get: (r) => word(CONTRACT_KIND, r.Kind) }, { title: "Status", width: 10, get: (r) => word(CONTRACT, r.Status), tone: (r) => (r.Status === "active" ? S.good : undefined) }, { title: "Kündb. bis", width: 10, get: (r) => day(r.NoticeBy) }, { title: "Monat EUR", width: 10, right: true, get: (r) => money(r.MonthlyValue) }],
+    columns: [{ title: "Nummer", width: 8, get: (r) => str(r.Number) }, { title: "Titel", width: 1, grow: true, get: (r) => str(r.Title) }, { title: "Kunde", width: 1, grow: true, get: (r) => str(sub(r, "Partner").Name) }, { title: "Art", width: 16, minor: true, get: (r) => word(CONTRACT_KIND, r.Kind) }, { title: "Status", width: 10, get: (r) => word(CONTRACT, r.Status), tone: (r) => (r.Status === "active" ? S.good : undefined) }, { title: "Kündb. bis", width: 10, get: (r) => day(r.NoticeBy) }, { title: "Monat EUR", width: 10, right: true, get: (r) => money(r.MonthlyValue) }],
     open: (r) => contract(app, str(r.ID)),
   });
 }
@@ -59,7 +59,7 @@ async function contract(app: App, id: string) {
   await openRecord(app, async () => {
     const [c, o] = await Promise.all([app.api.one("Contracts", id, "Partner,Owner,Coverages,Accounts($expand=Entries($orderby=Sequence desc;$top=30))").catch(() => app.api.one("Contracts", id, "Partner,Accounts($expand=Entries)")), app.api.get<Contract>(`/api/v1/contracts/${id}/overview`)]), accounts = subs(c, "Accounts");
     return {
-      title: `Vertrag ${str(c.Number)}`, status: { text: word(CONTRACT, c.Status), ...(c.Status === "active" ? { tone: S.good } : {}) },
+      flow: ["contract", id], title: `Vertrag ${str(c.Number)}`, status: { text: word(CONTRACT, c.Status), ...(c.Status === "active" ? { tone: S.good } : {}) },
       tabs: [
         { name: "Vertrag", blocks: [{ text: str(c.Title), tone: S.strong }, { facts: [["Kunde", str(sub(c, "Partner").Name)], ["Art", word(CONTRACT_KIND, c.Kind)], ["Beginn", day(c.StartDate)], ["Laufzeit bis", day(o.term.termEnd)], ["Kündbar bis", day(o.term.noticeBy), o.term.noticeBy && o.term.noticeBy < today(30) ? S.strong : undefined], ["Verlängert am", day(o.term.renewsOn)], ["Monatswert EUR", money(o.monthlyValue)], ["Jahreswert EUR", money(o.yearlyValue)], ["Betreuer", str(sub(c, "Owner").DisplayName)], ["Ihr Zeichen", str(c.CustomerReference)]] }, ...(c.Description ? [{ head: "Beschreibung" }, { text: str(c.Description) }] : []), ...(c.InternalNote ? [{ head: "Interne Notiz" }, { text: str(c.InternalNote), tone: S.strong }] : []),
           { head: "Leistungen" }, { table: [{ title: "Pos", width: 3, right: true }, { title: "Leistung", width: 1, grow: true }, { title: "Menge", width: 12, right: true }, { title: "Preis netto", width: 11, right: true }, { title: "Alle", width: 9 }, { title: "Ab", width: 10 }], rows: o.items.map((i) => [String(i.position), i.name, `${amount(i.quantity)} ${i.unit}`, price(i.unitPrice), i.intervalMonths === 1 ? "Monat" : `${i.intervalMonths} Mon.`, day(i.validFrom)]) }] },
@@ -73,7 +73,7 @@ async function contract(app: App, id: string) {
 register("contract", contract);
 
 // ── Projekte ──
-const PROJECT: Record<string, string> = { draft: "In Planung", active: "Läuft", on_hold: "Pausiert", completed: "Abgeschlossen", cancelled: "Abgebrochen" }, HEALTH: Record<string, string> = { green: "Im Plan", yellow: "Gefährdet", red: "Kritisch" }, TASK: Record<string, string> = { open: "Offen", in_progress: "In Arbeit", blocked: "Blockiert", done: "Erledigt", cancelled: "Entfallen" }, PART: Record<string, string> = { phase: "Phase", package: "Arbeitspaket", task: "Aufgabe", milestone: "Meilenstein" };
+const HEALTH: Record<string, string> = { green: "Im Plan", yellow: "Gefährdet", red: "Kritisch" }, TASK: Record<string, string> = { open: "Offen", in_progress: "In Arbeit", blocked: "Blockiert", done: "Erledigt", cancelled: "Entfallen" }, PART: Record<string, string> = { phase: "Phase", package: "Arbeitspaket", task: "Aufgabe", milestone: "Meilenstein" };
 interface PlanItem { id: string; etag: string; parentId: string | null; kind: string; name: string; status: string; progress: number; assignee: string | null; effortMinutes: number; actualMinutes: number; start: string | null; end: string | null; statusNote: string }
 export async function projectList(app: App, search = "") {
   await openList<Row>(app, {
@@ -88,7 +88,7 @@ async function project(app: App, id: string) {
     // Reihenfolge der Gliederung: Eltern vor Kindern
     const tree = (parent: string | null): PlanItem[] => plan.items.filter((i) => i.parentId === parent).flatMap((i) => [i, ...tree(i.id)]), items = tree(null);
     return {
-      title: `Projekt ${str(p.Number)}`, status: { text: word(PROJECT, p.Status) },
+      flow: ["project", id], title: `Projekt ${str(p.Number)}`, status: { text: word(PROJECT, p.Status) },
       tabs: [{ name: "Projekt", blocks: [{ text: str(p.Title), tone: S.strong }, { facts: [["Kunde", str(sub(p, "Partner").Name) || "Intern"], ["Leitung", str(sub(p, "Lead").DisplayName)], ["Beginn", day(p.StartDate)], ["Termin", day(p.DueDate)], ["Geplantes Ende", day(plan.plannedEnd), p.DueDate && plan.plannedEnd && plan.plannedEnd > str(p.DueDate) ? S.bad : undefined], ["Fertig", `${str(p.Progress)} %`], ["Lage", `${word(HEALTH, p.Health)}${p.HealthReason ? `: ${str(p.HealthReason)}` : ""}`, p.Health === "red" ? S.bad : undefined], ["Abrechnung", word({ ...BILLING, fixed: "Festpreis", time_material: "Nach Aufwand", internal: "Intern" }, p.BillingType)]] }, ...(p.Description ? [{ head: "Beschreibung" }, { text: str(p.Description) }] : []), ...(p.InternalNote ? [{ head: "Interne Notiz" }, { text: str(p.InternalNote), tone: S.strong }] : [])] },
         { name: `Plan (${items.filter((i) => !["done", "cancelled"].includes(i.status)).length} offen)`, blocks: [{ table: [{ title: "Vorgang", width: 1, grow: true }, { title: "Art", width: 12 }, { title: "Wer", width: 13 }, { title: "Beginn", width: 6 }, { title: "Ende", width: 6 }, { title: "Std.", width: 6, right: true }, { title: "Fertig", width: 6, right: true }, { title: "Status", width: 10 }], rows: items.map((i) => [`${"  ".repeat(depth(i))}${i.name}`, word(PART, i.kind), str(i.assignee), day(i.start).slice(0, 6), day(i.end).slice(0, 6), minutes(i.effortMinutes), `${i.progress} %`, word(TASK, i.status)]), empty: "Noch kein Plan.", open: async (n) => { const i = items[n]!; await ask(app, view, i.name, [{ key: "status", label: "Stand", kind: "select", required: true, value: i.status, options: map(TASK) }, ...(["task", "package"].includes(i.kind) ? [{ key: "progress", label: "Fertig in %", kind: "number" as const, value: String(i.progress) }] : []), { key: "note", label: "Bemerkung", max: 500, value: i.statusNote }], "Stand gemeldet.", (v) => app.api.call("POST", `/api/v1/project-items/${i.id}/status`, { status: v.status, ...(v.progress && v.status !== "done" ? { progress: Number(v.progress) } : {}), ...(v.note ? { note: v.note } : {}) }, { "if-match": i.etag })); } }, { text: "" }, { text: "Enter meldet Stand und Fortschritt eines Vorgangs.", tone: S.dim }] }],
       actions: p.PartnerID ? [{ key: "f8", label: "Kunde", run: () => open(app, "partner", p.PartnerID) }] : [],
@@ -118,12 +118,12 @@ async function article(app: App, id: string) {
 register("article", article);
 
 // ── Änderungen ──
-const CHANGE: Record<string, string> = { draft: "Entwurf", approval: "Genehmigung", approved: "Genehmigt", implementing: "In Umsetzung", review: "In Prüfung", closed: "Abgeschlossen", rejected: "Abgelehnt", cancelled: "Storniert" }, CTYPE: Record<string, string> = { standard: "Standard", normal: "Normal", emergency: "Notfall" }, RISK: Record<string, string> = { "1": "Hoch", "2": "Mittel", "3": "Niedrig" };
+const CTYPE: Record<string, string> = { standard: "Standard", normal: "Normal", emergency: "Notfall" }, RISK: Record<string, string> = { "1": "Hoch", "2": "Mittel", "3": "Niedrig" };
 export async function changeList(app: App) {
   const from = new Date(`${today()}T00:00:00Z`).toISOString(), to = new Date(`${today(1)}T00:00:00Z`).toISOString();
   await openList<Row>(app, {
     title: "Änderungen", filters: [{ id: "Status ne 'closed' and Status ne 'cancelled' and Status ne 'rejected'", name: "Laufende" }, { id: `PlannedStart ge ${from} and PlannedStart lt ${to}`, name: "Heute geplant" }, { id: "", name: "Alle" }], load: (q, skip, filter) => app.api.list("Changes", { search: q, filter, orderby: "PlannedStart desc", top: 100, skip, count: true, expand: "Assignee" }),
-    columns: [{ title: "Nummer", width: 8, get: (r) => str(r.Number) }, { title: "Titel", width: 1, grow: true, get: (r) => str(r.Title) }, { title: "Art", width: 8, get: (r) => word(CTYPE, r.Type) }, { title: "Risiko", width: 7, get: (r) => word(RISK, r.Risk), tone: (r) => (r.Risk === 1 ? S.bad : undefined) }, { title: "Geplant", width: 12, get: (r) => stamp(r.PlannedStart) }, { title: "Status", width: 13, get: (r) => word(CHANGE, r.Status) }, { title: "Zuständig", width: 13, get: (r) => str(sub(r, "Assignee").DisplayName) }],
+    columns: [{ title: "Nummer", width: 8, get: (r) => str(r.Number) }, { title: "Titel", width: 1, grow: true, get: (r) => str(r.Title) }, { title: "Art", width: 8, minor: true, get: (r) => word(CTYPE, r.Type) }, { title: "Risiko", width: 7, get: (r) => word(RISK, r.Risk), tone: (r) => (r.Risk === 1 ? S.bad : undefined) }, { title: "Geplant", width: 12, get: (r) => stamp(r.PlannedStart) }, { title: "Status", width: 13, get: (r) => word(CHANGE, r.Status) }, { title: "Zuständig", width: 13, get: (r) => str(sub(r, "Assignee").DisplayName) }],
     open: (r) => change(app, str(r.ID)),
   });
 }
@@ -131,7 +131,7 @@ async function change(app: App, id: string) {
   await openRecord(app, async () => {
     const c = await app.api.one("Changes", id, "Assignee"), go = (status: string, body: object = {}) => app.api.call("POST", `/api/v1/itsm/changes/${id}/status`, { status, ...body }, { "if-match": str(c["@odata.etag"]) }), write = app.api.may("change.write");
     return {
-      title: `Änderung ${str(c.Number)}`, status: { text: word(CHANGE, c.Status) },
+      flow: ["change", id], title: `Änderung ${str(c.Number)}`, status: { text: word(CHANGE, c.Status) },
       tabs: [{ name: "Änderung", blocks: [{ text: str(c.Title), tone: S.strong }, { facts: [["Art", word(CTYPE, c.Type)], ["Risiko", word(RISK, c.Risk), c.Risk === 1 ? S.bad : undefined], ["Zuständig", str(sub(c, "Assignee").DisplayName)], ["Geplant", c.PlannedStart ? `${stamp(c.PlannedStart)} bis ${stamp(c.PlannedEnd)}` : ""], ["Begonnen", stamp(c.ActualStart)], ["Beendet", stamp(c.ActualEnd)], ["Entschieden von", str(c.ApprovalByName)]] }, { head: "Beschreibung" }, { text: str(c.Description) || "-" }, { head: "Umsetzung" }, { text: str(c.ImplementPlan) || "-" }, { head: "Test" }, { text: str(c.TestPlan) || "-" }, { head: "Rückweg" }, { text: str(c.BackoutPlan) || "-" }, ...(c.ApprovalNote ? [{ head: "Bemerkung zur Genehmigung" }, { text: str(c.ApprovalNote) }] : []), ...(c.ReviewNote ? [{ head: "Ergebnis" }, { text: str(c.ReviewNote) }] : [])] }],
       actions: [...(write && (c.Status === "approved" || (c.Status === "draft" && c.Type === "emergency")) ? [{ key: "f2", label: "Beginnen", run: (w: RecordView) => step(app, w, "Umsetzung begonnen.", () => go("implementing")) }] : []), ...(write && c.Status === "implementing" ? [{ key: "f2", label: "Fertig", run: (w: RecordView) => step(app, w, "Umsetzung beendet, jetzt prüfen.", () => go("review")) }] : []),
         ...(write && c.Status === "draft" && c.Type !== "emergency" ? [{ key: "f2", label: c.Type === "standard" ? "Einplanen" : "Zur Genehmigung", run: (w: RecordView) => step(app, w, "Weitergegeben.", () => go(c.Type === "standard" ? "approved" : "approval")) }] : [])],

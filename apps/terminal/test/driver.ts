@@ -32,8 +32,19 @@ export class Person {
   async press(...keys: string[]) { for (const k of keys) { for (const key of parseKeys(F[k] ?? k)) await step(this.app, key); await this.rest(); } return this.text; }
   /** Wartet, bis nichts mehr lädt */
   async rest() { for (let calm = 0; calm < 3; calm = this.app.busy ? 0 : calm + 1) await new Promise((r) => { setTimeout(r, 4); }); }
-  async signIn(email: string, password = PASSWORD) { await this.rest(); await this.press(email, "ENTER", password, "ENTER"); return this.see("Hauptmenü"); }
+  async signIn(email: string, password = PASSWORD) { await this.rest(); await this.press(email, "ENTER", password, "ENTER"); return this.until("Hauptmenü"); }
+  /** Was nachlädt, ohne die Tastatur zu sperren */
+  async until(text: string) { for (let i = 0; i < 250 && !this.text.includes(text); i++) await new Promise((r) => { setTimeout(r, 20); }); return this.see(text); }
   get text() { return this.app.screen.text(); }
+  /** Wählt in einem Auswahlfenster den Punkt mit diesem Anfang */
+  async choose(text: string) {
+    for (let i = 0; i < 40; i++) {
+      const m = this.text.split("\n").map((l) => /║ ([0-9A-Z]) {2}(.*)/.exec(l)).find((x) => x?.[2]!.startsWith(text));
+      if (m) return this.press(m[1]!.toLowerCase());
+      await this.press("DOWN");
+    }
+    throw new Error(`Nicht zur Wahl: ${text}\n${this.text}`);
+  }
   /** Zeile mit der Schreibmarke */
   get focus() { const c = this.app.screen.cursor; return c ? this.text.split("\n")[c.y] ?? "" : ""; }
   get status() { return this.app.status.text; }

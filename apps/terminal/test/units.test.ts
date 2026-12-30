@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { cents, discountEntry, entry, freeEntry } from "../src/modules/cash.ts";
-import { calculate } from "../src/modules/calc.ts";
+import { calculate } from "../src/calculate.ts";
 import { moment } from "../src/format.ts";
 import { parseKeys } from "../src/keys.ts";
 import { printerAddress } from "../src/print.ts";

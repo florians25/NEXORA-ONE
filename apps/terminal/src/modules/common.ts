@@ -40,6 +40,7 @@ export const stateField = (key: string, label: string, value = "available"): Fie
 class SerialView implements View<string[]> {
   title = "Seriennummern"; line = new Line(); got: string[] = []; what: string; count: number; known: string[]; done?: (r: string[] | undefined) => void;
   constructor(what: string, count: number, known: string[]) { this.what = what; this.count = count; this.known = known; }
+  idle() { return !this.line.value; }
   keys() { return [{ key: "enter", label: "Übernehmen" }, ...(this.known.length ? [{ key: "f4", label: "Auswahl" }] : []), { key: "f3", label: "Letzte entfernen" }, { key: "esc", label: "Abbrechen" }]; }
   draw(s: Screen) {
     const h = s.height - 3, room = h - 7, from = Math.max(0, this.got.length - room);
@@ -74,12 +75,15 @@ export const serialsAt = async (app: App, productId: string, locationId?: string
 
 // ── Formulare ──
 export interface Position { position: number; productNumber?: string | null; name: string; description?: string; quantity: string; unit: string; unitPrice?: string; netAmount?: string; discountPercent?: string; kind?: string; optional?: boolean; serials?: string[]; period?: string }
-const priced: PaperColumn[] = [{ title: "Pos", width: 3, right: true }, { title: "Artikel", width: 10 }, { title: "Bezeichnung", width: 1, grow: true }, { title: "Menge", width: 14, right: true }, { title: "Preis", width: 10, right: true }, { title: "Betrag", width: 11, right: true }];
+const priced: PaperColumn[] = [{ title: "Pos", width: 3, right: true }, { title: "Art-Nr", width: 10 }, { title: "Bezeichnung", width: 1, grow: true }, { title: "Menge", width: 8, right: true }, { title: "Einh.", width: 5, unit: true }, { title: "Preis", width: 10, right: true }, { title: "Betrag", width: 11, right: true }];
+/** Kürzel wie früher auf Formularen, damit die Bezeichnung mehr Platz bekommt */
+const SHORT: Record<string, string> = { Stück: "Stk", Stunde: "Std", Stunden: "Std", Monat: "Mon", Monate: "Mon", Pauschale: "Psch", Meter: "m", Packung: "Pkg", Karton: "Ktn", Lizenz: "Liz", Kilometer: "km" };
+export const short = (unit: string) => SHORT[unit] ?? unit;
 /** Positionstabelle mit Übertrag; `prices` false für Lieferschein und Arbeitszettel */
 export function positions(items: Position[], prices = true): PaperBlock {
   const more = (i: Position) => [i.description, i.period, i.discountPercent && Number(i.discountPercent) ? `Rabatt ${amount(i.discountPercent)} %` : "", i.optional ? "Wahlposition, nicht in der Summe" : "", i.serials?.length ? `S/N ${i.serials.join(", ")}` : ""].filter(Boolean).join("\n");
-  return { table: prices ? priced : priced.slice(0, 4), carry: prices, empty: "Keine Positionen", rows: items.map((i) => {
-    const text = i.kind === "text", cells = [String(i.position), str(i.productNumber), i.name, text ? "" : `${amount(i.quantity)} ${i.unit}`.trim(), ...(prices ? [text ? "" : price(i.unitPrice), text ? "" : i.optional ? `(${money(i.netAmount)})` : money(i.netAmount)] : [])];
+  return { table: prices ? priced : priced.slice(0, 5), carry: prices, empty: "Keine Positionen", rows: items.map((i) => {
+    const text = i.kind === "text", cells = [String(i.position), str(i.productNumber), i.name, text ? "" : amount(i.quantity), text ? "" : short(i.unit), ...(prices ? [text ? "" : price(i.unitPrice), text ? "" : i.optional ? `(${money(i.netAmount)})` : money(i.netAmount)] : [])];
     return { cells, ...(more(i) ? { more: more(i) } : {}), ...(!text && !i.optional && i.netAmount ? { amount: i.netAmount } : {}) };
   }) };
 }

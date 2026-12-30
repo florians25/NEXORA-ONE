@@ -1,7 +1,7 @@
 import type { App } from "../app.ts";
 import type { Row } from "../api.ts";
 import { minutes, PRIORITY, priorityTone, stamp, str, sub, subs, TICKET, TICKET_TYPE, WAIT, word, ORDER } from "../format.ts";
-import { openList } from "../list.ts";
+import { each, openList, together } from "../list.ts";
 import type { Paper } from "../forms.ts";
 import { openRecord, type Block, type RecordView } from "../record.ts";
 import { S } from "../screen.ts";
@@ -32,6 +32,10 @@ export async function ticketList(app: App, search = "") {
       ...(internal ? [{ title: "Zuständig", width: 14, get: (r: Row) => str(sub(r, "Assignee").DisplayName) }] : []),
     ],
     open: (r) => ticket(app, str(r.ID)),
+    ...(app.api.may("ticket.write") ? { batch: [
+      { label: "Zuweisen", run: async (rows, view) => { const list = await app.run(() => agents(app)("")), id = list && (await app.choose("Zuständig", [{ label: "– niemand –", value: "" }, ...list.map((a) => ({ label: a.name, value: a.id }))])); if (id === undefined) return; await each(app, rows, (r) => str(r.Number), (r) => app.api.change("Tickets", r, { AssigneeID: id || null }), "zugewiesen"); await view.load(app, true); } },
+      { label: "Status ändern", run: async (rows, view) => { if (await together(app, rows, { path: (r) => `/api/v1/tickets/${str(r.ID)}`, name: (r) => str(r.Number), word: (s) => word(TICKET, s), ask: ["resolved", "waiting", "cancelled", "rejected"] })) await view.load(app, true); } },
+    ] } : {}),
     actions: [{ key: "f2", label: "Neu", free: true, run: async (_r, view) => { await newTicket(app); await view.load(app, true); } }],
   });
 }
@@ -60,7 +64,7 @@ async function ticket(app: App, id: string) {
     const messages = subs(t, "Messages"), contact = sub(t, "Contact"), site = sub(t, "Site"), partner = sub(t, "Partner");
     const talk: Block[] = messages.flatMap((m): Block[] => [{ text: `${m.FromCustomer ? "◄" : m.Visibility === "internal" ? "■" : "►"} ${stamp(m.CreatedAt)}  ${str(m.AuthorName)}${m.Visibility === "internal" ? "  (interne Notiz)" : ""}`, tone: m.FromCustomer ? S.good : m.Visibility === "internal" ? S.strong : S.label }, { text: str(m.Body) }, { text: "" }]);
     return {
-      title: `Ticket ${str(t.Number)}`, status: { text: str(t.StateName) || word(TICKET, t.Status), ...(t.Status === "resolved" || t.Status === "closed" ? { tone: S.good } : {}) },
+      flow: ["ticket", id], title: `Ticket ${str(t.Number)}`, status: { text: str(t.StateName) || word(TICKET, t.Status), ...(t.Status === "resolved" || t.Status === "closed" ? { tone: S.good } : {}) },
       tabs: [
         { name: "Daten", blocks: [
           { text: str(t.Title), tone: S.strong },

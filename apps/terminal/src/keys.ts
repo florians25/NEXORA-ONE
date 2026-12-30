@@ -15,7 +15,9 @@ export function parseKeys(input: string): Key[] {
       if (m) {
         // Umschalt, Alt und Strg stehen als zweite Zahl dahinter, etwa [1;5C
         const mod = /^\[(\d*);(\d+)([A-Za-z~])$/.exec(m[0]), plain = mod ? (mod[3] === "~" ? `[${mod[1]}~` : /[PQRS]/.test(mod[3]!) ? `O${mod[3]}` : `[${mod[3]}`) : m[0], bits = mod ? Number(mod[2]) - 1 : 0, name = NAMED[plain];
-        if (name) out.push({ name, ...(bits & 1 ? { shift: true } : {}), ...(bits & 2 ? { alt: true } : {}), ...(bits & 4 ? { ctrl: true } : {}) });
+        const sign = /^\[(?:27;5;(43|45|48)~|(43|45|48);5u)$/.exec(m[0]);
+        if (sign) out.push({ name: String.fromCharCode(Number(sign[1] ?? sign[2])), ctrl: true });
+        else if (name) out.push({ name, ...(bits & 1 ? { shift: true } : {}), ...(bits & 2 ? { alt: true } : {}), ...(bits & 4 ? { ctrl: true } : {}) });
         i += 1 + m[0].length;
       } else if (rest && rest[0] !== "\x1b") { const ch = String.fromCodePoint(rest.codePointAt(0)!); out.push({ name: ch.toLowerCase(), text: ch, alt: true }); i += 1 + ch.length; }
       else { out.push({ name: "esc" }); i += 1; }
@@ -26,6 +28,7 @@ export function parseKeys(input: string): Key[] {
     if (ch === "\r" || ch === "\n") { if (!(ch === "\n" && input[i - 2] === "\r")) out.push({ name: "enter" }); }
     else if (ch === "\t") out.push({ name: "tab" });
     else if (code === 0x7f || code === 8) out.push({ name: "backspace" });
+    else if (code === 0x1f) out.push({ name: "-", ctrl: true });
     else if (code < 0x20) out.push({ name: String.fromCharCode(code + 96), ctrl: true });
     else out.push({ name: ch.toLowerCase(), text: ch });
   }

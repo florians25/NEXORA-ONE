@@ -2,7 +2,7 @@ import type { App, Field } from "../app.ts";
 import { ServerError, type Row } from "../api.ts";
 import { COPY, type Paper } from "../forms.ts";
 import { amount, day, minutes, moment, money, ORDER, ORDER_TYPE, PRIORITY, priorityTone, stamp, str, sub, subs, time, typed, word } from "../format.ts";
-import { openList } from "../list.ts";
+import { openList, together } from "../list.ts";
 import { openRecord, type RecordView } from "../record.ts";
 import { S } from "../screen.ts";
 import { ask, etagOf, locations, partnerAddress, reason, serials, serialsAt, step, stockProducts } from "./common.ts";
@@ -20,8 +20,9 @@ export async function serviceOrders(app: App, search = "") {
     title: "Serviceaufträge", search,
     filters: [{ id: LIVE, name: "Offene" }, ...(me ? [{ id: `${LIVE} and LeadID eq ${me}`, name: "Meine offenen" }] : []), { id: "Status eq 'new'", name: "Noch nicht geplant" }, { id: "Status eq 'completed'", name: "Erledigt, noch nicht abgeschlossen" }, { id: "", name: "Alle" }],
     load: (q, skip, filter) => app.api.list("ServiceOrders", { search: q, filter, orderby: "CreatedAt desc", top: 100, skip, count: true, expand: `Partner($select=Name)${internal ? ",Lead($select=DisplayName)" : ""}` }),
-    columns: [{ title: "Nummer", width: 8, get: (r) => str(r.Number) }, { title: "Art", width: 12, get: (r) => word(ORDER_TYPE, r.Type) }, { title: "Titel", width: 4, grow: true, get: (r) => str(r.Title), tone: (r) => priorityTone(r.Priority) }, { title: "Kunde", width: 3, grow: true, get: (r) => str(sub(r, "Partner").Name) }, { title: "Status", width: 13, get: (r) => word(ORDER, r.Status), tone: (r) => (r.Status === "new" ? S.strong : r.Status === "completed" ? S.good : undefined) }, { title: "Fällig", width: 10, get: (r) => day(r.DueOn), tone: (r) => (late(r) ? S.bad : undefined) }, ...(internal ? [{ title: "Leitung", width: 13, get: (r: Row) => str(sub(r, "Lead").DisplayName) }] : [])],
+    columns: [{ title: "Nummer", width: 8, get: (r) => str(r.Number) }, { title: "Art", width: 12, minor: true, get: (r) => word(ORDER_TYPE, r.Type) }, { title: "Titel", width: 4, grow: true, get: (r) => str(r.Title), tone: (r) => priorityTone(r.Priority) }, { title: "Kunde", width: 3, grow: true, get: (r) => str(sub(r, "Partner").Name) }, { title: "Status", width: 13, get: (r) => word(ORDER, r.Status), tone: (r) => (r.Status === "new" ? S.strong : r.Status === "completed" ? S.good : undefined) }, { title: "Fällig", width: 10, get: (r) => day(r.DueOn), tone: (r) => (late(r) ? S.bad : undefined) }, ...(internal ? [{ title: "Leitung", width: 13, get: (r: Row) => str(sub(r, "Lead").DisplayName) }] : [])],
     open: (r) => order(app, str(r.ID)),
+    ...(app.api.may("order.write") ? { batch: [{ label: "Status ändern", run: async (rows, view) => { if (await together(app, rows, { path: (r) => `${O}/${str(r.ID)}`, name: (r) => str(r.Number), word: (s) => word(ORDER, s), ask: ["completed", "on_hold", "cancelled", "scheduled"] })) await view.load(app, true); } }] } : {}),
     actions: app.api.may("order.write") ? [{ key: "f2", label: "Neu", free: true, run: async (_r, view) => { await newServiceOrder(app); await view.load(app, true); } }, { key: "f3", label: "Termin", run: async (r, view) => { if (await plan(app, str(r.ID), `${str(r.Number)} ${str(r.Title)}`, Number(r.PlannedMinutes))) await view.load(app, true); } }, { key: "f6", label: "Kopieren", run: async (r, view) => { await newServiceOrder(app, r); await view.load(app, true); } }] : [],
   });
 }
@@ -71,7 +72,7 @@ async function order(app: App, id: string) {
     const partner = sub(o, "Partner"), contact = sub(o, "Contact"), site = sub(o, "Site"), items = subs(o, "Items") as Row[], visits = subs(o, "Appointments") as Row[], reports = subs(o, "Reports") as Row[], devices = subs(o, "Assets").map((a) => sub(a, "Ci")), done = ["completed", "closed", "cancelled"].includes(str(o.Status)), ticket = sub(o, "Ticket");
     const crew = (v: Row) => subs(v, "Technicians").map((t) => str(t.Name)).join(", ");
     return {
-      title: `Serviceauftrag ${str(o.Number)}`, status: { text: word(ORDER, o.Status), ...(o.Status === "completed" || o.Status === "closed" ? { tone: S.good } : {}) },
+      flow: ["service_order", id], title: `Serviceauftrag ${str(o.Number)}`, status: { text: word(ORDER, o.Status), ...(o.Status === "completed" || o.Status === "closed" ? { tone: S.good } : {}) },
       tabs: [
         { name: "Auftrag", blocks: [
           { text: str(o.Title), tone: S.strong },
@@ -155,7 +156,7 @@ async function sheet(app: App, o: Row, stock: Material | null): Promise<Paper> {
       ...(visits.length ? [{ head: "Termine" }, { facts: visits.map((v): [string, string] => [`${stamp(v.StartsAt)}-${time(v.EndsAt)}`, [subs(v, "Technicians").map((t) => str(t.Name)).join(", "), str(v.Note)].filter(Boolean).join(" - ")]) }] : []),
       ...(devices.length ? [{ head: "Geräte" }, { table: [{ title: "Nummer", width: 9 }, { title: "Gerät", width: 1, grow: true }, { title: "Seriennummer", width: 22 }], rows: devices.map((d) => ({ cells: [str(d.Number), str(d.Name), str(d.SerialNumber)] })) }] : []),
       ...(items.length ? [{ head: "Checkliste" }, { table: [{ title: "", width: 3 }, { title: "Prüfpunkt", width: 3, grow: true }, { title: "Ergebnis", width: 2, grow: true }], rows: items.map((i) => ({ cells: [STATE[str(i.State)] ?? "", str(i.Title), str(i.Result)] })) }] : []),
-      ...(stock?.movements.length ? [{ head: "Material" }, { table: [{ title: "Art.-Nr.", width: 9 }, { title: "Bezeichnung", width: 1, grow: true }, { title: "Menge", width: 12, right: true }], rows: stock.movements.map((m) => ({ cells: [str(m.productNumber), str(m.productName ?? m.name), `${amount(m.quantity)} ${str(m.unit)}`] })) }] : []),
+      ...(stock?.movements.length ? [{ head: "Material" }, { table: [{ title: "Art.-Nr.", width: 9 }, { title: "Bezeichnung", width: 1, grow: true }, { title: "Menge", width: 7, right: true }, { title: "Einh.", width: 8, unit: true }], rows: stock.movements.map((m) => ({ cells: [str(m.productNumber), str(m.productName ?? m.name), amount(m.quantity), str(m.unit)] })) }] : []),
       { head: "Ausgeführte Arbeiten" }, ...(o.WorkSummary ? [{ text: str(o.WorkSummary) }] : [{ table: [{ title: "Datum", width: 10 }, { title: "Beginn", width: 7 }, { title: "Ende", width: 7 }, { title: "Tätigkeit", width: 1, grow: true }, { title: "Techniker", width: 14 }], rows: Array.from({ length: 4 }, () => ({ cells: ["", "", "", "", ""], more: " " })) }]),
       { signatures: ["Datum, Unterschrift Techniker", "Datum, Unterschrift Kunde"] }],
   };

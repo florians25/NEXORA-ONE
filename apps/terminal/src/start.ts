@@ -1,15 +1,19 @@
 import { dialog, FormView, Line, type App, type Values, type View } from "./app.ts";
 import { Api, ServerError } from "./api.ts";
+import { zoom } from "./console.ts";
 import { loadConfig, saveConfig } from "./config.ts";
 import { publish, unpublish, type Shown } from "./display.ts";
 import type { Key } from "./keys.ts";
-import { hotkey, MenuView } from "./menu.ts";
+import { HELP, hotkey, MenuView } from "./menu.ts";
 import { openCash, SaleView } from "./modules/cash.ts";
+import { Pulse } from "./pulse.ts";
 import { fit, S, type Screen } from "./screen.ts";
 
 // Mehrere Personen können an einem Rechner angemeldet sein. Jede hat ihre eigene Sitzung am Server und ihre eigenen offenen Fenster.
 // Gewechselt wird mit Nummer und PIN: Die PIN prüft der Server, nach fünf falschen Eingaben beendet er die Sitzung.
 
+/** Startbild: der eigene Name in Klötzchen, sonst nichts */
+const LOGO = ["█▄  █ █▀▀▀ ▀▄ ▄▀ █▀▀█ █▀▀▄ ▄▀▀▄    █▀▀█ █▄  █ █▀▀▀", "█ ▀▄█ █▀▀    █   █  █ █▀▀▄ █▄▄█    █  █ █ ▀▄█ █▀▀ ", "█   █ █▄▄▄ ▄▀ ▀▄ █▄▄█ █  █ █  █    █▄▄█ █   █ █▄▄▄"];
 interface Seat { api: Api; stack: View[]; pin: boolean; name: string }
 export class Desk {
   app: App;
@@ -18,9 +22,12 @@ export class Desk {
   /** Mit `--kasse` gestartet: nach der Anmeldung gleich in den Barverkauf */
   direct = false;
   /** Schreibt die Kundenanzeige, sobald hier einmal die Kasse offen war */
+  private pulse = new Pulse();
   private shows = false; private company = "";
-  constructor(app: App) { this.app = app; app.onLock = () => this.lock(); app.onExpired = () => this.expired(); app.onShow = () => this.show(); app.lockAfter = loadConfig().lockAfter ?? 10; }
+  constructor(app: App) { this.app = app; app.onLock = () => this.lock(); app.onExpired = () => this.expired(); app.onShow = () => this.show(); app.lockAfter = loadConfig().lockAfter ?? 10; app.help = HELP; app.onZoom = (by) => { zoom(app, by); }; app.onInfo = () => (this.now ? this.pulse.line(app) : { left: "", right: "" }); app.onTick = () => { if (this.now) this.pulse.tick(app, app.touched); }; }
 
+  /** Zahlen der Statuszeile neu holen */
+  refresh() { return this.pulse.refresh(this.app); }
   private show() {
     const sale = this.now ? this.app.stack.find((v): v is SaleView => v instanceof SaleView) : undefined;
     if (sale) { this.shows = true; this.company = this.app.api.session?.tenant.name ?? this.company; }
@@ -50,6 +57,7 @@ export class Desk {
       if (api.session?.external) { await api.logout(); throw new ServerError(403, "PORTAL", "Dieser Zugang gehört zum Kundenportal."); }
       return String(v.email);
     }, "Anmelden");
+    view.logo = LOGO;
     // Die gemerkte Adresse steht schon da: gleich ins Passwort, Pfeil hoch ändert sie
     if (email) view.at = 1;
     const who = await app.open(view);
@@ -66,6 +74,7 @@ export class Desk {
   private sit(seat: Seat): Promise<void> {
     const app = this.app;
     app.api = seat.api; app.stack = seat.stack; this.now = seat; app.onHotkey = (name) => hotkey(app, name);
+    void this.pulse.refresh(app);
     return new Promise((resolve) => {
       this.leave = resolve;
       if (!seat.stack.length) {

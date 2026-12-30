@@ -1,26 +1,28 @@
 import { add, germanNumber } from "@nexora/domain";
 import { code128 } from "../../api/src/modules/code128.ts";
-import { cellLines, grid, sumLines, type Grid, type PaperColumn, type PaperRow, type Sum } from "./frame.ts";
+import { cellLines, grid, sumLines, type FrameKind, type Grid, type PaperColumn, type PaperRow, type Sum } from "./frame.ts";
 import { wrap } from "./screen.ts";
 
-// Formulare wie vom Nadeldrucker: 80 Zeichen breit (12 je Zoll), 66 Zeilen hoch, Rahmen aus frame.ts. Diese Datei setzt nur Text; gedruckt wird in output.ts.
+// Formulare wie vom Nadeldrucker: 79 Zeichen breit, 62 Zeilen hoch, Rahmen aus frame.ts. Diese Datei setzt nur Text; gedruckt wird in output.ts.
 // Mit 25 mm linkem Rand liegt die Anschrift im Fenster nach DIN 5008 Form B (20 bis 105 mm von links, 45 bis 90 mm von oben).
 // Beträge und Steuern kommen fertig vom Server. Selbst gerechnet wird allein der Übertrag am Seitenende.
 
-export const WIDTH = 80, LINES = 66;
+export const WIDTH = 79, LINES = 62;
 /** Kennzeichnet eine Zeile, die der Drucker fett schreibt */
 export const BOLD = "\x02";
+/** Zeile in Breitschrift: jedes Zeichen doppelt breit, gleiche Höhe */
+export const WIDE = "\x04";
 
 /** Strichcode in einer Zeile: hinter dem Text stehen Spalte, Höhe in Zeilen und Inhalt. Höhe 0 ist klein gedruckter Text. So bleibt eine Seite eine Liste von Zeilen. */
 const CODE = "\x03";
 export interface Barcode { col: number; rows: number; value: string }
-export interface PageLine { text: string; bold: boolean; codes: Barcode[] }
-export const parse = (line: string): PageLine => { const [text = "", ...codes] = line.split(CODE), bold = text.startsWith(BOLD); return { text: bold ? text.slice(1) : text, bold, codes: codes.map((c) => { const [col, rows, ...value] = c.split(":"); return { col: Number(col), rows: Number(rows), value: value.join(":") }; }) }; };
+export interface PageLine { text: string; bold: boolean; wide: boolean; codes: Barcode[] }
+export const parse = (line: string): PageLine => { const [text = "", ...codes] = line.split(CODE), bold = text.startsWith(BOLD), wide = text.startsWith(WIDE); return { text: bold || wide ? text.slice(1) : text, bold, wide, codes: codes.map((c) => { const [col, rows, ...value] = c.split(":"); return { col: Number(col), rows: Number(rows), value: value.join(":") }; }) }; };
 const withCode = (line: string, c: Barcode) => `${line}${CODE}${c.col}:${c.rows}:${c.value}`;
 /** Modulbreite 1/60 Zoll = 0,42 mm: auf 24 und auf 9 Nadeln eine ganze Zahl von Punkten, fünf Module je Zeichenspalte */
 export const MODULES = 5;
 /** Zeilen und Spalten des Anschriftfensters. Davor und danach bleibt je eine Zeile frei, rechts beginnen die Belegdaten erst hinter dem Fenster. */
-export const WINDOW = { from: 9, to: 18, columns: 36, beside: 42 };
+export const WINDOW = { from: 9, to: 17, columns: 36, beside: 42 };
 const QUIET = 2;
 export const barcode = (value: string): number[] | undefined => code128(value);
 /** Breite in Spalten ohne Ruhezone */
@@ -29,10 +31,14 @@ const columns = (value: string): number => { const bars = barcode(value); return
 export interface House { name: string; street: string; city: string; phone: string; email: string }
 export type { PaperColumn, PaperRow } from "./frame.ts";
 export type PaperBlock =
+  /** Beträge mit Punktführung untereinander, je Bedingung eine Zeile */
+  | { due: [label: string, amount: string][] }
   | { head: string } | { text: string } | { facts: [string, string][] } | { blank: number }
   | { table: PaperColumn[]; rows: PaperRow[]; empty?: string; carry?: boolean }
   | { sums: Sum[] }
-  | { signatures: string[] };
+  | { signatures: string[] }
+  /** Vermerk am rechten Rand */
+  | { note: string };
 export interface Paper { title: string; number?: string; /** Inhalt des Strichcodes, wenn er von der gedruckten Nummer abweicht: Beim Scannen gilt die Belegnummer ohne Fassung */ code?: string; /** Entwurf oder Zweitausdruck */ mark?: string; address?: string[]; refs: [string, string][]; blocks: PaperBlock[]; footer?: string; /** Weg zur festgeschriebenen XML, die als ZUGFeRD in das PDF gehört */ xml?: string }
 
 export const COPY = "Zweitausdruck - maßgeblich ist der festgeschriebene Beleg";
@@ -46,41 +52,53 @@ const cut = (text: string, width: number, right = false): string => { const t = 
 const dots = (label: string, width: number) => `${plain(label)} `.padEnd(width - 1, ".").slice(0, width - 1) + " ";
 const lines = (text: string, width: number) => wrap(plain(text), width);
 
-const LINE = "-".repeat(WIDTH), HEAVY = "=".repeat(WIDTH);
+const HALF = Math.floor((WIDTH - 2) / 2), LINE = "-".repeat(WIDTH), HEAVY = "=".repeat(WIDTH);
 const facts = (refs: [string, string][], width: number): string[][] => { const shown = refs.filter(([, v]) => v), label = Math.max(...shown.map(([l]) => l.length + 4), 10); return shown.map(([l, v]) => lines(v, width - label).map((t, i) => (i ? " ".repeat(label) : dots(l, label)) + t)); };
 /** Belegdaten über die ganze Breite, in zwei Spalten */
-function wideBox(refs: [string, string][]): string[] {
-  const all = facts(refs, 39), half = Math.ceil(all.flat().length / 2), one: string[] = [], two: string[] = [];
+function wideBox(refs: [string, string][], rule: string): string[] {
+  const all = facts(refs, HALF), half = Math.ceil(all.flat().length / 2), one: string[] = [], two: string[] = [];
   for (const f of all) (two.length || one.length + f.length > half ? two : one).push(...f);
-  return [...Array.from({ length: Math.max(one.length, two.length) }, (_, i) => `${cut(one[i] ?? "", 39)}  ${cut(two[i] ?? "", 39)}`), HEAVY];
+  return [...Array.from({ length: Math.max(one.length, two.length) }, (_, i) => `${cut(one[i] ?? "", HALF)}  ${cut(two[i] ?? "", HALF)}`), rule];
 }
 /** Anschrift im Fenster, die Rücksendezeile klein darüber, daneben die Belegdaten; beginnt eine Zeile vor dem Fenster */
-function letterHead(to: string[], refs: [string, string][], sender: string): string[] {
-  const space = WIDTH - WINDOW.beside, data = facts(refs, space).flat(), right = data.length ? ["=".repeat(space), ...data, "=".repeat(space)] : [];
+function letterHead(to: string[], refs: [string, string][], sender: string, rule: string): string[] {
+  const space = WIDTH - WINDOW.beside, data = facts(refs, space).flat(), right = data.length ? [rule.repeat(space), ...data, rule.repeat(space)] : [];
   const name = to.flatMap((l) => lines(l, WINDOW.columns)), room = WINDOW.to - WINDOW.from, left = ["", "", ...(name.length < room - 1 ? [""] : []), ...name.slice(0, room)];
   return Array.from({ length: Math.max(right.length, WINDOW.to - WINDOW.from + 3) }, (_, i) => { const line = `${cut(left[i] ?? "", WINDOW.beside)}${right[i] ?? ""}`.trimEnd(); return i === 1 ? withCode(line, { col: 0, rows: 0, value: plain(sender).slice(0, Math.floor(WINDOW.columns * 5 / 3)) }) : line; });
 }
 
-/** Setzt ein Formular auf Seiten; jede Seite hat höchstens 66 Zeilen */
-export function layout(paper: Paper, house: House, printed = ""): string[][] {
+/** Angaben des Briefkopfs: neue Zeile nur zwischen ihnen, nie mitten in einer Telefonnummer */
+function commas(parts: (string | undefined)[], width: number): string[] {
+  const out: string[] = [];
+  for (const p of parts) { if (!p) continue; const last = out.at(-1), text = plain(p); if (last !== undefined && last.length + 2 + text.length <= width) out[out.length - 1] = `${last}, ${text}`; else out.push(cut(text, width).trimEnd()); }
+  return out;
+}
+
+/** Setzt ein Formular auf Seiten; jede Seite hat höchstens 62 Zeilen */
+export function layout(paper: Paper, house: House, printed = "", kind: FrameKind = "d"): string[][] {
   const foot = lines(paper.footer ?? "", WIDTH).slice(0, 2), pages: string[][] = [], bottom = LINES - 2 - foot.length, name = `${plain(paper.title)}${paper.number ? ` ${paper.number}` : ""}`;
+  // Fassung D: Briefkopf in Breitschrift, Strichlinien statt doppelter
+  const old = kind === "d", rule = old ? LINE : HEAVY;
   let page: string[] = [];
   const push = (...text: string[]) => { page.push(...text); };
   const open = () => {
     if (!pages.length) {
-      const place = [house.street, house.city].filter(Boolean).join(", "), reach = [house.phone && `Tel. ${house.phone}`, house.email].filter(Boolean);
+      const reach = [house.phone && `Tel. ${house.phone}`, house.email].filter(Boolean);
       // Rechts oben der Strichcode der Belegnummer, die Nummer darunter; der Briefkopf rückt dafür nach links
       const value = paper.code ?? paper.number, wide = value ? columns(value) : 0, code = wide && wide <= 44 ? { col: WIDTH - QUIET - wide, rows: 3, value: value! } : null, w = code ? code.col - QUIET - 1 : WIDTH;
       const top = BOLD + cut(house.name, w).trimEnd();
-      push(code ? withCode(top, code) : top, ...lines([place, ...reach].filter(Boolean).join(", "), w).slice(0, 2));
+      const broad = (text: string) => { const t = plain(text); return 2 * t.length <= w ? WIDE + t : BOLD + cut(t, w).trimEnd(); };
+      if (old) push(code ? withCode(broad(house.name), code) : broad(house.name), ...(house.city ? [broad(house.city)] : []));
+      else push(code ? withCode(top, code) : top, ...commas([house.street, house.city, ...reach], w));
       while (page.length < (code ? 3 : 2)) push("");
-      if (code) push(" ".repeat(code.col + Math.max(0, Math.floor((wide - code.value.length) / 2))) + code.value);
-      push(HEAVY, "");
-      if (paper.address?.length) { while (page.length < WINDOW.from - 1) push(""); push(...letterHead(paper.address, paper.refs, [house.name, house.street, house.city].filter(Boolean).join(", "))); } else if (paper.refs.length) push(...wideBox(paper.refs), "");
+      if (code && page[3] !== undefined) page[3] = `${cut(page[3], code.col)}${" ".repeat(Math.max(0, Math.floor((wide - code.value.length) / 2)))}${code.value}`; else if (code) push(" ".repeat(code.col + Math.max(0, Math.floor((wide - code.value.length) / 2))) + code.value);
+      if (old) { const side = [house.street, ...reach].flatMap((x) => (x ? lines(x, WIDTH - WINDOW.beside) : [])).slice(0, 3); while (page.length < (code ? 4 : 2)) push(""); push(...side.map((x) => " ".repeat(WINDOW.beside) + x), ""); } else push(HEAVY, "");
+      if (paper.address?.length) { while (page.length < WINDOW.from - 1) push(""); push(...letterHead(paper.address, paper.refs, [house.name, house.street, house.city].filter(Boolean).join(", "), old ? "-" : "=")); } else if (paper.refs.length) push(...wideBox(paper.refs, rule), "");
       const title = spaced(paper.title), number = paper.number ? `   ${paper.number}` : "";
-      push(BOLD + (title.length + number.length <= WIDTH ? title + number : name.toUpperCase()), "");
-      if (paper.mark) push(BOLD + `*** ${paper.mark} ***`, "");
-    } else push(`${cut(house.name, 40)}${cut(name, 40, true)}`, HEAVY, "");
+      if (old) push(BOLD + cut(`**** ${plain(paper.title)} ****${paper.number ? `  ${paper.number}` : ""}`, WIDTH).trimEnd(), "");
+      else push(BOLD + (title.length + number.length <= WIDTH ? title + number : name.toUpperCase()), "");
+      if (paper.mark) push(old ? `** ${plain(paper.mark)} **` : BOLD + `*** ${paper.mark} ***`, "");
+    } else push(`${cut(house.name, HALF)}${cut(name, WIDTH - HALF, true)}`, rule, "");
     pages.push(page);
   };
   const feed = () => { page = []; open(); };
@@ -94,22 +112,29 @@ export function layout(paper: Paper, house: House, printed = ""): string[][] {
     if ("blank" in b) keep(Array.from({ length: b.blank }, () => ""));
     else if ("head" in b) { if (room() < 5) feed(); push("", BOLD + cut(b.head, WIDTH).trimEnd(), LINE); }
     else if ("text" in b) for (const t of lines(b.text, WIDTH)) keep([t]);
+    else if ("due" in b) {
+      const value = Math.max(...b.due.map(([, v]) => plain(v).length)), label = Math.min(Math.max(...b.due.map(([l]) => plain(l).length)) + 5, WIDTH - value - 4);
+      keep(b.due.map(([l, v]) => `${dots(cut(l, label).trimEnd(), label + 1)}${plain(v).padStart(value)} EUR`));
+    }
     else if ("facts" in b) for (const [label, value] of b.facts) lines(value || "-", WIDTH - 22).forEach((t, i) => { keep([(i ? " ".repeat(22) : dots(label, 22)) + t]); });
     else if ("sums" in b) {
-      const sums = b.sums.map((s) => ({ ...s, label: plain(s.label), value: plain(s.value) })), joins = ended && ended.page === page && ended.at === page.length - 1, text = sumLines(sums, WIDTH, ended?.grid.at).map((l) => (l.strong ? BOLD + l.text : l.text));
+      const sums = b.sums.map((s) => ({ ...s, label: plain(s.label), value: plain(s.value) })), joins = ended && ended.page === page && ended.at === page.length - 1, text = sumLines(sums, WIDTH, joins ? ended!.grid.at : undefined, kind).map((l) => (l.strong ? BOLD + l.text : l.text));
       keep(joins ? text : ["", ...text]);
       push(...(room() ? [""] : []));
     }
-    else if ("signatures" in b) keep(["", "", "", ...[0, 1].map((i) => b.signatures.map((t) => (i ? cut(t, 40) : "-".repeat(36).padEnd(40))).join("").trimEnd())]);
+    else if ("note" in b) keep([cut(b.note, WIDTH).trimEnd().padStart(WIDTH)]);
+    else if ("signatures" in b) keep(["", "", "", ...[0, 1].map((i) => b.signatures.map((t) => (i ? cut(t, HALF + 1) : "-".repeat(35).padEnd(HALF + 1))).join("").trimEnd())]);
     else {
-      const next = paper.blocks[index + 1], columns_ = b.table, g = grid(columns_, b.rows.map((r) => r.cells.map((c) => plain(c))), WIDTH, b.carry && next && "sums" in next ? next.sums.map((s) => plain(s.value)) : []), blank = g.row([]);
-      const head = () => { push(g.heavy, BOLD + g.row(columns_.map((c, i) => (c.right ? c.title : c.title.padEnd(g.widths[i]!)))), g.heavy); };
+      const cells = b.rows.map((r) => r.cells.map((c) => plain(c))), next = paper.blocks[index + 1], columns_ = old && b.carry ? b.table.map((c, i) => (i === b.table.length - 1 && c.title === "Betrag" ? { ...c, title: "Ges.Preis" } : c)) : b.table, g = grid(columns_, cells, WIDTH, b.carry && next && "sums" in next ? next.sums.map((s) => plain(s.value)) : [], kind), blank = g.blank;
+      const head = () => { push(g.top, BOLD + g.head, g.under, ...(old ? [""] : [])); }, items = columns_.some((c) => c.unit) || b.rows.some((r) => r.more || r.code);
       let sum = "0.00", first = true;
+      // Die letzte Position bleibt bei den Summen, damit nie ein Blatt nur aus Summen besteht
+      const closing = next && "sums" in next ? sumLines(next.sums, WIDTH, g.at, kind).length : 0;
       // Der Übertrag steht in der letzten Spalte, seine Beschriftung bei der Bezeichnung
       const carry = () => BOLD + g.row(columns_.map((_, i) => (i === g.main ? "Übertrag" : i === columns_.length - 1 ? germanNumber(sum, 2) : "")));
-      const turn = () => { if (b.carry && !first) push(g.light, carry()); push(g.heavy); feed(); head(); if (b.carry && !first) push(carry(), g.light); };
+      const turn = () => { if (b.carry && !first) push(g.carry, carry()); push(g.end); feed(); head(); if (b.carry && !first) push(carry(), g.carry); };
       const texts = b.rows.map((r, i) => {
-        const text = cellLines(g, columns_, g.cells[i]!, r.more ? plain(r.more) : ""), at = g.at[g.main]!;
+        const text = cellLines(g, columns_, cells[i]!, r.more ? plain(r.more) : ""), at = g.at[g.main]!;
         // Der Strichcode steht direkt unter dem Text, zwei Zeilen hoch und mit einer Zeile Luft danach; passt er nicht hinein, bleibt die Nummer im Text
         const value = [r.code ?? []].flat().find((c) => columns(c) && columns(c) + 2 * QUIET <= g.widths[g.main]! + 2);
         if (value) text.push(withCode(blank, { col: at + QUIET, rows: 2, value }), blank, blank);
@@ -118,19 +143,19 @@ export function layout(paper: Paper, house: House, printed = ""): string[][] {
       if (page.at(-1)?.trim()) push("");
       if (room() < 5 + Math.min(texts[0]?.length ?? 1, 30)) feed();
       head();
-      if (!b.rows.length) push(cut(b.empty ?? "Keine Einträge", WIDTH).trimEnd());
+      if (!b.rows.length) push(g.row(columns_.map((_, i) => (i === g.main ? b.empty ?? "Keine Einträge" : ""))));
       for (const [i, text] of texts.entries()) {
-        const end = b.carry ? 3 : 1, line = first ? 0 : 1;
+        const end = (b.carry ? 3 : 2) + (i === texts.length - 1 ? closing : 0), line = first || !items ? 0 : 1;
         // Eine Position bleibt zusammen; nur was höher ist als ein Blatt, läuft weiter
-        if (room() < text.length + line + end && !(first && text.length > LINES - 25)) turn(); else if (line) push(g.light);
-        for (const t of text) { if (room() < (parse(t).codes.length ? 4 : 2)) { push(g.heavy); feed(); head(); } push(t); }
+        if (room() < text.length + line + end && !(first && text.length > LINES - 25)) turn(); else if (line) push(g.between);
+        for (const t of text) { if (room() < (parse(t).codes.length ? 4 : 2)) { push(g.end); feed(); head(); } push(t); }
         if (b.carry && b.rows[i]!.amount) sum = add(sum, b.rows[i]!.amount!);
         first = false;
       }
-      push(g.heavy); ended = { grid: g, page, at: page.length - 1 };
+      const joins = next && "sums" in next && room() > closing; push(joins ? g.into : g.end); ended = joins ? { grid: g, page, at: page.length - 1 } : null;
       if (!(next && "sums" in next)) { if (room()) push(""); }
     }
   }
   const total = pages.length;
-  return pages.map((p, i) => [...p, ...Array.from({ length: bottom - p.length }, () => ""), LINE, ...foot, `${cut(i + 1 < total ? `Fortsetzung auf Blatt ${i + 2}` : printed && `Gedruckt ${printed}`, 60)}${cut(`Blatt ${i + 1} von ${total}`, 20, true)}`]);
+  return pages.map((p, i) => [...p, ...Array.from({ length: bottom - p.length }, () => ""), LINE, ...foot, `${cut(i + 1 < total ? `Fortsetzung auf Blatt ${i + 2}` : printed && `Gedruckt ${printed}`, WIDTH - 20)}${cut(`Blatt ${i + 1} von ${total}`, 20, true)}`]);
 }
