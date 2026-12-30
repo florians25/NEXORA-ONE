@@ -304,5 +304,19 @@ test("Teile und Voranschlag gehören zusammen; Kundenreferenz lässt sich nachtr
   await expect(page.getByText(/^Hauptplatine/, { exact: false }).filter({ visible: true }).first()).toBeVisible();
   await page.getByRole("button", { name: "Positionen speichern" }).click();
   await expect(page.getByText("Positionen nicht gespeichert")).toBeHidden();
+
+  // Zusage am Telefon: Das Teil steht als Bestellvorschlag bereit und lässt sich gleich bestellen
+  await page.getByRole("button", { name: "Voranschlag bereitstellen" }).click();
+  const issue = dialog(page, "Voranschlag bereitstellen");
+  await issue.getByRole("textbox", { name: "Diagnose" }).fill("Hauptplatine defekt");
+  await issue.getByRole("button", { name: "Voranschlag bereitstellen" }).click();
+  await expect(issue).toBeHidden();
+  await page.getByRole("button", { name: "Entscheidung erfassen" }).click();
+  const decision = dialog(page, "Entscheidung erfassen");
+  await decision.getByRole("textbox", { name: /^Entschieden/ }).fill("Mara Lindental");
+  await decision.getByRole("button", { name: "Sichern" }).click();
+  const planned = page.getByRole("alertdialog", { name: "Voranschlag angenommen" }).or(dialog(page, "Voranschlag angenommen"));
+  await expect(planned.getByText(/(Reserviert|Bestellvorschlag erstellt): .*Hauptplatine/)).toBeVisible();
+  await planned.getByRole("button", { name: /Jetzt bestellen|Schließen/ }).first().click();
   expectClean(page);
 });

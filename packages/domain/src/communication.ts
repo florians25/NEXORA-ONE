@@ -32,6 +32,7 @@ export const NOTIFICATION_EVENTS: readonly NotificationEvent[] = [
   { key: "estimate_overrun", external: false, app: true, email: false, mailable: false },
   { key: "maintenance_overdue", external: false, app: true, email: false, mailable: false },
   { key: "supplier_notice", external: false, app: true, email: false, mailable: false },
+  { key: "parts_to_order", external: false, app: true, email: false, mailable: false },
   { key: "parts_ready", external: false, app: true, email: false, mailable: false },
   { key: "supplier_reply", external: false, app: true, email: false, mailable: false },
   { key: "expense_refund", external: false, app: true, email: false, mailable: false },

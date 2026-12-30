@@ -112,7 +112,7 @@ test("Bestellpositionen: kompakte Zeilen, Details mit Konditionen, Gebinde und S
 
   // Seitenwechsel verliert nichts, und Abschließen fragt nach dem Speichern
   await page.goto("/#/purchase/demand");
-  await expect(heading(page, "Bedarf")).toBeVisible();
+  await expect(heading(page, "Bestellvorschläge")).toBeVisible();
   await page.goBack();
   await expect(page.getByText(/nicht gespeicherten Änderungen wurden wiederhergestellt/)).toBeVisible();
   await expect(lines.getByRole("textbox", { name: "Rabatt" }).first()).toHaveValue("10");
@@ -304,7 +304,7 @@ test("Verdeckte Inventur mit Differenz", async ({ page }) => {
   await expect(row.getByText("verdeckt", { exact: true })).toHaveCount(0);
   await page.getByRole("button", { name: "Differenzen buchen" }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Differenzen buchen" }).click();
-  await expect(page.getByText("gebucht").first()).toBeVisible();
+  await expect(page.getByText("gebucht").filter({ visible: true }).first()).toBeVisible();
   expectClean(page);
 });
 
@@ -314,7 +314,7 @@ test("Seiten von Einkauf und Lager sind barrierefrei", async ({ page }) => {
   const product = await id(page, "StockProducts", "Number eq '412001'"), order = await id(page, "PurchaseOrders", "Number eq '4500001'"), fulfilment = await id(page, "Fulfilments", "Number eq '2000001'");
   for (const [path, name] of [
     ["stock", "Bestand"], ["stock/movements", "Bewegungen"], ["stock/serials", "Seriennummern"], ["stock/counts", "Inventuren"], ["stock/setup", "Lagerorte und Regeln"], ["stock/receiving", "Wareneingang"], ["stock/fulfilment", "Kundenaufträge beliefern"], ["stock/deliveries", "Lieferungen"],
-    ["purchase/orders", "Bestellungen"], ["purchase/demand", "Bedarf"], ["purchase/invoices", "Eingangsrechnungen"], [`stock/products/${product}`, "Notebook ProLine 14"], [`purchase/orders/${order}`, "4500001"], [`stock/fulfilment/${fulfilment}`, "Notebooks für die Verwaltung"]
+    ["purchase/orders", "Bestellungen"], ["purchase/demand", "Bestellvorschläge"], ["purchase/invoices", "Eingangsrechnungen"], [`stock/products/${product}`, "Notebook ProLine 14"], [`purchase/orders/${order}`, "4500001"], [`stock/fulfilment/${fulfilment}`, "Notebooks für die Verwaltung"]
   ] as const) {
     await page.goto(`/#/${path}`);
     await expect(heading(page, name)).toBeVisible();

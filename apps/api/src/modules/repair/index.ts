@@ -15,6 +15,7 @@ import { repairAnalyticsRoutes } from "./analytics.ts";
 import { repairEstimateRoutes } from "./estimates.ts";
 import { repairExtraRoutes } from "./extras.ts";
 import { repairHandoverRoutes, scanRepairFile } from "./handover.ts";
+import { onPartsToOrder } from "./estimate-parts.ts";
 import { maintenanceRoutes, onMaintenanceRun, onRepairDecision } from "./maintenance.ts";
 import { deviceHistoryRoutes } from "./history.ts";
 import { repairIntakeRoutes } from "./intake.ts";
@@ -50,7 +51,7 @@ export const repairModel: Model = {
   RepairFaultCodes: faultCodes,
 };
 
-export const repairHandlers: Record<string, JobHandler> = { "maintenance.run": { tx: onMaintenanceRun }, "repair.decision": { tx: onRepairDecision }, "estimate.check": { tx: onEstimateCheck }, "repair_file.scan": { run: scanRepairFile } };
+export const repairHandlers: Record<string, JobHandler> = { "maintenance.run": { tx: onMaintenanceRun }, "repair.decision": { tx: onRepairDecision }, "repair.parts_to_order": { tx: onPartsToOrder }, "estimate.check": { tx: onEstimateCheck }, "repair_file.scan": { run: scanRepairFile } };
 
 /** Werkstatt und Wartung */
 export async function repairPlugin(app: FastifyInstance, { db, config, odata }: { db: Database; config: Config; odata: ODataService }) {

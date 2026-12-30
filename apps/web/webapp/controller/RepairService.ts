@@ -60,17 +60,24 @@ export default abstract class RepairService extends RepairParts {
 		const o = this.repair(), path = `${R}/repair-estimates/${e.id}`;
 		return { path, sha256: e.sha256, pdf: `${path}/pdf`, heading: () => this.text("sig.heading", [`${o.number}-KV${e.revision}`, this.of.money(e.gross)]), name: o.signer.name, email: o.signer.email };
 	}
-	onSignHere(event: MenuItem$PressEvent) { void this.after(signHere(this, this.signable(this.row<Estimate>(event.getSource() as never)))); }
+	onSignHere(event: MenuItem$PressEvent) { const e = this.row<Estimate>(event.getSource() as never); void this.decided(signHere(this, this.signable(e)), e.id); }
+	/** Was die Zusage ausgelöst hat; die Seite kennt die Teile */
+	protected showPlanned() { /* zeigt die Reparaturseite */ }
+	private async decided(saved: Promise<boolean>, id: string) {
+		if (!(await saved)) return;
+		await this.after(Promise.resolve(true));
+		if (this.repair().estimates.some((x) => x.id === id && x.status === "accepted")) this.showPlanned();
+	}
 	onSignLink(event: MenuItem$PressEvent) { void this.after(signByLink(this, this.signable(this.row<Estimate>(event.getSource() as never)))); }
 	onSignWithdraw(event: MenuItem$PressEvent) { const { id } = this.row<Estimate>(event.getSource() as never); void this.change(() => withdrawLink(`${R}/repair-estimates/${id}`)); }
 	/** Entscheidung, die nicht im Portal fiel */
 	onEstimateDecision(event: Button$PressEvent) {
 		const e = this.row<Estimate>(event.getSource());
-		void this.after(openRecord(this, {
+		void this.decided(openRecord(this, {
 			title: `${this.text("rep.decisionRecord")} (${this.of.money(e.gross)})`, data: { decision: "accept", name: "", channel: "phone", note: "" },
 			fields: [{ name: "decision", label: "rep.decision", type: "select", options: this.options("rep.decide.", ["accept", "reject"]) }, { name: "name", label: "rep.decidedBy", required: true }, { name: "channel", label: "rep.channelLabel", type: "select", options: this.options("rep.channel.", ["onsite", "phone", "written"]) }, { name: "note", label: "pur.remark", type: "area" }],
 			save: (v) => { if (!(v.name as string).trim()) throw this.supply.invalid("name"); return this.post(`repair-estimates/${e.id}/decision`, { decision: v.decision, name: v.name, channel: v.channel, note: v.note, sha256: e.sha256 }); }
-		}));
+		}), e.id);
 	}
 
 	// ── Hersteller ──

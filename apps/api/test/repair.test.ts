@@ -981,9 +981,24 @@ describe("Voranschlag und Teile gehören zusammen", () => {
     const now = await load(id), by = (p: string) => now.parts.find((x: Json) => x.productId === p);
     expect(now.status).toBe("parts");
     expect(now.approval).toMatchObject({ authorised: true, overBudget: false });
-    expect(now.parts).toHaveLength(3);
+    expect(now.parts).toHaveLength(4);
     expect([by(fresh), by(more), by(less)]).toMatchObject([{ quantity: "2.000", unitPrice: "70.0000", requested: "2.000" }, { quantity: "2.000", requested: "2.000" }, { quantity: "3.000", unitPrice: "60.0000", requested: "3.000" }]);
     expect((await ok(post(tech, `repairs/${id}/estimate-parts`), 200)).planned).toBe(0);
+  });
+
+  test("Zusage legt auch nicht lagergeführte Ware als Teil an, macht daraus einen Bestellvorschlag und sagt dem Einkauf Bescheid", async () => {
+    const id = await diagnosed(), free = await product("none", { stocked: false }), busy = await product("none", { stocked: false });
+    // Steht der Artikel ohne Bestand in einer laufenden Bestellung, bleibt seine Führung, wie sie ist
+    await sys.owner.query("WITH t AS (SELECT tenant_id FROM product WHERE id = $1), o AS (INSERT INTO purchase_order (tenant_id, number, order_date, supplier_id, currency) SELECT t.tenant_id, 'KVA-LAUFEND', (now() AT TIME ZONE 'Europe/Berlin')::date, (SELECT id FROM business_partner b WHERE b.tenant_id = t.tenant_id AND b.is_supplier LIMIT 1), 'EUR' FROM t RETURNING tenant_id, id) INSERT INTO purchase_order_item (tenant_id, order_id, position, product_id, name, unit, quantity, unit_price, net_amount) SELECT tenant_id, id, 1, $1, 'Laufend', 'Stück', 1, 1, 1 FROM o", [busy]);
+    await estimate(id, [{ productId: work, quantity: "1", unitPrice: "98" }, { productId: free, quantity: "2", unitPrice: "70" }, { productId: busy, quantity: "1", unitPrice: "10" }]);
+    await accept(id);
+    const now = await load(id);
+    expect([now.status, await state(id)]).toEqual(["parts", [[free, "2.000", "70.0000", "2.000"]]]);
+    expect((await all("SELECT stocked FROM product WHERE id = ANY($1::uuid[]) ORDER BY id = $2", [[free, busy], busy])).map((x) => x.stocked)).toEqual([true, false]);
+    expect(await all("SELECT source, status, quantity::text FROM purchase_request WHERE repair_order_id = $1", [id])).toEqual([{ source: "repair", status: "open", quantity: "2.000" }]);
+    await sys.worker.drain();
+    expect((await all("SELECT DISTINCT data->>'count' AS n FROM notification WHERE event = 'parts_to_order' AND data->>'route' = $1", [`workshop/repairs/${id}`]))).toEqual([{ n: "1" }]);
+    expect((await all("SELECT 1 FROM repair_event WHERE order_id = $1 AND note LIKE 'Nicht eingeplant:%'", [id])).length).toBe(1);
   });
 
   test("Teile vor der Zusage einplanen, Ablehnung plant nichts, ein Teil steht nur einmal", async () => {

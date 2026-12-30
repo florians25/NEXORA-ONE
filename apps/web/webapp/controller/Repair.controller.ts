@@ -10,7 +10,7 @@ import type VBox from "sap/m/VBox";
 import type DynamicPage from "sap/f/DynamicPage";
 import type { Estimate, Repair as Doc, Transition } from "../model/repairTypes";
 import salesFormatter from "../model/salesFormatter";
-import { toDecimal } from "../model/supplyFormatter";
+import { quantity, toDecimal } from "../model/supplyFormatter";
 import { request } from "../service/Api";
 import { addDocumentSection, loadDocumentSection } from "../service/documents";
 import { informOverrun, overrunTexts } from "../service/estimateOverrun";
@@ -79,6 +79,16 @@ export default class Repair extends RepairService {
 	private unplanned(o: Doc) {
 		const e = o.estimates.find((x) => ["sent", "accepted"].includes(x.status)), names = (e?.items ?? []).filter((x) => x.stocked && !(Number(o.parts.find((p) => p.productId === x.productId)?.quantity ?? 0) >= Number(x.quantity))).map((x) => x.name);
 		return names.length && this.may("stock.write") && this.may("repair.write") && !SETTLED.includes(o.status) ? this.text("rep.lines.toPlan", [String(e!.revision), names.join(", ")]) : "";
+	}
+	/** Nach der Zusage: was zurückgelegt ist und was als Bestellvorschlag im Einkauf steht, mit dem Weg zum Bestellen */
+	protected override showPlanned() {
+		const parts = this.repair().parts, list = (key: "reserved" | "requested") => parts.filter((x) => Number(x[key]) > 0).map((x) => `${quantity(x[key])} ${x.unit} ${x.name}`).join(", ");
+		const here = list("reserved"), order = list("requested"), now = this.text("pf.accepted.now"), buy = !!order && !!this.flow && this.may("purchase.write");
+		if (!here && !order) return;
+		MessageBox.information([here && this.text("pf.accepted.here", [here]), order && this.text("pf.accepted.order", [order])].filter(Boolean).join("\n\n"), {
+			title: this.text("pf.accepted.title"), actions: buy ? [now, MessageBox.Action.CLOSE] : [MessageBox.Action.CLOSE], emphasizedAction: buy ? now : MessageBox.Action.CLOSE,
+			onClose: (action: string | null) => { if (action === now) this.flow!.orderAll(); }
+		});
 	}
 	private steps(o: Doc) {
 		const at = STEPS.indexOf(o.status === "external" ? "in_repair" : o.status), all = o.status === "closed";
@@ -182,10 +192,17 @@ export default class Repair extends RepairService {
 	onEstimateIssue() {
 		const o = this.repair(), items = this.lines.issue();
 		if (!items) { this.lines.onChange(); MessageToast.show(this.text(this.lines.rows().length ? "sal.checkLines" : "rep.lines.empty"), { duration: 5000 }); return; }
+		let version = o.version, noted = false;
 		void this.after(openRecord(this, {
-			title: this.text("rep.estimateSend"), saveText: this.text("rep.estimateSend"), page: false, data: { hint: this.text("rep.estimateHint"), validUntil: "", note: "" },
-			fields: [{ name: "hint", label: "rep.note", type: "strip", hint: "info" }, { name: "validUntil", label: "rep.validUntil", type: "date" }, { name: "note", label: "rep.estimateNote", type: "area" }],
-			save: async (v) => { await this.post(`repairs/${o.id}/estimates`, { ...(v.validUntil ? { validUntil: v.validUntil } : {}), note: v.note, items }, o.version); this.lines.issued(); }
+			title: this.text("rep.estimateSend"), saveText: this.text("rep.estimateSend"), page: false, data: { hint: this.text("rep.estimateHint"), diagnosis: "", validUntil: "", note: "" },
+			fields: [{ name: "hint", label: "rep.note", type: "strip", hint: "info" }, ...(o.diagnosis.trim() ? [] : [{ name: "diagnosis", label: "rep.diagnosis", type: "area", required: true, maxLength: 10000 } satisfies Field]), { name: "validUntil", label: "rep.validUntil", type: "date" }, { name: "note", label: "rep.estimateNote", type: "area" }],
+			save: async (v) => {
+				// Ohne Diagnose gibt es keinen Voranschlag; fehlt sie, wird sie hier mit erfasst
+				if (!o.diagnosis.trim() && !(v.diagnosis as string).trim()) throw this.supply.invalid("diagnosis");
+				if (!o.diagnosis.trim() && !noted) { ({ version } = await request<{ version: number }>("PATCH", `${R}/repairs/${o.id}`, { diagnosis: v.diagnosis }, etag(version))); noted = true; }
+				await this.post(`repairs/${o.id}/estimates`, { ...(v.validUntil ? { validUntil: v.validUntil } : {}), note: v.note, items }, version);
+				this.lines.issued();
+			}
 		}));
 	}
 	onEstimateShow(event: { getSource(): unknown }) { void this.lines.choose(this.row<Estimate>(event.getSource() as Control)); }

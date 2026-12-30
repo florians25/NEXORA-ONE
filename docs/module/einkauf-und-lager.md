@@ -4,7 +4,7 @@
 
 - **Lagerorte**: Lager, Lagerplätze, Fahrzeuge, Werkstatt, Transit, Quarantäne. Bestand je Artikel, Ort, Zustand, Charge und Eigentümer.
 - **Bestandsjournal**, das nur ergänzt wird, mit Abgleich gegen den Bestand. Korrekturen sind Gegenbewegungen.
-- **Bedarf** aus Mindestbestand, Kundenauftrag, Serviceauftrag, Reparatur oder manuell; Sammelbestellung je Lieferant.
+- **Bestellvorschläge** (Bedarf) aus Mindestbestand, Kundenauftrag, Serviceauftrag, Reparatur oder manuell; Sammelbestellung je Lieferant.
 - **Lieferanten je Artikel**, auch für Dienstleistungen und Pauschalen: Artikelnummer und Bezeichnung beim Lieferanten, Preis mit Gültigkeit, Staffelpreise, Mindestmenge, Gebinde, Lieferzeit, letzter Einkauf; Hauptlieferant oder gesperrt. Neue Bestellpositionen nehmen den Preis der erreichten Staffel; gesperrte Lieferanten schlägt der Bedarf nicht vor. Ein abgelaufener Preis wird markiert, aber weiter vorgeschlagen.
 - **Bestellungen** mit Lieferantenartikeln, Freigabegrenze, PDF, Auftragsbestätigung, Teil-, Über- und Unterlieferung, Restschließung, Storno, neuer Fassung und Direktlieferung.
 - **Bestellpositionen** einzeilig auf der Seite der Bestellung, bedient wie im Angebot: Menge, Preis und Rabatt direkt in der Zeile, Reihenfolge per Ziehen oder Menü, Klick öffnet die Details mit Blättern. Dort stehen Konditionen des Lieferanten, letzter Einkauf und Bestand, nach dem Bestellen auch Lieferung, Bestätigung und Berechnung. Passt eine Menge nicht zu Mindestmenge oder Gebinde, schlägt die Zeile die passende vor; bestellt wird, was eingegeben ist. Nicht gespeicherte Zeilen überstehen den Seitenwechsel, nicht aber das Neuladen der Seite.

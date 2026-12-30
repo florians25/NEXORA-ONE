@@ -30,7 +30,7 @@
 				<Column width="2.75rem" minScreenWidth="Tablet"><Text text="{i18n>sal.no}"/></Column>
 				<Column width="8.5rem" minScreenWidth="Tablet"><Text text="{i18n>art.number}"/></Column>
 				<Column><Text text="{i18n>sal.item}"/></Column>
-				<Column width="14rem" minScreenWidth="Desktop"><Text text="{i18n>rep.lines.supply}"/></Column>
+				<Column width="12rem" minScreenWidth="1400px"><Text text="{i18n>rep.lines.supply}"/></Column>
 				<Column width="5.5rem" hAlign="End" minScreenWidth="Tablet"><Text text="{i18n>sal.quantity}"/></Column>
 				<Column width="5rem" minScreenWidth="Tablet"><Text text="{i18n>sal.unit}"/></Column>
 				<Column width="7rem" hAlign="End" minScreenWidth="Tablet"><Text text="{i18n>sal.unitPrice}"/></Column>

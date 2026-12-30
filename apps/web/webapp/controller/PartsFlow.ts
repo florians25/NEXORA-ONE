@@ -139,7 +139,8 @@ export default class PartsFlow {
 	}
 
 	// ── Bestellen ──
-	onOrder() { void this.buy(this.requestIds()); }
+	onOrder() { this.orderAll(); }
+	orderAll() { void this.buy(this.requestIds()); }
 	/** Reserviert, was da ist, und führt beim Rest gleich weiter zum Bestellen. */
 	async cover(orderId = this.source.id) {
 		let ids: string[] = [];

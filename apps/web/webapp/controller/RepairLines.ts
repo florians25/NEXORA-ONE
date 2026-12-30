@@ -107,7 +107,7 @@ export default class RepairLines extends LineEditor<Repair, Stored, RepairRow> {
 			x.no = String(i + 1);
 			x.standing = this.standing(x);
 			x.standingState = !x.standing ? "None" : x.standing === this.host.text("rep.lines.unplanned") ? "Warning" : this.short(x) ? "Error" : "Success";
-			x.info = [window.innerWidth < 1024 ? x.standing : "", x.description].filter(Boolean).join(" · ");
+			x.info = [window.innerWidth < 1400 ? x.standing : "", x.description].filter(Boolean).join(" · ");
 			x.summary = `${x.qty} ${x.unit} × ${x.price} €`;
 			const twice = x.stocked && !!x.productId && seen.has(x.productId);
 			if (x.productId) seen.add(x.productId);

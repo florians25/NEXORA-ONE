@@ -22,7 +22,7 @@ const NOTICE_ICONS: Record<string, string> = {
 	ticket_created: "add-document", supplier_notice: "shipping-status", supplier_reply: "email", parts_ready: "product", expense_refund: "money-bills", worktime_overtime: "time-overtime", time_sheet_due: "time-entry-request", device_sync: "synchronize", ticket_reply: "discussion-2", ticket_status: "status-in-process", ticket_assigned: "employee", sla_escalation: "alert", ola_overdue: "alert", einvoice_received: "receipt", ticket_note: "notes", ticket_file: "attachment", mail_review: "email", mail_bounce: "email", mail_reauth: "locked", contract_alert: "document-text", sales_decision: "sales-quote", sales_followup: "appointment",
 	workflow_notice: "process", workflow_approval: "accept", workflow_failed: "error",
 	itsm_change: "accept", itsm_major: "alert", itsm_alert: "marketing-campaign", itsm_monitor: "status-in-process", itsm_expiry: "date-time", follow_up_due: "outgoing-call", ticket_escalated: "alert", ticket_held: "date-time", itsm_status: "status-in-process", doc_alarm: "alert", doc_privacy: "shield", system_alert: "stethoscope",
-	project_acceptance: "accept", security: "locked", repair_decision: "wrench", maintenance_overdue: "alert", estimate_overrun: "alert", report_ready: "pdf-attachment", visit: "appointment-2", inventory_due: "date-time", decision_needed: "accept", order_ready: "cart-approval", knowledge_due: "education"
+	project_acceptance: "accept", security: "locked", repair_decision: "wrench", maintenance_overdue: "alert", estimate_overrun: "alert", parts_to_order: "cart", report_ready: "pdf-attachment", visit: "appointment-2", inventory_due: "date-time", decision_needed: "accept", order_ready: "cart-approval", knowledge_due: "education"
 };
 
 function noticeText(this: Controller, event: string | null, data: Notice["data"] | null): string {
@@ -51,6 +51,7 @@ function noticeText(this: Controller, event: string | null, data: Notice["data"]
 	if (event === "estimate_overrun") return data.percent ? bundle(this).getText("comm.notice.estimate_overrun", [data.percent])! : bundle(this).getText("comm.notice.estimate_overrun_plain")!;
 	if (event === "worktime_overtime") return bundle(this).getText(`comm.notice.worktime_${data.kind}`, [duration(Number(data.minutes)), monthText(String(data.month))])!;
 	if (event === "time_sheet_due") return bundle(this).getText("comm.notice.time_sheet_due", [monthText(String(data.month))])!;
+	if (event === "parts_to_order") return bundle(this).getText("comm.notice.parts_to_order", [String(data.count ?? "")])!;
 	if (event === "maintenance_overdue") return bundle(this).getText("comm.notice.maintenance_overdue", [data.partner])!;
 	if (event === "project_acceptance") return bundle(this).getText(`comm.notice.project_${data.result === "accepted" ? "accepted" : data.result === "rejected" ? "rejected" : "defects"}`, [data.partner])!;
 	if (event === "report_ready") return bundle(this).getText("comm.notice.report_ready")!;
