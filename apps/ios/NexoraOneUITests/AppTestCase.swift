@@ -158,6 +158,11 @@ import XCTest
         XCTAssertTrue(photo.waitForExistence(timeout: 120))
         pause(2) // Die Auswahl fährt noch ein
         photo.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        // Auch die Auswahl des Systems verschluckt auf langsamen Simulatoren den ersten Tipper; dann steht sie noch offen
+        if !app.images[preview].firstMatch.waitForExistence(timeout: 20), photo.exists {
+            print("Fotoauswahl: zweiter Tipper nötig")
+            photo.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        }
         XCTAssertTrue(app.images[preview].firstMatch.waitForExistence(timeout: 30))
     }
     /// Die Kamera gibt es im Simulator nicht: Der Code wird wie von einem Handscanner eingetippt.
