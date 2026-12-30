@@ -34,7 +34,14 @@
 
 ### Teile von Bedarf bis Einbau
 
-Der Reiter „Teile“ zeigt je Teil Menge, Stand (Bedarf, Bestellt, Eingegangen, Eingebaut), die Bestellung mit Lieferant und Termin sowie den einen nächsten Schritt: bestellen, Wareneingang buchen oder einbauen. „Bestellen“ sammelt alle offenen Teile, schlägt je Teil den Lieferanten mit Preis und Lieferzeit vor und legt eine Bestellung je Lieferant an. „Bereitliegendes einbauen“ bucht alles Reservierte in einem Schritt ab. Ohne Freigabe des Kunden lehnt der Server das Einbauen ab. Grundlage ist `GET /api/v1/parts-flow`; eigene Tabellen gibt es dafür nicht.
+Der Reiter „Teile“ zeigt je Teil Menge, Stand (Bedarf, Bestellt, Eingegangen, Verwendet), die Bestellung mit Lieferant und Termin sowie den einen nächsten Schritt: bestellen, Wareneingang buchen oder verwenden. „Bestellen“ sammelt alle offenen Teile, schlägt je Teil den Lieferanten mit Preis und Lieferzeit vor und legt eine Bestellung je Lieferant an. Grundlage ist `GET /api/v1/parts-flow`.
+
+Jedes Teil, auch aus dem Voranschlag, endet auf einem von zwei Wegen, gleich in Web, DOS und App:
+
+- **Verwendet**: ein Klick, ohne Frage nach dem Lagerort. Entnommen wird das Zurückgelegte, sonst freier Bestand. „Alle verwendet“ bucht alles Bereitliegende auf einmal. Einzelstücke und Chargen zeigt die Maske zur Kontrolle; anderer Lagerort und Teilmenge stehen unter den weiteren Schritten. Ohne Freigabe des Kunden lehnt der Server ab.
+- **Nicht verwendet**: verlangt eine Begründung ab 10 Zeichen. Zurückgelegte oder schon entnommene Ware geht ins Ersatzteillager, offener Bedarf an den Einkauf entfällt, berechnet wird das Teil nicht. Menge, Grund und Lagerort stehen im Verlauf und an der Lagerbewegung, nicht im Kundenportal. Bereits Bestelltes bleibt bestellt und kommt nach dem Eingang frei ins Lager.
+
+Solange ein Teil offen ist, lässt sich die Reparatur nicht zur Endprüfung geben. Das Ersatzteillager ist in den Werkstatteinstellungen wählbar; ohne Angabe nimmt Nexora einen Lagerort, dessen Name mit „Ersatzteil“ beginnt, oder legt ihn beim ersten Mal an (Migration `0120_unused_parts.sql`).
 
 ## Datenmodell (Migration `0017_repair.sql`)
 

@@ -45,6 +45,14 @@ describe("Vom Voranschlag bis zum reservierten Teil", () => {
     await p.press("F10"); p.see("Wareneingang gebucht");
     await go("7000005"); await p.press("2"); expect(p.text).toMatch(/412021\s+Fixiereinheit MX 450\s+2\s+2\s+0\s+0/);
   });
+  it("setzt ein Teil auf verwendet und das andere mit Begründung auf nicht verwendet", async () => {
+    await p.press("ENTER"); p.see("Verwendet", "Nicht verwendet", "Anderer Lagerort oder Teilmenge"); await p.choose("Nicht verwendet");
+    p.see("Nicht verwendet: Fixiereinheit MX 450", "Ersatzteillager"); await p.press("zu kurz", "F10"); p.see("ausführlicher begründen");
+    await p.press("\x15", "Zweite Einheit war noch in Ordnung", "ENTER");
+    await p.press("\x15", "1", "F10"); p.see("gebucht auf", "Ersatzteillager"); p.see("Nicht verwendet: 1 Stück Fixiereinheit MX 450. Zweite Einheit war noch in Ordnung");
+    expect(p.text).toMatch(/412021\s+Fixiereinheit MX 450\s+1\s+1\s+0\s+0/);
+    await p.press("ENTER"); await p.choose("Verwendet"); expect(p.text).toMatch(/412021\s+Fixiereinheit MX 450\s+1\s+0\s+1\s+0/);
+  });
 });
 
 describe("Bestellung erfassen", () => {

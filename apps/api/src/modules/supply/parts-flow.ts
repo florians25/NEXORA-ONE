@@ -34,7 +34,7 @@ const bought = (where: string) => `(SELECT coalesce(json_agg(x.p ORDER BY x.numb
 async function repairLines(c: Client, where: string, id: string): Promise<Line[]> {
   const own = "q.repair_order_id = s.order_id AND q.product_id = s.product_id";
   return (await c.query(
-    `SELECT json_build_object('type', 'repair', 'id', o.id, 'number', o.number) AS origin, s.product_id AS "productId", s.product_number AS "productNumber", s.name, s.unit, s.quantity::text, s.reserved::text, s.issued::text AS done, greatest(s.quantity - s.issued - s.reserved, 0)::text AS missing, r.*, ${bought(own)} AS purchases
+    `SELECT json_build_object('type', 'repair', 'id', o.id, 'number', o.number) AS origin, s.product_id AS "productId", s.product_number AS "productNumber", s.name, s.unit, s.quantity::text, s.reserved::text, s.issued::text AS done, greatest(s.quantity - s.issued - s.reserved, 0)::text AS missing, s.unused::text, s.unused_reason AS "unusedReason", (SELECT greatest(available, 0)::text FROM stock_product_list a WHERE a.id = s.product_id) AS available, r.*, ${bought(own)} AS purchases
      FROM repair_part_state s JOIN repair_order o ON o.id = s.order_id ${supplyOf(own)} WHERE ${where} AND o.status <> 'cancelled' ORDER BY o.number, s.name, s.id`, [id])).rows;
 }
 async function orderLines(c: Client, where: string, id: string): Promise<Line[]> {

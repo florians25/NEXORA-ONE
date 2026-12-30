@@ -91,6 +91,25 @@ extension Workspace {
             editRepair(c.target) {
                 $0.parts.append(Repair.Part(id: o.createdID, productId: text("productId"), productNumber: product?.number ?? "", tracking: product?.tracking ?? .none, name: product?.name ?? o.label ?? "", unit: product?.unit ?? "", quantity: quantity, reserved: "0", issued: "0", missing: "0"))
             }
+        case .partUnused:
+            guard let amount = Quantity.decimal(text("quantity")) else { return }
+            editRepair(o.context) { r in
+                guard let n = r.parts.firstIndex(where: { $0.id == c.target }) else { return }
+                let value = { (s: String?) in Quantity.decimal(s ?? "") ?? 0 }
+                let part = r.parts[n], fromOpen = min(amount, part.open)
+                r.parts[n].quantity = Quantity.string(value(part.quantity) - amount)
+                r.parts[n].issued = Quantity.string(value(part.issued) - (amount - fromOpen))
+                r.parts[n].missing = Quantity.string(max(0, value(part.missing) - fromOpen))
+                r.parts[n].unused = Quantity.string(value(part.unused) + amount)
+                r.parts[n].unusedReason = text("reason")
+                // Zuerst entfällt, was noch fehlt, dann das Zurückgelegte
+                var rest = max(0, fromOpen - value(part.missing))
+                for i in (r.sources ?? []).indices.reversed() where rest > 0 && r.sources![i].productId == part.productId {
+                    let there = value(r.sources![i].quantity)
+                    r.sources![i].quantity = Quantity.string(max(0, there - rest))
+                    rest -= min(there, rest)
+                }
+            }
         case .handOverRepair:
             editRepair(c.target) {
                 $0.status = "handed_over"
@@ -260,6 +279,29 @@ extension Workspace {
         operation.dependsOn = Set(open(r.id).filter { if case .command(let c) = $0.request { [.repairStatus, .updateRepair].contains(c.action) } else { false } }.map(\.id))
         return operation
     }
+    /// Ein Tipp genügt, wenn die ganze offene Menge an einem Platz zurückgelegt ist. Sonst nil: Dann entscheidet die Person über Platz oder Exemplar.
+    public func use(_ part: Repair.Part, in repair: Repair, at now: Date) throws -> PendingOperation? {
+        guard part.tracking == .none, let source = sources(of: part, in: current(repair)).first(where: { $0.reserved }), (Quantity.decimal(source.quantity) ?? 0) >= part.open else { return nil }
+        return try issue(part, in: repair, from: source, quantity: Quantity.string(part.open), serial: "", at: now)
+    }
+    /// Setzt ein Teil auf „nicht verwendet“: Es geht ins Ersatzteillager und wird nicht berechnet.
+    public func leaveUnused(_ part: Repair.Part, in repair: Repair, quantity: String, reason: String, serials: [String] = [], at now: Date) throws -> PendingOperation {
+        try need("repair.write"); try need("stock.write")
+        let r = current(repair), id = resolve(part.id), seen = r.parts.first { $0.id == id } ?? part
+        guard !r.isSettled else { throw InputError.transition }
+        let why = try text(reason, "reason")
+        guard why.count >= Self.reasonLength else { throw InputError.required("reason") }
+        guard let amount = Quantity.normalized(quantity), let value = Quantity.decimal(amount), value <= (Quantity.decimal(seen.quantity) ?? 0) else { throw InputError.quantity }
+        var data: [String: JSONValue] = ["reason": .string(why), "quantity": .string(amount)]
+        if !serials.isEmpty { data["serials"] = .array(serials.map { .string($0) }) }
+        var operation = command(.partUnused, target: id, data, at: now, context: r.id)
+        operation.label = part.name
+        // Erst die Entnahme, dann die Rückgabe
+        operation.dependsOn.formUnion(open(r.id).filter { if case .issue(let i) = $0.request { i.partId == id } else { false } }.map(\.id))
+        return operation
+    }
+    /// So viele Zeichen verlangt der Server für die Begründung
+    public static let reasonLength = 10
     public func photo(of repair: Repair, title: String, file: String, visible: Bool, at now: Date) throws -> PendingOperation {
         try need("repair.write")
         let r = current(repair)

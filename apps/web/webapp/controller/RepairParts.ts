@@ -1,4 +1,5 @@
 import type { Button$PressEvent } from "sap/m/Button";
+import MessageToast from "sap/m/MessageToast";
 import repairFormatter from "../model/repairFormatter";
 import type { Loan, Movement, OldPart, Part, Repair } from "../model/repairTypes";
 import { toDecimal, toInput } from "../model/supplyFormatter";
@@ -47,11 +48,30 @@ export default abstract class RepairParts extends SupplyBase {
 		void this.after(openRecord(this, {
 			title: x.name, data: { quantity: toInput(x.quantity), unitPrice: toInput(x.unitPrice, 2) }, fields: [{ name: "quantity", label: "pur.quantity", type: "number", required: true }, { name: "unitPrice", label: "pur.unitPrice", type: "number" }],
 			save: (v) => request("PATCH", `${R}/repair-parts/${x.id}`, { quantity: toDecimal(v.quantity), ...(v.unitPrice ? { unitPrice: toDecimal(v.unitPrice) } : {}) }, etag(x.version)),
-			...(/^0(\.0+)?$/.test(x.issued) ? { remove: { text: this.text("rep.removePart"), action: () => request("DELETE", `${R}/repair-parts/${x.id}`, undefined, etag(x.version)) } } : {})
+			...(/^0(\.0+)?$/.test(x.issued) && /^0(\.0+)?$/.test(x.unused) ? { remove: { text: this.text("rep.removePart"), action: () => request("DELETE", `${R}/repair-parts/${x.id}`, undefined, etag(x.version)) } } : {})
 		}));
 	}
 	protected labelPart(x: Part) { void printLabels(this, "repair-parts", [x.id]); }
 	protected coverPart(x: Part) { void this.change(() => this.post(`repair-parts/${x.id}/cover`)); }
+	/** Ein Klick genügt; nur ein Einzelstück oder eine Charge wird zur Kontrolle gezeigt */
+	protected async usePart(x: Part) {
+		if (x.tracking !== "none") { await this.issuePart(x); return; }
+		const operationId = newId();
+		let done: { quantity: string } | undefined;
+		if (await this.run(async () => { done = await request("POST", `${R}/repair-parts/${x.id}/use`, { operationId }); })) { MessageToast.show(this.text("pf.used", [`${this.sf.quantity(done!.quantity)} ${x.unit} ${x.name}`])); await this.reload(); }
+	}
+	protected async unusePart(x: Part) {
+		const operationId = newId(), open = Number(x.quantity) - Number(x.issued), some = open > 0 ? String(open) : x.issued, serials = x.tracking === "serial" && Number(x.issued) > 1;
+		await this.after(openRecord(this, {
+			title: `${this.text("pf.do.unused")}: ${x.name}`, saveText: this.text("pf.unusedSave"), data: { hint: this.text("pf.unusedHint"), quantity: toInput(some), reason: "", serials: "" },
+			fields: [{ name: "hint", label: "rep.note", type: "strip" }, { name: "reason", label: "pf.reason", type: "area", required: true, hint: "pf.reasonHint" }, ...(Number(x.quantity) > 1 ? [{ name: "quantity", label: "pur.quantity", type: "number" as const, required: true }] : []), ...(serials ? [{ name: "serials", label: "pf.returnedSerials", hint: "rep.scanHint" }] : [])],
+			save: (v) => {
+				const reason = (v.reason as string).trim(), list = serials ? splitSerials(v.serials) : [];
+				if (!reason) throw this.supply.invalid("reason");
+				return this.post(`repair-parts/${x.id}/unused`, { operationId, reason, quantity: toDecimal(v.quantity), ...(list.length ? { serials: list } : {}) });
+			}
+		}));
+	}
 	protected async issuePart(x: Part) {
 		const operationId = newId();
 		let sources: Source[] = [], open = "1";
@@ -59,7 +79,7 @@ export default abstract class RepairParts extends SupplyBase {
 		if (!sources.length) { this.showError(new Error(this.text("rep.noSource"))); return; }
 		const options = sources.map((s, i) => ({ key: String(i), text: [s.location, s.serial, s.batch, `${this.sf.quantity(s.quantity)} ${x.unit}`, s.reserved ? this.text("rep.reservedHere") : ""].filter(Boolean).join(" · ") }));
 		await this.after(openRecord(this, {
-			title: `${this.text("rep.issue")}: ${x.name}`, saveText: this.text("rep.issue"),
+			title: `${this.text("pf.do.use")}: ${x.name}`, saveText: this.text("pf.do.use"),
 			data: { source: "0", quantity: x.tracking === "serial" ? "1" : toInput(open), serials: sources[0].serial ?? "", serial: x.tracking === "serial" },
 			fields: [{ name: "source", label: "pur.from", type: "select", options, required: true }, { name: "quantity", label: "pur.quantity", type: "number", required: true, visible: "!${r>/serial}" }, { name: "serials", label: "pur.serials", required: true, hint: "rep.scanHint", visible: "!!${r>/serial}" }],
 			changed: (name, model) => { if (name === "source") model.setProperty("/serials", sources[Number(model.getProperty("/source"))].serial ?? ""); },

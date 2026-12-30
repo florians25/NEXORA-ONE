@@ -31,7 +31,7 @@ public struct Command: Codable, Sendable, Equatable {
         case notifyCustomer = "order.notify", followUp = "order.followup"
         case stamp = "worktime.stamp"
         case createReport = "report.create", confirmReport = "report.confirm"
-        case createRepair = "repair.create", updateRepair = "repair.update", repairStatus = "repair.status", addCheck = "repair.checks", recordCheck = "repair.check", addLabor = "repair.labor", planPart = "repair.part", handOverRepair = "repair.handover"
+        case createRepair = "repair.create", updateRepair = "repair.update", repairStatus = "repair.status", addCheck = "repair.checks", recordCheck = "repair.check", addLabor = "repair.labor", planPart = "repair.part", partUnused = "repair.part_unused", handOverRepair = "repair.handover"
         case countScan = "count.scan", countSet = "count.set"
         case pick = "delivery.pick", postDelivery = "delivery.post", handOverDelivery = "delivery.handover"
     }
@@ -204,7 +204,10 @@ public struct PendingOperation: Codable, Sendable, Equatable, Identifiable {
     var file: String? { switch request { case .photo(let p): p.file; case .receipt(let r): r.file; default: nil } }
 
     /// Bewegt Lagerbestand
-    public var movesStock: Bool { switch request { case .withdraw, .giveBack, .issue, .transfer: true; default: false } }
+    public var movesStock: Bool {
+        if case .command(let c) = request { return c.action == .partUnused }
+        switch request { case .withdraw, .giveBack, .issue, .transfer: return true; default: return false }
+    }
 
     /// Auftrag, Ticket oder Reparatur, zu dem der Vorgang gehört
     public var objectID: ObjectID? {
@@ -220,7 +223,7 @@ public struct PendingOperation: Codable, Sendable, Equatable, Identifiable {
         case .command(let c):
             switch c.action {
             case .createItem, .createPosition, .linkAsset: c.data["OrderID"]?.stringValue
-            case .updateItem, .confirmReport, .recordCheck: context
+            case .updateItem, .confirmReport, .recordCheck, .partUnused: context
             case .messageTicket: c.data["TicketID"]?.stringValue
             case .createOrder, .followUp, .createTicket, .createPartner, .createAsset, .createRepair: createdID
             default: c.target

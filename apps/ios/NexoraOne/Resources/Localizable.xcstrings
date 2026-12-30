@@ -11219,6 +11219,23 @@
         }
       }
     },
+    "op.repair.part_unused" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Teil nicht verwendet"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Part not used"
+          }
+        }
+      }
+    },
     "op.repair.status" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -15673,13 +15690,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "offenes Material"
+            "value" : "Angabe je Teil, verwendet oder nicht"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "open material"
+            "value" : "for each part, used or not used"
           }
         }
       }
@@ -15911,13 +15928,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Teil entnehmen"
+            "value" : "Verwendet"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Issue part"
+            "value" : "Used"
           }
         }
       }
@@ -16037,6 +16054,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Labour"
+          }
+        }
+      }
+    },
+    "repair.leaveUnused" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nicht verwendet"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not used"
           }
         }
       }
@@ -16343,13 +16377,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Entnommen"
+            "value" : "Verwendet"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Issued"
+            "value" : "Used"
           }
         }
       }
@@ -16367,6 +16401,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ of %@ %@ issued"
+          }
+        }
+      }
+    },
+    "repair.partUnused" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ %2$@ nicht verwendet: %3$@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ %2$@ not used: %3$@"
           }
         }
       }
@@ -17081,6 +17132,57 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Create"
+          }
+        }
+      }
+    },
+    "repair.unusedHint" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bitte ausführlich, mindestens 10 Zeichen. Das Teil geht ins Ersatzteillager und wird nicht berechnet."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Please be specific, at least 10 characters. The part moves to the spare parts stock and is not billed."
+          }
+        }
+      }
+    },
+    "repair.unusedReason" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Begründung"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reason"
+          }
+        }
+      }
+    },
+    "repair.unusedSerials" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zurückgegebene Seriennummern"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Returned serial numbers"
           }
         }
       }

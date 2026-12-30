@@ -152,7 +152,7 @@ public struct Workspace: Sendable, Equatable {
             (order.originId, order.originNumber) = (origin.id, origin.number)
             snapshot.orders.append(order)
         case .notifyCustomer, .createAsset, .createReport, .confirmReport, .countScan, .countSet, .pick, .postDelivery, .handOverDelivery: break
-        case .createRepair, .updateRepair, .repairStatus, .addCheck, .recordCheck, .addLabor, .planPart, .handOverRepair: applyRepair(c, o)
+        case .createRepair, .updateRepair, .repairStatus, .addCheck, .recordCheck, .addLabor, .planPart, .partUnused, .handOverRepair: applyRepair(c, o)
         }
     }
 

@@ -52,7 +52,7 @@ export default class Repair extends RepairService {
 		addRelated(this, 0);
 		this.lines = new RepairLines(this);
 		if (this.may("stock.read")) this.flow = new PartsFlow(this, this.byId("partsHost") as VBox, () => this.reload(), {
-			parts: () => this.repair().parts, add: () => void this.addPart(), issue: (x) => void this.issuePart(x), edit: (x) => { this.editPart(x); }, cover: (x) => { this.coverPart(x); }, label: (x) => { this.labelPart(x); }
+			parts: () => this.repair().parts, add: () => void this.addPart(), issue: (x) => void this.issuePart(x), use: (x) => void this.usePart(x), unused: (x) => void this.unusePart(x), edit: (x) => { this.editPart(x); }, cover: (x) => { this.coverPart(x); }, label: (x) => { this.labelPart(x); }
 		});
 		for (const id of ["deviceCard", "refsCard", "moneyCard", "datesCard", "intakeCard"]) foldCard(this, `repair-${id}`, this.byId(id) as VBox, true);
 		this.page("repair", "repairs", async (o: Doc) => {
@@ -78,7 +78,7 @@ export default class Repair extends RepairService {
 	}
 	/** Teile der offenen oder angenommenen Fassung, die an der Reparatur noch nicht oder zu knapp geplant sind */
 	private unplanned(o: Doc) {
-		const e = o.estimates.find((x) => ["sent", "accepted"].includes(x.status)), names = (e?.items ?? []).filter((x) => x.stocked && !(Number(o.parts.find((p) => p.productId === x.productId)?.quantity ?? 0) >= Number(x.quantity))).map((x) => x.name);
+		const e = o.estimates.find((x) => ["sent", "accepted"].includes(x.status)), names = (e?.items ?? []).filter((x) => x.stocked && !(o.parts.filter((p) => p.productId === x.productId).reduce((n, p) => n + Number(p.quantity) + Number(p.unused), 0) >= Number(x.quantity))).map((x) => x.name);
 		return names.length && this.may("stock.write") && this.may("repair.write") && !SETTLED.includes(o.status) ? this.text("rep.lines.toPlan", [String(e!.revision), names.join(", ")]) : "";
 	}
 	/** Nach der Zusage: was zurückgelegt ist und was als Bestellvorschlag im Einkauf steht, mit dem Weg zum Bestellen */

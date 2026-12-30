@@ -99,6 +99,20 @@ private let id = "00000000-0000-4000-8000-0000000000a1", part = "00000000-0000-4
         #expect(await rig.workspace().repair(id)?.parts[0].issued == "1")
     }
 
+    @Test func unusedPartsNeedAReasonAndLeaveThePlan() async throws {
+        let rig = try await rig(repairJSON(status: "in_repair", transitions: [], diagnosis: "Kabel gebrochen", parts: Self.planned)), now = rig.clock.now
+        await rig.server.respond { _ in throw Lost() }
+        let first = try #require(await rig.workspace().repair(id)), part = first.parts[0]
+        // Nichts zurückgelegt: Der Platz muss gewählt werden
+        #expect(try await rig.workspace().use(part, in: first, at: now) == nil)
+        await #expect(throws: InputError.required("reason")) { try await rig.engine.capture { [try $0.leaveUnused(part, in: first, quantity: "1", reason: "zu kurz", at: now)] } }
+        await #expect(throws: InputError.quantity) { try await rig.engine.capture { [try $0.leaveUnused(part, in: first, quantity: "3", reason: "Kabel war in Ordnung", at: now)] } }
+        _ = try await rig.engine.capture { [try $0.leaveUnused(part, in: first, quantity: "2", reason: "Kabel war in Ordnung", at: now)] }
+        let r = try #require(await rig.workspace().repair(id))
+        #expect(r.parts[0].quantity == "0" && r.parts[0].open == 0 && r.parts[0].unused == "2" && r.parts[0].unusedReason == "Kabel war in Ordnung")
+        #expect(r.nextStep?.issues.contains("REPAIR_MATERIAL_OPEN") != true)
+    }
+
     @Test func stepsMaterialAndTransferCountImmediately() async throws {
         let rig = try await rig(repairJSON(status: "diagnosis", transitions: [["to": "in_repair", "issues": []]], diagnosis: "Kabel gebrochen", parts: Self.planned)), now = rig.clock.now
         await rig.server.respond { _ in throw Lost() }

@@ -47,6 +47,8 @@ Einrichtung und Auswertungen bleiben der Weboberfläche vorbehalten. Dokumente l
 
 **Materialanforderung** (Menü 9 „Materialbedarf“ und 10 „Material anfordern“, Kürzel MF und MN): Kunde und Gerät wählen, dann Artikelnummer, Enter, Menge, Enter. Was keine Nummer hat, bleibt freier Text und bekommt seinen Artikel später mit Enter auf der Position. Am Ticket zeigt jede Zeile ihren Stand, und F10 führt den nächsten Schritt aus: Besorgen, Bestellen, Wareneingang, Übergeben, Ticket lösen. Steht mehr als eines an, liegt der Rest hinter F9. An jedem anderen Ticket ergänzt F9 „Material anfordern“ Positionen.
 
+**Teile einer Reparatur:** Enter auf einem Teil fragt „Verwendet“ oder „Nicht verwendet“. „Verwendet“ bucht ohne weitere Fragen, nur Einzelstücke und Chargen zeigt die Maske. „Nicht verwendet“ verlangt eine Begründung und bucht das Teil ins Ersatzteillager. F3 „Teile verwendet“ setzt alles Bereitliegende auf einmal.
+
 **Bedarf am Serviceauftrag:** F9 „Bedarf melden“ erfasst fehlende Teile. Unter „Material & Kosten“ steht jede Meldung mit Stand, Bestellung und Person. Enter öffnet die Bestellung, bestellt sofort oder verwirft.
 
 ## Kundenanzeige

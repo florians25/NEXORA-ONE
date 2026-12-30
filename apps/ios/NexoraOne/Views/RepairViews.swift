@@ -56,7 +56,7 @@ struct RepairsView: View {
 
 struct RepairView: View {
     fileprivate enum Sheet: Identifiable, Hashable {
-        case intake, findings, check, labor, photo, handover, status(Repair.Step), part(Product?), issue(Repair.Part, String), record(Repair.Check)
+        case intake, findings, check, labor, photo, handover, status(Repair.Step), part(Product?), issue(Repair.Part, String), unused(Repair.Part), record(Repair.Check)
         var id: Self { self }
     }
     @Environment(AppModel.self) private var model
@@ -94,6 +94,7 @@ struct RepairView: View {
                 case .labor: LaborView(repair: r)
                 case .part(let product): PlanPartView(repair: r, product: product)
                 case .issue(let part, let serial): IssuePartView(repair: r, part: part, serial: serial)
+                case .unused(let part): UnusedPartView(repair: r, part: part)
                 case .handover: RepairHandoverView(repair: r)
                 case .status(let step): RepairStepView(repair: r, step: step)
                 case .photo: PhotoCaptureView(asksForVisibility: true) { title, jpeg, visible, _ in await model.addPhoto(of: r, title: title, jpeg: jpeg, visible: visible) }
@@ -201,13 +202,26 @@ struct RepairView: View {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(part.name)
                     Text(L("repair.partState", Quantity.display(part.issued), Quantity.display(part.quantity), part.unit)).font(.caption).foregroundStyle(Color.secondary)
-                    if part.open <= 0 { StatusLabel(L("repair.partDone"), symbol: "checkmark.circle", color: Theme.good) }
+                    if part.open <= 0, (Quantity.decimal(part.quantity) ?? 0) > 0 { StatusLabel(L("repair.partDone"), symbol: "checkmark.circle", color: Theme.good) }
                     else if (Quantity.decimal(part.missing) ?? 0) > 0 { StatusLabel(L("repair.partsMissing"), symbol: "shippingbox", color: Theme.wait) }
-                    if open, part.open > 0 { Button(L("repair.issuePart")) { sheet = .issue(part, "") }.buttonStyle(.bordered).disabled(!r.approval.authorised) }
+                    if let unused = Quantity.decimal(part.unused ?? ""), unused > 0 { Text(L("repair.partUnused", Quantity.display(part.unused ?? ""), part.unit, part.unusedReason ?? "")).font(.caption).foregroundStyle(Color.secondary) }
+                    if open, model.workspace?.snapshot.may("stock.write") == true, (Quantity.decimal(part.quantity) ?? 0) > 0 {
+                        HStack {
+                            if part.open > 0 { Button(L("repair.issuePart")) { use(part, r) }.prominent().disabled(!r.approval.authorised || isWorking) }
+                            Button(L("repair.leaveUnused")) { sheet = .unused(part) }.buttonStyle(.bordered).disabled(isWorking)
+                        }
+                    }
                 }
             }
             if open, model.workspace?.snapshot.may("stock.write") == true { Button(L("repair.addPart"), systemImage: "plus") { sheet = .part(nil) } }
         }
+    }
+
+    /// Liegt alles an einem Platz bereit, genügt der Tipp; sonst fragt die Maske nach
+    private func use(_ part: Repair.Part, _ r: Repair) {
+        guard (try? model.workspace?.use(part, in: r, at: .now)) != nil else { sheet = .issue(part, ""); return }
+        isWorking = true
+        Task { _ = await model.submit { w, now in try w.use(part, in: r, at: now) }; isWorking = false }
     }
 
     private func labor(_ r: Repair, _ open: Bool) -> some View {
@@ -720,6 +734,37 @@ private struct PlanPartView: View {
             guard let product else { return }
             let (r, quantity) = (repair, quantity)
             if await model.submit({ w, now in try w.plan(product, quantity: quantity, for: r, at: now) }) != nil { dismiss() }
+        }
+    }
+}
+
+/// Nicht gebrauchtes Teil: Menge und ausführliche Begründung
+private struct UnusedPartView: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+    @State private var quantity: String
+    @State private var reason = ""
+    @State private var serials = ""
+    private let repair: Repair
+    private let part: Repair.Part
+
+    init(repair: Repair, part: Repair.Part) {
+        (self.repair, self.part) = (repair, part)
+        _quantity = State(initialValue: part.open > 0 ? "\(part.open)" : Quantity.editable(part.issued))
+    }
+    private var asksSerials: Bool { part.tracking == .serial && (Quantity.decimal(part.issued) ?? 0) > 1 }
+    var body: some View {
+        Form {
+            Section {
+                LabeledContent(L("material.product"), value: part.name)
+                Field(L("repair.unusedReason"), text: $reason, axis: .vertical).lineLimit(3...8)
+            } footer: { Text(L("repair.unusedHint")) }
+            if (Quantity.decimal(part.quantity) ?? 0) > 1 { HStack { Text("\(L("material.quantity")) (\(part.unit))"); TextField(L("material.quantity"), text: $quantity).keyboardType(.decimalPad).multilineTextAlignment(.trailing) } }
+            if asksSerials { Field(L("repair.unusedSerials"), text: $serials).textInputAutocapitalization(.characters).autocorrectionDisabled() }
+        }
+        .sheetActions(L("repair.leaveUnused"), isValid: reason.trimmingCharacters(in: .whitespacesAndNewlines).count >= Workspace.reasonLength) {
+            let (r, part, quantity, reason) = (repair, part, quantity, reason), list = asksSerials ? serials.split(whereSeparator: { " ,;\n".contains($0) }).map(String.init) : []
+            if await model.submit({ w, now in try w.leaveUnused(part, in: r, quantity: quantity, reason: reason, serials: list, at: now) }) != nil { dismiss() }
         }
     }
 }

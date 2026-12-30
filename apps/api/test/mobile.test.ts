@@ -345,6 +345,11 @@ describe("Werkstatt und Lager ohne Verbindung", () => {
     const issue = { operationId: randomUUID(), quantity: "1", locationId: now.sources[0].locationId ?? place.locationId };
     for (let i = 0; i < 2; i++) expect((await phone.call("POST", `${R}/repair-parts/${part.id}/issue`, issue)).status).toBe(201);
     expect((await mine(phone, repair.id)).parts[0].issued).toBe("1.000");
+    // Zweites Teil: geplant, dann doch nicht verwendet
+    const extra = catalog.products.find((x: any) => x.id !== product.id && x.tracking === "none" && x.balances.some(usable)), unneeded = await twice("repair.part", { productId: extra.id, quantity: "1" }, { target: repair.id });
+    expect((await op(phone, "repair.part_unused", { reason: "kurz" }, { target: unneeded.id })).status).toBe(422);
+    await twice("repair.part_unused", { reason: "Sicherung war in Ordnung" }, { target: unneeded.id });
+    expect((await mine(phone, repair.id)).parts.find((x: any) => x.id === unneeded.id)).toMatchObject({ quantity: "0.000", unused: "1.000", unusedReason: "Sicherung war in Ordnung" });
 
     const check = await twice("repair.checks", { items: [{ title: "Spannung", phase: "quality", unit: "V", minValue: "11.5", maxValue: "12.5" }] }, { target: repair.id });
     expect((await phone.call("GET", `${R}/repair-checks/${check.id}`)).body).toMatchObject({ id: check.id, result: "open", measured: null });

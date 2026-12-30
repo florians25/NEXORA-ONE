@@ -27,7 +27,7 @@ export async function repairsForDevice(c: Client, p: Principal): Promise<{ repai
   };
   const checks = await per(`SELECT order_id AS repair, id, version, phase, title, required, unit, min_value::text AS "minValue", max_value::text AS "maxValue", measured::text, result, note, done_by_name AS "doneBy" FROM repair_check WHERE order_id = ANY($1) ORDER BY phase, position, created_at, id`);
   const labor = await per(`SELECT l.order_id AS repair, l.id, u.display_name AS "userName", l.kind, l.description, l.work_on::text AS "workOn", l.minutes FROM repair_labor l JOIN app_user u ON u.id = l.user_id WHERE l.order_id = ANY($1) ORDER BY l.work_on, l.created_at, l.id`);
-  const parts = await per(`SELECT order_id AS repair, id, product_id AS "productId", product_number AS "productNumber", tracking, name, unit, quantity::text, reserved::text, issued::text, greatest(quantity - issued - reserved, 0)::text AS missing FROM repair_part_state WHERE order_id = ANY($1) ORDER BY name, id`);
+  const parts = await per(`SELECT order_id AS repair, id, product_id AS "productId", product_number AS "productNumber", tracking, name, unit, quantity::text, reserved::text, issued::text, greatest(quantity - issued - reserved, 0)::text AS missing, unused::text, unused_reason AS "unusedReason" FROM repair_part_state WHERE order_id = ANY($1) ORDER BY name, id`);
   // Zurückgelegte Teile liegen an einem bestimmten Platz; ohne Verbindung schlägt die App genau diesen vor
   const reserved = await per(
     `SELECT r.repair_order_id AS repair, r.product_id AS "productId", r.location_id AS "locationId", l.code || ' · ' || l.name AS location, s.number AS serial, b.number AS batch, r.open_quantity::text AS quantity, true AS reserved

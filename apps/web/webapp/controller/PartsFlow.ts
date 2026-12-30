@@ -24,12 +24,14 @@ interface Purchase { id: string; number: string; status: string; supplierName: s
 interface Line {
 	origin: { type: "repair" | "order" | "service_order"; id: string; number: string }; productId: string; productNumber: string; name: string; unit: string;
 	quantity: string; reserved: string; done: string; missing: string; requestIds: string[]; requested: string; asked: boolean; purchases: Purchase[]; stage: Stage;
+	/** Nur bei Reparaturen: mit Begründung nicht verwendet */
+	unused?: string; unusedReason?: string;
 	/** Nur bei Kundenaufträgen */
 	salesItemId?: string; open?: string; planned?: string; available?: string; uncovered?: string; serials?: string[];
 }
 interface Offer { id: string; name: string; quantity: string; unit: string; supplierId: string | null; offers: { supplierId: string; name: string; price: string; leadDays: number | null }[] }
 /** Was die Reparaturseite beisteuert: Planung und Einzelentnahme gehören zu ihr. */
-export interface RepairPartsHost { parts: () => Part[]; add: () => void; issue: (x: Part) => void; edit: (x: Part) => void; cover: (x: Part) => void; label: (x: Part) => void }
+export interface RepairPartsHost { parts: () => Part[]; add: () => void; issue: (x: Part) => void; use: (x: Part) => void; unused: (x: Part) => void; edit: (x: Part) => void; cover: (x: Part) => void; label: (x: Part) => void }
 export interface FlowSource { kind: "repair" | "ticket" | "order"; id: string; editable: boolean }
 
 const STEPS: Record<Stage, number> = { missing: 0, requested: 0, draft: 0, ordered: 1, ready: 2, done: 4 };
@@ -77,7 +79,7 @@ export default class PartsFlow {
 			mayReceive: stock && receivable.length > 0, receiveText: this.text("pf.receive"),
 			mayFinish: write && stock && ready.length > 0 && (!repair || this.may("repair.write")), finishText: this.text(repair ? "pf.issueAll" : sale ? "pf.deliver" : "pf.handOver", [count(ready.length)]),
 			// Am Auftrag steht der nächste Schritt schon hervorgehoben im Kopf
-			calm: sale, title: this.text(sale ? "pf.goods" : "pf.title"),
+			calm: sale, wide: repair, title: this.text(sale ? "pf.goods" : "pf.title"),
 			mayAdd: !sale && write && stock && (repair ? this.may("repair.write") : this.may("sales.write"))
 		});
 	}
@@ -90,21 +92,25 @@ export default class PartsFlow {
 		const inStock = l.stage === "missing" && positive(l.available ?? "0") && Number(l.available) >= Number(l.missing);
 		const due = l.purchases.map((x) => x.expectedOn).filter((x): x is string => !!x).sort()[0];
 		const part = positive(l.done) && l.stage !== "done" ? this.text("pf.part.done", [n(l.done)]) : "", here = positive(l.reserved) && l.stage !== "ready" ? this.text("pf.part.here", [n(l.reserved)]) : "";
-		const now = { done: this.text("pf.at.done"), ready: this.text("pf.at.ready", [n(l.reserved)]), ordered: due ? this.text("pf.at.expected", [n(l.missing), orderFormatter.day(due)]) : this.text("pf.at.ordered", [n(l.missing)]), draft: this.text("pf.at.draft", [n(l.missing)]), requested: this.text(l.asked ? "pf.at.asked" : "pf.at.requested", [n(l.missing)]), missing: this.text(inStock ? "pf.at.available" : "pf.at.missing", [n(l.missing)]) }[l.stage];
+		const dropped = positive(l.unused ?? "0") ? this.text("pf.unused", [n(l.unused!), l.unusedReason ?? ""]) : "";
+		const now = { done: positive(l.quantity) ? this.text(l.origin.type === "repair" ? "pf.at.used" : "pf.at.done") : "", ready: this.text("pf.at.ready", [n(l.reserved)]), ordered: due ? this.text("pf.at.expected", [n(l.missing), orderFormatter.day(due)]) : this.text("pf.at.ordered", [n(l.missing)]), draft: this.text("pf.at.draft", [n(l.missing)]), requested: this.text(l.asked ? "pf.at.asked" : "pf.at.requested", [n(l.missing)]), missing: this.text(inStock ? "pf.at.available" : "pf.at.missing", [n(l.missing)]) }[l.stage];
 		return {
-			...l, steps, quantityText: n(l.quantity), originText: this.source.kind === "ticket" ? l.origin.number : "", standing: [now, here, part].filter(Boolean).join(" · "),
+			...l, steps: positive(l.quantity) ? steps : [], unusedText: dropped, mayUnuse: positive(l.quantity) && !!this.repair && this.source.editable && this.may("repair.write") && this.may("stock.write"), quantityText: n(positive(l.quantity) ? l.quantity : l.unused ?? l.quantity), originText: this.source.kind === "ticket" ? l.origin.number : "", standing: [now, here, part].filter(Boolean).join(" · "),
 			standingState: { done: "Success", ready: "Success", ordered: "Information", draft: "Warning", requested: "Warning", missing: inStock ? "Information" : "Error" }[l.stage],
 			purchases: l.purchases.map((x) => ({ ...x, may: this.may("purchase.read"), text: [x.supplierName, x.status === "ordered" ? "" : this.view.text(`pur.po.${x.status}`)].filter(Boolean).join(" · ") })),
 			actionText: this.next(l), more: !!this.repair && this.source.editable && this.may("repair.write") && this.may("stock.write")
 		};
 	}
+	/** Alles da, zurückgelegt oder frei im Lager: ein Klick setzt das Teil auf verwendet */
+	private usable(l: Line) { return !!this.repair && this.source.editable && this.may("stock.write") && this.may("repair.write") && (l.stage === "ready" || (l.stage === "missing" && Number(l.available ?? 0) >= Number(l.missing))); }
 	/** Der eine nächste Schritt eines Teils */
 	private next(l: Line): string {
 		const write = this.source.editable, stock = this.may("stock.write");
 		if (l.stage === "requested" && l.requestIds.length && write && this.may("purchase.write")) return this.text("pf.do.order");
 		if (l.stage === "draft" && this.may("purchase.read")) return this.text("pf.do.open");
 		if (l.stage === "ordered" && stock) return this.text("pf.do.receive");
-		if (l.stage === "ready" && write && stock) return this.text(l.origin.type === "repair" ? "pf.do.issue" : l.origin.type === "order" ? (this.source.kind === "order" ? "pf.do.deliver" : "pf.do.handOver") : "pf.do.origin");
+		if (l.origin.type === "repair" && this.usable(l)) return this.text("pf.do.use");
+		if (l.stage === "ready" && write && stock) return this.text(l.origin.type === "repair" ? "pf.do.origin" : l.origin.type === "order" ? (this.source.kind === "order" ? "pf.do.deliver" : "pf.do.handOver") : "pf.do.origin");
 		if (l.stage === "missing" && write && stock) return this.text(l.origin.type === "repair" && this.repair ? "pf.do.cover" : l.origin.type === "order" ? (Number(l.available) >= Number(l.missing) ? "pf.do.reserve" : "pf.do.procure") : "pf.do.origin");
 		return "";
 	}
@@ -117,21 +123,22 @@ export default class PartsFlow {
 		if (l.stage === "requested") void this.buy(l.requestIds);
 		else if (l.stage === "draft") this.go("purchaseOrder", l.purchases[0].id);
 		else if (l.stage === "ordered") void this.receive(l.purchases.filter((x) => x.status === "ordered"));
-		else if (l.stage === "ready" && part) this.repair!.issue(part);
+		else if (part && this.usable(l)) this.repair!.use(part);
 		else if (l.stage === "ready" && l.origin.type === "order") void (this.source.kind === "order" ? this.deliver() : this.handOver([l.origin.id]));
 		else if (l.stage === "missing" && part) this.repair!.cover(part);
 		else if (l.stage === "missing" && l.origin.type === "order") void this.cover(l.origin.id);
 		else this.open(l);
 	}
+	onUnused(event: Button$PressEvent) { const part = this.part(this.line(event)); if (part) this.repair?.unused(part); }
 	onOrigin(event: { getSource(): Control }) { this.open(this.line(event)); }
 	private open(l: Line) { this.go({ repair: "repair", order: this.may("sales.read") ? "salesOrder" : "fulfilment", service_order: "order" }[l.origin.type], l.origin.id); }
 	onPurchase(event: { getSource(): Control }) { this.go("purchaseOrder", (event.getSource().getBindingContext("pf")!.getObject() as Purchase).id); }
 	onMore(event: Button$PressEvent) {
 		const source = event.getSource(), l = this.line(event), part = this.part(l), host = this.repair;
 		if (!part || !host) return;
-		const item = (key: string, press: () => void, icon: string) => new MenuItem({ text: this.text(key), icon, press });
+		const open = Number(l.quantity) - Number(l.done), item = (key: string, press: () => void, icon: string) => new MenuItem({ text: this.text(key), icon, press });
 		const menu = new Menu({ items: [
-			...(positive(l.reserved) && l.stage !== "ready" ? [item("pf.do.issue", () => host.issue(part), "sap-icon://wrench")] : []), item("pf.edit", () => host.edit(part), "sap-icon://edit"),
+			...(positive(l.reserved) && l.stage !== "ready" ? [item("pf.do.use", () => host.use(part), "sap-icon://accept")] : []), ...(open > 0 && (positive(l.reserved) || positive(l.available ?? "0")) ? [item("pf.do.issue", () => host.issue(part), "sap-icon://wrench")] : []), item("pf.edit", () => host.edit(part), "sap-icon://edit"),
 			...(positive(l.missing) ? [item("rep.cover", () => host.cover(part), "sap-icon://refresh")] : []), item("lbl.part", () => host.label(part), "sap-icon://print")
 		] });
 		menu.attachClosed(() => { setTimeout(() => { menu.destroy(); }, 0); });

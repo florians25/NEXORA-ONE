@@ -1,5 +1,5 @@
 import type { FastifyInstance } from "fastify";
-import { compare, FREE_BILLING, isPrice, isQuantity, isWhole, serialKey, subtract, type StockState } from "@nexora/domain";
+import { add, compare, FREE_BILLING, isPrice, isQuantity, isWhole, serialKey, subtract, type StockState } from "@nexora/domain";
 import type { Client, Database, Principal } from "../../db.ts";
 import { AppError } from "../../errors.ts";
 import { requirePrincipal } from "../auth.ts";
@@ -11,15 +11,16 @@ import {
 } from "../supply/core.ts";
 import { approval, documentOf, lockRepair, logEvent, releaseMaterial, requireOpen, touch, type RepairRow } from "./core.ts";
 import { loanPaper, savePaper } from "./papers.ts";
+import { partUnused, useParts, type Unused } from "./use-parts.ts";
 
 // Teile, Altteile, Gerätetausch und Leihgeräte. Bestand bewegt ausschließlich die Buchungsfunktion des Lagers.
 
-interface Part { id: string; version: number; order_id: string; product_id: string; name: string; quantity: string; reserved: string; issued: string; requested: string }
+export interface Part { id: string; version: number; order_id: string; product_id: string; name: string; quantity: string; reserved: string; issued: string; requested: string; unused: string }
 async function lockPart(c: Client, partId: string, ifMatch: string | undefined | null): Promise<{ part: Part; order: RepairRow }> {
   const orderId = (await c.query("SELECT order_id FROM repair_part WHERE id = $1", [partId])).rows[0]?.order_id;
   if (!orderId) throw new AppError(404, "NOT_FOUND");
   const order = await lockRepair(c, orderId, null);
-  const part = (await c.query("SELECT id, version, order_id, product_id, name, quantity::text, reserved::text, issued::text, requested::text FROM repair_part_state WHERE id = $1", [partId])).rows[0] as Part;
+  const part = (await c.query("SELECT id, version, order_id, product_id, name, quantity::text, reserved::text, issued::text, requested::text, unused::text FROM repair_part_state WHERE id = $1", [partId])).rows[0] as Part;
   if (ifMatch !== null) assertVersion(ifMatch, part.version);
   requireOpen(order);
   return { part, order };
@@ -50,7 +51,9 @@ export async function planPart(c: Client, p: Principal, order: RepairRow, b: { p
   if (!product.stocked) throw new AppError(409, "PRODUCT_NOT_STOCKED");
   wholeForSerial(product, b.quantity);
   if (b.unitPrice !== undefined) { requirePermission(p, "sales.write"); if (!isPrice(b.unitPrice)) throw invalid("unitPrice"); }
-  const { rows } = await c.query("INSERT INTO repair_part (tenant_id, order_id, product_id, name, unit, quantity, unit_price) VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING id", [p.tenantId, order.id, product.id, product.name, product.unit, b.quantity, b.unitPrice ?? product.sales_price]);
+  // Ein zuvor nicht verwendetes Teil wird doch gebraucht: dieselbe Zeile gilt wieder
+  const again = (await c.query("UPDATE repair_part SET quantity = $3, unused = 0, unused_reason = '', unused_at = NULL, unit_price = coalesce($4, unit_price) WHERE order_id = $1 AND product_id = $2 AND quantity = 0 RETURNING id", [order.id, product.id, b.quantity, b.unitPrice ?? null])).rows;
+  const rows = again.length ? again : (await c.query("INSERT INTO repair_part (tenant_id, order_id, product_id, name, unit, quantity, unit_price) VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING id", [p.tenantId, order.id, product.id, product.name, product.unit, b.quantity, b.unitPrice ?? product.sales_price])).rows;
   const covered = await coverPart(c, p, order, rows[0].id);
   await logEvent(c, p, order.id, "part", `Geplant: ${b.quantity} ${product.unit} ${product.name}`);
   return { id: rows[0].id, ...covered };
@@ -74,6 +77,17 @@ export async function issuePart(c: Client, p: Principal, order: RepairRow, part:
   });
   await logEvent(c, p, order.id, "part", `Entnommen: ${b.quantity} ${product.unit} ${product.name}`);
   return { movementIds: booked.map((m) => m.id), serialIds };
+}
+
+export const UNUSED_PROPS = { reason: noteSchema, quantity: quantitySchema, serials: serialsSchema } as const;
+/** Auch für die App: Wiederholungen mit derselben operationId sind unschädlich */
+export async function setUnused(c: Client, p: Principal, partId: string, b: Unused) {
+  requirePermission(p, "stock.write");
+  const { operationId, ...payload } = b;
+  return once(c, p, operationId, "repair.unused", { part: partId, ...payload }, async () => {
+    const { part, order } = await lockPart(c, partId, null), done = await partUnused(c, p, order, part, b);
+    return { ...done, version: await touch(c, order.id) };
+  });
 }
 
 export async function repairPartRoutes(app: FastifyInstance, { db }: { db: Database }) {
@@ -112,7 +126,7 @@ export async function repairPartRoutes(app: FastifyInstance, { db }: { db: Datab
     requirePermission(p, "stock.write");
     await db.asPrincipal(p, async (c) => {
       const { part, order } = await lockPart(c, idOf(req), req.headers["if-match"]);
-      if (compare(part.issued, "0") > 0 || (await c.query("SELECT 1 FROM repair_old_part WHERE part_id = $1", [part.id])).rowCount) throw new AppError(409, "REPAIR_MATERIAL_ISSUED");
+      if (compare(part.issued, "0") > 0 || compare(part.unused, "0") > 0 || (await c.query("SELECT 1 FROM repair_old_part WHERE part_id = $1", [part.id])).rowCount) throw new AppError(409, "REPAIR_MATERIAL_ISSUED");
       await releaseMaterial(c, p, order.id, part.product_id);
       await c.query("DELETE FROM repair_part WHERE id = $1", [part.id]);
       await touch(c, order.id);
@@ -146,6 +160,22 @@ export async function repairPartRoutes(app: FastifyInstance, { db }: { db: Datab
       return { ...done, version: await touch(c, order.id) };
     })));
   });
+  app.post("/api/v1/repair-parts/:id/use", {
+    config: write, schema: meta("Teil auf verwendet setzen: entnimmt den offenen Rest von selbst aus dem Zurückgelegten oder freiem Bestand. 409 PARTS_NOT_READY, wenn nichts da ist", { params: idParams, body: op({ quantity: quantitySchema }) }),
+  }, async (req, reply) => {
+    const p = requirePrincipal(req), { operationId, quantity } = req.body as { operationId: string; quantity?: string };
+    requirePermission(p, "stock.write");
+    return reply.code(201).send(await db.asPrincipal(p, (c) => once(c, p, operationId, "repair.use", { part: idOf(req), quantity: quantity ?? null }, async () => {
+      const { part, order } = await lockPart(c, idOf(req), null), done = await useParts(c, p, order, operationId, { partId: part.id, quantity });
+      return { quantity: done.reduce((n, x) => add(n, x.quantity), "0"), serials: done.flatMap((x) => x.serials), version: await touch(c, order.id) };
+    })));
+  });
+  app.post("/api/v1/repair-parts/:id/unused", {
+    config: write, schema: meta("Teil auf nicht verwendet setzen: Begründung ab 10 Zeichen, Ware geht ins Ersatzteillager, wird nicht berechnet", { params: idParams, body: op(UNUSED_PROPS, ["reason"]) }),
+  }, async (req, reply) => {
+    const p = requirePrincipal(req), b = req.body as Unused;
+    return reply.code(201).send(await db.asPrincipal(p, (c) => setUnused(c, p, idOf(req), b)));
+  });
   app.post("/api/v1/repairs/:id/parts/issue-ready", {
     config: write, schema: meta("Alles entnehmen, was für die Reparatur bereitliegt, in einem Schritt; die operationId macht Wiederholungen unschädlich", { params: idParams, body: op({}) }),
   }, async (req, reply) => {
@@ -154,15 +184,8 @@ export async function repairPartRoutes(app: FastifyInstance, { db }: { db: Datab
     return reply.code(201).send(await db.asPrincipal(p, (c) => once(c, p, operationId, "repair.issue_ready", { order: idOf(req) }, async () => {
       const order = await lockRepair(c, idOf(req), null);
       requireOpen(order);
-      const ready = (await c.query(
-        `SELECT s.id AS part, r.location_id, b.number AS batch, sum(r.open_quantity)::text AS quantity, array_remove(array_agg(n.number ORDER BY n.number), NULL) AS serials FROM repair_part_state s JOIN stock_reservation r ON r.repair_order_id = s.order_id AND r.product_id = s.product_id AND r.open_quantity > 0
-         LEFT JOIN stock_serial n ON n.id = r.serial_id LEFT JOIN stock_batch b ON b.id = r.batch_id WHERE s.order_id = $1 GROUP BY s.id, s.name, r.location_id, b.number ORDER BY s.name, s.id, r.location_id, b.number`, [order.id])).rows;
-      if (!ready.length) throw new AppError(409, "PARTS_NOT_READY");
-      for (const [i, r] of ready.entries()) {
-        const { part } = await lockPart(c, r.part, null);
-        await issuePart(c, p, order, part, { operationId: `${operationId}:${i}`, quantity: r.quantity, locationId: r.location_id, ...(r.serials.length ? { serials: r.serials } : {}), ...(r.batch ? { batch: { number: r.batch } } : {}) });
-      }
-      return { issued: ready.length, version: await touch(c, order.id) };
+      const done = await useParts(c, p, order, operationId);
+      return { issued: done.length, version: await touch(c, order.id) };
     })));
   });
   app.post("/api/v1/repairs/:id/parts/return", {

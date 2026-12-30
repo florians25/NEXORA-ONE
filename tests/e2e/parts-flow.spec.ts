@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
-import { choose, expectClean, login, mask, openSection, popinRules, unique, watch } from "./helpers.ts";
+import { choose, expectClean, login, mask, openSection, popinRules, unique, watch, problems } from "./helpers.ts";
 
 watch();
 
@@ -84,9 +84,25 @@ test("Reparatur: Teile stehen mit Stand und nächstem Schritt in einem eigenen R
   await mask(page, /^Wareneingang/).getByRole("button", { name: /Buchen/ }).click();
   await mask(page, /^Etiketten drucken/).getByRole("button", { name: "Abbrechen" }).click();
   await expect(row(page, name)).toContainText("1 Stück bereit");
-  await page.getByRole("button", { name: "Bereitliegendes einbauen (1)" }).click();
-  await expect(row(page, name)).toContainText("erledigt");
+  await page.getByRole("button", { name: "Alle verwendet (1)" }).click();
+  await expect(row(page, name)).toContainText("verwendet");
   await expect(page.getByRole("heading", { name: "Entnahmen und Rückgaben" })).toBeVisible();
   await shot(page, "repair-done");
+
+  // Doch nicht gebraucht: nur mit ausführlicher Begründung, dann ins Ersatzteillager
+  const parts = page.locator("[id$=partsFlow]"), unused = parts.getByRole("button", { name: /^Nicht verwendet/ }); // Schaltflächen stehen auf schmalen Seiten in einer eigenen Zeile
+  await unused.click();
+  const back = mask(page, `Nicht verwendet: ${name}`), reason = back.getByRole("textbox", { name: /Begründung/ });
+  await reason.fill("zu kurz");
+  await back.getByRole("button", { name: "Ins Ersatzteillager buchen" }).click();
+  await expect(reason).toHaveAttribute("aria-invalid", "true");
+  expect(problems.get(page)!.splice(0)).toEqual([expect.stringMatching(/^422 .*\/unused$/)]);
+  await reason.fill("Alter Lüfter war nur verstaubt");
+  await shot(page, "repair-unused-mask");
+  await back.getByRole("button", { name: "Ins Ersatzteillager buchen" }).click();
+  await expect(row(page, name)).toContainText("1 Stück nicht verwendet: Alter Lüfter war nur verstaubt");
+  await expect(unused).toHaveCount(0);
+  await accessible(page);
+  await shot(page, "repair-unused");
   await expectClean(page);
 });

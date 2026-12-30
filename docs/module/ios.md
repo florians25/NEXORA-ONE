@@ -32,7 +32,7 @@ Auf einem echten Gerät lief die App noch nicht.
 | Schnellerfassung | Kunde, Ticket, Auftrag, Gerät |
 | Scannen | Etikett, Seriennummer, Ticket-, Auftrags- oder Artikelnummer und Lagerort öffnen das passende Objekt; Eingabe von Hand oder mit Handscanner |
 | Fremdgeräte | Annahme mit neuem Kunden, Geräteakte und Ticket in einem Schritt, auch ohne Verbindung; Hinweis auf bekannte Kunden, sobald Telefon oder E-Mail eingegeben ist |
-| Werkstatt | Übersicht nach Status, Annahme am Tresen, zu einem Gerät oder aus einem Ticket; Befund, Prüfungen mit Messwert, Arbeitszeit, Teile planen und entnehmen, Fotos, nächster Schritt mit fehlenden Angaben, Übergabe mit Unterschrift, Belege als PDF |
+| Werkstatt | Übersicht nach Status, Annahme am Tresen, zu einem Gerät oder aus einem Ticket; Befund, Prüfungen mit Messwert, Arbeitszeit, Teile planen, auf verwendet oder mit Begründung auf nicht verwendet setzen, Fotos, nächster Schritt mit fehlenden Angaben, Übergabe mit Unterschrift, Belege als PDF |
 | Serien-Scan | Lagerplatz setzen oder nächster Schritt für viele Geräte, ein Scan je Gerät |
 | Kostenvoranschlag | Aus Zeit, Teilen und Kosten vorschlagen lassen, Zeilen ändern und ausstellen; an der Reparatur ansehen, vor Ort unterschreiben lassen, Link zum Unterschreiben weitergeben, unterschriebene Fassung öffnen und teilen; nur mit Verbindung. Angebote werden bewusst nur im Web, im Portal oder per Link unterschrieben |
 | RMA, Altteile und Leihgeräte | An der Reparatur: Vorgang beim Hersteller anlegen und fortschreiben, Begleitschein, Gutschrift des Lieferanten verknüpfen (mit Einsicht in den Einkauf); Altteil mit Verbleib, Rücksendefrist und Pfand erfassen und abschließen; eigenes Gerät ausgeben und zurücknehmen, Leihschein; nur mit Verbindung |

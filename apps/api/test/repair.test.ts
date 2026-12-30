@@ -479,6 +479,72 @@ describe("Teile und Geräte", () => {
     expect([a.requested, b.requested]).toEqual(["2.000", "1.000"]);
   });
 
+  test("Teile des Voranschlags: verwendet per Klick, nicht verwendet mit Begründung ins Ersatzteillager und nicht auf die Rechnung", async () => {
+    const [used, spare, none] = [await product(), await product(), await product()];
+    await opening(used, "1"); await opening(spare, "2");
+    const id = await diagnosed();
+    await estimate(id, [[used, "1"], [spare, "2"], [none, "1"]].map(([productId, quantity]) => ({ productId, quantity, unitPrice: "40" })));
+    const sent = (await load(id)).estimates[0];
+    const part = async (productId: string) => (await load(id)).parts.find((x: Json) => x.productId === productId);
+    const use = async (productId: string, more: object = {}) => post(tech, `repair-parts/${(await part(productId)).id}/use`, { operationId: randomUUID(), ...more });
+    const drop = async (productId: string, more: object = {}) => post(tech, `repair-parts/${(await part(productId)).id}/unused`, { operationId: randomUUID(), reason: "Fehler lag am Kabel, Teil war nicht nötig", ...more });
+    await ok(tech.call("POST", `${R}/repair-estimates/${sent.id}/decision`, { decision: "accept", name: "Mara Linden", channel: "phone", sha256: sent.sha256 }), 200);
+
+    const operationId = randomUUID(), first = await ok(use(used, { operationId }));
+    expect(first.quantity).toMatch(/^1/);
+    expect(await ok(use(used, { operationId }))).toEqual(first);
+    expect(await part(used)).toMatchObject({ quantity: "1.000", issued: "1.000", unused: "0.000" });
+    expect(await code(use(used))).toEqual([409, "PART_DONE"]);
+    expect(await code(use(none))).toEqual([409, "PARTS_NOT_READY"]);
+
+    // Ohne ausführliche Begründung geht nichts zurück
+    expect((await drop(spare, { reason: "unnötig" })).body.error.details).toMatchObject([{ target: "reason", code: "REASON_TOO_SHORT" }]);
+    // Ein Stück verwendet und eines nicht: Das zweite wandert ins neu angelegte Ersatzteillager
+    await ok(use(spare, { quantity: "1" }));
+    const gone = await ok(drop(spare));
+    expect(gone).toMatchObject({ quantity: "1.000", location: "ERSATZTEILE · Ersatzteillager", onOrder: false });
+    const at = (productId: string) => all("SELECT l.name, b.state, b.quantity::text AS quantity FROM stock_balance b JOIN stock_location l ON l.id = b.location_id WHERE b.product_id = $1 AND b.quantity > 0", [productId]);
+    expect(await at(spare)).toEqual([{ name: "Ersatzteillager", state: "available", quantity: "1.000" }]);
+    expect(await part(spare)).toMatchObject({ quantity: "1.000", issued: "1.000", reserved: "0.000", unused: "1.000", unusedReason: "Fehler lag am Kabel, Teil war nicht nötig" });
+    // Was noch nicht da ist, wird nicht mehr bestellt
+    expect(await ok(drop(none))).toMatchObject({ location: null });
+    expect(await one("SELECT status FROM purchase_request WHERE repair_order_id = $1 AND product_id = $2", [id, none])).toEqual({ status: "cancelled" });
+    expect((await load(id)).open.material).toBe(0);
+    // Auch ein schon entnommenes Teil lässt sich noch zurückgeben
+    await ok(drop(used));
+    expect(await at(used)).toEqual([{ name: "Ersatzteillager", state: "available", quantity: "1.000" }]);
+
+    await ok(patch(id, { workSummary: "Kabel getauscht" }), 200);
+    await ok(status(id, "in_repair"), 200);
+    await ok(status(id, "quality"), 200); await ok(status(id, "ready"), 200);
+    expect((await billed(id)).filter((x) => x.source === "repair_part")).toEqual([{ name: expect.any(String), net: "40.00", status: "open", source: "repair_part", key: "g0" }]);
+    expect((await load(id)).events.filter((e: Json) => e.note.startsWith("Nicht verwendet")).length).toBe(3);
+    // Das Kundenportal erfährt weder Lager noch Begründung
+    expect(JSON.stringify(await ok(mara.get(`${R}/portal/repairs/${id}`), 200))).not.toMatch(/Ersatzteillager|Fehler lag am Kabel/);
+  });
+
+  test("Einzelstücke: das zurückgelegte Exemplar wird verwendet, ein nicht verwendetes kommt mit seiner Nummer zurück; später doch gebraucht", async () => {
+    const part = await product("serial");
+    await opening(part, "2", { serials: ["VW-1", "VW-2"] });
+    const id = await diagnosed({ billing: "warranty" }), { id: line } = await ok(post(tech, `repairs/${id}/parts`, { productId: part, quantity: "2" }));
+    const done = await ok(post(tech, `repair-parts/${line}/use`, { operationId: randomUUID() }));
+    expect(done.serials.sort()).toEqual(["VW-1", "VW-2"]);
+    const drop = (more: object) => post(tech, `repair-parts/${line}/unused`, { operationId: randomUUID(), reason: "Zweites Modul doch nicht nötig", quantity: "1", ...more });
+    expect((await drop({})).status).toBe(422);
+    await ok(drop({ serials: ["VW-2"] }));
+    expect(await one("SELECT s.state, l.name FROM stock_serial s JOIN stock_location l ON l.id = s.location_id WHERE s.number = 'VW-2'")).toEqual({ state: "available", name: "Ersatzteillager" });
+    await ok(drop({}));
+    expect((await load(id)).parts[0]).toMatchObject({ quantity: "0.000", unused: "2.000", issued: "0.000" });
+    expect(await code(tech.call("DELETE", `${R}/repair-parts/${line}`, undefined, any))).toEqual([409, "REPAIR_MATERIAL_ISSUED"]);
+    // Doch gebraucht: dieselbe Zeile gilt wieder, der Bestand kommt aus dem Ersatzteillager
+    expect(await ok(post(tech, `repairs/${id}/parts`, { productId: part, quantity: "1" }))).toMatchObject({ id: line });
+    expect((await load(id)).parts[0]).toMatchObject({ quantity: "1.000", reserved: "1.000", unused: "0.000", unusedReason: "" });
+    // Der Ort ist in den Einstellungen gemerkt und wählbar
+    const settings = await ok(nord.get(`${R}/repair-settings`), 200);
+    expect(settings.spareLocationId).toBeTruthy();
+    expect((await nord.call("PATCH", `${R}/repair-settings`, { spareLocationId: randomUUID() }, any)).status).toBe(422);
+  });
+
   test("Fehlbestand wird bestellt; Entnahme aus dem Technikerlager, Rückgabe des unbenutzten Teils", async () => {
     const part = await product();
     await opening(part, "2", { toLocationId: van });

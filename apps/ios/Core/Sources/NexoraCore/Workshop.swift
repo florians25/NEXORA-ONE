@@ -17,6 +17,8 @@ public struct Repair: Codable, Sendable, Equatable, Identifiable {
     public struct Part: Codable, Sendable, Equatable, Hashable, Identifiable {
         public var id: ObjectID; public var productId: ObjectID; public var productNumber: String; public var tracking: Tracking; public var name: String; public var unit: String
         public var quantity: String; public var reserved: String; public var issued: String; public var missing: String
+        /// Mit Begründung nicht verwendet und im Ersatzteillager
+        public var unused: String?; public var unusedReason: String?
         public var open: Decimal { max(0, (Quantity.decimal(quantity) ?? 0) - (Quantity.decimal(issued) ?? 0)) }
     }
     public struct File: Codable, Sendable, Equatable, Identifiable { public var id: ObjectID; public var phase: String; public var customerVisible: Bool; public var fileName: String; public var mimeType: String?; public var scanStatus: String?; public var createdBy: String; public var createdAt: Date }

@@ -39407,6 +39407,117 @@
         }
       }
     },
+    "/api/v1/repair-parts/{id}/use": {
+      "post": {
+        "summary": "Teil auf verwendet setzen: entnimmt den offenen Rest von selbst aus dem Zurückgelegten oder freiem Bestand. 409 PARTS_NOT_READY, wenn nichts da ist",
+        "tags": [
+          "repair"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "operationId"
+                ],
+                "properties": {
+                  "operationId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "quantity": {
+                    "type": "string",
+                    "pattern": "^\\d{1,11}(\\.\\d{1,3})?$",
+                    "description": "Menge als Zeichenkette, bis zu drei Nachkommastellen"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/repair-parts/{id}/unused": {
+      "post": {
+        "summary": "Teil auf nicht verwendet setzen: Begründung ab 10 Zeichen, Ware geht ins Ersatzteillager, wird nicht berechnet",
+        "tags": [
+          "repair"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "operationId",
+                  "reason"
+                ],
+                "properties": {
+                  "operationId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "reason": {
+                    "type": "string",
+                    "maxLength": 2000
+                  },
+                  "quantity": {
+                    "type": "string",
+                    "pattern": "^\\d{1,11}(\\.\\d{1,3})?$",
+                    "description": "Menge als Zeichenkette, bis zu drei Nachkommastellen"
+                  },
+                  "serials": {
+                    "type": "array",
+                    "maxItems": 500,
+                    "items": {
+                      "type": "string",
+                      "maxLength": 100
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
     "/api/v1/repairs/{id}/parts/issue-ready": {
       "post": {
         "summary": "Alles entnehmen, was für die Reparatur bereitliegt, in einem Schritt; die operationId macht Wiederholungen unschädlich",
@@ -42410,6 +42521,13 @@
                       "agreed_plus",
                       "effort"
                     ]
+                  },
+                  "spareLocationId": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uuid"
                   },
                   "laborProductId": {
                     "type": [
@@ -58932,6 +59050,7 @@
                       "repair.check",
                       "repair.labor",
                       "repair.part",
+                      "repair.part_unused",
                       "repair.handover",
                       "count.scan",
                       "count.set",

@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { secretIssues, TICKET_STATUSES, WAIT_REASONS, type OrderChange, type RepairChange, type StatusChange, type WorktimeStamp } from "@nexora/domain";
 import type { Config } from "../../config.ts";
@@ -10,7 +11,7 @@ import { followUpOrder, FOLLOW_UP_BODY, NOTICE_BODY, tellFromTheRoad, type Follo
 import { lockRepair, touch } from "../repair/core.ts";
 import { handOver, HANDOVER_BODY, type Handover } from "../repair/handover.ts";
 import { addChecks, addLabor, recordCheck, REPAIR_BODIES, setRepairStatus, takeIn, updateRepair, type RepairInput, type TakeIn } from "../repair/orders.ts";
-import { planPart } from "../repair/parts.ts";
+import { planPart, setUnused, UNUSED_PROPS } from "../repair/parts.ts";
 import type { Stores } from "../communication/storage.ts";
 import { confirmationBody, confirmReport, createReport, type Confirmation } from "../reports.ts";
 import { instant, uuid } from "../rest.ts";
@@ -133,6 +134,11 @@ const ACTIONS: Record<string, Action> = {
     await touch(c, order.id);
     return { id: part.id };
   }, { also: "stock.write" }),
+  // Ziel ist das Teil
+  "repair.part_unused": repair({ type: "object", additionalProperties: false, required: ["reason"], properties: UNUSED_PROPS }, async ({ c, p }, { target, data }) => {
+    await setUnused(c, p, target!, { ...(data as { reason: string }), operationId: randomUUID() });
+    return { id: target! };
+  }),
   "repair.handover": repair(HANDOVER_BODY, async ({ c, p }, { target, ifMatch, data }) => ({ id: target!, etag: etag(await handOver(c, p, await lockRepair(c, target!, ifMatch), data as unknown as Handover)) })),
   // Zählen ist bewusst ohne ifMatch: Scans mehrerer Personen addieren sich, von Hand gesetzte Mengen vergleichen den gesehenen Wert
   "count.scan": { permission: "stock.write", target: true, schema: COUNT_SCAN_BODY, run: async ({ c, p }, { target, data }) => ({ id: await countScan(c, p, target!, data as unknown as CountScan) }) },
