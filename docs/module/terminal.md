@@ -49,6 +49,10 @@ F12 druckt jede Liste und jeden Vorgang: am Bildschirm, als PDF (nach `Dokumente
 
 Mahnungen gibt es nur als PDF vom Server.
 
+## Herunterladen
+
+Der Ablauf „DOS-Programm“ auf GitHub (Actions → Run workflow, Version eingeben) baut die EXE, startet sie auf einem echten Windows bis zur Anmeldung und legt danach das Release `dos-v…` an. Ohne den Haken „Release anlegen“ baut und prüft er nur.
+
 ## Bauen
 
 ```

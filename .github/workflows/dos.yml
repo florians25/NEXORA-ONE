@@ -1,0 +1,71 @@
+# Baut das DOS-Programm, startet es auf einem echten Windows und legt danach auf Wunsch ein Release an.
+# Von Hand starten: Actions → DOS-Programm → Run workflow. Das Kennzeichen beginnt mit "dos-v" und löst keinen Server-Release aus.
+name: DOS-Programm
+on:
+  workflow_dispatch:
+    inputs:
+      version: { description: "Version, zum Beispiel 0.1.0", required: true, default: "0.1.0" }
+      release: { description: "Release anlegen (sonst nur bauen und prüfen)", type: boolean, default: true }
+permissions: { contents: read }
+env: { IBM_TELEMETRY_DISABLED: "true" }
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env: { VERSION: "${{ inputs.version }}" }
+    steps:
+      - name: Version prüfen
+        run: '[[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::Bitte eine Version wie 0.1.0 angeben."; exit 1; }'
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - run: npm run build:exe -w @nexora/terminal
+      - name: Dateien bereitlegen
+        run: |
+          mkdir release && cp apps/terminal/dist/nexora-dos.exe release/ && cd release
+          zip -9 -q nexora-dos.zip nexora-dos.exe
+          sha256sum nexora-dos.exe nexora-dos.zip | tee SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        with: { name: nexora-dos, path: release, compression-level: 0 }
+  windows:
+    needs: build
+    runs-on: windows-latest
+    timeout-minutes: 15
+    env: { PYTHONUTF8: "1" }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: nexora-dos, path: release }
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.13" }
+      - run: pip install pywinpty==3.0.2
+      - run: python apps/terminal/test/windows/start.py release/nexora-dos.exe
+  release:
+    needs: [build, windows]
+    if: ${{ inputs.release }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions: { contents: write }
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: nexora-dos, path: release }
+      - name: Release anlegen
+        env: { VERSION: "${{ inputs.version }}", GH_TOKEN: "${{ github.token }}", GH_REPO: "${{ github.repository }}" }
+        run: |
+          cat > notes.md <<'TEXT'
+          Nexora One im DOS-Stil: blauer Hintergrund, weißer Text, nur mit der Tastatur. Mit Kasse, Belegdruck, Scan und Kundenanzeige.
+
+          **Herunterladen:** `nexora-dos.exe` (keine Installation nötig) oder dieselbe Datei als ZIP.
+
+          **Starten** in der Eingabeaufforderung, beim ersten Mal mit der Adresse des eigenen Servers:
+
+              nexora-dos.exe nexora.meine-firma.de
+              nexora-dos.exe --kasse
+              nexora-dos.exe --anzeige
+
+          Der Server muss auf dem Stand dieses Release oder neuer sein. Die EXE ist nicht signiert, Windows SmartScreen warnt deshalb. Automatisch geprüft ist der Start unter Windows bis zur Anmeldung, kein echter Drucker.
+
+          Anleitung: `docs/module/terminal.md`
+          TEXT
+          gh release create "dos-v$VERSION" release/* --target "$GITHUB_SHA" --prerelease --title "Nexora DOS $VERSION für Windows" --notes-file notes.md
