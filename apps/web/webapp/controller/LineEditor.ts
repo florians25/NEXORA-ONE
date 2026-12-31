@@ -262,8 +262,12 @@ export default abstract class LineEditor<Host extends OrderBase, Stored, Row ext
 	onNext = () => { this.focus(this.rows().length, 0); };
 	/** Setzt den Fokus nach dem Zeichnen: 0 Artikelnummer, 1 Menge */
 	private focus(at: number, field: number) {
+		// Wer in der Zwischenzeit schon in eine andere Zeile gegangen ist, behält seinen Platz; sonst landet die Eingabe im falschen Feld
+		const before = document.activeElement?.id, table = this.host.byId("lines") as Table;
 		setTimeout(() => {
-			const item = (this.host.byId("lines") as Table).getItems().at(at) as ColumnListItem | undefined;
+			const items = table.getItems(), item = items.at(at) as ColumnListItem | undefined, active = document.activeElement;
+			const other = active instanceof HTMLInputElement && active.id !== before && items.some((x, i) => i !== at && i < items.length - 1 && x.getDomRef()?.contains(active));
+			if (other) return;
 			const input = item?.getCells().filter((x) => x.isA("sap.m.InputBase"))[field] as InputBase | undefined;
 			if (!input?.getDomRef()) return;
 			input.focus();

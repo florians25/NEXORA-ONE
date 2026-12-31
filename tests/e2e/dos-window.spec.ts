@@ -33,12 +33,12 @@ test("DOS-Programm im eigenen Fenster: anmelden, bedienen, größer stellen, sch
   for (let i = 0; i < 10; i++) await page.keyboard.press("Backspace");
   await type("inhaber@nordlicht.example"); await type(PASSWORD);
   await see("Hauptmenü"); await see("Kim Petersen");
-  await type("21"); await see("Seriennummer");
+  await type("21"); await see("Serien-Nr");
   // F5 lädt nicht die Seite neu, sondern die Liste
-  await page.keyboard.press("F5"); await see("Seriennummer");
+  await page.keyboard.press("F5"); await see("Serien-Nr");
   const wide = (await shown()).split("\n")[0]!.length;
   await page.keyboard.press("Alt+="); await page.keyboard.press("Alt++"); await see(/Schrift \+1/);
-  expect((await shown()).split("\n")[0]!.length).toBeLessThan(wide);
+  await expect.poll(async () => (await shown()).split("\n")[0]!.length).toBeLessThan(wide);
   await page.keyboard.press("Escape"); await see("Hauptmenü");
   expect(faults).toEqual([]);
   await page.close();
