@@ -35,7 +35,7 @@ describe("Artikel", () => {
   it("legt einen unbekannten Artikel aus der Bestellung heraus an", async () => {
     await go("bn"); await p.press("Alpen", "ENTER", "F10"); if (p.text.includes("Bestellvorschläge übernehmen")) await p.press("ESC");
     await p.press("ZX-9000", "ENTER"); p.see("gibt es keinen Artikel", "J = Artikel anlegen"); await p.press("j"); p.see("Artikel anlegen", "ZX-9000", "Alpen Distribution");
-    await p.press("Klemmschiene"); await field("Verkaufspreis", "12"); await field("Einkaufspreis", "7,5", "F10"); p.see("Klemmschiene"); await p.press("3", "ENTER", "ENTER", "F10"); p.see("Bestellung", "Klemmschiene");
+    await p.press("Klemmschiene"); await field("Verkaufspreis", "12"); await field("Einkaufspreis", "7,5", "F10"); p.see("Klemmschiene"); await p.press("3", "ENTER", "ENTER", "F10"); p.see("Bestellung"); await p.press("2"); p.see("Klemmschiene");
     const made = await first("Products", "Name eq 'Klemmschiene'"); expect(made.ManufacturerNumber).toBe("ZX-9000");
   });
 });
@@ -45,7 +45,7 @@ describe("Nachbestellen", () => {
     const a = await first("ProductList", "Name eq 'Netzteil lang 65 W'"); await go("ar"); await p.press(String(a.Number), "ENTER"); if (!p.text.includes(`Artikel ${String(a.Number)}`)) await p.press("ENTER");
     await p.press("n"); p.see("Nachbestellen: Netzteil lang 65 W"); expect(p.app.top).toBeInstanceOf(FormView); expect(p.text).toMatch(/\b10\b/); await p.press("F10");
     if (!/^Bestellung/.test(p.status)) await p.press("F10");
-    expect(p.status, p.text).toMatch(/^Bestellung \d{7}/); expect(p.text).toMatch(/Bestellt +10/);
+    expect(p.status, p.text).toMatch(/^Bestellung \d{7}/); expect(p.text).toMatch(/Bestellt\.+: 10/);
   });
   it("bestellt eine Bestellung noch einmal", async () => {
     const o = await first("PurchaseOrders", "Status ne 'draft'"); await go(`be ${String(o.Number)}`); await p.press("n"); p.see("noch einmal bei"); await p.press("j"); p.see("Entwurf"); expect(p.app.top!.title).not.toContain(String(o.Number));
@@ -64,7 +64,7 @@ describe("Reklamation", () => {
   };
   it("lehnt eine zu große Menge ab und fragt die Seriennummern", async () => {
     const d = await first("Deliveries", "Number eq '3500001'"); await go(`lf ${String(d.Number)}`); await p.press("r"); await field("Menge", "9", "F10"); p.see("Bitte eine Menge über 0 bis"); await p.press("ESC", "j");
-    await start("3500001", "2"); p.see("NVPL-40021, NVPL-40022");
+    await start("3500001", "2"); await p.press("2"); p.see("NVPL-40021, NVPL-40022");
   });
   it("führt von der Lieferung über die Entscheidung zum Lieferanten und mit einer Taste zur Ersatzbestellung", async () => {
     const { api } = p.app, any = { "if-match": "*" }, op = () => ({ operationId: crypto.randomUUID() }), product = await first("Products", "Name eq 'Netzteil kurz 65 W'"), supplier = (await api.get<{ value: { supplierId: string }[] }>(`/api/v1/products/${String(product.ID)}/suppliers`)).value[0]!.supplierId, partner = await first("BusinessPartners", "Name eq 'Bäckerei Lindental GmbH'"), store = await first("StockLocations", "Code eq 'HL'");

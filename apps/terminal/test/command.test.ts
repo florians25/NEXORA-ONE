@@ -73,10 +73,10 @@ describe("Lieferantenanfrage", () => {
   it("führt von der Anfrage über zwei Angebote zur Bestellung beim günstigeren", async () => {
     await go("la"); await p.press("F2", "Alpen", "ENTER", "Serverwerk", "ENTER");
     for (let i = 0; i < 8 && !p.focus.includes("1. Artikel"); i++) await p.press("ENTER");
-    await p.press("412012", "ENTER", "4", "F10"); p.see("Lieferantenanfrage", "Alpen Distribution", "Serverwerk Hosting");
+    await p.press("412012", "ENTER", "4", "F10"); p.see("Lieferantenanfrage"); await p.press("2"); p.see("Alpen Distribution", "Serverwerk Hosting");
     await p.press("F3", "j"); expect(p.status).toBe("Als angefragt festgehalten.");
     for (const [name, value] of [["Alpen", "210"], ["Serverwerk", "199,50"]] as const) { await p.press("F2"); await p.choose(name); for (let i = 0; i < 8 && !p.focus.includes("Monitor"); i++) await p.press("ENTER"); await p.press(value, "F10"); expect(p.status, p.text).toBe("Angebot festgehalten."); }
-    p.see("* 199,50", "210,00", "günstig"); await p.press("F3"); p.see("Serverwerk Hosting GmbH: 1 von 1 Positionen"); await p.press("j"); p.see("Bestellung", "199,50", "Entwurf");
+    p.see("* 199,50", "210,00", "günstig"); await p.press("F3"); p.see("Serverwerk Hosting GmbH: 1 von 1 Positionen"); await p.press("j"); p.see("Bestellung", "Entwurf"); await p.press("2"); p.see("199,50");
   });
 });
 
@@ -85,8 +85,8 @@ describe("Rahmenvertrag", () => {
     const supplier = await first("BusinessPartners", "IsSupplier eq true"), product = await first("ProductList", "Number eq '412012'");
     const made = await post<{ id: string }>("/api/v1/purchase/agreements", { supplierId: supplier.ID, validFrom: "2026-01-01", validTo: "2099-12-31", items: [{ productId: product.ID, quantity: "50", unitPrice: "180" }] }), a = await p.app.api.get<{ version: number; number: string }>(`/api/v1/purchase/agreements/${made.id}`);
     await post(`/api/v1/purchase/agreements/${made.id}/activate`, {}, a.version);
-    await go(`rv ${a.number}`); if (p.app.top instanceof ListView) await p.press("ENTER"); p.see(`Rahmenvertrag ${a.number}`, "Läuft"); expect(p.text).toMatch(/50\s+0\s+0\s+50/);
-    await p.press("F3"); for (let i = 0; i < 6 && !p.focus.includes("Monitor"); i++) await p.press("ENTER"); await p.press("20", "F10"); p.see("Bestellung", "180,00"); await p.press("ESC"); expect(p.text).toMatch(/50\s+20\s+0\s+30/);
+    await go(`rv ${a.number}`); if (p.app.top instanceof ListView) await p.press("ENTER"); p.see(`Rahmenvertrag ${a.number}`, "Läuft"); await p.press("2"); expect(p.text).toMatch(/50\s+0\s+0\s+50/);
+    await p.press("F3"); for (let i = 0; i < 6 && !p.focus.includes("Monitor"); i++) await p.press("ENTER"); await p.press("20", "F10"); p.see("Bestellung"); await p.press("2"); p.see("180,00"); await p.press("ESC"); expect(p.text).toMatch(/50\s+20\s+0\s+30/);
   });
 });
 
@@ -98,7 +98,7 @@ describe("Dokumente und Mahnungen", () => {
   it("zeigt einen Mahnlauf und seine Schreiben", async () => {
     const run = await post<{ number?: string }>("/api/v1/finance/dunning-runs", {}).catch(() => null);
     await go("ma"); p.see("Mahnläufe"); if (!run) { p.see("Noch kein Mahnlauf"); return; }
-    await p.press("ENTER"); p.see("Mahnlauf", "Vorschlag"); await p.press("2"); p.see("Fällig");
+    await p.press("ENTER"); p.see("Mahnlauf", "Vorschlag"); await p.press("3"); p.see("Fällig");
   });
 });
 

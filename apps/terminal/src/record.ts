@@ -6,11 +6,12 @@ import { printOut, type Original, type Printable } from "./output.ts";
 import { chars, fit, S, wrap, type Screen, type Style } from "./screen.ts";
 
 export type Fact = [label: string, value: string, tone?: Style] | null;
+interface Panel { title: string; facts: Fact[]; /** Angaben, die selten gebraucht werden: Sie stehen im letzten Reiter */ minor?: string[] }
 /** Bausteine einer Akte: Angaben in zwei Spalten, Felder nebeneinander, Text, Tabelle */
 export type Block =
-  | { panels: { title: string; facts: Fact[] }[] }
+  | { panels: Panel[] }
   | { /** Summen rechts unter einer Tabelle */ sum: [label: string, value: string, tone?: Style][] }
-  | { head: string }
+  | { head: string; /** Name des Reiters, wenn die Tabelle darunter einen eigenen bekommt */ tab?: string }
   | { facts: Fact[]; columns?: 1 | 2 }
   | { text: string; tone?: Style }
   | { table: { title: string; width: number; grow?: boolean; right?: boolean }[]; rows: string[][]; empty?: string; /** Zeilen lassen sich wählen und öffnen */ open?: (index: number, app: App) => unknown };
@@ -40,8 +41,8 @@ const filled = (f: Fact): f is NonNullable<Fact> => f !== null && f[1] !== "";
 const led = (label: string, width: number) => `${fit(label, Math.min(chars(label).length, width)).padEnd(width, ".")}: `;
 const LABEL = 14;
 /** Feste Maske wie im ERP der 80er: ohne Rahmen, ausgerichtet in zwei Spalten, jedes Feld immer am selben Platz */
-function panels(all: { title: string; facts: Fact[] }[], inner: number): Drawn[] {
-  const list = all.map((p) => ({ title: p.title.toUpperCase(), facts: p.facts.filter((f) => f !== null) })).filter((p) => p.facts.length), per = inner >= 84 ? 2 : 1, wide = Math.floor(inner / per), out: Drawn[] = [];
+function panels(all: { title: string; facts: Fact[] }[], inner: number, dense: boolean): Drawn[] {
+  const list = all.map((p) => ({ title: p.title.toUpperCase(), facts: p.facts.filter((f) => f !== null) })).filter((p) => p.facts.length), per = inner >= (dense ? 72 : 84) ? 2 : 1, wide = Math.floor(inner / per), out: Drawn[] = [];
   for (let i = 0; i < list.length; i += per) {
     const row = list.slice(i, i + per);
     if (i) out.push({ cells: [] });
@@ -50,13 +51,49 @@ function panels(all: { title: string; facts: Fact[] }[], inner: number): Drawn[]
   }
   return out;
 }
+/** Leere Felder weglassen, wenn die Maske sonst nicht auf den Schirm passt */
+const tight = (blocks: Block[]): Block[] => blocks.map((b) => ("panels" in b ? { panels: b.panels.map((p) => ({ ...p, facts: p.facts.filter(filled) })) } : b));
+const LAST = "Weiteres";
+/** Eine Maske soll ohne Blättern auf den Schirm passen: Tabellen bekommen einen eigenen Reiter, seltene Angaben den letzten, der Gesamtbetrag bleibt vorn. */
+export function arrange(d: RecordData): RecordData {
+  const rest: Panel[] = [], tabs = d.tabs.flatMap((t): Tab[] => {
+    if (!t.blocks.some((b) => "panels" in b)) return [t];
+    const front: Block[] = [], lists: Block[] = []; let name = "", rows = 0, count = 0, sums: [string, string, Style?][] = [];
+    for (let i = 0; i < t.blocks.length; i++) {
+      const b = t.blocks[i]!, next = t.blocks[i + 1];
+      if (!("head" in b && next && "table" in next)) { front.push(b); continue; }
+      name ||= b.tab ?? b.head; rows ||= next.rows.length; count++;
+      lists.push(b, next); i++;
+      while (t.blocks[i + 1] && !("head" in t.blocks[i + 1]!)) { const x = t.blocks[++i]!; lists.push(x); if ("sum" in x) sums = x.sum.filter(([label]) => !t.blocks.some((y) => "panels" in y && y.panels.some((p) => p.facts.some((f) => f?.[0] === label)))); }
+    }
+    const blocks = front.map((b): Block => {
+      if (!("panels" in b)) return b;
+      const main = b.panels.map((p) => { const facts = p.facts.filter((f) => f !== null), less = facts.filter((f) => p.minor?.includes(f[0]) && f[1]); if (less.length) rest.push({ title: p.title, facts: less }); return { title: p.title, facts: facts.filter((f) => !p.minor?.includes(f[0])) }; });
+      // Eine einzelne Summe gehört zur letzten Gruppe, sonst stehen Netto, Steuer und Gesamt für sich
+      const size = Math.max(0, ...sums.map((x) => x[1].length));
+      return { panels: sums.length === 1 ? main.map((p, n) => (n === main.length - 1 ? { ...p, facts: [...p.facts, sums[0]!] } : p)) : sums.length ? [...main, { title: "Summen", facts: sums.map(([label, value, tone]): Fact => [label, value.padStart(size), tone]) }] : main };
+    });
+    // Eine einzelne Tabelle braucht keine Überschrift, der Reiter nennt sie schon
+    return [{ name: t.name, blocks }, ...(lists.length ? [{ name: rows && count === 1 ? `${name} (${rows})` : name, blocks: count > 1 ? lists : lists.slice(1) }] : [])];
+  });
+  return { ...d, tabs: rest.length ? [...tabs, { name: LAST, blocks: [{ panels: rest }] }] : tabs };
+}
+/** Beschriftung der Reiter; wird es eng, entfallen erst die Anzahlen, dann werden die übrigen Namen kürzer. Der offene bleibt lesbar. */
+export function tabLine(names: string[], width: number, active: number): string[] {
+  const fits = (list: string[]) => list.reduce((n, x) => n + chars(x).length + 5, 0) <= width;
+  if (fits(names)) return names;
+  const bare = names.map((n) => n.replace(/ \([^)]*\)$/, "")), cut = (max: number) => bare.map((n, i) => (i === active || (i < 2 && max > 5) || chars(n).length <= max ? n : `${chars(n).slice(0, max - 1).join("").trimEnd()}.`));
+  let max = 24;
+  while (max > 3 && !fits(cut(max))) max--;
+  return cut(max);
+}
 export interface Drawn { cells: { x: number; text: string; style: Style }[]; pick?: () => unknown }
 /** Bausteine einer Akte als Bildschirmzeilen; auch für die Vorschau neben einer Liste */
-export function drawn(blocks: Block[], width: number, app: App): Drawn[] {
+export function drawn(blocks: Block[], width: number, app: App, dense = false): Drawn[] {
   const out: Drawn[] = [], inner = width - 4;
   for (const b of blocks) {
     if ("facts" in b && !b.facts.some(Boolean)) continue;
-    if ("panels" in b) out.push(...panels(b.panels, inner));
+    if ("panels" in b) out.push(...panels(b.panels, inner, dense));
     else if ("sum" in b) { out.push({ cells: [{ x: width - 35, text: "═".repeat(32), style: S.frame }] }); for (const [label, value, tone] of b.sum) out.push({ cells: [{ x: width - 35, text: led(label, 18), style: S.label }, { x: width - 15, text: fit(value, 12, "right"), style: tone ?? S.text }] }); }
     else if ("head" in b) { if (out.length) out.push({ cells: [] }); out.push({ cells: [{ x: 2, text: "─".repeat(inner), style: S.frame }, { x: 4, text: ` ${b.head.toUpperCase()} `, style: S.head }] }); }
     else if ("facts" in b) {
@@ -93,9 +130,13 @@ export class RecordView implements View {
     const st = this.data.status;
     if (st) s.put(s.width - chars(st.text).length - 5, 1, `[${st.text}]`, st.tone ?? S.strong);
     let x = 2;
-    this.data.tabs.forEach((t, i) => { const text = ` ${i + 1} ${t.name} `; s.put(x, 2, text, i === this.tab ? S.select : S.dim); x += chars(text).length + 1; });
+    tabLine(this.data.tabs.map((t) => t.name), s.width - 4, this.tab).forEach((name, i) => { const text = ` ${i + 1} ${name} `; s.put(x, 2, text, i === this.tab ? S.select : S.dim); x += chars(text).length + 1; });
     s.rule(0, 3, s.width, S.frame);
-    this.rows = drawn(this.data.tabs[this.tab]?.blocks ?? [], s.width, app); this.page = height - 4;
+    const blocks = this.data.tabs[this.tab]?.blocks ?? [];
+    this.rows = drawn(blocks, s.width, app); this.page = height - 4;
+    // Passt es nicht: erst leere Felder weglassen, dann Gruppen nebeneinander, zuletzt so viele Leerzeilen wie nötig
+    for (const dense of [false, true]) if (this.rows.length > this.page) this.rows = drawn(tight(blocks), s.width, app, dense);
+    for (let i = this.rows.length - 1; i >= 0 && this.rows.length > this.page; i--) if (!this.rows[i]!.cells.length) this.rows.splice(i, 1);
     const picks = this.rows.flatMap((r, i) => (r.pick ? [i] : []));
     this.at = Math.max(0, Math.min(this.at, picks.length - 1));
     const here = picks[this.at];
@@ -124,7 +165,7 @@ export class RecordView implements View {
     if (k.name === "b" && this.data?.flow) return openFlow(app, ...this.data.flow);
     if (k.name === "f12" && this.data) { const d = this.data; return printOut(app, d.forms?.length ? d.forms : [{ name: d.title, paper: () => overview(d) }], d.originals); }
     if (k.name === "f9" && this.data?.more?.length) { const m = await app.choose("Mehr", this.data.more.map((x) => ({ label: x.label, hint: x.hint ?? "", value: x }))); if (m) await m.run(this, app); return; }
-    if (k.name === "enter") { await picks[this.at]?.pick?.(); return; }
+    if (k.name === "enter") { if (picks.length) await picks[this.at]?.pick?.(); else if (this.tab === 0 && tabs > 1) show(1); return; }
     const action = this.data?.actions.find((a) => a.key === k.name);
     if (action) { await action.run(this, app); }
   }
@@ -134,7 +175,8 @@ const order = (key: string) => Number(/^f(\d+)$/.exec(key)?.[1] ?? 99);
 /** Zuletzt geöffnete Akten je Anmeldung */
 const recent = new WeakMap<object, { title: string; again: () => Promise<void> }[]>();
 export const recents = (app: App) => recent.get(app.api) ?? [];
-export async function openRecord(app: App, load: (view: RecordView) => Promise<RecordData>): Promise<void> {
+export async function openRecord(app: App, read: (view: RecordView) => Promise<RecordData>): Promise<void> {
+  const load = async (view: RecordView) => arrange(await read(view));
   const peek = quiet.getStore();
   if (peek) { peek.data = await load(new RecordView(() => load(view))); return; }
   const view: RecordView = new RecordView(() => load(view)), closed = app.open(view), greeting = app.greeting;

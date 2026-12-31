@@ -6,7 +6,7 @@ import { DisplayView, read, type Stand } from "../src/display.ts";
 import { layout, parse } from "../src/forms.ts";
 import { ListView } from "../src/list.ts";
 import { open } from "../src/modules/open.ts";
-import { drawn, RecordView, overview } from "../src/record.ts";
+import { drawn, RecordView, overview, tabLine } from "../src/record.ts";
 import { Screen } from "../src/screen.ts";
 import { Person, startSystem } from "./driver.ts";
 
@@ -108,6 +108,11 @@ describe("Gescannte Belege", () => {
 });
 
 describe("Masken", () => {
+  it("kürzt die Reiter in schmalen Fenstern, der offene bleibt lesbar", () => {
+    const names = ["Übersicht", "Positionen (3)", "Teile & Arbeit", "Weiteres"];
+    expect(tabLine(names, 100, 0)).toEqual(names); expect(tabLine(names, 60, 1)[1]).toBe("Positionen");
+    const short = tabLine(names, 46, 1); expect(short[1]).toBe("Positionen"); expect(short.reduce((n, x) => n + x.length + 5, 0)).toBeLessThanOrEqual(46);
+  });
   const TYPES: [type: string, set: string, ...titles: string[]][] = [["quote", "SalesDocuments?Kind eq 'quote'", "KUNDE", "Gültig bis", "Gesamt EUR"], ["salesOrder", "SalesDocuments?Kind eq 'order'", "KUNDENAUFTRAG", "Liefertermin", "Gesamt EUR"], ["invoice", "Invoices?Status eq 'issued'", "RECHNUNG", "Zahlungsart", "Gesamt EUR"], ["supplierInvoice", "SupplierInvoices", "PRÜFUNG UND ZAHLUNG", "Gesamt EUR"],
     ["purchaseOrder", "PurchaseOrders", "LIEFERANT", "BESTELLUNG", "Gesamt EUR"], ["goodsReceipt", "GoodsReceipts", "BUCHUNG"], ["inboundDelivery", "InboundDeliveries", "VERSAND"], ["delivery", "Deliveries", "VERSAND", "Übergeben an"], ["claim", "Claims", "BEARBEITUNG", "Gewünscht"], ["order", "ServiceOrders", "EINSATZORT", "TERMIN UND AUFWAND"],
     ["partner", "BusinessPartners?IsCustomer eq true", "STAMMDATEN", "KONDITIONEN"], ["product", "ProductList?Stocked eq true", "VERKAUF", "EINKAUF", "BESTAND"], ["stockSerial", "StockSerials", "VERBLEIB"], ["asset", "ConfigurationItems", "FRISTEN", "ANSCHAFFUNG"], ["contract", "Contracts", "LAUFZEIT", "ABRECHNUNG"], ["project", "Projects", "TERMINE UND STAND"], ["change", "Changes", "ABLAUF"], ["supplierInquiry", "SupplierInquiries", "TERMINE UND RÜCKLAUF"], ["purchaseAgreement", "PurchaseAgreements", "Vereinbart EUR"]];
@@ -119,6 +124,9 @@ describe("Masken", () => {
       await p.home(); void open(p.app, type, row.ID); for (const end = Date.now() + 10_000; Date.now() < end && !(p.app.top instanceof RecordView && p.app.top.data);) await new Promise((r) => { setTimeout(r, 20); });
       p.app.draw(); const view = p.app.top as unknown as RecordView, first = view.data!.tabs[0]!.blocks;
       expect(first.some((b) => "panels" in b), type).toBe(true);
+      // Die erste Seite passt ohne Blättern auf den Schirm, Tabellen stehen in eigenen Reitern
+      expect(first.some((b) => "table" in b), type).toBe(false);
+      for (const [w, h] of [[128, 35], [100, 30]] as const) { p.app.resize(w, h); const v = view as unknown as { rows: unknown[]; page: number }; expect(v.rows.length, `${type} ${w}x${h}`).toBeLessThanOrEqual(v.page); }
       const text = [80, 116].map((w) => drawn(view.data!.tabs.flatMap((t) => t.blocks), w, p.app).map((l) => l.cells.map((c) => c.text).join(" ")).join("\n")).join("\n");
       for (const t of titles) expect(text, type).toContain(t);
       expect(text, type).not.toMatch(/undefined|null|NaN|\[object|: [a-z]+_[a-z]+/); expect(overview(view.data!).blocks.length, type).toBeGreaterThan(2); seen++;

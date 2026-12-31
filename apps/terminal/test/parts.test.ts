@@ -54,7 +54,7 @@ describe("Vom Voranschlag bis zum reservierten Teil", () => {
     await go(order); await p.press("F3"); p.see(`Wareneingang ${order}`);
     if (/Lagerort \* +▼|Lagerort \*\s+$/m.test(p.text)) { for (let i = 0; i < 4 && !p.focus.includes("Lagerort"); i++) await p.press("ENTER"); await p.press("Haupt", "ENTER"); }
     await p.press("F10"); p.see("Wareneingang gebucht");
-    await go("7000005"); p.see("[In Reparatur]", "Nächster Schritt: Endprüfung", "POSITIONEN", "Kunden-Nr.....:", "Summe netto EUR"); expect(p.text).toMatch(/412021\s+Fixiereinheit MX 450\s+2 Stück bereit/); expect(p.text).not.toMatch(/[█░]{4}/); await p.press("2"); expect(p.text).toMatch(/412021\s+Fixiereinheit MX 450\s+2\s+2\s+0\s+0/);
+    await go("7000005"); p.see("[In Reparatur]", "Nächster Schritt: Endprüfung", "Positionen", "Kunden-Nr.....:", "Netto EUR"); expect(p.text).not.toContain("Lagerplatz"); await p.press("2"); expect(p.text).toMatch(/412021\s+Fixiereinheit MX 450\s+2 Stück bereit/); expect(p.text).not.toMatch(/[█░]{4}/); await p.press("3"); expect(p.text).toMatch(/412021\s+Fixiereinheit MX 450\s+2\s+2\s+0\s+0/);
   });
   it("setzt ein Teil auf verwendet und das andere mit Begründung auf nicht verwendet", async () => {
     await p.press("ENTER"); p.see("Verwendet", "Nicht verwendet", "Anderer Lagerort oder Teilmenge"); await p.choose("Nicht verwendet");

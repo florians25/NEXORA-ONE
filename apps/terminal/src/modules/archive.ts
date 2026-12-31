@@ -38,7 +38,7 @@ async function dunning(app: App, id: string) {
     const r = await app.api.get<Run & { releasedAt: string | null; notices: Notice[] }>(`${D}/dunning-runs/${id}`);
     return {
       title: `Mahnlauf ${r.number}`, status: { text: word(RUN, r.status) },
-      tabs: [{ name: "Schreiben", blocks: [{ panels: [
+      tabs: [{ name: "Daten", blocks: [{ panels: [
         { title: "Mahnlauf", facts: [["Stichtag", day(r.day)], ["Erstellt von", r.createdBy], ["Freigabe", str(r.releasedBy)], ["Freigegeben am", stamp(r.releasedAt)]] },
         { title: "Umfang", facts: [["Schreiben", String(r.notices.filter((n) => n.selected).length)], ["Ausgenommen", String(r.notices.filter((n) => !n.selected).length)], ["Rechnungen", String(r.notices.reduce((n, x) => n + (x.items?.length ?? 0), 0))]] },
       ] }, { head: "Schreiben" },
