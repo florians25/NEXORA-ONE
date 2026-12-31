@@ -66,7 +66,7 @@ for group in json.loads((icon / "icon.json").read_text())["groups"]:
 # Eigene Oberfläche: Symbole aus der eigenen Sammlung, keine Leisten, Menüs und Auswahlen des Systems
 symbols = {p.parent.name.removesuffix(".imageset") for p in (ROOT / "NexoraOne/Resources/Icons.xcassets").glob("*.imageset/Contents.json")}
 for path, text in sources.items():
-    named = set(re.findall(r'\b(?:Symbol\(|icon: |symbol: )"([^"]+)"', text)) | {n for m in re.findall(r'\b(?:Symbol\(|icon: |symbol: |symbol: String \{|(?:let|var) icon = )([^\n]*)', text) for n in re.findall(r'[?:] "([a-z][\w.]+)"', m) if "." in n and not n.startswith(("cash.", "sale.", "sync."))}
+    named = set(re.findall(r'\b(?:Symbol\(|icon: |symbol: )"([^"]+)"', text)) | {n for m in re.findall(r'\b(?:Symbol\(|icon: |symbol: |symbol: String \{|(?:let|var|,) icon = )([^\n]*)', text) for n in re.findall(r'[?:] "([a-z][\w.]+)"', m) if "." in n and not n.startswith(("cash.", "sale.", "sync."))}
     check(named <= symbols, f"{path.name}: Symbole fehlen in Icons.xcassets: {sorted(named - symbols)}")
     if path.parent.name != "Kit":
         found = re.search(r"systemImage:|Image\(systemName|\.navigationTitle\(|\bDatePicker\(|\bPicker\(|\bStepper\(|\bMenu \{|\bForm \{|\bList[ (]\{?|\.confirmationDialog\(|\.alert\(|\.searchable\(|NavigationSplitView|glassEffect|\.font\(\.(?!nx)", text)

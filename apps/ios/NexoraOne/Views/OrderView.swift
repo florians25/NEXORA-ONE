@@ -48,7 +48,7 @@ struct OrderView: View {
             }
             .sheet(item: $returning) { ReturnView(order: order.id, movement: $0) }
         } else {
-            EmptyNote(L("order.unknown"), icon: "wrench.adjustable", text: L("order.unknownText"))
+            EmptyNote(L("order.unknown"), icon: "wrench.adjustable", text: L("order.unknownText")).screen(L("device.kind.order"))
         }
     }
 

@@ -7,7 +7,7 @@ struct CustomerFileView: View {
     @Environment(AppModel.self) private var model
     let id: ObjectID
     var body: some View {
-        RemoteView(load: { try await model.api.customerFile(id) }) { file, _ in CustomerFilePage(file: file) }
+        RemoteView(title: L("customer.title"), load: { try await model.api.customerFile(id) }) { file, _ in CustomerFilePage(file: file) }
     }
 }
 

@@ -172,7 +172,8 @@ import XCTest
         shoot(shot)
         press(choice, in: app)
         XCTAssertTrue(text("Erledigt", in: app).waitForExistence(timeout: 20))
-        while !app.header("Mehr").exists { app.buttons["back"].firstMatch.tap(); _ = app.header("Mehr").waitForExistence(timeout: 2) }
+        for _ in 0..<3 where !app.header("Mehr").exists { app.buttons["back"].firstMatch.tap(); _ = app.header("Mehr").waitForExistence(timeout: 3) }
+        XCTAssertTrue(app.header("Mehr").exists)
     }
 
     /// Die Abläufe melden sich mit verschiedenen Personen an.

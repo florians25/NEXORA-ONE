@@ -38,7 +38,12 @@ struct CashPayWindow: View {
                             .frame(width: min(520, space.size.width * 0.46)).background(Theme.strip)
                     }
                 } else {
-                    ScrollView { VStack(spacing: 20) { figures; keys(height: 54) }.padding(16) }
+                    // Buchen bleibt stehen, auch wenn der Ziffernblock auf kleinen Geräten über den Rand reicht
+                    VStack(spacing: 0) {
+                        ScrollView { VStack(spacing: 12) { figures; keys(height: 46) }.padding(12) }.scrollBounceBehavior(.basedOnSize)
+                        Theme.line.frame(height: 1)
+                        confirmKey.padding(12).background(Theme.panel)
+                    }
                 }
             }
             .hardwareKeys { key in
@@ -57,7 +62,7 @@ struct CashPayWindow: View {
 
     // Links: Beträge
     private var figures: some View {
-        VStack(alignment: .leading, spacing: isWide ? 28 : 16) {
+        VStack(alignment: .leading, spacing: isWide ? 28 : 12) {
             if let invoice { Text([invoice.number, invoice.partnerName].filter { !$0.isEmpty }.joined(separator: " · ")).font(.nx(.title3)).foregroundStyle(Theme.muted) }
             board
             HStack(spacing: 8) { ForEach(CashTender.Way.allCases, id: \.self) { way($0) } }
@@ -73,18 +78,19 @@ struct CashPayWindow: View {
     }
     /// Zu zahlen und, sobald bar im Spiel ist, was zurückgeht oder noch fehlt
     private var board: some View {
-        VStack(alignment: .leading, spacing: isWide ? 20 : 8) {
-            figure(L("cash.due"), Format.euro(tender.due ?? due), size: isWide ? 64 : 38)
+        let layout = isWide ? AnyLayout(VStackLayout(alignment: .leading, spacing: 20)) : AnyLayout(HStackLayout(alignment: .bottom, spacing: 12))
+        return layout {
+            figure(L("cash.due"), Format.euro(tender.due ?? due), size: isWide ? 64 : 34)
             if tender.way != .card {
-                Theme.boardMuted.opacity(0.4).frame(height: 1)
-                if let missing = tender.missing { figure(L("cash.missing"), Format.euro(missing), size: isWide ? 104 : 52, color: Theme.boardBad) }
+                if isWide { Theme.boardMuted.opacity(0.4).frame(height: 1) } else { Spacer(minLength: 0) }
+                if let missing = tender.missing { figure(L("cash.missing"), Format.euro(missing), size: isWide ? 104 : 44, color: Theme.boardBad) }
                 else {
                     let isKnown = tender.change != nil && !tender.given.isEmpty
-                    figure(L("cash.change"), tender.change.map(Format.euro) ?? "–", size: isWide ? 104 : 52, color: isKnown ? Theme.boardGood : Theme.boardMuted).accessibilityIdentifier("pay.change")
+                    figure(L("cash.change"), tender.change.map(Format.euro) ?? "–", size: isWide ? 104 : 44, color: isKnown ? Theme.boardGood : Theme.boardMuted).accessibilityIdentifier("pay.change")
                 }
             }
         }
-        .padding(isWide ? 28 : 16).frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, isWide ? 28 : 16).padding(.vertical, isWide ? 28 : 10).frame(maxWidth: .infinity, alignment: .leading)
         .background(Theme.board, in: .rect(cornerRadius: Theme.corner))
     }
     private func figure(_ title: String, _ value: String, size: CGFloat, color: Color = Color.white) -> some View {
@@ -105,7 +111,7 @@ struct CashPayWindow: View {
                 }
                 if !hint.isEmpty { Text(hint).font(.nx(.footnote)).foregroundStyle(Theme.muted).multilineTextAlignment(.leading) }
             }
-            .padding(16)
+            .padding(.horizontal, 16).padding(.vertical, isWide ? 16 : 8)
             .background(Theme.field, in: .rect(cornerRadius: Theme.corner))
             .overlay(RoundedRectangle(cornerRadius: Theme.corner).strokeBorder(isActive ? Theme.accent : Theme.edge, lineWidth: isActive ? 3 : 1))
             .contentShape(Rectangle())
@@ -115,9 +121,10 @@ struct CashPayWindow: View {
     }
     private func way(_ way: CashTender.Way) -> some View {
         let isChosen = tender.way == way, icon = way == .cash ? "banknote" : way == .card ? "creditcard" : "square.split.2x1"
+        let layout = isWide ? AnyLayout(VStackLayout(spacing: 6)) : AnyLayout(HStackLayout(spacing: 6))
         return Button { choose(way) } label: {
-            VStack(spacing: 6) { Symbol(icon, size: 24); Text(L("cash.method.\(way.rawValue)")).font(.nx(.headline)).lineLimit(1).minimumScaleFactor(0.7) }
-                .foregroundStyle(isChosen ? Color.white : Theme.ink).frame(maxWidth: .infinity, minHeight: isWide ? 84 : 64)
+            layout { Symbol(icon, size: 24); Text(L("cash.method.\(way.rawValue)")).font(.nx(.headline)).lineLimit(1).minimumScaleFactor(0.7) }
+                .foregroundStyle(isChosen ? Color.white : Theme.ink).frame(maxWidth: .infinity, minHeight: isWide ? 84 : 48)
                 .background(isChosen ? Theme.fill : Theme.panel, in: .rect(cornerRadius: Theme.corner)).overlay(RoundedRectangle(cornerRadius: Theme.corner).strokeBorder(isChosen ? Theme.fill : Theme.edge, lineWidth: 1)).contentShape(Rectangle())
         }
         .buttonStyle(PressStyle()).accessibilityAddTraits(isChosen ? .isSelected : []).accessibilityIdentifier("way.\(way.rawValue)")
@@ -125,12 +132,12 @@ struct CashPayWindow: View {
 
     // Rechts: Scheine, Ziffern, Buchen
     private func keys(height: CGFloat) -> some View {
-        VStack(spacing: 16) {
+        VStack(spacing: isWide ? 16 : 12) {
             if tender.way != .card {
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 3), spacing: 8) {
                     ForEach([5, 10, 20, 50, 100, 200], id: \.self) { note in
                         Button { add(note) } label: {
-                            Text("\(note) €").font(.nx(.title3, .semibold)).monospacedDigit().foregroundStyle(Tone.scan.ink).frame(maxWidth: .infinity, minHeight: isWide ? 60 : 48)
+                            Text("\(note) €").font(.nx(.title3, .semibold)).monospacedDigit().foregroundStyle(Tone.scan.ink).frame(maxWidth: .infinity, minHeight: isWide ? 60 : 44)
                                 .background(Tone.scan.ink.opacity(0.14), in: .rect(cornerRadius: Theme.corner)).contentShape(Rectangle())
                         }
                         .buttonStyle(PressStyle()).accessibilityLabel(L("cash.note.add", String(note))).accessibilityIdentifier("note.\(note)")
@@ -144,12 +151,16 @@ struct CashPayWindow: View {
                     DeskKey(id: "exact", text: L("cash.exact"), isOff: tender.way != .cash || tender.due == nil, press: { if let due = tender.due { tender.given = Cash.typed(due); isFresh = true } }),
                 ]) { press($0) }
             }
-            Button { confirm() } label: {
-                BigLabel(title: L(tender.way == .card ? "cash.cardDone" : "cash.book"), icon: "checkmark", isBusy: isBooking).foregroundStyle(Color.white).padding(.vertical, isWide ? 14 : 8)
-                    .background(Tone.good.fill, in: .rect(cornerRadius: Theme.corner)).contentShape(Rectangle())
-            }
-            .buttonStyle(PressStyle()).disabled(!canConfirm).accessibilityIdentifier("pay.confirm")
+            if isWide { confirmKey }
         }
+    }
+
+    private var confirmKey: some View {
+        Button { confirm() } label: {
+            BigLabel(title: L(tender.way == .card ? "cash.cardDone" : "cash.book"), icon: "checkmark", isBusy: isBooking).foregroundStyle(Color.white).padding(.vertical, isWide ? 14 : 8)
+                .background(Tone.good.fill, in: .rect(cornerRadius: Theme.corner)).contentShape(Rectangle())
+        }
+        .buttonStyle(PressStyle()).disabled(!canConfirm).accessibilityIdentifier("pay.confirm")
     }
 
     // Eingabe

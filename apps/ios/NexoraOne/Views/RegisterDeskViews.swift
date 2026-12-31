@@ -142,7 +142,7 @@ struct RegisterDesk: View {
                 Button(cart.partner?.name ?? L("sale.anonymous"), icon: "person.crop.circle") { actions.customer() }.actInline().lineLimit(1)
                 if cart.partner != nil { Button { cart.partner = nil } label: { Symbol("xmark") }.iconAct(.neutral).accessibilityLabel(L("action.clear")) }
             }
-            .padding(.horizontal, 16).frame(minHeight: 44)
+            .padding(.horizontal, 16).frame(minHeight: 54)
             Theme.line.frame(height: 1)
             ScrollViewReader { proxy in
                 ScrollView {
@@ -329,7 +329,7 @@ private struct DeskGoods: View {
         }
     }
     private var groupKeys: some View {
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: 124), spacing: 6)], spacing: 6) {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 160), spacing: 6)], spacing: 6) {
             groupKey(nil, name: L("cash.often"))
             ForEach(groups) { groupKey($0.id, name: title($0)) }
         }
@@ -406,7 +406,7 @@ struct CashBoard: View {
                 Text(current.map { L("cash.tax", Format.euro($0.tax)) } ?? " ").font(.nx(.caption)).foregroundStyle(Theme.boardMuted)
             }
             Spacer(minLength: 0)
-            Text(Format.euro(current?.gross ?? "0")).font(.nx(fixed: 40, .bold)).monospacedDigit().foregroundStyle(Color.white).lineLimit(1).minimumScaleFactor(0.5)
+            Text(current.map { Format.euro($0.gross) } ?? (count > 0 ? "…" : Format.euro("0"))).font(.nx(fixed: 40, .bold)).monospacedDigit().foregroundStyle(Color.white).lineLimit(1).minimumScaleFactor(0.5)
         }
         .padding(.horizontal, 16).padding(.vertical, 10)
         .background(Theme.board)

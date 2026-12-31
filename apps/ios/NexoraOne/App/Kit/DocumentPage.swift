@@ -117,7 +117,7 @@ struct TimerKey: View {
             .padding(.horizontal, 8).frame(minHeight: 44)
             .accessibilityElement(children: .combine)
         } else {
-            Button(L("do.timer"), icon: "play.fill", action: start).buttonStyle(ActionStyle(tone: .good, look: isNext ? .solid : .soft, isWide: isNext))
+            Button(L("do.timer"), icon: "play.fill", action: start).buttonStyle(ActionStyle(tone: .good, look: isNext ? .solid : .soft, isWide: false))
         }
     }
 }

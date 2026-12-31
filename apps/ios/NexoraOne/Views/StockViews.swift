@@ -18,7 +18,7 @@ struct ProductView: View {
     let id: ObjectID
 
     var body: some View {
-        LocalView(local: model.workspace?.product(id)) { try await model.api.stockProduct(id) } content: { p in
+        LocalView(title: L("hit.product"), local: model.workspace?.product(id)) { try await model.api.stockProduct(id) } content: { p in
             Page {
                 Card {
                     VStack(alignment: .leading, spacing: 6) {
@@ -108,7 +108,7 @@ struct SerialView: View {
     @Environment(AppModel.self) private var model
     let id: ObjectID
     var body: some View {
-        LocalView(local: model.workspace?.serial(id), prefersServer: model.state.open.allSatisfy { !$0.movesStock }) { try await model.api.serial(id) } content: { s in
+        LocalView(title: L("material.serial"), local: model.workspace?.serial(id), prefersServer: model.state.open.allSatisfy { !$0.movesStock }) { try await model.api.serial(id) } content: { s in
             Page {
                 Card {
                     Text(s.productName).font(.nx(.title3, .semibold))

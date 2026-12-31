@@ -27,6 +27,8 @@ struct RemoteView<Value: Sendable, Content: View>: View {
     @Environment(AppModel.self) private var model
     @State private var value: Value?
     @State private var failure: String?
+    /// Kopfzeile, solange der Inhalt mit seiner eigenen noch fehlt: ohne sie gäbe es keinen Weg zurück
+    var title = ""
     let load: @MainActor () async throws -> Value
     @ViewBuilder let content: (Value, _ reload: @escaping @MainActor () async -> Void) -> Content
 
@@ -34,8 +36,8 @@ struct RemoteView<Value: Sendable, Content: View>: View {
         ZStack {
             if let value { content(value, reload) }
             else if let failure {
-                EmptyNote(L("state.notLoaded"), icon: "wifi.exclamationmark", text: failure) { Button(L("action.retry")) { Task { await reload() } }.act() }
-            } else { ProgressView().accessibilityLabel(L("state.loading")).frame(maxWidth: .infinity, maxHeight: .infinity) }
+                EmptyNote(L("state.notLoaded"), icon: "wifi.exclamationmark", text: failure) { Button(L("action.retry")) { Task { await reload() } }.act() }.titled(title)
+            } else { ProgressView().accessibilityLabel(L("state.loading")).frame(maxWidth: .infinity, maxHeight: .infinity).titled(title) }
         }
         .task { await reload() }
         .refreshable { await reload() }
@@ -58,6 +60,8 @@ struct LocalView<Value: Sendable & Equatable, Content: View>: View {
     @Environment(AppModel.self) private var model
     @State private var remote: Value?
     @State private var failure: String?
+    /// Kopfzeile, solange der Inhalt mit seiner eigenen noch fehlt: ohne sie gäbe es keinen Weg zurück
+    var title = ""
     let local: Value?
     /// Vollständigere Angaben vom Server vorziehen, sobald sie da sind
     var prefersServer = false
@@ -69,8 +73,8 @@ struct LocalView<Value: Sendable & Equatable, Content: View>: View {
         ZStack {
             if let shown { content(shown) }
             else if let failure {
-                EmptyNote(L("state.notLoaded"), icon: "wifi.exclamationmark", text: failure) { Button(L("action.retry")) { Task { await fetch() } }.act() }
-            } else { ProgressView().accessibilityLabel(L("state.loading")).frame(maxWidth: .infinity, maxHeight: .infinity) }
+                EmptyNote(L("state.notLoaded"), icon: "wifi.exclamationmark", text: failure) { Button(L("action.retry")) { Task { await fetch() } }.act() }.titled(title)
+            } else { ProgressView().accessibilityLabel(L("state.loading")).frame(maxWidth: .infinity, maxHeight: .infinity).titled(title) }
         }
         // Verlässt der Vorgang den Arbeitsstand, bleibt der letzte Stand bis zur Antwort sichtbar
         .onChange(of: local, initial: true) { _, new in if !prefersServer, let new { remote = new } }
@@ -87,6 +91,10 @@ struct LocalView<Value: Sendable & Equatable, Content: View>: View {
             failure = nil
         } catch is CancellationError { return } catch { failure = Notice(error).text }
     }
+}
+
+private extension View {
+    @ViewBuilder func titled(_ title: String) -> some View { if title.isEmpty { self } else { screen(title) } }
 }
 
 struct PDFPage: UIViewRepresentable {

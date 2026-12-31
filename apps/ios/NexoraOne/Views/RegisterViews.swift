@@ -386,15 +386,15 @@ private struct CashPhone<Goods: View>: View {
                 Text(gross.map(Format.euro) ?? "…").monospacedDigit()
             }
             .accessibilityElement(children: .combine)
+            Text([line.product.number, line.product.unit].filter { !$0.isEmpty }.joined(separator: " · ")).font(.nx(.caption)).foregroundStyle(Theme.muted)
             if !line.discountText(granted).isEmpty { Text(line.discountText(granted)).font(.nx(.subheadline)).foregroundStyle(Theme.good) }
-            HStack(spacing: 16) {
+            HStack(spacing: 8) {
                 if line.product.serial {
                     Button(line.serials.joined(separator: ", ")) { serials(line.product) }.actInline()
                 } else {
                     Button { cart.step(line.id, by: -1) } label: { Symbol("minus") }.iconAct(.neutral).disabled(line.quantity == 1).accessibilityLabel(L("cash.less", line.title))
                     Text("\(line.quantity)").monospacedDigit().frame(minWidth: 24)
                     Button { cart.step(line.id, by: 1) } label: { Symbol("plus") }.iconAct().accessibilityLabel(L("cash.more", line.title))
-                    Text(line.product.unit).font(.nx(.subheadline)).foregroundStyle(Theme.muted)
                 }
                 Spacer()
                 Button { discount(CashDiscountTarget(line: line, worth: worth)) } label: { Symbol("percent") }.iconAct(.scan).accessibilityLabel(L("cash.discountLine") + ": " + line.title)
@@ -518,7 +518,7 @@ private struct CashReceiptView: View {
     @State private var isReturning = false
     @State private var mailed: String?
     var body: some View {
-        RemoteView(load: { try await model.api.cashReceipt(id) }) { receipt, _ in
+        RemoteView(title: L("op.receipt"), load: { try await model.api.cashReceipt(id) }) { receipt, _ in
             ScrollView {
                 VStack(spacing: 24) {
                     BonPaper(paper: .receipt(id, copy: true))

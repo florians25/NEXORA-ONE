@@ -117,7 +117,7 @@ struct TicketView: View {
                 }
             }
         } else {
-            EmptyNote(L("ticket.unknown"), icon: "tray", text: L("ticket.unknownText"))
+            EmptyNote(L("ticket.unknown"), icon: "tray", text: L("ticket.unknownText")).screen(L("device.kind.ticket"))
         }
     }
 

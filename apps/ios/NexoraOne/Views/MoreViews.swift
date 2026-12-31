@@ -148,7 +148,7 @@ private struct DecisionView: View {
                 Button(L("sync.discard"), role: .destructive) { Task { await model.discard(operation); dismiss() } }
                 Button(L("action.cancel"), role: .cancel) {}
             } message: { Text(L("sync.discardText", model.followers(of: operation))) }
-        } else { EmptyNote(L("sync.decided"), icon: "checkmark.circle") }
+        } else { EmptyNote(L("sync.decided"), icon: "checkmark.circle").screen(L("sync.needsDecision")) }
     }
 
     @ViewBuilder private func rejectionSections(_ operation: PendingOperation, _ message: String) -> some View {

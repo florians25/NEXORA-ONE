@@ -102,7 +102,7 @@ struct RepairView: View {
 
     var body: some View {
         let real = model.workspace?.resolve(id) ?? id
-        LocalView(local: model.workspace?.repair(id)) { try await model.api.repair(real) } content: { r in
+        LocalView(title: L("hit.repair"), local: model.workspace?.repair(id)) { try await model.api.repair(real) } content: { r in
             let writes = model.workspace?.snapshot.may("repair.write") == true, open = writes && !r.isSettled
             DocumentPage(selection: $section, first: .data, tabs: [(.data, L("section.data")), (.checks, L("section.findings")), (.parts, L("section.parts")), (.papers, L("repair.papers")), (.history, L("repair.history"))], counts: [.parts: r.parts.count]) {
                 if let stage = r.stage {

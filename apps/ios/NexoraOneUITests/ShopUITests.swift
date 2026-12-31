@@ -184,7 +184,8 @@ import XCTest
         shoot("53-lagerinventur")
         press("Inventur buchen", thenConfirm: "Inventur buchen", in: app)
         XCTAssertTrue(text("Gebucht", in: app).waitForExistence(timeout: 20))
-        while !app.header("Scannen").exists { app.buttons["back"].firstMatch.tap(); _ = app.header("Scannen").waitForExistence(timeout: 2) }
+        for _ in 0..<5 where !app.header("Scannen").exists { app.buttons["back"].firstMatch.tap(); _ = app.header("Scannen").waitForExistence(timeout: 3) }
+        XCTAssertTrue(app.header("Scannen").exists)
 
         scan("AX3-70012", in: app)
         XCTAssertTrue(text("AX3-70012", in: app).waitForExistence(timeout: 20))
