@@ -1,11 +1,12 @@
 import { today, type App, type Field } from "../app.ts";
 import type { Row } from "../api.ts";
-import { amount, day, money, price, PURCHASE, str, word } from "../format.ts";
+import { amount, day, money, price, PURCHASE, str, until, word } from "../format.ts";
 import { openList } from "../list.ts";
 import { openFile } from "../output.ts";
-import { openRecord, type RecordView } from "../record.ts";
+import { notes, openRecord, upNext, type RecordView } from "../record.ts";
 import { S } from "../screen.ts";
 import { ask, ifMatch, step, stockProducts } from "./common.ts";
+import { related } from "./flow.ts";
 import { partners } from "./lookups.ts";
 import { open, register } from "./open.ts";
 
@@ -47,15 +48,20 @@ async function inquiry(app: App, id: string) {
         "Angebot festgehalten.", (x) => app.api.call("PUT", `${url}/suppliers/${s.id}/quote`, x.declined ? { declined: true } : { quoteNumber: x.quoteNumber ?? "", validUntil: x.validUntil ?? null, shippingCost: x.shippingCost || "0", prices: q.items.filter((i) => x[i.id]).map((i) => ({ itemId: i.id, unitPrice: x[i.id] })) }, v));
     };
     const which = async (title: string, list = q.suppliers) => (list.length === 1 ? list[0] : app.choose(title, list.map((s) => ({ label: s.name, hint: word(INVITED, s.status), value: s }))));
+    const links = await related(app, "supplier_inquiry", id);
     return {
       flow: ["supplier_inquiry", id], title: `Lieferantenanfrage ${q.number}`, status: { text: q.overdue ? "Frist vorbei" : word(INQUIRY, q.status), ...(q.overdue ? { tone: S.bad } : {}) },
       tabs: [
         { name: "Vergleich", blocks: [
-          { facts: [["Antwort bis", day(q.dueOn)], ["Benötigt am", day(q.neededOn)], ["Für", q.reference], ["Angelegt von", q.createdBy]] }, { head: "Lieferanten" },
+          { panels: [
+            { title: "Anfrage", facts: [["Für", q.reference], ["Angelegt von", q.createdBy], ["Positionen", String(q.items.length)]] },
+            { title: "Termine und Rücklauf", facts: [["Antwort bis", q.dueOn ? `${day(q.dueOn)}${live ? until(q.dueOn) : ""}` : "", q.overdue ? S.bad : undefined], ["Benötigt am", day(q.neededOn)], ["Angebote", `${quoted.length} von ${q.suppliers.length}`]] },
+          ] }, ...upNext(q.status === "draft" ? "Anfrage festschreiben (F3)" : live ? (quoted.length ? "Preise vergleichen und bestellen (F3)" : "Angebote der Lieferanten eintragen (F2)") : ""), { head: "Lieferanten" },
           { table: [{ title: "Lieferant", width: 1, grow: true }, { title: "Status", width: 11 }, { title: "Pos", width: 5, right: true }, { title: "Gültig bis", width: 10 }, { title: "Gesamt EUR", width: 12, right: true }, { title: "", width: 9 }, { title: "Bestellung", width: 10 }], rows: q.suppliers.map((s) => [s.name, word(INVITED, s.status), `${s.offered}/${q.items.length}`, day(s.validUntil), s.offered ? money(s.total) : "", s.expired ? "abgelauf." : s.best ? "günstig" : "", str(s.orderNumber)]), open: (n) => { const s = q.suppliers[n]!; return s.orderId ? open(app, "purchaseOrder", s.orderId) : open(app, "partner", s.supplierId); } },
           { head: "Positionen und Preise" }, { table: [{ title: "Menge", width: 11, right: true }, { title: "Bezeichnung", width: 2, grow: true }, ...q.suppliers.slice(0, 3).map((s) => ({ title: s.name, width: 13, right: true }))], rows: q.items.map((i) => [`${amount(i.quantity)} ${i.unit}`, i.name, ...q.suppliers.slice(0, 3).map((s) => { const p = s.prices.find((x) => x.itemId === i.id); return p ? `${i.cheapest.includes(s.id) ? "* " : ""}${price(p.unitPrice)}` : "–"; })]), empty: "Keine Positionen.", open: (n) => (q.items[n]!.productId ? open(app, "product", q.items[n]!.productId) : undefined) },
-          ...(q.items.some((i) => i.cheapest.length) ? [{ text: "* günstigster Preis je Position", tone: S.dim }] : []), ...(q.note ? [{ head: "Hinweis" }, { text: q.note }] : []),
+          ...(q.items.some((i) => i.cheapest.length) ? [{ text: "* günstigster Preis je Position", tone: S.dim }] : []), ...notes(["Hinweis", q.note]),
         ] },
+        ...links,
       ],
       actions: [
         ...(write && q.status === "draft" ? [{ key: "f3", label: "Anfragen", run: async (w: RecordView) => { if (await app.confirm("Die Positionen festschreiben und als angefragt festhalten? Versendet wird erst mit F6.", "Festhalten")) await step(app, w, "Als angefragt festgehalten.", () => app.api.call("POST", `${url}/send`, undefined, v)); } }] : []),
@@ -98,7 +104,10 @@ async function agreement(app: App, id: string) {
     return {
       flow: ["purchase_agreement", id], title: `Rahmenvertrag ${a.number}`, status: { text: word(PHASE, a.phase), ...(a.phase === "active" ? { tone: S.good } : {}) },
       tabs: [
-        { name: "Mengen", blocks: [{ facts: [["Lieferant", a.supplierName], ["Zeichen", a.supplierReference], ["Gültig", `${day(a.validFrom)} bis ${day(a.validTo) || "auf Weiteres"}`], ["Abgerufen", `${a.calledPercent} %, offen ${money(a.openTotal)} EUR`]] }, { text: "" }, { table: [{ title: "Artikel", width: 8 }, { title: "Bezeichnung", width: 1, grow: true }, { title: "Vereinb.", width: 8, right: true }, { title: "Abger.", width: 8, right: true }, { title: "Gelief.", width: 8, right: true }, { title: "Offen", width: 8, right: true }, { title: "Preis", width: 10, right: true }], rows: a.items.map((i) => [str(i.productNumber), i.name, amount(i.quantity), amount(i.called), amount(i.delivered), amount(i.open), price(i.unitPrice)]), empty: "Keine Positionen.", open: (n) => (a.items[n]!.productId ? open(app, "product", a.items[n]!.productId) : undefined) }, ...(a.note ? [{ head: "Bedingungen" }, { text: a.note }] : []), ...(a.internalNote ? [{ head: "Interne Notiz" }, { text: a.internalNote, tone: S.strong }] : []), ...(a.closeReason ? [{ head: "Beendet, weil" }, { text: a.closeReason }] : [])] },
+        { name: "Mengen", blocks: [{ panels: [
+          { title: "Lieferant", facts: [["Name", a.supplierName], ["Zeichen", a.supplierReference], ["Gültig ab", day(a.validFrom)], ["Gültig bis", a.validTo ? `${day(a.validTo)}${a.phase === "active" ? until(a.validTo) : ""}` : "auf Weiteres"]] },
+          { title: "Abruf", facts: [["Vereinbart EUR", money(a.total)], ["Offen EUR", money(a.openTotal), S.strong], ["Abgerufen", `${a.calledPercent} %`], ["Bestellungen", String(a.orders.length)]] },
+        ] }, ...upNext(a.callable && Number(a.openTotal) > 0 && "Menge abrufen (F3)"), { head: "Positionen" }, { table: [{ title: "Artikel", width: 8 }, { title: "Bezeichnung", width: 1, grow: true }, { title: "Vereinb.", width: 8, right: true }, { title: "Abger.", width: 8, right: true }, { title: "Gelief.", width: 8, right: true }, { title: "Offen", width: 8, right: true }, { title: "Preis", width: 10, right: true }], rows: a.items.map((i) => [str(i.productNumber), i.name, amount(i.quantity), amount(i.called), amount(i.delivered), amount(i.open), price(i.unitPrice)]), empty: "Keine Positionen.", open: (n) => (a.items[n]!.productId ? open(app, "product", a.items[n]!.productId) : undefined) }, ...notes(["Bedingungen", a.note], ["Interne Notiz", a.internalNote, S.strong], ["Grund der Beendigung", a.closeReason])] },
         { name: "Abrufe", blocks: [{ table: [{ title: "Bestellung", width: 10 }, { title: "Vom", width: 10 }, { title: "Inhalt", width: 1, grow: true }, { title: "Netto EUR", width: 12, right: true }, { title: "Status", width: 14 }], rows: a.orders.map((o) => [o.number, day(o.orderDate), o.contents, money(o.netTotal), word(PURCHASE, o.status)]), empty: "Noch kein Abruf.", open: (n) => open(app, "purchaseOrder", a.orders[n]!.id) }] },
       ],
       actions: [...(a.callable && app.api.may("purchase.write") ? [{ key: "f3", label: "Abrufen", run: callOff }] : []), { key: "f8", label: "Lieferant", run: () => open(app, "partner", a.supplierId) }],

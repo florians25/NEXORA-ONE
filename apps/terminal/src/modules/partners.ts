@@ -2,7 +2,7 @@ import type { App } from "../app.ts";
 import type { Row } from "../api.ts";
 import { stamp, str, sub, subs, TICKET, word, REPAIR, ORDER, day } from "../format.ts";
 import { openList } from "../list.ts";
-import { openRecord, type RecordView } from "../record.ts";
+import { notes, openRecord, type RecordView } from "../record.ts";
 import { S } from "../screen.ts";
 import { open, register } from "./open.ts";
 import { ask } from "./common.ts";
@@ -54,8 +54,13 @@ async function partner(app: App, id: string) {
       title: `${str(p.Name)}`, status: { text: word(STATUS, p.Status), ...(p.Status === "blocked" ? { tone: S.bad } : p.Status === "active" ? { tone: S.good } : {}) },
       tabs: [
         { name: "Daten", blocks: [
-          { facts: [["Nummer", str(p.Number)], ["Kundennummer", str(p.CustomerNumber)], ["Lieferantennr.", str(p.SupplierNumber)], ["Rolle", roles(p)], ["Telefon", str(p.Phone)], ["E-Mail", str(p.Email)], ["Straße", str(main.Street)], ["Ort", `${str(main.PostalCode)} ${str(main.City)}`.trim()], ["Internet", str(p.Website)], ["USt-IdNr.", str(p.VatID)], ["Zahlungsziel", str(sub(p, "PaymentTerm").Name)], ["Angelegt", day(p.CreatedAt)]] },
-          ...(p.InternalNote ? [{ head: "Interne Notiz" }, { text: str(p.InternalNote), tone: S.strong }] : []),
+          { panels: [
+            { title: "Stammdaten", facts: [["Partner-Nr.", str(p.Number)], ["Kunden-Nr.", str(p.CustomerNumber)], ["Lieferanten-Nr", str(p.SupplierNumber)], ["Rolle", roles(p)], ["Name", str(p.Name)], ["Zusatz", str(p.NameAddition)]] },
+            { title: "Anschrift und Kontakt", facts: [["Straße", str(main.Street)], ["Ort", `${str(main.PostalCode)} ${str(main.City)}`.trim()], ["Land", str(main.Country)], ["Telefon", str(p.Phone)], ["E-Mail", str(p.Email)], ["Internet", str(p.Website)]] },
+            { title: "Konditionen", facts: [["Zahlungsziel", str(sub(p, "PaymentTerm").Name)], ["USt-IdNr.", str(p.VatID)], ["Steuernummer", str(p.TaxNumber)], ["Leitweg-ID", str(p.BuyerReference)], ["Alte Nummer", str(p.LegacyNumber)], ["Angelegt", day(p.CreatedAt)]] },
+            { title: "Vorgänge", facts: [app.api.may("ticket.read") ? ["Tickets", String(tickets.count)] : null, app.api.may("order.read") ? ["Serviceauftr.", String(orders.count)] : null, app.api.may("sales.read") ? ["Angeb./Auftr.", String(docs.count)] : null, app.api.may("invoice.internal") ? ["Rechnungen", String(invoices.count)] : null, desk ? ["Reparaturen", String(repairs.length)] : null, desk ? ["Geräte", String(devices.length)] : null] },
+          ] },
+          ...notes(["Interne Notiz", p.InternalNote, S.strong]),
           { head: "Ansprechpartner" }, { table: [{ title: "Name", width: 2, grow: true }, { title: "Funktion", width: 18 }, { title: "Telefon", width: 18 }, { title: "E-Mail", width: 2, grow: true }], rows: subs(p, "Contacts").map((c) => [`${str(c.FirstName)} ${str(c.LastName)}`, str(c.JobTitle), str(c.Phone) || str(c.Mobile), str(c.Email)]) },
           { head: "Standorte" }, { table: [{ title: "Name", width: 2, grow: true }, { title: "Anschrift", width: 3, grow: true }, { title: "Telefon", width: 18 }], rows: subs(p, "Sites").map((s) => [str(s.Name), `${str(s.Street)}, ${str(s.PostalCode)} ${str(s.City)}`, str(s.Phone)]) },
         ] },

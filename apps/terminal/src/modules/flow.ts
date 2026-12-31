@@ -1,8 +1,9 @@
-import type { App, View } from "../app.ts";
+import { quiet, type App, type View } from "../app.ts";
+import { ServerError } from "../api.ts";
 import { CHANGE, CI, CLAIM, CONTRACT, day, DELIVERY, DOC, INBOUND, INVOICE, money, ORDER, PROJECT, PURCHASE, RECEIVED, REPAIR, SERIAL, TICKET } from "../format.ts";
 import type { Key } from "../keys.ts";
 import { fit, S, type Screen, type Style } from "../screen.ts";
-import type { Block } from "../record.ts";
+import type { Block, Tab } from "../record.ts";
 import { canOpen, open } from "./open.ts";
 
 // Belegfluss: was vor einem Vorgang war und was daraus wurde, als Baum. Enter springt hin.
@@ -68,6 +69,13 @@ class FlowView implements View {
     await open(app, to, node.id);
   }
 }
+/** Der Belegfluss für eine Maske: nicht in der Listenvorschau, und ohne Leserecht nichts */
+export async function flowOf(app: App, type: string, id: string): Promise<Flow | null> {
+  if (quiet.getStore()) return null;
+  try { return await app.api.get<Flow>(`/api/v1/document-flow/${type}/${id}`); } catch (e) { if (e instanceof ServerError && [403, 404].includes(e.status)) return null; throw e; }
+}
+/** Reiter „Vorgänge“ mit allen verbundenen Belegen */
+export const related = async (app: App, type: string, id: string): Promise<Tab[]> => { const f = await flowOf(app, type, id); return f ? [{ name: "Vorgänge", blocks: [flowTable(f, app)] }] : []; };
 /** Belegfluss als Tabelle für einen Reiter; ohne den Beleg selbst */
 export function flowTable(f: Flow, app: App): Block {
   const rows = tree(f).filter((r) => r.node.depth !== 0).map((r) => r.node);

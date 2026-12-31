@@ -5,7 +5,8 @@ import { configDir } from "../src/config.ts";
 import { DisplayView, read, type Stand } from "../src/display.ts";
 import { layout, parse } from "../src/forms.ts";
 import { ListView } from "../src/list.ts";
-import { RecordView, overview } from "../src/record.ts";
+import { open } from "../src/modules/open.ts";
+import { drawn, RecordView, overview } from "../src/record.ts";
 import { Screen } from "../src/screen.ts";
 import { Person, startSystem } from "./driver.ts";
 
@@ -104,4 +105,24 @@ describe("Gescannte Belege", () => {
     }
     expect(done.length, done.join("\n")).toBeGreaterThanOrEqual(20);
   });
+});
+
+describe("Masken", () => {
+  const TYPES: [type: string, set: string, ...titles: string[]][] = [["quote", "SalesDocuments?Kind eq 'quote'", "KUNDE", "Gültig bis", "Gesamt EUR"], ["salesOrder", "SalesDocuments?Kind eq 'order'", "KUNDENAUFTRAG", "Liefertermin", "Gesamt EUR"], ["invoice", "Invoices?Status eq 'issued'", "RECHNUNG", "Zahlungsart", "Gesamt EUR"], ["supplierInvoice", "SupplierInvoices", "PRÜFUNG UND ZAHLUNG", "Gesamt EUR"],
+    ["purchaseOrder", "PurchaseOrders", "LIEFERANT", "BESTELLUNG", "Gesamt EUR"], ["goodsReceipt", "GoodsReceipts", "BUCHUNG"], ["inboundDelivery", "InboundDeliveries", "VERSAND"], ["delivery", "Deliveries", "VERSAND", "Übergeben an"], ["claim", "Claims", "BEARBEITUNG", "Gewünscht"], ["order", "ServiceOrders", "EINSATZORT", "TERMIN UND AUFWAND"],
+    ["partner", "BusinessPartners?IsCustomer eq true", "STAMMDATEN", "KONDITIONEN"], ["product", "ProductList?Stocked eq true", "VERKAUF", "EINKAUF", "BESTAND"], ["stockSerial", "StockSerials", "VERBLEIB"], ["asset", "ConfigurationItems", "FRISTEN", "ANSCHAFFUNG"], ["contract", "Contracts", "LAUFZEIT", "ABRECHNUNG"], ["project", "Projects", "TERMINE UND STAND"], ["change", "Changes", "ABLAUF"], ["supplierInquiry", "SupplierInquiries", "TERMINE UND RÜCKLAUF"], ["purchaseAgreement", "PurchaseAgreements", "Vereinbart EUR"]];
+  it("zeigt jede Belegart als feste Maske, ohne rohe Werte, und druckt sie", async () => {
+    let seen = 0;
+    for (const [type, source, ...titles] of TYPES) {
+      const [set, filter] = source.split("?") as [string, string?], row = (await p.app.api.list(set, { top: 1, ...(filter ? { filter } : {}) })).rows[0];
+      if (!row) continue;
+      await p.home(); void open(p.app, type, row.ID); for (const end = Date.now() + 10_000; Date.now() < end && !(p.app.top instanceof RecordView && p.app.top.data);) await new Promise((r) => { setTimeout(r, 20); });
+      p.app.draw(); const view = p.app.top as unknown as RecordView, first = view.data!.tabs[0]!.blocks;
+      expect(first.some((b) => "panels" in b), type).toBe(true);
+      const text = [80, 116].map((w) => drawn(view.data!.tabs.flatMap((t) => t.blocks), w, p.app).map((l) => l.cells.map((c) => c.text).join(" ")).join("\n")).join("\n");
+      for (const t of titles) expect(text, type).toContain(t);
+      expect(text, type).not.toMatch(/undefined|null|NaN|\[object|: [a-z]+_[a-z]+/); expect(overview(view.data!).blocks.length, type).toBeGreaterThan(2); seen++;
+    }
+    expect(seen).toBeGreaterThanOrEqual(14);
+  }, 60_000);
 });

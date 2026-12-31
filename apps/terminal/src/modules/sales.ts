@@ -1,15 +1,16 @@
-import type { App } from "../app.ts";
+import { today, type App } from "../app.ts";
 import { ServerError, type Row } from "../api.ts";
 import { COPY, DRAFT, type Paper } from "../forms.ts";
-import { amount, day, DOC, money, price, str, sub, typed, word } from "../format.ts";
+import { amount, day, DOC, expiry, money, price, str, sub, typed, until, word } from "../format.ts";
 import { openList } from "../list.ts";
 import { openFile } from "../output.ts";
-import { openRecord, type RecordView } from "../record.ts";
+import { notes, openRecord, upNext, type RecordView } from "../record.ts";
 import { S } from "../screen.ts";
 import { address, ask, ifMatch, partnerAddress, positions, reason, step, type Position } from "./common.ts";
 import { mayCreate, newArticle } from "./article.ts";
 import { buyFor, offerSecure, outcome, secure } from "./demand.ts";
 import { editLines, type GridLine, type Totals } from "./grid.ts";
+import { related } from "./flow.ts";
 import { articleId, articleInfo, articles, contacts, partnerField, sites } from "./lookups.ts";
 import { open, register } from "./open.ts";
 import { newClaim } from "./supply.ts";
@@ -112,16 +113,22 @@ async function document(app: App, id: string) {
       if (order && app.api.may("stock.read")) await outcome(app, `Kundenauftrag ${order.number} angelegt`, `orderId=${order.id}`); else if (order) app.say(`Kundenauftrag ${order.number} angelegt.`, "good");
     };
     const fix = async (view: RecordView, path: string, what: string) => { let mail = false; const r = await app.form(what, [{ key: "mail", label: "Auch per E-Mail", kind: "check", help: `An ${d.contact?.email || d.partner.email || "den Kunden"}. F10 schreibt den Beleg fest.` }], (x) => { mail = Boolean(x.mail); return call(path, { mail }); }, "Festschreiben"); sent(r, mail, what); if (r) await view.refresh(app); };
+    const links = await related(app, quote ? "quote" : "order", id);
     return {
       flow: [quote ? "quote" : "order", id], title: `${kindName(d)} ${d.number}`, status: { text: d.expired ? "Abgelaufen" : word(DOC, d.status), ...(d.status === "accepted" || d.status === "completed" ? { tone: S.good } : d.status === "rejected" || d.status === "cancelled" || d.expired ? { tone: S.bad } : {}) },
       tabs: [
         { name: "Positionen", blocks: [
-          { facts: [["Kunde", `${d.partner.number}  ${d.partner.name}`], ["Titel", d.title], ["Datum", day(d.documentDate)], [quote ? "Gültig bis" : "Liefertermin", day(quote ? d.validUntil : d.deliveryDate)]] }, { text: "" },
-          { table: [{ title: "Pos", width: 3, right: true }, { title: "Artikel", width: 8 }, { title: "Bezeichnung", width: 1, grow: true }, { title: "Menge", width: 8, right: true }, { title: "Preis", width: 10, right: true }, { title: "Rab.", width: 4, right: true }, { title: "Betrag", width: 11, right: true }], rows: d.items.map((i) => (i.kind === "text" ? [String(i.position), "", i.name || i.description, "", "", "", ""] : [String(i.position), str(i.productNumber), `${i.name}${i.optional ? " (Wahl)" : ""}`, amount(i.quantity), price(i.unitPrice), Number(i.discountPercent) ? amount(i.discountPercent) : "", money(i.netAmount)])), empty: "Noch keine Positionen. F2 erfasst sie.", open: (n) => (d.items[n]?.productId ? open(app, "product", d.items[n]!.productId) : undefined) },
-          { text: "" }, ...(Number(d.totals.discount) ? [{ text: `Rabatt ${amount(d.discountPercent)} %   -${money(d.totals.discount)}`.padStart(40) }] : []),
-          { text: `Netto ${money(d.totals.net)}   MwSt. ${money(d.totals.tax)}   GESAMT EUR ${money(d.totals.gross)}`, tone: S.strong },
+          { panels: [
+            { title: "Kunde", facts: [["Kunden-Nr.", d.partner.number], ["Name", d.partner.name], ["Kontaktperson", str(d.contact?.name)], ["E-Mail", d.contact?.email || d.partner.email], ["Standort", str(d.site?.name)], ["Bestell-Nr.", d.customerReference]] },
+            { title: kindName(d), facts: [["Titel", d.title], ["Datum", day(d.documentDate)], quote ? ["Gültig bis", d.validUntil ? ["draft", "sent"].includes(d.status) ? expiry(d.validUntil) : day(d.validUntil) : "", d.expired ? S.bad : undefined] : ["Liefertermin", d.deliveryDate ? `${day(d.deliveryDate)}${d.status === "open" ? until(d.deliveryDate) : ""}` : "", d.status === "open" && d.deliveryDate && d.deliveryDate < today() ? S.bad : undefined], ["Zahlungsziel", str(d.paymentTerm?.name)], ["Bearbeiter", str(d.owner?.name) || d.createdBy], quote ? ["Auftrag", d.orders.map((o) => o.number).join(", ")] : ["Aus Angebot", str(d.quote?.number)], d.revision > 1 ? ["Fassung", String(d.revision)] : null] },
+          ] },
+          ...upNext(quote ? (draft ? (d.items.length ? "Versenden (F3)" : "Positionen erfassen (F2)") : d.status === "sent" ? (d.expired ? "Gültigkeit abgelaufen, Angebot erneuern" : "Entscheidung des Kunden festhalten") : d.status === "accepted" && !d.orders.length ? "Auftrag anlegen (F3)" : "") : d.status === "open" ? (d.items.some((i) => i.kind === "item" && Number(i.delivered) < Number(i.quantity)) ? "Liefern (F6)" : "Rechnung stellen") : ""),
+          { head: "Positionen" },
+          { table: [{ title: "Pos", width: 3, right: true }, { title: "Artikel", width: 8 }, { title: "Bezeichnung", width: 1, grow: true }, { title: "Menge", width: 8, right: true }, { title: "Einheit", width: 8 }, ...(quote ? [] : [{ title: "Gelief.", width: 7, right: true }]), { title: "E-Preis", width: 10, right: true }, { title: "Rab.", width: 4, right: true }, { title: "Betrag", width: 11, right: true }], rows: d.items.map((i) => (i.kind === "text" ? [String(i.position), "", i.name || i.description] : [String(i.position), str(i.productNumber), `${i.name}${i.optional ? " (Wahl)" : ""}`, amount(i.quantity), i.unit, ...(quote ? [] : [amount(i.delivered)]), price(i.unitPrice), Number(i.discountPercent) ? amount(i.discountPercent) : "", money(i.netAmount)])), empty: "Noch keine Positionen. F2 erfasst sie.", open: (n) => (d.items[n]?.productId ? open(app, "product", d.items[n]!.productId) : undefined) },
+          { sum: [...(Number(d.totals.discount) ? [["Zwischensumme", money(d.totals.subtotal)], [`Rabatt ${amount(d.discountPercent)} %`, `-${money(d.totals.discount)}`]] as [string, string][] : []), ["Netto EUR", money(d.totals.net)], ...d.totals.taxes.map((t): [string, string] => [`MwSt. ${amount(t.rate)} %`, money(t.tax)]), ["Gesamt EUR", money(d.totals.gross), S.strong], ...(Number(d.totals.optional) ? [["Wahlpositionen", money(d.totals.optional)] as [string, string]] : [])] },
+          ...(d.decision ? [{ head: "Entscheidung" }, { text: `${d.decision.decision === "accept" ? "Angenommen" : "Abgelehnt"} von ${d.decision.name} (${CHANNEL.find((c) => c.id === d.decision!.channel)?.name ?? "Kundenzugang"}) ${d.decision.note}` }] : []), ...notes(["Begründung", d.statusNote], ["Interne Notiz", d.internalNote, S.strong]),
         ] },
-        { name: "Angaben", blocks: [{ facts: [["Kunde", d.partner.name], ["Ansprechpartner", str(d.contact?.name)], ["E-Mail", d.contact?.email || d.partner.email], ["Standort", str(d.site?.name)], ["Bearbeiter", str(d.owner?.name)], ["Bestellnr. Kunde", d.customerReference], ["Zahlungsziel", str(d.paymentTerm?.name)], ["Angelegt von", d.createdBy], ...(d.quote ? [["Aus Angebot", d.quote.number] as [string, string]] : [])] }, ...(d.intro ? [{ head: "Einleitung" }, { text: d.intro }] : []), ...(d.closing ? [{ head: "Schlusstext" }, { text: d.closing }] : []), ...(d.internalNote ? [{ head: "Interne Notiz" }, { text: d.internalNote, tone: S.strong }] : []), ...(d.statusNote ? [{ head: "Begründung" }, { text: d.statusNote }] : []), ...(d.decision ? [{ head: "Entscheidung" }, { text: `${d.decision.decision === "accept" ? "Angenommen" : "Abgelehnt"} von ${d.decision.name} (${CHANNEL.find((c) => c.id === d.decision!.channel)?.name ?? "Kundenzugang"}) ${d.decision.note}` }] : [])] },
+        ...(d.intro || d.closing ? [{ name: "Texte", blocks: notes(["Einleitung", d.intro], ["Schlusstext", d.closing]) }] : []), ...links,
         { name: "Verlauf", blocks: [
           { head: "Festgeschriebene Dokumente" }, { table: [{ title: "Nummer", width: 16 }, { title: "Vom", width: 12 }], rows: d.files.map((f) => [f.number, day(f.createdAt)]), empty: "Noch keins.", open: (n) => openFile(app, `${kindName(d)} ${d.files[n]!.number}`, `${P}/files/${d.files[n]!.id}/pdf`) },
           ...(quote ? [{ head: "Fassungen" }, { table: [{ title: "Fassung", width: 8 }, { title: "Status", width: 14 }, { title: "Netto EUR", width: 12, right: true }, { title: "Vom", width: 12 }], rows: d.revisions.map((r) => [String(r.revision), word(DOC, r.status), money(r.netTotal), day(r.createdAt)]), open: (n: number) => (d.revisions[n]!.id === id ? undefined : document(app, d.revisions[n]!.id)) }, { head: "Aufträge" }, { table: [{ title: "Nummer", width: 9 }, { title: "Status", width: 14 }], rows: d.orders.map((o) => [o.number, word(DOC, o.status)]), empty: "Noch kein Auftrag.", open: (n: number) => document(app, d.orders[n]!.id) }] : []),

@@ -1,11 +1,12 @@
-import type { App, Field } from "../app.ts";
+import { today, type App, type Field } from "../app.ts";
 import { ServerError, type Row } from "../api.ts";
 import { COPY, type Paper } from "../forms.ts";
-import { amount, day, minutes, moment, money, ORDER, ORDER_TYPE, PRIORITY, priorityTone, stamp, str, sub, subs, time, typed, word } from "../format.ts";
+import { amount, day, minutes, moment, money, ORDER, ORDER_TYPE, PRIORITY, priorityTone, stamp, str, sub, subs, time, typed, until, word } from "../format.ts";
 import { openList, together } from "../list.ts";
-import { openRecord, type RecordView } from "../record.ts";
+import { notes, openRecord, upNext, type RecordView } from "../record.ts";
 import { S } from "../screen.ts";
 import { ask, etagOf, locations, partnerAddress, reason, serials, serialsAt, step, stockProducts } from "./common.ts";
+import { related } from "./flow.ts";
 import { agents, contacts, map, options, partnerField, sites } from "./lookups.ts";
 import { reportNeed, requestBlocks, type Request } from "./materials.ts";
 import { open, register } from "./open.ts";
@@ -13,7 +14,7 @@ import { bookTime } from "./tickets.ts";
 
 const O = "/api/v1/service-orders", LIVE = "Status ne 'closed' and Status ne 'cancelled' and Status ne 'completed'";
 const PRIORITIES = map(PRIORITY), MATERIAL = { issue_service: "Berechnet", issue_warranty: "Garantie", issue_consumable: "Verbrauch" }, STATE: Record<string, string> = { open: "[ ]", done: "[X]", not_applicable: "[-]" }, VISIT: Record<string, string> = { planned: "Geplant", cancelled: "Abgesagt", done: "Erledigt" };
-const late = (r: Row) => Boolean(r.DueOn) && str(r.DueOn) < new Date().toISOString().slice(0, 10) && !["completed", "closed", "cancelled"].includes(str(r.Status));
+const late = (r: Row) => Boolean(r.DueOn) && str(r.DueOn) < today() && !["completed", "closed", "cancelled"].includes(str(r.Status));
 
 export async function serviceOrders(app: App, search = "") {
   const internal = app.api.may("order.internal"), me = internal ? (await app.api.list("Agents", { filter: `DisplayName eq '${(app.api.session?.displayName ?? "").replaceAll("'", "''")}'`, top: 1 }).catch(() => null))?.rows[0]?.ID : undefined;
@@ -72,13 +73,19 @@ async function order(app: App, id: string) {
     const [o, stock] = await Promise.all([app.api.one("ServiceOrders", id, expand), app.api.may("stock.read", "order.internal") ? app.api.get<Material>(`${O}/${id}/material`).catch(() => null) : null]);
     const partner = sub(o, "Partner"), contact = sub(o, "Contact"), site = sub(o, "Site"), items = subs(o, "Items") as Row[], visits = subs(o, "Appointments") as Row[], reports = subs(o, "Reports") as Row[], devices = subs(o, "Assets").map((a) => sub(a, "Ci")), done = ["completed", "closed", "cancelled"].includes(str(o.Status)), ticket = sub(o, "Ticket");
     const crew = (v: Row) => subs(v, "Technicians").map((t) => str(t.Name)).join(", ");
+    const links = await related(app, "service_order", id), visit = visits.find((v) => v.Status === "planned"), openPoints = items.filter((i) => i.State === "open").length;
     return {
       flow: ["service_order", id], title: `Serviceauftrag ${str(o.Number)}`, status: { text: word(ORDER, o.Status), ...(o.Status === "completed" || o.Status === "closed" ? { tone: S.good } : {}) },
       tabs: [
         { name: "Auftrag", blocks: [
-          { text: str(o.Title), tone: S.strong },
-          { facts: [["Kunde", str(partner.Name)], ["Ansprechpartner", `${str(contact.FirstName)} ${str(contact.LastName)}`.trim()], ["Telefon", str(contact.Phone) || str(contact.Mobile) || str(partner.Phone)], ["Einsatzort", [site.Street, `${str(site.PostalCode)} ${str(site.City)}`.trim()].filter(Boolean).join(", ")], ["Art", word(ORDER_TYPE, o.Type)], ["Fällig", day(o.DueOn), late(o) ? S.bad : undefined], ...(internal ? [["Priorität", word(PRIORITY, o.Priority), priorityTone(o.Priority)] as [string, string, undefined], ["Leitung", str(sub(o, "Lead").DisplayName)] as [string, string], ["Geplant", `${minutes(Number(o.PlannedMinutes))} Std.`] as [string, string]] : []), ["Ticket", str(ticket.Number)], ["Angelegt", `${stamp(o.CreatedAt)} ${str(o.CreatedByName)}`]] },
-          { head: "Arbeitsauftrag" }, { text: str(o.Description) || "Keine Beschreibung." }, ...(o.WorkSummary ? [{ head: "Ausgeführte Arbeiten" }, { text: str(o.WorkSummary), tone: S.good }] : []), ...(o.InternalNote ? [{ head: "Interne Notiz" }, { text: str(o.InternalNote), tone: S.strong }] : []), ...(o.StatusNote ? [{ head: "Bemerkung zum Status" }, { text: str(o.StatusNote) }] : []),
+          { panels: [
+            { title: "Kunde", facts: [["Kunden-Nr.", str(partner.CustomerNumber) || str(partner.Number)], ["Name", str(partner.Name)], ["Kontaktperson", `${str(contact.FirstName)} ${str(contact.LastName)}`.trim()], ["Telefon", str(contact.Phone) || str(contact.Mobile) || str(partner.Phone)], ["Bestell-Nr.", str(o.CustomerOrderNo)], ["Kostenstelle", [o.CustomerCostCenter, o.CustomerUser].filter(Boolean).join(", ")]] },
+            { title: "Auftrag", facts: [["Titel", str(o.Title)], ["Art", word(ORDER_TYPE, o.Type)], internal ? ["Priorität", word(PRIORITY, o.Priority), priorityTone(o.Priority)] : null, internal ? ["Leitung", str(sub(o, "Lead").DisplayName)] : null, ["Ticket", str(ticket.Number)], ["Angelegt", `${stamp(o.CreatedAt)} ${str(o.CreatedByName)}`]] },
+            { title: "Einsatzort", facts: [["Standort", str(site.Name)], ["Straße", str(site.Street)], ["Ort", `${str(site.PostalCode)} ${str(site.City)}`.trim()], ["Telefon", str(site.Phone)], ["Zutritt", str(site.AccessNote)]] },
+            { title: "Termin und Aufwand", facts: [["Fällig", o.DueOn ? `${day(o.DueOn)}${done ? "" : until(str(o.DueOn))}` : "", late(o) ? S.bad : undefined], ["Termin", visit ? `${stamp(visit.StartsAt)}-${time(visit.EndsAt)}` : done ? "" : "nicht geplant", visit || done ? undefined : S.strong], internal ? ["Techniker", visit ? crew(visit) : ""] : null, internal ? ["Geplant", Number(o.PlannedMinutes) ? `${minutes(Number(o.PlannedMinutes))} Std` : ""] : null, ["Checkliste", items.length ? `${items.length - openPoints} von ${items.length} erledigt` : ""], ["Abgeschlossen", stamp(o.CompletedAt)]] },
+          ] },
+          ...upNext(done ? "" : !visit && ["new"].includes(str(o.Status)) ? "Termin planen (F3)" : o.Status === "in_progress" ? (openPoints ? "Checkliste abarbeiten, dann Leistungsnachweis" : "Leistungsnachweis und Abschluss (F2)") : o.Status === "scheduled" ? "Arbeit beginnen (F2)" : ""),
+          { head: "Arbeitsauftrag" }, { text: str(o.Description) || "Keine Beschreibung." }, ...notes(["Ausgeführte Arbeiten", o.WorkSummary, S.good], ["Interne Notiz", o.InternalNote, S.strong], ["Bemerkung zum Status", o.StatusNote]),
         ] },
         { name: `Checkliste (${items.filter((i) => i.State === "open").length} offen)`, blocks: [{ table: [{ title: "", width: 3 }, { title: "Punkt", width: 3, grow: true }, { title: "Ergebnis", width: 2, grow: true }, { title: "Von", width: 14 }], rows: items.map((i) => [STATE[str(i.State)] ?? "", `${str(i.Title)}${i.Required ? " *" : ""}`, str(i.Result), str(i.DoneByName)]), empty: "Keine Prüfpunkte.", ...(write && !done ? { open: (n: number) => check(app, view, str(items[n]?.ID)) } : {}) }, { text: "" }, { text: "* Pflichtpunkt. Enter hakt den markierten Punkt ab.", tone: S.dim }] },
         { name: stock?.requests?.some((r) => r.status === "open") ? "Material & Kosten (!)" : "Material & Kosten", blocks: [
@@ -95,6 +102,7 @@ async function order(app: App, id: string) {
           await view.refresh(app);
         } }] },
         { name: "Geräte & Nachweise", blocks: [{ head: "Geräte" }, { table: [{ title: "Nummer", width: 9 }, { title: "Gerät", width: 1, grow: true }, { title: "Seriennummer", width: 18 }], rows: devices.map((d) => [str(d.Number), str(d.Name), str(d.SerialNumber)]), empty: "Kein Gerät verknüpft.", open: (n) => open(app, "asset", devices[n]?.ID) }, { head: "Leistungsnachweise" }, { table: [{ title: "Nummer", width: 16 }, { title: "Fassung", width: 8 }, { title: "Vom", width: 12 }, { title: "Erstellt von", width: 1, grow: true }], rows: reports.map((r) => [str(r.Number), str(r.ReportVersion), stamp(r.CreatedAt), str(r.CreatedByName)]), empty: "Noch keiner." }] },
+        ...links,
       ],
       actions: [
         ...(write ? [{ key: "f2", label: "Status", run: (v: RecordView) => status(app, o, v) }] : []),

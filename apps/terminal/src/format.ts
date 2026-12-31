@@ -12,6 +12,10 @@ export const time = (v: unknown): string => (v ? TIME.format(new Date(str(v))) :
 export const money = (v: unknown): string => (str(v) === "" ? "" : germanNumber(str(v), 2));
 export const amount = (v: unknown): string => (str(v) === "" ? "" : germanNumber(str(v), 3).replace(/,?0+$/, ""));
 export const minutes = (m: number): string => `${Math.floor(m / 60)}:${String(Math.round(m % 60)).padStart(2, "0")}`;
+/** Ende einer Frist, die abläuft: Garantie, Gültigkeit, Kündigung */
+export const expiry = (on: string): string => { const t = until(on); return `${day(on)}${t.startsWith(" seit") ? " abgelaufen" : t}`; };
+/** Tage bis zu einem Termin: „ in 3 Tagen“, „ heute“, „ seit 2 Tagen“ */
+export const until = (on: string): string => { const n = Math.round((Date.parse(on) - Date.parse(new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Berlin" }).format(new Date()))) / 86_400_000); return n === 0 ? " heute" : n < 0 ? ` seit ${-n} ${n === -1 ? "Tag" : "Tagen"}` : ` in ${n} ${n === 1 ? "Tag" : "Tagen"}`; };
 /** Verknüpfter Datensatz aus $expand */
 export const sub = (row: Record<string, unknown>, name: string): Record<string, unknown> => (row[name] ?? {}) as Record<string, unknown>;
 export const subs = (row: Record<string, unknown>, name: string): Record<string, unknown>[] => (row[name] ?? []) as Record<string, unknown>[];
@@ -61,7 +65,7 @@ export const CONTRACT: Record<string, string> = { draft: "Entwurf", active: "Akt
 export const PROJECT: Record<string, string> = { draft: "In Planung", active: "Läuft", on_hold: "Pausiert", completed: "Abgeschlossen", cancelled: "Abgebrochen" };
 export const CHANGE: Record<string, string> = { draft: "Entwurf", approval: "Genehmigung", approved: "Genehmigt", implementing: "In Umsetzung", review: "In Prüfung", closed: "Abgeschlossen", rejected: "Abgelehnt", cancelled: "Storniert" };
 export const INBOUND: Record<string, string> = { announced: "Angekündigt", open: "Angekündigt", received: "Eingegangen", cancelled: "Verworfen" };
-export const CLAIM: Record<string, string> = { open: "Angemeldet", received: "Ware da", sent: "Zurückgesendet", decided: "Entschieden", done: "Erledigt", cancelled: "Zurückgezogen" };
+export const CLAIM: Record<string, string> = { open: "Angemeldet", received: "Ware eingegangen", sent: "Zurückgesendet", decided: "Entschieden", done: "Erledigt", cancelled: "Zurückgezogen" };
 export const RECEIVED: Record<string, string> = { received: "Zu prüfen", review: "In Klärung", approved: "Freigegeben", rejected: "Zurückgewiesen", cancelled: "Verworfen" };
 export const SERIAL: Record<string, string> = { in_stock: "Am Lager", delivered: "Ausgeliefert", installed: "Verbaut", scrapped: "Verschrottet", lost: "Verloren", returned_supplier: "Beim Lieferanten", new: "Neu", consumed: "Verbraucht", voided: "Rückgängig" };
 /** „3 Tage 4 Std“, darunter „4:20 Std“ */

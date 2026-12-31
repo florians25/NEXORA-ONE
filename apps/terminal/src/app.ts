@@ -148,12 +148,12 @@ export class App {
     else if (this.onInfo) { const { left, right } = this.onInfo(); s.put(1, s.height - 2, fit(left, Math.max(0, s.width - chars(right).length - 3)), S.dim); s.put(s.width - chars(right).length - 1, s.height - 2, right, S.good); }
     s.fill(0, s.height - 1, s.width, 1, S.bar);
     const size = (f: FunctionKey, air: number) => f.key.length + chars(f.label).length + air, all = this.top?.keys() ?? [], over = (list: FunctionKey[], air: number) => list.reduce((n, f) => n + size(f, air), 0) > s.width;
-    const keys = over(all, 1) ? all.filter((f) => !f.minor) : all, tight = over(keys, 3);
+    const keys = over(all, 2) ? all.filter((f) => !f.minor) : all, air = over(keys, 2) ? 1 : over(keys, 3) ? 2 : 3;
     let x = 0;
     for (const f of keys) {
-      if (x + size(f, tight ? 0 : 1) > s.width) break;
-      s.put(x, s.height - 1, f.key.toUpperCase(), S.barKey); s.put(x + f.key.length, s.height - 1, `${tight ? "" : " "}${f.label}`, S.bar);
-      x += size(f, tight ? 1 : 3);
+      if (x + size(f, Math.min(1, air - 1)) > s.width) break;
+      s.put(x, s.height - 1, f.key.toUpperCase(), S.barKey); s.put(x + f.key.length, s.height - 1, `${air === 1 ? "" : " "}${f.label}`, S.bar);
+      x += size(f, air);
     }
   }
 

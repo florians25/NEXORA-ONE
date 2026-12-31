@@ -29,6 +29,11 @@ const numbered = (title: string) => { const m = /^(Wissen|Änderung) /.test(titl
 export const overview = (d: RecordData): Paper => ({ ...numbered(d.title), refs: d.status ? [["Status", d.status.text]] : [], blocks: d.tabs.flatMap((t) => [...(d.tabs.length > 1 && !(t.blocks[0] && "head" in t.blocks[0]) ? [{ head: t.name }] : []), ...t.blocks.flatMap((b): Paper["blocks"] => ("panels" in b ? b.panels.flatMap((x) => [{ head: x.title }, { facts: x.facts.filter(filled).map((f): [string, string] => [f[0], f[1]]) }]) : "sum" in b ? b.sum.map(([label, value]) => ({ text: `${label}: ${value}` })) : [printed(b)]))]) });
 const printed = (b: Exclude<Block, { panels: unknown } | { sum: unknown }>): Paper["blocks"][number] => ("facts" in b ? { facts: b.facts.filter((f) => f !== null).map((f): [string, string] => [f[0], f[1]]) } : "table" in b ? { table: b.table.map((c) => ({ ...c, title: c.title })), rows: b.rows.map((cells) => ({ cells })), ...(b.empty ? { empty: b.empty } : {}) } : "head" in b ? { head: b.head } : { text: b.text });
 
+/** Hinweis unter dem Kopf einer Maske; ohne Text entfällt er */
+export const upNext = (text: string | false | null | undefined): Block[] => (text ? [{ text: "" }, { text: `Nächster Schritt: ${text}`, tone: S.strong }] : []);
+/** Freitexte mit Überschrift; leere entfallen */
+export const notes = (...list: [head: string, text: unknown, tone?: Style][]): Block[] => list.flatMap(([head, text, tone]) => (text ? [{ head }, { text: String(text), ...(tone ? { tone } : {}) }] : []));
+
 /** Der Ausdruck lässt leere Angaben weg; auf der Maske behält jedes Feld seinen Platz */
 const filled = (f: Fact): f is NonNullable<Fact> => f !== null && f[1] !== "";
 /** „Telefon.....: 089 123“ wie auf einer alten ERP-Maske */

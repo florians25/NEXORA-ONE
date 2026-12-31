@@ -38,7 +38,10 @@ async function dunning(app: App, id: string) {
     const r = await app.api.get<Run & { releasedAt: string | null; notices: Notice[] }>(`${D}/dunning-runs/${id}`);
     return {
       title: `Mahnlauf ${r.number}`, status: { text: word(RUN, r.status) },
-      tabs: [{ name: "Schreiben", blocks: [{ facts: [["Tag", day(r.day)], ["Erstellt von", r.createdBy], ["Freigegeben von", str(r.releasedBy)], ["Freigegeben am", stamp(r.releasedAt)]] }, { text: "" },
+      tabs: [{ name: "Schreiben", blocks: [{ panels: [
+        { title: "Mahnlauf", facts: [["Stichtag", day(r.day)], ["Erstellt von", r.createdBy], ["Freigabe", str(r.releasedBy)], ["Freigegeben am", stamp(r.releasedAt)]] },
+        { title: "Umfang", facts: [["Schreiben", String(r.notices.filter((n) => n.selected).length)], ["Ausgenommen", String(r.notices.filter((n) => !n.selected).length)], ["Rechnungen", String(r.notices.reduce((n, x) => n + (x.items?.length ?? 0), 0))]] },
+      ] }, { head: "Schreiben" },
         { table: [{ title: "Kunde", width: 1, grow: true }, { title: "Stufe", width: 20 }, { title: "Rechn.", width: 6, right: true }, { title: "Offen EUR", width: 11, right: true }, { title: "Zinsen", width: 9, right: true }, { title: "Zahlbar bis", width: 11 }], rows: r.notices.map((n) => [`${n.partnerName}${n.selected ? "" : " (ausgenommen)"}`, n.levelName ?? `Stufe ${n.level}`, String(n.items?.length ?? 0), money(n.openTotal), money(n.interestTotal), day(n.payUntil)]), empty: "Keine Schreiben.", open: (n) => openFile(app, `Mahnung ${r.number} ${r.notices[n]!.partnerName}`, `${D}/dunning-notices/${r.notices[n]!.id}/pdf`) }, { text: "Enter öffnet das Schreiben als PDF.", tone: S.dim }] },
       { name: "Rechnungen", blocks: [{ table: [{ title: "Rechnung", width: 10 }, { title: "Kunde", width: 1, grow: true }, { title: "Fällig", width: 10 }, { title: "Tage", width: 5, right: true }, { title: "Offen EUR", width: 12, right: true }], rows: r.notices.flatMap((n) => (n.items ?? []).map((i) => [i.number, n.partnerName, day(i.dueOn), String(i.daysOverdue), money(i.open)])), open: (n) => { const i = r.notices.flatMap((x) => x.items ?? [])[n]!; return i.invoiceId ? open(app, "invoice", i.invoiceId) : undefined; } }] }],
       actions: [],

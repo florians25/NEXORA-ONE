@@ -59,7 +59,7 @@ describe("Reklamation", () => {
     expect(p.status, p.text).toMatch(/angelegt/); expect(p.app.top!.title).toMatch(/^Reklamation/);
   };
   const accept = async () => {
-    await p.press("F2"); p.see("Ware des Kunden ist da"); await field("Lagerort", "Haupt", "ENTER", "F10"); expect(p.status, p.text).toBe("Ware angenommen.");
+    await p.press("F2"); p.see("Ware des Kunden annehmen"); await field("Lagerort", "Haupt", "ENTER", "F10"); expect(p.status, p.text).toBe("Ware angenommen.");
     await p.press("F2"); p.see("Entscheidung"); await p.press("F10"); expect(p.status, p.text).toBe("Entschieden.");
   };
   it("lehnt eine zu große Menge ab und fragt die Seriennummern", async () => {

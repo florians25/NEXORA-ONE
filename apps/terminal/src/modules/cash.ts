@@ -10,7 +10,7 @@ import type { Paper } from "../forms.ts";
 import type { Key } from "../keys.ts";
 import { openList } from "../list.ts";
 import { printerAddress, sendToPrinter } from "../print.ts";
-import { openRecord, type RecordView } from "../record.ts";
+import { notes, openRecord, type RecordView } from "../record.ts";
 import { fit, S, type Screen, type Style } from "../screen.ts";
 import { positions } from "./common.ts";
 
@@ -419,9 +419,12 @@ async function receipt(app: App, register: Register, id: string) {
       ...(r.kind === "sale" && app.api.may("tenant.read") && r.lines.every((l) => l.taxKey <= 2) ? { forms: [{ name: "Barverkauf A4", paper: async () => { /* Die Steuernummer des Verkaufstags steht nur im Bon */ const bon = await app.api.get<{ lines: { text?: string }[] }>(`${C}/receipts/${id}/print?format=json`); return saleSheet(r, bon.lines.find((l) => /^(USt-IdNr\.|Steuernummer) /.test(l.text ?? ""))?.text ?? ""); } }] } : {}),
       title: `Beleg ${register.code}-${r.number}`, status: { text: `${word(KIND, r.kind)}${r.training ? " · Übung" : ""}`, ...(r.voidedBy ? { tone: S.bad } : {}) },
       tabs: [{ name: "Beleg", blocks: [
-        { facts: [["Zeit", stamp(r.finishedAt)], ["Bediener", r.operator], ["Kunde", r.partnerName], ["Rechnung", r.invoiceNumber], ["Gegeben", money(r.tendered)], ["Rückgeld", money(r.change)], ...(r.voidedBy ? [["Storniert mit", String(r.voidedBy), S.bad] as [string, string, typeof S.bad]] : []), ...(r.reversesNumber ? [["Zu Beleg", String(r.reversesNumber)] as [string, string]] : []), ["TSE", r.tse.state === "signed" ? "Signiert" : r.training ? "Übungsbetrieb" : "Ohne Signatur"], ["Bemerkung", r.note]] },
+        { panels: [
+          { title: "Beleg", facts: [["Zeit", stamp(r.finishedAt)], ["Bediener", r.operator], ["Kunde", r.partnerName], ["Rechnung", r.invoiceNumber], ["TSE", r.tse.state === "signed" ? "Signiert" : r.training ? "Übungsbetrieb" : "Ohne Signatur"]] },
+          { title: "Zahlung", facts: [["Zahlart", r.payments.map((p) => `${word(METHOD, p.method)} ${money(p.amount)}`).join(", ")], ["Gegeben", money(r.tendered)], ["Rückgeld", money(r.change)], r.voidedBy ? ["Storniert mit", String(r.voidedBy), S.bad] : null, r.reversesNumber ? ["Zu Beleg", String(r.reversesNumber)] : null] },
+        ] },
         { head: "Positionen" }, { table: [{ title: "Pos", width: 3 }, { title: "Bezeichnung", width: 3, grow: true }, { title: "Menge", width: 10, right: true }, { title: "Betrag", width: 12, right: true }], rows: r.lines.map((l) => [String(l.position), `${l.name}${l.serials.length ? ` SN ${l.serials.join(", ")}` : ""}`, `${amount(l.quantity)} ${l.unit}`, money(l.gross)]) },
-        { text: `Summe EUR ${money(r.gross)}   (${r.payments.map((p) => `${word(METHOD, p.method)} ${money(p.amount)}`).join(", ")})`, tone: S.strong },
+        { sum: [...(isZero(r.discount) ? [] : [["Rabatt enthalten", money(r.discount)] as [string, string]]), ["Gesamt EUR", money(r.gross), S.strong]] }, ...notes(["Bemerkung", r.note]),
       ] }],
       actions: [
         { key: "f2", label: "Drucken", run: () => printReceipt(app, id, true) }, { key: "f3", label: "E-Mail", run: () => mailReceipt(app, r) },
