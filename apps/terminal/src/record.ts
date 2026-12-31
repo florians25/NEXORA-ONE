@@ -110,8 +110,10 @@ export const recents = (app: App) => recent.get(app.api) ?? [];
 export async function openRecord(app: App, load: (view: RecordView) => Promise<RecordData>): Promise<void> {
   const peek = quiet.getStore();
   if (peek) { peek.data = await load(new RecordView(() => load(view))); return; }
-  const view: RecordView = new RecordView(() => load(view)), closed = app.open(view);
+  const view: RecordView = new RecordView(() => load(view)), closed = app.open(view), greeting = app.greeting;
+  app.greeting = "";
   await view.refresh(app);
+  if (view.data && greeting) app.say(greeting, "good");
   if (!view.data) { const status = app.status; app.close(view); app.say(status.text, status.tone); return; }
   recent.set(app.api, [{ title: view.data.title, again: () => openRecord(app, load) }, ...recents(app).filter((r) => r.title !== view.data!.title)].slice(0, 20));
   await closed;

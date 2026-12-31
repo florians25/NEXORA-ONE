@@ -45,17 +45,23 @@
 			<VBox renderType="Bare" class="nxWorkHost"><VBox renderType="Bare" class="nxWork">
 				<VBox id="main" renderType="Bare" class="nxStack nxWorkMain">
 					<IconTabBar id="tabs" headerMode="Inline" expandable="false" backgroundDesign="Transparent" class="nxTabs" selectedKey="{d>/tab}"><items>
-						<IconTabFilter key="overview" text="{i18n>tab.data}"><VBox renderType="Bare" class="nxStack"><VBox id="overview" renderType="Bare" class="nxStack nxRead">
-							<Title text="{i18n>rep.symptom}" level="H2"/>
+						<IconTabFilter key="overview" text="{i18n>tab.data}"><VBox renderType="Bare" class="nxStack"><VBox id="overview" renderType="Bare" class="repTexts">
+							<VBox renderType="Bare" class="repText">
+							<HBox renderType="Bare" alignItems="Center" class="nxRow"><Title text="{i18n>rep.symptom}" level="H2"/></HBox>
 							<Text text="{= ${d>/symptom} || '–' }" renderWhitespace="true"/>
+							</VBox>
+							<VBox renderType="Bare" class="repText">
 							<HBox renderType="Bare" justifyContent="SpaceBetween" alignItems="Center" class="nxRow"><Title text="{i18n>rep.findings}" level="H2"/><Button id="findings" text="{= ${d>/diagnosis} ? ${i18n>rep.findingsEdit} : ${i18n>rep.findingsAdd} }" press=".onFindings" visible="{= !!${d>/write} &amp;&amp; ${d>/status} !== 'registered' &amp;&amp; !${d>/settled} }"/></HBox>
 							<ObjectStatus title="{i18n>rep.faultCode}" text="{d>/faultCode}" visible="{= !!${d>/faultCode} }"/>
 							<Text text="{d>/diagnosis}" renderWhitespace="true" visible="{= !!${d>/diagnosis} }"/>
 							<Text class="nxMuted" text="{i18n>rep.findingsNone}" visible="{= !${d>/diagnosis} }"/>
+							</VBox>
+							<VBox renderType="Bare" class="repText">
 							<HBox renderType="Bare" justifyContent="SpaceBetween" alignItems="Center" class="nxRow"><Title text="{i18n>rep.workSummary}" level="H2"/><Button id="workDone" text="{= ${d>/workSummary} ? ${i18n>mb.work.edit} : ${i18n>mb.work.add} }" press=".onWorkDone" visible="{= !!${d>/write} &amp;&amp; ${d>/status} !== 'registered' &amp;&amp; !${d>/settled} }"/></HBox>
 							<Text id="workText" text="{d>/workSummary}" renderWhitespace="true" visible="{= !!${d>/workSummary} }"/>
 							<Text class="nxMuted" text="{i18n>mb.work.none}" visible="{= !${d>/workSummary} }"/>
 							</VBox>
+						</VBox>
 <VBox id="side" renderType="Bare" class="tkCol svSide">
 					<VBox id="deviceCard" renderType="Bare" class="nxCard"><Title text="{i18n>rep.customerDevice}" level="H2"/>
 						<form:SimpleForm layout="ResponsiveGridLayout" labelSpanXL="5" labelSpanL="5" labelSpanM="5" labelSpanS="5" columnsXL="1" columnsL="1" columnsM="1" backgroundDesign="Transparent" ariaLabelledBy="title">
@@ -82,16 +88,8 @@
 							<Label text="{i18n>rep.customerCostCenter}"/><Text text="{= ${d>/customerCostCenter} || '–' }"/>
 						</form:SimpleForm>
 					</VBox>
-					<VBox id="moneyCard" renderType="Bare" class="nxCard"><Title text="{i18n>rep.money}" level="H2"/>
-						<form:SimpleForm layout="ResponsiveGridLayout" labelSpanXL="5" labelSpanL="5" labelSpanM="5" labelSpanS="5" columnsXL="1" columnsL="1" columnsM="1" backgroundDesign="Transparent" ariaLabelledBy="title">
-							<Label text="{i18n>rep.toBill}"/><ObjectNumber id="net" number="{path: 'd>/net', formatter: '.of.money'}"/>
-							<Label text="{i18n>rep.billingLabel}"/><Text text="{path: 'd>/billing', formatter: '.rf.billing'}"/>
-							<Label text="{i18n>rep.approvedLimit}"/><ObjectStatus id="limit" text="{path: 'd>/approval/limit', formatter: '.of.money'} ({= ${d>/approval/source} === 'order' ? ${i18n>rep.byOrder} : ${d>/approval/overBudget} ? ${i18n>rep.overBudget} : ${d>/approval/authorised} ? ${i18n>rep.authorised} : ${i18n>rep.notAuthorised} })" state="{= ${d>/approval/overBudget} ? 'Error' : ${d>/approval/authorised} ? 'Success' : 'Warning' }"/>
-							<Label text="{i18n>rep.releasedBy}"/><Text text="{= ${d>/releasedBy} || '–' }"/>
-						</form:SimpleForm>
-						<VBox id="costs" renderType="Bare"/>
-					</VBox>
-					<VBox id="datesCard" renderType="Bare" class="nxCard"><Title text="{i18n>rep.dates}" level="H2"/>
+					<VBox id="rail" renderType="Bare" class="nxRail repRail"></VBox>
+					<VBox id="datesCard" renderType="Bare" class="nxCard"><HBox renderType="Bare"><Title text="{i18n>rep.dates}" level="H2"/><Button id="planVisit" text="{i18n>rep.visitPlan}" type="Transparent" press=".onPlanVisit" visible="{= !!${d>/mayVisit} }"/></HBox>
 						<form:SimpleForm layout="ResponsiveGridLayout" labelSpanXL="5" labelSpanL="5" labelSpanM="5" labelSpanS="5" columnsXL="1" columnsL="1" columnsM="1" backgroundDesign="Transparent" ariaLabelledBy="title">
 							<Label text="{i18n>rep.receivedAt}"/><Text text="{= ${d>/receivedAt} ? ${path: 'd>/receivedAt', formatter: '.formatter.dateTime'} : '–' }"/>
 							<Label text="{i18n>rep.desiredOn}"/><Text text="{path: 'd>/desiredOn', formatter: '.of.day'}"/>
@@ -100,6 +98,32 @@
 							<Label text="{i18n>rep.assignee}"/><Text text="{= ${d>/assigneeName} || '–' }"/>
 							<Label text="{i18n>rep.createdByName}"/><Text text="{= ${d>/createdBy} || '–' }"/>
 						</form:SimpleForm>
+						<VBox renderType="Bare" class="repEvents" items="{path: 'd>/visits', templateShareable: false}">
+							<VBox renderType="Bare"><Link text="{i18n>rep.visit} {d>number}" press=".onOpenVisit"/><Text text="{parts: ['d>startsAt', 'd>endsAt'], formatter: '.visitSpan'}"/><Text class="nxMuted" text="{d>people}" visible="{= !!${d>people} }"/></VBox>
+						</VBox>
+					</VBox>
+				</VBox>
+					<VBox id="glance" renderType="Bare">
+						<HBox renderType="Bare" justifyContent="SpaceBetween" alignItems="Center" class="nxRow"><Title id="glanceTitle" text="{d>/glanceTitle}" level="H2"/><HBox renderType="Bare" class="nxRow"><Button id="toEstimates" text="{i18n>rep.estimates}" type="Transparent" press=".onShowEstimates"/><Button id="toParts" text="{i18n>pf.tab}" type="Transparent" press=".onShowParts"/></HBox></HBox>
+						<Text class="nxMuted" text="{i18n>rep.glance.none}" visible="{= !${d>/glance/length} }"/>
+						<Table id="glanceTable" ariaLabelledBy="glanceTitle" visible="{= ${d>/glance/length} > 0 }" autoPopinMode="true" contextualWidth="Auto" items="{path: 'd>/glance', templateShareable: false}">
+							<columns><Column importance="High"><Text text="{i18n>description}"/></Column><Column importance="High" width="6.5rem" hAlign="End"><Text text="{i18n>pur.quantity}"/></Column><Column importance="High" width="6.5rem" hAlign="End"><Text text="{i18n>rep.net}"/><footer><ObjectNumber number="{path: 'd>/glanceNet', formatter: '.of.money'}"/></footer></Column></columns>
+							<items><ColumnListItem>
+								<VBox renderType="Bare" class="repPart"><Text text="{d>name}"/><ObjectStatus text="{parts: ['d>productId', 'd>name', 'pf>/lines'], formatter: '.partStanding'}" state="{parts: ['d>productId', 'd>name', 'pf>/lines'], formatter: '.partState'}"/></VBox>
+								<Text text="{path: 'd>quantity', formatter: '.sf.quantity'} {d>unit}"/>
+								<Text text="{path: 'd>net', formatter: '.of.money'}"/>
+							</ColumnListItem></items>
+						</Table>
+					</VBox>
+				<VBox renderType="Bare" class="svSide repPair">
+					<VBox id="moneyCard" renderType="Bare" class="nxCard"><Title text="{i18n>rep.money}" level="H2"/>
+						<form:SimpleForm layout="ResponsiveGridLayout" labelSpanXL="5" labelSpanL="5" labelSpanM="5" labelSpanS="5" columnsXL="1" columnsL="1" columnsM="1" backgroundDesign="Transparent" ariaLabelledBy="title">
+							<Label text="{i18n>rep.toBill}"/><ObjectNumber id="net" number="{path: 'd>/net', formatter: '.of.money'}"/>
+							<Label text="{i18n>rep.billingLabel}"/><Text text="{path: 'd>/billing', formatter: '.rf.billing'}"/>
+							<Label text="{i18n>rep.approvedLimit}"/><ObjectStatus id="limit" text="{path: 'd>/approval/limit', formatter: '.of.money'} ({= ${d>/approval/source} === 'order' ? ${i18n>rep.byOrder} : ${d>/approval/overBudget} ? ${i18n>rep.overBudget} : ${d>/approval/authorised} ? ${i18n>rep.authorised} : ${i18n>rep.notAuthorised} })" state="{= ${d>/approval/overBudget} ? 'Error' : ${d>/approval/authorised} ? 'Success' : 'Warning' }"/>
+							<Label text="{i18n>rep.releasedBy}"/><Text text="{= ${d>/releasedBy} || '–' }"/>
+						</form:SimpleForm>
+						<VBox id="costs" renderType="Bare"/>
 					</VBox>
 					<VBox id="intakeCard" renderType="Bare" class="nxCard"><Title text="{i18n>rep.intake}" level="H2"/>
 						<form:SimpleForm layout="ResponsiveGridLayout" labelSpanXL="5" labelSpanL="5" labelSpanM="5" labelSpanS="5" columnsXL="1" columnsL="1" columnsM="1" backgroundDesign="Transparent" ariaLabelledBy="title">
@@ -111,8 +135,13 @@
 							<Label text="{i18n>rep.internalNote}"/><Text text="{= ${d>/internalNote} || '–' }" renderWhitespace="true"/>
 						</form:SimpleForm>
 					</VBox>
-				</VBox>
-<core:Fragment fragmentName="nexora.web.fragment.RepairChecks" type="XML"/></VBox></IconTabFilter>
+					<core:Fragment fragmentName="nexora.web.fragment.RepairChecks" type="XML"/>
+					<VBox id="recent" renderType="Bare" class="nxCard repRecent"><HBox renderType="Bare"><Title text="{i18n>rep.eventsTitle}" level="H2"/><Button id="toHistory" text="{i18n>rep.glance.all}" type="Transparent" press=".onShowHistory"/></HBox>
+						<VBox renderType="Bare" class="repEvents" items="{path: 'd>/events', length: 6, templateShareable: false}">
+							<VBox renderType="Bare"><Text text="{parts: ['d>kind', 'd>to'], formatter: '.rf.event'}"/><Text text="{d>note}" visible="{= !!${d>note} }" maxLines="2"/><Text class="nxMuted" text="{path: 'd>createdAt', formatter: '.formatter.dateTime'} · {d>createdBy}"/></VBox>
+						</VBox>
+					</VBox>
+				</VBox></VBox></IconTabFilter>
 						<IconTabFilter key="estimates" text="{i18n>rep.estimates}" count="{= ${d>/estimates/length} || '' }"><core:Fragment fragmentName="nexora.web.fragment.RepairEstimates" type="XML"/></IconTabFilter>
 						<IconTabFilter key="parts" text="{i18n>pf.tab}" count="{= ${d>/parts/length} || '' }"><VBox renderType="Bare" class="nxStack"><HBox renderType="Bare" wrap="Wrap" class="mbNote" visible="{= !!${d>/unplanned} }"><MessageStrip id="unplanned" type="Information" showIcon="true" text="{d>/unplanned}"/><Button id="planParts" text="{i18n>rep.lines.plan}" press=".onPlanParts"/></HBox><VBox id="partsHost" renderType="Bare" class="nxStack"><core:Fragment fragmentName="nexora.web.fragment.RepairParts" type="XML"/></VBox></VBox></IconTabFilter>
 						<IconTabFilter key="work" text="{i18n>tab.work}" count="{= ( ${d>/labor/length} + ${d>/charges/length} ) || '' }"><core:Fragment fragmentName="nexora.web.fragment.RepairWork" type="XML"/></IconTabFilter>
@@ -125,7 +154,6 @@
 						<IconTabFilter key="files" text="{i18n>tab.files}"><VBox id="filesHost" renderType="Bare" class="nxStack"><core:Fragment fragmentName="nexora.web.fragment.RepairFiles" type="XML"/><core:Fragment fragmentName="nexora.web.fragment.RepairHistory" type="XML"/></VBox></IconTabFilter>
 					</items></IconTabBar>
 				</VBox>
-				<VBox id="rail" renderType="Bare" class="nxStack nxWorkSide nxRail"></VBox>
 			</VBox></VBox>
 		</f:content>
 		<f:footer><OverflowToolbar>

@@ -59,6 +59,8 @@ export class App {
   /** Schrift größer, kleiner oder zurück */
   onZoom: ((by: number) => unknown) | null = null;
   onHotkey: ((name: string) => unknown) | null = null;
+  /** Meldung, die erst beim nächsten geöffneten Vorgang erscheint; sein Laden leert die Statuszeile sonst wieder */
+  greeting = "";
   /** Allgemeine Hilfe */
   help = "";
   /** Zeile über den Funktionstasten: offene Zahlen und laufende Uhr */

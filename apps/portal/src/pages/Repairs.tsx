@@ -31,7 +31,7 @@ export function RepairsPage() {
 /** Schritte aus Kundensicht; alles zwischen Freigabe und Fertigmeldung ist „in Reparatur“. */
 const STEPS = ["received", "diagnosis", "waiting_approval", "in_repair", "ready"];
 const AT: Record<string, number> = { registered: 0, parts: 3, external: 3, quality: 3, handed_over: STEPS.length, closed: STEPS.length };
-interface Estimate { consumer: boolean; signed: boolean; id: string; sha256: string; revision: number; net: string; tax: string; gross: string; note: string; status: string; validUntil: string; decidable: boolean; decidedBy: string | null; decidedAt: string | null; items: { name: string; description: string; quantity: string; unit: string; net: string }[] }
+interface Estimate { consumer: boolean; signed: boolean; id: string; sha256: string; revision: number; net: string; tax: string; gross: string; note: string; status: string; validUntil: string; decidable: boolean; decidedBy: string | null; decidedAt: string | null; covered: boolean; items: { name: string; description: string; quantity: string; unit: string; net: string }[] }
 interface Erasure { id: string; subject: string; action: string; method: string; status: string; decidable: boolean }
 interface Data {
   ticket: { id: string; number: string; title: string } | null;
@@ -40,7 +40,7 @@ interface Data {
 }
 interface Ask { /** Privatkunde: Die Schaltfläche nennt die Zahlungspflicht */ pay?: boolean; decision: "accept" | "reject"; path: string; body: object; title: string; hint: string; signable?: boolean }
 const ERASURE: Record<string, Tone> = { requested: "warning", done: "success" };
-const estimateText = (e: Estimate) => (e.decidedBy ? t(`por.estimate.${e.status}By`, [e.decidedBy, dateTime(e.decidedAt)]) : t(e.status === "sent" && !e.decidable && may("repair.accept") ? "por.estimate.expired" : `por.estimate.${e.status}`, [day(e.validUntil)]));
+const estimateText = (e: Estimate) => (e.covered ? t("por.estimate.covered", [dateTime(e.decidedAt)]) : e.decidedBy ? t(`por.estimate.${e.status}By`, [e.decidedBy, dateTime(e.decidedAt)]) : t(e.status === "sent" && !e.decidable && may("repair.accept") ? "por.estimate.expired" : `por.estimate.${e.status}`, [day(e.validUntil)]));
 
 export function RepairPage({ id }: PageProps) {
   const page = usePage(() => request<Data>("GET", `${R}/repairs/${id}`), { id, title: (o) => `${o.number}: ${o.device}` });

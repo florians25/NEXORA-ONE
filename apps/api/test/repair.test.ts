@@ -1155,3 +1155,89 @@ describe("Voranschlag und Teile gehören zusammen", () => {
     expect(facts).toMatchObject({ id: part, stocked: true, stock: { available: expect.any(String) } });
   });
 });
+
+describe("Freigabe bei der Annahme", () => {
+  const line = async (price: string) => ({ productId: flatRate, quantity: "1", unitPrice: price });
+  const send = async (id: string, price: string) => estimate(id, [await line(price)]);
+  test("nimmt einen Voranschlag bis zur Grenze ohne Rückfrage an und plant seine Teile ein", async () => {
+    const part = await product();
+    await opening(part, "1");
+    const id = await diagnosed({ budgetLimit: "250.00" });
+    const sent = await estimate(id, [await line("170"), { productId: part, quantity: "1", unitPrice: "80" }]);
+    expect(sent.accepted).toBe(true);
+    const o = await load(id);
+    expect(o).toMatchObject({ status: "parts", version: sent.version, approval: { authorised: true, overBudget: false } });
+    expect(o.estimates[0]).toMatchObject({ status: "accepted", decision: "accept", channel: "limit", decidedBy: "Freigabe bei Annahme" });
+    expect(o.parts[0]).toMatchObject({ productId: part, quantity: "1.000", reserved: "1.000" });
+    expect(o.events.map((e: Json) => e.to)).not.toContain("waiting_approval");
+    expect(o.events.find((e: Json) => e.kind === "decision").note).toContain("250,00 €");
+    expect((await ok(mara.call("GET", `${R}/portal/repairs/${id}`), 200)).estimate).toMatchObject({ status: "accepted", covered: true, decidable: false });
+  });
+  test("darüber und ohne Grenze entscheidet der Kunde", async () => {
+    for (const more of [{ budgetLimit: "100.00" }, {}]) {
+      const id = await diagnosed(more), sent = await send(id, "100.01");
+      expect(sent.accepted).toBe(false);
+      expect(await load(id)).toMatchObject({ status: "waiting_approval", estimates: [{ status: "sent" }] });
+    }
+  });
+  test("ein später angehobener Betrag nimmt den wartenden Voranschlag an; von außen geht dieser Weg nicht", async () => {
+    const id = await diagnosed({ budgetLimit: "100.00" }), sent = await send(id, "180"), sha256 = (await load(id)).estimates[0].sha256;
+    expect((await post(tech, `repair-estimates/${sent.id}/decision`, { decision: "accept", name: "X", channel: "limit", sha256 })).status).toBe(400);
+    await ok(patch(id, { budgetLimit: "150.00" }), 200);
+    expect((await load(id)).status).toBe("waiting_approval");
+    const { version } = await ok(patch(id, { budgetLimit: "180.00" }), 200);
+    expect(await load(id)).toMatchObject({ status: "in_repair", version, estimates: [{ status: "accepted", channel: "limit" }] });
+  });
+});
+
+describe("Reparatur vor Ort", () => {
+  const visit = async (id: string, expected = 201) => ok(post(tech, `repairs/${id}/visit`), expected);
+  const activity = async () => (await one("SELECT id FROM activity_type WHERE tenant_id = $1 AND billable ORDER BY name LIMIT 1", [tenant])).id;
+  let shift = 0;
+  const book = async (orderId: string) => {
+    const end = Date.now() - 3_600_000 * 3 * ++shift, entry = randomUUID();
+    const { id } = await ok(tech.call("POST", `${R}/time-entries`, { id: entry, activityTypeId: await activity(), orderId, segments: [{ kind: "work", startedAt: new Date(end - 3_600_000).toISOString(), endedAt: new Date(end).toISOString() }] }));
+    return id as string;
+  };
+  const release = (id: string, decision = "release", note = "") => nord.call("POST", `${R}/time-entries/${id}/decision`, { decision, note }, any);
+  const bills = async (order: string) => all("SELECT 1 FROM billable_item WHERE reference_type = 'service_order' AND reference_id = $1 AND status <> 'cancelled'", [order]);
+
+  test("legt einen Serviceauftrag mit Kunde, Gerät und Verweis an und nimmt beim zweiten Mal denselben", async () => {
+    const ci = await device(), id = await diagnosed({ ciId: ci, customerOrderNo: "B-77" }), made = await visit(id);
+    expect(made.number).toMatch(/^15\d{5}$/);
+    expect((await visit(id, 200)).id).toBe(made.id);
+    expect(await one("SELECT repair_id, partner_id, customer_order_no, type FROM service_order WHERE id = $1", [made.id])).toEqual({ repair_id: id, partner_id: bakery, customer_order_no: "B-77", type: "onsite" });
+    expect(await all("SELECT ci_id FROM service_order_ci WHERE order_id = $1", [made.id])).toEqual([{ ci_id: ci }]);
+    expect((await load(id)).visits).toMatchObject([{ id: made.id, status: "new", startsAt: null }]);
+    expect((await mara.call("POST", `${R}/repairs/${id}/visit`, {}, any)).status).toBe(403);
+    expect((await sued.call("POST", `${R}/repairs/${id}/visit`, {}, any)).status).toBe(404);
+  });
+  test("die Zeit des Termins rechnet allein die Reparatur ab, auch wenn sie noch nicht freigegeben ist", async () => {
+    const id = await diagnosed(), { id: order } = await visit(id), first = await book(order);
+    expect((await release(first)).status).toBe(204);
+    expect((await load(id)).labor).toMatchObject([{ timeEntryId: first, minutes: 60 }]);
+    // Zurückgenommen zählt sie nicht mehr
+    expect((await release(first, "withdraw", "falsch")).status).toBe(204);
+    expect((await load(id)).labor).toEqual([]);
+    expect((await release(first)).status).toBe(204);
+    const second = await book(order);
+    await ok(status(id, "in_repair"), 200);
+    await ok(patch(id, { workSummary: "Vor Ort behoben" }), 200);
+    await ok(status(id, "quality"), 200);
+    await ok(status(id, "ready", {}, nord), 200);
+    expect((await load(id)).labor.map((l: Json) => l.timeEntryId).sort()).toEqual([first, second].sort());
+    expect((await billed(id)).filter((b) => b.source === "repair_labor")).toHaveLength(2);
+    expect(await bills(order)).toEqual([]);
+    expect((await release(first, "withdraw", "zu spät")).status).toBe(409);
+  });
+  test("mit angenommenem Voranschlag kostet die Fahrt nicht extra", async () => {
+    const id = await diagnosed({ budgetLimit: "300.00" });
+    await estimate(id, [{ productId: work, quantity: "2", unitPrice: "95" }]);
+    const { id: order } = await visit(id), time = await book(order);
+    await release(time);
+    const o = await load(id);
+    expect(o.net).toBe("190.00");
+    expect(o.estimateState).toMatchObject({ plannedMinutes: 120, bookedMinutes: 60 });
+    expect(await bills(order)).toEqual([]);
+  });
+});

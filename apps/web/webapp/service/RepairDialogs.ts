@@ -90,7 +90,7 @@ export default class RepairDialogs {
 			options = { ...lists, assigneeId };
 			data = {
 				partnerId, partnerName: "", ciId: preset.ciId ?? "", contactId: "", siteId: "", contractId: "", deviceName: "", manufacturer: "", model: "", serialNumber: "", serialMissingReason: "", ownerName: "", symptom: "", condition: "", accessories: "", backupDuty: "", accessDuty: "", vaultReference: "", priority: "3",
-				assigneeId: "", storagePlace: "", customerOrderNo: "", customerUser: "", customerCostCenter: "", desiredOn: "", promisedOn: "", billing: "effort", flatPrice: "", billingReason: "", budgetLimit: "", internalNote: "", receive: true, hint: this.text("rep.noSecrets"), ...found, free: !partnerId, deviceFree: !preset.ciId, ticketFree: !preset.taskId, openTicket: "auto"
+				assigneeId: "", storagePlace: "", customerOrderNo: "", customerUser: "", customerCostCenter: "", desiredOn: "", promisedOn: "", billing: "effort", flatPrice: "", billingReason: "", budgetLimit: "", internalNote: "", receive: true, hint: `${this.text("rep.whatIs")} ${this.text("rep.noSecrets")}`, ...found, free: !partnerId, deviceFree: !preset.ciId, ticketFree: !preset.taskId, openTicket: "auto"
 			};
 		});
 		if (!loaded) return undefined;

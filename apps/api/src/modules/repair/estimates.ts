@@ -1,5 +1,5 @@
 import type { FastifyInstance } from "fastify";
-import { add, addDays, isPrice, isQuantity, isWhole, isZero, lineAmount, multiply, salesTotals, subtract, type TaxClass } from "@nexora/domain";
+import { add, addDays, compare, isPrice, isQuantity, isWhole, isZero, lineAmount, multiply, salesTotals, subtract, type TaxClass } from "@nexora/domain";
 import type { Client, Database, Principal } from "../../db.ts";
 import { AppError } from "../../errors.ts";
 import { requirePrincipal } from "../auth.ts";
@@ -8,6 +8,7 @@ import { smallBusinessOn } from "../finance/invoices.ts";
 import { assertVersion, idOf, idParams, uuid } from "../rest.ts";
 import { loadProduct, priceFor, unitCost, type ProductRow } from "../sales/pricing.ts";
 import { productFacts } from "../sales/product-facts.ts";
+import { germanNumber } from "../supply/pdf.ts";
 import { invalid, noteSchema, nullableDay, nullableUuid, priceSchema, quantitySchema, requirePermission, today } from "../supply/core.ts";
 import { approval, changeStatus, costLines, laborRate, loadRepair, lockRepair, logEvent, requireOpen, touch, type RepairRow } from "./core.ts";
 import { planEstimateParts } from "./estimate-parts.ts";
@@ -24,7 +25,7 @@ const settings = async (c: Client): Promise<Settings> => (await c.query("SELECT 
 const kindOf = (x: ProductRow, s: Settings): LineKind => (x.id === s.diagnosis ? "charge" : x.kind === "service" ? "labor" : x.kind === "flat" ? "flat" : "part");
 const HOUR = "HUR";
 
-export async function sendEstimate(c: Client, p: Principal, o: RepairRow, b: { items: EstimateItem[]; note?: string | undefined; validUntil?: string | null | undefined }): Promise<{ id: string; revision: number; version: number }> {
+export async function sendEstimate(c: Client, p: Principal, o: RepairRow, b: { items: EstimateItem[]; note?: string | undefined; validUntil?: string | null | undefined }): Promise<{ id: string; revision: number; version: number; accepted: boolean }> {
   if (!["diagnosis", "waiting_approval", "parts", "in_repair"].includes(o.status)) throw new AppError(409, "STATE_INVALID");
   if (!o.diagnosis.trim()) throw invalid("diagnosis", "REQUIRED");
   if (!b.items.length) throw new AppError(422, "REPAIR_ESTIMATE_EMPTY");
@@ -56,8 +57,22 @@ export async function sendEstimate(c: Client, p: Principal, o: RepairRow, b: { i
   await savePaper(c, p, "estimate", rows[0].id, { orderId: o.id }, await estimatePaper(c, p, rows[0].id));
   await c.query("DELETE FROM repair_estimate_draft WHERE order_id = $1", [o.id]);
   await logEvent(c, p, o.id, "estimate", `Fassung ${rows[0].revision}`);
+  const done = { id: rows[0].id as string, revision: rows[0].revision as number };
+  if (withinLimit(t.net, o.budget_limit)) return { ...done, accepted: true, version: await acceptWithinLimit(c, p, o, done.id) };
   const version = o.status === "waiting_approval" ? await touch(c, o.id) : await changeStatus(c, p, o, { status: "waiting_approval" });
-  return { id: rows[0].id, revision: rows[0].revision, version };
+  return { ...done, accepted: false, version };
+}
+const withinLimit = (net: string, limit: string | null) => limit !== null && compare(net, limit) <= 0;
+/** Bis zum Betrag aus der Annahme hat der Kunde schon zugestimmt: Der Voranschlag gilt sofort, ohne Rückfrage. */
+async function acceptWithinLimit(c: Client, p: Principal, o: RepairRow, estimateId: string): Promise<number> {
+  await decideEstimate(c, p, estimateId, { decision: "accept", name: "Freigabe bei Annahme", note: `Bis ${germanNumber(o.budget_limit!, 2)} € netto freigegeben`, sha256: (await readPaper(c, "estimate", estimateId))!.sha256, channel: "limit" });
+  return (await loadRepair(c, o.id)).version;
+}
+/** Hebt der Kunde den freigegebenen Betrag später an, gilt das auch für den Voranschlag, der noch wartet. */
+export async function acceptOpenEstimate(c: Client, p: Principal, id: string): Promise<number | null> {
+  const o = await loadRepair(c, id);
+  const e = (await c.query("SELECT id, net_total::text AS net FROM repair_estimate WHERE order_id = $1 AND status = 'sent' AND valid_until >= $2", [id, await today(c)])).rows[0] as { id: string; net: string } | undefined;
+  return e && withinLimit(e.net, o.budget_limit) ? acceptWithinLimit(c, p, o, e.id) : null;
 }
 
 /** Zeile des Vorschlags. Ohne Artikel nennt `label`, wofür noch einer zu wählen ist. */
@@ -122,7 +137,7 @@ async function draftTotals(c: Client, p: Principal, items: DraftInput[]) {
   return { nets: lines.map((x) => lineAmount(x.quantity, x.unitPrice)), costs: internal ? lines.map((x) => x.unitCost) : undefined, totals: internal ? { ...totals, cost, margin, marginPercent, withoutCost } : totals };
 }
 
-export interface Decision { decision: "accept" | "reject"; name: string; note?: string | undefined; sha256: string; channel: "portal" | "link" | "onsite" | "phone" | "written" }
+export interface Decision { decision: "accept" | "reject"; name: string; note?: string | undefined; sha256: string; channel: "portal" | "link" | "onsite" | "phone" | "written" | /** Betrag aus der Annahme; nur der Server */ "limit" }
 /** Entscheidung über genau die Fassung mit der genannten Prüfsumme. Danach geht der Auftrag von selbst weiter. */
 export async function decideEstimate(c: Client, p: Principal, estimateId: string, d: Decision): Promise<{ status: string; orderId: string }> {
   const found = (await c.query("SELECT order_id FROM repair_estimate WHERE id = $1", [estimateId])).rows[0];
@@ -139,10 +154,11 @@ export async function decideEstimate(c: Client, p: Principal, estimateId: string
   if (d.decision === "accept") await c.query("UPDATE repair_estimate SET status = 'superseded' WHERE order_id = $1 AND status = 'accepted'", [o.id]);
   await c.query("INSERT INTO repair_estimate_decision (tenant_id, estimate_id, decision, name, note, channel, sha256) VALUES ($1,$2,$3,$4,$5,$6,$7)", [p.tenantId, estimateId, d.decision, d.name.trim(), d.note?.trim() ?? "", d.channel, d.sha256]);
   await c.query("UPDATE repair_estimate SET status = $2 WHERE id = $1", [estimateId, status]);
-  await logEvent(c, p, o.id, "decision", `Fassung ${e.revision}: ${d.decision === "accept" ? "angenommen" : "abgelehnt"} von ${d.name.trim()}`);
+  await logEvent(c, p, o.id, "decision", d.channel === "limit" ? `Fassung ${e.revision}: automatisch angenommen. ${d.note}` : `Fassung ${e.revision}: ${d.decision === "accept" ? "angenommen" : "abgelehnt"} von ${d.name.trim()}`);
   // Die Zusage gilt für alles im Voranschlag: Seine Teile sind ab jetzt eingeplant, reserviert oder als Bedarf gemeldet
   if (d.decision === "accept" && !["ready", "handed_over", "closed", "cancelled"].includes(o.status)) await planEstimateParts(c, p, o, true);
-  if (o.status === "waiting_approval") {
+  // Ohne Rückfrage gibt es auch kein Warten auf den Kunden: Aus der Diagnose geht es direkt weiter
+  if (o.status === "waiting_approval" || (d.channel === "limit" && o.status === "diagnosis")) {
     const openParts = (await c.query("SELECT 1 FROM repair_part_state WHERE order_id = $1 AND issued < quantity LIMIT 1", [o.id])).rowCount;
     const to = d.decision === "reject" ? "diagnosis" : openParts ? "parts" : "in_repair";
     // Der Kunde entscheidet, den Folgeschritt führt der Server aus: Reicht die Freigabe nicht, bleibt der Auftrag stehen und die Technik klärt es
@@ -214,7 +230,7 @@ export async function repairEstimateRoutes(app: FastifyInstance, { db }: { db: D
     return db.asPrincipal(p, async (c) => productFacts(c, p, (req.params as { productId: string }).productId, p.permissions.has("sales.read") ? (await loadRepair(c, idOf(req))).partner_id : null, quantity));
   });
   app.post("/api/v1/repairs/:id/estimates", {
-    config: write, schema: meta("Kostenvoranschlag als unveränderliche Fassung ausstellen; der Auftrag wartet danach auf die Freigabe. Eine offene Fassung wird ersetzt. Jede Position nennt einen aktiven Artikel (sonst 422 an items/N/name); Bezeichnung, Einheit und Steuerklasse kommen aus ihm. Verlangt If-Match", { params: idParams, body: {
+    config: write, schema: meta("Kostenvoranschlag als unveränderliche Fassung ausstellen. Bis zum Betrag, den der Kunde bei der Annahme freigegeben hat (budgetLimit, netto), gilt sie sofort als angenommen (accepted: true); darüber wartet der Auftrag auf die Freigabe. Eine offene Fassung wird ersetzt. Jede Position nennt einen aktiven Artikel (sonst 422 an items/N/name); Bezeichnung, Einheit und Steuerklasse kommen aus ihm. Verlangt If-Match", { params: idParams, body: {
       type: "object", additionalProperties: false, required: ["items"], properties: { note: noteSchema, validUntil: nullableDay, items: { type: "array", maxItems: 100, items: { type: "object", additionalProperties: false, required: ["quantity", "unitPrice"], properties: {
         productId: nullableUuid, description: { type: "string", maxLength: 500 }, quantity: quantitySchema, unitPrice: priceSchema } } } } } }),
   }, async (req, reply) => {

@@ -37875,7 +37875,7 @@
         }
       },
       "patch": {
-        "summary": "Angaben ändern; verlangt If-Match",
+        "summary": "Angaben ändern; deckt ein neuer Freigabebetrag den offenen Voranschlag, gilt dieser als angenommen. Verlangt If-Match",
         "tags": [
           "repair"
         ],
@@ -40297,7 +40297,7 @@
     },
     "/api/v1/repairs/{id}/estimates": {
       "post": {
-        "summary": "Kostenvoranschlag als unveränderliche Fassung ausstellen; der Auftrag wartet danach auf die Freigabe. Eine offene Fassung wird ersetzt. Jede Position nennt einen aktiven Artikel (sonst 422 an items/N/name); Bezeichnung, Einheit und Steuerklasse kommen aus ihm. Verlangt If-Match",
+        "summary": "Kostenvoranschlag als unveränderliche Fassung ausstellen. Bis zum Betrag, den der Kunde bei der Annahme freigegeben hat (budgetLimit, netto), gilt sie sofort als angenommen (accepted: true); darüber wartet der Auftrag auf die Freigabe. Eine offene Fassung wird ersetzt. Jede Position nennt einen aktiven Artikel (sonst 422 an items/N/name); Bezeichnung, Einheit und Steuerklasse kommen aus ihm. Verlangt If-Match",
         "tags": [
           "repair"
         ],
@@ -40501,6 +40501,30 @@
             }
           }
         },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/repairs/{id}/visit": {
+      "post": {
+        "summary": "Reparatur vor Ort: Serviceauftrag für den Termin beim Kunden anlegen oder den offenen liefern. Kunde, Gerät, Ticket und Angaben für die Rechnung kommen aus der Reparatur; Zeit und Teile rechnet sie ab",
+        "tags": [
+          "repair"
+        ],
         "parameters": [
           {
             "schema": {
@@ -41719,6 +41743,10 @@
                             "string",
                             "null"
                           ]
+                        },
+                        "covered": {
+                          "type": "boolean",
+                          "description": "Automatisch angenommen: Der Betrag liegt innerhalb der Freigabe bei der Annahme"
                         },
                         "items": {
                           "type": "array",

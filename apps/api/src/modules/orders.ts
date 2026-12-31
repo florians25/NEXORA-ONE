@@ -79,7 +79,7 @@ export const orders: Model = {
       ClosedAt: at("closed_at", { ...nullable, ...internal }),
       CreatedByName: text("created_by_name", 200, { ...computed, ...internal }),
       CustomerOrderNo: text("customer_order_no", 100), CustomerUser: text("customer_user", 100), CustomerCostCenter: text("customer_cost_center", 100),
-      OriginID: guid("origin_id", { ...nullable, ...computed, ...internal }),
+      OriginID: guid("origin_id", { ...nullable, ...computed, ...internal }), RepairID: guid("repair_id", { ...nullable, ...computed, ...internal }),
       CustomValues: customValues("order", "order.internal"),
       ...stamps,
     },

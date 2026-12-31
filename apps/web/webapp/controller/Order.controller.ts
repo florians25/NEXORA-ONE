@@ -21,6 +21,7 @@ import { addFlowSection, loadDocumentFlow } from "../service/documentFlow";
 import { openRecord, toInstant, toLocal } from "./RecordDialog";
 import { RecordExtras } from "../service/recordExtras";
 import { addDocumentSection, loadDocumentSection } from "../service/documents";
+import { wantsPlan } from "../service/repairVisit";
 import { reachText } from "../service/undeliverable";
 import { loadPhotos } from "../service/OrderPhotos";
 import { mailReport, type ReportMails } from "../service/ReportMail";
@@ -116,6 +117,7 @@ export default class Order extends OrderBase {
 					mails: (mails?.value ?? []).filter((m) => m.reportId === r.ID).map((m) => ({ ...mailState(this, m), to: this.text("report.mailedTo", [m.recipient, this.formatter.dateTime(m.createdAt), m.createdBy]) })) })), mailTo: mails?.recipient ?? ""
 			});
 			this.work.show(id);
+			if (!settled && this.may("schedule.write") && wantsPlan(id)) this.onPlan();
 			void this.invoice.load(id);
 			if (internal && !settled) void reachText(this, "orderId", id).then((text) => { if (id === this.orderId) this.json("o").setProperty("/reach", text); });
 			if (editable) void this.loadPickers(order);
@@ -206,6 +208,7 @@ export default class Order extends OrderBase {
 		void this.change(() => request("DELETE", `${O}/ServiceOrderAssets(${asset.ID})`, undefined, { "If-Match": asset["@odata.etag"] }));
 	}
 
+	onOpenRepair() { const id = this.order().RepairID; if (id) this.router().navTo("repair", { id }); }
 	// ── Termine ──
 	onPlan() {
 		const order = this.order();

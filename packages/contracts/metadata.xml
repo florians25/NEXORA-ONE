@@ -326,6 +326,7 @@
         <Property Name="CustomerUser" Type="Edm.String" Nullable="false" MaxLength="100"/>
         <Property Name="CustomerCostCenter" Type="Edm.String" Nullable="false" MaxLength="100"/>
         <Property Name="OriginID" Type="Edm.Guid"/>
+        <Property Name="RepairID" Type="Edm.Guid"/>
         <Property Name="CustomValues" Type="Edm.String" Nullable="false" MaxLength="100000"/>
         <Property Name="CreatedAt" Type="Edm.DateTimeOffset" Nullable="false" Precision="3"/>
         <Property Name="UpdatedAt" Type="Edm.DateTimeOffset" Nullable="false" Precision="3"/>
@@ -2462,6 +2463,7 @@
       <Annotations Target="nexora.ServiceOrder/ClosedAt"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
       <Annotations Target="nexora.ServiceOrder/CreatedByName"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
       <Annotations Target="nexora.ServiceOrder/OriginID"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
+      <Annotations Target="nexora.ServiceOrder/RepairID"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
       <Annotations Target="nexora.ServiceOrder/CustomValues"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
       <Annotations Target="nexora.ServiceOrder/CreatedAt"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
       <Annotations Target="nexora.ServiceOrder/UpdatedAt"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>

@@ -1,3 +1,5 @@
+import { planVisit, type RepairVisit } from "../service/repairVisit";
+import { span } from "nexora/ui/model/format";
 import { shownTab } from "../service/shownTab";
 import { printLabels } from "../service/labels";
 import type { Button$PressEvent } from "sap/m/Button";
@@ -62,7 +64,7 @@ export default class Repair extends RepairService {
 			return {
 				...overrunTexts(this, o.overrun), ...estimateView(this, o.estimateState, write && !settled), ...billing(this, o, settled), tab: shownTab(this, "d", o.id), steps: this.steps(o),
 				estimates: o.estimates.map((e) => ({ ...e, signatureText: signatureText(this, e.signature) })), settled, write, refsEditable: write && !["closed", "cancelled"].includes(o.status), makeText: [o.manufacturer, o.model].filter(Boolean).join(" "), editable: write && !settled, partsEditable: write && !settled && o.status !== "registered", next: write && next ? next.to : "", nextOpen: !!next && (!next.issues.length || next.to === "waiting_approval" || asksWork(next)), nextText: next ? this.doing(o, next.to) : "", moreSteps: write && o.transitions.length > 1,
-				unplanned: this.unplanned(o),
+				unplanned: this.unplanned(o), ...this.glance(o), mayVisit: write && !settled && this.may("order.write"),
 				missing: next?.issues.length && !asksWork(next) ? this.text("rep.missingFor", [this.rf.status.call(this, next.to), next.issues.map((i) => this.text(`rep.issue.${i}`)).join(" · ")]) : "",
 				pickup: o.status === "ready" ? [this.rf.readySince.call(this, o.finishedAt), o.pickupReminders ? this.text("rep.remindedTimes", [String(o.pickupReminders), this.formatter.dateTime(o.pickupRemindedAt!)]) : ""].filter(Boolean).join(", ") : "",
 				rework: o.reworkOf ? this.text("rep.reworkOf", [o.reworkOf.number]) : o.reworkCandidate && write ? this.text("rep.reworkHint", [this.formatter.day(o.reworkCandidate.finishedOn), o.reworkCandidate.number]) : "",
@@ -72,6 +74,21 @@ export default class Repair extends RepairService {
 		const load = this.reload;
 		this.reload = async () => { await load(); if (this.json("d").getProperty("/state") === "ready") await this.lines.load(this.repair(), this.mayEstimate()); if (this.json("d").getProperty("/state") === "ready") { calmActions((this.byId("page") as DynamicPage).getTitle().getActions() as Control[]); void loadDocumentSection(this, "repair", this.key, () => this.repair().partnerId); void this.showReach(); void this.flow?.load({ kind: "repair", id: this.key, editable: !!this.json("d").getProperty("/partsEditable") }); } };
 	}
+	/** Positionen auf der ersten Seite: der wartende Voranschlag, sonst das, was der Kunde bezahlt */
+	private glance(o: Doc) {
+		const waiting = o.estimates.find((e) => e.status === "sent"), rows = waiting?.items ?? o.costLines;
+		return { glance: rows, glanceNet: waiting?.net ?? o.net, glanceTitle: waiting ? this.text("rep.glance.waiting", [String(waiting.revision)]) : `${this.text("positions")} (${rows.length})` };
+	}
+	private standing(productId: string | undefined, name: string, lines: { productId: string; name: string; standing: string; standingState: string }[] | undefined) { return lines?.find((l) => (productId ? l.productId === productId : l.name === name)); }
+	partStanding(...at: Parameters<Repair["standing"]>) { return this.standing(...at)?.standing ?? ""; }
+	partState(...at: Parameters<Repair["standing"]>) { return this.standing(...at)?.standingState ?? "None"; }
+	private show(tab: string) { this.json("d").setProperty("/tab", tab); }
+	visitSpan(from: string | null, to: string | null) { return from && to ? span(from, to) : this.text("rep.visitOpen"); }
+	onPlanVisit() { void this.run(() => planVisit(this, this.key)); }
+	onOpenVisit(event: { getSource(): unknown }) { this.go("order", this.row<RepairVisit>(event.getSource() as Control).id); }
+	onShowEstimates() { this.show("estimates"); }
+	onShowParts() { this.show("parts"); }
+	onShowHistory() { this.show("files"); }
 	private async showReach() {
 		const id = this.key, text = ["closed", "cancelled"].includes(this.repair().status) ? "" : await reachText(this, "repairId", id);
 		if (id === this.key) this.json("d").setProperty("/reach", text);
@@ -208,18 +225,25 @@ export default class Repair extends RepairService {
 	onEstimateIssue() {
 		const o = this.repair(), items = this.lines.issue();
 		if (!items) { this.lines.onChange(); MessageToast.show(this.text(this.lines.rows().length ? "sal.checkLines" : "rep.lines.empty"), { duration: 5000 }); return; }
-		let version = o.version, noted = false;
-		void this.after(openRecord(this, {
-			title: this.text("rep.estimateSend"), saveText: this.text("rep.estimateSend"), page: false, data: { hint: this.text("rep.estimateHint"), diagnosis: "", validUntil: "", note: "" },
+		let version = o.version, noted = false, accepted = false;
+		// Bis zum Betrag aus der Annahme hat der Kunde schon zugestimmt; der Server nimmt dann selbst an
+		const covered = !!o.budgetLimit && Number(this.json("l").getProperty("/totals/net")) <= Number(o.budgetLimit);
+		const sent = openRecord(this, {
+			title: this.text("rep.estimateSend"), saveText: this.text("rep.estimateSend"), page: false, data: { hint: covered ? this.text("rep.estimateCovered", [this.of.money(o.budgetLimit)]) : this.text("rep.estimateHint"), diagnosis: "", validUntil: "", note: "" },
 			fields: [{ name: "hint", label: "rep.note", type: "strip", hint: "info" }, ...(o.diagnosis.trim() ? [] : [{ name: "diagnosis", label: "rep.diagnosis", type: "area", required: true, maxLength: 10000 } satisfies Field]), { name: "validUntil", label: "rep.validUntil", type: "date" }, { name: "note", label: "rep.estimateNote", type: "area" }],
 			save: async (v) => {
 				// Ohne Diagnose gibt es keinen Voranschlag; fehlt sie, wird sie hier mit erfasst
 				if (!o.diagnosis.trim() && !(v.diagnosis as string).trim()) throw this.supply.invalid("diagnosis");
 				if (!o.diagnosis.trim() && !noted) { ({ version } = await request<{ version: number }>("PATCH", `${R}/repairs/${o.id}`, { diagnosis: v.diagnosis }, etag(version))); noted = true; }
-				await this.post(`repairs/${o.id}/estimates`, { ...(v.validUntil ? { validUntil: v.validUntil } : {}), note: v.note, items }, version);
+				({ accepted } = await this.post(`repairs/${o.id}/estimates`, { ...(v.validUntil ? { validUntil: v.validUntil } : {}), note: v.note, items }, version) as { accepted: boolean });
 				this.lines.issued();
 			}
-		}));
+		});
+		void this.after(sent).then(async () => {
+			if (!(await sent) || !accepted) return;
+			MessageToast.show(this.text("rep.estimateAccepted"), { duration: 5000 });
+			this.showPlanned();
+		});
 	}
 	onEstimateShow(event: { getSource(): unknown }) { void this.lines.choose(this.row<Estimate>(event.getSource() as Control)); }
 	onEstimateStart() { void this.lines.start(); }

@@ -39,6 +39,17 @@ describe("Vom Voranschlag bis zum reservierten Teil", () => {
     await go(String(row.Number)); p.see("Freigabe", "bis 150,00 EUR netto"); await p.home();
     await p.press("rp", "ENTER", "F2"); p.see("Geräteannahme", "Freigabe bis EUR netto", "Ticket dazu");
   });
+  it("nimmt einen Voranschlag bis zur Freigabe sofort an und plant den Vor-Ort-Termin", async () => {
+    const row = (await p.app.api.list("Repairs", { search: "Prüfdrucker", top: 1 })).rows[0]!, url = `/api/v1/repairs/${row.ID!}`;
+    const detail = () => p.app.api.get<{ status: string; estimates: { status: string; channel: string }[]; visits: { number: string }[] }>(url);
+    for (const status of ["received", "diagnosis"]) if ((await detail()).status !== status) await p.app.api.call("POST", `${url}/status`, { status }, { "if-match": "*" });
+    await go(String(row.Number)); await p.press("F9"); await p.choose("Kostenvoranschlag erstellen");
+    p.see("Werkstattarbeit", "98,00"); await p.press("F10"); await p.press("Einzug verschmutzt", "F10"); p.see("automatisch angenommen");
+    expect((await detail()).estimates[0]).toMatchObject({ status: "accepted", channel: "limit" });
+    if (!p.text.includes(`Reparatur ${String(row.Number)}`)) await go(String(row.Number));
+    await p.press("F9"); await p.choose("Vor-Ort-Termin"); p.see("Serviceauftrag für den Termin angelegt", "Reparatur vor Ort: Prüfdrucker");
+    expect((await detail()).visits).toHaveLength(1);
+  });
   it("reserviert die gelieferte Ware für die Reparatur", async () => {
     await go(order); await p.press("F3"); p.see(`Wareneingang ${order}`);
     if (/Lagerort \* +▼|Lagerort \*\s+$/m.test(p.text)) { for (let i = 0; i < 4 && !p.focus.includes("Lagerort"); i++) await p.press("ENTER"); await p.press("Haupt", "ENTER"); }

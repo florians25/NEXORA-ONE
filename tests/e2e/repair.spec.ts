@@ -326,3 +326,40 @@ test("Teile und Voranschlag gehören zusammen; Kundenreferenz lässt sich nachtr
   await planned.getByRole("button", { name: /Jetzt bestellen|Schließen/ }).first().click();
   expectClean(page);
 });
+
+test("Reparatur vor Ort: Voranschlag bis zur Freigabe gilt sofort, der Termin entsteht aus der Reparatur", async ({ page }) => {
+  test.setTimeout(75_000);
+  await login(page, "inhaber@nordlicht.example");
+  const token = (await page.request.get("/api/v1/me", { headers: { "x-csrf-token": "Fetch" } })).headers()["x-csrf-token"]!;
+  const send = async (method: string, path: string, data: object = {}) => {
+    const r = await page.request.fetch(`/api/v1/${path}`, { method, data, headers: { "x-csrf-token": token, "if-match": "*" } });
+    expect(r.ok(), await r.text()).toBe(true);
+    return await r.json() as { id: string };
+  };
+  const partner = (await (await page.request.get("/odata/v4/BusinessPartners?$filter=startswith(Name,'Kanzlei')&$select=ID")).json() as { value: { ID: string }[] }).value[0]!.ID;
+  const { id } = await send("POST", "repairs", { partnerId: partner, deviceName: unique("Drucker"), serialNumber: unique("VO"), symptom: "Papierstau", condition: "gut", accessories: "keins", backupDuty: "not_needed", accessDuty: "not_needed", budgetLimit: "300.00", receive: true });
+  await send("POST", `repairs/${id}/status`, { status: "diagnosis" });
+  await send("PATCH", `repairs/${id}`, { diagnosis: "Einzugsrolle verschlissen" });
+
+  await page.goto(`/#/workshop/repairs/${id}`);
+  await expect(page.getByText("Noch keine Positionen erfasst")).toBeVisible();
+  await expectClean(page); await accessible(page);
+  await openSection(page, "Voranschläge");
+  await page.getByRole("button", { name: "Voranschlag bereitstellen" }).filter({ visible: true }).click();
+  const issue = dialog(page, "Voranschlag bereitstellen");
+  await expect(issue.getByText(/gilt sofort als angenommen/)).toBeVisible();
+  await issue.getByRole("button", { name: "Voranschlag bereitstellen" }).click();
+  await expect(page.getByText(/Voranschlag automatisch angenommen/)).toBeVisible();
+  await expect(page.locator("[id$='repair--status']")).toContainText("In Reparatur");
+
+  await openSection(page, "Daten");
+  await page.getByRole("button", { name: "Vor-Ort-Termin" }).filter({ visible: true }).click();
+  await expect(page).toHaveURL(/orders\/[0-9a-f-]{36}/);
+  const plan = dialog(page, /^Termin planen/);
+  await expect(plan).toBeVisible();
+  await plan.getByRole("button", { name: "Abbrechen" }).click();
+  await expect(page.getByText(/Termin zu einer Reparatur/)).toBeVisible();
+  await page.getByRole("link", { name: "Reparatur öffnen" }).click();
+  await expect(page.getByText("Noch kein Termin geplant")).toBeVisible();
+  await expectClean(page); await accessible(page);
+});

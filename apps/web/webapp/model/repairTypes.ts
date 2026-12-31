@@ -1,3 +1,4 @@
+import type { RepairVisit } from "../service/repairVisit";
 import type { Overrun } from "../service/estimateOverrun";
 import type { Signature } from "../service/Signing";
 export interface Transition { to: string; issues: string[] }
@@ -17,7 +18,7 @@ export interface Repair {
 	costLines: { name: string; quantity: string; unit: string; net: string }[];
 	billables?: { id: string; name: string; quantity: string; unit: string; net: string; status: string; blockReason: string; invoiceId?: string | null; invoiceNumber?: string | null }[];
 	reworkOf: Earlier | null; reworkCandidate: Earlier | null; pickupRemindedAt: string | null; pickupReminders: number;
-	transitions: Transition[]; signer: { name: string; email: string }; remoteSignature: boolean; approval: { limit: string | null; total: string; authorised: boolean; overBudget: boolean }; overrun: Overrun | null; estimateState: EstimateState | null; net: string; checks: Check[]; parts: Part[]; movements: Movement[]; oldParts: OldPart[]; estimates: Estimate[]; rmas: Rma[]; loans: Loan[]; erasures: Erasure[];
+	transitions: Transition[]; signer: { name: string; email: string }; remoteSignature: boolean; approval: { limit: string | null; total: string; authorised: boolean; overBudget: boolean }; overrun: Overrun | null; estimateState: EstimateState | null; net: string; checks: Check[]; parts: Part[]; movements: Movement[]; oldParts: OldPart[]; estimates: Estimate[]; rmas: Rma[]; visits: RepairVisit[]; loans: Loan[]; erasures: Erasure[];
 	labor: { id: string; version: number; timeEntryId: string | null }[]; charges: { id: string; version: number }[]; files: { id: string; customerVisible: boolean }[]; exchange: object | null; handover: object | null; state?: string;
 }
 /** Angenommener Voranschlag gegen den Stand der Reparatur */

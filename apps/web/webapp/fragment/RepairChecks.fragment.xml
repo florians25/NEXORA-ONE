@@ -1,5 +1,5 @@
-<VBox xmlns="sap.m" renderType="Bare" class="nxStack">
-	<HBox renderType="Bare" justifyContent="SpaceBetween" alignItems="Center" class="nxRow"><Title id="checksTitle" text="{i18n>rep.checks}" level="H2"/><Button id="addChecks" text="{i18n>rep.addChecks}" press=".onAddChecks" visible="{= !!${d>/editable} }"/></HBox>
+<VBox xmlns="sap.m" renderType="Bare" class="nxCard repChecks">
+	<HBox renderType="Bare" justifyContent="SpaceBetween" alignItems="Center"><Title id="checksTitle" text="{i18n>rep.checks}" level="H2"/><Button id="addChecks" text="{i18n>rep.addChecks}" type="Transparent" press=".onAddChecks" visible="{= !!${d>/editable} }"/></HBox>
 	<Text class="nxMuted" text="{i18n>rep.noChecks}" visible="{= !( ${d>/checks/length} > 0 ) }"/>
 	<Table id="checks" ariaLabelledBy="checksTitle" visible="{= ${d>/checks/length} > 0 }" autoPopinMode="true" contextualWidth="Auto" noDataText="{i18n>rep.noChecks}" items="{path: 'd>/checks', templateShareable: false}">
 		<columns><Column importance="High"><Text text="{i18n>rep.checkTitle}"/></Column><Column importance="Medium" width="8rem"><Text text="{i18n>rep.measured}"/></Column><Column importance="High" width="9rem"><Text text="{i18n>rep.resultLabel}"/></Column><Column importance="High" width="10rem" hAlign="End"><HBox renderType="Bare"><Text text="{i18n>actions}"/></HBox></Column></columns>

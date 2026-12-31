@@ -69,7 +69,7 @@ export default abstract class OrderBase extends BaseController {
 			const [own, agents, skills, templates] = await Promise.all([partnerLists(partnerId), this.pickList("Agents", "DisplayName"), this.pickList("Qualifications"), order ? [] : this.pickList("ChecklistTemplates")]);
 			lists = { ...own, LeadID: [NONE, ...agents], qualifications: skills, template: [NONE, ...templates] };
 			data = {
-				PartnerID: partnerId, partnerName, Title: title, Type: order?.Type ?? "onsite", Description: order?.Description ?? "", SiteID: site, ContactID: contact, Priority: String(order?.Priority ?? 3), LeadID: order?.LeadID ?? "",
+				hint: this.text("order.whatIs"), PartnerID: partnerId, partnerName, Title: title, Type: order?.Type ?? "onsite", Description: order?.Description ?? "", SiteID: site, ContactID: contact, Priority: String(order?.Priority ?? 3), LeadID: order?.LeadID ?? "",
 				PlannedMinutes: String(order?.PlannedMinutes ?? 60), DueOn: order?.DueOn ?? "", InternalNote: order?.InternalNote ?? "", CustomerOrderNo: order?.CustomerOrderNo ?? "", CustomerUser: order?.CustomerUser ?? "", CustomerCostCenter: order?.CustomerCostCenter ?? "", qualifications: order?.Qualifications?.map((q) => q.QualificationID) ?? [], template: "", isNew: !order, free: !order && !preset.TicketID
 			};
 		});
@@ -77,6 +77,7 @@ export default abstract class OrderBase extends BaseController {
 		const saved = await openRecord(this, {
 			title: this.text(order ? "order.edit" : "order.create"), data, saveText: this.text(order ? "save" : "create"),
 			fields: [
+				{ name: "hint", label: "rep.note", type: "strip", hint: "info", visible: "!!${r>/isNew}" },
 				{ name: "Title", label: "order.title", required: true, group: "ma.g.what" },
 				{ name: "PartnerID", label: "customer", type: "partner", required: true, visible: "!!${r>/free}" },
 				{ name: "Type", label: "order.type", type: "select", options: this.options("order.type.", TYPES) },

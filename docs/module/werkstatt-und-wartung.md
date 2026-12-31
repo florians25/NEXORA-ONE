@@ -1,5 +1,15 @@
 # Modul Werkstatt und Wartung
 
+## Reparatur oder Serviceauftrag?
+
+| | Reparatur | Serviceauftrag |
+|---|---|---|
+| Wofür | ein **defektes Gerät** | ein **Einsatz** beim Kunden oder aus der Ferne |
+| Enthält | Befund, Voranschlag, Teile, Prüfung, Übergabe, Garantie | Termin, Fahrt, Arbeitszeit, Aufgaben, Unterschrift |
+| Beispiele | Drucker heizt nicht, Notebook startet nicht | Installation, Wartung, Umzug, Fernhilfe |
+
+Eine Reparatur beim Kunden bleibt eine Reparatur: **Vor-Ort-Termin** in der Reparatur legt den Serviceauftrag dazu an und übernimmt Kunde, Ort, Gerät, Ticket und Kundenreferenz. Ein zweiter Klick öffnet denselben Auftrag, solange er offen ist. Freigegebene Zeiten des Termins stehen in der Reparatur unter „Arbeit und Kosten“, und nur sie rechnet ab; mit angenommenem Voranschlag oder Festpreis ist die Zeit enthalten. Eine laufende Uhr hält den Abschluss der Reparatur auf. In der iPhone-App erscheint der Termin wie jeder andere Einsatz; angelegt wird er im Web oder im DOS-Programm.
+
 ## Umfang
 
 - **Reparaturen** aus Ticket, Gerät oder Werkstattannahme: Annahmebeleg, Zubehör, Zustand, Fotos, Verantwortung für Datensicherung und Zugang.
@@ -10,7 +20,7 @@
 - **An Abholung erinnern**: von Hand oder nach einstellbaren Tagen, automatisch höchstens dreimal. Gezählt wird nur, was wirklich hinausgeht. Die Übersicht zeigt, seit wie vielen Tagen ein Gerät bereitsteht.
 - **Nachbesserung**: Kommt dasselbe Gerät innerhalb der eingestellten Monate wieder, weist die Reparatur auf die frühere hin. Ob es eine Nachbesserung ist, entscheidet immer ein Mensch.
 - **Diagnose** mit Fehlercodes, Prüfpunkten und Messwerten. Der Server bewertet Messwerte gegen ihre Grenzen.
-- **Kostenvoranschlag** in unveränderlichen Fassungen als PDF. Der Kunde nimmt im Portal an oder lehnt ab; eine Entscheidung am Telefon oder vor Ort lässt sich erfassen. Mehrkosten über der Freigabe verlangen eine neue Freigabe. Liegen die erfassten Teile, Zeiten und Kosten deutlich darüber (Schwelle unter Firmendaten, Voreinstellung 15 %), warnt die Reparatur in einem Satz, Zuständige erhalten einmal einen Hinweis in der Glocke, und „Kunde informiert" hält Zeitpunkt und Person fest. Danach bleibt die Warnung still, bis die Summe erneut um die Schwelle steigt. An Kunden geht nichts; siehe [Vertrieb](vertrieb.md).
+- **Kostenvoranschlag** in unveränderlichen Fassungen als PDF. Der Kunde nimmt im Portal an oder lehnt ab; eine Entscheidung am Telefon oder vor Ort lässt sich erfassen. **Wurde bei der Annahme ein Betrag freigegeben**, gilt ein Voranschlag bis einschließlich dieses Nettobetrags beim Bereitstellen sofort als angenommen: Teile werden eingeplant, Fehlendes wird zum Bestellvorschlag, die Reparatur läuft weiter. Wird der Betrag später angehoben, gilt das auch für den wartenden Voranschlag. Der Verlauf nennt die Freigabe als Grund. Mehrkosten über der Freigabe verlangen eine neue Freigabe. Liegen die erfassten Teile, Zeiten und Kosten deutlich darüber (Schwelle unter Firmendaten, Voreinstellung 15 %), warnt die Reparatur in einem Satz, Zuständige erhalten einmal einen Hinweis in der Glocke, und „Kunde informiert" hält Zeitpunkt und Person fest. Danach bleibt die Warnung still, bis die Summe erneut um die Schwelle steigt. An Kunden geht nichts; siehe [Vertrieb](vertrieb.md).
 - **Ohne Voranschlag** lässt sich eine Reparatur genauso durchführen und beenden: Gibt es weder Voranschlag noch Freigabelimit, genügt der Reparaturauftrag selbst (`approval.source = "order"`, ohne Obergrenze). Ein verschickter oder abgelehnter Voranschlag hält auf, bis der Kunde zustimmt; ein Limit begrenzt wie bisher. Fehlt die Diagnose, fragt der Schritt „Reparatur beginnen“ sie gleich ab.
 - **Teile**: Ersatzteilkatalog mit passenden Modellen und Alternativen, auch direkt an der Artikelseite pflegbar, Reservierung, Entnahme und Rückgabe über das Bestandsjournal, Bedarf im Einkauf bei Fehlbestand, „Fehlendes bestellen“ direkt aus der Reparatur, automatische Reservierung beim Wareneingang auch in Teilmengen, Verbleib der Altteile.
 - **Gerätetausch** mit alter und neuer Seriennummer, Austauschbeziehung am Gerät und Übergang der Verträge.

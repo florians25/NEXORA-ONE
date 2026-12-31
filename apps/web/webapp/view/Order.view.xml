@@ -34,6 +34,7 @@
 					<ObjectStatus class="rcBig" title="{i18n>status}" id="status" text="{path: 'o>/Status', formatter: '.of.status'}" state="{path: 'o>/Status', formatter: '.of.statusState'}"/>
 				</FlexBox>
 				<MessageStrip type="Success" showIcon="true" visible="{= !!${o>/WorkSummary} &amp;&amp; !!${o>/settled} }" text="{i18n>order.workSummary}: {o>/WorkSummary}"/>
+				<MessageStrip id="forRepair" type="Information" showIcon="true" text="{i18n>order.forRepair}" visible="{= !!${o>/RepairID} }"><link><Link id="toTheRepair" text="{i18n>order.openRepair}" press=".onOpenRepair" visible="{= !!${session>/can/repair_read} }"/></link></MessageStrip>
 				<MessageStrip id="reach" type="Warning" showIcon="true" text="{o>/reach}" visible="{= !!${o>/reach} }"/>
 				<MessageStrip id="openMaterial" type="Information" showIcon="true" visible="{= ${mat>/openRequests} > 0 }" text="{mat>/openText}"><link><Link id="toMaterial" text="{i18n>pur.material.show}" press=".onShowMaterial"/></link></MessageStrip>
 				<MessageStrip type="Warning" showIcon="true" visible="{= !!${o>/StatusNote} }" text="{path: 'o>/Status', formatter: '.of.status'}: {o>/StatusNote}"/>

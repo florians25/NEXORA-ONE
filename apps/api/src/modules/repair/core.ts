@@ -7,6 +7,7 @@ import { AppError, validationError } from "../../errors.ts";
 import { withCiReason } from "../cmdb.ts";
 import { loadRates } from "../contracts/settle.ts";
 import { cancelBillables } from "../contracts/billing.ts";
+import { takeVisitTime } from "./visits.ts";
 import { addBillable, type DocumentRef } from "../erp.ts";
 import { assertVersion } from "../rest.ts";
 import { followWork } from "../ticket-work-link.ts";
@@ -82,7 +83,7 @@ export async function costLines(c: Client, o: RepairRow, outcome: RepairOutcome 
     if (fixed) work.items.filter(isService).forEach((x, i) => agreed(x, i ? "0.00" : work.booked ? known : null));
     included = fixed ? work.at : null;
     let covered = fixed ? work.planned ?? Infinity : 0;
-    for (const l of (await c.query(`SELECT id, minutes, hourly_rate::text, cost_rate::text, round(cost_rate * minutes / 60, 2)::text AS cost, work_on::text AS day FROM repair_labor WHERE order_id = $1 ${fixed ? "" : "AND time_entry_id IS NULL"} ORDER BY work_on, created_at, id`, [o.id])).rows) {
+    for (const l of (await c.query(`SELECT id, minutes, hourly_rate::text, cost_rate::text, round(cost_rate * minutes / 60, 2)::text AS cost, work_on::text AS day FROM repair_labor WHERE order_id = $1 ${fixed ? "" : "AND (time_entry_id IS NULL OR visit)"} ORDER BY work_on, created_at, id`, [o.id])).rows) {
       const inside = Math.min(covered, l.minutes);
       covered -= inside; l.minutes -= inside;
       if (!l.minutes || (fixed && work.mode === "agreed")) continue;
@@ -180,6 +181,7 @@ export async function releaseMaterial(c: Client, p: Principal, orderId: string, 
 }
 
 async function settle(c: Client, p: Principal, o: RepairRow, outcome: RepairOutcome): Promise<void> {
+  await takeVisitTime(c, p, o);
   // Zeiten, die gesondert berechnet werden, dürfen einer kostenlosen oder pauschalen Reparatur nicht unbemerkt angehängt sein
   if (o.billing !== "effort" && (await c.query(
     `SELECT 1 FROM repair_labor l JOIN billable_item b ON b.source_type = 'time_entry' AND b.source_id = l.time_entry_id WHERE l.order_id = $1 AND b.status <> 'cancelled' AND b.net_amount > 0 LIMIT 1`, [o.id])).rowCount) throw new AppError(409, "REPAIR_TIME_BILLED");

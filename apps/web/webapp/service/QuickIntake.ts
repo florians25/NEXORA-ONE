@@ -103,7 +103,7 @@ export default class QuickIntake {
 				...(this.may("ticket.create") ? [{ name: "openTicket", label: "order.ticket", type: "select", hint: "fd.ticketHint", options: TICKET.map((key) => ({ key, text: this.text(`rep.openTicket.${key}`) })) } satisfies Field] : [])])
 			],
 			data: {
-				hint: this.text("rep.noSecrets"), "customer.kind": "person", "customer.name": "", "customer.firstName": "", "customer.lastName": "", "customer.contact": "", "customer.phone": phone, "customer.email": mail, "customer.street": "", "customer.postalCode": "", "customer.city": "", separate: false, isKnown: false,
+				hint: `${this.text("rep.whatIs")} ${this.text("rep.noSecrets")}`, "customer.kind": "person", "customer.name": "", "customer.firstName": "", "customer.lastName": "", "customer.contact": "", "customer.phone": phone, "customer.email": mail, "customer.street": "", "customer.postalCode": "", "customer.city": "", separate: false, isKnown: false,
 				deviceName: device?.name ?? deviceName ?? "", type: "workstation", manufacturer: device?.manufacturer ?? "", model: device?.model ?? "", serialNumber: device?.serial ?? serial, serialMissingReason: "", symptom: "", condition: "", accessories: "", backupDuty: "", accessDuty: "", budgetLimit: "", promisedOn: "", storagePlace: "", openTicket: "auto"
 			},
 			save: async (v, model) => { id = await this.save(v, model, known?.id, device?.id); }

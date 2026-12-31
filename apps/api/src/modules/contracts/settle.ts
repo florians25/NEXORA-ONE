@@ -6,6 +6,7 @@ import type { Client, Principal } from "../../db.ts";
 import { AppError } from "../../errors.ts";
 import { addBillable, type Billable } from "../erp.ts";
 import { billTimeToOrder, projectOf, withdrawProjectTransfer } from "../projects/settle.ts";
+import { bookVisitTime, dropVisitTime } from "../repair/visits.ts";
 import { overAgreed } from "../sales/agreed.ts";
 import { lockAccount, postEntry, releaseFor, reservedFor, reverseEntry, usableOn } from "./accounts.ts";
 import { cancelBillables } from "./billing.ts";
@@ -64,6 +65,9 @@ export async function settleTimeEntry(c: Client, p: Principal, entryId: string) 
   const common = { sourceType: "time_entry", sourceId: e.id, partnerId: e.partner_id, day: e.day, orderId: e.order_id, taskId: e.task_id, projectId: project?.id ?? null } as const;
   // Festpreis: der Kunde zahlt Raten, die Zeit zählt nur als Kosten
   if (!e.billable || !e.billable_minutes || project?.billing_type === "fixed") return save(c, p, generation, { ...common, state: "not_billable", detail: project?.billing_type === "fixed" ? { project: project.number } : {} });
+  // Termin zu einer Reparatur: Sie rechnet die Zeit ab, nicht der Serviceauftrag
+  const repair = e.order_id ? await bookVisitTime(c, p, e) : null;
+  if (repair) return save(c, p, generation, { ...common, state: "not_billable", minutes: e.billable_minutes, detail: { repair } });
   let projectBlock = "";
   if (project?.time_item_id) {
     // Projekt aus einem Kundenauftrag: der Aufwand zählt gegen dessen Position, nicht daneben
@@ -162,6 +166,7 @@ export async function settleTimeEntry(c: Client, p: Principal, entryId: string) 
 export async function reverseSettlement(c: Client, p: Principal, sourceType: Settlement["sourceType"], sourceId: string, note: string): Promise<boolean> {
   const s = (await c.query("SELECT id, generation, contract_id, transfer_id FROM service_settlement WHERE source_type = $1 AND source_id = $2 AND status = 'active'", [sourceType, sourceId])).rows[0];
   if (!s) return false;
+  if (sourceType === "time_entry") await dropVisitTime(c, sourceId);
   if (s.contract_id) await c.query("SELECT 1 FROM contract WHERE id = $1 FOR UPDATE", [s.contract_id]);
   await cancelBillables(c, (await c.query("SELECT id FROM billable_item WHERE source_type = $1 AND source_id = $2 AND source_key LIKE $3 AND status <> 'cancelled'", [sourceType, sourceId, `g${s.generation}/%`])).rows.map((r) => r.id));
   if (s.transfer_id) await withdrawProjectTransfer(c, p, s.transfer_id);

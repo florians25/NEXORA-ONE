@@ -1,5 +1,7 @@
 # Modul Serviceaufträge, Disposition und Zeiterfassung
 
+Ein Serviceauftrag ist ein **Einsatz**. Ist ein Gerät defekt, beginnt der Vorgang als Reparatur, auch wenn vor Ort repariert wird; siehe [Reparatur oder Serviceauftrag](werkstatt-und-wartung.md#reparatur-oder-serviceauftrag).
+
 ## Umfang
 
 - **Aufträge** aus Ticket, Partner oder frei: Art, Standort, Ansprechpartner, Geräte, Qualifikationen (aus einem Wartungsplan übernommen oder von Hand), Aufgaben und Checklisten, eigener Nummernkreis, Statusautomat, Historie.

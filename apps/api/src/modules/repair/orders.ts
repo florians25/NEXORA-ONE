@@ -18,6 +18,7 @@ import { reworkState } from "./extras.ts";
 import { signatureState } from "../signature-state.ts";
 import { followWork } from "../ticket-work-link.ts";
 import { isConsumer } from "../consumer.ts";
+import { acceptOpenEstimate } from "./estimates.ts";
 import { estimateState, repairOverrun } from "./overrun.ts";
 import { intakePaper, readPaper, reportPaper, savePaper, sendPdf } from "./papers.ts";
 import { renderPaper } from "../supply/pdf.ts";
@@ -125,6 +126,10 @@ async function detail(c: Client, p: Principal, o: RepairRow) {
     erasures: await q(`SELECT id, version, old_part_id AS "oldPartId", action, subject, method, status, decided_by AS "decidedBy", decided_channel AS channel, decided_note AS "decidedNote", decided_at AS "decidedAt", executed_by_name AS "executedBy", executed_at AS "executedAt", executed_note AS "executedNote" FROM repair_erasure WHERE order_id = $1 ORDER BY created_at DESC`),
     files: await q(`SELECT id, phase, customer_visible AS "customerVisible", file_name AS "fileName", mime_type AS "mimeType", size_bytes::int AS size, scan_status AS "scanStatus", created_by_name AS "createdBy", created_at AS "createdAt" FROM repair_file WHERE order_id = $1 ORDER BY created_at DESC`),
     events: await q(`SELECT id, kind, from_status AS "from", to_status AS "to", note, created_by_name AS "createdBy", created_at AS "createdAt" FROM repair_event WHERE order_id = $1 ORDER BY created_at DESC, id`),
+    visits: may("order.internal") ? await q(`SELECT s.id, s.number, s.status, a.starts_at AS "startsAt", a.ends_at AS "endsAt", a.people FROM service_order s
+        LEFT JOIN LATERAL (SELECT x.starts_at, x.ends_at, (SELECT string_agg(u.display_name, ', ' ORDER BY lower(u.display_name)) FROM appointment_technician t JOIN app_user u ON u.id = t.user_id WHERE t.appointment_id = x.id) AS people
+          FROM appointment x WHERE x.order_id = s.id AND x.status <> 'cancelled' ORDER BY x.status = 'planned' DESC, x.starts_at DESC LIMIT 1) a ON true
+        WHERE s.repair_id = $1 AND s.status <> 'cancelled' ORDER BY s.created_at DESC`) : [],
     exchange: (await q(`SELECT e.old_ci_id AS "oldCiId", e.new_ci_id AS "newCiId", i.name AS "newCiName", e.old_serial AS "oldSerial", e.new_serial AS "newSerial", e.reason, e.consent_by AS "consentBy", e.data_migrated AS "dataMigrated", e.contracts_moved AS "contractsMoved", e.created_at AS "createdAt" FROM repair_exchange e JOIN configuration_item i ON i.id = e.new_ci_id WHERE e.order_id = $1`))[0] ?? null,
     handover: (await q(`SELECT way, name, handed_over_at AS "handedOverAt", accessories, tracking_number AS "trackingNumber", note, signature IS NOT NULL AS signed FROM repair_handover WHERE order_id = $1`))[0] ?? null,
     billables: may("invoice.internal") || may("sales.read") ? await q(`SELECT b.id, b.name, b.quantity::text, b.unit, b.net_amount::text AS net, b.status, b.block_reason AS "blockReason"${may("invoice.internal") ? ', v.id AS "invoiceId", v.number AS "invoiceNumber"' : ""}
@@ -181,7 +186,8 @@ export async function updateRepair(c: Client, p: Principal, id: string, ifMatch:
   if (b.taskId || b.ciId) await linkDevice(c, p, o.id);
   // Eine laufende Reparatur bringt ihren Stand gleich mit ans Ticket; eine beendete löst es nicht nachträglich
   if (b.taskId && b.taskId !== o.task_id && !["handed_over", "closed", "cancelled"].includes(o.status)) await followWork(c, p, b.taskId as string, { kind: "repair", id: o.id }, null);
-  return rows[0];
+  const accepted = b.budgetLimit && b.budgetLimit !== o.budget_limit ? await acceptOpenEstimate(c, p, o.id) : null;
+  return accepted === null ? rows[0] : { version: accepted };
 }
 /** Macht aus den Angaben einer Reparatur ohne Geräteakte nachträglich eine Akte und verbindet beide. */
 async function recordDevice(odata: ODataService, c: Client, p: Principal, id: string, ifMatch: string | undefined, b: NewDevice) {
@@ -289,7 +295,7 @@ export async function repairOrderRoutes(app: FastifyInstance, { db, odata }: { d
     const body = await db.asPrincipal(p, async (c) => detail(c, p, await loadRepair(c, idOf(req))));
     return reply.header("etag", `W/"${body.version}"`).send(body);
   });
-  app.patch("/api/v1/repairs/:id", { config: write, schema: meta("Angaben ändern; verlangt If-Match", { params: idParams, body: REPAIR_BODIES.update }) }, async (req) => {
+  app.patch("/api/v1/repairs/:id", { config: write, schema: meta("Angaben ändern; deckt ein neuer Freigabebetrag den offenen Voranschlag, gilt dieser als angenommen. Verlangt If-Match", { params: idParams, body: REPAIR_BODIES.update }) }, async (req) => {
     const p = requirePrincipal(req);
     return db.asPrincipal(p, (c) => updateRepair(c, p, idOf(req), req.headers["if-match"], req.body as RepairInput));
   });
