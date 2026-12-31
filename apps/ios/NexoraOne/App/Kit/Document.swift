@@ -63,7 +63,7 @@ struct Line<Extra: View>: View {
     let extra: Extra
     init(_ number: Int, _ name: String, detail: String = "", quantity: String, @ViewBuilder extra: () -> Extra = { EmptyView() }) { (self.number, self.name, self.detail, self.quantity, self.extra) = (number, name, detail, quantity, extra()) }
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) { row; Group(subviews: extra) { if !$0.isEmpty { VStack(alignment: .leading, spacing: 6) { $0 }.padding(.leading, 38) } } }
+        VStack(alignment: .leading, spacing: 8) { row; Group(subviews: extra) { parts in if !parts.isEmpty { VStack(alignment: .leading, spacing: 6) { parts }.padding(.leading, 38) } } }
     }
     private var row: some View {
         HStack(alignment: .firstTextBaseline, spacing: 10) {
