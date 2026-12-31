@@ -24,6 +24,13 @@ struct CompactLabelStyle: LabelStyle {
 }
 extension LabelStyle where Self == CompactLabelStyle { static var compact: CompactLabelStyle { CompactLabelStyle() } }
 
+/// Nur das Symbol. Der Text bleibt unsichtbar im Knopf: Mit `.iconOnly` hielte VoiceOver ihn für ein Bild.
+struct HeaderLabelStyle: LabelStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.icon.accessibilityHidden(true).background { configuration.title.font(.nx(fixed: 1, .regular)).foregroundStyle(Color.clear).lineLimit(1) }
+    }
+}
+
 /// Symbol in einer festen Spalte, damit die Texte einer Liste untereinander beginnen
 struct RowLabelStyle: LabelStyle {
     func makeBody(configuration: Configuration) -> some View {
