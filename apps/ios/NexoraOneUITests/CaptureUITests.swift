@@ -160,7 +160,8 @@ import XCTest
     }
 
     private func decide(_ choice: String, theirs: String, mine: String, shot: String, in app: XCUIApplication) throws {
-        let waiting = app.buttons.matching(NSPredicate(format: "label CONTAINS 'braucht Ihre Entscheidung'")).firstMatch
+        // Der Reiter „Mehr“ nennt dieselbe Zahl
+        let waiting = app.buttons.matching(NSPredicate(format: "label CONTAINS 'braucht Ihre Entscheidung' AND NOT identifier BEGINSWITH 'tab.'")).firstMatch
         XCTAssertTrue(waiting.waitForExistence(timeout: 60))
         waiting.tap()
         let row = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Konflikt'")).firstMatch
