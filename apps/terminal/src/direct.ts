@@ -10,14 +10,14 @@ import { COLUMN, drawing, pdf, startsLetter, type PdfOptions } from "./pdf.ts";
 /** Fester Text; alles Veränderliche kommt über die Standardeingabe. Buchstaben kommen als Umrisse mit, damit kein Treiber die Schrift austauscht. */
 export const SOURCE = `using System; using System.Collections.Generic; using System.Drawing; using System.Drawing.Drawing2D; using System.Drawing.Printing; using System.Globalization; using System.IO; using System.Text;
 public class NexoraPrint {
-  readonly Dictionary<string, GraphicsPath> glyphs = new Dictionary<string, GraphicsPath>(); readonly List<List<string[]>> pages = new List<List<string[]>>(); string printer = "", title = "Nexora One", target = ""; int next = 0; float width = 0, height = 0, done = 0;
+  readonly Dictionary<string, GraphicsPath> glyphs = new Dictionary<string, GraphicsPath>(); readonly List<List<string[]>> pages = new List<List<string[]>>(); string printer = "", title = "Nexora One", target = ""; int next = 0; float width = 0, height = 0, done = 0; float[] breaks = new float[0];
   static float N(string s) { return float.Parse(s, CultureInfo.InvariantCulture); }
   static string T(string s) { return Encoding.UTF8.GetString(Convert.FromBase64String(s)); }
   public NexoraPrint(TextReader input) {
     string line;
     while ((line = input.ReadLine()) != null) {
       string[] p = line.Split(' ');
-      if (p[0] == "D") printer = T(p[1]); else if (p[0] == "J") title = T(p[1]); else if (p[0] == "O") target = T(p[1]); else if (p[0] == "S") { width = N(p[1]); height = N(p[2]); } else if (p[0] == "P") pages.Add(new List<string[]>());
+      if (p[0] == "D") printer = T(p[1]); else if (p[0] == "J") title = T(p[1]); else if (p[0] == "O") target = T(p[1]); else if (p[0] == "K") breaks = Array.ConvertAll(p[1].Split(','), N); else if (p[0] == "S") { width = N(p[1]); height = N(p[2]); } else if (p[0] == "P") pages.Add(new List<string[]>());
       else if (p[0] == "G") glyphs[p[1]] = Shape(p);
       else if (p.Length > 1) pages[pages.Count - 1].Add(p);
     }
@@ -57,9 +57,9 @@ public class NexoraPrint {
       d.PrintPage += (o, e) => {
         if (width > 0) {
           // Bon: so breit, wie der Drucker druckt, höchstens in Originalgröße. Schneidet der Treiber kürzer ab, geht es auf dem nächsten Stück weiter.
-          var area = e.PageSettings.PrintableArea; float f = Math.Max(0.3f, Math.Min(1, area.Width * 0.72f / width)), room = Math.Max(72, area.Height * 0.72f / f);
+          var area = e.PageSettings.PrintableArea; float f = Math.Max(0.3f, Math.Min(1, area.Width * 0.72f / width)), room = Math.Max(72, area.Height * 0.72f / f), end = done + room; if (end < height) foreach (float b in breaks) if (b > done + 1 && b <= done + room) end = b;
           e.Graphics.PageUnit = GraphicsUnit.Point; e.Graphics.ScaleTransform(f, f); e.Graphics.TranslateTransform(Math.Max(0, (area.Width * 0.72f / f - width) / 2), -done);
-          e.Graphics.SetClip(new RectangleF(-1, done, width + 2, room)); Draw(e.Graphics, 0); done += room; e.HasMorePages = done < height - 12; return;
+          e.Graphics.SetClip(new RectangleF(-1, done, width + 2, end - done)); Draw(e.Graphics, 0); done = end; e.HasMorePages = done < height - 12; return;
         }
         // Der Ursprung liegt an der Ecke des bedruckbaren Bereichs; gemeint ist die Ecke des Blatts
         e.Graphics.PageUnit = GraphicsUnit.Point; e.Graphics.TranslateTransform(-e.PageSettings.HardMarginX * 0.72f, -e.PageSettings.HardMarginY * 0.72f);
@@ -124,7 +124,7 @@ export function job(pages: string[][], title: string, o: To & { letter?: PdfOpti
 }
 /** Dasselbe für einen Bon: ein Blatt, so breit und lang wie sein Inhalt */
 export function bonJob(d: BonDrawing, title: string, o: To = {}): string {
-  const out = [...start(title, o), `S ${n(d.width)} ${n(d.height)}`, "P"], { write, done } = pen(out);
+  const out = [...start(title, o), `S ${n(d.width)} ${n(d.height)}`, `K ${d.breaks.map(n).join(",")}`, "P"], { write, done } = pen(out);
   for (const i of d.images) out.push(`I ${n(i.x)} ${n(i.y)} ${n(i.width)} ${n(i.height)} ${i.data}`);
   for (const r of d.rows) { const f = r.big ? BIG : 1; write(r, r.bold ? 1 : 0, (BON_COLUMN * f) / 0.602, 1, BON_COLUMN * f); }
   for (const b of d.bars) out.push(rect(b));

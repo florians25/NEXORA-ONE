@@ -67,12 +67,19 @@ left, scale = line[0], (line[-1] - line[0] + 1) / rule["width"]
 top = rows[0] - rule["y"] * scale
 print("Maßstab", scale / 2, "links", left / 2, "oben", top / 2)
 assert 0.95 < scale / 2 <= 1.01
-found = seen = 0
-for b in plan["bars"] + [{**i, "x": i["x"] + (i["width"] - i["height"]) / 2, "width": i["height"]} for i in plan["images"]]:
-    x, y = int(left + (b["x"] + b["width"] / 2) * scale), int(top + (b["y"] + b["height"] / 2) * scale)
-    if 0 <= y < len(first):
-        seen += 1
-        found += first[max(0, y - 1) : y + 2, max(0, x - 1) : x + 2].min() < 140
-print(f"{found} von {seen} Stellen auf dem ersten Stück bedruckt, {len(plan['bars'])} Balken insgesamt")
-assert seen > 5 and found == seen
+# Getrennt wird nur zwischen zwei Zeilen; jedes Stück beginnt an einer erlaubten Höhe
+start = found = pieces = 0
+marks = plan["bars"] + [{**i, "x": i["x"] + (i["width"] - i["height"]) / 2, "width": i["height"]} for i in plan["images"]]
+for sheet in sheets:
+    room = len(sheet) / scale
+    end = max([b for b in plan["breaks"] if start + 1 < b <= start + room]) if start + room < plan["height"] else plan["height"]
+    for b in marks:
+        if not start <= b["y"] < end:
+            continue
+        assert b["y"] + b["height"] <= end + 0.01, "Balken zerschnitten"
+        x, y = int(left + (b["x"] + b["width"] / 2) * scale), int(top + (b["y"] - start + b["height"] / 2) * scale)
+        found += sheet[max(0, y - 1) : y + 2, max(0, x - 1) : x + 2].min() < 140
+    start, pieces = end, pieces + 1
+print(f"{found} von {len(marks)} Stellen bedruckt, {pieces} Stücke")
+assert pieces > 1 and found == len(marks)
 print("ok: Bon stimmt")

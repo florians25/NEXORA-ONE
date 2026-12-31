@@ -3,7 +3,7 @@ export interface BonLine { text?: string; right?: string; bold?: boolean; big?: 
 export interface Bon { title: string; lines: BonLine[] }
 export type BonWidth = 80 | 58;
 /** In Punkten von oben links, y ist die Grundlinie */
-export interface BonDrawing { width: number; height: number; rows: { x: number; y: number; text: string; bold: boolean; big: boolean }[]; bars: { x: number; y: number; width: number; height: number }[]; images: { x: number; y: number; width: number; height: number; data: string }[] }
+export interface BonDrawing { width: number; height: number; /** Höhen, an denen ein Treiber mit kurzem Papier trennen darf, nie mitten im Code */ breaks: number[]; rows: { x: number; y: number; text: string; bold: boolean; big: boolean }[]; bars: { x: number; y: number; width: number; height: number }[]; images: { x: number; y: number; width: number; height: number; data: string }[] }
 
 /** Wie Schrift A eines Bondruckers: 48 Zeichen auf 72 mm, 32 auf 48 mm */
 export const BON_COLUMN = 4.25, BIG = 1.4;
@@ -20,10 +20,11 @@ function wrap(text: string, width: number): string[] {
   return [...out, row];
 }
 export function bonDrawing(bon: Bon, paper: BonWidth): BonDrawing {
-  const n = columns(paper), width = n * BON_COLUMN, d: BonDrawing = { width, height: 0, rows: [], bars: [], images: [] };
+  const n = columns(paper), width = n * BON_COLUMN, d: BonDrawing = { width, height: 0, breaks: [], rows: [], bars: [], images: [] };
   let y = 4;
   const put = (text: string, at: "left" | "center" | "right", bold = false, big = false) => { const step = BON_COLUMN * (big ? BIG : 1), size = count(text) * step; if (text.trim()) d.rows.push({ x: at === "left" ? 0 : at === "right" ? width - size : (width - size) / 2, y: y + (big ? 11 : 7.5), text, bold, big }); };
   for (const l of bon.lines) {
+    d.breaks.push(y);
     if (l.rule) { for (const at of l.double ? [2, 4.2] : [3]) d.bars.push({ x: 0, y: y + at, width, height: 0.7 }); y += 7; continue; }
     if (l.space) { y += 6; continue; }
     if (l.logo) { d.images.push({ x: width * 0.15, y, width: width * 0.7, height: 50, data: l.logo.slice(l.logo.indexOf(",") + 1) }); y += 56; continue; }

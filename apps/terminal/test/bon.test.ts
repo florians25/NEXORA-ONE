@@ -17,6 +17,7 @@ describe("Bon über den Druckertreiber", () => {
     expect(d.width).toBe(columns * BON_COLUMN);
     for (const r of d.rows) { expect(r.x).toBeGreaterThanOrEqual(-0.01); expect(r.x + size(r)).toBeLessThanOrEqual(d.width + 0.01); expect(r.y).toBeLessThan(d.height); }
     for (const b of d.bars) { expect(b.x).toBeGreaterThanOrEqual(-0.01); expect(b.x + b.width).toBeLessThanOrEqual(d.width + 0.01); expect(b.y + b.height).toBeLessThan(d.height); }
+    for (const cut of d.breaks) for (const b of d.bars) expect(b.y + 0.01 >= cut || b.y + b.height <= cut + 0.01).toBe(true);
     // Zeilen überdecken sich nicht
     for (const a of d.rows) for (const b of d.rows) if (a !== b && Math.abs(a.y - b.y) < 6) expect(a.x + size(a) <= b.x + 0.01 || b.x + size(b) <= a.x + 0.01).toBe(true);
     for (const word of ["1.234,56A", "Umbruch", "Ab3+".repeat(30), "1234567890", "Brutto", "TSE-Prüfcode"]) expect(all.includes(word) || d.rows.some((r) => r.text.replace(/ /g, "").includes(word))).toBe(true);
