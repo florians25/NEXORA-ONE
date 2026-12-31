@@ -13,7 +13,7 @@ struct BonPaper: View {
             if let bon {
                 ForEach(Array(bon.lines.enumerated()), id: \.offset) { _, line in BonLine(line: line) }
             } else if isFailed {
-                Button(L("action.retry")) { Task { await load() } }.frame(maxWidth: .infinity, minHeight: 160)
+                Button(L("action.retry")) { Task { await load() } }.act().frame(maxWidth: .infinity, minHeight: 160)
             } else { ProgressView().accessibilityLabel(L("state.loading")).frame(maxWidth: .infinity, minHeight: 160) }
         }
         .padding(.horizontal, 22).padding(.vertical, 26)
@@ -46,7 +46,7 @@ private struct BonLine: View {
         else if let qr = line.qr {
             VStack(spacing: 6) {
                 QRView(qr: qr)
-                if let caption = line.caption, !caption.isEmpty { Text(caption).font(.caption2).multilineTextAlignment(.center) }
+                if let caption = line.caption, !caption.isEmpty { Text(caption).font(.nx(.caption2)).multilineTextAlignment(.center) }
             }
             .frame(maxWidth: .infinity).padding(.top, 6)
             .accessibilityElement().accessibilityLabel(line.caption ?? L("cash.bon.qr"))
@@ -55,7 +55,7 @@ private struct BonLine: View {
             HStack(alignment: .firstTextBaseline, spacing: 6) {
                 ForEach(Array(cells.enumerated()), id: \.offset) { index, text in Text(text).frame(maxWidth: .infinity, alignment: index == 0 ? .leading : .trailing) }
             }
-            .font(line.bold == true ? .caption.bold() : .caption).monospacedDigit().lineLimit(1).minimumScaleFactor(0.7)
+            .font(.nx(.caption, line.bold == true ? .bold : .regular)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.7)
             .accessibilityElement(children: .combine)
         }
         else if line.text != nil || line.right != nil { words }
@@ -74,7 +74,7 @@ private struct BonLine: View {
             Spacer(minLength: 0)
             if let right = line.right { Text(right).monospacedDigit().lineLimit(1).layoutPriority(1) }
         }
-        .font(line.big == true ? .title3.bold() : line.bold == true ? .footnote.bold() : .footnote)
+        .font(.nx(line.big == true ? .title3 : .footnote, line.big == true || line.bold == true ? .bold : .regular))
         .accessibilityElement(children: .combine)
     }
 }
@@ -97,7 +97,7 @@ private struct BarcodeView: View {
                 context.fill(bars, with: .color(.black))
             }
             .frame(width: min(300, CGFloat(total) * 2), height: 54)
-            Text(barcode.text).font(.caption).monospaced()
+            Text(barcode.text).font(.nx(.caption)).monospaced()
         }
         .frame(maxWidth: .infinity)
         .accessibilityElement().accessibilityLabel(L("cash.bon.barcode", barcode.text))
@@ -137,7 +137,7 @@ struct PrintButton: View {
             isPrinting = true
             Task { await print(); isPrinting = false }
         } label: {
-            if isLarge { BigLabel(title: title, icon: "printer", isBusy: isPrinting) } else { Label(title, systemImage: "printer").font(.title3) }
+            if isLarge { BigLabel(title: title, icon: "printer", isBusy: isPrinting) } else { Label(title, icon: "printer").font(.nx(.title3)) }
         }
         .disabled(isPrinting)
     }
@@ -155,10 +155,10 @@ struct BigLabel: View {
     var isBusy = false
     var body: some View {
         HStack(spacing: 10) {
-            if isBusy { ProgressView() } else { Image(systemName: icon) }
+            if isBusy { ProgressView() } else { Symbol(icon) }
             Text(title).lineLimit(2).minimumScaleFactor(0.8)
         }
-        .font(.title3.weight(.semibold)).frame(maxWidth: .infinity, minHeight: 48)
+        .font(.nx(.title3, .semibold)).frame(maxWidth: .infinity, minHeight: 48)
     }
 }
 
@@ -178,11 +178,11 @@ struct CashMailView: View {
         _recipient = State(initialValue: receipt.email ?? "")
     }
     var body: some View {
-        Form {
-            Section { Field(L("report.mailTo"), text: $recipient).keyboardType(.emailAddress).textContentType(.emailAddress).textInputAutocapitalization(.never).autocorrectionDisabled() } footer: { Text(L("cash.mailHint", receipt.code)) }
+        Page {
+            Card { Field(L("report.mailTo"), text: $recipient).keyboardType(.emailAddress).textContentType(.emailAddress).textInputAutocapitalization(.never).autocorrectionDisabled() } footer: { Text(L("cash.mailHint", receipt.code)) }
         }
         .sheetActions(L("cash.mail"), confirm: L("action.send"), isValid: recipient.contains("@")) { await send() }
-        .confirmationDialog(L("report.mailReturned"), isPresented: $asksAnyway, titleVisibility: .visible) {
+        .ask(L("report.mailReturned"), isPresented: $asksAnyway) {
             Button(L("report.mailAnyway")) { Task { await send(anyway: true) } }
         }
     }

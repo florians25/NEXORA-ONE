@@ -28,9 +28,9 @@ struct CaptureMenu: View {
     @Environment(AppModel.self) private var model
     @Binding var selection: QuickCapture?
     var body: some View {
-        Menu {
-            ForEach(QuickCapture.allCases.filter { model.workspace?.snapshot.may($0.permission) == true }) { kind in Button(L("capture.\(kind.rawValue)"), systemImage: kind.symbol) { selection = kind } }
-        } label: { Image(systemName: "plus") }
+        ActionMenu(title: L("capture.title")) {
+            ForEach(QuickCapture.allCases.filter { model.workspace?.snapshot.may($0.permission) == true }) { kind in Button(L("capture.\(kind.rawValue)"), icon: kind.symbol) { selection = kind } }
+        } label: { Symbol("plus") }
         .accessibilityLabel(L("capture.title"))
         .disabled(model.workspace == nil)
     }
@@ -57,11 +57,11 @@ struct QuickCaptureView: View {
     }
 
     var body: some View {
-        Form {
+        Page {
             if kind != .partner {
-                Section { NavigationLink { PartnerPicker(selection: $partner) } label: { LabeledContent(L("capture.choosePartner"), value: partner?.name ?? L("capture.choose")) } }
+                Card { PushLink { PartnerPicker(selection: $partner) } label: { LabeledContent(L("capture.choosePartner"), value: partner?.name ?? L("capture.choose")) } }
             }
-            Section { fields }
+            Card { fields }
         }
         .sheet(isPresented: $isScanning) { ScannerView { if case .number(let number) = $0 { serial = number } else { model.notice = .key("scan.ownLabel") } } }
         .sheetActions(L("capture.\(kind.rawValue)"), isValid: !title.trimmingCharacters(in: .whitespaces).isEmpty && (kind == .partner || partner != nil)) { await save() }
@@ -71,22 +71,22 @@ struct QuickCaptureView: View {
         switch kind {
         case .receipt: EmptyView() // eigenes Blatt: ReceiptCaptureView
         case .partner:
-            Picker(L("partner.kind"), selection: $isCompany) { Text(L("partner.company")).tag(true); Text(L("partner.person")).tag(false) }.pickerStyle(.segmented)
+            Choice(L("partner.kind"), selection: $isCompany) { Text(L("partner.company")).tag(true); Text(L("partner.person")).tag(false) }.choiceLook(.tabs)
             if !isCompany { Field(L("partner.firstName"), text: $firstName).textContentType(.givenName) }
             Field(L(isCompany ? "partner.companyName" : "partner.lastName"), text: $title)
             Field(L("partner.phone"), text: $phone).keyboardType(.phonePad)
             Field(L("partner.email"), text: $email).keyboardType(.emailAddress).textInputAutocapitalization(.never).autocorrectionDisabled()
         case .asset:
-            Picker(L("asset.type"), selection: $type) { ForEach(["workstation", "server", "network", "printer", "mobile", "other"], id: \.self) { Text(L("asset.type.\($0)")).tag($0) } }
+            Choice(L("asset.type"), selection: $type) { ForEach(["workstation", "server", "network", "printer", "mobile", "other"], id: \.self) { Text(L("asset.type.\($0)")).tag($0) } }
             Field(L("asset.name"), text: $title)
             Field(L("asset.serial"), text: $serial).textInputAutocapitalization(.characters).autocorrectionDisabled()
-            Button(L("scan.action"), systemImage: "qrcode.viewfinder") { isScanning = true }
+            Button(L("scan.action"), icon: "qrcode.viewfinder") { isScanning = true }.act(.scan)
         case .ticket:
-            Picker(L("ticket.type"), selection: $type) { Text(L("ticket.type.incident")).tag("incident"); Text(L("ticket.type.request")).tag("request") }
+            Choice(L("ticket.type"), selection: $type) { Text(L("ticket.type.incident")).tag("incident"); Text(L("ticket.type.request")).tag("request") }
             Field(L("capture.titleField"), text: $title)
             Field(L("capture.description"), text: $text, axis: .vertical).lineLimit(3...10)
         case .order:
-            Picker(L("order.type"), selection: $type) { ForEach(["onsite", "remote", "installation", "maintenance"], id: \.self) { Text(L("order.type.\($0)")).tag($0) } }
+            Choice(L("order.type"), selection: $type) { ForEach(["onsite", "remote", "installation", "maintenance"], id: \.self) { Text(L("order.type.\($0)")).tag($0) } }
             Field(L("capture.titleField"), text: $title)
             Field(L("capture.description"), text: $text, axis: .vertical).lineLimit(2...10)
         }
@@ -120,22 +120,21 @@ struct PartnerPicker: View {
     var body: some View {
         let known = (model.workspace?.snapshot.partners ?? []).filter { !$0.blocked && (search.isEmpty || $0.name.localizedStandardContains(search)) }
         let others = found.filter { hit in !known.contains { $0.id == hit.id } }
-        List {
-            Section(L("partner.known")) { ForEach(known) { row($0) } }
-            if !others.isEmpty { Section(L("partner.found")) { ForEach(others) { row($0) } } }
+        Page {
+            Card(L("partner.known")) { ForEach(known) { row($0) } }
+            if !others.isEmpty { Card(L("partner.found")) { ForEach(others) { row($0) } } }
         }
-        .searchable(text: $search, prompt: Text(L("partner.search")))
-        .onSubmit(of: .search) {
+        .search($search, prompt: L("partner.search"))
+        .onSubmit {
             guard search.count >= 2 else { return }
             Task { do { found = try await model.api.searchPartners(search) } catch { model.notice = Notice(error) } }
         }
-        .navigationTitle(L("capture.choosePartner"))
-        .noticeBanner()
+        .screen(L("capture.choosePartner"))
     }
     private func row(_ partner: Partner) -> some View {
         Button {
             selection = partner
             dismiss()
-        } label: { VStack(alignment: .leading) { Text(partner.name); Text(partner.number).font(.caption).foregroundStyle(.secondary) } }
+        } label: { VStack(alignment: .leading) { Text(partner.name); Text(partner.number).font(.nx(.caption)).foregroundStyle(Theme.muted) } }.buttonStyle(RowStyle())
     }
 }

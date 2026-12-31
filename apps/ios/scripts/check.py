@@ -63,10 +63,16 @@ icon = ROOT / "NexoraOne/Resources/AppIcon.icon"
 for group in json.loads((icon / "icon.json").read_text())["groups"]:
     for layer in group["layers"]:
         check(ET.parse(icon / "Assets" / layer["image-name"]).getroot().get("viewBox") == "0 0 1024 1024", f"Symbol: {layer['image-name']}")
-# Ab iOS 26 zeichnet das System die Leisten; eigene Flächen gehören nach Glass.swift
-check("UIDesignRequiresCompatibility" not in info, "Liquid Glass abgeschaltet")
+# Eigene Oberfläche: Symbole aus der eigenen Sammlung, keine Leisten, Menüs und Auswahlen des Systems
+symbols = {p.parent.name.removesuffix(".imageset") for p in (ROOT / "NexoraOne/Resources/Icons.xcassets").glob("*.imageset/Contents.json")}
 for path, text in sources.items():
-    check(path.name == "Glass.swift" or not re.search(r"toolbarBackground|Material\)|glassEffect", text), f"{path.name}: Leisten und Glas nur über Glass.swift")
+    named = set(re.findall(r'\b(?:Symbol\(|icon: |symbol: )"([^"]+)"', text)) | {n for m in re.findall(r'\b(?:Symbol\(|icon: |symbol: |symbol: String \{|(?:let|var) icon = )([^\n]*)', text) for n in re.findall(r'[?:] "([a-z][\w.]+)"', m) if "." in n and not n.startswith(("cash.", "sale.", "sync."))}
+    check(named <= symbols, f"{path.name}: Symbole fehlen in Icons.xcassets: {sorted(named - symbols)}")
+    if path.parent.name != "Kit":
+        found = re.search(r"systemImage:|Image\(systemName|\.navigationTitle\(|\bDatePicker\(|\bPicker\(|\bStepper\(|\bMenu \{|\bForm \{|\bList[ (]\{?|\.confirmationDialog\(|\.alert\(|\.searchable\(|NavigationSplitView|glassEffect|\.font\(\.(?!nx)", text)
+        check(not found, f"{path.name}: Bedienelement des Systems statt aus App/Kit: {found and found[0]}")
+fonts = {p.name for p in (ROOT / "NexoraOne/Resources/Fonts").glob("*.ttf")}
+check(fonts and (ROOT / "NexoraOne/Resources/Fonts").glob("*.txt"), "Schrift oder ihre Lizenz fehlt")
 
 # ── Texte ──
 def catalog(name):

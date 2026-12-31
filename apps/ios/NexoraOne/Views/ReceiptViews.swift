@@ -21,21 +21,21 @@ struct ReceiptCaptureView: View {
     init(order: ObjectID? = nil) { _order = State(initialValue: order) }
 
     var body: some View {
-        Form {
-            Section {
+        Page {
+            Card {
                 preview
-                if VNDocumentCameraViewController.isSupported { Button(L(pages.isEmpty ? "receipt.scan" : "receipt.scanMore"), systemImage: "doc.viewfinder") { isScanning = true } }
-                PhotosPicker(selection: $photo, matching: .images) { Label(L("photo.library"), systemImage: "photo.on.rectangle") }
-                Button(L("receipt.pdf"), systemImage: "doc") { isImporting = true }
-                if !pages.isEmpty || pdf != nil { Button(L("receipt.clear"), systemImage: "trash", role: .destructive) { pages = []; pdf = nil } }
+                if VNDocumentCameraViewController.isSupported { Button(L(pages.isEmpty ? "receipt.scan" : "receipt.scanMore"), icon: "doc.viewfinder") { isScanning = true }.act(.scan, .solid) }
+                PhotosPicker(selection: $photo, matching: .images) { Label(L("photo.library"), icon: "photo.on.rectangle") }.act()
+                Button(L("receipt.pdf"), icon: "doc") { isImporting = true }.act(.paper)
+                if !pages.isEmpty || pdf != nil { Button(L("receipt.clear"), icon: "trash", role: .destructive) { pages = []; pdf = nil }.act(.bad) }
             } footer: { Text(L("receipt.hint")) }
-            Section(L("receipt.paidWith")) {
-                Picker(L("receipt.paidWith"), selection: $paidWith) { ForEach(ReceiptUpload.Payment.allCases, id: \.self) { Text(L("receipt.paid.\($0.rawValue)")).tag(Optional($0)) } }
-                    .pickerStyle(.inline).labelsHidden()
+            Card(L("receipt.paidWith")) {
+                Choice(L("receipt.paidWith"), selection: $paidWith) { ForEach(ReceiptUpload.Payment.allCases, id: \.self) { Text(L("receipt.paid.\($0.rawValue)")).tag(Optional($0)) } }
+                    .choiceLook(.list)
             }
-            Section {
+            Card {
                 Field(L("receipt.note"), text: $note, axis: .vertical).lineLimit(1...4)
-                Picker(L("receipt.order"), selection: $order) {
+                Choice(L("receipt.order"), selection: $order) {
                     Text(L("receipt.noOrder")).tag(ObjectID?.none)
                     ForEach(orders) { Text([$0.number, $0.title].filter { !$0.isEmpty }.joined(separator: " · ")).tag(Optional($0.id)) }
                 }
@@ -134,13 +134,12 @@ struct ReceiptsView: View {
 
     var body: some View {
         let receipts = model.workspace?.snapshot.receipts ?? []
-        List {
-            if receipts.isEmpty { ContentUnavailableView(L("receipt.none"), systemImage: "doc.text.viewfinder", description: Text(L("receipt.noneText"))) }
-            ForEach(receipts) { ReceiptRow(receipt: $0) }
+        Page {
+            if receipts.isEmpty { EmptyNote(L("receipt.none"), icon: "doc.text.viewfinder", text: L("receipt.noneText")) }
+            Card { ForEach(receipts) { ReceiptRow(receipt: $0) } }
         }
-        .navigationTitle(L("receipt.mine"))
+        .screen(L("receipt.mine")) { Button(L("capture.receipt"), icon: "plus") { isCapturing = true } }
         .refreshable { await model.sync() }
-        .toolbar { ToolbarItem(placement: .primaryAction) { Button(L("capture.receipt"), systemImage: "plus") { isCapturing = true } } }
         .sheet(isPresented: $isCapturing) { ReceiptCaptureView() }
         // Der Server liest nach der Übertragung noch einen Moment
         .task(id: receipts.filter(\.isBeingRead).map(\.id)) {
@@ -159,19 +158,19 @@ private struct ReceiptRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(alignment: .firstTextBaseline) {
-                Text(title).font(.headline)
+                Text(title).font(.nx(.headline))
                 Spacer()
                 if let amount = receipt.amount { Text(Format.euro(amount)).monospacedDigit() }
             }
-            Text([receipt.number, receipt.receiptDate.map(Format.day(iso:)), L("receipt.paid.\(receipt.paidWith)"), order].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")).font(.subheadline).foregroundStyle(.secondary)
-            if !receipt.seller.isEmpty, !receipt.note.isEmpty { Text(receipt.note).font(.subheadline) }
+            Text([receipt.number, receipt.receiptDate.map(Format.day(iso:)), L("receipt.paid.\(receipt.paidWith)"), order].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")).font(.nx(.subheadline)).foregroundStyle(Theme.muted)
+            if !receipt.seller.isEmpty, !receipt.note.isEmpty { Text(receipt.note).font(.nx(.subheadline)) }
             if Reference.isPending(receipt.id) { PendingLabel() }
             else {
                 switch receipt.state {
                 case "booked": StatusLabel(L("receipt.state.booked"), symbol: "checkmark.circle", color: Theme.good)
                 case "discarded":
                     StatusLabel(L("receipt.state.discarded"), symbol: "xmark.circle", color: Theme.bad)
-                    Text(receipt.discardReason).font(.caption)
+                    Text(receipt.discardReason).font(.nx(.caption))
                 default: StatusLabel(L(receipt.isBeingRead ? "receipt.state.reading" : "receipt.state.open"), symbol: "clock", color: Theme.wait)
                 }
             }

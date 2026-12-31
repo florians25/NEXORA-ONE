@@ -22,8 +22,8 @@ struct RegisterLockView: View {
                 VStack(spacing: 24) {
                     LogoView(size: 72)
                     VStack(spacing: 6) {
-                        Text(L("cash.lock.title")).font(.largeTitle.bold())
-                        if !person.isEmpty { Text(person).font(.title3).opacity(0.8) }
+                        Text(L("cash.lock.title")).font(.nx(.largeTitle, .bold))
+                        if !person.isEmpty { Text(person).font(.nx(.title3)).opacity(0.8) }
                     }
                     if lock.hasPIN, !isBlocked { entry }
                     if let problem {
@@ -31,11 +31,11 @@ struct RegisterLockView: View {
                     }
                     if lock.offersBiometry, !isBlocked {
                         Button { Task { await lock.unlockWithBiometry() } } label: {
-                            Label(L(lock.biometry == .touchID ? "cash.lock.touchID" : "cash.lock.faceID"), systemImage: lock.biometry == .touchID ? "touchid" : "faceid").font(.title3).padding(.horizontal, 20).padding(.vertical, 12)
+                            Label(L(lock.biometry == .touchID ? "cash.lock.touchID" : "cash.lock.faceID"), icon: lock.biometry == .touchID ? "touchid" : "faceid")
                         }
-                        .buttonStyle(.bordered)
+                        .prominent(.primary).controlSize(.large)
                     }
-                    Button(L("signOut.action")) { asksForSignOut = true }.font(.subheadline).padding(.top, 8)
+                    Button(L("signOut.action")) { asksForSignOut = true }.buttonStyle(HeaderButtonStyle()).padding(.top, 8)
                 }
                 .tint(Color.white).foregroundStyle(Color.white)
                 .frame(maxWidth: 420).padding(24).frame(maxWidth: .infinity)
@@ -50,7 +50,7 @@ struct RegisterLockView: View {
             }
         }
         .task { await lock.unlockWithBiometry() }
-        .confirmationDialog(L("signOut.title"), isPresented: $asksForSignOut, titleVisibility: .visible) {
+        .ask(L("signOut.title"), isPresented: $asksForSignOut) {
             Button(L("signOut.action"), role: .destructive) { Task { await model.signOut() } }
             Button(L("action.cancel"), role: .cancel) {}
         } message: {
@@ -80,11 +80,11 @@ struct RegisterLockView: View {
         }
     }
     private func figure(_ digit: String) -> some View {
-        Button { press(digit) } label: { Text(digit).font(.largeTitle.weight(.medium)).monospacedDigit().modifier(LockKey(height: keyHeight, fill: Color.white.opacity(0.14))) }
+        Button { press(digit) } label: { Text(digit).font(.nx(.largeTitle, .medium)).monospacedDigit().modifier(LockKey(height: keyHeight, fill: Color.white.opacity(0.14))) }
             .buttonStyle(PressStyle()).accessibilityIdentifier("pin.\(digit)")
     }
     private func key(icon: String, name: String, isOff: Bool, isStrong: Bool = false, press: @escaping @MainActor () -> Void) -> some View {
-        Button { press() } label: { Image(systemName: icon).font(.title).modifier(LockKey(height: keyHeight, fill: isStrong ? Theme.fill : Color.white.opacity(0.06))) }
+        Button { press() } label: { Symbol(icon, size: 30).modifier(LockKey(height: keyHeight, fill: isStrong ? Theme.fill : Color.white.opacity(0.06))) }
             .buttonStyle(PressStyle()).disabled(isOff).accessibilityLabel(name)
     }
     private var keyHeight: CGFloat { height == .compact ? 52 : 76 }
@@ -112,7 +112,7 @@ private struct LockKey: ViewModifier {
     let height: CGFloat
     let fill: Color
     func body(content: Content) -> some View {
-        content.foregroundStyle(Color.white).frame(maxWidth: .infinity, minHeight: height).background(fill, in: RoundedRectangle(cornerRadius: 14)).contentShape(Rectangle())
+        content.foregroundStyle(Color.white).frame(maxWidth: .infinity, minHeight: height).background(fill, in: RoundedRectangle(cornerRadius: Theme.corner)).contentShape(Rectangle())
     }
 }
 
@@ -123,18 +123,18 @@ struct RegisterLockSettings: View {
 
     var body: some View {
         @Bindable var lock = lock
-        Form {
-            Section {
-                Label(L(lock.hasPIN ? "cash.lock.pinSet" : "cash.lock.pinMissing"), systemImage: lock.hasPIN ? "checkmark.circle" : "exclamationmark.circle").labelStyle(.compact).foregroundStyle(lock.hasPIN ? Theme.good : Theme.wait)
+        Page {
+            Card {
+                Label(L(lock.hasPIN ? "cash.lock.pinSet" : "cash.lock.pinMissing"), icon: lock.hasPIN ? "checkmark.circle" : "exclamationmark.circle").labelStyle(.compact).foregroundStyle(lock.hasPIN ? Theme.good : Theme.wait)
             } footer: { Text(L("cash.lock.pinHint")) }
             if let biometry = lock.biometry {
-                Section { Toggle(L(biometry == .touchID ? "cash.lock.touchID" : "cash.lock.faceID"), isOn: $lock.usesBiometry) } footer: { Text(L("cash.lock.biometryHint")) }
+                Card { Toggle(L(biometry == .touchID ? "cash.lock.touchID" : "cash.lock.faceID"), isOn: $lock.usesBiometry) } footer: { Text(L("cash.lock.biometryHint")) }
             }
-            Section {
-                Picker(L("cash.lock.after"), selection: $lock.minutes) { ForEach(RegisterLock.choices, id: \.self) { n in Text(n == 0 ? L("cash.lock.never") : L("cash.lock.minutes", n)).tag(n) } }
+            Card {
+                Choice(L("cash.lock.after"), selection: $lock.minutes) { ForEach(RegisterLock.choices, id: \.self) { n in Text(n == 0 ? L("cash.lock.never") : L("cash.lock.minutes", n)).tag(n) } }
             } footer: { Text(L("cash.lock.afterHint")) }
             .disabled(!lock.canLock)
-            Section { Button(L("cash.lock.now"), systemImage: "lock.fill") { dismiss(); lock.lock() } }.disabled(!lock.canLock)
+            Card { Button(L("cash.lock.now"), icon: "lock.fill") { dismiss(); lock.lock() }.act(.wait, .solid) }.disabled(!lock.canLock)
         }
         .task { await lock.refresh() }
         .sheetActions(L("cash.lock.settings"), confirm: L("action.done")) { dismiss() }

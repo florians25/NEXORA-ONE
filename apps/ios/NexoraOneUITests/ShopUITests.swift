@@ -6,7 +6,7 @@ import XCTest
         let app = try launch()
         signIn(app)
         open(tab: "Scannen", in: app)
-        XCTAssertTrue(app.navigationBars["Scannen"].waitForExistence(timeout: 45))
+        XCTAssertTrue(app.header("Scannen").waitForExistence(timeout: 45))
         shoot("20-scannen")
         scan("NT10-20931", in: app)
         XCTAssertTrue(app.staticTexts["Tablet Backstube"].firstMatch.waitForExistence(timeout: 20))
@@ -14,20 +14,24 @@ import XCTest
         press("Diagnose beginnen", in: app)
         XCTAssertTrue(text("In Diagnose", in: app).waitForExistence(timeout: 20))
 
+        open(section: "Befund", in: app)
         openSheet("Befund bearbeiten", in: app)
         write("Glas gebrochen, Anzeige in Ordnung.", into: "Diagnose", in: app)
         confirm("Sichern", in: app)
+        open(section: "Daten", in: app)
         openSheet("Annahme bearbeiten", in: app)
         write("250", into: "Vom Kunden freigegeben bis (Euro netto)", in: app)
         confirm("Sichern", in: app)
+        open(section: "Teile", in: app)
         openSheet("Arbeitszeit erfassen", in: app)
         write("Fehlersuche", into: "Beschreibung", in: app)
         confirm("Sichern", in: app)
-        toTop(app)
+        open(section: "Daten", in: app)
         press("Reparatur beginnen", in: app)
         XCTAssertTrue(app.buttons["Zur Endprüfung"].waitForExistence(timeout: 20))
         shoot("22-in-reparatur")
 
+        open(section: "Teile", in: app)
         openSheet("Teil einplanen", in: app)
         write("Wärmeleitpaste\n", into: "Artikel suchen", in: app)
         let product = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Wärmeleitpaste'")).firstMatch
@@ -38,12 +42,14 @@ import XCTest
         XCTAssertTrue(text("WLP-2601", in: app).waitForExistence(timeout: 15))
         shoot("23-teil-entnehmen")
         confirm("Sichern", in: app)
+        open(section: "Befund", in: app)
         openSheet("Befund bearbeiten", in: app)
         write("Glas getauscht, Gehäuse gereinigt.", into: "Ausgeführte Arbeiten", in: app)
         confirm("Sichern", in: app)
-        toTop(app)
+        open(section: "Daten", in: app)
         press("Zur Endprüfung", in: app)
         XCTAssertTrue(app.buttons["Abholbereit melden"].waitForExistence(timeout: 20))
+        open(section: "Befund", in: app)
         openSheet("Prüfung hinzufügen", in: app)
         write("Bedienung am Rand", into: "Was wird geprüft?", in: app)
         confirm("Sichern", in: app)
@@ -52,17 +58,18 @@ import XCTest
         check.tap()
         shoot("24-pruefung")
         confirm("Sichern", in: app)
-        toTop(app)
+        open(section: "Daten", in: app)
         press("Abholbereit melden", in: app)
         press("Übergeben", in: app)
         write("Mara Lindental\n", into: "Name der unterschreibenden Person", in: app)
         sign(in: app)
         shoot("25-uebergabe")
         confirm("Übergeben", in: app)
-        XCTAssertTrue(app.navigationBars["Gerät übergeben"].waitForNonExistence(timeout: 30))
+        XCTAssertTrue(app.header("Gerät übergeben").waitForNonExistence(timeout: 30))
         shoot("26-uebergeben")
+        open(section: "Belege", in: app)
         press("Reparaturbericht", in: app)
-        XCTAssertTrue(app.navigationBars["Reparaturbericht"].waitForExistence(timeout: 45))
+        XCTAssertTrue(app.header("Reparaturbericht").waitForExistence(timeout: 45))
         pause(3)
         shoot("27-reparaturbericht")
     }
@@ -73,8 +80,9 @@ import XCTest
         open(tab: "Scannen", in: app)
         scan("KT3-88120", in: app)
         XCTAssertTrue(app.staticTexts["Kassenterminal K3"].firstMatch.waitForExistence(timeout: 20))
+        open(section: "Belege", in: app)
         press("Kostenvoranschlag", in: app)
-        XCTAssertTrue(app.navigationBars["Kostenvoranschlag"].waitForExistence(timeout: 45))
+        XCTAssertTrue(app.header("Kostenvoranschlag").waitForExistence(timeout: 45))
         shoot("28-kostenvoranschlag")
         press("Link zum Unterschreiben erstellen", in: app)
         XCTAssertTrue(app.buttons["Link weitergeben"].waitForExistence(timeout: 20))
@@ -84,7 +92,7 @@ import XCTest
         shoot("29-kva-unterschrift")
         confirm("Annehmen", in: app)
         press("Unterschriebene Fassung", in: app)
-        XCTAssertTrue(app.navigationBars["Unterschriebene Fassung"].waitForExistence(timeout: 45))
+        XCTAssertTrue(app.header("Unterschriebene Fassung").waitForExistence(timeout: 45))
         pause(3)
         shoot("30-kva-unterschrieben")
     }
@@ -96,17 +104,17 @@ import XCTest
         press("Reparaturen", in: app)
         XCTAssertTrue(text("Kassenterminal K3", in: app).waitForExistence(timeout: 20))
         shoot("30-werkstatt")
-        app.navigationBars.buttons.firstMatch.tap()
+        app.buttons["back"].firstMatch.tap()
         press("Mehrere Geräte bearbeiten", in: app)
         write("Regal B2", into: "Lagerplatz", in: app)
         scan("KT3-88120", in: app)
         XCTAssertTrue(text("Übernommen", in: app).waitForExistence(timeout: 20))
         shoot("31-serie")
-        app.navigationBars.buttons.firstMatch.tap()
+        app.buttons["back"].firstMatch.tap()
         press("Gerät zur Reparatur annehmen", in: app)
-        XCTAssertTrue(app.navigationBars["Gerät annehmen"].waitForExistence(timeout: 45))
+        XCTAssertTrue(app.header("Gerät annehmen").waitForExistence(timeout: 45))
         shoot("32-annahme")
-        app.navigationBars.buttons["Abbrechen"].tap()
+        app.headerButtons["Abbrechen"].tap()
     }
 
     func testCustomerInventory() throws {
@@ -120,8 +128,8 @@ import XCTest
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Kunde'")).firstMatch.tap()
         let partner = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Kanzlei'")).firstMatch
         if !partner.waitForExistence(timeout: 5) {
-            app.searchFields.firstMatch.tap()
-            app.searchFields.firstMatch.typeText("Kanzlei\n")
+            app.textFields.firstMatch.tap()
+            app.textFields.firstMatch.typeText("Kanzlei\n")
             XCTAssertTrue(partner.waitForExistence(timeout: 15))
         }
         partner.tap()
@@ -157,7 +165,7 @@ import XCTest
         shoot("51-ruecknahme")
         confirm("Bestätigen", in: app)
         XCTAssertTrue(app.buttons["Übergabeprotokoll"].waitForExistence(timeout: 30))
-        app.navigationBars.buttons.firstMatch.tap()
+        app.buttons["back"].firstMatch.tap()
 
         scan("FZG-01", in: app)
         press("Neue Zählung", in: app)
@@ -176,7 +184,7 @@ import XCTest
         shoot("53-lagerinventur")
         press("Inventur buchen", thenConfirm: "Inventur buchen", in: app)
         XCTAssertTrue(text("Gebucht", in: app).waitForExistence(timeout: 20))
-        while !app.navigationBars["Scannen"].exists { app.navigationBars.buttons.firstMatch.tap(); _ = app.navigationBars["Scannen"].waitForExistence(timeout: 2) }
+        while !app.header("Scannen").exists { app.buttons["back"].firstMatch.tap(); _ = app.header("Scannen").waitForExistence(timeout: 2) }
 
         scan("AX3-70012", in: app)
         XCTAssertTrue(text("AX3-70012", in: app).waitForExistence(timeout: 20))
@@ -197,7 +205,7 @@ import XCTest
     func testLargeText() throws {
         signIn(try launch())
         let app = try launch(["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL"])
-        XCTAssertTrue(app.navigationBars["Mein Tag"].waitForExistence(timeout: 45))
+        XCTAssertTrue(app.header("Mein Tag").waitForExistence(timeout: 45))
         shoot("70-gross-mein-tag")
         open(tab: "Scannen", in: app)
         shoot("71-gross-scannen")
@@ -206,9 +214,8 @@ import XCTest
         reach(terminal, in: app)
         shoot("72-gross-werkstatt")
         terminal.tap()
+        open(section: "Befund", in: app)
         reach(app.buttons["Befund bearbeiten"], in: app)
         shoot("73-gross-reparatur")
     }
-
-    private func toTop(_ app: XCUIApplication) { for _ in 0..<4 { app.swipeDown() } }
 }

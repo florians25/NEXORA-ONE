@@ -15,15 +15,17 @@ import XCTest
         app.terminate()
 
         app = try launch(["-unplugged", "YES"])
-        XCTAssertTrue(app.navigationBars["Mein Tag"].waitForExistence(timeout: 45))
+        XCTAssertTrue(app.header("Mein Tag").waitForExistence(timeout: 45))
         open(tab: "Scannen", in: app)
         scan("NT10-20931", in: app)
         XCTAssertTrue(app.staticTexts["Tablet Backstube"].firstMatch.waitForExistence(timeout: 20))
         press("Diagnose beginnen", in: app)
         XCTAssertTrue(text("In Diagnose", in: app).waitForExistence(timeout: 20))
+        open(section: "Befund", in: app)
         openSheet("Befund bearbeiten", in: app)
         write("Akku gewölbt, Anzeige in Ordnung.", into: "Diagnose", in: app)
         confirm("Sichern", in: app)
+        open(section: "Teile", in: app)
         openSheet("Teil einplanen", in: app)
         write("Wärmeleitpaste", into: "Artikel suchen", in: app)
         let product = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Wärmeleitpaste'")).firstMatch
@@ -34,10 +36,10 @@ import XCTest
         openSheet("Verwendet", in: app)
         XCTAssertTrue(text("WLP-2601", in: app).waitForExistence(timeout: 15))
         confirm("Sichern", in: app)
-        for _ in 0..<4 { app.swipeDown() }
+        open(section: "Daten", in: app)
         XCTAssertTrue(text("Vorgänge noch nicht übertragen", in: app).waitForExistence(timeout: 10))
         shoot("80-ohne-netz-reparatur")
-        app.navigationBars.buttons.firstMatch.tap()
+        app.buttons["back"].firstMatch.tap()
 
         // Neues Gerät annehmen
         press("Gerät zur Reparatur annehmen", in: app)
@@ -56,7 +58,7 @@ import XCTest
         confirm("Anlegen", in: app)
         XCTAssertTrue(app.buttons["Diagnose beginnen"].waitForExistence(timeout: 20))
         shoot("82-ohne-netz-angenommen")
-        app.navigationBars.buttons.firstMatch.tap()
+        app.buttons["back"].firstMatch.tap()
 
         press("Lagerinventur", in: app)
         app.buttons.matching(NSPredicate(format: "label CONTAINS 'FZG-01'")).firstMatch.tap()
@@ -70,7 +72,7 @@ import XCTest
 
         // Neustart mit Verbindung: Alles geht an den Server, auch die Zählung
         app = try launch()
-        XCTAssertTrue(app.navigationBars["Mein Tag"].waitForExistence(timeout: 45))
+        XCTAssertTrue(app.header("Mein Tag").waitForExistence(timeout: 45))
         open(tab: "Mehr", in: app)
         XCTAssertTrue(text("Alles übertragen", in: app).waitForExistence(timeout: 90))
         shoot("84-uebertragen")
@@ -81,9 +83,9 @@ import XCTest
         XCTAssertTrue(hit.waitForExistence(timeout: 20))
         reach(hit, in: app)
         hit.tap()
-        XCTAssertTrue(app.navigationBars.matching(NSPredicate(format: "identifier BEGINSWITH '700'")).firstMatch.waitForExistence(timeout: 20))
+        XCTAssertTrue(app.otherElements.matching(NSPredicate(format: "identifier BEGINSWITH 'header.700'")).firstMatch.waitForExistence(timeout: 20))
         shoot("85-neue-reparatur")
-        app.navigationBars.buttons.firstMatch.tap()
+        app.buttons["back"].firstMatch.tap()
         press("Lagerinventur", in: app)
         app.buttons.matching(NSPredicate(format: "label CONTAINS 'FZG-01'")).firstMatch.tap()
         XCTAssertTrue(text("Gezählt: 1", in: app).waitForExistence(timeout: 30))

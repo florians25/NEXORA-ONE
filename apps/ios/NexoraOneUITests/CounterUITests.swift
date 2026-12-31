@@ -16,7 +16,7 @@ import XCTest
     }
     private func openCustomer(_ app: XCUIApplication) {
         write("Lindental", into: "Name, Telefon oder Nummer", in: app)
-        let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Bäckerei Lindental'")).firstMatch
+        let row = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Bäckerei Lindental'")).firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 20))
         row.tap()
         XCTAssertTrue(text("Offene Tickets", in: app).waitForExistence(timeout: 20))
@@ -42,16 +42,16 @@ import XCTest
         XCTAssertTrue(text("Angenommen", in: app).waitForExistence(timeout: 20))
         shoot("93-laden-angenommen")
         press("Etikett", in: app)
-        XCTAssertTrue(app.navigationBars["Etikett"].waitForExistence(timeout: 45))
+        XCTAssertTrue(app.header("Etikett").waitForExistence(timeout: 45))
         pause(3)
         shoot("94-laden-etikett")
-        app.navigationBars["Etikett"].buttons.firstMatch.tap()
+        app.buttons["back"].firstMatch.tap()
         press("Zur Reparatur", in: app)
         press("Diagnose beginnen", in: app)
         // Kurzer Weg zur Abholung: ohne Reparatur zurück
         // Ohne Befund fragt die App zuerst danach
         pick("Ohne Reparatur zurückgeben", from: "Anderer Schritt", in: app)
-        XCTAssertTrue(app.navigationBars["Befund und Arbeit"].waitForExistence(timeout: 45))
+        XCTAssertTrue(app.header("Befund und Arbeit").waitForExistence(timeout: 45))
         write("Papier war falsch eingelegt", into: "Diagnose", in: app)
         confirm("Sichern", in: app)
         pick("Ohne Reparatur zurückgeben", from: "Anderer Schritt", in: app)
@@ -66,6 +66,7 @@ import XCTest
         sign(in: app)
         shoot("95-laden-abholung")
         confirm("Übergeben", in: app)
+        open(section: "Belege", in: app)
         XCTAssertTrue(app.buttons["Reparaturbericht"].waitForExistence(timeout: 30))
         shoot("96-laden-uebergeben")
     }
@@ -94,7 +95,7 @@ import XCTest
     func testRegister() throws {
         let app = try openCounter()
         press("Kasse", in: app)
-        XCTAssertTrue(app.navigationBars.buttons["Mehr"].waitForExistence(timeout: 20))
+        XCTAssertTrue(app.headerButtons["Mehr"].waitForExistence(timeout: 20))
         if app.buttons["Kasse öffnen"].waitForExistence(timeout: 5) { app.buttons["Kasse öffnen"].firstMatch.tap() }
         write("412003\n", into: "Artikel, Barcode oder Seriennummer", in: app)
         XCTAssertTrue(app.buttons["line.412003"].waitForExistence(timeout: 20))
@@ -122,7 +123,7 @@ import XCTest
         let cash = app.buttons["Bar"].firstMatch
         XCTAssertEqual(XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "isEnabled == true"), object: cash)], timeout: 20), .completed, "Bezahlen gesperrt")
         cash.tap()
-        XCTAssertTrue(app.navigationBars["Bezahlen"].waitForExistence(timeout: 45))
+        XCTAssertTrue(app.header("Bezahlen").waitForExistence(timeout: 45))
         for key in ["1", "00"] { app.buttons["pay.\(key)"].tap() }
         shoot("71-kasse-bar")
         app.buttons["pay.confirm"].tap()
@@ -137,12 +138,12 @@ import XCTest
         app.buttons["done.next"].tap()
         XCTAssertTrue(text("Noch nichts auf dem Bon", in: app).waitForExistence(timeout: 20))
         app.buttons["Kasse abschließen"].firstMatch.tap()
-        XCTAssertTrue(app.navigationBars["Kasse abschließen"].waitForExistence(timeout: 45))
+        XCTAssertTrue(app.header("Kasse abschließen").waitForExistence(timeout: 45))
         write("60", into: "Gezähltes Bargeld", in: app)
         write("Test", into: "Erklärung der Differenz", in: app)
         shoot("73-kasse-abschluss")
         confirm("Endgültig abschließen", in: app)
-        XCTAssertTrue(app.navigationBars["Kassenabschluss"].waitForExistence(timeout: 30))
+        XCTAssertTrue(app.header("Kassenabschluss").waitForExistence(timeout: 30))
         pause(2)
         shoot("74-kasse-z-bon")
         confirm("Fertig", in: app)

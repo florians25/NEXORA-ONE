@@ -8,31 +8,31 @@ struct MoreView: View {
     private let push = PushCenter.shared
 
     var body: some View {
-        List {
-            Section { SyncRow(); ClockWarning() }
+        Page {
+            Card { SyncRow(); ClockWarning() }
             if case .signedIn(let account) = model.phase {
-                Section(L("settings.account")) {
+                Card(L("settings.account")) {
                     LabeledContent(L("settings.name"), value: account.userName)
                     LabeledContent(L("settings.tenant"), value: account.tenantName)
                     LabeledContent(L("signIn.server"), value: account.server)
                 }
             }
             if model.workspace?.snapshot.may("receipt.submit") == true {
-                Section { RouteLink(.receipts) { Label(L("receipt.mine"), systemImage: "doc.text.viewfinder") } }
+                Card { RouteLink(.receipts) { Label(L("receipt.mine"), icon: "doc.text.viewfinder") } }
             }
-            Section {
+            Card {
                 Toggle(L("settings.lock"), isOn: Binding(get: { lock.isEnabled }, set: { value in Task { await lock.setEnabled(value) } }))
             } footer: { Text(L("settings.lockHint")) }
-            Section {
+            Card {
                 Toggle(L("settings.push"), isOn: Binding(get: { push.state == .on }, set: { value in Task { if value { await push.enable() } else { await push.disable() } } }))
             } footer: { Text(L(push.state == .denied ? "push.denied" : push.state == .unavailable ? "push.unavailable" : "settings.pushHint")) }
-            Section {
+            Card {
                 LabeledContent(L("settings.version"), value: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "")
-                Button(L("signOut.action"), role: .destructive) { asksForSignOut = true }
+                Button(L("signOut.action"), role: .destructive) { asksForSignOut = true }.act(.bad)
             }
         }
-        .navigationTitle(L("tab.more"))
-        .confirmationDialog(L("signOut.title"), isPresented: $asksForSignOut, titleVisibility: .visible) {
+        .screen(L("tab.more"))
+        .ask(L("signOut.title"), isPresented: $asksForSignOut) {
             Button(L("signOut.action"), role: .destructive) { Task { await model.signOut() } }
             Button(L("action.cancel"), role: .cancel) {}
         } message: {
@@ -47,19 +47,19 @@ struct SyncView: View {
 
     var body: some View {
         let waiting = model.state.open.filter { !$0.needsDecision }
-        List {
-            Section {
+        Page {
+            Card {
                 SyncStatus()
-                Button(L("sync.now"), systemImage: "arrow.clockwise") { Task { await model.sync() } }.disabled(model.state.phase == .syncing)
+                Button(L("sync.now"), icon: "arrow.clockwise") { Task { await model.sync() } }.act(.good, .solid).disabled(model.state.phase == .syncing)
                 ClockWarning()
-                if model.state.damaged > 0 { Label(L("sync.damaged", model.state.damaged), systemImage: "exclamationmark.triangle").foregroundStyle(Theme.bad) }
+                if model.state.damaged > 0 { Label(L("sync.damaged", model.state.damaged), icon: "exclamationmark.triangle").foregroundStyle(Theme.bad) }
             }
             if !model.state.decisions.isEmpty {
-                Section(L("sync.needsDecision")) { ForEach(model.state.decisions) { o in NavigationLink { DecisionView(id: o.id) } label: { OperationRow(operation: o) } } }
+                Card { ForEach(model.state.decisions) { o in PushLink { DecisionView(id: o.id) } label: { OperationRow(operation: o) } } } header: { CountedTitle(L("sync.needsDecision"), model.state.decisions.count) }
             }
-            if !waiting.isEmpty { Section { ForEach(waiting) { OperationRow(operation: $0) } } header: { Text(L("sync.waiting")) } footer: { Text(L("sync.waitingHint")) } }
+            if !waiting.isEmpty { Card { ForEach(waiting) { OperationRow(operation: $0) } } header: { CountedTitle(L("sync.waiting"), waiting.count) } footer: { Text(L("sync.waitingHint")) } }
         }
-        .navigationTitle(L("sync.title"))
+        .screen(L("sync.title"))
         .refreshable { await model.sync() }
     }
 }
@@ -69,10 +69,10 @@ private struct SyncStatus: View {
     var body: some View {
         if let date = model.state.stored?.fetchedAt { LabeledContent(L("sync.last"), value: Format.dateTime(date)) }
         switch model.state.phase {
-        case .offline: Label(L("sync.offline"), systemImage: "wifi.slash").foregroundStyle(Theme.wait)
+        case .offline: Label(L("sync.offline"), icon: "wifi.slash").foregroundStyle(Theme.wait)
         case .signedOut: Text(L("sync.signedOutText")).foregroundStyle(Theme.bad)
         case .failed(let text): Text(text == "STORAGE" ? L("error.storage") : text).foregroundStyle(Theme.bad)
-        case .syncing: HStack { ProgressView(); Text(L("sync.running")) }
+        case .syncing: HStack(spacing: 10) { ProgressView(); Text(L("sync.running")) }
         case .idle: EmptyView()
         }
         if let next = model.state.nextAttemptAt { LabeledContent(L("sync.next"), value: Format.time(next)) }
@@ -101,9 +101,9 @@ private struct OperationRow: View {
     let operation: PendingOperation
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(operation.title).font(.headline)
-            if let subject { Text(subject).font(.subheadline) }
-            Text(Format.dateTime(operation.capturedAt)).font(.caption).foregroundStyle(.secondary)
+            Text(operation.title).font(.nx(.headline))
+            if let subject { Text(subject).font(.nx(.subheadline)) }
+            Text(Format.dateTime(operation.capturedAt)).font(.nx(.caption)).foregroundStyle(Theme.muted)
             switch operation.status {
             case .conflict: StatusLabel(L("sync.conflict"), symbol: "arrow.triangle.branch", color: Theme.bad)
             case .rejected: StatusLabel(L("sync.rejected"), symbol: "xmark.octagon", color: Theme.bad)
@@ -133,45 +133,44 @@ private struct DecisionView: View {
 
     var body: some View {
         if let operation = model.state.operations.first(where: { $0.id == id }), operation.needsDecision {
-            List {
-                Section { OperationRow(operation: operation) }
+            Page {
+                Card { OperationRow(operation: operation) }
                 switch operation.status {
                 case .conflict(let conflict): conflictSections(operation, conflict)
                 case .rejected(_, let message): rejectionSections(operation, message)
                 default: EmptyView()
                 }
-                Section { Button(L("sync.discard"), role: .destructive) { asksForDiscard = true } }
+                Card { Button(L("sync.discard"), role: .destructive) { asksForDiscard = true }.act(.bad) }
             }
-            .navigationTitle(L("sync.needsDecision"))
-            .navigationBarTitleDisplayMode(.inline)
+            .screen(L("sync.needsDecision"))
             .sheet(item: $recovery) { ManualTimeView(recovering: $0.operation, time: $0.time) }
-            .confirmationDialog(L("sync.discard"), isPresented: $asksForDiscard, titleVisibility: .visible) {
+            .ask(L("sync.discard"), isPresented: $asksForDiscard) {
                 Button(L("sync.discard"), role: .destructive) { Task { await model.discard(operation); dismiss() } }
                 Button(L("action.cancel"), role: .cancel) {}
             } message: { Text(L("sync.discardText", model.followers(of: operation))) }
-        } else { ContentUnavailableView(L("sync.decided"), systemImage: "checkmark.circle") }
+        } else { EmptyNote(L("sync.decided"), icon: "checkmark.circle") }
     }
 
     @ViewBuilder private func rejectionSections(_ operation: PendingOperation, _ message: String) -> some View {
-        Section(L("sync.reason")) { Text(message.isEmpty ? L("error.server") : message) }
+        Card(L("sync.reason")) { Text(message.isEmpty ? L("error.server") : message) }
         if let time = model.workspace?.recoverable(operation, until: Date()) {
-            Section { Button(L("time.recover")) { recovery = Recovery(operation: operation, time: time) } } footer: { Text(L("time.recoverText")) }
+            Card { Button(L("time.recover"), icon: "clock") { recovery = Recovery(operation: operation, time: time) }.act() } footer: { Text(L("time.recoverText")) }
         }
-        Section { Button(L("action.retry")) { Task { await model.retry(operation) } } }
+        Card { Button(L("action.retry"), icon: "arrow.clockwise") { Task { await model.retry(operation) } }.act(.good) }
     }
 
     @ViewBuilder private func conflictSections(_ operation: PendingOperation, _ conflict: Conflict) -> some View {
-        Section { Text(L("conflict.text")) }
+        Card { Text(L("conflict.text")) }
         ForEach(conflict.fields) { field in
-            Section(L("field.\(field.name)")) {
+            Card(L("field.\(field.name)")) {
                 LabeledContent(L("conflict.before"), value: text(operation, field.name, field.before))
                 LabeledContent(L("conflict.theirs"), value: text(operation, field.name, field.theirs))
                 LabeledContent(L("conflict.mine"), value: text(operation, field.name, field.mine))
             }
         }
-        Section {
-            Button(L("conflict.keepTheirs")) { Task { await model.keepTheirs(operation) } }
-            Button(L("conflict.keepMine")) { Task { await model.keepMine(operation) } }
+        Card {
+            Button(L("conflict.keepTheirs")) { Task { await model.keepTheirs(operation) } }.act(.neutral)
+            Button(L("conflict.keepMine")) { Task { await model.keepMine(operation) } }.act(.primary, .solid)
         } footer: { Text(L("conflict.hint")) }
     }
     private func text(_ operation: PendingOperation, _ field: String, _ value: JSONValue) -> String {

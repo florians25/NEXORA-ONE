@@ -8,10 +8,9 @@ struct OrderPhotosView: View {
     let orderID: ObjectID
     var body: some View {
         RemoteView { try await model.api.photos(ofOrder: orderID) } content: { photos, _ in
-            if photos.isEmpty { ContentUnavailableView(L("photo.none"), systemImage: "photo") } else { PhotoPager(photos: photos) }
+            if photos.isEmpty { EmptyNote(L("photo.none"), icon: "photo") } else { PhotoPager(photos: photos) }
         }
-        .navigationTitle(L("order.photos"))
-        .navigationBarTitleDisplayMode(.inline)
+        .screen(L("order.photos"))
     }
 }
 
@@ -30,19 +29,18 @@ struct PhotoPager: View {
             HStack {
                 step(L("photo.previous"), "chevron.left", current - 1)
                 VStack(spacing: 2) {
-                    Text(photo.caption).font(.subheadline).lineLimit(2)
-                    Text("\(L("photo.position", current + 1, photos.count)) · \(photo.detail)").font(.caption).foregroundStyle(.secondary)
+                    Text(photo.caption).font(.nx(.subheadline)).lineLimit(2)
+                    Text("\(L("photo.position", current + 1, photos.count)) · \(photo.detail)").font(.nx(.caption)).foregroundStyle(Theme.muted)
                 }
                 .multilineTextAlignment(.center).frame(maxWidth: .infinity).accessibilityElement(children: .combine)
                 step(L("photo.next"), "chevron.right", current + 1)
             }
             .padding(.horizontal).padding(.bottom, 8)
         }
-        .navigationTitle(L("order.photos"))
-        .navigationBarTitleDisplayMode(.inline)
+        .screen(L("order.photos"))
     }
     private func step(_ title: String, _ symbol: String, _ index: Int) -> some View {
-        Button { withAnimation { shown = photos[index].id } } label: { Image(systemName: symbol).frame(width: 44, height: 44).contentShape(Rectangle()) }
+        Button { withAnimation { shown = photos[index].id } } label: { Symbol(symbol) }.iconAct()
             .disabled(!photos.indices.contains(index)).accessibilityLabel(title)
     }
 }
@@ -153,26 +151,26 @@ struct LinkAssetView: View {
 
     var body: some View {
         let linked = Set(order.assets.map(\.id)), free = known.filter { !linked.contains($0.id) }, canCreate = model.workspace?.snapshot.may("ci.write") == true
-        Form {
+        Page {
             if canCreate {
-                Section { Picker(L("order.addAsset"), selection: $isNew) { Text(L("order.assetKnown")).tag(false); Text(L("order.assetNew")).tag(true) }.pickerStyle(.segmented) }
+                Card { Choice(L("order.addAsset"), selection: $isNew) { Text(L("order.assetKnown")).tag(false); Text(L("order.assetNew")).tag(true) }.choiceLook(.tabs) }
             }
             if isNew {
-                Section {
-                    Picker(L("asset.type"), selection: $type) { ForEach(["workstation", "server", "network", "printer", "mobile", "other"], id: \.self) { Text(L("asset.type.\($0)")).tag($0) } }
+                Card {
+                    Choice(L("asset.type"), selection: $type) { ForEach(["workstation", "server", "network", "printer", "mobile", "other"], id: \.self) { Text(L("asset.type.\($0)")).tag($0) } }
                     Field(L("asset.name"), text: $name)
                     Field(L("asset.serial"), text: $serial).textInputAutocapitalization(.characters).autocorrectionDisabled()
-                    Button(L("scan.action"), systemImage: "qrcode.viewfinder") { isScanning = true }
+                    Button(L("scan.action"), icon: "qrcode.viewfinder") { isScanning = true }.act(.scan)
                 }
             } else {
-                Section {
-                    if free.isEmpty { Text(L("order.noAssets")).foregroundStyle(.secondary) }
+                Card {
+                    if free.isEmpty { Text(L("order.noAssets")).foregroundStyle(Theme.muted) }
                     ForEach(free) { a in
                         Button { chosen = a.id } label: {
                             HStack {
-                                VStack(alignment: .leading) { Text(a.name); Text([a.number, a.serialNumber].filter { !$0.isEmpty }.joined(separator: " · ")).font(.caption).foregroundStyle(.secondary) }
+                                VStack(alignment: .leading) { Text(a.name); Text([a.number, a.serialNumber].filter { !$0.isEmpty }.joined(separator: " · ")).font(.nx(.caption)).foregroundStyle(Theme.muted) }
                                 Spacer()
-                                if chosen == a.id { Image(systemName: "checkmark").foregroundStyle(Theme.accent) }
+                                if chosen == a.id { Symbol("checkmark").foregroundStyle(Theme.accent) }
                             }
                             .contentShape(Rectangle())
                         }

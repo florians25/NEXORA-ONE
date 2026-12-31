@@ -32,10 +32,10 @@ struct CashPayWindow: View {
                 if isWide {
                     HStack(spacing: 0) {
                         ScrollView { figures.padding(32).frame(maxWidth: .infinity, minHeight: space.size.height, alignment: .top) }
-                        Divider()
+                        Theme.line.frame(width: 1)
                         ScrollView { keys(height: min(96, max(56, (space.size.height - 330) / 5))).padding(24) }
                             .scrollBounceBehavior(.basedOnSize)
-                            .frame(width: min(520, space.size.width * 0.46)).background(Color(.secondarySystemBackground))
+                            .frame(width: min(520, space.size.width * 0.46)).background(Theme.strip)
                     }
                 } else {
                     ScrollView { VStack(spacing: 20) { figures; keys(height: 54) }.padding(16) }
@@ -48,10 +48,9 @@ struct CashPayWindow: View {
                 default: press(key)
                 }
             }
-            .navigationTitle(L(invoice == nil ? "cash.pay" : "cash.payInvoice"))
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button(L("action.cancel")) { cancel() }.disabled(isBooking) } }
-            .noticeBanner()
+            .kitStyles()
+            .screen(L(invoice == nil ? "cash.pay" : "cash.payInvoice"), leading: .close { if !isBooking { cancel() } })
+
         }
         .interactiveDismissDisabled()
     }
@@ -59,7 +58,7 @@ struct CashPayWindow: View {
     // Links: Beträge
     private var figures: some View {
         VStack(alignment: .leading, spacing: isWide ? 28 : 16) {
-            if let invoice { Text([invoice.number, invoice.partnerName].filter { !$0.isEmpty }.joined(separator: " · ")).font(.title3).foregroundStyle(Color.secondary) }
+            if let invoice { Text([invoice.number, invoice.partnerName].filter { !$0.isEmpty }.joined(separator: " · ")).font(.nx(.title3)).foregroundStyle(Theme.muted) }
             HStack(spacing: 10) { ForEach(CashTender.Way.allCases, id: \.self) { way($0) } }
             if invoice == nil {
                 figure(L("cash.due"), Format.euro(due), size: isWide ? 76 : 44)
@@ -75,7 +74,7 @@ struct CashPayWindow: View {
                 field(.card, title: L("cash.onCard"), value: tender.card.isEmpty ? tender.cardPart.map(Cash.typed) ?? "" : tender.card, hint: L("cash.splitHint"))
                 result
             case .card:
-                Label(L("cash.cardHint"), systemImage: "creditcard").font(.title3).foregroundStyle(Color.secondary)
+                Label(L("cash.cardHint"), icon: "creditcard").font(.nx(.title3)).foregroundStyle(Theme.muted)
             }
         }
     }
@@ -83,13 +82,13 @@ struct CashPayWindow: View {
         if let missing = tender.missing {
             figure(L("cash.missing"), Format.euro(missing), size: isWide ? 64 : 38, color: Theme.bad)
         } else {
-            figure(L("cash.change"), tender.change.map(Format.euro) ?? "–", size: isWide ? 104 : 56, color: tender.change == nil || tender.given.isEmpty ? Color.secondary : Theme.good).accessibilityIdentifier("pay.change")
+            figure(L("cash.change"), tender.change.map(Format.euro) ?? "–", size: isWide ? 104 : 56, color: tender.change == nil || tender.given.isEmpty ? Theme.muted : Theme.good).accessibilityIdentifier("pay.change")
         }
     }
-    private func figure(_ title: String, _ value: String, size: CGFloat, color: Color = .primary) -> some View {
+    private func figure(_ title: String, _ value: String, size: CGFloat, color: Color = Theme.ink) -> some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(title).font(isWide ? .title2 : .headline).foregroundStyle(Color.secondary)
-            Text(value).font(.system(size: size, weight: .bold)).monospacedDigit().foregroundStyle(color).lineLimit(1).minimumScaleFactor(0.4)
+            Text(title).font(.nx(isWide ? .title2 : .headline)).foregroundStyle(Theme.muted)
+            Text(value).font(.nx(fixed: size, .bold)).monospacedDigit().foregroundStyle(color).lineLimit(1).minimumScaleFactor(0.4)
         }
         .accessibilityElement(children: .combine)
     }
@@ -98,15 +97,15 @@ struct CashPayWindow: View {
         return Button { (entry, isFresh) = (kind, true) } label: {
             VStack(alignment: .leading, spacing: 4) {
                 HStack(alignment: .firstTextBaseline) {
-                    Text(title).font(isWide ? .title2 : .headline).foregroundStyle(Color.secondary)
+                    Text(title).font(.nx(isWide ? .title2 : .headline)).foregroundStyle(Theme.muted)
                     Spacer()
-                    Text(value.isEmpty ? "–" : value + " €").font(.system(size: isWide ? 48 : 32, weight: .semibold)).monospacedDigit().foregroundStyle(Color.primary).lineLimit(1).minimumScaleFactor(0.5)
+                    Text(value.isEmpty ? "–" : value + " €").font(.nx(fixed: isWide ? 48 : 32, .semibold)).monospacedDigit().foregroundStyle(Theme.ink).lineLimit(1).minimumScaleFactor(0.5)
                 }
-                if !hint.isEmpty { Text(hint).font(.footnote).foregroundStyle(Color.secondary).multilineTextAlignment(.leading) }
+                if !hint.isEmpty { Text(hint).font(.nx(.footnote)).foregroundStyle(Theme.muted).multilineTextAlignment(.leading) }
             }
             .padding(16)
-            .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 12))
-            .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(isActive ? Theme.accent : Color.clear, lineWidth: 3))
+            .background(Theme.field, in: .rect(cornerRadius: Theme.corner))
+            .overlay(RoundedRectangle(cornerRadius: Theme.corner).strokeBorder(isActive ? Theme.accent : Theme.edge, lineWidth: isActive ? 3 : 1))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -115,9 +114,9 @@ struct CashPayWindow: View {
     private func way(_ way: CashTender.Way) -> some View {
         let isChosen = tender.way == way, icon = way == .cash ? "banknote" : way == .card ? "creditcard" : "square.split.2x1"
         return Button { choose(way) } label: {
-            VStack(spacing: 6) { Image(systemName: icon).font(.title2); Text(L("cash.method.\(way.rawValue)")).font(.headline).lineLimit(1).minimumScaleFactor(0.7) }
-                .foregroundStyle(isChosen ? Color.white : Color.primary).frame(maxWidth: .infinity, minHeight: isWide ? 84 : 64)
-                .background(isChosen ? Theme.fill : Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 12)).contentShape(Rectangle())
+            VStack(spacing: 6) { Symbol(icon, size: 24); Text(L("cash.method.\(way.rawValue)")).font(.nx(.headline)).lineLimit(1).minimumScaleFactor(0.7) }
+                .foregroundStyle(isChosen ? Color.white : Theme.ink).frame(maxWidth: .infinity, minHeight: isWide ? 84 : 64)
+                .background(isChosen ? Theme.fill : Theme.panel, in: .rect(cornerRadius: Theme.corner)).overlay(RoundedRectangle(cornerRadius: Theme.corner).strokeBorder(isChosen ? Theme.fill : Theme.edge, lineWidth: 1)).contentShape(Rectangle())
         }
         .buttonStyle(PressStyle()).accessibilityAddTraits(isChosen ? .isSelected : []).accessibilityIdentifier("way.\(way.rawValue)")
     }
@@ -129,8 +128,8 @@ struct CashPayWindow: View {
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 3), spacing: 8) {
                     ForEach([5, 10, 20, 50, 100, 200], id: \.self) { note in
                         Button { add(note) } label: {
-                            Text("\(note) €").font(.title3.bold()).monospacedDigit().foregroundStyle(Color.primary).frame(maxWidth: .infinity, minHeight: isWide ? 60 : 48)
-                                .background(Color(.systemBackground), in: RoundedRectangle(cornerRadius: 10)).overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(Theme.good.opacity(0.6), lineWidth: 1.5)).contentShape(Rectangle())
+                            Text("\(note) €").font(.nx(.title3, .semibold)).monospacedDigit().foregroundStyle(Theme.ink).frame(maxWidth: .infinity, minHeight: isWide ? 60 : 48)
+                                .background(Theme.panel, in: .rect(cornerRadius: Theme.corner)).overlay(RoundedRectangle(cornerRadius: Theme.corner).strokeBorder(Theme.good, lineWidth: 1.5)).contentShape(Rectangle())
                         }
                         .buttonStyle(PressStyle()).accessibilityLabel(L("cash.note.add", String(note))).accessibilityIdentifier("note.\(note)")
                     }
@@ -142,11 +141,11 @@ struct CashPayWindow: View {
                     DeskKey(id: "back", icon: "delete.left", name: L("cash.key.back"), press: back),
                     DeskKey(id: "exact", text: L("cash.exact"), isOff: tender.way != .cash || tender.due == nil, press: { if let due = tender.due { tender.given = Cash.typed(due); isFresh = true } }),
                 ]) { press($0) }
-                .clipShape(RoundedRectangle(cornerRadius: 12))
+                .clipShape(.rect(cornerRadius: Theme.corner))
             }
             Button { confirm() } label: {
                 BigLabel(title: L(tender.way == .card ? "cash.cardDone" : "cash.book"), icon: "checkmark", isBusy: isBooking).foregroundStyle(Color.white).padding(.vertical, isWide ? 14 : 8)
-                    .background(Theme.color(0x0E6027, dark: 0x0E6027), in: RoundedRectangle(cornerRadius: 12)).contentShape(Rectangle())
+                    .background(Tone.good.fill, in: .rect(cornerRadius: Theme.corner)).contentShape(Rectangle())
             }
             .buttonStyle(PressStyle()).disabled(!canConfirm).accessibilityIdentifier("pay.confirm")
         }
@@ -224,23 +223,22 @@ struct CashDoneWindow: View {
                 if isWide {
                     HStack(spacing: 0) {
                         ScrollView { VStack(alignment: .leading, spacing: 32) { summary; customer; actions }.padding(40).frame(maxWidth: .infinity, alignment: .leading) }
-                        Divider()
-                        ScrollView { BonPaper(paper: .receipt(receipt.id, copy: false)).padding(28) }.frame(width: 440).background(Color(.secondarySystemBackground))
+                        Theme.line.frame(width: 1)
+                        ScrollView { BonPaper(paper: .receipt(receipt.id, copy: false)).padding(28) }.frame(width: 440).background(Theme.strip)
                     }
                 } else {
                     ScrollView { VStack(alignment: .leading, spacing: 20) { summary; customer; actions; BonPaper(paper: .receipt(receipt.id, copy: false)) }.padding(16) }
                 }
             }
-            .navigationTitle(L("cash.receipt", String(receipt.number)))
-            .navigationBarTitleDisplayMode(.inline)
-            .noticeBanner()
+            .kitStyles()
+            .screen(L("cash.receipt", String(receipt.number)), leading: .none)
         }
         .interactiveDismissDisabled()
         .sheet(isPresented: $isMailing) { CashMailView(receipt: receipt) { mailed = $0 } }
         .fullScreenCover(isPresented: $isShowing) {
             if let forCustomer {
                 CustomerPage(company: CustomerDisplay.shared.company, content: .paid(forCustomer))
-                    .overlay(alignment: .topTrailing) { Button(L("action.done")) { isShowing = false }.buttonStyle(.bordered).controlSize(.large).padding(20).accessibilityIdentifier("customer.close") }
+                    .overlay(alignment: .topTrailing) { Button(L("action.done")) { isShowing = false }.act().controlSize(.large).padding(20).accessibilityIdentifier("customer.close") }
             }
         }
         // Ohne Link fehlt nur der QR-Code; der Verkauf ist längst gebucht.
@@ -256,33 +254,32 @@ struct CashDoneWindow: View {
                 if let link, let code = LinkCode(link) { code.frame(width: isWide ? 200 : 150, height: isWide ? 200 : 150) }
                 VStack(alignment: .leading, spacing: 10) {
                     if link != nil {
-                        Text(L("cash.link.title")).font(.title2.bold())
-                        Text(L("cash.link.hint")).font(.subheadline).foregroundStyle(Color.secondary)
+                        Text(L("cash.link.title")).font(.nx(.title2, .semibold))
+                        Text(L("cash.link.hint")).font(.nx(.subheadline)).foregroundStyle(Theme.muted)
                     }
-                    Button { isShowing = true } label: { Label(L("cash.showCustomer"), systemImage: "person.fill.viewfinder").font(.title3).padding(.vertical, 8) }.buttonStyle(.bordered).accessibilityIdentifier("done.customer")
+                    Button { isShowing = true } label: { Label(L("cash.showCustomer"), icon: "person.fill.viewfinder") }.act(.scan).controlSize(.large).accessibilityIdentifier("done.customer")
                 }
             }
         }
     }
     private var summary: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text(headline).font(isWide ? .largeTitle : .title2).foregroundStyle(Color.secondary)
-            Text(amount).font(.system(size: isWide ? 132 : 64, weight: .bold)).monospacedDigit().foregroundStyle(hasChange ? Theme.good : Color.primary).lineLimit(1).minimumScaleFactor(0.35).accessibilityIdentifier("done.amount")
-            if hasChange { Text(L("cash.sum") + " " + Format.euro(receipt.gross)).font(.title2).monospacedDigit() }
-            if let discount = forCustomer?.discount { Text(L("cash.discountSum") + " −" + Format.euro(discount)).font(.title3).monospacedDigit().foregroundStyle(Theme.good) }
-            ForEach(Array(receipt.parts.enumerated()), id: \.offset) { _, part in Text(L("cash.method.\(part.method)") + " " + Format.euro(part.amount)).font(.title3).monospacedDigit().foregroundStyle(Color.secondary) }
-            if receipt.training { Label(L("cash.trainingBon"), systemImage: "graduationcap").labelStyle(.compact).foregroundStyle(Theme.wait) }
-            if receipt.isUnsigned { Label(L("cash.unsigned"), systemImage: "exclamationmark.triangle").labelStyle(.compact).foregroundStyle(Theme.wait) }
-            if let mailed { Label(mailed, systemImage: "envelope").labelStyle(.compact).foregroundStyle(Color.secondary) }
+            Text(headline).font(.nx(isWide ? .largeTitle : .title2)).foregroundStyle(Theme.muted)
+            Text(amount).font(.nx(fixed: isWide ? 132 : 64, .bold)).monospacedDigit().foregroundStyle(hasChange ? Theme.good : Theme.ink).lineLimit(1).minimumScaleFactor(0.35).accessibilityIdentifier("done.amount")
+            if hasChange { Text(L("cash.sum") + " " + Format.euro(receipt.gross)).font(.nx(.title2)).monospacedDigit() }
+            if let discount = forCustomer?.discount { Text(L("cash.discountSum") + " −" + Format.euro(discount)).font(.nx(.title3)).monospacedDigit().foregroundStyle(Theme.good) }
+            ForEach(Array(receipt.parts.enumerated()), id: \.offset) { _, part in Text(L("cash.method.\(part.method)") + " " + Format.euro(part.amount)).font(.nx(.title3)).monospacedDigit().foregroundStyle(Theme.muted) }
+            if receipt.training { Label(L("cash.trainingBon"), icon: "graduationcap").labelStyle(.compact).foregroundStyle(Theme.wait) }
+            if receipt.isUnsigned { Label(L("cash.unsigned"), icon: "exclamationmark.triangle").labelStyle(.compact).foregroundStyle(Theme.wait) }
+            if let mailed { Label(mailed, icon: "envelope").labelStyle(.compact).foregroundStyle(Theme.muted) }
         }
     }
     private var actions: some View {
         VStack(spacing: 14) {
             HStack(spacing: 14) {
-                PrintButton(paper: .receipt(receipt.id, copy: false), title: L("cash.print"), opensDrawer: true, isLarge: true)
-                if receipt.kind != "opening" { Button { isMailing = true } label: { BigLabel(title: L("cash.mail"), icon: "envelope") } }
+                PrintButton(paper: .receipt(receipt.id, copy: false), title: L("cash.print"), opensDrawer: true, isLarge: true).prominent(.paper)
+                if receipt.kind != "opening" { Button { isMailing = true } label: { BigLabel(title: L("cash.mail"), icon: "envelope") }.act() }
             }
-            .buttonStyle(.bordered)
             Button { next() } label: { BigLabel(title: L("cash.next"), icon: "arrow.right").padding(.vertical, isWide ? 12 : 4) }.prominent().keyboardShortcut(.defaultAction).accessibilityIdentifier("done.next")
         }
     }

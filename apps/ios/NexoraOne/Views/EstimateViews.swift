@@ -10,10 +10,10 @@ struct EstimatesView: View {
 
     var body: some View {
         RemoteView { try await model.api.estimates(of: repairID) } content: { data, reload in
-            List {
-                if data.estimates.isEmpty { ContentUnavailableView(L("estimate.none"), systemImage: "doc.text") }
+            Page {
+                if data.estimates.isEmpty { EmptyNote(L("estimate.none"), icon: "doc.text") }
                 if data.canIssue, model.workspace?.snapshot.may("repair.write") == true {
-                    Section { Button(L("estimate.write"), systemImage: "square.and.pencil") { isWriting = true } } footer: { if data.estimates.contains(where: \.isOpen) { Text(L("estimate.replaces")) } }
+                    Card { Button(L("estimate.write"), icon: "square.and.pencil") { isWriting = true }.act() } footer: { if data.estimates.contains(where: \.isOpen) { Text(L("estimate.replaces")) } }
                 }
                 ForEach(data.estimates) { e in EstimateSection(estimate: e, data: data, reload: reload) { signing = e } }
             }
@@ -30,8 +30,7 @@ struct EstimatesView: View {
                 }
             }
         }
-        .navigationTitle(L("estimate.title"))
-        .navigationBarTitleDisplayMode(.inline)
+        .screen(L("estimate.title"))
     }
 }
 
@@ -46,13 +45,13 @@ private struct EstimateSection: View {
 
     var body: some View {
         let e = estimate
-        Section(L("estimate.revision", e.revision)) {
+        Card(L("estimate.revision", e.revision)) {
             state(e)
             ForEach(Array(e.items.enumerated()), id: \.offset) { _, item in LabeledContent(item.title, value: Format.euro(item.net)) }
             LabeledContent(L("estimate.gross"), value: Format.euro(e.gross)).bold()
-            NavigationLink { DocumentView(title: L("estimate.title")) { try await model.api.estimatePaper(e.id) } } label: { Label(L("estimate.pdf"), systemImage: "doc.text") }
+            PushLink { DocumentView(title: L("estimate.title")) { try await model.api.estimatePaper(e.id) } } label: { Label(L("estimate.pdf"), icon: "doc.text") }
             if e.signature.signed != nil {
-                NavigationLink { DocumentView(title: L("estimate.signedPdf")) { try await model.api.estimatePaper(e.id, signed: true) } } label: { Label(L("estimate.signedPdf"), systemImage: "signature") }
+                PushLink { DocumentView(title: L("estimate.signedPdf")) { try await model.api.estimatePaper(e.id, signed: true) } } label: { Label(L("estimate.signedPdf"), icon: "signature") }
             }
             if e.isOpen, model.workspace?.snapshot.may("repair.write") == true {
                 Button(action: sign) { Text(L("estimate.sign")).frame(maxWidth: .infinity) }.prominent().controlSize(.large)
@@ -64,13 +63,13 @@ private struct EstimateSection: View {
         if let signed = e.signature.signed { StatusLabel(L("estimate.signedBy", signed.name, Format.dateTime(signed.at)), symbol: "checkmark.seal", color: Theme.good) }
         else if e.isOpen, let request = e.signature.request, request.status == "open" {
             StatusLabel(request.openedAt.map { L("estimate.linkOpened", request.name, Format.dateTime($0)) } ?? L("estimate.linkSent", request.name), symbol: "link", color: Theme.wait)
-        } else { StatusLabel(L("estimate.status.\(e.status)"), symbol: e.status == "accepted" ? "checkmark.seal" : e.isOpen ? "hourglass" : "xmark.circle", color: e.status == "accepted" ? Theme.good : e.isOpen ? Theme.wait : .secondary) }
+        } else { StatusLabel(L("estimate.status.\(e.status)"), symbol: e.status == "accepted" ? "checkmark.seal" : e.isOpen ? "hourglass" : "xmark.circle", color: e.status == "accepted" ? Theme.good : e.isOpen ? Theme.wait : Theme.muted) }
     }
     /// Der Link wird erst auf Wunsch erstellt, denn damit verfällt ein früherer.
     @ViewBuilder private func remote(_ e: Estimate) -> some View {
-        if let link { ShareLink(item: link.url) { Label(L("estimate.share"), systemImage: "square.and.arrow.up") } }
+        if let link { ShareLink(item: link.url) { Label(L("estimate.share"), icon: "square.and.arrow.up") }.act(.paper) }
         else {
-            Button(L("estimate.link"), systemImage: "link") {
+            Button(L("estimate.link"), icon: "link") {
                 isWorking = true
                 Task {
                     do {
@@ -79,7 +78,7 @@ private struct EstimateSection: View {
                     } catch { model.notice = Notice(error) }
                     isWorking = false
                 }
-            }.disabled(isWorking)
+            }.act().disabled(isWorking)
         }
     }
 }
@@ -97,9 +96,9 @@ private struct SignEstimateView: View {
         _name = State(initialValue: name)
     }
     var body: some View {
-        Form {
-            Section { LabeledContent(L("estimate.gross"), value: Format.euro(estimate.gross)).bold() } footer: { Text(L("estimate.meaning")) }
-            Section { Field(L("handover.name"), text: $name).textContentType(.name) }
+        Page {
+            Card { LabeledContent(L("estimate.gross"), value: Format.euro(estimate.gross)).bold() } footer: { Text(L("estimate.meaning")) }
+            Card { Field(L("handover.name"), text: $name).textContentType(.name) }
             SignatureSection(signature: $signature, hint: L("estimate.onlineHint"))
         }
         .sheetActions(L("report.signature"), confirm: L("estimate.accept"), isValid: signature.isSet && !name.trimmingCharacters(in: .whitespaces).isEmpty) {

@@ -9,7 +9,7 @@ import XCTest
         write("Lernwerkstatt Ufer", into: "Name des Unternehmens", in: app)
         write("0421 555010", into: "Telefon", in: app)
         write("post@", into: "E-Mail", in: app)
-        app.navigationBars.buttons["Sichern"].tap()
+        app.headerButtons["Sichern"].tap()
         // Der Server lehnt ab: Das Blatt bleibt mit allen Eingaben offen
         XCTAssertTrue(text("gültige E-Mail-Adresse", in: app).waitForExistence(timeout: 20))
         shoot("90-kunde-abgelehnt")
@@ -73,6 +73,7 @@ import XCTest
         signIn(app)
         open(tab: "Scannen", in: app)
         scan("KT3-88120", in: app)
+        open(section: "Belege", in: app)
         press("Foto hinzufügen", in: app)
         pickPhoto(in: app)
         write("Platine Spannungswandler", into: "Bezeichnung", in: app)
@@ -132,12 +133,13 @@ import XCTest
         app.terminate()
 
         app = try launch(["-unplugged", "YES"])
-        XCTAssertTrue(app.navigationBars["Mein Tag"].waitForExistence(timeout: 45))
+        XCTAssertTrue(app.header("Mein Tag").waitForExistence(timeout: 45))
         open(tab: "Scannen", in: app)
         scan("SF20-55102", in: app)
         press("Annahme bearbeiten", in: app)
         write("Wagen, Kiste 2", into: "Lagerplatz", in: app)
         confirm("Sichern", in: app)
+        open(section: "Befund", in: app)
         openSheet("Befund bearbeiten", in: app)
         write("Rolle liegt bei", into: "Interne Notiz", in: app)
         confirm("Sichern", in: app)
@@ -147,7 +149,7 @@ import XCTest
         try await office.change(id, ["storagePlace": "Regal C1", "internalNote": "Hersteller ruft Montag an"])
 
         app = try launch()
-        XCTAssertTrue(app.navigationBars["Mein Tag"].waitForExistence(timeout: 45))
+        XCTAssertTrue(app.header("Mein Tag").waitForExistence(timeout: 45))
         open(tab: "Mehr", in: app)
         try decide("Meine Eingabe übernehmen", theirs: "Regal C1", mine: "Wagen, Kiste 2", shot: "9a-konflikt-lagerplatz", in: app)
         try decide("Stand des Servers behalten", theirs: "Hersteller ruft Montag an", mine: "Rolle liegt bei", shot: "9b-konflikt-notiz", in: app)
@@ -169,7 +171,7 @@ import XCTest
         shoot(shot)
         press(choice, in: app)
         XCTAssertTrue(text("Erledigt", in: app).waitForExistence(timeout: 20))
-        while !app.navigationBars["Mehr"].exists { app.navigationBars.buttons.firstMatch.tap(); _ = app.navigationBars["Mehr"].waitForExistence(timeout: 2) }
+        while !app.header("Mehr").exists { app.buttons["back"].firstMatch.tap(); _ = app.header("Mehr").waitForExistence(timeout: 2) }
     }
 
     /// Die Abläufe melden sich mit verschiedenen Personen an.
@@ -189,7 +191,7 @@ import XCTest
         }
         XCTAssertTrue(item.exists, kind)
         item.tap()
-        XCTAssertTrue(app.navigationBars[title ?? kind].waitForExistence(timeout: 10), kind)
+        XCTAssertTrue(app.header(title ?? kind).waitForExistence(timeout: 10), kind)
     }
     private func choosePartner(in app: XCUIApplication) {
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Kunde'")).firstMatch.tap()

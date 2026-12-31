@@ -16,32 +16,33 @@ struct WriteEstimateView: View {
     let done: @MainActor () async -> Void
 
     var body: some View {
-        Form {
-            if items == nil { ProgressView().accessibilityLabel(L("state.loading")) }
+        Page {
+            if items == nil { ProgressView().accessibilityLabel(L("state.loading")).padding(24) }
             ForEach(Binding(get: { items ?? [] }, set: { items = $0 })) { $item in
-                Section {
+                Card {
                     if item.productId == nil {
                         Text(L("estimate.missing", item.label)).foregroundStyle(Theme.wait)
-                        Button(L("material.search"), systemImage: "magnifyingglass") { choosing = item }.buttonStyle(.borderless)
+                        Button(L("material.search"), icon: "magnifyingglass") { choosing = item }.actInline(.scan)
                     } else {
-                        LabeledContent(L("estimate.item"), value: item.name)
-                        Button(L("material.other")) { choosing = item }.buttonStyle(.borderless)
+                        HStack(spacing: 10) {
+                            Text(item.name).font(.nx(.headline)).frame(maxWidth: .infinity, alignment: .leading)
+                            Button(L("material.other"), icon: "magnifyingglass") { choosing = item }.actInline(.scan)
+                        }
                     }
-                    HStack {
-                        number(L("material.quantity"), $item.quantity)
-                        Text(item.unit).foregroundStyle(.secondary)
+                    HStack(spacing: 10) {
+                        Field("\(L("material.quantity")) (\(item.unit))", text: $item.quantity).keyboardType(.decimalPad)
+                        Field(L("estimate.unitPrice"), text: $item.unitPrice).keyboardType(.decimalPad)
                     }
-                    number(L("estimate.unitPrice"), $item.unitPrice)
                     HStack {
                         Text(item.net.map { Format.euro("\($0)") } ?? "–").monospacedDigit()
                         Spacer()
-                        Button(L("estimate.remove"), role: .destructive) { items?.removeAll { $0.id == item.id } }.buttonStyle(.borderless)
+                        Button(L("estimate.remove"), icon: "trash", role: .destructive) { items?.removeAll { $0.id == item.id } }.actInline()
                     }
                 }
             }
             if let items {
-                Section { Button(L("estimate.addItem"), systemImage: "plus") { choosing = EstimateItem() } }
-                Section {
+                Card { Button(L("estimate.addItem"), icon: "plus") { choosing = EstimateItem() }.act() }
+                Card {
                     LabeledContent(L("estimate.net"), value: Format.euro("\(items.compactMap(\.net).reduce(0, +))")).bold()
                     Field(L("estimate.note"), text: $note, axis: .vertical).lineLimit(1...4)
                 } footer: { Text(L("estimate.writeHint")) }
@@ -67,9 +68,6 @@ struct WriteEstimateView: View {
             if let i = items?.firstIndex(where: { $0.id == line.id }) { items?[i].take(proposed) } else { items?.append(proposed) }
         }
     }
-    private func number(_ title: String, _ value: Binding<String>) -> some View {
-        HStack { Text(title); TextField(title, text: value).keyboardType(.decimalPad).multilineTextAlignment(.trailing) }
-    }
 }
 
 /// Artikel für eine Position des Voranschlags wählen
@@ -79,11 +77,9 @@ private struct EstimateProductView: View {
 
     var body: some View {
         NavigationStack {
-            Form { ProductPicker(services: true, onPick: onPick) }
-                .navigationTitle(L("material.search"))
-                .navigationBarTitleDisplayMode(.inline)
-                .toolbar { ToolbarItem(placement: .cancellationAction) { Button(L("action.cancel")) { dismiss() } } }
-                .noticeBanner()
+            Page { ProductPicker(services: true, onPick: onPick) }
+                .screen(L("material.search"), leading: .cancel)
+
         }
     }
 }
@@ -101,30 +97,30 @@ struct RmasView: View {
     var body: some View {
         RemoteView { try await model.api.desk(of: repairID) } content: { desk, reload in
             let refresh: @MainActor () async -> Void = { await reload(); await model.sync() }
-            List {
-                if desk.rmas.isEmpty { Section { Text(L("rma.none")).foregroundStyle(.secondary) } }
+            Page {
+                if desk.rmas.isEmpty { Card { Text(L("rma.none")).foregroundStyle(Theme.muted) } }
                 ForEach(desk.rmas) { row($0) }
-                if isOpen { Section { Button(L("rma.new"), systemImage: "plus") { isOpening = true } } }
+                if isOpen { Card { Button(L("rma.new"), icon: "plus") { isOpening = true }.act() } }
             }
             .sheet(isPresented: $isOpening) { NewRmaView(repairID: repairID, done: refresh) }
             .sheet(item: $move) { RmaStepView(rma: $0.rma, to: $0.to, done: refresh) }
         }
-        .navigationTitle(L("rma.title"))
-        .navigationBarTitleDisplayMode(.inline)
+        .screen(L("rma.title"))
+
     }
     private func row(_ r: Rma) -> some View {
-        Section(r.itemName) {
-            StatusLabel(L("rma.status.\(r.status)"), symbol: r.status == "closed" ? "checkmark.seal" : ["rejected", "cancelled"].contains(r.status) ? "xmark.circle" : "shippingbox", color: r.status == "closed" ? Theme.good : ["rejected", "cancelled"].contains(r.status) ? .secondary : Theme.wait)
+        Card(r.itemName) {
+            StatusLabel(L("rma.status.\(r.status)"), symbol: r.status == "closed" ? "checkmark.seal" : ["rejected", "cancelled"].contains(r.status) ? "xmark.circle" : "shippingbox", color: r.status == "closed" ? Theme.good : ["rejected", "cancelled"].contains(r.status) ? Theme.muted : Theme.wait)
             LabeledContent(L("rma.supplier"), value: r.supplierName)
             if !r.rmaNumber.isEmpty { LabeledContent(L("rma.number"), value: r.rmaNumber) }
             if !r.trackingNumber.isEmpty { LabeledContent(L("handover.tracking"), value: [r.carrier, r.trackingNumber].filter { !$0.isEmpty }.joined(separator: " ")) }
             if let day = r.shippedOn { LabeledContent(L("rma.shippedOn"), value: Format.day(iso: day)) }
             if let result = r.reaction { LabeledContent(L("rma.reaction"), value: L("rma.reaction.\(result)")) }
             if let number = r.creditNumber { LabeledContent(L("rma.credit"), value: number) }
-            Text(r.reason).font(.subheadline)
-            NavigationLink { DocumentView(title: L("rma.paper")) { try await model.api.rmaPaper(r.id) } } label: { Label(L("rma.paper"), systemImage: "doc.text") }
+            Text(r.reason).font(.nx(.subheadline))
+            PushLink { DocumentView(title: L("rma.paper")) { try await model.api.rmaPaper(r.id) } } label: { Label(L("rma.paper"), icon: "doc.text") }
             if model.workspace?.snapshot.may("repair.write") == true, !r.transitions.isEmpty {
-                Menu { ForEach(r.transitions, id: \.self) { to in Button(L("rma.step.\(to)")) { move = Move(rma: r, to: to) } } } label: { MenuRow(L("rma.next")) }
+                ActionMenu(title: L("rma.next")) { ForEach(r.transitions, id: \.self) { to in Button(L("rma.step.\(to)"), role: ["cancelled", "rejected"].contains(to) ? .destructive : nil) { move = Move(rma: r, to: to) } } } label: { Label(L("rma.next"), icon: "arrow.right") }.act(.good)
             }
         }
     }
@@ -140,10 +136,10 @@ private struct NewRmaView: View {
     let done: @MainActor () async -> Void
 
     var body: some View {
-        Form {
+        Page {
             if let draft {
-                Section { NavigationLink { SupplierPicker(selection: $supplier) } label: { LabeledContent(L("rma.supplier"), value: supplier?.name ?? L("capture.choose")) } }
-                Section {
+                Card { PushLink { SupplierPicker(selection: $supplier) } label: { LabeledContent(L("rma.supplier"), value: supplier?.name ?? L("capture.choose")) } }
+                Card {
                     Field(L("rma.item"), text: Binding(get: { draft.itemName }, set: { self.draft?.itemName = $0 }))
                     Field(L("asset.serial"), text: Binding(get: { draft.serialNumber }, set: { self.draft?.serialNumber = $0 })).textInputAutocapitalization(.characters).autocorrectionDisabled()
                     Field(L("rma.reason"), text: $reason, axis: .vertical).lineLimit(2...8)
@@ -167,19 +163,19 @@ private struct SupplierPicker: View {
     @State private var search = ""
 
     var body: some View {
-        List {
+        Page {
             if let found {
-                if found.isEmpty { Text(L("rma.noSupplier")).foregroundStyle(.secondary) }
-                ForEach(found) { p in
-                    Button { selection = p; dismiss() } label: { VStack(alignment: .leading) { Text(p.name); Text(p.number).font(.caption).foregroundStyle(.secondary) } }
+                Card {
+                    if found.isEmpty { Text(L("rma.noSupplier")).foregroundStyle(Theme.muted) }
+                    ForEach(found) { p in Button { selection = p; dismiss() } label: { ListLine(number: p.number, title: p.name) { EmptyView() } }.buttonStyle(RowStyle()) }
                 }
             } else { ProgressView().accessibilityLabel(L("state.loading")) }
         }
-        .searchable(text: $search, prompt: Text(L("partner.search")))
-        .onSubmit(of: .search) { Task { await load() } }
+        .search($search, prompt: L("partner.search"))
+        .onSubmit { Task { await load() } }
         .task { await load() }
-        .navigationTitle(L("rma.supplier"))
-        .noticeBanner()
+        .screen(L("rma.supplier"))
+
     }
     private func load() async {
         let text = search
@@ -204,8 +200,8 @@ private struct RmaStepView: View {
     private var linksCredits: Bool { model.workspace?.snapshot.may("purchase.read") == true }
 
     var body: some View {
-        Form {
-            Section {
+        Page {
+            Card {
                 LabeledContent(rma.itemName, value: rma.supplierName)
                 if step.needsNumber { Field(L("rma.number"), text: $step.rmaNumber).autocorrectionDisabled() }
                 if step.status == "shipped" {
@@ -213,10 +209,10 @@ private struct RmaStepView: View {
                     Field(L("handover.tracking"), text: $step.trackingNumber).autocorrectionDisabled()
                 }
                 if step.closes {
-                    Picker(L("rma.reaction"), selection: $step.reaction) { choices(["repaired", "replaced"] + (linksCredits ? ["credited"] : []) + ["rejected", "quoted"], "rma.reaction") }
+                    Choice(L("rma.reaction"), selection: $step.reaction) { choices(["repaired", "replaced"] + (linksCredits ? ["credited"] : []) + ["rejected", "quoted"], "rma.reaction") }
                     if step.reaction == "replaced" { Field(L("rma.replacementSerial"), text: $step.replacementSerial).textInputAutocapitalization(.characters).autocorrectionDisabled() }
                     if step.reaction == "credited" { creditPicker }
-                    Picker(L("rma.costBearer"), selection: $step.costBearer) { choices(["supplier", "own", "customer"], "rma.costBearer") }
+                    Choice(L("rma.costBearer"), selection: $step.costBearer) { choices(["supplier", "own", "customer"], "rma.costBearer") }
                 }
                 if step.closes || step.status == "rejected" { Field(L("rma.costNote"), text: $step.costNote, axis: .vertical).lineLimit(1...5) }
             } footer: { if step.status == "shipped" { Text(L("rma.shippedHint")) } else if step.closes, !linksCredits { Text(L("rma.creditHint")) } }
@@ -229,8 +225,8 @@ private struct RmaStepView: View {
         }
     }
     @ViewBuilder private var creditPicker: some View {
-        if credits?.isEmpty == true { Text(L("rma.noCredit")).foregroundStyle(.secondary) } else {
-            Picker(L("rma.credit"), selection: $step.creditInvoiceID) {
+        if credits?.isEmpty == true { Text(L("rma.noCredit")).foregroundStyle(Theme.muted) } else {
+            Choice(L("rma.credit"), selection: $step.creditInvoiceID) {
                 Text(L("capture.choose")).tag("")
                 ForEach(credits ?? []) { Text([$0.number, $0.supplierNumber].filter { !$0.isEmpty }.joined(separator: " · ")).tag($0.id) }
             }
@@ -253,29 +249,29 @@ struct OldPartsView: View {
     var body: some View {
         RemoteView { try await model.api.desk(of: repairID) } content: { desk, reload in
             let refresh: @MainActor () async -> Void = { await reload(); await model.sync() }
-            List {
-                if desk.oldParts.isEmpty { Section { Text(L("oldPart.none")).foregroundStyle(.secondary) } }
+            Page {
+                if desk.oldParts.isEmpty { Card { Text(L("oldPart.none")).foregroundStyle(Theme.muted) } }
                 ForEach(desk.oldParts) { row($0, settles: desk.settlesOldParts && model.workspace?.snapshot.may("repair.write") == true) }
-                if isOpen { Section { Button(L("oldPart.new"), systemImage: "plus") { isAdding = true } } }
+                if isOpen { Card { Button(L("oldPart.new"), icon: "plus") { isAdding = true }.act() } }
             }
             .sheet(isPresented: $isAdding) { NewOldPartView(repairID: repairID, parts: desk.parts, done: refresh) }
             .sheet(item: $settling) { SettleOldPartView(part: $0, done: refresh) }
         }
-        .navigationTitle(L("oldPart.title"))
-        .navigationBarTitleDisplayMode(.inline)
+        .screen(L("oldPart.title"))
+
     }
     private func row(_ part: OldPart, settles: Bool) -> some View {
-        Section(part.name) {
+        Card(part.name) {
             if let at = part.settledAt { StatusLabel(L("oldPart.settled", Format.dateTime(at), part.settledBy), symbol: "checkmark.circle", color: Theme.good) }
             else { StatusLabel(L("oldPart.open"), symbol: "clock", color: Theme.wait) }
             LabeledContent(L("oldPart.disposition"), value: L("oldPart.disposition.\(part.disposition)"))
             if !part.serialNumber.isEmpty { LabeledContent(L("asset.serial"), value: part.serialNumber) }
             if let day = part.returnDueOn { LabeledContent(L("oldPart.returnDueOn"), value: Format.day(iso: day)) }
             if let deposit = part.depositAmount { LabeledContent(L("oldPart.deposit"), value: Format.euro(deposit)) }
-            if part.hasData { Label(L("oldPart.hasData"), systemImage: "externaldrive") }
-            if !part.condition.isEmpty { Text(part.condition).font(.subheadline) }
-            if !part.settledNote.isEmpty { Text(part.settledNote).font(.subheadline) }
-            if settles, part.settledAt == nil { Button(L("oldPart.settle"), systemImage: "checkmark") { settling = part } }
+            if part.hasData { Label(L("oldPart.hasData"), icon: "externaldrive") }
+            if !part.condition.isEmpty { Text(part.condition).font(.nx(.subheadline)) }
+            if !part.settledNote.isEmpty { Text(part.settledNote).font(.nx(.subheadline)) }
+            if settles, part.settledAt == nil { Button(L("oldPart.settle"), icon: "checkmark") { settling = part }.act(.good) }
         }
     }
 }
@@ -291,24 +287,24 @@ private struct NewOldPartView: View {
     let done: @MainActor () async -> Void
 
     var body: some View {
-        Form {
-            Section {
+        Page {
+            Card {
                 Field(L("oldPart.name"), text: $draft.name)
                 Field(L("asset.serial"), text: $draft.serialNumber).textInputAutocapitalization(.characters).autocorrectionDisabled()
                 Field(L("repair.condition"), text: $draft.condition, axis: .vertical).lineLimit(1...4)
                 if !parts.isEmpty {
-                    Picker(L("oldPart.replacedBy"), selection: $draft.partID) { Text("–").tag(""); ForEach(parts) { Text($0.name).tag($0.id) } }
+                    Choice(L("oldPart.replacedBy"), selection: $draft.partID) { Text("–").tag(""); ForEach(parts) { Text($0.name).tag($0.id) } }
                 }
             }
-            Section {
+            Card {
                 DispositionPicker(selection: $draft.disposition)
                 if draft.goesBack {
                     Toggle(L("oldPart.hasDue"), isOn: $hasDue)
-                    if hasDue { DatePicker(L("oldPart.returnDueOn"), selection: $due, displayedComponents: .date) }
-                    HStack { Text(L("oldPart.deposit")); TextField(L("oldPart.deposit"), text: $draft.deposit).keyboardType(.decimalPad).multilineTextAlignment(.trailing) }
+                    if hasDue { DateField(title: L("oldPart.returnDueOn"), selection: $due) }
+                    Field(L("oldPart.deposit"), text: $draft.deposit).keyboardType(.decimalPad)
                 }
             }
-            Section { Toggle(L("oldPart.hasData"), isOn: $draft.hasData) } footer: { Text(L("oldPart.hasDataHint")) }
+            Card { Toggle(L("oldPart.hasData"), isOn: $draft.hasData) } footer: { Text(L("oldPart.hasDataHint")) }
         }
         .sheetActions(L("oldPart.new"), isValid: draft.isComplete) {
             var draft = draft
@@ -333,8 +329,8 @@ private struct SettleOldPartView: View {
         _disposition = State(initialValue: part.disposition)
     }
     var body: some View {
-        Form {
-            Section {
+        Page {
+            Card {
                 LabeledContent(L("oldPart.name"), value: part.name)
                 DispositionPicker(selection: $disposition)
                 Field(L("rma.costNote"), text: $note, axis: .vertical).lineLimit(1...5)
@@ -349,7 +345,7 @@ private struct SettleOldPartView: View {
 }
 private struct DispositionPicker: View {
     @Binding var selection: String
-    var body: some View { Picker(L("oldPart.disposition"), selection: $selection) { ForEach(OldPart.dispositions, id: \.self) { Text(L("oldPart.disposition.\($0)")).tag($0) } } }
+    var body: some View { Choice(L("oldPart.disposition"), selection: $selection) { ForEach(OldPart.dispositions, id: \.self) { Text(L("oldPart.disposition.\($0)")).tag($0) } } }
 }
 
 // ── Leihgeräte ──
@@ -365,25 +361,25 @@ struct LoansView: View {
         let moves = model.workspace?.snapshot.may("repair.write") == true && model.workspace?.snapshot.may("stock.write") == true
         RemoteView { try await model.api.desk(of: repairID) } content: { desk, reload in
             let refresh: @MainActor () async -> Void = { await reload(); await model.sync() }
-            List {
-                if desk.loans.isEmpty { Section { Text(L("loan.none")).foregroundStyle(.secondary) } }
+            Page {
+                if desk.loans.isEmpty { Card { Text(L("loan.none")).foregroundStyle(Theme.muted) } }
                 ForEach(desk.loans) { l in
-                    Section(l.productName) {
+                    Card(l.productName) {
                         if let day = l.returnedOn { StatusLabel(L("loan.returned", Format.day(iso: day)), symbol: "checkmark.circle", color: Theme.good) }
                         else { StatusLabel(L(l.overdue ? "loan.overdue" : "loan.due", Format.day(iso: l.dueOn)), symbol: "clock", color: l.overdue ? Theme.bad : Theme.wait) }
                         LabeledContent(L("asset.serial"), value: l.serial)
                         if !l.accessories.isEmpty { LabeledContent(L("repair.accessories"), value: l.accessories) }
-                        NavigationLink { DocumentView(title: L("loan.paper")) { try await model.api.loanPaper(l.id) } } label: { Label(L("loan.paper"), systemImage: "doc.text") }
-                        if moves, l.returnedOn == nil { Button(L("loan.takeBack"), systemImage: "arrow.uturn.backward") { returning = l } }
+                        PushLink { DocumentView(title: L("loan.paper")) { try await model.api.loanPaper(l.id) } } label: { Label(L("loan.paper"), icon: "doc.text") }
+                        if moves, l.returnedOn == nil { Button(L("loan.takeBack"), icon: "arrow.uturn.backward") { returning = l }.act(.good) }
                     }
                 }
-                if moves, isOpen { Section { Button(L("loan.new"), systemImage: "plus") { isLending = true } } }
+                if moves, isOpen { Card { Button(L("loan.new"), icon: "plus") { isLending = true }.act() } }
             }
             .sheet(isPresented: $isLending) { LendView(repairID: repairID, done: refresh) }
             .sheet(item: $returning) { TakeBackView(loan: $0, done: refresh) }
         }
-        .navigationTitle(L("loan.title"))
-        .navigationBarTitleDisplayMode(.inline)
+        .screen(L("loan.title"))
+
     }
 }
 
@@ -401,11 +397,11 @@ private struct LendView: View {
     let done: @MainActor () async -> Void
 
     var body: some View {
-        Form {
-            Section {
+        Page {
+            Card {
                 Field(L("asset.serial"), text: $serial).textInputAutocapitalization(.characters).autocorrectionDisabled()
-                Button(L("repair.scanSerial"), systemImage: "barcode.viewfinder") { isScanning = true }
-                DatePicker(L("loan.dueOn"), selection: $due, in: Date()..., displayedComponents: .date)
+                Button(L("repair.scanSerial"), icon: "barcode.viewfinder") { isScanning = true }.act(.scan)
+                DateField(title: L("loan.dueOn"), selection: $due, earliest: Date())
                 Field(L("repair.condition"), text: $condition, axis: .vertical).lineLimit(1...4)
                 Field(L("repair.accessories"), text: $accessories, axis: .vertical).lineLimit(1...4)
             } footer: { Text(L("loan.newHint")) }
@@ -436,14 +432,14 @@ private struct TakeBackView: View {
     let done: @MainActor () async -> Void
 
     var body: some View {
-        Form {
-            Section {
+        Page {
+            Card {
                 LabeledContent(loan.productName, value: loan.serial)
-                Picker(L("material.location"), selection: $location) {
+                Choice(L("material.location"), selection: $location) {
                     Text(L("capture.choose")).tag("")
                     ForEach(model.workspace?.snapshot.locations ?? []) { Text("\($0.code) · \($0.name)").tag($0.id) }
                 }
-                Picker(L("material.condition"), selection: $state) { ForEach(["available", "blocked", "defective"], id: \.self) { Text(L("stock.state.\($0)")).tag($0) } }
+                Choice(L("material.condition"), selection: $state) { ForEach(["available", "blocked", "defective"], id: \.self) { Text(L("stock.state.\($0)")).tag($0) } }
                 Field(L("loan.conditionIn"), text: $condition, axis: .vertical).lineLimit(1...4)
             }
         }

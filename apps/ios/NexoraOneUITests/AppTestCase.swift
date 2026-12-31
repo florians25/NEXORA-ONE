@@ -17,7 +17,7 @@ import XCTest
 
     func signIn(_ app: XCUIApplication, as person: String = "technik", showing: Bool = false) {
         // Ein früherer Ablauf kann die Anmeldung hinterlassen haben
-        if !app.buttons["signIn"].waitForExistence(timeout: 20), app.navigationBars["Mein Tag"].exists { return }
+        if !app.buttons["signIn"].waitForExistence(timeout: 20), app.header("Mein Tag").exists { return }
         if showing { shoot("01-anmeldung") }
         // Auf langsamen Rechnern öffnet sich das Anmeldefenster manchmal nicht oder die Seite bleibt stehen: dann ein zweiter Anlauf
         if !enterCredentials(app, person, showing: showing) {
@@ -28,7 +28,7 @@ import XCTest
             XCTAssertTrue(app.buttons["signIn"].waitForExistence(timeout: 20))
             XCTAssertTrue(enterCredentials(app, person, showing: showing), "Anmeldung kam auch im zweiten Anlauf nicht zustande")
         }
-        XCTAssertTrue(app.navigationBars["Mein Tag"].waitForExistence(timeout: 120))
+        XCTAssertTrue(app.header("Mein Tag").waitForExistence(timeout: 120))
     }
     /// Füllt die Anmeldeseite des Servers aus; false, wenn sie nicht erscheint oder nicht weiterführt.
     private func enterCredentials(_ app: XCUIApplication, _ person: String, showing: Bool) -> Bool {
@@ -69,12 +69,18 @@ import XCTest
         XCTAssertTrue(app.buttons["signIn"].waitForExistence(timeout: 20))
     }
 
-    /// Reiter; auf dem iPad liegen sie oben und nicht immer in einer Reiterleiste.
+    /// Bereich der App, auf dem iPhone unten, auf dem iPad links
     func open(tab name: String, in app: XCUIApplication) {
-        let inBar = app.tabBars.buttons[name].firstMatch
-        // Ab iOS 26 schrumpft die Leiste beim Blättern auf den gewählten Reiter; ein Tipper klappt sie auf
-        if !inBar.exists, app.tabBars.buttons.firstMatch.exists { app.tabBars.buttons.firstMatch.tap(); pause(0.6) }
-        (inBar.waitForExistence(timeout: 3) ? inBar : app.buttons[name].firstMatch).tap()
+        let button = app.buttons["tab.\(name)"].firstMatch
+        XCTAssertTrue(button.waitForExistence(timeout: 10), name)
+        button.tap()
+    }
+    /// Bereich eines Belegs
+    func open(section name: String, in app: XCUIApplication) {
+        let tab = app.buttons["section.\(name)"].firstMatch
+        XCTAssertTrue(tab.waitForExistence(timeout: 20), name)
+        for _ in 0..<3 where !tab.isSelected { tab.tap(); pause(0.6) }
+        XCTAssertTrue(tab.isSelected, "Bereich blieb geschlossen: \(name)")
     }
     func text(_ part: String, in app: XCUIApplication) -> XCUIElement {
         app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", part)).firstMatch
@@ -92,7 +98,7 @@ import XCTest
     func openSheet(tapping element: XCUIElement, in app: XCUIApplication) {
         reach(element, in: app)
         element.tap()
-        let cancel = app.navigationBars.buttons["Abbrechen"].firstMatch
+        let cancel = app.headerButtons["Abbrechen"].firstMatch
         for _ in 0..<2 {
             if cancel.waitForExistence(timeout: 8) { return }
             guard element.exists && element.isHittable else { return }
@@ -102,7 +108,7 @@ import XCTest
         _ = cancel.waitForExistence(timeout: 8)
     }
     func confirm(_ label: String, in app: XCUIApplication) {
-        let button = app.navigationBars.buttons[label].firstMatch
+        let button = app.headerButtons[label].firstMatch
         XCTAssertTrue(button.waitForExistence(timeout: 10), label)
         XCTAssertEqual(XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "isEnabled == true"), object: button)], timeout: 45), .completed, "Gesperrt: \(label)")
         button.tap()
@@ -111,7 +117,7 @@ import XCTest
     }
     /// Schließt ein Scan-Blatt. Verschluckte Tipper werden wiederholt.
     func finishScan(in app: XCUIApplication) {
-        let button = app.navigationBars.buttons["Fertig"].firstMatch
+        let button = app.headerButtons["Fertig"].firstMatch
         XCTAssertTrue(button.waitForExistence(timeout: 10))
         for _ in 0..<4 {
             if button.exists && button.isHittable { button.tap() }
@@ -123,7 +129,7 @@ import XCTest
     /// Beantwortet eine Rückfrage, die nach einem Knopf erscheint
     func press(_ label: String, thenConfirm answer: String, in app: XCUIApplication) {
         press(label, in: app)
-        let button = app.sheets.buttons[answer].firstMatch
+        let button = app.otherElements["ask"].buttons[answer].firstMatch
         if !button.waitForExistence(timeout: 5) { print("\(label): zweiter Tipper nötig"); press(label, in: app) }
         XCTAssertTrue(button.waitForExistence(timeout: 10), "Rückfrage fehlt: \(answer)")
         button.tap()
@@ -222,17 +228,17 @@ import XCTest
         return keyboard.exists && keyboard.frame.height > 0 && element.frame.midY > keyboard.frame.minY - 60 && element.frame.midY < keyboard.frame.maxY
     }
 
-    /// Unter der durchscheinenden Reiterleiste gilt ein Element als antippbar, der Tipper trifft aber den Reiter.
+    /// Blättert ein Element gerade hinter die Leiste der Bereiche, trifft der Tipper sie statt das Element.
     private func isBehindTabs(_ element: XCUIElement, in app: XCUIApplication) -> Bool {
-        let bar = app.tabBars.firstMatch
-        return bar.exists && (bar.isHittable || bar.buttons.allElementsBoundByIndex.contains { $0.isHittable }) && element.frame.midY > bar.frame.minY - 8 && element.frame.midY < bar.frame.maxY
+        let bar = app.otherElements["tabs"].firstMatch
+        return !element.identifier.hasPrefix("tab.") && bar.exists && bar.frame.contains(CGPoint(x: element.frame.midX, y: element.frame.midY))
     }
 
     func write(_ text: String, into label: String, in app: XCUIApplication) {
         // Die Suche nach Elementart ist viel billiger als die über den ganzen Baum, die auf langsamen Simulatoren abläuft
-        let named = NSPredicate(format: "label == %@ OR placeholderValue == %@", label, label)
+        let named = NSPredicate(format: "label == %@ OR placeholderValue == %@ OR label BEGINSWITH %@", label, label, label + " (")
         let typed = [app.textFields, app.textViews].map { $0.matching(named).firstMatch }.first { $0.exists }
-        let field = typed ?? app.descendants(matching: .any).matching(NSPredicate(format: "(elementType == %d OR elementType == %d) AND (label == %@ OR placeholderValue == %@)", XCUIElement.ElementType.textField.rawValue, XCUIElement.ElementType.textView.rawValue, label, label)).firstMatch
+        let field = typed ?? app.descendants(matching: .any).matching(NSPredicate(format: "(elementType == %d OR elementType == %d) AND (label == %@ OR placeholderValue == %@ OR label BEGINSWITH %@)", XCUIElement.ElementType.textField.rawValue, XCUIElement.ElementType.textView.rawValue, label, label, label + " (")).firstMatch
         // Steht die Einfügemarke schon dort, wäre Blättern schädlich: Es schließt Tastatur oder Blatt
         if !(field.waitForExistence(timeout: 2) && NSPredicate(format: "hasKeyboardFocus == true").evaluate(with: field)) {
             reach(field, in: app) // Felder unterhalb des Bildschirms entstehen erst beim Blättern
@@ -243,7 +249,7 @@ import XCTest
 
     /// Ersetzt den Inhalt eines rechtsbündigen Zahlenfelds. Der Tipper ans Ende setzt die Einfügemarke hinter die letzte Ziffer.
     func replace(_ text: String, into label: String, in app: XCUIApplication) {
-        let field = app.textFields[label].firstMatch
+        let field = app.textFields.matching(NSPredicate(format: "label == %@ OR label BEGINSWITH %@", label, label + " (")).firstMatch
         reach(field, in: app)
         focus(field)
         for _ in 0..<3 where field.value as? String != text {
@@ -271,6 +277,12 @@ import XCTest
         let data = XCUIScreen.main.screenshot().pngRepresentation
         if let folder = environment["NEXORA_SHOTS"] { XCTAssertNoThrow(try data.write(to: URL(fileURLWithPath: folder).appendingPathComponent(name + ".png"))) }
     }
+}
+
+extension XCUIApplication {
+    /// Kopfzeile einer Seite oder eines Blatts
+    func header(_ title: String) -> XCUIElement { otherElements["header.\(title)"].firstMatch }
+    var headerButtons: XCUIElementQuery { otherElements.matching(NSPredicate(format: "identifier BEGINSWITH 'header.'")).buttons }
 }
 
 /// Eine zweite Person an der Weboberfläche: dieselben Anfragen mit Anmeldung, CSRF-Token und If-Match

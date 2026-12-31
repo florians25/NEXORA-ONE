@@ -10,10 +10,10 @@ struct TimerCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             TimelineView(.periodic(from: .now, by: 1)) { context in reading(at: context.date) }
-            if let title = model.workspace?.order(timer.orderId)?.title ?? model.workspace?.ticket(timer.taskId)?.title { Text(title).font(.subheadline) }
+            if let title = model.workspace?.order(timer.orderId)?.title ?? model.workspace?.ticket(timer.taskId)?.title { Text(title).font(.nx(.subheadline)) }
             HStack {
-                Button { act(timer.paused ? .resume : .pause) } label: { Label(L(timer.paused ? "timer.resume" : "timer.doPause"), systemImage: timer.paused ? "play.fill" : "pause.fill").frame(maxWidth: .infinity) }.buttonStyle(.bordered)
-                Button { isStopping = true } label: { Label(L("timer.stop"), systemImage: "stop.fill").frame(maxWidth: .infinity) }.prominent()
+                Button { act(timer.paused ? .resume : .pause) } label: { Label(L(timer.paused ? "timer.resume" : "timer.doPause"), icon: timer.paused ? "play.fill" : "pause.fill").frame(maxWidth: .infinity) }.prominent(timer.paused ? .good : .wait)
+                Button { isStopping = true } label: { Label(L("timer.stop"), icon: "stop.fill").frame(maxWidth: .infinity) }.prominent(.bad)
             }
             .labelStyle(.compact)
             .controlSize(.large)
@@ -25,14 +25,14 @@ struct TimerCard: View {
     private func reading(at now: Date) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(alignment: .firstTextBaseline) {
-                Text(TimeText.clock(timer.worked(at: now), showsSeconds: true)).font(.largeTitle.monospacedDigit().weight(.semibold))
+                Text(TimeText.clock(timer.worked(at: now), showsSeconds: true)).font(.nx(.largeTitle, .semibold)).monospacedDigit()
                 Spacer()
-                if timer.paused { Label(L("timer.paused"), systemImage: "pause.fill") }
-                else if timer.kind == .travel { Label(L("timer.travel"), systemImage: "car") }
-                else { Label(L("timer.work"), systemImage: "wrench.adjustable") }
+                if timer.paused { Label(L("timer.paused"), icon: "pause.fill") }
+                else if timer.kind == .travel { Label(L("timer.travel"), icon: "car") }
+                else { Label(L("timer.work"), icon: "wrench.adjustable") }
             }
-            if timer.paused { Text(L("timer.pause", TimeText.clock(timer.pause(at: now)))).font(.subheadline).foregroundStyle(.secondary) }
-            if timer.looksForgotten(at: now) { Label(L("timer.forgotten"), systemImage: "exclamationmark.triangle").font(.subheadline).foregroundStyle(Theme.wait) }
+            if timer.paused { Text(L("timer.pause", TimeText.clock(timer.pause(at: now)))).font(.nx(.subheadline)).foregroundStyle(Theme.muted) }
+            if timer.looksForgotten(at: now) { Label(L("timer.forgotten"), icon: "exclamationmark.triangle").font(.nx(.subheadline)).foregroundStyle(Theme.wait) }
         }
         .accessibilityElement(children: .combine)
     }
@@ -40,40 +40,34 @@ struct TimerCard: View {
     private func act(_ action: TimerCommand.Action) { Task { await model.perform { w, now in try w.timer(action, at: now) } } }
 }
 
-/// Schwebende Kurzfassung des Timers auf allen anderen Reitern (ab iOS 26.1)
-@available(iOS 26.0, *)
+/// Laufender Timer als Leiste, auf allen Bereichen außer „Mein Tag“
 struct TimerBar: View {
     @Environment(AppModel.self) private var model
-    @Environment(\.tabViewBottomAccessoryPlacement) private var placement
     let timer: RunningTimer
     let onOpen: @MainActor () -> Void
     let onStop: @MainActor () -> Void
 
     var body: some View {
-        HStack(spacing: 4) {
+        HStack(spacing: 8) {
             Button(action: onOpen) {
                 HStack(spacing: 10) {
-                    Image(systemName: timer.paused ? "pause.circle" : timer.kind == .travel ? "car" : "wrench.adjustable").foregroundStyle(timer.paused ? Theme.wait : Theme.accent).accessibilityHidden(true)
-                    VStack(alignment: .leading, spacing: 0) {
-                        TimelineView(.periodic(from: .now, by: 1)) { context in
-                            Text(TimeText.clock(timer.worked(at: context.date), showsSeconds: true)).font(.subheadline.monospacedDigit().weight(.semibold))
-                        }
-                        if placement != .inline, let title { Text(title).font(.caption).foregroundStyle(.secondary).lineLimit(1) }
-                    }
+                    Symbol(timer.paused ? "pause.circle" : timer.kind == .travel ? "car" : "wrench.adjustable").foregroundStyle(timer.paused ? Theme.wait : Theme.good)
+                    TimelineView(.periodic(from: .now, by: 1)) { context in Text(TimeText.clock(timer.worked(at: context.date), showsSeconds: true)).font(.nx(.headline)).monospacedDigit() }
+                    if let title { Text(title).font(.nx(.caption)).foregroundStyle(Theme.muted).lineLimit(1) }
                     Spacer(minLength: 0)
                 }
-                .contentShape(Rectangle())
+                .foregroundStyle(Theme.ink).frame(minHeight: 44).contentShape(Rectangle())
             }
+            .buttonStyle(.plain)
             .accessibilityElement(children: .combine)
             .accessibilityHint(L("tab.today"))
-            Button { Task { await model.perform { w, now in try w.timer(timer.paused ? .resume : .pause, at: now) } } } label: { Image(systemName: timer.paused ? "play.fill" : "pause.fill").frame(width: 44, height: 44) }
-                .accessibilityLabel(L(timer.paused ? "timer.resume" : "timer.doPause"))
-            if placement != .inline {
-                Button(action: onStop) { Image(systemName: "stop.fill").frame(width: 44, height: 44) }.accessibilityLabel(L("timer.stop"))
-            }
+            Button { Task { await model.perform { w, now in try w.timer(timer.paused ? .resume : .pause, at: now) } } } label: { Symbol(timer.paused ? "play.fill" : "pause.fill") }
+                .actInline(timer.paused ? .good : .wait, .solid).accessibilityLabel(L(timer.paused ? "timer.resume" : "timer.doPause"))
+            Button(action: onStop) { Symbol("stop.fill") }.actInline(.bad, .solid).accessibilityLabel(L("timer.stop"))
         }
-        .buttonStyle(.plain)
-        .padding(.leading, 16).padding(.trailing, 6)
+        .padding(.horizontal, 12).padding(.vertical, 5)
+        .background(Theme.panel).overlay(alignment: .top) { Theme.accentLine.frame(height: 2) }
+        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
     }
     private var title: String? { model.workspace?.order(timer.orderId)?.title ?? model.workspace?.ticket(timer.taskId)?.title }
 }
@@ -88,10 +82,10 @@ struct StopTimerView: View {
     let timerID: ObjectID
 
     var body: some View {
-        Form {
-            Section { LabeledContent(L("timer.stoppedAt"), value: Format.time(stoppedAt)) }
-            Section { Field(L("time.description"), text: $description, axis: .vertical).lineLimit(3...8) } footer: { Text(L("time.descriptionHint")) }
-            Section { Field(L("time.internalNote"), text: $note, axis: .vertical).lineLimit(2...6) }
+        Page {
+            Card { LabeledContent(L("timer.stoppedAt"), value: Format.time(stoppedAt)) }
+            Card { Field(L("time.description"), text: $description, axis: .vertical).lineLimit(3...8) } footer: { Text(L("time.descriptionHint")) }
+            Card { Field(L("time.internalNote"), text: $note, axis: .vertical).lineLimit(2...6) }
         }
         .sheetActions(L("timer.stop"), confirm: L("timer.stop")) {
             let (at, text, internalNote) = (stoppedAt, description, note)
@@ -110,12 +104,12 @@ struct StartTimerView: View {
 
     var body: some View {
         let types = model.workspace?.snapshot.activityTypes ?? []
-        Form {
-            Section {
-                Picker(L("time.kind"), selection: $kind) { Text(L("timer.work")).tag(TimeKind.work); Text(L("timer.travel")).tag(TimeKind.travel) }.pickerStyle(.segmented)
-                Picker(L("time.activity"), selection: $activity) { ForEach(types) { Text($0.name).tag($0.id) } }
+        Page {
+            Card {
+                Choice(L("time.kind"), selection: $kind) { Text(L("timer.work")).tag(TimeKind.work); Text(L("timer.travel")).tag(TimeKind.travel) }.choiceLook(.tabs)
+                Choice(L("time.activity"), selection: $activity) { ForEach(types) { Text($0.name).tag($0.id) } }
             } footer: { if model.workspace?.snapshot.timer != nil { Text(L("timer.switches")) } }
-            Section { ClockWarning() }
+            Card { ClockWarning() }
         }
         .onAppear { if !types.contains(where: { $0.id == activity }) { activity = types.first?.id ?? "" } }
         .sheetActions(L("timer.start"), confirm: L("timer.start"), isValid: !activity.isEmpty) {
@@ -157,19 +151,19 @@ struct ManualTimeView: View {
 
     var body: some View {
         let types = model.workspace?.snapshot.activityTypes ?? []
-        Form {
-            if recovering != nil { Section { Text(L("time.recoverText")).font(.subheadline) } }
-            Section { Picker(L("time.activity"), selection: $activity) { ForEach(types) { Text($0.name).tag($0.id) } } }
+        Page {
+            if recovering != nil { Card { Text(L("time.recoverText")).font(.nx(.subheadline)) } }
+            Card { Choice(L("time.activity"), selection: $activity) { ForEach(types) { Text($0.name).tag($0.id) } } }
             ForEach($rows) { $row in
-                Section {
-                    Picker(L("time.kind"), selection: $row.kind) { Text(L("timer.work")).tag(TimeSpan.Kind.work); Text(L("timer.travel")).tag(TimeSpan.Kind.travel); Text(L("time.break")).tag(TimeSpan.Kind.break) }
-                    DatePicker(L("time.start"), selection: $row.start, in: ...Date())
-                    DatePicker(L("time.end"), selection: $row.end, in: ...Date())
-                    if rows.count > 1 { Button(L("time.removeSegment"), role: .destructive) { rows.removeAll { $0.id == row.id } } }
+                Card {
+                    Choice(L("time.kind"), selection: $row.kind) { Text(L("timer.work")).tag(TimeSpan.Kind.work); Text(L("timer.travel")).tag(TimeSpan.Kind.travel); Text(L("time.break")).tag(TimeSpan.Kind.break) }
+                    DateField(title: L("time.start"), selection: $row.start, latest: Date(), showsTime: true)
+                    DateField(title: L("time.end"), selection: $row.end, latest: Date(), showsTime: true)
+                    if rows.count > 1 { Button(L("time.removeSegment"), role: .destructive) { rows.removeAll { $0.id == row.id } }.act(.bad) }
                 }
             }
-            Section { Button(L("time.addSegment"), systemImage: "plus") { let end = rows.map(\.end).max() ?? Date(); rows.append(Row(kind: .work, start: end, end: min(Date(), end.addingTimeInterval(900)))) } }
-            Section { Field(L("time.description"), text: $description, axis: .vertical).lineLimit(2...6); Field(L("time.internalNote"), text: $note, axis: .vertical).lineLimit(2...6) } footer: { Text(L("time.descriptionHint")) }
+            Card { Button(L("time.addSegment"), icon: "plus") { let end = rows.map(\.end).max() ?? Date(); rows.append(Row(kind: .work, start: end, end: min(Date(), end.addingTimeInterval(900)))) }.act() }
+            Card { Field(L("time.description"), text: $description, axis: .vertical).lineLimit(2...6); Field(L("time.internalNote"), text: $note, axis: .vertical).lineLimit(2...6) } footer: { Text(L("time.descriptionHint")) }
         }
         .onAppear { if activity.isEmpty { activity = types.first?.id ?? "" } }
         .sheetActions(L("time.manual"), isValid: !activity.isEmpty) {

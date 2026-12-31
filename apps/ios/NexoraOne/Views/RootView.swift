@@ -21,22 +21,34 @@ struct RootView: View {
     @State private var ticketVisit = 0
     @State private var scanned: Route?
     @State private var stopping: StoppedTimer?
+    @State private var isTyping = false
     private struct StoppedTimer: Identifiable { let id: ObjectID }
 
+    private struct Entry: Identifiable { let id: Tab; let title: String; let icon: String; var count = 0 }
+    private func entries(_ hasCounter: Bool) -> [Entry] {
+        [Entry(id: .today, title: L("tab.today"), icon: "sun.max")]
+            + (hasCounter ? [Entry(id: .counter, title: L("counter.title"), icon: "storefront")] : [])
+            + [Entry(id: .orders, title: L("tab.orders"), icon: "calendar"), Entry(id: .scan, title: L("tab.scan"), icon: "qrcode.viewfinder"), Entry(id: .tickets, title: L("tab.tickets"), icon: "tray.full"),
+               Entry(id: .more, title: L("tab.more"), icon: "square.grid.2x2", count: model.state.decisions.count)]
+    }
+
     var body: some View {
-        let timer = model.workspace?.snapshot.timer, hasCounter = width == .regular && model.workspace?.snapshot.may("repair.read") == true
-        TabView(selection: $tab) {
-            Stack { TodayView() }.tabItem { Label(L("tab.today"), systemImage: "sun.max") }.tag(Tab.today)
-            if hasCounter { CounterWorkspace().tabItem { Label(L("counter.title"), systemImage: "storefront") }.tag(Tab.counter) }
-            Stack { AppointmentsView() }.tabItem { Label(L("tab.orders"), systemImage: "calendar") }.tag(Tab.orders)
-            Stack { ScanHubView(opened: $scanned) }.tabItem { Label(L("tab.scan"), systemImage: "qrcode.viewfinder") }.tag(Tab.scan)
-            Stack { TicketsView().navigationDestination(item: $ticket) { RouteView(route: $0) } }.id(ticketVisit).tabItem { Label(L("tab.tickets"), systemImage: "tray.full") }.tag(Tab.tickets)
-            Stack { MoreView() }.tabItem { Label(L("tab.more"), systemImage: "ellipsis.circle") }.badge(model.state.decisions.count).tag(Tab.more)
+        let timer = model.workspace?.snapshot.timer, isWide = width == .regular, hasCounter = isWide && model.workspace?.snapshot.may("repair.read") == true
+        HStack(spacing: 0) {
+            if isWide { rail(entries(hasCounter)) }
+            VStack(spacing: 0) {
+                pages(hasCounter)
+                // „Mein Tag“ zeigt den Timer selbst
+                if let timer, tab != .today, !isTyping { TimerBar(timer: timer) { tab = .today } onStop: { stopping = StoppedTimer(id: timer.id) } }
+                if !isWide, !isTyping { strip(entries(hasCounter)) }
+            }
         }
-        // „Mein Tag“ zeigt den Timer selbst
-        .timerAccessory(isShown: timer != nil && tab != .today) {
-            if #available(iOS 26, *), let timer { TimerBar(timer: timer) { tab = .today } onStop: { stopping = StoppedTimer(id: timer.id) } }
+        .background(Theme.page)
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { note in
+            // Mit Scanner oder echter Tastatur bleibt nur eine schmale Leiste
+            isTyping = ((note.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect)?.height ?? 0) > 120
         }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in isTyping = false }
         .sheet(item: $stopping) { StopTimerView(timerID: $0.id) }
         // Wird das Fenster schmal, geht es im Reiter „Scannen“ einspaltig weiter
         .onChange(of: hasCounter) { _, isShown in if !isShown, tab == .counter { (scanned, tab) = (.counter, .scan) } }
@@ -50,11 +62,57 @@ struct RootView: View {
             model.openTicket = nil
         }
     }
+
+    /// Hält jeden Bereich an seiner Stelle. Die Leiste des Systems bleibt verborgen, gewechselt wird über die eigene.
+    private func pages(_ hasCounter: Bool) -> some View {
+        TabView(selection: $tab) {
+            Stack { TodayView() }.tag(Tab.today)
+            if hasCounter { CounterWorkspace().toolbar(.hidden, for: .tabBar).tag(Tab.counter) }
+            Stack { AppointmentsView() }.tag(Tab.orders)
+            Stack { ScanHubView(opened: $scanned) }.tag(Tab.scan)
+            Stack { TicketsView().navigationDestination(item: $ticket) { RouteView(route: $0) } }.id(ticketVisit).tag(Tab.tickets)
+            Stack { MoreView() }.tag(Tab.more)
+        }
+        .toolbar(.hidden, for: .tabBar)
+    }
+
+    /// iPhone: Leiste am unteren Rand
+    private func strip(_ entries: [Entry]) -> some View {
+        HStack(spacing: 0) { ForEach(entries) { entry in key(entry) { label(entry, isOn: tab == entry.id).frame(maxWidth: .infinity, minHeight: 54).overlay(alignment: .top) { if tab == entry.id { Theme.accentLine.frame(height: 3) } } } } }
+            .background { Theme.head.ignoresSafeArea(edges: [.bottom, .horizontal]) }
+            .accessibilityElement(children: .contain).accessibilityIdentifier("tabs")
+    }
+    /// iPad: Leiste am linken Rand
+    private func rail(_ entries: [Entry]) -> some View {
+        VStack(spacing: 0) {
+            LogoView(size: 44).padding(.vertical, 14)
+            ForEach(entries) { entry in key(entry) { label(entry, isOn: tab == entry.id).frame(maxWidth: .infinity, minHeight: 70).background(tab == entry.id ? Color.white.opacity(0.14) : Color.clear).overlay(alignment: .leading) { if tab == entry.id { Theme.accentLine.frame(width: 4) } } } }
+            Spacer(minLength: 0)
+        }
+        .frame(width: 92)
+        .background { Theme.head.ignoresSafeArea() }
+        .accessibilityElement(children: .contain).accessibilityIdentifier("tabs")
+    }
+    private func key(_ entry: Entry, @ViewBuilder _ label: () -> some View) -> some View {
+        Button { tab = entry.id } label: { label().contentShape(Rectangle()) }.buttonStyle(PressStyle())
+            .accessibilityLabel(entry.count > 0 ? "\(entry.title), \(L("sync.decisions", entry.count))" : entry.title)
+            .accessibilityAddTraits(tab == entry.id ? .isSelected : []).accessibilityIdentifier("tab.\(entry.title)")
+    }
+    private func label(_ entry: Entry, isOn: Bool) -> some View {
+        VStack(spacing: 4) {
+            Symbol(entry.icon, size: 22).overlay(alignment: .topTrailing) {
+                if entry.count > 0 { Text("\(entry.count)").font(.nx(fixed: 11, .bold)).monospacedDigit().padding(.horizontal, 5).frame(minHeight: 17).background(Tone.bad.fill, in: .rect(cornerRadius: 3)).offset(x: 13, y: -7) }
+            }
+            Text(entry.title).font(.nx(.caption2, isOn ? .semibold : .medium)).lineLimit(1).minimumScaleFactor(0.7)
+        }
+        .foregroundStyle(Color.white.opacity(isOn ? 1 : 0.78)).padding(.horizontal, 2)
+        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+    }
 }
 
 private struct Stack<Content: View>: View {
     @ViewBuilder let content: Content
-    var body: some View { NavigationStack { content.noticeBanner() } }
+    var body: some View { NavigationStack { content }.toolbar(.hidden, for: .tabBar) }
 }
 
 /// Verweis auf eine Seite. Bewusst ohne `NavigationLink(value:)`: Auf einer Seite, die über `navigationDestination(item:)` geöffnet wurde
@@ -63,7 +121,7 @@ struct RouteLink<Label: View>: View {
     private let route: Route
     private let label: Label
     init(_ route: Route, @ViewBuilder label: () -> Label) { (self.route, self.label) = (route, label()) }
-    var body: some View { NavigationLink { RouteView(route: route) } label: { label } }
+    var body: some View { PushLink { RouteView(route: route) } label: { label } }
 }
 
 struct RouteView: View {
@@ -102,10 +160,10 @@ struct RouteView: View {
 struct SyncRow: View {
     @Environment(AppModel.self) private var model
     var body: some View {
-        NavigationLink { SyncView() } label: {
+        PushLink { SyncView() } label: {
             VStack(alignment: .leading, spacing: 4) {
-                Label(title, systemImage: symbol).foregroundStyle(color)
-                if let date = model.state.stored?.fetchedAt { Text(L("sync.asOf", Format.dateTime(date))).font(.caption).foregroundStyle(.secondary) }
+                Label(title, icon: symbol).foregroundStyle(color)
+                if let date = model.state.stored?.fetchedAt { Text(L("sync.asOf", Format.dateTime(date))).font(.nx(.caption)).foregroundStyle(Theme.muted) }
             }
         }
     }
@@ -134,7 +192,7 @@ struct SyncRow: View {
         switch model.state.phase {
         case .signedOut, .failed: return Theme.bad
         case .offline: return Theme.wait
-        default: return pending == 0 ? Theme.good : .secondary
+        default: return pending == 0 ? Theme.good : Theme.muted
         }
     }
 }
@@ -143,7 +201,7 @@ struct ClockWarning: View {
     @Environment(AppModel.self) private var model
     var body: some View {
         if model.state.stored?.clock?.isUnreliable == true {
-            Label(L("clock.warning"), systemImage: "clock.badge.exclamationmark").font(.subheadline).foregroundStyle(Theme.bad)
+            Label(L("clock.warning"), icon: "clock.badge.exclamationmark").font(.nx(.subheadline)).foregroundStyle(Theme.bad)
         }
     }
 }

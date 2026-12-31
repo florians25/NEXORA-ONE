@@ -16,9 +16,7 @@ struct ScannerView: View {
                 dismiss()
                 onCode(code)
             }
-            .navigationTitle(L("scan.action"))
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button(L("action.cancel")) { dismiss() } } }
+            .screen(L("scan.action"), leading: .cancel)
         }
     }
 }
@@ -34,11 +32,10 @@ struct ScannerPanel: View {
         VStack(spacing: 0) {
             if DataScannerViewController.isSupported, DataScannerViewController.isAvailable {
                 CodeScanner(isContinuous: isContinuous, onText: onText).accessibilityLabel(L("scan.camera"))
-            } else if !isContinuous { ContentUnavailableView(L("scan.unavailable"), systemImage: "camera.fill", description: Text(L("scan.unavailableText"))) }
+            } else if !isContinuous { EmptyNote(L("scan.unavailable"), icon: "camera.fill", text: L("scan.unavailableText")) }
             CodeField(text: $manual, onText: onText).padding()
         }
-        // Gleicher Grund wie die Liste darunter, sonst steht das Feld auf einem weißen Streifen
-        .background(Color(.systemGroupedBackground))
+        .kitStyles().background(Theme.page)
     }
 }
 
@@ -48,8 +45,8 @@ struct CodeField: View {
     let onText: @MainActor (String) -> Void
     var body: some View {
         HStack {
-            TextField(L("scan.manual"), text: $text).textFieldStyle(.roundedBorder).textInputAutocapitalization(.characters).autocorrectionDisabled().submitLabel(.done).onSubmit(finish)
-            Button(action: finish) { Image(systemName: "arrow.right.circle.fill").font(.title2) }.buttonStyle(.borderless).accessibilityLabel(L("action.apply")).disabled(text.isEmpty)
+            TextField(L("scan.manual"), text: $text).textInputAutocapitalization(.characters).autocorrectionDisabled().submitLabel(.done).onSubmit(finish)
+            Button(action: finish) { Symbol("arrow.right", size: 20) }.actInline(.scan, .solid).accessibilityLabel(L("action.apply")).disabled(text.isEmpty)
         }
     }
     private func finish() {
@@ -100,7 +97,7 @@ struct ScanLines: View {
             VStack(alignment: .leading, spacing: 2) {
                 StatusLabel(L("scanned.\(line.outcome.rawValue)"), symbol: line.outcome.symbol, color: line.outcome.color)
                 Text(line.title)
-                if !line.detail.isEmpty { Text(line.detail).font(.caption).foregroundStyle(.secondary) }
+                if !line.detail.isEmpty { Text(line.detail).font(.nx(.caption)).foregroundStyle(Theme.muted) }
             }
             .accessibilityElement(children: .combine)
         }
@@ -162,15 +159,15 @@ struct PhotoCaptureView: View {
     let save: @MainActor (_ title: String, _ jpeg: Data, _ isVisible: Bool, _ phase: String?) async -> Bool
 
     var body: some View {
-        Form {
-            Section {
+        Page {
+            Card {
                 if let image { Image(uiImage: image).resizable().scaledToFit().frame(maxHeight: 320).frame(maxWidth: .infinity).accessibilityLabel(L("photo.preview")) }
-                if UIImagePickerController.isSourceTypeAvailable(.camera) { Button(L("photo.camera"), systemImage: "camera") { showsCamera = true } }
-                PhotosPicker(selection: $selection, matching: .images) { Label(L("photo.library"), systemImage: "photo.on.rectangle") }
+                if UIImagePickerController.isSourceTypeAvailable(.camera) { Button(L("photo.camera"), icon: "camera") { showsCamera = true }.act(.primary, .solid) }
+                PhotosPicker(selection: $selection, matching: .images) { Label(L("photo.library"), icon: "photo.on.rectangle") }.act()
             } footer: { Text(L(asksForVisibility ? "photo.hintVisible" : "photo.hint")) }
-            Section {
+            Card {
                 Field(L("photo.title"), text: $title)
-                if asksForPhase { Picker(L("photo.phase"), selection: $phase) { ForEach(["none", "before", "after"], id: \.self) { key in Text(L("photo.phase.\(key)")).tag(key) } } }
+                if asksForPhase { Choice(L("photo.phase"), selection: $phase) { ForEach(["none", "before", "after"], id: \.self) { key in Text(L("photo.phase.\(key)")).tag(key) } } }
                 if asksForVisibility { Toggle(L("photo.visible"), isOn: $isVisible) }
             }
         }

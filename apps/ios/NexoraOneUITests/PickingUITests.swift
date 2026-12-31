@@ -55,7 +55,7 @@ import XCTest
         app.terminate()
 
         app = try launch(["-unplugged", "YES"])
-        XCTAssertTrue(app.navigationBars["Mein Tag"].waitForExistence(timeout: 45))
+        XCTAssertTrue(app.header("Mein Tag").waitForExistence(timeout: 45))
         openDelivery(in: app)
         press("Ware scannen", in: app)
         scan("NVPL-40023", in: app)
@@ -67,7 +67,7 @@ import XCTest
         app.terminate()
 
         app = try launch()
-        XCTAssertTrue(app.navigationBars["Mein Tag"].waitForExistence(timeout: 45))
+        XCTAssertTrue(app.header("Mein Tag").waitForExistence(timeout: 45))
         for _ in 0..<20 where try await office.deliveryStatus(id) != "picked" { pause(2) }
         let status = try await office.deliveryStatus(id)
         XCTAssertEqual(status, "picked")

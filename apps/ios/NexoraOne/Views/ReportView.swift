@@ -15,20 +15,14 @@ struct ReportView: View {
     var body: some View {
         let order = model.workspace?.order(orderID), report = order?.reports.first
         Group {
-            if let pdf { PDFPage(data: pdf).underBars().accessibilityLabel(L(report == nil ? "report.preview" : "report.title")) }
-            else if let failure { ContentUnavailableView(L("report.unavailable"), systemImage: "doc.text", description: Text(failure)) }
+            if let pdf { PDFPage(data: pdf).accessibilityLabel(L(report == nil ? "report.preview" : "report.title")) }
+            else if let failure { EmptyNote(L("report.unavailable"), icon: "doc.text", text: failure) }
             else { ProgressView().accessibilityLabel(L("state.loading")) }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .bottomBar { if let order { bar(order, report) } }
-        .navigationTitle(report?.number ?? L("report.preview"))
-        .navigationBarTitleDisplayMode(.inline)
+        .screen(report?.number ?? L("report.preview")) { if let pdf, let report { ShareButton(name: report.number, data: pdf) } }
         .task(id: report?.id) { await load(order, report) }
-        .toolbar {
-            ToolbarItem(placement: .primaryAction) {
-                if let pdf, let report { ShareLink(item: PDFFile(name: report.number, data: pdf), preview: SharePreview(report.number)) }
-            }
-        }
         .sheet(item: $confirming) { ConfirmView(orderID: orderID, report: $0) }
         .sheet(item: $mailing) { ReportMailView(report: $0, suggested: mails?.recipient ?? "") { await loadMails() } }
     }
@@ -41,19 +35,19 @@ struct ReportView: View {
                 Button { confirming = report } label: { Text(L("report.confirm")).frame(maxWidth: .infinity) }.prominent().controlSize(.large)
             }
             if let report, pdf != nil, model.workspace?.snapshot.may("order.write") == true {
-                Button { mailing = report } label: { Label(L("report.mail"), systemImage: "envelope").frame(maxWidth: .infinity) }.buttonStyle(.bordered).controlSize(.large)
+                Button { mailing = report } label: { Label(L("report.mail"), icon: "envelope").frame(maxWidth: .infinity) }.act(.paper).controlSize(.large)
                 if let last = mails?.value.first(where: { $0.reportId == report.id }) {
                     StatusLabel(L("report.mail.\(last.state.rawValue)", last.recipient, Format.dateTime(last.createdAt)), symbol: last.state.symbol, color: last.state.color)
                 }
             }
             if order.status == .completed {
-                Button { Task { await create() } } label: { Text(L(report == nil ? "report.create" : "report.createAgain")).frame(maxWidth: .infinity) }.buttonStyle(.bordered).controlSize(.large).disabled(isWorking)
-                if report == nil { Text(L("report.createHint")).font(.caption).foregroundStyle(.secondary) }
-            } else if report == nil { Text(L("report.needsCompletion")).font(.subheadline).foregroundStyle(.secondary) }
+                Button { Task { await create() } } label: { Text(L(report == nil ? "report.create" : "report.createAgain")).frame(maxWidth: .infinity) }.act().controlSize(.large).disabled(isWorking)
+                if report == nil { Text(L("report.createHint")).font(.nx(.caption)).foregroundStyle(Theme.muted) }
+            } else if report == nil { Text(L("report.needsCompletion")).font(.nx(.subheadline)).foregroundStyle(Theme.muted) }
         }
-        .padding()
+        .padding(12)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .glassPanel()
+        .kitStyles().background(Theme.strip).overlay(alignment: .top) { Theme.line.frame(height: 1) }
     }
 
     private func load(_ order: Order?, _ report: Report?) async {
@@ -89,7 +83,7 @@ private extension ReportMails.State {
     }
     var color: Color {
         switch self {
-        case .queued, .recorded: .secondary
+        case .queued, .recorded: Theme.muted
         case .sent: Theme.good
         case .failed, .suppressed, .returned: Theme.bad
         }
@@ -113,12 +107,12 @@ private struct ReportMailView: View {
         _recipient = State(initialValue: suggested)
     }
     var body: some View {
-        Form {
-            Section { Field(L("report.mailTo"), text: $recipient).keyboardType(.emailAddress).textContentType(.emailAddress).textInputAutocapitalization(.never).autocorrectionDisabled() } footer: { Text(L("report.mailText", report.number)) }
-            Section { Field(L("report.mailMessage"), text: $message, axis: .vertical).lineLimit(3...8) }
+        Page {
+            Card { Field(L("report.mailTo"), text: $recipient).keyboardType(.emailAddress).textContentType(.emailAddress).textInputAutocapitalization(.never).autocorrectionDisabled() } footer: { Text(L("report.mailText", report.number)) }
+            Card { Field(L("report.mailMessage"), text: $message, axis: .vertical).lineLimit(3...8) }
         }
         .sheetActions(L("partner.email"), confirm: L("action.send"), isValid: recipient.contains("@")) { await send() }
-        .confirmationDialog(L("report.mailReturned"), isPresented: $asksAnyway, titleVisibility: .visible) {
+        .ask(L("report.mailReturned"), isPresented: $asksAnyway) {
             Button(L("report.mailAnyway")) { Task { await send(anyway: true) } }
         }
     }
@@ -144,10 +138,10 @@ private struct ConfirmView: View {
     let report: Report
 
     var body: some View {
-        Form {
-            Section { Field(L("report.name"), text: $name).textContentType(.name) } footer: { Text(L("report.confirmText", report.number)) }
+        Page {
+            Card { Field(L("report.name"), text: $name).textContentType(.name) } footer: { Text(L("report.confirmText", report.number)) }
             SignatureSection(signature: $signature, hint: L("report.signatureOptional"))
-            Section { Field(L("report.note"), text: $note, axis: .vertical).lineLimit(1...4) }
+            Card { Field(L("report.note"), text: $note, axis: .vertical).lineLimit(1...4) }
         }
         .sheetActions(L("report.signature"), confirm: L("report.confirm"), isValid: !name.trimmingCharacters(in: .whitespaces).isEmpty) {
             let (order, report, name, note) = (orderID, report, name, note)

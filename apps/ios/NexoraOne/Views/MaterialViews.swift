@@ -20,7 +20,7 @@ struct MaterialView: View {
     let order: Order
 
     var body: some View {
-        Form {
+        Page {
             if let choice { details(choice) } else { selection }
         }
         .sheet(isPresented: $isScanning) { ScannerView { code in Task { await scanned(code) } } }
@@ -28,29 +28,29 @@ struct MaterialView: View {
     }
 
     @ViewBuilder private func details(_ choice: Choice) -> some View {
-        Section {
+        Card {
             LabeledContent(L("material.product"), value: choice.name)
-            Button(L("material.other")) { self.choice = nil }
+            Button(L("material.other")) { self.choice = nil }.act()
         }
-        Section {
-            Picker(L("material.location"), selection: $location) { ForEach(model.workspace?.snapshot.locations ?? []) { Text("\($0.code) \($0.name)").tag($0.id) } }
+        Card {
+            Choice(L("material.location"), selection: $location) { ForEach(model.workspace?.snapshot.locations ?? []) { Text("\($0.code) \($0.name)").tag($0.id) } }
             if choice.tracking != .serial {
-                HStack { Text("\(L("material.quantity")) (\(choice.unit))"); TextField(L("material.quantity"), text: $quantity).keyboardType(.decimalPad).multilineTextAlignment(.trailing) }
+                Field("\(L("material.quantity")) (\(choice.unit))", text: $quantity).keyboardType(.decimalPad)
             }
             if choice.tracking == .batch { Field(L("material.batch"), text: $batch) }
         }
         if choice.tracking == .serial {
-            Section(L("material.serials")) {
+            Card(L("material.serials")) {
                 ForEach(serials.indices, id: \.self) { i in
                     TextField(L("material.serial"), text: Binding(get: { serials.indices.contains(i) ? serials[i] : "" }, set: { if serials.indices.contains(i) { serials[i] = $0 } }))
                         .textInputAutocapitalization(.characters).autocorrectionDisabled()
                 }
-                Button(L("material.addSerial"), systemImage: "plus") { serials.append("") }
-                Button(L("scan.action"), systemImage: "qrcode.viewfinder") { isScanning = true }
+                Button(L("material.addSerial"), icon: "plus") { serials.append("") }.act()
+                Button(L("scan.action"), icon: "qrcode.viewfinder") { isScanning = true }.act(.scan)
             }
         }
-        Section {
-            Picker(L("material.kind"), selection: $kind) { ForEach(Withdrawal.Kind.allCases, id: \.self) { Text(L("material.kind.\($0.rawValue)")).tag($0) } }
+        Card {
+            Choice(L("material.kind"), selection: $kind) { ForEach(Withdrawal.Kind.allCases, id: \.self) { Text(L("material.kind.\($0.rawValue)")).tag($0) } }
             Field(L("material.reason"), text: $reason)
         } footer: { if kind != .service { Text(L("material.reasonHint")) } }
     }
@@ -58,18 +58,18 @@ struct MaterialView: View {
     @ViewBuilder private var selection: some View {
         let stock = (model.workspace?.snapshot.stock ?? []).filter { (Quantity.decimal($0.quantity) ?? 0) > 0 }
         let known = model.workspace?.products(matching: search) ?? [], others = found.filter { hit in !known.contains { $0.id == hit.id } }
-        Section { Button(L("scan.action"), systemImage: "qrcode.viewfinder") { isScanning = true } }
+        Card { Button(L("scan.action"), icon: "qrcode.viewfinder") { isScanning = true }.act(.scan) }
         if !order.reservations.isEmpty {
-            Section(L("material.reserved")) { ForEach(order.reservations) { r in Button("\(Quantity.display(r.quantity)) \(r.unit) \(r.productName)") { choose(r) } } }
+            Card(L("material.reserved")) { ForEach(order.reservations) { r in Button("\(Quantity.display(r.quantity)) \(r.unit) \(r.productName)") { choose(r) }.buttonStyle(RowStyle()) } }
         }
-        Section(L("material.own")) {
-            if stock.isEmpty { Text(L("material.noStock")).foregroundStyle(.secondary) }
-            ForEach(stock) { s in Button { choose(s) } label: { LabeledContent(s.name, value: "\(Quantity.display(s.quantity)) \(s.unit)") } }
+        Card(L("material.own")) {
+            if stock.isEmpty { Text(L("material.noStock")).foregroundStyle(Theme.muted) }
+            ForEach(stock) { s in Button { choose(s) } label: { LabeledContent(s.name, value: "\(Quantity.display(s.quantity)) \(s.unit)") }.buttonStyle(RowStyle()) }
         }
-        Section {
+        Card {
             TextField(L("material.search"), text: $search).submitLabel(.search).onSubmit(find)
             if isSearching { ProgressView().accessibilityLabel(L("state.loading")) }
-            ForEach(known + others) { p in Button("\(p.number) \(p.name)") { select(Choice(productId: p.id, name: p.name, unit: p.unit, tracking: p.tracking)) } }
+            ForEach(known + others) { p in Button("\(p.number) \(p.name)") { select(Choice(productId: p.id, name: p.name, unit: p.unit, tracking: p.tracking)) }.buttonStyle(RowStyle()) }
         } header: { Text(L("material.search")) } footer: { Text(L("material.searchHint")) }
     }
 
@@ -136,12 +136,14 @@ struct ReturnView: View {
     }
 
     var body: some View {
-        Form {
+        Page {
+            Card {
             LabeledContent(L("material.product"), value: movement.productName)
             if let serial = movement.serial { LabeledContent(L("material.serial"), value: serial) } else { Field(L("material.quantity"), text: $quantity).keyboardType(.decimalPad) }
-            Picker(L("material.location"), selection: $location) { ForEach(model.workspace?.snapshot.locations ?? []) { Text("\($0.code) \($0.name)").tag($0.id) } }
-            Picker(L("material.condition"), selection: $condition) { ForEach(MaterialReturn.Condition.allCases, id: \.self) { Text(L("condition.\($0.rawValue)")).tag($0) } }
+            Choice(L("material.location"), selection: $location) { ForEach(model.workspace?.snapshot.locations ?? []) { Text("\($0.code) \($0.name)").tag($0.id) } }
+            Choice(L("material.condition"), selection: $condition) { ForEach(MaterialReturn.Condition.allCases, id: \.self) { Text(L("condition.\($0.rawValue)")).tag($0) } }
             Field(L("material.reason"), text: $reason)
+            }
         }
         .sheetActions(L("material.return"), isValid: !location.isEmpty) {
             let (order, movement, quantity, location, condition, reason) = (order, movement, quantity, location, condition, reason)

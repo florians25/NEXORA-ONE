@@ -5,17 +5,21 @@ import UIKit
 
 /// PDF vom Server zum Lesen, Teilen und Drucken
 struct DocumentView: View {
+    @State private var shown: Data?
     let title: String
     let load: @MainActor () async throws -> Data
 
     var body: some View {
-        RemoteView(load: load) { pdf, _ in
-            PDFPage(data: pdf).underBars().accessibilityLabel(title)
-                .toolbar { ToolbarItem(placement: .primaryAction) { ShareLink(item: PDFFile(name: title, data: pdf), preview: SharePreview(title)) } }
-        }
-        .navigationTitle(title)
-        .navigationBarTitleDisplayMode(.inline)
+        RemoteView(load: load) { pdf, _ in PDFPage(data: pdf).accessibilityLabel(title).onChange(of: pdf, initial: true) { _, new in shown = new } }
+            .screen(title) { if let shown { ShareButton(name: title, data: shown) } }
     }
+}
+
+/// Weitergeben, drucken oder sichern über das Teilen-Blatt des Geräts
+struct ShareButton: View {
+    let name: String
+    let data: Data
+    var body: some View { ShareLink(item: PDFFile(name: name, data: data), preview: SharePreview(name)) { Label(L("action.share"), icon: "square.and.arrow.up") } }
 }
 
 /// Lädt beim Erscheinen und auf Zug nach unten. Bei einem Fehler bleibt der letzte Stand sichtbar.
@@ -30,7 +34,7 @@ struct RemoteView<Value: Sendable, Content: View>: View {
         ZStack {
             if let value { content(value, reload) }
             else if let failure {
-                ContentUnavailableView { Label(L("state.notLoaded"), systemImage: "wifi.exclamationmark") } description: { Text(failure) } actions: { Button(L("action.retry")) { Task { await reload() } }.buttonStyle(.bordered) }
+                EmptyNote(L("state.notLoaded"), icon: "wifi.exclamationmark", text: failure) { Button(L("action.retry")) { Task { await reload() } }.act() }
             } else { ProgressView().accessibilityLabel(L("state.loading")).frame(maxWidth: .infinity, maxHeight: .infinity) }
         }
         .task { await reload() }
@@ -65,7 +69,7 @@ struct LocalView<Value: Sendable & Equatable, Content: View>: View {
         ZStack {
             if let shown { content(shown) }
             else if let failure {
-                ContentUnavailableView { Label(L("state.notLoaded"), systemImage: "wifi.exclamationmark") } description: { Text(failure) } actions: { Button(L("action.retry")) { Task { await fetch() } }.buttonStyle(.bordered) }
+                EmptyNote(L("state.notLoaded"), icon: "wifi.exclamationmark", text: failure) { Button(L("action.retry")) { Task { await fetch() } }.act() }
             } else { ProgressView().accessibilityLabel(L("state.loading")).frame(maxWidth: .infinity, maxHeight: .infinity) }
         }
         // Verlässt der Vorgang den Arbeitsstand, bleibt der letzte Stand bis zur Antwort sichtbar
@@ -120,9 +124,9 @@ struct SignatureSection: View {
     @Binding var signature: Signature
     let hint: String
     var body: some View {
-        Section {
+        Card {
             SignaturePad(strokes: $signature.strokes, size: $signature.size).frame(height: 180)
-            if !signature.strokes.isEmpty { Button(L("report.clear")) { signature.strokes = [] } }
+            if !signature.strokes.isEmpty { Button(L("report.clear")) { signature.strokes = [] }.act(.bad) }
         } header: { Text(L("report.signature")) } footer: { Text(hint) }
     }
 }

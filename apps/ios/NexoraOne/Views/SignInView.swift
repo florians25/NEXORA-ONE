@@ -10,37 +10,32 @@ struct SignInView: View {
 
     var body: some View {
         NavigationStack {
-            Form {
-                Section {
+            Page {
+                Card {
                     VStack(spacing: 12) {
-                        LogoView(size: 80)
-                        Text(L("signIn.title")).font(.title2.bold())
-                        Text(L("signIn.text")).font(.subheadline).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                        LogoView(size: 64)
+                        Text(L("signIn.title")).font(.nx(.title2, .semibold))
+                        Text(L("signIn.text")).font(.nx(.subheadline)).foregroundStyle(Theme.muted).multilineTextAlignment(.center)
                     }
-                    .frame(maxWidth: .infinity)
-                    .listRowBackground(Color.clear)
+                    .frame(maxWidth: .infinity).padding(.vertical, 8)
                 }
-                Section {
+                Card {
                     TextField(L("signIn.server"), text: $server, prompt: Text(verbatim: "nexora.example.com"))
                         .keyboardType(.URL).textContentType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
                         .submitLabel(.go).onSubmit(signIn).accessibilityIdentifier("server")
                 } header: { Text(L("signIn.server")) } footer: { Text(L("signIn.serverHint")) }
-                Section {
+                Card {
                     Button(action: signIn) {
-                        HStack {
-                            Spacer()
-                            if model.isSigningIn { ProgressView().accessibilityLabel(L("state.loading")) } else { Text(L("signIn.action")).bold() }
-                            Spacer()
-                        }
+                        if model.isSigningIn { ProgressView().accessibilityLabel(L("state.loading")) } else { Text(L("signIn.action")) }
                     }
+                    .prominent().controlSize(.large)
                     .disabled(model.isSigningIn || server.trimmingCharacters(in: .whitespaces).isEmpty)
                     .accessibilityIdentifier("signIn")
                 }
             }
-            .noticeBanner()
-            .navigationBarTitleDisplayMode(.inline)
+            .screen("Nexora One", leading: .none)
         }
-        .confirmationDialog(L("signIn.foreignTitle"), isPresented: Binding(get: { model.foreignOperations != nil }, set: { if !$0, model.foreignOperations != nil { model.allowDiscardingForeign(false) } }), titleVisibility: .visible) {
+        .ask(L("signIn.foreignTitle"), isPresented: Binding(get: { model.foreignOperations != nil }, set: { if !$0, model.foreignOperations != nil { model.allowDiscardingForeign(false) } })) {
             Button(L("signIn.foreignDiscard"), role: .destructive) {
                 model.allowDiscardingForeign(true)
                 signIn()

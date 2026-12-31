@@ -42,15 +42,12 @@ struct RegisterView: View {
     var body: some View {
         NavigationStack(path: $path) {
             content
-                .navigationTitle(register?.title ?? L("cash.title"))
-                .navigationBarTitleDisplayMode(.inline)
-                .toolbar {
-                    ToolbarItem(placement: .cancellationAction) { Button(L("cash.leave")) { if cart.lines.isEmpty { leave() } else { isLeaving = true } } }
-                    ToolbarItemGroup(placement: .primaryAction) {
-                        // Am iPad liegt die Taste groß in der Leiste unten
-                        if width != .regular, register?.shift != nil { Button(L("cash.lock"), systemImage: "lock.fill") { lockNow() } }
-                        if let register { menu(register) }
-                    }
+                .kitStyles()
+                .screen(register?.title ?? L("cash.title"), leading: .none) {
+                    // Am iPad liegt die Taste groß in der Leiste unten
+                    if width != .regular, register?.shift != nil { Button(L("cash.lock"), icon: "lock.fill") { lockNow() } }
+                    if let register { menu(register) }
+                    Button(L("cash.leave")) { if cart.lines.isEmpty { leave() } else { isLeaving = true } }.buttonStyle(HeaderButtonStyle(tone: .bad))
                 }
                 .navigationDestination(for: Page.self) { page in
                     switch page {
@@ -63,7 +60,6 @@ struct RegisterView: View {
                     }
                 }
         }
-        .noticeBanner()
         .background(UseWatcher(lock: lock))
         .background(CustomerSceneRequest().accessibilityHidden(true))
         .onAppear { CustomerDisplay.shared.open() }
@@ -72,7 +68,7 @@ struct RegisterView: View {
         .task { await load(); await lock.refresh() }
         .sheet(item: $sheet) { present($0) }
         .fullScreenCover(item: $window) { fill($0.stage) }
-        .confirmationDialog(L("cash.abortQuestion"), isPresented: $isLeaving, titleVisibility: .visible) {
+        .ask(L("cash.abortQuestion"), isPresented: $isLeaving) {
             Button(L("cash.parkAndLeave")) { Task { await park(nil); leave() } }
             Button(L("cash.abort"), role: .destructive) { Task { await abort(); leave() } }
         }
@@ -80,30 +76,30 @@ struct RegisterView: View {
 
     @ViewBuilder private var content: some View {
         if let failure, registers == nil {
-            ContentUnavailableView { Label(L("state.notLoaded"), systemImage: "wifi.exclamationmark") } description: { Text(failure) } actions: { Button(L("action.retry")) { Task { await load() } }.buttonStyle(.bordered) }
+            EmptyNote(L("state.notLoaded"), icon: "wifi.exclamationmark", text: failure) { Button(L("action.retry")) { Task { await load() } }.act() }
         } else if registers == nil { ProgressView().accessibilityLabel(L("state.loading")) }
-        else if registers?.isEmpty == true { ContentUnavailableView(L("cash.none"), systemImage: "eurosign.square", description: Text(L("cash.noneHint"))) }
+        else if registers?.isEmpty == true { EmptyNote(L("cash.none"), icon: "eurosign.square", text: L("cash.noneHint")) }
         else if model.hasUnansweredCash {
-            ContentUnavailableView { Label(L("cash.unanswered"), systemImage: "exclamationmark.arrow.triangle.2.circlepath") } description: { Text(L("sale.unanswered")) } actions: {
-                Button(L("sale.resend")) { Task { if let receipt = await model.repeatCash() { finished(receipt) } } }.buttonStyle(.borderedProminent)
+            EmptyNote(L("cash.unanswered"), icon: "exclamationmark.arrow.triangle.2.circlepath", text: L("sale.unanswered")) {
+                Button(L("sale.resend")) { Task { if let receipt = await model.repeatCash() { finished(receipt) } } }.prominent()
             }
         } else if let register {
             VStack(spacing: 0) {
-                if register.isTraining { Label(L("cash.training"), systemImage: "graduationcap").labelStyle(.compact).font(.subheadline).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal).padding(.vertical, 8).background(Theme.wait.opacity(0.15)) }
+                if register.isTraining { Label(L("cash.training"), icon: "graduationcap").labelStyle(.compact).font(.nx(.subheadline)).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal).padding(.vertical, 8).foregroundStyle(Theme.wait).background(Theme.wait.opacity(0.12)) }
                 if register.shift == nil { closed(register) } else { desk(register) }
             }
         } else {
-            List { Section(L("cash.which")) { ForEach(registers ?? []) { r in Button(r.title) { registerId = r.id } } } }
+            Page { Card(L("cash.which")) { ForEach(registers ?? []) { r in Button(r.title) { registerId = r.id }.act() } } }
         }
     }
 
     private func closed(_ register: CashRegister) -> some View {
-        ContentUnavailableView { Label(L("cash.closed"), systemImage: "lock") } description: { Text(L("cash.closedHint")) } actions: {
+        EmptyNote(L("cash.closed"), icon: "lock", text: L("cash.closedHint")) {
             Button(L("cash.open")) {
                 isBusy = true
                 Task { _ = await model.attempt { replace(try await model.api.openCashRegister(register.id)) }; isBusy = false }
             }
-            .buttonStyle(.borderedProminent).controlSize(.large).disabled(isBusy)
+            .prominent().controlSize(.large).disabled(isBusy)
         }
     }
     @ViewBuilder private func desk(_ register: CashRegister) -> some View {
@@ -117,7 +113,7 @@ struct RegisterView: View {
         } else {
             VStack(spacing: 0) {
                 CashGoods(receipt: { try await openReceipt($0) }) { add($0) }
-                Divider()
+                Theme.line.frame(height: 1)
                 CashBonPanel(cart: $cart, serials: { sheet = .serials($0) }, edit: { sheet = .line(CashLineForm($0)) }, discount: { sheet = .discount($0) }, customer: { path.append(.customer) }, pay: { show(.pay($0 == .cash ? .cash : .card, due: $1, given: "")) }, abort: { Task { await abort() } }).frame(maxHeight: 340)
             }
         }
@@ -128,26 +124,24 @@ struct RegisterView: View {
     }
 
     private func menu(_ register: CashRegister) -> some View {
-        Menu {
+        ActionMenu(title: L("cash.menu")) {
             // Am iPad stehen diese Funktionen unten in der Leiste
             if register.shift != nil, width != .regular {
-                Button(L("cash.free"), systemImage: "square.and.pencil") { sheet = .line(CashLineForm(unit: L("cash.line.piece"))) }
-                Button(L("cash.discountAll"), systemImage: "percent") { sheet = .discount(CashDiscountTarget()) }.disabled(cart.lines.isEmpty)
-                Button(L("cash.park"), systemImage: "tray.and.arrow.down") { Task { await park(nil) } }.disabled(cart.lines.isEmpty)
-                Button(L("cash.parkedCount", model.parkedCash(at: registerId).count), systemImage: "tray.and.arrow.up") { path.append(.parked) }.disabled(!cart.lines.isEmpty)
-                Divider()
-                Button(L("cash.payInvoice"), systemImage: "doc.text") { path.append(.invoices) }
-                Button(L("cash.receipts"), systemImage: "list.bullet.rectangle") { path.append(.receipts) }
-                Button(L("cash.move"), systemImage: "arrow.left.arrow.right") { sheet = .move }
-                Button(L("cash.close"), systemImage: "flag.checkered") { startClosing(register) }.disabled(!cart.lines.isEmpty)
-                Divider()
+                Button(L("cash.free"), icon: "square.and.pencil") { sheet = .line(CashLineForm(unit: L("cash.line.piece"))) }
+                Button(L("cash.discountAll"), icon: "percent") { sheet = .discount(CashDiscountTarget()) }.disabled(cart.lines.isEmpty)
+                Button(L("cash.park"), icon: "tray.and.arrow.down") { Task { await park(nil) } }.disabled(cart.lines.isEmpty)
+                Button(L("cash.parkedCount", model.parkedCash(at: registerId).count), icon: "tray.and.arrow.up") { path.append(.parked) }.disabled(!cart.lines.isEmpty)
+                Button(L("cash.payInvoice"), icon: "doc.text") { path.append(.invoices) }
+                Button(L("cash.receipts"), icon: "list.bullet.rectangle") { path.append(.receipts) }
+                Button(L("cash.move"), icon: "arrow.left.arrow.right") { sheet = .move }
+                Button(L("cash.close"), icon: "flag.checkered") { startClosing(register) }.disabled(!cart.lines.isEmpty)
             }
-            Button(L("cash.last"), systemImage: "arrow.counterclockwise") { Task { await openLast() } }
-            Button(L("cash.report"), systemImage: "chart.bar") { path.append(.report) }
-            Button(L("cash.lock.settings"), systemImage: "lock.shield") { sheet = .lock }
-            Button(L("cash.printer"), systemImage: "printer") { sheet = .printer }
-            if (registers?.count ?? 0) > 1 { Button(L("cash.other"), systemImage: "arrow.triangle.swap") { registerId = "" }.disabled(!cart.lines.isEmpty) }
-        } label: { Label(L("cash.menu"), systemImage: "ellipsis.circle") }
+            Button(L("cash.last"), icon: "arrow.counterclockwise") { Task { await openLast() } }
+            Button(L("cash.report"), icon: "chart.bar") { path.append(.report) }
+            Button(L("cash.lock.settings"), icon: "lock.shield") { sheet = .lock }
+            Button(L("cash.printer"), icon: "printer") { sheet = .printer }
+            if (registers?.count ?? 0) > 1 { Button(L("cash.other"), icon: "arrow.triangle.swap") { registerId = "" }.disabled(!cart.lines.isEmpty) }
+        } label: { Label(L("cash.menu"), icon: "ellipsis.circle") }
         .disabled(model.hasUnansweredCash)
     }
 
@@ -271,24 +265,24 @@ private struct CashGoods: View {
     let add: @MainActor (CashProduct) -> Void
 
     var body: some View {
-        List {
-            Section { ScanSearchField(title: L("sale.search"), text: $search, staysReady: true) { code in Task { await take(code) } } }
-            Section(L(search.isEmpty ? "cash.often" : "scan.hits")) {
+        Page {
+            Card { ScanSearchField(title: L("sale.search"), text: $search, staysReady: true) { code in Task { await take(code) } } }
+            Card(L(search.isEmpty ? "cash.often" : "scan.hits")) {
                 if let found {
                     ForEach(found) { p in
                         Button { add(p); search = "" } label: {
                             HStack(alignment: .firstTextBaseline) {
                                 VStack(alignment: .leading, spacing: 2) {
-                                    Text(p.name).foregroundStyle(Color.primary)
-                                    Text([p.number, stock(p)].filter { !$0.isEmpty }.joined(separator: " · ")).font(.caption).foregroundStyle(Color.secondary)
+                                    Text(p.name).foregroundStyle(Theme.ink)
+                                    Text([p.number, stock(p)].filter { !$0.isEmpty }.joined(separator: " · ")).font(.nx(.caption)).foregroundStyle(Theme.muted)
                                 }
                                 Spacer()
-                                Text(Format.euro(p.gross)).monospacedDigit().foregroundStyle(Color.primary)
+                                Text(Format.euro(p.gross)).font(.nx(.headline)).monospacedDigit().foregroundStyle(Theme.ink)
                             }
                             .accessibilityElement(children: .combine)
-                        }
+                        }.buttonStyle(RowStyle())
                     }
-                    if found.isEmpty { Text(L("counter.nothing")).foregroundStyle(Color.secondary) }
+                    if found.isEmpty { Text(L("counter.nothing")).foregroundStyle(Theme.muted) }
                 } else { ProgressView().accessibilityLabel(L("state.loading")) }
             }
         }
@@ -334,45 +328,44 @@ private struct CashBonPanel: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            List {
-                Section {
-                    if cart.lines.isEmpty { Text(L("cash.empty")).foregroundStyle(Color.secondary) }
+            Page {
+                Card {
+                    if cart.lines.isEmpty { Text(L("cash.empty")).foregroundStyle(Theme.muted) }
                     ForEach(Array(cart.lines.enumerated()), id: \.element.id) { index, line in row(line, gross: current?.gross(of: index), granted: current?.discount(of: index), worth: current?.worth(of: index)) }
                 } header: {
                     HStack {
                         Text(L("cash.bon"))
                         Spacer()
-                        Button(cart.partner?.name ?? L("sale.anonymous"), systemImage: "person.crop.circle") { customer() }.textCase(nil)
-                        if cart.partner != nil { Button { cart.partner = nil } label: { Image(systemName: "xmark.circle.fill") }.accessibilityLabel(L("action.clear")) }
+                        Button(cart.partner?.name ?? L("sale.anonymous"), icon: "person.crop.circle") { customer() }.actInline()
+                        if cart.partner != nil { Button { cart.partner = nil } label: { Symbol("xmark") }.iconAct(.neutral).accessibilityLabel(L("action.clear")) }
                     }
-                    .buttonStyle(.borderless)
                 }
             }
-            Divider()
-            VStack(alignment: .leading, spacing: 12) {
+            Theme.line.frame(height: 1)
+            VStack(alignment: .leading, spacing: 10) {
                 if let problem = total.problem {
-                    Label(problem, systemImage: "exclamationmark.circle").labelStyle(.compact).foregroundStyle(Theme.bad)
-                    Button(L("action.retry")) { attempt += 1 }
+                    Label(problem, icon: "exclamationmark.circle").labelStyle(.compact).foregroundStyle(Theme.bad)
+                    Button(L("action.retry")) { attempt += 1 }.act()
                 }
-                if needsCustomer { Label(L("sale.needsCustomer"), systemImage: "person.crop.circle.badge.exclamationmark").labelStyle(.compact).foregroundStyle(Theme.wait) }
+                if needsCustomer { Label(L("sale.needsCustomer"), icon: "person.crop.circle.badge.exclamationmark").labelStyle(.compact).foregroundStyle(Theme.wait) }
                 CashDiscountRow(cart: cart, granted: current?.discount)
                 HStack(alignment: .firstTextBaseline) {
-                    VStack(alignment: .leading, spacing: 2) { Text(L("cash.sum")).font(.title3); if let current { Text(L("cash.tax", Format.euro(current.tax))).font(.caption).foregroundStyle(Color.secondary) } }
+                    VStack(alignment: .leading, spacing: 2) { Text(L("cash.sum")).font(.nx(.title3)); if let current { Text(L("cash.tax", Format.euro(current.tax))).font(.nx(.caption)).foregroundStyle(Theme.muted) } }
                     Spacer()
-                    Text(Format.euro(current?.gross ?? "0")).font(.largeTitle.bold()).monospacedDigit()
+                    Text(Format.euro(current?.gross ?? "0")).font(.nx(.largeTitle, .bold)).monospacedDigit()
                 }
                 .accessibilityElement(children: .combine)
                 HStack(spacing: 12) {
                     ForEach(CashMethod.allCases, id: \.self) { method in
-                        let label = Label(L("cash.method.\(method.rawValue)"), systemImage: method == .cash ? "banknote" : "creditcard").font(.title3).frame(maxWidth: .infinity).padding(.vertical, 8)
-                        if method == .cash { Button { start(method) } label: { label }.buttonStyle(.borderedProminent) } else { Button { start(method) } label: { label }.buttonStyle(.bordered) }
+                        let label = Label(L("cash.method.\(method.rawValue)"), icon: method == .cash ? "banknote" : "creditcard")
+                        Button { start(method) } label: { label }.prominent(method == .cash ? .good : .primary).controlSize(.large)
                     }
                 }
                 .disabled(current == nil || needsCustomer)
-                Button(L("cash.abort"), role: .destructive) { isAborting = true }.disabled(cart.lines.isEmpty).frame(maxWidth: .infinity)
-                    .confirmationDialog(L("cash.abortQuestion"), isPresented: $isAborting, titleVisibility: .visible) { Button(L("cash.abort"), role: .destructive) { abort() } }
+                Button(L("cash.abort"), role: .destructive) { isAborting = true }.act(.bad).disabled(cart.lines.isEmpty)
+                    .ask(L("cash.abortQuestion"), isPresented: $isAborting) { Button(L("cash.abort"), role: .destructive) { abort() } }
             }
-            .padding()
+            .padding(12).background(Theme.panel)
         }
         .task(id: PreviewKey(body: cart.body, attempt: attempt)) { await total.calculate(cart, with: model) }
     }
@@ -382,27 +375,26 @@ private struct CashBonPanel: View {
     private func row(_ line: CashCart.Line, gross: String?, granted: String?, worth: String?) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .firstTextBaseline) {
-                Text(line.title).font(.headline)
+                Text(line.title).font(.nx(.headline))
                 Spacer()
                 Text(gross.map(Format.euro) ?? "…").monospacedDigit()
             }
             .accessibilityElement(children: .combine)
-            if !line.discountText(granted).isEmpty { Text(line.discountText(granted)).font(.subheadline).foregroundStyle(Theme.good) }
+            if !line.discountText(granted).isEmpty { Text(line.discountText(granted)).font(.nx(.subheadline)).foregroundStyle(Theme.good) }
             HStack(spacing: 16) {
                 if line.product.serial {
-                    Button(line.serials.joined(separator: ", ")) { serials(line.product) }.font(.subheadline)
+                    Button(line.serials.joined(separator: ", ")) { serials(line.product) }.actInline()
                 } else {
-                    Button { cart.step(line.id, by: -1) } label: { Image(systemName: "minus.circle").font(.title2) }.disabled(line.quantity == 1).accessibilityLabel(L("cash.less", line.title))
+                    Button { cart.step(line.id, by: -1) } label: { Symbol("minus") }.iconAct(.neutral).disabled(line.quantity == 1).accessibilityLabel(L("cash.less", line.title))
                     Text("\(line.quantity)").monospacedDigit().frame(minWidth: 24)
-                    Button { cart.step(line.id, by: 1) } label: { Image(systemName: "plus.circle").font(.title2) }.accessibilityLabel(L("cash.more", line.title))
-                    Text(line.product.unit).font(.subheadline).foregroundStyle(Color.secondary)
+                    Button { cart.step(line.id, by: 1) } label: { Symbol("plus") }.iconAct().accessibilityLabel(L("cash.more", line.title))
+                    Text(line.product.unit).font(.nx(.subheadline)).foregroundStyle(Theme.muted)
                 }
                 Spacer()
-                Button { discount(CashDiscountTarget(line: line, worth: worth)) } label: { Image(systemName: "percent") }.accessibilityLabel(L("cash.discountLine") + ": " + line.title)
-                Button { edit(line) } label: { Image(systemName: "pencil") }.accessibilityLabel(L("cash.line") + ": " + line.title)
-                Button(role: .destructive) { cart.lines.removeAll { $0.id == line.id } } label: { Image(systemName: "trash") }.accessibilityLabel(L("sale.remove", line.title))
+                Button { discount(CashDiscountTarget(line: line, worth: worth)) } label: { Symbol("percent") }.iconAct(.wait).accessibilityLabel(L("cash.discountLine") + ": " + line.title)
+                Button { edit(line) } label: { Symbol("pencil") }.iconAct().accessibilityLabel(L("cash.line") + ": " + line.title)
+                Button(role: .destructive) { cart.lines.removeAll { $0.id == line.id } } label: { Symbol("trash") }.iconAct(.bad).accessibilityLabel(L("sale.remove", line.title))
             }
-            .buttonStyle(.borderless)
         }
     }
 }
@@ -419,13 +411,13 @@ private struct CashSerialsView: View {
     @Environment(AppModel.self) private var model
     var body: some View {
         RemoteView(load: { try await model.api.cashSerials(product.id) }) { list, _ in
-            List {
-                Section(product.name) {
-                    if list.isEmpty { Text(L("cash.outOfStock")).foregroundStyle(Color.secondary) }
+            Page {
+                Card(product.name) {
+                    if list.isEmpty { Text(L("cash.outOfStock")).foregroundStyle(Theme.muted) }
                     ForEach(list, id: \.self) { serial in
                         Button { if chosen.contains(serial) { chosen.removeAll { $0 == serial } } else { chosen.append(serial) } } label: {
-                            HStack { Text(serial).monospaced().foregroundStyle(Color.primary); Spacer(); if chosen.contains(serial) { Image(systemName: "checkmark").foregroundStyle(Theme.accent) } }
-                        }
+                            HStack { Text(serial).monospaced().foregroundStyle(Theme.ink); Spacer(); if chosen.contains(serial) { Symbol("checkmark").foregroundStyle(Theme.accent) } }
+                        }.buttonStyle(RowStyle())
                         .accessibilityAddTraits(chosen.contains(serial) ? .isSelected : [])
                     }
                 }
@@ -441,22 +433,24 @@ private struct CashInvoicesView: View {
     @State private var found: [CashInvoice]?
     let choose: @MainActor (CashInvoice) -> Void
     var body: some View {
-        List {
+        Page {
             if let found {
-                ForEach(found) { invoice in
-                    Button { choose(invoice) } label: {
-                        LabeledContent { Text(Format.euro(invoice.open)).monospacedDigit() } label: { Text(invoice.number); Text(invoice.partnerName) }.foregroundStyle(Color.primary)
+                Card {
+                    ForEach(found) { invoice in
+                        Button { choose(invoice) } label: {
+                            ListLine(number: invoice.number, title: invoice.partnerName) { Text(Format.euro(invoice.open)).font(.nx(.headline)).monospacedDigit() }
+                        }.buttonStyle(RowStyle())
                     }
+                    if found.isEmpty { Text(L("counter.nothing")).foregroundStyle(Theme.muted) }
                 }
-                if found.isEmpty { Text(L("counter.nothing")).foregroundStyle(Color.secondary) }
             } else { ProgressView().accessibilityLabel(L("state.loading")) }
         }
-        .searchable(text: $search, prompt: Text(L("cash.searchInvoice")))
+        .search($search, prompt: L("cash.searchInvoice"))
         .task(id: search) {
             guard (try? await Task.sleep(for: .milliseconds(300))) != nil else { return }
             do { let new = try await model.api.cashInvoices(search); if !Task.isCancelled { found = new } } catch { if !Task.isCancelled { model.notice = Notice(error) } }
         }
-        .navigationTitle(L("cash.payInvoice"))
+        .screen(L("cash.payInvoice"))
     }
 }
 
@@ -469,34 +463,34 @@ private struct CashReceiptsView: View {
     let code: String
     let open: @MainActor (ObjectID) -> Void
     var body: some View {
-        List {
+        Page {
             if let found {
-                ForEach(found) { r in
-                    Button { open(r.id) } label: {
-                        LabeledContent { Text(Format.euro(r.gross)).monospacedDigit() } label: {
-                            Text("\(r.number) · \(L(r.status == "aborted" ? "cash.kind.aborted" : "cash.kind.\(r.kind)"))")
-                            Text([Format.dateTime(r.finishedAt), r.method.map { L("cash.method.\($0)") } ?? "", r.partnerName, r.voided ? L("cash.voided") : ""].filter { !$0.isEmpty }.joined(separator: " · "))
-                        }
-                        .foregroundStyle(Color.primary)
+                Card {
+                    ForEach(found) { r in
+                        Button { open(r.id) } label: {
+                            ListLine(number: String(r.number), title: L(r.status == "aborted" ? "cash.kind.aborted" : "cash.kind.\(r.kind)"), detail: [Format.dateTime(r.finishedAt), r.method.map { L("cash.method.\($0)") } ?? "", r.partnerName].filter { !$0.isEmpty }.joined(separator: " · ")) {
+                                if r.voided { StatusLabel(L("cash.voided"), symbol: "xmark.circle", color: Theme.bad) }
+                                Text(Format.euro(r.gross)).font(.nx(.headline)).monospacedDigit()
+                            }
+                        }.buttonStyle(RowStyle())
+                        .disabled(r.status == "aborted")
                     }
-                    .disabled(r.status == "aborted")
+                    if found.isEmpty { Text(L("counter.nothing")).foregroundStyle(Theme.muted) }
                 }
-                if found.isEmpty { Text(L("counter.nothing")).foregroundStyle(Color.secondary) }
             } else { ProgressView().accessibilityLabel(L("state.loading")) }
         }
-        .searchable(text: $search, prompt: Text(L("cash.searchReceipt")))
+        .search($search, prompt: L("cash.searchReceipt"))
         .task(id: search) {
             guard (try? await Task.sleep(for: .milliseconds(300))) != nil else { return }
             do { let new = try await model.api.cashReceipts(register, search: search); if !Task.isCancelled { found = new } } catch { if !Task.isCancelled { model.notice = Notice(error) } }
         }
-        .onSubmit(of: .search) { let text = search; Task { await take(text) } }
-        .toolbar { Button(L("scan.action"), systemImage: "qrcode.viewfinder") { isScanning = true } }
+        .onSubmit { let text = search; Task { await take(text) } }
         .sheet(isPresented: $isScanning) {
             ScannerView { scanned in
                 if case .number(let text) = scanned { Task { await take(text) } } else { model.notice = .key("scan.unknown") }
             }
         }
-        .navigationTitle(L("cash.receipts"))
+        .screen(L("cash.receipts")) { Button(L("scan.action"), icon: "qrcode.viewfinder") { isScanning = true } }
     }
     /// Der Strichcode vom Bon öffnet den Beleg sofort
     private func take(_ text: String) async {
@@ -522,18 +516,18 @@ private struct CashReceiptView: View {
             ScrollView {
                 VStack(spacing: 24) {
                     BonPaper(paper: .receipt(id, copy: true))
-                    VStack(spacing: 12) {
-                        PrintButton(paper: .receipt(id, copy: true), title: L("cash.printAgain"), isLarge: true)
-                        Button { isMailing = true } label: { BigLabel(title: L("cash.mail"), icon: "envelope") }
-                        if receipt.returnable == true { Button { isReturning = true } label: { BigLabel(title: L("cash.return"), icon: "arrow.uturn.backward") } }
-                        if receipt.voidable { Button(role: .destructive) { isVoiding = true } label: { BigLabel(title: L("cash.void"), icon: "xmark.circle") } }
-                        if let mailed { Label(mailed, systemImage: "envelope").labelStyle(.compact).foregroundStyle(Color.secondary) }
+                    VStack(spacing: 10) {
+                        PrintButton(paper: .receipt(id, copy: true), title: L("cash.printAgain"), isLarge: true).prominent(.paper)
+                        Button { isMailing = true } label: { BigLabel(title: L("cash.mail"), icon: "envelope") }.act()
+                        if receipt.returnable == true { Button { isReturning = true } label: { BigLabel(title: L("cash.return"), icon: "arrow.uturn.backward") }.act(.wait) }
+                        if receipt.voidable { Button(role: .destructive) { isVoiding = true } label: { BigLabel(title: L("cash.void"), icon: "xmark.circle") }.act(.bad) }
+                        if let mailed { Label(mailed, icon: "envelope").labelStyle(.compact).foregroundStyle(Theme.muted) }
                     }
-                    .buttonStyle(.bordered).frame(maxWidth: 380)
+                    .frame(maxWidth: 380)
                 }
                 .padding(20).frame(maxWidth: .infinity)
             }
-            .background(Color(.systemGroupedBackground))
+            .kitStyles().background(Theme.page)
             .sheet(isPresented: $isMailing) { CashMailView(receipt: receipt) { mailed = $0 } }
             .sheet(isPresented: $isReturning) {
                 CashReturnView(receipt: receipt, register: register) { result in
@@ -544,11 +538,11 @@ private struct CashReceiptView: View {
                     voided(result)
                 }
             }
-            .navigationTitle(L("cash.receipt", String(receipt.number)))
+            .screen(L("cash.receipt", String(receipt.number)))
         }
         .sheet(isPresented: $isVoiding) {
-            Form {
-                Section { Field(L("cash.voidReason"), text: $reason, axis: .vertical); Toggle(L("cash.defective"), isOn: $isDefective) } footer: { Text(L("cash.voidHint")) }
+            Page {
+                Card { Field(L("cash.voidReason"), text: $reason, axis: .vertical); Toggle(L("cash.defective"), isOn: $isDefective) } footer: { Text(L("cash.voidHint")) }
             }
             .sheetActions(L("cash.void"), confirm: L("cash.void"), isValid: !reason.trimmingCharacters(in: .whitespaces).isEmpty) {
                 let result = await model.book(.void(id, reason: reason.trimmingCharacters(in: .whitespaces), defective: isDefective, at: register))
@@ -568,9 +562,9 @@ private struct CashMoveView: View {
     @State private var note = ""
     let book: @MainActor (CashMovement, String, String) async -> Void
     var body: some View {
-        Form {
-            Picker(L("cash.moveType"), selection: $type) { ForEach(CashMovement.allCases, id: \.self) { Text(L("cash.type.\($0.rawValue)")).tag($0) } }.pickerStyle(.inline)
-            Section { Field(L("cash.amount"), text: $amount).keyboardType(.decimalPad); Field(L("cash.note"), text: $note, axis: .vertical) } footer: { if type == .expense { Text(L("cash.expenseHint")) } }
+        Page {
+            Card(L("cash.moveType")) { Choice(L("cash.moveType"), selection: $type) { ForEach(CashMovement.allCases, id: \.self) { Text(L("cash.type.\($0.rawValue)")).tag($0) } }.choiceLook(.list) }
+            Card { Field(L("cash.amount"), text: $amount).keyboardType(.decimalPad); Field(L("cash.note"), text: $note, axis: .vertical) } footer: { if type == .expense { Text(L("cash.expenseHint")) } }
         }
         .sheetActions(L("cash.move"), confirm: L("cash.book"), isValid: Cash.amount(amount) != nil) { if let value = Cash.amount(amount) { await book(type, value, note.trimmingCharacters(in: .whitespaces)) } }
     }
@@ -585,16 +579,16 @@ private struct CashCloseView: View {
     let done: @MainActor (CashShift) async -> Void
     var body: some View {
         let difference = Cash.difference(counted: counted, expected: shift.expected), differs = difference.flatMap(Quantity.decimal).map { $0 != 0 } == true
-        Form {
-            Section {
+        Page {
+            Card {
                 LabeledContent(L("cash.revenue"), value: Format.euro(shift.summary.revenue))
                 LabeledContent(L("cash.method.card"), value: Format.euro(shift.summary.card))
                 LabeledContent(L("cash.expected"), value: Format.euro(shift.expected))
             }
-            Section { TextField(L("cash.counted"), text: $counted).keyboardType(.decimalPad).font(.title2) } footer: { Text(L("cash.countHint")) }
+            Card { Field(L("cash.counted"), text: $counted).keyboardType(.decimalPad) } footer: { Text(L("cash.countHint")) }
             if let difference {
-                Section {
-                    LabeledContent(L("cash.difference")) { Text(Format.euro(difference)).foregroundStyle(differs ? Theme.bad : Color.primary) }
+                Card {
+                    LabeledContent(L("cash.difference")) { Text(Format.euro(difference)).foregroundStyle(differs ? Theme.bad : Theme.ink) }
                     if differs { Field(L("cash.differenceNote"), text: $note, axis: .vertical) }
                 } footer: { Text(L("cash.closeHint")) }
             }
@@ -612,7 +606,7 @@ private struct CashPaperView: View {
     @Environment(\.dismiss) private var dismiss
     let paper: CashPaper
     var body: some View {
-        ScrollView { VStack(spacing: 24) { BonPaper(paper: paper); PrintButton(paper: paper, title: L("cash.print"), isLarge: true).buttonStyle(.bordered).frame(maxWidth: 380) }.padding(20) }.background(Color(.systemGroupedBackground)).finished(L("cash.closedTitle"), button: L("cash.finish")) { dismiss() }
+        ScrollView { VStack(spacing: 24) { BonPaper(paper: paper); PrintButton(paper: paper, title: L("cash.print"), isLarge: true).prominent(.paper).frame(maxWidth: 380) }.padding(20).frame(maxWidth: .infinity) }.kitStyles().finished(L("cash.closedTitle"), button: L("cash.finish")) { dismiss() }
     }
 }
 
@@ -620,7 +614,7 @@ extension View {
     /// Blatt nach dem Buchen: Es gibt nichts mehr abzubrechen.
     fileprivate func finished(_ title: String, button: String, action: @escaping @MainActor () -> Void) -> some View {
         NavigationStack {
-            navigationTitle(title).navigationBarTitleDisplayMode(.inline).toolbar { ToolbarItem(placement: .confirmationAction) { Button(button, action: action).confirmStyle() } }.noticeBanner()
+            screen(title, leading: .none) { Button(button, action: action).buttonStyle(HeaderButtonStyle(tone: .good)) }
         }
     }
 }
@@ -633,12 +627,12 @@ private struct PrinterView: View {
     @State private var address = ""
     @State private var narrow = false
     var body: some View {
-        Form {
-            Section { Field(L("cash.printerAddress"), text: $address).keyboardType(.numbersAndPunctuation).autocorrectionDisabled().textInputAutocapitalization(.never); Toggle(L("cash.narrow"), isOn: $narrow) } footer: { Text(L("cash.printerHint")) }
-            Section {
-                Button(L("cash.printerTest"), systemImage: "printer") {
+        Page {
+            Card { Field(L("cash.printerAddress"), text: $address).keyboardType(.numbersAndPunctuation).autocorrectionDisabled().textInputAutocapitalization(.never); Toggle(L("cash.narrow"), isOn: $narrow) } footer: { Text(L("cash.printerHint")) }
+            Card {
+                Button(L("cash.printerTest"), icon: "printer") {
                     Task { do { try await BonPrinter.send(Data([0x1B, 0x40]) + Data("Nexora One\n\n\n\n".utf8) + Data([0x1D, 0x56, 0x42, 0x00]), to: address) } catch { model.notice = .key("cash.printerFailed") } }
-                }
+                }.act(.paper)
                 .disabled(BonPrinter.endpoint(address) == nil)
             }
         }

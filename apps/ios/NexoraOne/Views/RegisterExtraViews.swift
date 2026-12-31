@@ -11,24 +11,24 @@ struct CashLineView: View {
         _cart = cart
     }
     var body: some View {
-        Form {
-            Section { Field(L("cash.line.name"), text: $form.name, axis: .vertical).lineLimit(1...4) } footer: { if !form.isFree { Text(L("cash.line.nameHint")) } }
-            Section {
+        Page {
+            Card { Field(L("cash.line.name"), text: $form.name, axis: .vertical).lineLimit(1...4) } footer: { if !form.isFree { Text(L("cash.line.nameHint")) } }
+            Card {
                 Field(L("cash.line.price"), text: $form.price).keyboardType(.decimalPad)
                 if !form.hasSerials { Field(L("cash.line.quantity"), text: $form.quantity).keyboardType(.numberPad) }
                 HStack(spacing: 12) {
                     Field(L("cash.line.discount"), text: $form.discount).keyboardType(.decimalPad)
-                    Picker(L("cash.line.discount"), selection: $form.discountUnit) {
+                    Choice(L("cash.line.discount"), selection: $form.discountUnit) {
                         Text(verbatim: "%").accessibilityLabel(L("cash.discountPercent")).tag(CashDiscountForm.Unit.percent)
                         Text(verbatim: "€").accessibilityLabel(L("cash.discountEuro")).tag(CashDiscountForm.Unit.euro)
                     }
-                    .pickerStyle(.segmented).fixedSize()
+                    .choiceLook(.tabs).fixedSize()
                 }
             }
             if form.isFree {
-                Section {
+                Card {
                     Field(L("cash.line.unit"), text: $form.unit)
-                    Picker(L("cash.line.tax"), selection: $form.taxClass) { ForEach(CashCart.TaxClass.allCases, id: \.self) { Text(L("cash.taxClass.\($0.rawValue)")).tag($0) } }
+                    Choice(L("cash.line.tax"), selection: $form.taxClass) { ForEach(CashCart.TaxClass.allCases, id: \.self) { Text(L("cash.taxClass.\($0.rawValue)")).tag($0) } }
                 } footer: { Text(L("cash.line.freeHint")) }
             }
         }
@@ -59,15 +59,15 @@ struct CashDiscountView: View {
                         DeskKey(id: "clear", text: "C", name: L("cash.key.clear"), press: { form.clear() }),
                         DeskKey(id: "back", icon: "delete.left", name: L("cash.key.back"), press: { form.back() }),
                     ]) { form.press($0) }
-                    .clipShape(RoundedRectangle(cornerRadius: 12))
-                    HStack(spacing: 12) {
-                        Button { take(nil) } label: { BigLabel(title: L("cash.discountNone"), icon: "xmark").padding(.vertical, 6) }.buttonStyle(.bordered).accessibilityIdentifier("discount.none")
+                    .clipShape(.rect(cornerRadius: Theme.corner))
+                    HStack(spacing: 10) {
+                        Button { take(nil) } label: { BigLabel(title: L("cash.discountNone"), icon: "xmark").padding(.vertical, 6) }.act().accessibilityIdentifier("discount.none")
                         Button { confirm() } label: { BigLabel(title: L("cash.take"), icon: "checkmark").padding(.vertical, 6) }.prominent().disabled(form.value == nil).accessibilityIdentifier("discount.take")
                     }
                 }
                 .frame(maxWidth: 560).padding(20).frame(maxWidth: .infinity)
             }
-            .scrollBounceBehavior(.basedOnSize)
+            .kitStyles().scrollBounceBehavior(.basedOnSize)
             .hardwareKeys { key in
                 switch key {
                 case "return": confirm()
@@ -75,9 +75,7 @@ struct CashDiscountView: View {
                 default: form.press(key)
                 }
             }
-            .navigationTitle(L(target.line == nil ? "cash.discountAll" : "cash.discountLine"))
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button(L("action.cancel")) { dismiss() } } }
+            .screen(L(target.line == nil ? "cash.discountAll" : "cash.discountLine"), leading: .cancel)
         }
         .roomySheet()
     }
@@ -85,23 +83,23 @@ struct CashDiscountView: View {
         let text = (form.entry.isEmpty ? "0" : form.entry) + (form.unit == .percent ? " %" : " €")
         let hint = form.isTooHigh ? L("cash.discountHigh") : target.worth.map { L("cash.discountOf", Format.euro($0)) } ?? " "
         return VStack(spacing: 2) {
-            Text(target.line?.title ?? L("cash.discountAllHint")).font(.headline).foregroundStyle(Color.secondary).multilineTextAlignment(.center).lineLimit(2)
-            Text(text).font(.system(size: 72, weight: .bold)).monospacedDigit().foregroundStyle(form.isTooHigh ? Theme.bad : Color.primary).lineLimit(1).minimumScaleFactor(0.5).accessibilityIdentifier("discount.value")
-            Text(hint).font(.subheadline).foregroundStyle(form.isTooHigh ? Theme.bad : Color.secondary)
+            Text(target.line?.title ?? L("cash.discountAllHint")).font(.nx(.headline)).foregroundStyle(Theme.muted).multilineTextAlignment(.center).lineLimit(2)
+            Text(text).font(.nx(fixed: 72, .bold)).monospacedDigit().foregroundStyle(form.isTooHigh ? Theme.bad : Theme.ink).lineLimit(1).minimumScaleFactor(0.5).accessibilityIdentifier("discount.value")
+            Text(hint).font(.nx(.subheadline)).foregroundStyle(form.isTooHigh ? Theme.bad : Theme.muted)
         }
     }
     private func quick(_ percent: String) -> some View {
         Button { take(.percent(percent)) } label: {
-            Text("\(percent) %").font(.title3.bold()).monospacedDigit().foregroundStyle(Color.primary).frame(maxWidth: .infinity, minHeight: 56)
-                .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 10)).overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(Theme.good.opacity(0.6), lineWidth: 1.5)).contentShape(Rectangle())
+            Text("\(percent) %").font(.nx(.title3, .semibold)).monospacedDigit().foregroundStyle(Theme.ink).frame(maxWidth: .infinity, minHeight: 56)
+                .background(Theme.panel, in: .rect(cornerRadius: Theme.corner)).overlay(RoundedRectangle(cornerRadius: Theme.corner).strokeBorder(Theme.wait, lineWidth: 1.5)).contentShape(Rectangle())
         }
         .buttonStyle(PressStyle()).accessibilityIdentifier("discount.quick.\(percent)")
     }
     private func unit(_ unit: CashDiscountForm.Unit, title: String, name: String) -> some View {
         let isChosen = form.unit == unit
         return Button { form.unit = unit } label: {
-            Text(title).font(.title.bold()).foregroundStyle(isChosen ? Color.white : Color.primary).frame(maxWidth: .infinity, minHeight: 60)
-                .background(isChosen ? Theme.fill : Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 12)).contentShape(Rectangle())
+            Text(title).font(.nx(.title, .semibold)).foregroundStyle(isChosen ? Color.white : Theme.ink).frame(maxWidth: .infinity, minHeight: 60)
+                .background(isChosen ? Theme.fill : Theme.panel, in: .rect(cornerRadius: Theme.corner)).overlay(RoundedRectangle(cornerRadius: Theme.corner).strokeBorder(isChosen ? Theme.fill : Theme.edge, lineWidth: 1)).contentShape(Rectangle())
         }
         .buttonStyle(PressStyle()).accessibilityLabel(name).accessibilityAddTraits(isChosen ? .isSelected : []).accessibilityIdentifier("discount.\(unit.rawValue)")
     }
@@ -117,22 +115,20 @@ struct CashParkedView: View {
     let discard: @MainActor (ParkedCash) -> Void
     var body: some View {
         let parked = model.parkedCash(at: register)
-        List {
-            Section {
+        Page {
+            Card {
                 ForEach(parked) { p in
-                    Button { resume(p) } label: {
-                        LabeledContent { Text(p.gross.map(Format.euro) ?? "").font(.title3).monospacedDigit() } label: {
-                            Text(p.cart.partner?.name ?? p.cart.lines.first?.title ?? "").font(.headline)
-                            Text([Format.dateTime(p.at), p.cart.lines.map { "\($0.count) × \($0.title)" }.joined(separator: ", ")].joined(separator: " · ")).lineLimit(2)
-                        }
-                        .foregroundStyle(Color.primary).padding(.vertical, 6)
+                    HStack(spacing: 10) {
+                        Button { resume(p) } label: {
+                            ListLine(number: Format.dateTime(p.at), title: p.cart.partner?.name ?? p.cart.lines.first?.title ?? "", detail: p.cart.lines.map { "\($0.count) × \($0.title)" }.joined(separator: ", ")) { Text(p.gross.map(Format.euro) ?? "").font(.nx(.headline)).monospacedDigit() }
+                        }.buttonStyle(RowStyle())
+                        Button(role: .destructive) { discard(p) } label: { Symbol("trash") }.iconAct(.bad).accessibilityLabel(L("cash.parkedDiscard"))
                     }
-                    .swipeActions { Button(L("cash.parkedDiscard"), systemImage: "trash", role: .destructive) { discard(p) } }
                 }
-                if parked.isEmpty { Text(L("cash.parkedNone")).foregroundStyle(Color.secondary) }
+                if parked.isEmpty { Text(L("cash.parkedNone")).foregroundStyle(Theme.muted) }
             } footer: { Text(L("cash.parkedHint")) }
         }
-        .navigationTitle(L("cash.parked"))
+        .screen(L("cash.parked"))
     }
 }
 
@@ -148,16 +144,16 @@ struct CashReturnView: View {
         _form = State(initialValue: CashReturnForm(receipt))
     }
     var body: some View {
-        Form {
-            Section {
+        Page {
+            Card {
                 ForEach(form.lines) { line in row(line) }
-                Button(L("cash.return.all"), systemImage: "checklist") { form.takeAll() }
+                Button(L("cash.return.all"), icon: "checklist") { form.takeAll() }.act()
             } header: { Text(L("cash.return.what")) }
-            Section {
+            Card {
                 Field(L("cash.voidReason"), text: $form.reason, axis: .vertical)
                 Toggle(L("cash.defective"), isOn: $form.isDefective)
-                Picker(L("cash.return.payment"), selection: $form.payment) { ForEach(CashMethod.allCases, id: \.self) { Text(L("cash.method.\($0.rawValue)")).tag($0) } }.pickerStyle(.segmented)
-                LabeledContent(L("cash.return.about"), value: Format.euro(form.estimate)).font(.title2.bold())
+                Choice(L("cash.return.payment"), selection: $form.payment) { ForEach(CashMethod.allCases, id: \.self) { Text(L("cash.method.\($0.rawValue)")).tag($0) } }.choiceLook(.tabs)
+                LabeledContent(L("cash.return.about"), value: Format.euro(form.estimate)).font(.nx(.title2, .semibold))
             } footer: { Text(L(form.payment == .card ? "cash.return.cardHint" : "cash.return.hint")) }
         }
         .sheetActions(L("cash.return"), confirm: L("cash.return.book"), isValid: form.isReady) {
@@ -171,26 +167,25 @@ struct CashReturnView: View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .firstTextBaseline) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(line.name).font(.headline)
-                    Text(L("cash.return.left", Quantity.display(line.left ?? "0"), line.unit)).font(.subheadline).foregroundStyle(Color.secondary)
+                    Text(line.name).font(.nx(.headline))
+                    Text(L("cash.return.left", Quantity.display(line.left ?? "0"), line.unit)).font(.nx(.subheadline)).foregroundStyle(Theme.muted)
                 }
                 Spacer()
                 if !form.hasSerials(line) {
                     HStack(spacing: 14) {
-                        Button { form.step(line, by: -1) } label: { Image(systemName: "minus.circle").font(.title) }.disabled(form.count(line) == 0).accessibilityLabel(L("cash.less", line.name))
-                        Text(count).font(.title3.bold()).monospacedDigit().frame(minWidth: 32)
-                        Button { form.step(line, by: 1) } label: { Image(systemName: "plus.circle").font(.title) }.disabled(form.isFull(line)).accessibilityLabel(L("cash.more", line.name))
+                        Button { form.step(line, by: -1) } label: { Symbol("minus") }.iconAct(.neutral).disabled(form.count(line) == 0).accessibilityLabel(L("cash.less", line.name))
+                        Text(count).font(.nx(.title3, .semibold)).monospacedDigit().frame(minWidth: 32)
+                        Button { form.step(line, by: 1) } label: { Symbol("plus") }.iconAct().disabled(form.isFull(line)).accessibilityLabel(L("cash.more", line.name))
                     }
-                    .buttonStyle(.borderless)
                 }
             }
             if form.hasSerials(line) {
                 ForEach(line.serials ?? [], id: \.self) { serial in
                     let isChosen = form.serials[line.position]?.contains(serial) == true
                     Button { form.toggle(serial, of: line) } label: {
-                        HStack { Image(systemName: isChosen ? "checkmark.circle.fill" : "circle").foregroundStyle(isChosen ? Theme.accent : Color.secondary); Text(serial).monospaced().foregroundStyle(Color.primary); Spacer() }.contentShape(Rectangle())
+                        HStack { Symbol(isChosen ? "checkmark.circle.fill" : "circle").foregroundStyle(isChosen ? Theme.accent : Theme.muted); Text(serial).monospaced().foregroundStyle(Theme.ink); Spacer() }.contentShape(Rectangle())
                     }
-                    .buttonStyle(.borderless).accessibilityAddTraits(isChosen ? .isSelected : [])
+                    .buttonStyle(RowStyle(showsArrow: false)).accessibilityAddTraits(isChosen ? .isSelected : [])
                 }
             }
         }
@@ -205,14 +200,14 @@ struct CashReportView: View {
     let register: ObjectID
     var body: some View {
         VStack(spacing: 0) {
-            Picker(L("cash.report"), selection: $period) { ForEach(CashPeriod.allCases, id: \.self) { Text(L("cash.period.\($0.rawValue)")).tag($0) } }.pickerStyle(.segmented).padding()
+            Choice(L("cash.report"), selection: $period) { ForEach(CashPeriod.allCases, id: \.self) { Text(L("cash.period.\($0.rawValue)")).tag($0) } }.choiceLook(.tabs).padding(12)
             RemoteView(load: {
                 let days = period.days(at: Date())
                 return try await model.api.cashReport(register, from: days.from, to: days.to)
             }) { report, _ in CashReportPage(report: report, showsHours: period == .today || period == .yesterday) }
             .id(period)
         }
-        .navigationTitle(L("cash.report"))
+        .screen(L("cash.report"))
     }
 }
 
@@ -220,44 +215,36 @@ private struct CashReportPage: View {
     let report: CashReport
     let showsHours: Bool
     var body: some View {
-        List {
-            Section {
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 12)], spacing: 12) {
-                    tile(L("cash.revenue"), Format.euro(report.revenue)); tile(L("cash.report.sales"), String(report.sales)); tile(L("cash.report.average"), Format.euro(report.average))
-                    tile(L("cash.method.cash"), Format.euro(report.cash)); tile(L("cash.method.card"), Format.euro(report.card)); tile(L("cash.report.returns"), Format.euro(report.returns))
-                }
-                .listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
+        Page {
+            Card(L("cash.report")) {
+                LabeledContent(L("cash.revenue")) { Text(Format.euro(report.revenue)).font(.nx(.title3, .semibold)).monospacedDigit() }
+                fact(L("cash.report.sales"), String(report.sales)); fact(L("cash.report.average"), Format.euro(report.average))
+                fact(L("cash.method.cash"), Format.euro(report.cash)); fact(L("cash.method.card"), Format.euro(report.card)); fact(L("cash.report.returns"), Format.euro(report.returns))
             }
-            if report.sales == 0, report.products.isEmpty { Text(L("cash.report.empty")).foregroundStyle(Color.secondary) }
+            if report.sales == 0, report.products.isEmpty { Card { Text(L("cash.report.empty")).foregroundStyle(Theme.muted) } }
             if showsHours, !report.hours.isEmpty {
                 let all = report.hours.map(\.gross)
-                Section(L("cash.report.hours")) { ForEach(report.hours) { h in ShareBar(title: "\(h.hour)–\(h.hour + 1) " + L("cash.report.clock"), detail: "", value: h.gross, of: all) } }
+                Card(L("cash.report.hours")) { ForEach(report.hours) { h in ShareBar(title: "\(h.hour)–\(h.hour + 1) " + L("cash.report.clock"), detail: "", value: h.gross, of: all) } }
             }
             if !showsHours, !report.days.isEmpty {
                 let all = report.days.map(\.gross)
-                Section(L("cash.report.days")) { ForEach(report.days) { d in ShareBar(title: Format.day(iso: d.day), detail: "", value: d.gross, of: all) } }
+                Card(L("cash.report.days")) { ForEach(report.days) { d in ShareBar(title: Format.day(iso: d.day), detail: "", value: d.gross, of: all) } }
             }
             if !report.products.isEmpty {
                 let all = report.products.map(\.gross)
-                Section(L("cash.report.products")) { ForEach(report.products) { p in ShareBar(title: p.name, detail: "\(Quantity.display(p.quantity)) \(p.unit)", value: p.gross, of: all) } }
+                Card(L("cash.report.products")) { ForEach(report.products) { p in ShareBar(title: p.name, detail: "\(Quantity.display(p.quantity)) \(p.unit)", value: p.gross, of: all) } }
             }
             if !report.groups.isEmpty {
                 let all = report.groups.map(\.gross)
-                Section(L("cash.report.groups")) { ForEach(report.groups) { g in ShareBar(title: g.name.isEmpty ? L("cash.ungrouped") : g.name, detail: "", value: g.gross, of: all) } }
+                Card(L("cash.report.groups")) { ForEach(report.groups) { g in ShareBar(title: g.name.isEmpty ? L("cash.ungrouped") : g.name, detail: "", value: g.gross, of: all) } }
             }
             if report.operators.count > 1 {
                 let all = report.operators.map(\.gross)
-                Section(L("cash.report.operators")) { ForEach(report.operators) { o in ShareBar(title: o.name, detail: "", value: o.gross, of: all) } }
+                Card(L("cash.report.operators")) { ForEach(report.operators) { o in ShareBar(title: o.name, detail: "", value: o.gross, of: all) } }
             }
         }
     }
-    private func tile(_ title: String, _ value: String) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(title).font(.subheadline).foregroundStyle(Color.secondary)
-            Text(value).font(.title.bold()).monospacedDigit().lineLimit(1).minimumScaleFactor(0.6)
-        }
-        .padding(16).frame(maxWidth: .infinity, alignment: .leading).background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 12)).accessibilityElement(children: .combine)
-    }
+    private func fact(_ title: String, _ value: String) -> some View { LabeledContent(title) { Text(value).monospacedDigit() } }
 }
 
 /// Zahl mit Balken im Verhältnis zum größten Wert der Liste
@@ -270,14 +257,14 @@ private struct ShareBar: View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .firstTextBaseline) {
                 Text(title)
-                if !detail.isEmpty { Text(detail).font(.caption).foregroundStyle(Color.secondary) }
+                if !detail.isEmpty { Text(detail).font(.nx(.caption)).foregroundStyle(Theme.muted) }
                 Spacer()
                 Text(Format.euro(value)).monospacedDigit()
             }
             GeometryReader { space in
-                RoundedRectangle(cornerRadius: 3).fill(Theme.accent).frame(width: max(2, space.size.width * CashReport.share(value, of: of)))
+                Theme.fill.frame(width: max(2, space.size.width * CashReport.share(value, of: of)))
             }
-            .frame(height: 6).accessibilityHidden(true)
+            .frame(height: 5).accessibilityHidden(true)
         }
         .padding(.vertical, 2).accessibilityElement(children: .combine)
     }

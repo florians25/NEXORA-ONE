@@ -48,7 +48,7 @@ struct CashDiscountRow: View {
             HStack(alignment: .firstTextBaseline) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(L("cash.discountSum"))
-                    if let all = cart.discount { Text(L("cash.discountAll") + " " + all.text).font(.caption).foregroundStyle(Color.secondary) }
+                    if let all = cart.discount { Text(L("cash.discountAll") + " " + all.text).font(.nx(.caption)).foregroundStyle(Theme.muted) }
                 }
                 Spacer()
                 Text("−" + Format.euro(granted)).monospacedDigit()
@@ -99,15 +99,15 @@ struct RegisterDesk: View {
                 HStack(spacing: 0) {
                     VStack(spacing: 0) {
                         journal
-                        Divider()
+                        Theme.line.frame(height: 1)
                         summary
                         keys(height: min(72, max(46, space.size.height * 0.075)))
                     }
                     .frame(width: isWide ? 400 : 320)
-                    Divider()
+                    Theme.line.frame(width: 1)
                     DeskGoods(search: $search, isKeyboardUp: isKeyboardUp, isWide: isWide, canPay: current != nil && !needsCustomer, take: take, find: { text in Task { await find(text) } }, pay: start)
                 }
-                Divider()
+                Theme.line.frame(height: 1)
                 bar
             }
         }
@@ -133,17 +133,17 @@ struct RegisterDesk: View {
     private var journal: some View {
         VStack(spacing: 0) {
             HStack {
-                Text(L("cash.bon")).font(.headline)
+                Text(L("cash.bon")).font(.nx(.headline))
                 Spacer()
-                Button(cart.partner?.name ?? L("sale.anonymous"), systemImage: "person.crop.circle") { actions.customer() }.lineLimit(1)
-                if cart.partner != nil { Button { cart.partner = nil } label: { Image(systemName: "xmark.circle.fill") }.accessibilityLabel(L("action.clear")) }
+                Button(cart.partner?.name ?? L("sale.anonymous"), icon: "person.crop.circle") { actions.customer() }.actInline().lineLimit(1)
+                if cart.partner != nil { Button { cart.partner = nil } label: { Symbol("xmark") }.iconAct(.neutral).accessibilityLabel(L("action.clear")) }
             }
             .padding(.horizontal, 16).frame(minHeight: 44)
-            Divider()
+            Theme.line.frame(height: 1)
             ScrollViewReader { proxy in
                 ScrollView {
                     VStack(spacing: 0) {
-                        if cart.lines.isEmpty { Text(L("cash.empty")).foregroundStyle(Color.secondary).padding(24) }
+                        if cart.lines.isEmpty { Text(L("cash.empty")).foregroundStyle(Theme.muted).padding(24) }
                         ForEach(Array(cart.lines.enumerated()), id: \.element.id) { index, item in row(item, gross: current?.gross(of: index), granted: current?.discount(of: index)) }
                     }
                     .frame(maxWidth: .infinity)
@@ -152,7 +152,7 @@ struct RegisterDesk: View {
             }
             .frame(maxHeight: .infinity)
         }
-        .background(Color(.systemBackground))
+        .background(Theme.panel)
     }
     private func row(_ item: CashCart.Line, gross: String?, granted: String?) -> some View {
         let isMarked = item.id == line?.id
@@ -162,15 +162,15 @@ struct RegisterDesk: View {
                 Text("\(item.count)").monospacedDigit().frame(width: 32, alignment: .trailing)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(item.title)
-                    if !details.isEmpty { Text(details).font(.caption) }
+                    if !details.isEmpty { Text(details).font(.nx(.caption)) }
                 }
                 Spacer(minLength: 0)
                 Text(gross.map(Format.euro) ?? "…").monospacedDigit()
             }
             .multilineTextAlignment(.leading)
             .padding(.leading, 4).padding(.trailing, 16).padding(.vertical, 10)
-            .foregroundStyle(isMarked ? Color.white : Color.primary)
-            .background(isMarked ? Theme.color(0x2B3A4F, dark: 0x3A4C66) : Color.clear)
+            .foregroundStyle(isMarked ? Color.white : Theme.ink)
+            .background(isMarked ? Tone.neutral.fill : Color.clear)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -182,36 +182,36 @@ struct RegisterDesk: View {
     private var summary: some View {
         VStack(alignment: .leading, spacing: 6) {
             if let problem = total.problem {
-                Label(problem, systemImage: "exclamationmark.circle").labelStyle(.compact).foregroundStyle(Theme.bad)
-                Button(L("action.retry")) { attempt += 1 }
+                Label(problem, icon: "exclamationmark.circle").labelStyle(.compact).foregroundStyle(Theme.bad)
+                Button(L("action.retry")) { attempt += 1 }.act()
             }
-            if needsCustomer { Label(L("sale.needsCustomer"), systemImage: "person.crop.circle.badge.exclamationmark").labelStyle(.compact).foregroundStyle(Theme.wait) }
+            if needsCustomer { Label(L("sale.needsCustomer"), icon: "person.crop.circle.badge.exclamationmark").labelStyle(.compact).foregroundStyle(Theme.wait) }
             HStack(alignment: .firstTextBaseline) {
                 if pad.isEmpty {
                     Text(line?.title ?? " ").lineLimit(1)
                     Spacer()
-                    if let line { Button(L("cash.lineShort"), systemImage: "pencil") { actions.edit(line) }.font(.subheadline).accessibilityIdentifier("line.edit") }
-                    if let line, line.product.serial { Button(L("cash.serials")) { add(line.product, 1) }.font(.subheadline) }
+                    if let line { Button(L("cash.lineShort"), icon: "pencil") { actions.edit(line) }.actInline().accessibilityIdentifier("line.edit") }
+                    if let line, line.product.serial { Button(L("cash.serials")) { add(line.product, 1) }.actInline() }
                 } else {
                     Text(pad.times.map { L("cash.times", String($0)) } ?? L("cash.typed"))
                     Spacer()
                     Text(pad.entry).bold().monospacedDigit()
                 }
             }
-            .font(.title3).frame(minHeight: 28)
+            .font(.nx(.title3)).frame(minHeight: 28)
             CashDiscountRow(cart: cart, granted: current?.discount)
             HStack(alignment: .firstTextBaseline) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(L("cash.sum")).font(.title3)
-                    Text(current.map { L("cash.tax", Format.euro($0.tax)) } ?? " ").font(.caption).foregroundStyle(Color.secondary)
+                    Text(L("cash.sum")).font(.nx(.title3))
+                    Text(current.map { L("cash.tax", Format.euro($0.tax)) } ?? " ").font(.nx(.caption)).foregroundStyle(Theme.muted)
                 }
                 Spacer()
-                Text(Format.euro(current?.gross ?? "0")).font(.largeTitle.bold()).monospacedDigit().lineLimit(1).minimumScaleFactor(0.6)
+                Text(Format.euro(current?.gross ?? "0")).font(.nx(.largeTitle, .bold)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.6)
             }
             .accessibilityElement(children: .combine)
         }
         .padding(.horizontal, 16).padding(.vertical, 8)
-        .background(Color(.systemBackground))
+        .background(Theme.panel)
     }
 
     // Tasten
@@ -220,34 +220,34 @@ struct RegisterDesk: View {
         return DeskKeypad(height: height, top: [
             DeskKey(id: "clear", text: "C", name: L("cash.key.clear"), press: { pad.clear() }),
             DeskKey(id: "times", text: "×", name: L("cash.key.times"), isOff: !pad.canMultiply, press: { pad.multiply() }),
-            DeskKey(id: "void", text: L("cash.key.void"), name: line.map { L("sale.remove", $0.title) }, isOff: line == nil, press: remove),
-            DeskKey(id: "number", text: L("cash.key.number"), isOff: !pad.isNumber, press: { let text = pad.entry; Task { await find(text) } }),
+            DeskKey(id: "void", text: L("cash.key.void"), name: line.map { L("sale.remove", $0.title) }, isOff: line == nil, tone: .bad, press: remove),
+            DeskKey(id: "number", text: L("cash.key.number"), isOff: !pad.isNumber, tone: .scan, press: { let text = pad.entry; Task { await find(text) } }),
         ], side: [
-            DeskKey(id: "scan", icon: "qrcode.viewfinder", name: L("scan.action"), press: { isScanning = true }),
-            DeskKey(id: "discount", text: "%", name: L("cash.key.discount"), isOff: line == nil || pad.discount == nil, press: {
+            DeskKey(id: "scan", icon: "qrcode.viewfinder", name: L("scan.action"), tone: .scan, press: { isScanning = true }),
+            DeskKey(id: "discount", text: "%", name: L("cash.key.discount"), isOff: line == nil || pad.discount == nil, tone: .wait, press: {
                 if let line, let percent = pad.discount { cart.discount(line.id, percent.isEmpty ? nil : .percent(percent)); pad.clear() }
             }),
-            DeskKey(id: "more", text: "+1", name: line.map { L("cash.more", $0.title) }, isOff: !isLoose, press: { step(1) }),
-            DeskKey(id: "less", text: "−1", name: line.map { L("cash.less", $0.title) }, isOff: !isLoose || line?.quantity == 1, press: { step(-1) }),
+            DeskKey(id: "more", text: "+1", name: line.map { L("cash.more", $0.title) }, isOff: !isLoose, tone: .primary, press: { step(1) }),
+            DeskKey(id: "less", text: "−1", name: line.map { L("cash.less", $0.title) }, isOff: !isLoose || line?.quantity == 1, tone: .primary, press: { step(-1) }),
         ]) { pad.press($0) }
     }
     private var bar: some View {
-        HStack(spacing: 0) {
-            BarKey(title: L("cash.free"), icon: "square.and.pencil", press: actions.free)
-            BarKey(title: L("cash.discountLine"), icon: "percent", press: { if let line { discount(line) } }).disabled(cart.lines.isEmpty)
-            BarKey(title: L("cash.discountAll"), icon: "cart.badge.minus", press: { discount(nil) }).disabled(cart.lines.isEmpty)
-            BarKey(title: cart.lines.isEmpty ? L("cash.parkedCount", parked) : L("cash.park"), icon: cart.lines.isEmpty ? "tray.and.arrow.up" : "tray.and.arrow.down", press: { pad.clear(); actions.park(current?.gross) }).disabled(cart.lines.isEmpty && parked == 0)
-            BarKey(title: L("cash.receipts"), icon: "list.bullet.rectangle", press: actions.receipts)
-            BarKey(title: L("cash.payInvoice"), icon: "doc.text", press: actions.invoices)
-            BarKey(title: L("cash.moveShort"), icon: "arrow.left.arrow.right", press: actions.move)
-            BarKey(title: L("cash.close"), icon: "flag.checkered", press: actions.close).disabled(!cart.lines.isEmpty)
-            BarKey(title: L("cash.lock"), icon: "lock.fill", press: actions.lock)
-            BarKey(title: L("cash.abort"), icon: "xmark", press: { isAborting = true }).disabled(cart.lines.isEmpty)
-                .confirmationDialog(L("cash.abortQuestion"), isPresented: $isAborting, titleVisibility: .visible) {
+        HStack(spacing: 5) {
+            BarKey(title: L("cash.free"), icon: "square.and.pencil", tone: .primary, press: actions.free)
+            BarKey(title: L("cash.discountLine"), icon: "percent", tone: .wait, press: { if let line { discount(line) } }).disabled(cart.lines.isEmpty)
+            BarKey(title: L("cash.discountAll"), icon: "cart.badge.minus", tone: .wait, press: { discount(nil) }).disabled(cart.lines.isEmpty)
+            BarKey(title: cart.lines.isEmpty ? L("cash.parkedCount", parked) : L("cash.park"), icon: cart.lines.isEmpty ? "tray.and.arrow.up" : "tray.and.arrow.down", tone: .scan, press: { pad.clear(); actions.park(current?.gross) }).disabled(cart.lines.isEmpty && parked == 0)
+            BarKey(title: L("cash.receipts"), icon: "list.bullet.rectangle", tone: .paper, press: actions.receipts)
+            BarKey(title: L("cash.payInvoice"), icon: "doc.text", tone: .paper, press: actions.invoices)
+            BarKey(title: L("cash.moveShort"), icon: "arrow.left.arrow.right", tone: .primary, press: actions.move)
+            BarKey(title: L("cash.close"), icon: "flag.checkered", tone: .neutral, press: actions.close).disabled(!cart.lines.isEmpty)
+            BarKey(title: L("cash.lock"), icon: "lock.fill", tone: .neutral, press: actions.lock)
+            BarKey(title: L("cash.abort"), icon: "xmark", tone: .bad, press: { isAborting = true }).disabled(cart.lines.isEmpty)
+                .ask(L("cash.abortQuestion"), isPresented: $isAborting) {
                     Button(L("cash.abort"), role: .destructive) { pad.clear(); actions.abort() }
                 }
         }
-        .background(Color(.secondarySystemBackground))
+        .padding(6).background(Theme.strip)
     }
     /// Was am Ziffernblock schon steht, wandert in das Rabatt-Blatt.
     private func discount(_ item: CashCart.Line?) {
@@ -316,15 +316,15 @@ private struct DeskGoods: View {
                 }
                 .padding(6)
             }
-            .frame(width: isWide ? 180 : 136).background(Color(.secondarySystemBackground))
+            .frame(width: isWide ? 180 : 136).background(Theme.strip)
             VStack(spacing: 0) {
                 ScanSearchField(title: L("sale.search"), text: $search, staysReady: !isKeyboardUp) { code in
                     if case .number(let text) = code { find(text) } else { model.notice = .key("scan.unknown") }
                 }
                 .padding(.horizontal, 16)
-                Divider()
+                Theme.line.frame(height: 1)
                 tiles
-                HStack(spacing: 1) { payKey(.card, icon: "creditcard"); payKey(.cash, icon: "banknote") }
+                HStack(spacing: 5) { payKey(.card, icon: "creditcard"); payKey(.cash, icon: "banknote") }
             }
         }
         .task { groups = (try? await model.api.cashProductGroups()) ?? [] }
@@ -344,9 +344,9 @@ private struct DeskGoods: View {
     }
     private var tiles: some View {
         ScrollView {
-            Text(heading).font(.title3).padding(.top, 10)
+            Text(heading).font(.nx(.title3)).padding(.top, 10)
             if let found {
-                if found.isEmpty { Text(L("counter.nothing")).foregroundStyle(Color.secondary).padding(24) }
+                if found.isEmpty { Text(L("counter.nothing")).foregroundStyle(Theme.muted).padding(24) }
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 148), spacing: 6)], spacing: 6) { ForEach(found) { tile($0) } }.padding(.horizontal, 12).padding(.bottom, 12)
             } else { ProgressView().accessibilityLabel(L("state.loading")).padding(24) }
         }
@@ -359,9 +359,9 @@ private struct DeskGoods: View {
     private func groupKey(_ id: ObjectID?, name: String) -> some View {
         let isChosen = text.isEmpty && group == id
         return Button { search = ""; group = id } label: {
-            Text(name).font(isChosen ? .subheadline.bold() : .subheadline).multilineTextAlignment(.leading)
+            Text(name).font(.nx(.subheadline, isChosen ? .bold : .medium)).multilineTextAlignment(.leading)
                 .padding(10).frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
-                .background(isChosen ? tone(id).fill : Color(.systemBackground))
+                .background(isChosen ? tone(id).fill : Theme.panel)
                 .overlay(alignment: .bottom) { tone(id).edge.frame(height: 4) }
                 .contentShape(Rectangle())
         }
@@ -373,12 +373,12 @@ private struct DeskGoods: View {
         let isOut = product.available.flatMap(Quantity.decimal).map { $0 <= 0 } == true
         return Button { take(product) } label: {
             VStack(alignment: .leading, spacing: 4) {
-                Text(product.name).font(.body).multilineTextAlignment(.leading).lineLimit(3)
+                Text(product.name).font(.nx(.body)).multilineTextAlignment(.leading).lineLimit(3)
                 Spacer(minLength: 0)
-                Text(isOut ? L("cash.outOfStock") : product.number).font(.caption)
-                Text(Format.euro(product.gross)).font(.headline).monospacedDigit().frame(maxWidth: .infinity, alignment: .trailing)
+                Text(isOut ? L("cash.outOfStock") : product.number).font(.nx(.caption))
+                Text(Format.euro(product.gross)).font(.nx(.headline)).monospacedDigit().frame(maxWidth: .infinity, alignment: .trailing)
             }
-            .foregroundStyle(Color.primary)
+            .foregroundStyle(Theme.ink)
             .padding(12).frame(maxWidth: .infinity, minHeight: 116, alignment: .leading)
             .background(tone(product.groupId).fill)
             .contentShape(Rectangle())
@@ -388,8 +388,8 @@ private struct DeskGoods: View {
     }
     private func payKey(_ method: CashMethod, icon: String) -> some View {
         Button { pay(method) } label: {
-            Label(L("cash.method.\(method.rawValue)"), systemImage: icon).font(.title2.bold()).foregroundStyle(Color.white)
-                .frame(maxWidth: .infinity, minHeight: 72).background(Theme.color(0x0E6027, dark: 0x0E6027)).contentShape(Rectangle())
+            Label(L("cash.method.\(method.rawValue)"), icon: icon).font(.nx(.title2, .semibold)).foregroundStyle(Color.white)
+                .frame(maxWidth: .infinity, minHeight: 72).background(method == .cash ? Tone.good.fill : Tone.primary.fill).contentShape(Rectangle())
         }
         .buttonStyle(PressStyle()).disabled(!canPay)
     }
@@ -403,6 +403,7 @@ struct DeskKey: Identifiable {
     /// Vollständige Bezeichnung für die Sprachausgabe
     var name: String?
     var isOff = false
+    var tone = Tone.neutral
     let press: @MainActor () -> Void
 }
 
@@ -425,11 +426,11 @@ struct DeskKeypad: View {
                 }
             }
         }
-        .background(Color(.separator))
+        .background(Theme.edge)
     }
     private func figure(_ text: String) -> some View {
         Button { digit(text) } label: {
-            Text(text).font(.title2.bold()).foregroundStyle(Color.primary).frame(maxWidth: .infinity, minHeight: height).background(Color(.secondarySystemBackground)).contentShape(Rectangle())
+            Text(text).font(.nx(.title2, .semibold)).foregroundStyle(Theme.ink).frame(maxWidth: .infinity, minHeight: height).background(Theme.strip).contentShape(Rectangle())
         }
         .buttonStyle(PressStyle())
         .accessibilityLabel(text == "," ? L("cash.key.comma") : text)
@@ -437,8 +438,8 @@ struct DeskKeypad: View {
     }
     private func function(_ key: DeskKey) -> some View {
         Button { key.press() } label: {
-            Group { if let icon = key.icon { Image(systemName: icon) } else { Text(key.text).lineLimit(1).minimumScaleFactor(0.7) } }
-                .font(.headline).foregroundStyle(Color.white).frame(maxWidth: .infinity, minHeight: height).background(Theme.fill).contentShape(Rectangle())
+            Group { if let icon = key.icon { Symbol(icon) } else { Text(key.text).lineLimit(1).minimumScaleFactor(0.7) } }
+                .font(.nx(.headline)).foregroundStyle(Color.white).frame(maxWidth: .infinity, minHeight: height).background(key.tone.fill).contentShape(Rectangle())
         }
         .buttonStyle(PressStyle()).disabled(key.isOff)
         .accessibilityLabel(key.name ?? key.text)
@@ -449,11 +450,12 @@ struct DeskKeypad: View {
 private struct BarKey: View {
     let title: String
     let icon: String
+    let tone: Tone
     let press: @MainActor () -> Void
     var body: some View {
         Button { press() } label: {
-            VStack(spacing: 4) { Image(systemName: icon).font(.title3); Text(title).font(.caption).lineLimit(2).multilineTextAlignment(.center).minimumScaleFactor(0.8) }
-                .foregroundStyle(Color.primary).padding(.horizontal, 4).frame(maxWidth: .infinity, minHeight: 64).contentShape(Rectangle())
+            VStack(spacing: 4) { Symbol(icon, size: 22); Text(title).font(.nx(.caption, .semibold)).lineLimit(2).multilineTextAlignment(.center).minimumScaleFactor(0.8) }
+                .foregroundStyle(Color.white).padding(.horizontal, 4).frame(maxWidth: .infinity, minHeight: 64).background(tone.fill, in: .rect(cornerRadius: Theme.corner)).contentShape(Rectangle())
         }
         .buttonStyle(PressStyle())
         .accessibilityLabel(title)

@@ -2,16 +2,31 @@ import NexoraCore
 import SwiftUI
 import UIKit
 
-/// Farben der Marke, wie in der Weboberfläche
+/// Farben der App. Hell und dunkel sind einzeln gewählt; Schrift erreicht überall mindestens 4,5:1.
 enum Theme {
-    static let accent = color(0x1B64BE, dark: 0x84B9F3)
-    /// Fläche hinter weißer Schrift, in beiden Darstellungen dunkel genug
-    static let fill = color(0x1B64BE, dark: 0x1B64BE)
+    /// Rundung von Karten, Feldern und Knöpfen
+    static let corner: CGFloat = 5
+    /// Kopfzeile und Leisten der App
+    static let head = color(0x12294A, dark: 0x0F1D33)
+    static let accentLine = color(0x3D8BE0, dark: 0x2F6FBA)
+    static let page = color(0xE9EDF2, dark: 0x0A111C)
+    static let panel = color(0xFFFFFF, dark: 0x141E2D)
+    static let strip = color(0xF1F4F8, dark: 0x1B2738)
+    static let field = color(0xFFFFFF, dark: 0x0F1826)
+    static let line = color(0xD3DAE4, dark: 0x2B394F)
+    /// Rand von Eingaben: deutlicher als die Trennlinien
+    static let edge = color(0x7D8CA3, dark: 0x64758F)
+    static let alarm = color(0xFCEBEA, dark: 0x3A1A1C)
+    static let ink = color(0x10192A, dark: 0xEEF2F8)
+    static let muted = color(0x4E5D74, dark: 0xA9B7CB)
+
+    static let accent = color(0x1B5FAF, dark: 0x84B9F3)
+    static let fill = Tone.primary.fill
     static let blue = color(0x257DE0, dark: 0x338CED)
     static let deep = color(0x0E3D7E, dark: 0xCCE3FD)
-    static let good = color(0x08741A, dark: 0x4CD06A)
-    static let bad = color(0xC93535, dark: 0xEF6262)
-    static let wait = color(0x8A5A00, dark: 0xFBB315)
+    static let good = color(0x177245, dark: 0x5BCB8C)
+    static let bad = color(0xB3261E, dark: 0xF28B85)
+    static let wait = color(0x8A4F00, dark: 0xF5B041)
     static let cover = color(0x0B1220, dark: 0x0B1220)
 
     static func color(_ light: UInt32, dark: UInt32) -> Color {
@@ -50,12 +65,6 @@ private struct LogoShape: Shape {
     }
 }
 
-/// In Listen rückt das System Symbole in eine breite Spalte und färbt sie um, auch in Knöpfen. Hier stehen Symbol und Text beieinander.
-struct CompactLabelStyle: LabelStyle {
-    func makeBody(configuration: Configuration) -> some View { HStack(spacing: 5) { configuration.icon.accessibilityHidden(true); configuration.title } }
-}
-extension LabelStyle where Self == CompactLabelStyle { static var compact: CompactLabelStyle { CompactLabelStyle() } }
-
 /// Beschriftung eines Menüs in einer Liste: Die ganze Zeile nimmt den Tipper an, nicht nur das Wort
 struct MenuRow: View {
     let text: String
@@ -78,18 +87,21 @@ struct StatusLabel: View {
         case .onHold: self.init(L("order.status.on_hold"), symbol: "pause.circle", color: Theme.wait)
         case .completed: self.init(L("order.status.completed"), symbol: "checkmark.circle", color: Theme.good)
         case .closed: self.init(L("order.status.closed"), symbol: "checkmark.seal", color: Theme.good)
-        case .cancelled: self.init(L("order.status.cancelled"), symbol: "xmark.circle", color: .secondary)
+        case .cancelled: self.init(L("order.status.cancelled"), symbol: "xmark.circle", color: Theme.muted)
         }
     }
 
-    var body: some View { Label(text, systemImage: symbol).labelStyle(.compact).font(.caption.weight(.semibold)).foregroundStyle(color) }
+    var body: some View {
+        Label(text, icon: symbol).labelStyle(.compact).environment(\.symbolSize, 14).font(.nx(.caption, .semibold)).foregroundStyle(color)
+            .padding(.horizontal, 7).padding(.vertical, 3).background(color.opacity(0.1), in: .rect(cornerRadius: 3)).overlay { RoundedRectangle(cornerRadius: 3).strokeBorder(color.opacity(0.45), lineWidth: 1) }
+    }
 }
 
 struct PriorityLabel: View {
     let priority: Int
     var body: some View {
-        Label(L("priority.\(min(max(priority, 1), 4))"), systemImage: priority <= 1 ? "exclamationmark.2" : priority == 2 ? "exclamationmark" : "minus")
-            .labelStyle(.compact).font(.caption).foregroundStyle(priority <= 1 ? Theme.bad : .secondary)
+        Label(L("priority.\(min(max(priority, 1), 4))"), icon: priority <= 1 ? "exclamationmark.2" : priority == 2 ? "exclamationmark" : "minus")
+            .labelStyle(.compact).font(.nx(.caption)).foregroundStyle(priority <= 1 ? Theme.bad : Theme.muted)
     }
 }
 
@@ -100,87 +112,6 @@ extension Notice {
         case .count(let key, let n): L(key, n)
         case .server(let text): text
         }
-    }
-}
-
-/// Meldungen als Streifen; erscheint auch in geöffneten Blättern.
-private struct NoticeBanner: ViewModifier {
-    @Environment(AppModel.self) private var model
-    func body(content: Content) -> some View {
-        content.safeAreaInset(edge: .top, spacing: 0) {
-            if let notice = model.notice {
-                HStack(alignment: .firstTextBaseline, spacing: 12) {
-                    Image(systemName: "exclamationmark.circle").foregroundStyle(Theme.bad).accessibilityHidden(true)
-                    Text(notice.text).font(.subheadline).frame(maxWidth: .infinity, alignment: .leading)
-                    Button { model.notice = nil } label: { Image(systemName: "xmark").padding(8).contentShape(Rectangle()) }
-                        .accessibilityLabel(L("action.dismiss"))
-                }
-                .padding(.horizontal).padding(.vertical, 8)
-                // Rote Schrift wäre auf durchscheinendem Grund nicht überall lesbar
-                .foregroundStyle(.primary)
-                .glassPanel()
-                .onAppear { UIAccessibility.post(notification: .announcement, argument: notice.text) }
-            }
-        }
-    }
-}
-
-/// Eingabe, deren Bezeichnung auch nach dem Ausfüllen sichtbar bleibt
-struct Field: View {
-    let title: String
-    @Binding var text: String
-    let axis: Axis
-    init(_ title: String, text: Binding<String>, axis: Axis = .horizontal) {
-        self.title = title
-        _text = text
-        self.axis = axis
-    }
-    var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            if !text.isEmpty { Text(title).font(.caption).foregroundStyle(.secondary).lineLimit(nil).accessibilityHidden(true) }
-            TextField(title, text: $text, axis: axis)
-        }
-    }
-}
-
-extension View {
-    func prominent() -> some View { buttonStyle(.borderedProminent).tint(Theme.fill) }
-    func noticeBanner() -> some View { modifier(NoticeBanner()) }
-
-    /// Blatt mit Abbrechen und Sichern
-    func sheetActions(_ title: String, confirm: String = L("action.save"), isBusy: Bool = false, isValid: Bool = true, action: @escaping @MainActor () async -> Void) -> some View { modifier(SheetActions(title: title, confirm: confirm, isBusy: isBusy, isValid: isValid, action: action)) }
-}
-
-private struct SheetActions: ViewModifier {
-    @Environment(\.dismiss) private var dismiss
-    @Environment(AppModel.self) private var model
-    @State private var isRunning = false
-    let title: String
-    let confirm: String
-    let isBusy: Bool
-    let isValid: Bool
-    let action: @MainActor () async -> Void
-
-    func body(content: Content) -> some View {
-        NavigationStack {
-            content
-                // Lange Formulare: Blättern gibt den Platz der Tastatur frei
-                .scrollDismissesKeyboard(.immediately)
-                .navigationTitle(title)
-                .navigationBarTitleDisplayMode(.inline)
-                .toolbar {
-                    ToolbarItem(placement: .cancellationAction) { Button(L("action.cancel")) { model.notice = nil; dismiss() } }
-                    ToolbarItem(placement: .confirmationAction) {
-                        Button(confirm) {
-                            isRunning = true
-                            Task { await action(); isRunning = false }
-                        }
-                        .disabled(isRunning || isBusy || !isValid).confirmStyle()
-                    }
-                }
-                .noticeBanner()
-        }
-        .interactiveDismissDisabled(isRunning)
     }
 }
 

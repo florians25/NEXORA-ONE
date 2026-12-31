@@ -13,10 +13,10 @@ struct NexoraOneApp: App {
                 if let model = services.model {
                     MainView().environment(model).environment(services.lock).environment(services.registerLock)
                 } else {
-                    ContentUnavailableView(L("start.failed"), systemImage: "exclamationmark.triangle", description: Text(L("start.failedText")))
+                    EmptyNote(L("start.failed"), icon: "exclamationmark.triangle", text: L("start.failedText"))
                 }
             }
-            .tint(Theme.accent)
+            .kitStyles().tint(Theme.accent)
         }
     }
 }
@@ -29,6 +29,7 @@ final class Services {
     let model: AppModel?
 
     init() {
+        Typeface.register()
         let folder = URL.applicationSupportDirectory.appending(path: "Nexora", directoryHint: .isDirectory)
         let store = LocalStore(root: folder, options: [.atomic, .completeFileProtection], prepare: { url in
             try FileManager.default.setAttributes([.protectionKey: FileProtectionType.complete], ofItemAtPath: url.path)
@@ -120,11 +121,11 @@ private struct LoadingView: View {
             if let notice = model.notice {
                 Text(notice.text).multilineTextAlignment(.center)
                 Button(L("action.retry")) { Task { await model.start() } }.prominent()
-                Button(L("start.reset"), role: .destructive) { asksForReset = true }
+                Button(L("start.reset"), role: .destructive) { asksForReset = true }.act(.bad)
             } else { ProgressView().accessibilityLabel(L("state.loading")) }
         }
         .padding()
-        .confirmationDialog(L("start.reset"), isPresented: $asksForReset, titleVisibility: .visible) {
+        .ask(L("start.reset"), isPresented: $asksForReset) {
             Button(L("start.reset"), role: .destructive) { Task { await model.signOut() } }
             Button(L("action.cancel"), role: .cancel) {}
         } message: { Text(L("start.resetText")) }
@@ -152,7 +153,7 @@ private final class CoverWindow {
             cover.windowLevel = UIWindow.Level(rawValue: UIWindow.Level.alert.rawValue + 2)
             window = cover
         }
-        let host = UIHostingController(rootView: CoverView(showsUnlock: showsUnlock).environment(lock).tint(Theme.accent))
+        let host = UIHostingController(rootView: CoverView(showsUnlock: showsUnlock).kitStyles().environment(lock).tint(Theme.accent))
         host.view.backgroundColor = .clear
         host.view.accessibilityViewIsModal = true
         window?.rootViewController = host

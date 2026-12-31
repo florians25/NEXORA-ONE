@@ -9,24 +9,23 @@ struct CounterWorkspace: View {
     @State private var visit = 0
 
     var body: some View {
-        NavigationSplitView(columnVisibility: .constant(.all)) {
-            CounterList(selected: selection) { route in
-                selection = route
-                visit += 1
+        HStack(spacing: 0) {
+            NavigationStack {
+                CounterList(selected: selection) { route in
+                    selection = route
+                    visit += 1
+                }
             }
-            .toolbar(removing: .sidebarToggle)
-            .navigationSplitViewColumnWidth(min: 320, ideal: 400, max: 480)
-        } detail: {
+            .frame(width: 400)
+            Theme.line.frame(width: 1).ignoresSafeArea()
             NavigationStack {
                 Group {
                     if let selection { RouteView(route: selection) }
-                    else { ContentUnavailableView(L("counter.empty"), systemImage: "storefront", description: Text(L("counter.hint"))) }
+                    else { EmptyNote(L("counter.empty"), icon: "storefront", text: L("counter.hint")).frame(maxHeight: .infinity).screen(L("counter.detail")) }
                 }
-                .noticeBanner()
             }
             .id(visit)
         }
-        .navigationSplitViewStyle(.balanced)
     }
 }
 
@@ -34,7 +33,7 @@ struct CounterWorkspace: View {
 struct CounterView: View {
     @State private var opened: Route?
     var body: some View {
-        CounterList(selected: nil) { opened = $0 }.navigationDestination(item: $opened) { RouteView(route: $0) }.noticeBanner()
+        CounterList(selected: nil) { opened = $0 }.navigationDestination(item: $opened) { RouteView(route: $0) }
     }
 }
 
@@ -49,6 +48,15 @@ enum CounterAction: String, Identifiable, CaseIterable {
         case .handOver: "tray.and.arrow.up"
         case .sell: "cart"
         case .concern: "text.bubble"
+        }
+    }
+    var tone: Tone {
+        switch self {
+        case .register: .good
+        case .takeIn: .primary
+        case .handOver: .scan
+        case .sell: .paper
+        case .concern: .wait
         }
     }
     var permission: String {
@@ -66,9 +74,9 @@ private struct CounterActions: View {
     @Binding var action: CounterAction?
     var body: some View {
         let may = { (p: String) in model.workspace?.snapshot.may(p) == true }
-        Section {
+        Card {
             ForEach(CounterAction.allCases.filter { may($0.permission) }) { item in
-                Button { action = item } label: { Label(L("counter.action.\(item.rawValue)"), systemImage: item.symbol).font(.title3).padding(.vertical, 6) }
+                Button(L("counter.action.\(item.rawValue)"), icon: item.symbol) { action = item }.act(item.tone, .solid).controlSize(.large)
             }
         } footer: { if !may("invoice.write"), !may("cash.sell") { Text(L("counter.noSale")) } }
     }
@@ -92,9 +100,7 @@ extension View {
         }
     }
     /// Auf dem großen iPad braucht ein Formular mit Unterschrift mehr Platz als das übliche Blatt.
-    @ViewBuilder func roomySheet() -> some View {
-        if #available(iOS 18, *) { presentationSizing(.page) } else { self }
-    }
+    func roomySheet() -> some View { presentationSizing(.page) }
 }
 
 /// Suchen, scannen oder mit dem Handscanner schreiben. Scanner senden mit der Eingabetaste.
@@ -108,17 +114,15 @@ struct ScanSearchField: View {
     let onCode: @MainActor (ScannedCode) -> Void
 
     var body: some View {
-        HStack(spacing: 12) {
-            TextField(title, text: $text).focused($hasFocus).autocorrectionDisabled().textInputAutocapitalization(.never).submitLabel(.search)
+        HStack(spacing: 8) {
+            TextField(title, text: $text).textFieldStyle(KitTextFieldStyle()).focused($hasFocus).autocorrectionDisabled().textInputAutocapitalization(.never).submitLabel(.search)
                 .onSubmit {
                     if let code = ScannedCode(text) { onCode(code) }
                     if staysReady { Task { hasFocus = true } }
                 }
-            if !text.isEmpty { Button { text = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(Color.secondary) }.accessibilityLabel(L("action.clear")) }
-            Button { isScanning = true } label: { Image(systemName: "qrcode.viewfinder").font(.title2) }.accessibilityLabel(L("scan.action"))
+            if !text.isEmpty { Button { text = "" } label: { Symbol("xmark") }.iconAct(.neutral).accessibilityLabel(L("action.clear")) }
+            Button { isScanning = true } label: { Symbol("qrcode.viewfinder", size: 24) }.iconAct(.scan).accessibilityLabel(L("scan.action"))
         }
-        .buttonStyle(.borderless)
-        .padding(.vertical, 4)
         .sheet(isPresented: $isScanning) { ScannerView(onCode: onCode) }
     }
 }
@@ -126,16 +130,7 @@ struct ScanSearchField: View {
 private struct RepairLine: View {
     let repair: Repair
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(repair.deviceName).font(.headline).foregroundStyle(Color.primary)
-            Text([repair.partnerName, repair.number].filter { !$0.isEmpty }.joined(separator: " · ")).font(.subheadline).foregroundStyle(Color.secondary)
-            HStack(spacing: 12) {
-                StatusLabel(repair: repair.status)
-                if !repair.storagePlace.isEmpty { Label(repair.storagePlace, systemImage: "archivebox").labelStyle(.compact).font(.caption).foregroundStyle(Color.secondary) }
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .accessibilityElement(children: .combine)
+        ListLine(number: repair.number, title: repair.deviceName, detail: [repair.partnerName, repair.storagePlace].filter { !$0.isEmpty }.joined(separator: " · ")) { StatusLabel(repair: repair.status) }
     }
 }
 
@@ -155,32 +150,31 @@ private struct CounterList: View {
 
     var body: some View {
         let isSearching = text.count >= 2, repairs = model.workspace?.counterRepairs(search: isSearching ? text : "") ?? CounterRepairs()
-        List {
-            Section {
+        Page {
+            Card {
                 ScanSearchField(title: L("counter.search"), text: $search) { code in Task { await look(up: code) } }
                 if isWorking { ProgressView().accessibilityLabel(L("state.loading")) }
             }
             if model.hasUnansweredSale {
-                Section { Button(L("sale.resend"), systemImage: "exclamationmark.arrow.triangle.2.circlepath") { action = .sell } } footer: { Text(L("sale.unanswered")) }
+                Card { Button(L("sale.resend"), icon: "exclamationmark.arrow.triangle.2.circlepath") { action = .sell }.act(.wait, .solid) } footer: { Text(L("sale.unanswered")) }
             }
-            if !hits.isEmpty { Section(L("scan.hits")) { ForEach(hits) { hit in row(hit.route) { hitLine(hit) } } } }
+            if !hits.isEmpty { Card(L("scan.hits")) { ForEach(hits) { hit in row(hit.route) { hitLine(hit) } } } }
             if isSearching {
-                if !customers.isEmpty { Section(L("counter.customers")) { ForEach(customers) { customer in row(.customer(customer)) { customerLine(customer) } } } }
+                if !customers.isEmpty { Card(L("counter.customers")) { ForEach(customers) { customer in row(.customer(customer)) { customerLine(customer) } } } }
                 list(L("counter.openRepairs"), repairs.ready + repairs.today + repairs.others)
-                if customers.isEmpty, hits.isEmpty, repairs.isEmpty, searched == text { Section { Text(L("counter.nothing")).foregroundStyle(Color.secondary) } }
+                if customers.isEmpty, hits.isEmpty, repairs.isEmpty, searched == text { Card { Text(L("counter.nothing")).foregroundStyle(Theme.muted) } }
             } else {
                 CounterActions(action: $action)
-                Section(L("counter.ready")) {
-                    if repairs.ready.isEmpty { Text(L("counter.noneReady")).foregroundStyle(Color.secondary) }
+                Card {
+                    if repairs.ready.isEmpty { Text(L("counter.noneReady")).foregroundStyle(Theme.muted) }
                     ForEach(repairs.ready) { r in row(.repair(r.id)) { RepairLine(repair: r) } }
-                }
+                } header: { CountedTitle(L("counter.ready"), repairs.ready.count) }
                 list(L("counter.today"), repairs.today)
                 list(L("counter.others"), repairs.others)
-                if model.workspace?.snapshot.truncated.repairs == true { Section {} footer: { Text(L("shop.truncated")) } }
+                if model.workspace?.snapshot.truncated.repairs == true { Card { Text(L("shop.truncated")).font(.nx(.footnote)).foregroundStyle(Theme.muted) } }
             }
         }
-        .navigationTitle(L("counter.title"))
-        .navigationBarTitleDisplayMode(.inline)
+        .screen(L("counter.title"))
         .refreshable { await model.sync() }
         .task { await model.sync() }
         .task(id: text) { await findCustomers() }
@@ -188,28 +182,23 @@ private struct CounterList: View {
     }
 
     @ViewBuilder private func list(_ title: String, _ repairs: [Repair]) -> some View {
-        if !repairs.isEmpty { Section(title) { ForEach(repairs) { r in row(.repair(r.id)) { RepairLine(repair: r) } } } }
+        if !repairs.isEmpty { Card { ForEach(repairs) { r in row(.repair(r.id)) { RepairLine(repair: r) } } } header: { CountedTitle(title, repairs.count) } }
     }
     private func row(_ route: Route, @ViewBuilder _ label: () -> some View) -> some View {
         // Sonst verdeckt die Tastatur der Suche die Hälfte der geöffneten Akte
-        Button { UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil); open(route) } label: { label() }
-            .listRowBackground(selected == route ? Theme.accent.opacity(0.14) : nil)
+        Button { UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil); open(route) } label: { label() }.buttonStyle(RowStyle())
             .accessibilityAddTraits(selected == route ? .isSelected : [])
     }
     private func customerLine(_ customer: CounterCustomer) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(customer.name).font(.headline).foregroundStyle(Color.primary)
-            Text([customer.contact, customer.phone, customer.number].filter { !$0.isEmpty }.joined(separator: " · ")).font(.subheadline).foregroundStyle(Color.secondary)
-        }
-        .accessibilityElement(children: .combine)
+        ListLine(number: customer.number, title: customer.name, detail: [customer.contact, customer.phone].filter { !$0.isEmpty }.joined(separator: " · ")) { EmptyView() }
     }
     private func hitLine(_ hit: ScanHit) -> some View {
         Label {
             VStack(alignment: .leading) {
-                Text(hit.name.isEmpty ? L("hit.\(hit.kind.rawValue)") : hit.name).foregroundStyle(Color.primary)
-                Text([L("hit.\(hit.kind.rawValue)"), hit.number].filter { !$0.isEmpty }.joined(separator: " · ")).font(.caption).foregroundStyle(Color.secondary)
+                Text(hit.name.isEmpty ? L("hit.\(hit.kind.rawValue)") : hit.name).foregroundStyle(Theme.ink)
+                Text([L("hit.\(hit.kind.rawValue)"), hit.number].filter { !$0.isEmpty }.joined(separator: " · ")).font(.nx(.caption)).foregroundStyle(Theme.muted)
             }
-        } icon: { Image(systemName: hit.symbol) }
+        } icon: { Symbol(hit.symbol) }
     }
 
     /// Beim Tippen: Kunden nach Name, Rufnummer, Kundennummer oder E-Mail-Adresse
@@ -254,48 +243,34 @@ struct CounterCustomerView: View {
 
     var body: some View {
         if let desk = loaded ?? model.workspace?.desk(of: customer) {
-            List {
-                Section {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(desk.partner.name).font(.title2.bold())
-                        Text(desk.partner.number).foregroundStyle(Color.secondary)
-                    }
-                    .accessibilityElement(children: .combine)
-                    let phone = desk.partner.phone.isEmpty ? customer.phone : desk.partner.phone
+            Page {
+                let phone = desk.partner.phone.isEmpty ? customer.phone : desk.partner.phone
+                DocumentHead(title: desk.partner.name) { EmptyView() } facts: {
+                    LabeledContent(L("partner.number"), value: desk.partner.number)
                     if !phone.isEmpty { LabeledContent(L("partner.phone"), value: phone).textSelection(.enabled) }
                     if !desk.partner.email.isEmpty { LabeledContent(L("partner.email"), value: desk.partner.email).textSelection(.enabled) }
                 }
+                CounterActions(action: $action)
                 if let repairs = desk.repairs {
-                    Section(L("counter.openRepairs")) {
-                        if repairs.isEmpty { Text(L("counter.none")).foregroundStyle(Color.secondary) }
+                    Card(L("counter.openRepairs")) {
+                        if repairs.isEmpty { Text(L("counter.none")).foregroundStyle(Theme.muted) }
                         ForEach(repairs) { r in
                             RouteLink(.repair(r.id)) {
-                                VStack(alignment: .leading, spacing: 4) {
-                                    Text(r.deviceName).font(.headline)
-                                    Text([r.number, r.promisedOn.map { "\(L("repair.promisedOn")) \(Format.day(iso: $0))" } ?? ""].filter { !$0.isEmpty }.joined(separator: " · ")).font(.subheadline).foregroundStyle(Color.secondary)
-                                    StatusLabel(repair: r.status)
-                                }
-                                .accessibilityElement(children: .combine)
+                                ListLine(number: r.number, title: r.deviceName, detail: r.promisedOn.map { "\(L("repair.promisedOn")) \(Format.day(iso: $0))" } ?? "") { StatusLabel(repair: r.status) }
                             }
                         }
                     }
                 }
-                Section(L("counter.openTickets")) {
-                    if desk.open.isEmpty { Text(L("counter.none")).foregroundStyle(Color.secondary) }
+                Card(L("counter.openTickets")) {
+                    if desk.open.isEmpty { Text(L("counter.none")).foregroundStyle(Theme.muted) }
                     ForEach(desk.open) { ticket in
                         RouteLink(.ticket(ticket.id)) {
-                            VStack(alignment: .leading, spacing: 4) {
-                                Text(ticket.title).font(.headline)
-                                Text([ticket.number, L("ticket.status.\(ticket.status)")].filter { !$0.isEmpty }.joined(separator: " · ")).font(.subheadline).foregroundStyle(Color.secondary)
-                            }
-                            .accessibilityElement(children: .combine)
+                            ListLine(number: ticket.number, title: ticket.title) { StatusLabel(ticket: ticket.status) }
                         }
                     }
                 }
-                CounterActions(action: $action)
             }
-            .navigationTitle(desk.partner.name)
-            .navigationBarTitleDisplayMode(.inline)
+            .screen(desk.partner.name)
             .navigationDestination(item: $opened) { RouteView(route: $0) }
             .refreshable { await load() }
             // Nach einer Übertragung kann ein Vorgang dazugekommen oder erledigt sein
@@ -320,27 +295,27 @@ struct ReceivedView: View {
     var body: some View {
         let real = model.workspace?.resolve(id) ?? id
         LocalView(local: model.workspace?.repair(id)) { try await model.api.repair(real) } content: { r in
-            List {
-                Section {
+            Page {
+                Card {
                     VStack(alignment: .leading, spacing: 6) {
                         StatusLabel(L("counter.received"), symbol: "checkmark.circle", color: Theme.good)
-                        Text(r.deviceName).font(.title2.bold())
-                        Text([r.partnerName, r.number].filter { !$0.isEmpty }.joined(separator: " · ")).foregroundStyle(Color.secondary)
+                        Text(r.deviceName).font(.nx(.title2, .semibold))
+                        Text([r.partnerName, r.number].filter { !$0.isEmpty }.joined(separator: " · ")).foregroundStyle(Theme.muted)
                     }
                     .accessibilityElement(children: .combine)
                 }
-                if Reference.isPending(r.id) { Section { PendingLabel() } footer: { Text(L("counter.papersPending")) } }
+                if Reference.isPending(r.id) { Card { PendingLabel() } footer: { Text(L("counter.papersPending")) } }
                 else {
-                    Section {
-                        NavigationLink { DocumentView(title: L("repair.intakePaper")) { try await model.api.repairPaper(r.id, "intake") } } label: { Label(L("repair.intakePaper"), systemImage: "doc.text") }
-                        NavigationLink { DocumentView(title: L("repair.label")) { try await model.api.repairLabel(r.id) } } label: { Label(L("repair.label"), systemImage: "tag") }
+                    Card {
+                        PushLink { DocumentView(title: L("repair.intakePaper")) { try await model.api.repairPaper(r.id, "intake") } } label: { Label(L("repair.intakePaper"), icon: "doc.text") }
+                        PushLink { DocumentView(title: L("repair.label")) { try await model.api.repairLabel(r.id) } } label: { Label(L("repair.label"), icon: "tag") }
                     } header: { Text(L("repair.papers")) } footer: { Text(L("counter.printHint")) }
                 }
-                Section { RouteLink(.repair(r.id)) { Label(L("counter.toRepair"), systemImage: "stethoscope") } }
+                Card { RouteLink(.repair(r.id)) { Label(L("counter.toRepair"), icon: "stethoscope") } }
             }
         }
-        .navigationTitle(L("shop.takeInTitle"))
-        .navigationBarTitleDisplayMode(.inline)
+        .screen(L("shop.takeInTitle"))
+
     }
 }
 
@@ -358,17 +333,15 @@ private struct CollectView: View {
         else {
             let ready = (model.workspace?.counterRepairs(search: search).ready ?? []).filter { customer == nil || $0.partnerId == customer }
             NavigationStack {
-                List {
-                    Section { ScanSearchField(title: L("counter.collectSearch"), text: $search, onCode: scanned) }
-                    Section(L("counter.ready")) {
-                        if ready.isEmpty { Text(L("counter.noneReady")).foregroundStyle(Color.secondary) }
-                        ForEach(ready) { r in Button { choose(r) } label: { RepairLine(repair: r) } }
+                Page {
+                    Card { ScanSearchField(title: L("counter.collectSearch"), text: $search, onCode: scanned) }
+                    Card(L("counter.ready")) {
+                        if ready.isEmpty { Text(L("counter.noneReady")).foregroundStyle(Theme.muted) }
+                        ForEach(ready) { r in Button { choose(r) } label: { RepairLine(repair: r) }.buttonStyle(RowStyle()) }
                     }
                 }
-                .navigationTitle(L("counter.action.handOver"))
-                .navigationBarTitleDisplayMode(.inline)
-                .toolbar { ToolbarItem(placement: .cancellationAction) { Button(L("action.cancel")) { dismiss() } } }
-                .noticeBanner()
+                .screen(L("counter.action.handOver"), leading: .cancel)
+
             }
         }
     }
@@ -413,8 +386,8 @@ private struct CounterSaleView: View {
     }
 
     var body: some View {
-        Form {
-            if waits { Section { Text(L("sale.unanswered")) } }
+        Page {
+            if waits { Card { Text(L("sale.unanswered")) } }
             else {
                 articles
                 if !sale.items.isEmpty { cart }
@@ -440,66 +413,65 @@ private struct CounterSaleView: View {
     }
 
     private var articles: some View {
-        Section {
+        Card {
             ScanSearchField(title: L("sale.search"), text: $search, staysReady: true) { code in Task { await add(code) } }
             if isWorking { ProgressView().accessibilityLabel(L("state.loading")) }
             ForEach(suggestions) { p in
                 Button { add(p) } label: {
-                    VStack(alignment: .leading, spacing: 2) { Text(p.name).foregroundStyle(Color.primary); Text(p.number).font(.caption).foregroundStyle(Color.secondary) }.accessibilityElement(children: .combine)
-                }
+                    VStack(alignment: .leading, spacing: 2) { Text(p.name).foregroundStyle(Theme.ink); Text(p.number).font(.nx(.caption)).foregroundStyle(Theme.muted) }.accessibilityElement(children: .combine)
+                }.buttonStyle(RowStyle())
             }
         } header: { Text(L("sale.articles")) } footer: { Text(L("sale.searchHint")) }
     }
 
     private var cart: some View {
-        Section(L("sale.cart")) {
+        Card(L("sale.cart")) {
             ForEach($sale.items) { $item in
                 VStack(alignment: .leading, spacing: 8) {
                     HStack(alignment: .firstTextBaseline) {
-                        VStack(alignment: .leading, spacing: 2) { Text(item.product.name).font(.headline); Text(item.product.number).font(.caption).foregroundStyle(Color.secondary) }.accessibilityElement(children: .combine)
+                        VStack(alignment: .leading, spacing: 2) { Text(item.product.name).font(.nx(.headline)); Text(item.product.number).font(.nx(.caption)).foregroundStyle(Theme.muted) }.accessibilityElement(children: .combine)
                         Spacer()
-                        Button(role: .destructive) { sale.items.removeAll { $0.id == item.id } } label: { Image(systemName: "trash") }.accessibilityLabel(L("sale.remove", item.product.name))
+                        Button(role: .destructive) { sale.items.removeAll { $0.id == item.id } } label: { Symbol("trash") }.iconAct(.bad).accessibilityLabel(L("sale.remove", item.product.name))
                     }
                     if item.product.tracking == .serial {
-                        if item.serials.isEmpty { Label(L("sale.gap.serials"), systemImage: "barcode").labelStyle(.compact).font(.subheadline).foregroundStyle(Theme.wait) }
+                        if item.serials.isEmpty { Label(L("sale.gap.serials"), icon: "barcode").labelStyle(.compact).font(.nx(.subheadline)).foregroundStyle(Theme.wait) }
                         ForEach(item.serials, id: \.self) { serial in
                             HStack {
                                 Text(serial).monospaced()
                                 Spacer()
-                                Button { item.serials.removeAll { $0 == serial } } label: { Image(systemName: "minus.circle") }.accessibilityLabel(L("sale.remove", serial))
+                                Button { item.serials.removeAll { $0 == serial } } label: { Symbol("minus.circle") }.iconAct(.neutral).accessibilityLabel(L("sale.remove", serial))
                             }
                         }
                     } else {
                         HStack {
-                            TextField(L("material.quantity"), text: $item.quantity).keyboardType(.decimalPad).textFieldStyle(.roundedBorder).frame(maxWidth: 110).accessibilityLabel(L("material.quantity"))
-                            Text(item.product.unit).foregroundStyle(Color.secondary)
+                            TextField(L("material.quantity"), text: $item.quantity).keyboardType(.decimalPad).frame(maxWidth: 110).accessibilityLabel(L("material.quantity"))
+                            Text(item.product.unit).foregroundStyle(Theme.muted)
                             Spacer()
-                            Stepper(L("material.quantity"), onIncrement: { sale.step(item.id, by: 1) }, onDecrement: { sale.step(item.id, by: -1) }).labelsHidden()
+                            Nudge(title: item.product.name) { sale.step(item.id, by: -1) } onPlus: { sale.step(item.id, by: 1) }
                         }
                     }
                 }
-                .buttonStyle(.borderless)
             }
         }
     }
 
     @ViewBuilder private var buyer: some View {
-        Section(L("intake.who")) {
-            Picker(L("intake.who"), selection: $sale.buyer) {
+        Card(L("intake.who")) {
+            Choice(L("intake.who"), selection: $sale.buyer) {
                 Text(L("sale.anonymous")).tag(SaleDraft.Buyer.none)
                 Text(L("intake.known")).tag(SaleDraft.Buyer.known)
                 if mayCreate { Text(L("intake.new")).tag(SaleDraft.Buyer.new) }
             }
-            .pickerStyle(.segmented)
-            if sale.buyer == .known { NavigationLink { PartnerPicker(selection: $sale.partner) } label: { LabeledContent(L("capture.choosePartner"), value: sale.partner?.name ?? L("capture.choose")) } }
-            if needsCustomer { Label(L("sale.needsCustomer"), systemImage: "person.crop.circle.badge.exclamationmark").labelStyle(.compact).foregroundStyle(Theme.wait) }
+            .choiceLook(.tabs)
+            if sale.buyer == .known { PushLink { PartnerPicker(selection: $sale.partner) } label: { LabeledContent(L("capture.choosePartner"), value: sale.partner?.name ?? L("capture.choose")) } }
+            if needsCustomer { Label(L("sale.needsCustomer"), icon: "person.crop.circle.badge.exclamationmark").labelStyle(.compact).foregroundStyle(Theme.wait) }
         }
         if sale.buyer == .new { WalkInFields(walkIn: $sale.walkIn, known: known) { (sale.partner, sale.buyer) = ($0, .known) } }
     }
 
     private var payment: some View {
-        Section {
-            Picker(L("sale.payment"), selection: $sale.payment) { ForEach(SaleDraft.Payment.allCases, id: \.self) { Text(L("sale.payment.\($0.rawValue)")).tag($0) } }.pickerStyle(.inline).labelsHidden()
+        Card {
+            Choice(L("sale.payment"), selection: $sale.payment) { ForEach(SaleDraft.Payment.allCases, id: \.self) { Text(L("sale.payment.\($0.rawValue)")).tag($0) } }.choiceLook(.list)
         } header: { Text(L("sale.payment")) } footer: {
             VStack(alignment: .leading, spacing: 6) {
                 if sale.payment == .card { Text(L("sale.cardHint")) }
@@ -509,19 +481,19 @@ private struct CounterSaleView: View {
     }
 
     private var totals: some View {
-        Section(L("sale.total")) {
+        Card(L("sale.total")) {
             if let preview, previewed == sale.previewBody {
                 ForEach(Array(preview.items.enumerated()), id: \.offset) { _, item in
                     LabeledContent { Text(Format.euro(item.netAmount)).monospacedDigit() } label: { Text(item.name); Text("\(Quantity.display(item.quantity)) \(item.unit) × \(Format.euro(item.unitPrice))") }
                 }
                 LabeledContent(L("sale.net"), value: Format.euro(preview.totals.net))
                 LabeledContent(L("sale.tax"), value: Format.euro(preview.totals.tax))
-                LabeledContent(L("sale.gross"), value: Format.euro(preview.totals.gross)).font(.title2.bold())
+                LabeledContent(L("sale.gross"), value: Format.euro(preview.totals.gross)).font(.nx(.title2, .semibold))
             } else if let problem {
-                Label(problem, systemImage: "exclamationmark.circle").labelStyle(.compact).foregroundStyle(Theme.bad)
-                Button(L("action.retry")) { attempt += 1 }
+                Label(problem, icon: "exclamationmark.circle").labelStyle(.compact).foregroundStyle(Theme.bad)
+                Button(L("action.retry")) { attempt += 1 }.act()
             } else if sale.previewBody != nil { ProgressView().accessibilityLabel(L("state.loading")) }
-            if let gap = sale.gap { Text(L("sale.gap.\(gap.rawValue)")).foregroundStyle(Color.secondary) }
+            if let gap = sale.gap { Text(L("sale.gap.\(gap.rawValue)")).foregroundStyle(Theme.muted) }
         }
     }
 
@@ -572,27 +544,27 @@ struct SoldView: View {
     let result: SaleResult
     var body: some View {
         let title = result.number ?? L("sale.draft")
-        List {
-            Section {
+        Page {
+            Card {
                 VStack(alignment: .leading, spacing: 6) {
                     StatusLabel(L(result.isIssued ? "sale.issued" : "sale.draft"), symbol: result.isIssued ? "checkmark.circle" : "doc.badge.ellipsis", color: result.isIssued ? Theme.good : Theme.wait)
-                    Text(Format.euro(result.totals.gross)).font(.title.bold())
-                    Text([result.partnerName, result.number ?? ""].filter { !$0.isEmpty }.joined(separator: " · ")).foregroundStyle(Color.secondary)
+                    Text(Format.euro(result.totals.gross)).font(.nx(.title, .semibold))
+                    Text([result.partnerName, result.number ?? ""].filter { !$0.isEmpty }.joined(separator: " · ")).foregroundStyle(Theme.muted)
                 }
                 .accessibilityElement(children: .combine)
             }
             if !result.isIssued {
-                Section(L("sale.draftTitle")) {
+                Card(L("sale.draftTitle")) {
                     if let reason = result.reason { Text(([reason.message] + reason.details).joined(separator: " ")) }
-                    Text(L("sale.draftHint")).foregroundStyle(Color.secondary)
+                    Text(L("sale.draftHint")).foregroundStyle(Theme.muted)
                 }
             }
-            Section {
-                NavigationLink { DocumentView(title: title) { try await model.api.invoicePaper(result.invoiceId) } } label: { Label(L(result.isIssued ? "sale.showInvoice" : "sale.showDraft"), systemImage: "doc.text") }
+            Card {
+                PushLink { DocumentView(title: title) { try await model.api.invoicePaper(result.invoiceId) } } label: { Label(L(result.isIssued ? "sale.showInvoice" : "sale.showDraft"), icon: "doc.text") }
             } footer: { if result.isIssued { Text(L("counter.printHint")) } }
         }
-        .navigationTitle(L("sale.done"))
-        .navigationBarTitleDisplayMode(.inline)
+        .screen(L("sale.done"))
+
     }
 }
 
@@ -618,14 +590,14 @@ private struct ConcernView: View {
     var body: some View {
         let mayCreate = model.workspace?.snapshot.may("partner.walkin") == true || model.workspace?.snapshot.may("partner.write") == true
         let isFilled = { (s: String) in !s.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
-        Form {
-            Section {
-                if mayCreate { Picker(L("intake.who"), selection: $isNew) { Text(L("intake.known")).tag(false); Text(L("intake.new")).tag(true) }.pickerStyle(.segmented) }
-                if !isNew { NavigationLink { PartnerPicker(selection: $partner) } label: { LabeledContent(L("capture.choosePartner"), value: partner?.name ?? L("capture.choose")) } }
+        Page {
+            Card {
+                if mayCreate { Choice(L("intake.who"), selection: $isNew) { Text(L("intake.known")).tag(false); Text(L("intake.new")).tag(true) }.choiceLook(.tabs) }
+                if !isNew { PushLink { PartnerPicker(selection: $partner) } label: { LabeledContent(L("capture.choosePartner"), value: partner?.name ?? L("capture.choose")) } }
             }
             if isNew { WalkInFields(walkIn: $walkIn, known: known) { partner = $0; isNew = false } }
-            Section {
-                Picker(L("ticket.type"), selection: $type) { Text(L("ticket.type.request")).tag("request"); Text(L("ticket.type.incident")).tag("incident") }
+            Card {
+                Choice(L("ticket.type"), selection: $type) { Text(L("ticket.type.request")).tag("request"); Text(L("ticket.type.incident")).tag("incident") }
                 Field(L("counter.concernTitle"), text: $title)
                 Field(L("capture.description"), text: $text, axis: .vertical).lineLimit(3...10)
             }
