@@ -71,8 +71,16 @@ test("Auftrag anlegen, planen, abarbeiten und Leistungsnachweis bestätigen", as
   await expect(plan).toBeHidden();
   await expect(page.getByText(german(day, "20:00")).first()).toBeVisible();
 
+  // Telefonische Zusage des Kunden festhalten
+  await page.getByRole("button", { name: "Termin bestätigen" }).click();
+  const answer = page.getByRole("dialog").filter({ visible: true });
+  await answer.getByRole("textbox").first().fill("Helena Voss");
+  await answer.getByRole("button", { name: "Sichern" }).click();
+  await expect(answer).toBeHidden();
+  await expect(page.getByText(/Helena Voss/).filter({ visible: true }).first()).toBeVisible();
+
   // Pflichtpunkte müssen erledigt sein
-  await headerAction(page, "Arbeit beginnen");
+  await headerAction(page, "In Arbeit setzen");
   await saved(page);
   for (const item of ["Datensicherung geprüft", "Updates eingespielt"]) {
     const box = page.getByRole("checkbox", { name: new RegExp(item) });
@@ -112,6 +120,56 @@ test("Auftrag anlegen, planen, abarbeiten und Leistungsnachweis bestätigen", as
   expect(problems.get(page)!.filter((p) => !p.startsWith("409"))).toEqual([]);
 });
 
+test("Arbeit am Ticket oben starten und beenden", async ({ page }) => {
+  test.setTimeout(60_000);
+  await login(page, "technik@nordlicht.example");
+  const end = page.locator(".nxHeader").getByRole("button", { name: /^(Arbeit|Anfahrt) beenden$/ });
+  const { value } = await (await page.request.get("/odata/v4/Tickets?$filter=Status eq 'in_progress' or Status eq 'new'&$top=1")).json() as { value: { ID: string }[] };
+  await page.goto(`/#/tickets/${value[0]!.ID}`);
+  await page.waitForLoadState("networkidle");
+  // Reste eines abgebrochenen Laufs beenden
+  if (((await (await page.request.get("/api/v1/time/timer")).json()) as { active: unknown }).active) { await end.click(); await expect(end).toBeHidden(); }
+  const title = page.locator(".sapFDynamicPageTitle").filter({ visible: true });
+  const begin = title.getByRole("button", { name: "Arbeit starten" }), stop = title.getByRole("button", { name: "Arbeit beenden" });
+  await begin.click();
+  await expect(stop).toBeVisible();
+  await expect(end).toBeVisible();
+  await expect(begin).toBeHidden();
+  await stop.click();
+  await expect(stop).toBeHidden();
+  await expect(end).toBeHidden();
+  await begin.click();
+  await end.click();
+  await expect(stop).toBeHidden();
+  await expectClean(page);
+});
+
+test("Eine Höhe: Zellen einer Zeile beginnen auf derselben Linie", async ({ page }) => {
+  await login(page, "inhaber@nordlicht.example");
+  for (const route of ["finance/open-items", "tickets", "purchase/orders"]) {
+    await page.goto(`/#/${route}`);
+    await expect(page.locator("tr.sapMListTblRow").filter({ visible: true }).first()).toBeVisible();
+    await page.waitForLoadState("networkidle");
+    // Größter Abstand zwischen den ersten Textzeilen der Zellen, je Zeile; Schaltflächen haben ihr eigenes Polster
+    const worst = await page.locator("tr.sapMListTblRow").filter({ visible: true }).evaluateAll((rows) => Math.max(...rows.map((row) => {
+      const lines = [...row.querySelectorAll(":scope > .sapMListTblCell")].flatMap((cell) => {
+        const texts = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT);
+        for (let node = texts.nextNode(); node; node = texts.nextNode()) {
+          if (!node.textContent?.trim() || node.parentElement!.closest(".sapMBtn, .sapUiInvisibleText, .sapUiPseudoInvisibleText")) continue;
+          const range = document.createRange();
+          range.selectNodeContents(node);
+          const box = range.getClientRects()[0];
+          if (box && box.width > 1) return [(box.top + box.bottom) / 2];
+        }
+        return [];
+      });
+      return lines.length ? Math.max(...lines) - Math.min(...lines) : 0;
+    })));
+    expect(worst, route).toBeLessThanOrEqual(2);
+  }
+  await expectClean(page);
+});
+
 test("Timer läuft in der Kopfleiste und Zeiten lassen sich korrigieren und freigeben", async ({ page }) => {
   test.setTimeout(90_000);
   await login(page, "inhaber@nordlicht.example");
@@ -119,8 +177,8 @@ test("Timer läuft in der Kopfleiste und Zeiten lassen sich korrigieren und frei
   await timer.click();
   const panel = dialog(page, "Zeiterfassung");
   // Reste eines abgebrochenen Laufs beenden
-  await expect(panel.getByRole("button", { name: /^(Arbeit starten|Stoppen)$/ })).toBeVisible();
-  if (await panel.getByRole("button", { name: "Stoppen" }).isVisible()) { await panel.getByRole("button", { name: "Stoppen" }).click(); await expect(panel).toBeHidden(); await timer.click(); }
+  await expect(panel.getByRole("button", { name: /^(Arbeit starten|Arbeit beenden)$/ })).toBeVisible();
+  if (await panel.getByRole("button", { name: "Arbeit beenden" }).isVisible()) { await panel.getByRole("button", { name: "Arbeit beenden" }).click(); await expect(panel).toBeHidden(); await timer.click(); }
   const work = unique("Büro");
   await fill(panel, "Tätigkeit", work);
   await panel.getByRole("button", { name: "Arbeit starten" }).click();
@@ -133,7 +191,7 @@ test("Timer läuft in der Kopfleiste und Zeiten lassen sich korrigieren und frei
   await expect(panel.getByRole("button", { name: "Fortsetzen" })).toBeFocused();
   await accessible(page);
   await panel.getByRole("button", { name: "Fortsetzen" }).click();
-  await panel.getByRole("button", { name: "Stoppen" }).click();
+  await panel.getByRole("button", { name: "Arbeit beenden" }).click();
   await expect(panel).toBeHidden();
 
   await page.goto("/#/times");

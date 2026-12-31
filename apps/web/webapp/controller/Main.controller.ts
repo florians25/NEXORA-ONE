@@ -1,3 +1,4 @@
+import type Button from "sap/m/Button";
 import type { Button$PressEvent } from "sap/m/Button";
 import type { MenuItem$PressEvent } from "sap/m/MenuItem";
 import type Menu from "sap/m/Menu";
@@ -21,6 +22,7 @@ import { clearDrafts } from "../service/drafts";
 import BaseController from "./BaseController";
 import NotificationCenter from "./NotificationCenter";
 import PhoneLine from "./PhoneLine";
+import { stopWork } from "../service/stopWork";
 import TimerPanel from "./TimerPanel";
 
 const CLOSED_GROUPS = "nexora.nav.closed";
@@ -205,6 +207,8 @@ export default class Main extends BaseController {
 		const hit = await resolveScan(q).catch(() => undefined);
 		if (hit) this.router().navTo(scanRoute(hit.type), { id: hit.id }); else this.router().navTo("search", { "?query": { q: q.slice(0, 100) } });
 	}
+	/** Lief die Zeit ungewöhnlich lange, fragt das Bedienfeld erst nach dem wirklichen Ende */
+	onStopWork() { if (this.json("timer").getProperty("/active/forgotten")) void this.timerPanel?.open(this.byId("timer") as Button); else void stopWork(this); }
 	onTimer(event: Button$PressEvent) { void this.timerPanel?.open(event.getSource()); }
 	async onUserMenu(event: Button$PressEvent) {
 		const button = event.getSource();

@@ -150,6 +150,9 @@ export function openRecord(owner: BaseController, options: RecordOptions): Promi
 			...(f.scan ? [new ScanButton({ text: text("scan.open"), press: () => void scanInto(owner, () => (model.getProperty(`/${f.name}`) as string) ?? "", (value) => model.setProperty(`/${f.name}`, value)) })] : [])];
 	});
 
+	// Auswahllisten und Vorschläge gehören der Maske, nicht dem Datensatz: der Server lehnt unbekannte Angaben ab
+	const values = (): Values => Object.fromEntries(Object.entries(model.getData() as Values).filter(([key]) => !["options", "partners", "products"].includes(key) || options.fields.some((f) => f.name === key)));
+
 	return new Promise((resolve) => {
 		let saved = false;
 		const act = async (action: () => Promise<unknown>) => {
@@ -164,7 +167,7 @@ export function openRecord(owner: BaseController, options: RecordOptions): Promi
 			columnsXL: columns ? Math.min(Math.max(groups, 2), 3) : 1, columnsL: columns ? 2 : 1, columnsM: columns ? 2 : 1, content
 		});
 		const buttons = [
-			new Button({ text: options.saveText ?? text("save"), type: "Emphasized", press: () => void act(() => options.save(model.getData() as Values, model)) }),
+			new Button({ text: options.saveText ?? text("save"), type: "Emphasized", press: () => void act(() => options.save(values(), model)) }),
 			...(options.remove ? [new Button({ text: options.remove.text, press: () => void act(options.remove!.action) })] : []),
 			new Button({ text: text("cancel"), press: () => dialog.close() })
 		];

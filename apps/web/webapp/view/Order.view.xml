@@ -6,8 +6,9 @@
 			<f:heading><HBox renderType="Bare" alignItems="Center" class="tkTitle"><Avatar src="sap-icon://wrench" displaySize="Custom" customDisplaySize="2rem" displayShape="Square" backgroundColor="Accent6" decorative="true"/><Text class="tkNumber" wrapping="false" text="{o>/Number}"/><Title id="title" text="{o>/Title}" level="H1" wrapping="true"/></HBox></f:heading>
 			<f:snappedContent><ObjectStatus id="statusSmall" inverted="true" text="{path: 'o>/Status', formatter: '.of.status'}" state="{path: 'o>/Status', formatter: '.of.statusState'}"/></f:snappedContent>
 			<f:actions>
-				<Button id="track" text="{i18n>timer.startWork}" icon="sap-icon://media-play" type="Emphasized" press=".onTrack" app:kind="work" visible="{= !!${o>/mayTrack} }"/>
-				<Button id="travel" text="{i18n>timer.startTravel}" icon="sap-icon://car-rental" press=".onTrack" app:kind="travel" visible="{= !!${o>/mayTrack} &amp;&amp; ${o>/Type} !== 'remote' }"/>
+				<Button id="stopWork" text="{= ${timer>/active/kind} === 'travel' ? ${i18n>timer.stopTravel} : ${i18n>timer.stop} }" icon="sap-icon://stop" type="Reject" press=".onStopWork" visible="{= !!${timer>/active} &amp;&amp; ${timer>/active/orderId} === ${o>/ID} }"><layoutData><OverflowToolbarLayoutData priority="NeverOverflow"/></layoutData></Button>
+				<Button id="track" text="{i18n>timer.startWork}" icon="sap-icon://media-play" type="Emphasized" press=".onTrack" app:kind="work" visible="{= !!${o>/mayTrack} &amp;&amp; !(!!${timer>/active} &amp;&amp; ${timer>/active/orderId} === ${o>/ID} &amp;&amp; ${timer>/active/kind} === 'work') }"/>
+				<Button id="travel" text="{i18n>timer.startTravel}" icon="sap-icon://car-rental" press=".onTrack" app:kind="travel" visible="{= !!${o>/mayTrack} &amp;&amp; !(!!${timer>/active} &amp;&amp; ${timer>/active/orderId} === ${o>/ID}) &amp;&amp; ${o>/Type} !== 'remote' }"/>
 				<Button id="plan" text="{i18n>appt.plan}" icon="sap-icon://appointment" press=".onPlan" visible="{= !!${o>/mayPlan} }"/>
 				<Button id="toCompleted" text="{i18n>order.do.completed}" press=".onStatus" app:to="completed" visible="{= !!${o>/can/completed} }"/>
 				<Button id="toProgress" text="{= ${o>/reopen} ? ${i18n>order.do.reopen} : ${i18n>order.do.in_progress} }" press=".onStatus" app:to="in_progress" visible="{= !!${o>/can/in_progress} }"/>

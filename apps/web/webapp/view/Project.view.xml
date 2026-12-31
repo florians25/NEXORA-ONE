@@ -10,7 +10,8 @@
 				<Button id="useTemplate" text="{i18n>prj.template.use}" type="Emphasized" press=".onCopy" visible="{= !!${session>/can/project_write} &amp;&amp; !!${p>/template} }"/>
 				<Button id="edit" text="{i18n>edit}" press=".onEdit" visible="{= !!${p>/mayWrite} }"/>
 				<Button id="health" text="{i18n>prj.do.health}" press=".onHealth" visible="{= !!${p>/mayWrite} &amp;&amp; ${p>/status} === 'active' }"/>
-				<Button id="track" text="{i18n>timer.start}" icon="sap-icon://media-play" press=".onTrackProject" visible="{= !!${session>/can/time_track} &amp;&amp; ${p>/status} === 'active' }"/>
+				<Button id="stopWork" text="{= ${timer>/active/kind} === 'travel' ? ${i18n>timer.stopTravel} : ${i18n>timer.stop} }" icon="sap-icon://stop" type="Reject" press=".onStopWork" visible="{= !!${timer>/active} &amp;&amp; ${timer>/active/projectId} === ${p>/head/ID} }"><layoutData><OverflowToolbarLayoutData priority="NeverOverflow"/></layoutData></Button>
+				<Button id="track" text="{i18n>timer.start}" icon="sap-icon://media-play" press=".onTrackProject" visible="{= !!${session>/can/time_track} &amp;&amp; ${p>/status} === 'active' &amp;&amp; !(!!${timer>/active} &amp;&amp; ${timer>/active/projectId} === ${p>/head/ID}) }"/>
 				<Button id="more" text="{i18n>prj.do.more}" icon="sap-icon://slim-arrow-down" iconFirst="false" press=".onMore" ariaHasPopup="Menu" visible="{= !!${session>/can/project_write} }"/>
 			</f:actions>
 		</f:DynamicPageTitle></f:title>

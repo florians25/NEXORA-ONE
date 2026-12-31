@@ -34,6 +34,7 @@ export default class TicketWork extends OrderBase {
 	private async load(ticketId: string) {
 		if (ticketId !== this.ticketId) { this.json("work").setProperty("/orders", []); this.json("times").setData({ value: [], totals: {} }); }
 		this.ticketId = ticketId;
+		this.json("work").setProperty("/ticketId", ticketId);
 		try {
 			if (this.showsTimes()) {
 				const times = await request<object>("GET", `${R}/time-entries?ticketId=${ticketId}`);

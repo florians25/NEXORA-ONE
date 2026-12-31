@@ -6,6 +6,7 @@ import orderFormatter from "../model/orderFormatter";
 import type { Order, TimeEntry, TimeSegment } from "../model/orderTypes";
 import { ApiError, request } from "../service/Api";
 import { bookingTargets, targetOf, type BookingTarget } from "../service/bookingTargets";
+import { stopWork } from "../service/stopWork";
 import Timer, { newId, type TimerTarget } from "../service/Timer";
 import BaseController from "./BaseController";
 import { openRecord, toInstant, toLocal, type Option, type Values } from "./RecordDialog";
@@ -40,6 +41,8 @@ export default abstract class OrderBase extends BaseController {
 	protected track(target: TimerTarget): Promise<boolean> {
 		return this.run(async () => { await this.timer().start(target); MessageToast.show(this.text("timer.started")); });
 	}
+
+	onStopWork() { void stopWork(this); }
 
 	// ── Auftrag ──
 	/** Liefert die ID des gesicherten Auftrags */

@@ -1,6 +1,6 @@
 import { expect, test, type Browser } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
-import { expectClean, heading, internal, login, portalLogin, unique, watch, mask, choose, openSection, popinRules } from "./helpers.ts";
+import { headerAction, expectClean, heading, internal, login, portalLogin, unique, watch, mask, choose, openSection, popinRules } from "./helpers.ts";
 
 watch();
 const second = async (browser: Browser) => (await browser.newContext({ locale: "de-DE" })).newPage();
@@ -25,7 +25,7 @@ test("Portal bis Lösung: Kunde meldet, Technik antwortet und löst, Kunde best�
   await login(tech, "technik@nordlicht.example");
   await tech.goto(url);
   await tech.getByRole("button", { name: "Bearbeitung starten" }).click();
-  await expect(tech.getByRole("button", { name: "Warten", exact: true })).toBeVisible();
+  await expect(tech.getByRole("button", { name: "Lösen", exact: true })).toBeVisible();
   await openSection(tech, "Verlauf");
   await tech.getByRole("option", { name: "Interne Notiz" }).click();
   await tech.getByRole("textbox", { name: "Interne Notiz" }).fill("Grafiktreiber verdächtig");
@@ -75,14 +75,14 @@ test("Service Desk: Ticket für Kunden anlegen, filtern, warten, veralteten Stan
   await login(other, "technik@nordlicht.example");
   await other.goto(page.url());
   await other.getByRole("button", { name: "Bearbeitung starten" }).click();
-  await expect(other.getByRole("button", { name: "Warten", exact: true })).toBeVisible();
+  await expect(other.getByRole("button", { name: "Lösen", exact: true })).toBeVisible();
 
   // Der erste Benutzer hat noch den alten Stand vor sich
   await page.getByRole("button", { name: "Bearbeitung starten" }).click();
   await expect(page.getByRole("alertdialog")).toContainText("von jemand anderem geändert");
   await page.getByRole("alertdialog").getByRole("button", { name: "Schließen" }).click();
-  await page.getByRole("button", { name: "Warten", exact: true }).click();
-  await mask(page).getByRole("button", { name: "Warten", exact: true }).click();
+  await headerAction(page, "Warten");
+  await page.locator("[id$='--saveStatus']").click();
   await expect(page.getByText("Wartet auf Kunden").filter({ visible: true }).first()).toBeVisible();
   await expect(page.getByText("Angehalten").filter({ visible: true }).first()).toBeVisible();
 

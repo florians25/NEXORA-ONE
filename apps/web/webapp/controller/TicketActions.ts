@@ -1,7 +1,10 @@
 import type Dialog from "sap/m/Dialog";
 import MessageBox from "sap/m/MessageBox";
 import MessageToast from "sap/m/MessageToast";
+import type UIComponent from "sap/ui/core/UIComponent";
 import { ApiError, request } from "../service/Api";
+import { stopWork } from "../service/stopWork";
+import Timer from "../service/Timer";
 import TicketFormController from "./TicketFormController";
 
 /** Diese Wechsel brauchen keine weiteren Angaben. */
@@ -13,6 +16,10 @@ export interface TicketRef { ID: string; Type: string; Status: string; "@odata.e
  * @namespace nexora.web.controller
  */
 export default abstract class TicketActions extends TicketFormController {
+	/** Arbeitszeit direkt am Ticket; läuft woanders etwas, wird gewechselt */
+	onTrack() { void this.run(async () => { await Timer.of(this.getOwnerComponent() as UIComponent).start({ taskId: this.json("t").getProperty("/ID") as string, kind: "work" }); MessageToast.show(this.text("timer.started")); }); }
+	onStopWork() { void stopWork(this); }
+
 	private changing: TicketRef;
 	/** Nach einem Wechsel oder wenn der angezeigte Stand veraltet ist */
 	protected abstract ticketChanged(id: string): Promise<void>;

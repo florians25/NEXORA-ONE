@@ -33,6 +33,10 @@
 					icon="{= !${timer>/active} ? 'sap-icon://media-play' : ${timer>/active/paused} ? 'sap-icon://media-pause' : 'sap-icon://history' }">
 					<layoutData><OverflowToolbarLayoutData priority="NeverOverflow"/></layoutData>
 				</Button>
+				<Button id="stopWork" press=".onStopWork" type="Transparent" icon="sap-icon://stop" class="nxStopWork" visible="{= !!${timer>/active} }" tooltip="{= ${timer>/active/kind} === 'travel' ? ${i18n>timer.stopTravel} : ${i18n>timer.stop} }"
+					text="{= ${layout>/narrow} ? '' : ${timer>/active/kind} === 'travel' ? ${i18n>timer.stopTravel} : ${i18n>timer.stop} }">
+					<layoutData><OverflowToolbarLayoutData priority="NeverOverflow"/></layoutData>
+				</Button>
 				<core:InvisibleText id="timerLabel" text="{i18n>timer.title}"/>
 				<Button id="user" icon="sap-icon://customer" type="Transparent" press=".onUserMenu" tooltip="{i18n>userMenu}" ariaHasPopup="Menu">
 					<layoutData><OverflowToolbarLayoutData priority="NeverOverflow"/></layoutData>

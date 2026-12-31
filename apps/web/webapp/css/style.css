@@ -563,7 +563,7 @@ button.nxKpi:focus-visible { outline: 2px solid var(--sapContent_FocusColor); ou
 .nxMask .sapUiFormCLElement.sapUiFormCLElement > .sapUiFormElementLbl { flex: 0 0 100%; text-align: start !important; justify-content: flex-start !important; }
 .nxMask.nxMask .sapUiFormCLElement.sapUiFormCLElement > .sapUiFormElementLbl.sapUiFormElementLbl .sapMLabel.sapMLabel, .nxMask.nxMask .sapUiFormCLElement.sapUiFormCLElement > .sapUiFormElementLbl.sapUiFormElementLbl .sapMLabel .sapMLabelInner.sapMLabelInner { text-align: start !important; justify-content: flex-start !important; }
 .nxMask .sapUiFormCLElement.sapUiFormCLElement > *:has(> .sapMBtn, > .sapUiFup) { flex: 0 0 auto; }
-.nxMask .sapUiFormCLElement.sapUiFormCLElement > *:has(> .sapMCb) { flex: 0 1 auto; }
+.nxMask .sapUiFormCLElement.sapUiFormCLElement > *:has(> .sapMCb, > .sapMFlexItem > .sapMCb) { flex: 0 1 auto; }
 .nxMask .sapUiFormCLElement :is(.sapMBtn, .sapUiFup) { width: auto !important; }
 .nxMask .purEditor { margin: 0 !important; }
 .nxMask .purEditor > .sapMTitle { font-size: 1rem; font-weight: 700; }
@@ -990,3 +990,31 @@ li[data-total]:has(> .sapTntNLITwoClickAreas > a[aria-expanded])::after { top: 0
 .nxNoteRow { gap: .5rem; align-items: flex-start; }
 .nxNoteRow > .sapMTextArea { flex: 1 1 auto; }
 .nxNoteItem { padding: .5rem 1rem .75rem; }
+
+/* ── Eine Höhe: Die erste Zeile jeder Zelle steht auf derselben Grundlinie, auch neben Schaltflächen und mehrzeiligen Zellen ── */
+.sapMListTblRow > .sapMListTblCell, .sapMListTblRow > :is(.sapMListTblSelCol, .sapMListTblNavCol, .sapMListTblActionsCol) { vertical-align: baseline !important; }
+/* Als Kasten im Textfluss zählte sonst die letzte Zeile */
+.sapMListTblRow > .sapMListTblCell > :is(.sapMText, .sapMObjectIdentifier, .sapMObjStatus.sapMObjStatusLongText) { display: block; }
+.sapMListTblRow > .sapMListTblCell .sapMTextMaxLineWrapper { display: block; }
+.sapMListTblRow > .sapMListTblCell > .sapMLnk { vertical-align: baseline; }
+.sapMListTblRow > .sapMListTblCell .sapMPIValueMin { position: relative; top: 0.25rem; }
+/* Bild, Symbol und Umbruch stehen auf der ersten Zeile, nicht in der Mitte oder unten */
+.sapMListTblRow > .sapMListTblCell .sapMVBox .sapMText:not(.sapMObjectIdentifier *) { display: block; }
+.sapMListTblRow > .sapMListTblCell .sapMVBox .sapMLnkWrapping { display: block; }
+.sapMListTblRow > .sapMListTblCell .sapMObjectIdentifierText > .sapMText { display: block; }
+/* Symbol neben Text: gemeinsame Grundlinie statt Mitte */
+.sapMListTblRow > .sapMListTblCell > .sapMHBox { align-items: baseline; }
+.sapMListTblRow > .sapMListTblCell .nxBillMain { vertical-align: baseline; }
+/* Schaltflächen nur mit Symbol haben keine Schriftlinie: ein Zeichen ohne Breite gibt ihnen dieselbe wie Schaltflächen mit Text */
+.sapMListTblRow > .sapMListTblCell .sapMBtnInner:not(:has(.sapMBtnContent)) { display: inline-flex; align-items: center; justify-content: center; }
+.sapMListTblRow > .sapMListTblCell .sapMBtnInner:not(:has(.sapMBtnContent))::before { content: "\200b"; width: 0; font: var(--sapFontSize) / 1 var(--sapFontFamily); }
+/* OpenUI5 hängt Schaltflächen und Felder an die Oberkante der Zeile */
+.sapMListTblRow > .sapMListTblCell :is(.sapMBtn, .sapMInputBase, .sapMSlt) { vertical-align: middle; }
+.sapMListTblRow > .sapMListTblCell > .sapMHBox:has(> .sapMCb, > .sapMFlexItem > .sapMCb) { align-items: center; }
+.sapMListTblRow > .sapMListTblCell > .sapMHBox:has(> .sapMCb, > .sapMFlexItem > .sapMCb)::before { content: "\200b"; }
+/* Schmale Fenster: Während die Zeit läuft, braucht die Kopfleiste Platz für das Beenden */
+@media (max-width: 64rem) {
+	.nxHeader .nxStopWork .sapMBtnContent, .nxHeader:has(.nxStopWork) .nxTenant { display: none; }
+}
+.sapMListTblRow > .sapMListTblCell > .nxBillRow > .sapUiIcon { position: relative; top: 0.125rem; }
+.sapMListTblRow > .sapMListTblCell > .sapMHBox > .sapMFlexItem > .sapUiIcon { position: relative; top: 0.1875rem; }

@@ -73,6 +73,7 @@ test("Fakturavorrat: Teilmenge abtrennen und wieder zusammenführen; Kontoauszug
   await expect(async () => { expect(await menu("Zusammenführen")).toBe(2); }).toPass();
   // Ganze Liste zeigen: Beim Blättern halb verdeckte Zeilen wertet axe als zu kleines Ziel
   await page.setViewportSize({ width: 1280, height: 3600 });
+  await page.locator(".sapFDynamicPageContentWrapper").filter({ visible: true }).evaluate((e) => { e.scrollTop = 0; });
   await accessible(page);
   await pick("Zusammenführen");
   await expect(async () => { expect(await menu("Zusammenführen")).toBe(0); }).toPass();

@@ -45,8 +45,9 @@
 							<Link text="{i18n>phone}: {d>phone}" href="tel:{d>phone}" visible="{= !!${d>phone} }"/>
 						</VBox>
 						<HBox renderType="Bare" wrap="Wrap" class="nxActions">
-							<Button text="{i18n>timer.startWork}" icon="sap-icon://media-play" type="Emphasized" press=".onStart" app:kind="work" visible="{= !!${d>mayTrack} }"/>
-							<Button text="{i18n>timer.startTravel}" icon="sap-icon://car-rental" press=".onStart" app:kind="travel" visible="{= !!${d>mayTrack} &amp;&amp; ${d>type} !== 'remote' }"/>
+							<Button text="{= ${timer>/active/kind} === 'travel' ? ${i18n>timer.stopTravel} : ${i18n>timer.stop} }" icon="sap-icon://stop" type="Reject" press=".onStopWork" visible="{= !!${timer>/active} &amp;&amp; ${timer>/active/orderId} === ${d>orderId} }"/>
+							<Button text="{i18n>timer.startWork}" icon="sap-icon://media-play" type="Emphasized" press=".onStart" app:kind="work" visible="{= !!${d>mayTrack} &amp;&amp; !(!!${timer>/active} &amp;&amp; ${timer>/active/orderId} === ${d>orderId} &amp;&amp; ${timer>/active/kind} === 'work') }"/>
+							<Button text="{i18n>timer.startTravel}" icon="sap-icon://car-rental" press=".onStart" app:kind="travel" visible="{= !!${d>mayTrack} &amp;&amp; !(!!${timer>/active} &amp;&amp; ${timer>/active/orderId} === ${d>orderId}) &amp;&amp; ${d>type} !== 'remote' }"/>
 							<Button text="{i18n>order.open}" type="Transparent" press=".onOpen"/>
 						</HBox>
 					</HBox>

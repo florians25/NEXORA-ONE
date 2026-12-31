@@ -18,7 +18,7 @@
 					<!-- Ein Knopf für beides: verschwände der gedrückte, ginge der Fokus verloren und das Fenster könnte sich schließen -->
 					<Button id="pause" text="{= ${timer>/active/paused} ? ${i18n>timer.resume} : ${i18n>timer.pause} }" icon="{= ${timer>/active/paused} ? 'sap-icon://media-play' : 'sap-icon://media-pause' }" type="{= ${timer>/active/paused} ? 'Emphasized' : 'Default' }" press=".onPause"/>
 					<Button id="toggleKind" text="{= ${timer>/active/kind} === 'travel' ? ${i18n>timer.arrived} : ${i18n>timer.travel} }" icon="{= ${timer>/active/kind} === 'travel' ? 'sap-icon://wrench' : 'sap-icon://car-rental' }" press=".onToggleKind" visible="{= !${timer>/active/paused} &amp;&amp; !!${timer>/active/partner} }"/>
-					<Button id="stop" text="{i18n>timer.stop}" icon="sap-icon://stop" type="Reject" press=".onStop"/>
+					<Button id="stop" text="{= ${timer>/active/kind} === 'travel' ? ${i18n>timer.stopTravel} : ${i18n>timer.stop} }" icon="sap-icon://stop" type="Reject" press=".onStop"/>
 				</HBox>
 				<Label text="{i18n>time.activity}" labelFor="activity"/>
 				<Select id="activity" width="100%" selectedKey="{timerForm>/activityTypeId}" change=".onDetails" items="{path: 'timerForm>/activities', templateShareable: false}"><core:Item key="{timerForm>ID}" text="{timerForm>Name}"/></Select>
