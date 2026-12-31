@@ -65,14 +65,14 @@ Stand: 30.12.2026 · Fundament, ITSM, Kundenportal, Vertrieb, Einkauf und Lager,
 - **Belegfluss** über alle Belegarten als Baum und darunter als Karte, auch für Geräte, Seriennummern und Artikel; Lizenzen fehlen darin noch
 - **Installation auf Debian und Ubuntu** mit einem Befehl (`install.sh`) samt Docker und Assistent, der freie Ports zeigt und für einen Proxy Manager oder mit eigenem HTTPS einrichtet (auch das getrennte Kundenportal), Update mit `nexora update`: Sicherung, Rückweg, Vorwarnung, Wartungsseite. Noch auf keinem echten Server mit eigener Domain ausprobiert → [Anleitung](docs/installation.md) Hat Docker wegen vieler anderer Netze keinen Adressbereich mehr frei, nimmt Nexora One einen eigenen.
 
-## Testnachweis (30.12.2026, Entwicklungsumgebung und GitHub Actions)
+## Testnachweis (31.12.2026, Entwicklungsumgebung und GitHub Actions)
 
 | Prüfung | Ergebnis |
 |---|---|
-| `npm test` (Fachlogik und API gegen PostgreSQL 16) | auf GitHub 1524 bestanden, 21 übersprungen ([Lauf](https://github.com/florians25/NEXORA-ONE/actions/runs/52808630451)); lokal mit dem E-Rechnungsprüfer 1475 bestanden, 3 übersprungen. Übersprungen wird, was den E-Rechnungsprüfer der KoSIT oder einen S3-Speicher braucht; mit dem Prüfer bestanden lokal alle E-Rechnungsfälle in CII und UBL |
-| `npm run test:e2e` (Chromium, inkl. axe WCAG 2.2 AA hell und dunkel) | 333 von 334 Abläufen auf GitHub bestanden, 30.12. ([Lauf](https://github.com/florians25/NEXORA-ONE/actions/runs/52808630451)); der eine Fehler (verdeckte Inventur) lag am Test, der einen verdeckten Text prüfte, und ist berichtigt |
-| CI auf GitHub | Prüfung, Tests, Installation, Einrichtung auf Debian 12/13 und Ubuntu 22.04/24.04 grün am 30.12. ([Lauf](https://github.com/florians25/NEXORA-ONE/actions/runs/52808630451)), Browserabläufe siehe oben |
-| iOS-Oberfläche im Simulator | alle acht Gruppen in einem Lauf bestanden am 30.12.2026 ([Lauf](https://github.com/florians25/NEXORA-ONE/actions/runs/52812830594)). Der Simulator setzt gelegentlich aus; frühere Läufe am selben Tag brauchten deshalb Wiederholungen |
+| `npm test` (Fachlogik und API gegen PostgreSQL 16) | auf GitHub 1616 bestanden, 21 übersprungen am 31.12. ([Lauf](https://github.com/florians25/NEXORA-ONE/actions/runs/52878692527)); lokal mit dem E-Rechnungsprüfer 1475 bestanden, 3 übersprungen. Übersprungen wird, was den E-Rechnungsprüfer der KoSIT oder einen S3-Speicher braucht; mit dem Prüfer bestanden lokal alle E-Rechnungsfälle in CII und UBL |
+| `npm run test:e2e` (Chromium, inkl. axe WCAG 2.2 AA hell und dunkel) | 342 Abläufe auf GitHub bestanden am 31.12. ([Lauf](https://github.com/florians25/NEXORA-ONE/actions/runs/52878692527)) |
+| CI auf GitHub | Prüfung, Tests, Installation, Einrichtung auf Debian 12/13 und Ubuntu 22.04/24.04 und Browserabläufe grün am 31.12. ([Lauf](https://github.com/florians25/NEXORA-ONE/actions/runs/52878692527)) |
+| iOS-Oberfläche im Simulator | letzter Lauf mit allen acht Gruppen bestanden am 30.12.2026 ([Lauf](https://github.com/florians25/NEXORA-ONE/actions/runs/52812830594)). Der Simulator setzt gelegentlich aus; frühere Läufe am selben Tag brauchten deshalb Wiederholungen. Danach wurden Ablauftests an „Verwendet“ und an Reparaturen ohne Voranschlag angepasst; ein vollständig grüner Lauf dazu steht noch aus |
 | Belegformulare | 15 Beispiele aus 13 Belegarten, dazu 5 mit Unterschrift oder als RMA-Schein, mit veraPDF 1.28.2 als PDF/A-3b angenommen; ein mehrseitiger Härtefall gesichtet. Nicht auf Papier gedruckt |
 | `lint`, `lint:ui5`, `typecheck` | ohne Befund |
 | `infra/test/e2e-install.sh` (Docker, PostgreSQL 17) | auf GitHub mit allen Migrationen bestanden ([Lauf](https://github.com/florians25/NEXORA-ONE/actions/runs/52711284147)): Installation, Update, fehlgeschlagenes Update, Rückkehr, Sicherung mit S3-Anhängen, zweiter Sicherungsort, Störungsmeldung, Personenlöschung, Umzug, E-Rechnungsprüfung im Container, Aufräumen alter Abbilder |

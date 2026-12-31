@@ -30,13 +30,7 @@ import XCTest
         XCTAssertTrue(product.waitForExistence(timeout: 15))
         product.tap()
         confirm("Sichern", in: app)
-        // Ohne Freigabe bleibt das Teil im Regal; die telefonisch erteilte trägt die Werkstatt gleich ein
-        reach(app.buttons["Verwendet"].firstMatch, in: app)
-        XCTAssertFalse(app.buttons["Verwendet"].firstMatch.isEnabled)
-        for _ in 0..<4 { app.swipeDown() }
-        openSheet("Es fehlt: Freigabe des Kunden", in: app)
-        write("150", into: "Vom Kunden freigegeben bis (Euro netto)", in: app)
-        confirm("Sichern", in: app)
+        // Ohne Voranschlag gilt der Auftrag des Kunden als Freigabe: Das Teil lässt sich gleich verwenden
         openSheet("Verwendet", in: app)
         XCTAssertTrue(text("WLP-2601", in: app).waitForExistence(timeout: 15))
         confirm("Sichern", in: app)
