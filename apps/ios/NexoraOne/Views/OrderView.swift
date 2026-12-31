@@ -168,8 +168,8 @@ struct OrderView: View {
         Card {
             ForEach(order.items) { item in
                 HStack(spacing: 12) {
-                    Button { toggle(order.id, item) } label: { Symbol(item.state == .done ? "checkmark.square.fill" : item.state == .notApplicable ? "minus.square" : "square", size: 24) }
-                        .iconAct(item.state == .done ? .good : .neutral).disabled(!isOpen(order))
+                    Button { toggle(order.id, item) } label: { Symbol(item.state == .done ? "checkmark.square.fill" : item.state == .notApplicable ? "minus.square" : "square", size: 26).foregroundStyle(item.state == .done ? Theme.accent : Theme.edge).frame(width: 32, height: 44, alignment: .leading).contentShape(Rectangle()) }
+                        .buttonStyle(PressStyle()).disabled(!isOpen(order))
                         .accessibilityLabel(item.title).accessibilityValue(L("item.\(item.state.rawValue)")).accessibilityHint(L("item.toggle"))
                     Button { sheet = .item(item.id) } label: {
                         VStack(alignment: .leading, spacing: 2) {

@@ -4,7 +4,7 @@ import SwiftUI
 extension StatusLabel {
     init(repair status: String) {
         let (symbol, color): (String, Color) = switch status {
-        case "registered": ("tray", Theme.accent)
+        case "registered": ("circle", Theme.accent)
         case "received": ("tray.and.arrow.down", Theme.accent)
         case "waiting_approval", "parts": ("hourglass", Theme.wait)
         case "external": ("shippingbox", Theme.wait)

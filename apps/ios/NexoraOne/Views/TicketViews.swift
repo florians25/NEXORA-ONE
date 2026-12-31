@@ -19,7 +19,7 @@ extension StatusLabel {
         case "closed": "checkmark.seal"
         case "cancelled", "rejected": "xmark.circle"
         case "in_progress": "wrench.adjustable"
-        default: "tray"
+        default: "circle"
         }
     }
     /// Abschnitt im Ablauf; storniert und abgelehnt haben keinen
