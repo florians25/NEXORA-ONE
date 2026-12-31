@@ -1,5 +1,10 @@
 import SwiftUI
 
+extension EnvironmentValues {
+    /// Karten mit Abstand zum Rand; auf dem iPhone reichen sie über die ganze Breite.
+    @Entry var isInset = false
+}
+
 /// Seite aus Karten. In voller Breite (iPad) stehen sie auf Wunsch in zwei Spalten.
 struct Page<Content: View>: View {
     @State private var width: CGFloat = 0
@@ -11,16 +16,17 @@ struct Page<Content: View>: View {
             Group {
                 if isWide, width >= 820 {
                     Group(subviews: content) { cards in
-                        HStack(alignment: .top, spacing: 8) {
+                        HStack(alignment: .top, spacing: 12) {
                             ForEach(0..<2, id: \.self) { column in
-                                VStack(spacing: 8) { ForEach(Array(cards.enumerated()).filter { $0.offset % 2 == column }, id: \.element.id) { $0.element } }.frame(maxWidth: .infinity)
+                                VStack(spacing: 12) { ForEach(Array(cards.enumerated()).filter { $0.offset % 2 == column }, id: \.element.id) { $0.element } }.frame(maxWidth: .infinity)
                             }
                         }
                     }
                 } else { VStack(spacing: 8) { content }.frame(maxWidth: 900) }
             }
             // Auf dem iPhone reichen die Blöcke bis an den Rand, der Platz gehört den Daten
-            .padding(.horizontal, width >= 600 ? 8 : 0).padding(.vertical, 8)
+            .environment(\.isInset, width >= 600)
+            .padding(.horizontal, width >= 600 ? 12 : 0).padding(.vertical, width >= 600 ? 12 : 8)
             .frame(maxWidth: .infinity)
         }
         .kitStyles()
@@ -40,6 +46,7 @@ extension View {
 
 /// Karte mit Titelleiste: Zeilen durch Linien getrennt, aufeinanderfolgende Knöpfe nebeneinander
 struct Card<Content: View, Header: View, Footer: View>: View {
+    @Environment(\.isInset) private var isInset
     @ViewBuilder let content: Content
     @ViewBuilder let header: Header
     @ViewBuilder let footer: Footer
@@ -52,19 +59,17 @@ struct Card<Content: View, Header: View, Footer: View>: View {
                         Group(subviews: header) { titles in
                             if !titles.isEmpty {
                                 HStack { titles }
-                                    .font(.nx(.footnote, .semibold)).foregroundStyle(Theme.ink)
-                                    .frame(maxWidth: .infinity, minHeight: 18, alignment: .leading)
-                                    .padding(.horizontal, 12).padding(.vertical, 6)
-                                    .background(Theme.bar)
+                                    .font(.nx(.headline, .semibold)).foregroundStyle(Theme.ink)
+                                    .frame(maxWidth: .infinity, minHeight: 20, alignment: .leading)
+                                    .padding(.horizontal, 12).padding(.top, 12).padding(.bottom, 4)
                                     .accessibilityAddTraits(.isHeader)
-                                Theme.line.frame(height: 1)
                             }
                         }
                         CardRows(rows: rows)
                     }
                     .background(Theme.panel)
-                    .clipShape(.rect(cornerRadius: Theme.corner))
-                    .overlay { RoundedRectangle(cornerRadius: Theme.corner).strokeBorder(Theme.line, lineWidth: 1).allowsHitTesting(false) }
+                    .clipShape(.rect(cornerRadius: isInset ? Theme.corner : 0))
+                    .overlay { RoundedRectangle(cornerRadius: isInset ? Theme.corner : 0).strokeBorder(Theme.line, lineWidth: 1).padding(.horizontal, isInset ? 0 : -1).allowsHitTesting(false) }
                     footer.font(.nx(.caption)).foregroundStyle(Theme.muted).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 12)
                 }
             }
@@ -192,10 +197,7 @@ struct SectionTabs<Value: Hashable>: View {
                                 if let count = counts[tab.value], count > 0 { CountBadge(count: count) }
                             }
                                 .padding(.horizontal, 12).frame(minHeight: 44)
-                                .background(isOn ? Theme.panel : Theme.bar)
-                                .overlay(alignment: .top) { if isOn { Theme.accent.frame(height: 3) } }
-                                .overlay(alignment: .trailing) { Theme.line.frame(width: 1) }
-                                .overlay(alignment: .bottom) { if !isOn { Theme.line.frame(height: 1) } }
+                                .overlay(alignment: .bottom) { if isOn { Theme.accent.frame(height: 2).padding(.horizontal, 12) } }
                                 .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain).accessibilityAddTraits(isOn ? .isSelected : []).accessibilityIdentifier("section.\(tab.title)").id(tab.value)
@@ -204,7 +206,7 @@ struct SectionTabs<Value: Hashable>: View {
             }
             .onChange(of: selection) { _, new in withAnimation { proxy.scrollTo(new, anchor: .center) } }
         }
-        .background { Theme.bar.overlay(alignment: .bottom) { Theme.line.frame(height: 1) } }
+        .background { Theme.panel.overlay(alignment: .bottom) { Theme.line.frame(height: 1) } }
     }
 }
 
@@ -213,16 +215,12 @@ struct FunctionBar<Content: View>: View {
     @ViewBuilder let content: Content
     var body: some View {
         Group(subviews: content) { keys in
-            HStack(spacing: 0) {
-                ForEach(keys) { key in
-                    if key.id != keys.first?.id { Theme.line.frame(width: 1) }
-                    key
-                }
-            }
+            HStack(spacing: 8) { ForEach(keys) { $0 } }
         }
+        .padding(.horizontal, 12).padding(.vertical, 8)
         .fixedSize(horizontal: false, vertical: true)
         .frame(maxWidth: .infinity)
-        .background(Theme.panel).overlay(alignment: .bottom) { Theme.line.frame(height: 1) }
+        .background(Theme.panel)
     }
 }
 /// Taste der Funktionsleiste: Farbe im Symbol, der nächste Schritt (Grün) ganz ausgefüllt
@@ -233,8 +231,10 @@ struct FunctionStyle: ButtonStyle {
         let isFilled = tone == .good && isEnabled
         configuration.label.labelStyle(FunctionLabelStyle(icon: !isEnabled ? Theme.muted : isFilled ? .white : tone.ink))
             .foregroundStyle(!isEnabled ? Theme.muted : isFilled ? Color.white : Theme.ink)
-            .padding(.horizontal, 6).frame(maxWidth: .infinity, minHeight: 48, maxHeight: .infinity)
-            .background(isFilled ? tone.fill : configuration.isPressed ? Theme.bar : Theme.panel).opacity(configuration.isPressed ? 0.8 : 1)
+            .padding(.horizontal, 6).frame(maxWidth: .infinity, minHeight: 44, maxHeight: .infinity)
+            .background(isFilled ? tone.fill : configuration.isPressed ? Theme.strip : Theme.panel, in: .rect(cornerRadius: Theme.corner))
+            .overlay { RoundedRectangle(cornerRadius: Theme.corner).strokeBorder(isEnabled ? Theme.edge.opacity(0.6) : Theme.line, lineWidth: isFilled ? 0 : 1) }
+            .opacity(configuration.isPressed ? 0.8 : 1)
             .contentShape(Rectangle())
     }
 }

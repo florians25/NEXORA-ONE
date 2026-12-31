@@ -17,7 +17,7 @@ struct RegisterLockView: View {
 
     var body: some View {
         ZStack {
-            Theme.cover.ignoresSafeArea()
+            Theme.cover.ignoresSafeArea().statusBarHidden()
             ScrollView {
                 VStack(spacing: 24) {
                     LogoView(size: 72)

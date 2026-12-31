@@ -66,7 +66,7 @@ struct TimerBar: View {
             Button(action: onStop) { Symbol("stop.fill") }.actInline(.bad, .solid).accessibilityLabel(L("timer.stop"))
         }
         .padding(.horizontal, 12).padding(.vertical, 5)
-        .background(Theme.panel).overlay(alignment: .top) { Theme.accentLine.frame(height: 2) }
+        .background(Theme.panel).overlay(alignment: .top) { Theme.line.frame(height: 1) }
         .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
     }
     private var title: String? { model.workspace?.order(timer.orderId)?.title ?? model.workspace?.ticket(timer.taskId)?.title }

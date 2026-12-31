@@ -25,6 +25,7 @@ private struct Screen<Actions: View>: ViewModifier {
     func body(content: Content) -> some View {
         VStack(spacing: 0) {
             header
+            Theme.line.frame(height: 1)
             if let notice = model?.notice { NoticeStrip(notice: notice) }
             content.frame(maxWidth: .infinity, maxHeight: .infinity)
         }
@@ -42,16 +43,16 @@ private struct Screen<Actions: View>: ViewModifier {
             case .close(let close): Button(L("action.cancel")) { close() }.buttonStyle(HeaderButtonStyle())
             }
             VStack(alignment: .leading, spacing: 0) {
-                Text(title).font(.nx(.headline, .semibold)).monospacedDigit().lineLimit(2).minimumScaleFactor(0.8).accessibilityAddTraits(.isHeader)
-                if !detail.isEmpty { Text(detail).font(.nx(.caption)).foregroundStyle(Color.white.opacity(0.85)).lineLimit(1) }
+                Text(title).font(.nx(.title3, .semibold)).monospacedDigit().lineLimit(2).minimumScaleFactor(0.8).accessibilityAddTraits(.isHeader)
+                if !detail.isEmpty { Text(detail).font(.nx(.caption)).foregroundStyle(Theme.muted).lineLimit(1) }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             HStack(spacing: 8) { actions }.labelStyle(.iconOnly).buttonStyle(HeaderButtonStyle()).dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         }
-        .foregroundStyle(Color.white)
+        .foregroundStyle(Theme.ink)
         .padding(.horizontal, 12).padding(.vertical, height == .compact ? 3 : 5)
         .frame(minHeight: 48)
-        .background { Theme.head.ignoresSafeArea(edges: [.top, .horizontal]) }
+        .background { Theme.panel.ignoresSafeArea(edges: [.top, .horizontal]) }
         .accessibilityElement(children: .contain).accessibilityIdentifier("header.\(title)")
     }
 }
@@ -79,7 +80,7 @@ extension View {
     /// Suchfeld über einer Liste
     func search(_ text: Binding<String>, prompt: String) -> some View {
         VStack(spacing: 0) {
-            SearchField(text: text, prompt: prompt).padding(.horizontal, 12).padding(.vertical, 8).background(Theme.strip).overlay(alignment: .bottom) { Theme.line.frame(height: 1) }
+            SearchField(text: text, prompt: prompt).padding(.horizontal, 12).padding(.vertical, 8).background(Theme.panel).overlay(alignment: .bottom) { Theme.line.frame(height: 1) }
             self
         }
     }
@@ -92,7 +93,7 @@ extension View {
         bottomBar {
             if isShown {
                 Button(title, icon: icon, action: action).buttonStyle(ActionStyle(tone: .scan, look: .solid)).controlSize(.large).accessibilityIdentifier("floatingAction")
-                    .padding(.horizontal, 12).padding(.vertical, 8).background(Theme.strip).overlay(alignment: .top) { Theme.line.frame(height: 1) }
+                    .padding(.horizontal, 12).padding(.vertical, 8).background(Theme.panel).overlay(alignment: .top) { Theme.line.frame(height: 1) }
             }
         }
     }
@@ -139,11 +140,12 @@ private struct SheetActions: ViewModifier {
                     }
                     .buttonStyle(HeaderButtonStyle(tone: tone)).disabled(isRunning || isBusy || !isValid).dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                 }
-                .foregroundStyle(Color.white)
+                .foregroundStyle(Theme.ink)
                 .padding(.horizontal, 12).padding(.vertical, 8)
-                .background { Theme.head.ignoresSafeArea(edges: [.top, .horizontal]) }
+                .background { Theme.panel.ignoresSafeArea(edges: [.top, .horizontal]) }
                 .dynamicTypeSize(...DynamicTypeSize.accessibility2)
                 .accessibilityElement(children: .contain).accessibilityIdentifier("header.\(title)")
+                Theme.line.frame(height: 1)
                 if let notice = model.notice { NoticeStrip(notice: notice) }
                 // Lange Formulare: Blättern gibt den Platz der Tastatur frei
                 content.scrollDismissesKeyboard(.immediately).frame(maxWidth: .infinity, maxHeight: .infinity)

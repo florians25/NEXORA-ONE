@@ -45,8 +45,8 @@ struct KitToggleStyle: ToggleStyle {
         HStack(spacing: 12) {
             configuration.label.frame(maxWidth: .infinity, alignment: .leading)
             ZStack(alignment: configuration.isOn ? .trailing : .leading) {
-                RoundedRectangle(cornerRadius: Theme.corner).fill(configuration.isOn ? Tone.good.fill : Theme.edge)
-                RoundedRectangle(cornerRadius: Theme.corner - 1).fill(.white).frame(width: 24, height: 24).padding(3)
+                Capsule().fill(configuration.isOn ? Tone.good.fill : Theme.edge)
+                Circle().fill(.white).frame(width: 24, height: 24).padding(3)
             }
             .frame(width: 54, height: 30).opacity(isEnabled ? 1 : 0.5)
         }
@@ -153,7 +153,7 @@ private struct ChoiceSheet<Content: View>: View {
                 Text(title).font(.nx(.headline)).frame(maxWidth: .infinity, alignment: .leading).accessibilityAddTraits(.isHeader)
                 Button { dismiss() } label: { Symbol("xmark") }.buttonStyle(HeaderButtonStyle()).accessibilityLabel(L("action.cancel"))
             }
-            .foregroundStyle(Color.white).padding(12).background(Theme.head)
+            .foregroundStyle(Theme.ink).padding(12).background(Theme.panel).overlay(alignment: .bottom) { Theme.line.frame(height: 1) }
             ScrollView { content.padding(.horizontal, 16).padding(.vertical, 8) }
         }
         .kitStyles().background(Theme.panel)
@@ -210,7 +210,7 @@ private struct CalendarSheet: View {
                 Text(title).font(.nx(.headline)).frame(maxWidth: .infinity, alignment: .leading).accessibilityAddTraits(.isHeader)
                 Button(L("action.apply")) { dismiss() }.buttonStyle(HeaderButtonStyle(tone: .good))
             }
-            .foregroundStyle(Color.white).padding(12).background(Theme.head)
+            .foregroundStyle(Theme.ink).padding(12).background(Theme.panel).overlay(alignment: .bottom) { Theme.line.frame(height: 1) }
             ScrollView {
                 VStack(spacing: 14) {
                     HStack {

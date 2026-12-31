@@ -8,13 +8,13 @@ enum Tone: Hashable, Sendable {
     /// Fläche hinter weißer Schrift, in beiden Darstellungen dunkel genug
     var fill: Color {
         switch self {
-        case .primary: Theme.color(0x1B5FAF, dark: 0x1F66BB)
-        case .good: Theme.color(0x177245, dark: 0x1A7A4B)
+        case .primary: Theme.color(0x1F5BD8, dark: 0x2A63DB)
+        case .good: Theme.color(0x0F7A43, dark: 0x127A45)
         case .bad: Theme.color(0xB3261E, dark: 0xBF2F27)
         case .wait: Theme.color(0x9A5700, dark: 0x9A5700)
         case .scan: Theme.color(0x0B6B78, dark: 0x0D7482)
         case .paper: Theme.color(0x5F3DB0, dark: 0x6B47C2)
-        case .neutral: Theme.color(0x4A5B73, dark: 0x51637D)
+        case .neutral: Theme.color(0x4B5361, dark: 0x4B5361)
         }
     }
     /// Schrift und Symbole auf hellem beziehungsweise dunklem Grund
@@ -72,17 +72,17 @@ struct RowStyle: ButtonStyle {
     }
 }
 
-/// Knopf in der dunklen Kopfzeile
+/// Knopf in der Kopfzeile
 struct HeaderButtonStyle: ButtonStyle {
     @Environment(\.isEnabled) private var isEnabled
     var tone: Tone?
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.nx(.subheadline, .semibold))
-            .foregroundStyle(Color.white.opacity(isEnabled ? 1 : 0.6))
+            .foregroundStyle(!isEnabled ? Theme.muted : tone == nil ? Theme.ink : Color.white)
             .padding(.horizontal, 11)
             .frame(minWidth: 44, minHeight: 40)
-            .background(isEnabled ? tone?.fill ?? Color.white.opacity(0.16) : Color.white.opacity(0.1), in: .rect(cornerRadius: Theme.corner))
+            .background(isEnabled ? tone?.fill ?? Theme.strip : Theme.strip, in: .rect(cornerRadius: Theme.corner))
             .opacity(configuration.isPressed ? 0.7 : 1)
             .contentShape(Rectangle())
             // Nur mit Symbol hielte VoiceOver den Knopf für ein Bild
@@ -149,7 +149,6 @@ private struct Ask<Actions: View, Message: View>: ViewModifier {
                 .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
             }
             .scrollBounceBehavior(.basedOnSize)
-            .overlay(alignment: .top) { Theme.accent.frame(height: 4) }
             .background(Theme.panel)
             .presentationDetents([.height(height + 8)])
             .presentationCornerRadius(Theme.corner * 2)
