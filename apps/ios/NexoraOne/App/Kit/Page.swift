@@ -3,6 +3,8 @@ import SwiftUI
 extension EnvironmentValues {
     /// Karten mit Abstand zum Rand; auf dem iPhone reichen sie über die ganze Breite.
     @Entry var isInset = false
+    /// Funktionsleiste mit Symbol über dem Text
+    @Entry var isStacked = false
 }
 
 /// Seite aus Karten. In voller Breite (iPad) stehen sie auf Wunsch in zwei Spalten.
@@ -215,7 +217,11 @@ struct FunctionBar<Content: View>: View {
     @ViewBuilder let content: Content
     var body: some View {
         Group(subviews: content) { keys in
-            HStack(spacing: 8) { ForEach(keys) { $0 } }
+            // Alle Tasten gleich: Symbol neben dem Text, wenn es für jede reicht, sonst darüber
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 8) { ForEach(keys) { $0 } }
+                HStack(spacing: 8) { ForEach(keys) { $0 } }.environment(\.isStacked, true)
+            }
         }
         .padding(.horizontal, 12).padding(.vertical, 8)
         .fixedSize(horizontal: false, vertical: true)
@@ -239,18 +245,15 @@ struct FunctionStyle: ButtonStyle {
     }
 }
 private struct FunctionLabelStyle: LabelStyle {
+    @Environment(\.isStacked) private var isStacked
     let icon: Color
     func makeBody(configuration: Configuration) -> some View {
-        // Nebeneinander, solange der Platz reicht; sonst Symbol über Text
-        ViewThatFits(in: .horizontal) {
-            HStack(spacing: 7) { parts(configuration) }
-            VStack(spacing: 2) { parts(configuration) }
-            VStack(spacing: 2) { parts(configuration, shrinks: true) }
+        let layout = isStacked ? AnyLayout(VStackLayout(spacing: 2)) : AnyLayout(HStackLayout(spacing: 6))
+        layout {
+            configuration.icon.foregroundStyle(icon).accessibilityHidden(true)
+            configuration.title.font(.nx(.caption, .semibold)).lineLimit(1).minimumScaleFactor(isStacked ? 0.7 : 1).fixedSize(horizontal: !isStacked, vertical: false)
         }
+        .environment(\.symbolSize, 18)
         .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-    }
-    @ViewBuilder private func parts(_ configuration: Configuration, shrinks: Bool = false) -> some View {
-        configuration.icon.foregroundStyle(icon).accessibilityHidden(true)
-        configuration.title.font(.nx(.caption, .semibold)).lineLimit(1).minimumScaleFactor(shrinks ? 0.7 : 1)
     }
 }
