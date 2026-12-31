@@ -20,8 +20,6 @@ enum Theme {
 
     static let accent = color(0x1F5BD8, dark: 0x82AEFF)
     static let fill = Tone.primary.fill
-    static let blue = color(0x257DE0, dark: 0x338CED)
-    static let deep = color(0x0E3D7E, dark: 0xCCE3FD)
     static let good = color(0x0F7A43, dark: 0x4FCF8A)
     static let bad = color(0xB3261E, dark: 0xF28B85)
     static let wait = color(0x8A4F00, dark: 0xF5B041)
