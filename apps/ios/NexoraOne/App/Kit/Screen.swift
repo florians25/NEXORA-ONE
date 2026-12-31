@@ -1,3 +1,4 @@
+import NexoraCore
 import SwiftUI
 import UIKit
 
