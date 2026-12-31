@@ -38,7 +38,7 @@ import XCTest
         let supplier = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Lieferant oder Hersteller'")).firstMatch
         reach(supplier, in: app)
         supplier.tap()
-        let first = app.buttons.matching(NSPredicate(format: "label CONTAINS '7000'")).firstMatch
+        let first = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Alpen Distribution'")).firstMatch
         XCTAssertTrue(first.waitForExistence(timeout: 20))
         pause(1)
         first.tap()

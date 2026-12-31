@@ -46,13 +46,12 @@ private struct Screen<Actions: View>: ViewModifier {
                 if !detail.isEmpty { Text(detail).font(.nx(.caption)).foregroundStyle(Color.white.opacity(0.85)).lineLimit(1) }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            HStack(spacing: 8) { actions }.labelStyle(.iconOnly).buttonStyle(HeaderButtonStyle())
+            HStack(spacing: 8) { actions }.labelStyle(.iconOnly).buttonStyle(HeaderButtonStyle()).dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         }
         .foregroundStyle(Color.white)
         .padding(.horizontal, 12).padding(.vertical, height == .compact ? 3 : 5)
         .frame(minHeight: 48)
         .background { Theme.head.ignoresSafeArea(edges: [.top, .horizontal]) }
-        .dynamicTypeSize(...DynamicTypeSize.accessibility2)
         .accessibilityElement(children: .contain).accessibilityIdentifier("header.\(title)")
     }
 }
@@ -133,12 +132,12 @@ private struct SheetActions: ViewModifier {
             VStack(spacing: 0) {
                 HStack(spacing: 12) {
                     Text(title).font(.nx(.headline, .semibold)).lineLimit(2).minimumScaleFactor(0.8).frame(maxWidth: .infinity, alignment: .leading).accessibilityAddTraits(.isHeader)
-                    Button(L("action.cancel")) { model.notice = nil; dismiss() }.buttonStyle(HeaderButtonStyle())
+                    Button(L("action.cancel")) { model.notice = nil; dismiss() }.buttonStyle(HeaderButtonStyle()).dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                     Button(confirm) {
                         isRunning = true
                         Task { await action(); isRunning = false }
                     }
-                    .buttonStyle(HeaderButtonStyle(tone: tone)).disabled(isRunning || isBusy || !isValid)
+                    .buttonStyle(HeaderButtonStyle(tone: tone)).disabled(isRunning || isBusy || !isValid).dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                 }
                 .foregroundStyle(Color.white)
                 .padding(.horizontal, 12).padding(.vertical, 8)

@@ -171,7 +171,7 @@ private struct SupplierPicker: View {
                 }
             } else { ProgressView().accessibilityLabel(L("state.loading")) }
         }
-        .search($search, prompt: L("partner.search"))
+        .search($search, prompt: L("partner.searchSupplier"))
         .onSubmit { Task { await load() } }
         .task { await load() }
         .screen(L("rma.supplier"))

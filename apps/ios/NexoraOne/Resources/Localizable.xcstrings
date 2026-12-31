@@ -13011,6 +13011,23 @@
         }
       }
     },
+    "partner.searchSupplier" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lieferant suchen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Search suppliers"
+          }
+        }
+      }
+    },
     "photo.add" : {
       "extractionState" : "manual",
       "localizations" : {
