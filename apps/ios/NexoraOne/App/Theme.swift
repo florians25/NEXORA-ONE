@@ -5,15 +5,17 @@ import UIKit
 /// Farben der App. Hell und dunkel sind einzeln gewählt; Schrift erreicht überall mindestens 4,5:1.
 enum Theme {
     /// Rundung von Karten, Feldern und Knöpfen
-    static let corner: CGFloat = 5
+    static let corner: CGFloat = 2
     /// Kopfzeile und Leisten der App
     static let head = color(0x12294A, dark: 0x0F1D33)
     static let accentLine = color(0x3D8BE0, dark: 0x2F6FBA)
-    static let page = color(0xE9EDF2, dark: 0x0A111C)
+    static let page = color(0xE3E7ED, dark: 0x0A111C)
     static let panel = color(0xFFFFFF, dark: 0x141E2D)
-    static let strip = color(0xF1F4F8, dark: 0x1B2738)
+    static let strip = color(0xEDF0F5, dark: 0x1B2738)
+    /// Titelleisten und Reiter
+    static let bar = color(0xDCE2EA, dark: 0x223047)
     static let field = color(0xFFFFFF, dark: 0x0F1826)
-    static let line = color(0xD3DAE4, dark: 0x2B394F)
+    static let line = color(0xC6CED9, dark: 0x2F3E55)
     /// Rand von Eingaben: deutlicher als die Trennlinien
     static let edge = color(0x7D8CA3, dark: 0x64758F)
     static let alarm = color(0xFCEBEA, dark: 0x3A1A1C)
@@ -72,7 +74,7 @@ struct MenuRow: View {
     var body: some View { Text(text).frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle()) }
 }
 
-/// Status immer als Symbol und Text, nie allein über Farbe
+/// Status immer mit Text, nie allein über Farbe
 struct StatusLabel: View {
     let text: String
     let symbol: String
@@ -92,16 +94,18 @@ struct StatusLabel: View {
     }
 
     var body: some View {
-        Label(text, icon: symbol).labelStyle(.compact).environment(\.symbolSize, 14).font(.nx(.caption, .semibold)).foregroundStyle(color)
-            .padding(.horizontal, 7).padding(.vertical, 3).background(color.opacity(0.1), in: .rect(cornerRadius: 3)).overlay { RoundedRectangle(cornerRadius: 3).strokeBorder(color.opacity(0.45), lineWidth: 1) }
+        // Feld in Statusfarbe vor dem Text, wie die Ampel in einer Belegliste
+        HStack(alignment: .firstTextBaseline, spacing: 6) {
+            Rectangle().fill(color).frame(width: 9, height: 9).accessibilityHidden(true)
+            Text(text).font(.nx(.caption, .semibold)).foregroundStyle(Theme.ink)
+        }
     }
 }
 
 struct PriorityLabel: View {
     let priority: Int
     var body: some View {
-        Label(L("priority.\(min(max(priority, 1), 4))"), icon: priority <= 1 ? "exclamationmark.2" : priority == 2 ? "exclamationmark" : "minus")
-            .labelStyle(.compact).font(.nx(.caption)).foregroundStyle(priority <= 1 ? Theme.bad : Theme.muted)
+        Text(L("priority.\(min(max(priority, 1), 4))")).font(.nx(.caption, priority <= 2 ? .semibold : .regular)).foregroundStyle(priority <= 1 ? Theme.bad : priority == 2 ? Theme.wait : Theme.muted)
     }
 }
 

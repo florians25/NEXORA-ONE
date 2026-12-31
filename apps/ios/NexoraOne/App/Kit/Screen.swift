@@ -18,6 +18,7 @@ private struct Screen<Actions: View>: ViewModifier {
     @Environment(\.verticalSizeClass) private var height
     @Environment(AppModel.self) private var model: AppModel?
     let title: String
+    let detail: String
     let leading: Leading
     let actions: Actions
 
@@ -40,14 +41,17 @@ private struct Screen<Actions: View>: ViewModifier {
             case .cancel: Button(L("action.cancel")) { model?.notice = nil; dismiss() }.buttonStyle(HeaderButtonStyle())
             case .close(let close): Button(L("action.cancel")) { close() }.buttonStyle(HeaderButtonStyle())
             }
-            Text(title).font(.nx(.title3, .semibold)).lineLimit(2).minimumScaleFactor(0.8).frame(maxWidth: .infinity, alignment: .leading).accessibilityAddTraits(.isHeader)
+            VStack(alignment: .leading, spacing: 0) {
+                Text(title).font(.nx(.headline, .semibold)).monospacedDigit().lineLimit(2).minimumScaleFactor(0.8).accessibilityAddTraits(.isHeader)
+                if !detail.isEmpty { Text(detail).font(.nx(.caption)).foregroundStyle(Color.white.opacity(0.85)).lineLimit(1) }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
             HStack(spacing: 8) { actions }.labelStyle(.iconOnly).buttonStyle(HeaderButtonStyle())
         }
         .foregroundStyle(Color.white)
-        .padding(.horizontal, 12).padding(.vertical, height == .compact ? 5 : 9)
+        .padding(.horizontal, 12).padding(.vertical, height == .compact ? 3 : 5)
         .frame(minHeight: 48)
         .background { Theme.head.ignoresSafeArea(edges: [.top, .horizontal]) }
-        .overlay(alignment: .bottom) { Theme.accentLine.frame(height: 2) }
         .dynamicTypeSize(...DynamicTypeSize.accessibility2)
         .accessibilityElement(children: .contain).accessibilityIdentifier("header.\(title)")
     }
@@ -71,7 +75,7 @@ struct NoticeStrip: View {
 
 extension View {
     /// Eigene Kopfzeile der App. Knöpfe in `actions` erscheinen als Symbol mit vorgelesener Bezeichnung.
-    func screen(_ title: String, leading: Leading = .back, @ViewBuilder actions: () -> some View = { EmptyView() }) -> some View { modifier(Screen(title: title, leading: leading, actions: actions())) }
+    func screen(_ title: String, detail: String = "", leading: Leading = .back, @ViewBuilder actions: () -> some View = { EmptyView() }) -> some View { modifier(Screen(title: title, detail: detail, leading: leading, actions: actions())) }
 
     /// Suchfeld über einer Liste
     func search(_ text: Binding<String>, prompt: String) -> some View {
@@ -127,22 +131,18 @@ private struct SheetActions: ViewModifier {
     func body(content: Content) -> some View {
         NavigationStack {
             VStack(spacing: 0) {
-                VStack(alignment: .leading, spacing: 8) {
-                    HStack {
-                        Button(L("action.cancel")) { model.notice = nil; dismiss() }.buttonStyle(HeaderButtonStyle())
-                        Spacer()
-                        Button(confirm) {
-                            isRunning = true
-                            Task { await action(); isRunning = false }
-                        }
-                        .buttonStyle(HeaderButtonStyle(tone: tone)).disabled(isRunning || isBusy || !isValid)
+                HStack(spacing: 12) {
+                    Text(title).font(.nx(.headline, .semibold)).lineLimit(2).minimumScaleFactor(0.8).frame(maxWidth: .infinity, alignment: .leading).accessibilityAddTraits(.isHeader)
+                    Button(L("action.cancel")) { model.notice = nil; dismiss() }.buttonStyle(HeaderButtonStyle())
+                    Button(confirm) {
+                        isRunning = true
+                        Task { await action(); isRunning = false }
                     }
-                    Text(title).font(.nx(.title3, .semibold)).accessibilityAddTraits(.isHeader)
+                    .buttonStyle(HeaderButtonStyle(tone: tone)).disabled(isRunning || isBusy || !isValid)
                 }
                 .foregroundStyle(Color.white)
-                .padding(12)
+                .padding(.horizontal, 12).padding(.vertical, 8)
                 .background { Theme.head.ignoresSafeArea(edges: [.top, .horizontal]) }
-                .overlay(alignment: .bottom) { Theme.accentLine.frame(height: 2) }
                 .dynamicTypeSize(...DynamicTypeSize.accessibility2)
                 .accessibilityElement(children: .contain).accessibilityIdentifier("header.\(title)")
                 if let notice = model.notice { NoticeStrip(notice: notice) }

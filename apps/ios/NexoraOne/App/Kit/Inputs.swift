@@ -32,7 +32,10 @@ private struct FieldFrame: ViewModifier {
 extension View { nonisolated func fieldFrame() -> some View { modifier(FieldFrame()) } }
 
 struct KitTextFieldStyle: TextFieldStyle {
-    func _body(configuration: TextField<Self._Label>) -> some View { configuration.font(.nx(.body)).foregroundStyle(Theme.ink).fieldFrame() }
+    func _body(configuration: TextField<Self._Label>) -> some View {
+        // Ohne .plain zeichnen verschachtelte Seiten den Rahmen doppelt
+        configuration.textFieldStyle(.plain).font(.nx(.body)).foregroundStyle(Theme.ink).fieldFrame()
+    }
 }
 
 /// Schalter: Bezeichnung links, Schieber rechts

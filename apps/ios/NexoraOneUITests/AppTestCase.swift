@@ -129,7 +129,7 @@ import XCTest
     /// Beantwortet eine Rückfrage, die nach einem Knopf erscheint
     func press(_ label: String, thenConfirm answer: String, in app: XCUIApplication) {
         press(label, in: app)
-        let button = app.otherElements["ask"].buttons[answer].firstMatch
+        let button = app.descendants(matching: .any)["ask"].buttons[answer].firstMatch
         if !button.waitForExistence(timeout: 5) { print("\(label): zweiter Tipper nötig"); press(label, in: app) }
         XCTAssertTrue(button.waitForExistence(timeout: 10), "Rückfrage fehlt: \(answer)")
         button.tap()

@@ -7,35 +7,34 @@ struct DocumentHead<Chips: View, Facts: View>: View {
     @ViewBuilder let facts: Facts
     var body: some View {
         Card {
-            VStack(alignment: .leading, spacing: 8) {
-                Text(title).font(.nx(.title3, .semibold)).fixedSize(horizontal: false, vertical: true)
-                HStack(spacing: 8) { chips }
+            VStack(alignment: .leading, spacing: 4) {
+                Text(title).font(.nx(.headline, .semibold)).fixedSize(horizontal: false, vertical: true)
+                HStack(alignment: .firstTextBaseline, spacing: 16) { chips }
             }
             FactGrid { facts }
         }
     }
 }
 
-/// Angaben in Spalten, Bezeichnung über dem Wert; so viele Spalten, wie nebeneinander passen
+/// Kopfdaten: Bezeichnung links, Wert daneben, Zeile für Zeile; auf breiten Bildschirmen in mehreren Spalten
 struct FactGrid<Content: View>: View {
-    @Environment(\.dynamicTypeSize) private var typeSize
     @ViewBuilder let content: Content
     var body: some View {
         Group(subviews: content) { facts in
-            if !facts.isEmpty {
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: typeSize.isAccessibilitySize ? 260 : 148), spacing: 14, alignment: .topLeading)], alignment: .leading, spacing: 10) { ForEach(facts) { $0 } }
-            }
+            if !facts.isEmpty { LazyVGrid(columns: [GridItem(.adaptive(minimum: 270), spacing: 20, alignment: .topLeading)], alignment: .leading, spacing: 5) { ForEach(facts) { $0 } } }
         }
         .labeledContentStyle(HeadFactStyle())
     }
 }
 private struct HeadFactStyle: LabeledContentStyle {
+    @Environment(\.dynamicTypeSize) private var typeSize
     func makeBody(configuration: Configuration) -> some View {
-        VStack(alignment: .leading, spacing: 1) {
-            configuration.label.font(.nx(.caption)).foregroundStyle(Theme.muted)
-            configuration.content.font(.nx(.subheadline, .medium)).foregroundStyle(Theme.ink)
+        let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 1)) : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 10))
+        layout {
+            configuration.label.font(.nx(.footnote)).foregroundStyle(Theme.muted).frame(width: typeSize.isAccessibilitySize ? nil : 118, alignment: .leading)
+            configuration.content.font(.nx(.footnote, .medium)).foregroundStyle(Theme.ink).frame(maxWidth: .infinity, alignment: .leading)
         }
-        .multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
+        .multilineTextAlignment(.leading)
         .accessibilityElement(children: .combine)
     }
 }
@@ -64,16 +63,16 @@ struct Line<Extra: View>: View {
     let extra: Extra
     init(_ number: Int, _ name: String, detail: String = "", quantity: String, @ViewBuilder extra: () -> Extra = { EmptyView() }) { (self.number, self.name, self.detail, self.quantity, self.extra) = (number, name, detail, quantity, extra()) }
     var body: some View {
+        VStack(alignment: .leading, spacing: 8) { row; Group(subviews: extra) { if !$0.isEmpty { VStack(alignment: .leading, spacing: 6) { $0 }.padding(.leading, 38) } } }
+    }
+    private var row: some View {
         HStack(alignment: .firstTextBaseline, spacing: 10) {
             Text("\(number)").font(.nx(.subheadline)).monospacedDigit().foregroundStyle(Theme.muted).frame(minWidth: 28, alignment: .leading).accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 4) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(name).font(.nx(.subheadline, .medium))
-                    if !detail.isEmpty { Text(detail).font(.nx(.caption)).foregroundStyle(Theme.muted) }
-                }
-                .accessibilityElement(children: .combine)
-                extra
+            VStack(alignment: .leading, spacing: 2) {
+                Text(name).font(.nx(.subheadline, .medium))
+                if !detail.isEmpty { Text(detail).font(.nx(.caption)).foregroundStyle(Theme.muted) }
             }
+            .accessibilityElement(children: .combine)
             .frame(maxWidth: .infinity, alignment: .leading)
             Text(quantity).font(.nx(.subheadline, .medium)).monospacedDigit().multilineTextAlignment(.trailing).frame(minWidth: 70, alignment: .trailing)
         }
@@ -89,9 +88,9 @@ struct ListLine<Status: View, Extra: View>: View {
     let extra: Extra
     init(number: String, title: String, detail: String = "", @ViewBuilder status: () -> Status, @ViewBuilder extra: () -> Extra = { EmptyView() }) { (self.number, self.title, self.detail, self.status, self.extra) = (number, title, detail, status(), extra()) }
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Text(number).font(.nx(.caption, .medium)).monospacedDigit().foregroundStyle(Theme.muted)
+        VStack(alignment: .leading, spacing: 2) {
+            HStack(alignment: .firstTextBaseline, spacing: 14) {
+                Text(number).font(.nx(.caption, .semibold)).monospacedDigit().foregroundStyle(Theme.accent)
                 Spacer(minLength: 0)
                 status
             }
@@ -117,7 +116,7 @@ struct DoneButton: View {
 /// Anzahl neben einer Überschrift
 struct CountBadge: View {
     let count: Int
-    var body: some View { Text("\(count)").font(.nx(.caption, .semibold)).monospacedDigit().foregroundStyle(Theme.muted).padding(.horizontal, 6).frame(minHeight: 18).background(Theme.line, in: .rect(cornerRadius: 3)) }
+    var body: some View { Text("\(count)").font(.nx(.caption, .semibold)).monospacedDigit().foregroundStyle(Theme.muted).padding(.horizontal, 6).frame(minHeight: 18).background(Theme.page, in: .rect(cornerRadius: Theme.corner)) }
 }
 
 /// Kartentitel mit Anzahl

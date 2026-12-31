@@ -11,15 +11,16 @@ struct Page<Content: View>: View {
             Group {
                 if isWide, width >= 820 {
                     Group(subviews: content) { cards in
-                        HStack(alignment: .top, spacing: 12) {
+                        HStack(alignment: .top, spacing: 8) {
                             ForEach(0..<2, id: \.self) { column in
-                                VStack(spacing: 12) { ForEach(Array(cards.enumerated()).filter { $0.offset % 2 == column }, id: \.element.id) { $0.element } }.frame(maxWidth: .infinity)
+                                VStack(spacing: 8) { ForEach(Array(cards.enumerated()).filter { $0.offset % 2 == column }, id: \.element.id) { $0.element } }.frame(maxWidth: .infinity)
                             }
                         }
                     }
-                } else { VStack(spacing: 12) { content }.frame(maxWidth: 900) }
+                } else { VStack(spacing: 8) { content }.frame(maxWidth: 900) }
             }
-            .padding(12)
+            // Auf dem iPhone reichen die Blöcke bis an den Rand, der Platz gehört den Daten
+            .padding(.horizontal, width >= 600 ? 8 : 0).padding(.vertical, 8)
             .frame(maxWidth: .infinity)
         }
         .kitStyles()
@@ -51,10 +52,10 @@ struct Card<Content: View, Header: View, Footer: View>: View {
                         Group(subviews: header) { titles in
                             if !titles.isEmpty {
                                 HStack { titles }
-                                    .font(.nx(.subheadline, .semibold)).foregroundStyle(Theme.ink)
-                                    .frame(maxWidth: .infinity, minHeight: 22, alignment: .leading)
-                                    .padding(.horizontal, 12).padding(.vertical, 8)
-                                    .background(Theme.strip)
+                                    .font(.nx(.footnote, .semibold)).foregroundStyle(Theme.ink)
+                                    .frame(maxWidth: .infinity, minHeight: 18, alignment: .leading)
+                                    .padding(.horizontal, 12).padding(.vertical, 6)
+                                    .background(Theme.bar)
                                     .accessibilityAddTraits(.isHeader)
                                 Theme.line.frame(height: 1)
                             }
@@ -64,7 +65,7 @@ struct Card<Content: View, Header: View, Footer: View>: View {
                     .background(Theme.panel)
                     .clipShape(.rect(cornerRadius: Theme.corner))
                     .overlay { RoundedRectangle(cornerRadius: Theme.corner).strokeBorder(Theme.line, lineWidth: 1).allowsHitTesting(false) }
-                    footer.font(.nx(.caption)).foregroundStyle(Theme.muted).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 4)
+                    footer.font(.nx(.caption)).foregroundStyle(Theme.muted).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 12)
                 }
             }
         }
@@ -100,9 +101,10 @@ private struct CardRows: View {
             if run.isActions {
                 VStack(spacing: 8) {
                     ForEach(pairs(run.rows), id: \.first!.id) { pair in HStack(spacing: 8) { ForEach(pair) { $0 } }.fixedSize(horizontal: false, vertical: true) }
+                        .environment(\.fillsRow, true)
                 }
-                .padding(12)
-            } else { ForEach(run.rows) { $0.frame(maxWidth: .infinity, minHeight: 28, alignment: .leading).padding(.horizontal, 12).padding(.vertical, 9) } }
+                .padding(.horizontal, 12).padding(.vertical, 8)
+            } else { ForEach(run.rows) { $0.frame(maxWidth: .infinity, minHeight: 28, alignment: .leading).padding(.horizontal, 12).padding(.vertical, 7) } }
         }
     }
     private var grouped: [Run] {
@@ -163,7 +165,7 @@ struct EmptyNote<Actions: View>: View {
     init(_ title: String, icon: String, text: String = "", @ViewBuilder actions: () -> Actions = { EmptyView() }) { (self.title, self.icon, self.text, self.actions) = (title, icon, text, actions()) }
     var body: some View {
         VStack(spacing: 12) {
-            Symbol(icon, size: 34).foregroundStyle(Theme.muted)
+            Symbol(icon, size: 24).foregroundStyle(Theme.muted)
             Text(title).font(.nx(.headline)).multilineTextAlignment(.center)
             if !text.isEmpty { Text(text).font(.nx(.subheadline)).foregroundStyle(Theme.muted).multilineTextAlignment(.center) }
             actions
@@ -186,22 +188,23 @@ struct SectionTabs<Value: Hashable>: View {
                         let isOn = tab.value == selection
                         Button { selection = tab.value } label: {
                             HStack(spacing: 6) {
-                                Text(tab.title).font(.nx(.subheadline, isOn ? .semibold : .medium)).foregroundStyle(isOn ? Theme.accent : Theme.muted).lineLimit(1)
+                                Text(tab.title).font(.nx(.subheadline, isOn ? .semibold : .medium)).foregroundStyle(isOn ? Theme.ink : Theme.muted).lineLimit(1)
                                 if let count = counts[tab.value], count > 0 { CountBadge(count: count) }
                             }
-                                .padding(.horizontal, 14).frame(minHeight: 44)
-                                .overlay(alignment: .bottom) { if isOn { Theme.accent.frame(height: 3) } }
+                                .padding(.horizontal, 12).frame(minHeight: 44)
+                                .background(isOn ? Theme.panel : Theme.bar)
+                                .overlay(alignment: .top) { if isOn { Theme.accent.frame(height: 3) } }
+                                .overlay(alignment: .trailing) { Theme.line.frame(width: 1) }
+                                .overlay(alignment: .bottom) { if !isOn { Theme.line.frame(height: 1) } }
                                 .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain).accessibilityAddTraits(isOn ? .isSelected : []).accessibilityIdentifier("section.\(tab.title)").id(tab.value)
                     }
                 }
-                .padding(.horizontal, 4)
             }
             .onChange(of: selection) { _, new in withAnimation { proxy.scrollTo(new, anchor: .center) } }
         }
-        .background(Theme.panel)
-        .overlay(alignment: .bottom) { Theme.line.frame(height: 1) }
+        .background { Theme.bar.overlay(alignment: .bottom) { Theme.line.frame(height: 1) } }
     }
 }
 
@@ -209,25 +212,45 @@ struct SectionTabs<Value: Hashable>: View {
 struct FunctionBar<Content: View>: View {
     @ViewBuilder let content: Content
     var body: some View {
-        HStack(spacing: 8) { content }
-            .labelStyle(FunctionLabelStyle())
-            .padding(.horizontal, 10).padding(.vertical, 8)
-            .frame(maxWidth: 900).frame(maxWidth: .infinity)
-            .background(Theme.strip).overlay(alignment: .bottom) { Theme.line.frame(height: 1) }
+        Group(subviews: content) { keys in
+            HStack(spacing: 0) {
+                ForEach(keys) { key in
+                    if key.id != keys.first?.id { Theme.line.frame(width: 1) }
+                    key
+                }
+            }
+        }
+        .fixedSize(horizontal: false, vertical: true)
+        .frame(maxWidth: .infinity)
+        .background(Theme.panel).overlay(alignment: .bottom) { Theme.line.frame(height: 1) }
     }
 }
+/// Taste der Funktionsleiste: Farbe im Symbol, der nächste Schritt (Grün) ganz ausgefüllt
 struct FunctionStyle: ButtonStyle {
     @Environment(\.isEnabled) private var isEnabled
     let tone: Tone
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label.labelStyle(FunctionLabelStyle()).foregroundStyle(isEnabled ? Color.white : Theme.muted)
-            .padding(.horizontal, 4).frame(maxWidth: .infinity, minHeight: 52)
-            .background(isEnabled ? tone.fill : Theme.panel, in: .rect(cornerRadius: Theme.corner)).opacity(configuration.isPressed ? 0.75 : 1)
+        let isFilled = tone == .good && isEnabled
+        configuration.label.labelStyle(FunctionLabelStyle(icon: !isEnabled ? Theme.muted : isFilled ? .white : tone.ink))
+            .foregroundStyle(!isEnabled ? Theme.muted : isFilled ? Color.white : Theme.ink)
+            .padding(.horizontal, 6).frame(maxWidth: .infinity, minHeight: 48, maxHeight: .infinity)
+            .background(isFilled ? tone.fill : configuration.isPressed ? Theme.bar : Theme.panel).opacity(configuration.isPressed ? 0.8 : 1)
             .contentShape(Rectangle())
     }
 }
 private struct FunctionLabelStyle: LabelStyle {
+    let icon: Color
     func makeBody(configuration: Configuration) -> some View {
-        VStack(spacing: 3) { configuration.icon.accessibilityHidden(true); configuration.title.font(.nx(.caption2, .semibold)).lineLimit(1).minimumScaleFactor(0.7) }.dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+        // Nebeneinander, solange der Platz reicht; sonst Symbol über Text
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 7) { parts(configuration) }
+            VStack(spacing: 2) { parts(configuration) }
+            VStack(spacing: 2) { parts(configuration, shrinks: true) }
+        }
+        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+    }
+    @ViewBuilder private func parts(_ configuration: Configuration, shrinks: Bool = false) -> some View {
+        configuration.icon.foregroundStyle(icon).accessibilityHidden(true)
+        configuration.title.font(.nx(.caption, .semibold)).lineLimit(1).minimumScaleFactor(shrinks ? 0.7 : 1)
     }
 }

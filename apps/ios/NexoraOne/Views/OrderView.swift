@@ -31,7 +31,7 @@ struct OrderView: View {
                 .id(section)
                 .refreshable { await model.sync() }
             }
-            .screen(order.number.isEmpty ? L("order.new") : order.number)
+            .screen(order.number.isEmpty ? L("order.new") : order.number, detail: [L("device.kind.order"), model.workspace?.partner(order.partnerId)?.name ?? ""].filter { !$0.isEmpty }.joined(separator: " · "))
             .sheet(item: $sheet) { sheet in
                 switch sheet {
                 case .startTimer: StartTimerView(order: order.id)
@@ -160,7 +160,7 @@ struct OrderView: View {
         Card {
             ForEach(order.items) { item in
                 HStack(spacing: 12) {
-                    Button { toggle(order.id, item) } label: { Symbol(item.state == .done ? "checkmark.circle.fill" : item.state == .notApplicable ? "minus.circle" : "circle", size: 24) }
+                    Button { toggle(order.id, item) } label: { Symbol(item.state == .done ? "checkmark.square.fill" : item.state == .notApplicable ? "minus.square" : "square", size: 24) }
                         .iconAct(item.state == .done ? .good : .neutral).disabled(!isOpen(order))
                         .accessibilityLabel(item.title).accessibilityValue(L("item.\(item.state.rawValue)")).accessibilityHint(L("item.toggle"))
                     Button { sheet = .item(item.id) } label: {

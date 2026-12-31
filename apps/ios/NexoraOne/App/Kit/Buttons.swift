@@ -37,6 +37,7 @@ struct ActionStyle: ButtonStyle {
     @Environment(\.isEnabled) private var isEnabled
     @Environment(\.controlSize) private var size
     var tone = Tone.primary
+    @Environment(\.fillsRow) private var fillsRow
     var look = Look.soft
     var isWide = true
 
@@ -48,9 +49,9 @@ struct ActionStyle: ButtonStyle {
             .multilineTextAlignment(.center)
             .foregroundStyle(!isEnabled ? Theme.muted : look == .solid ? Color.white : tone.ink)
             .padding(.horizontal, 12).padding(.vertical, isLarge ? 12 : 9)
-            .frame(maxWidth: isWide ? .infinity : nil, minHeight: isLarge ? 52 : 44)
+            .frame(maxWidth: isWide ? .infinity : nil, minHeight: isLarge ? 52 : 44, maxHeight: fillsRow ? .infinity : nil)
             .background(!isEnabled ? Theme.strip : look == .solid ? tone.fill : Theme.panel, in: .rect(cornerRadius: Theme.corner))
-            .overlay { RoundedRectangle(cornerRadius: Theme.corner).strokeBorder(!isEnabled ? Theme.line : look == .solid ? tone.fill : tone.ink, lineWidth: look == .solid ? 0 : 1.5) }
+            .overlay { RoundedRectangle(cornerRadius: Theme.corner).strokeBorder(isEnabled ? Theme.edge : Theme.line, lineWidth: look == .solid && isEnabled ? 0 : 1) }
             .overlay { if configuration.isPressed { RoundedRectangle(cornerRadius: Theme.corner).fill(Color.black.opacity(0.18)) } }
             .contentShape(Rectangle())
     }
@@ -82,10 +83,14 @@ struct HeaderButtonStyle: ButtonStyle {
             .padding(.horizontal, 11)
             .frame(minWidth: 44, minHeight: 40)
             .background(isEnabled ? tone?.fill ?? Color.white.opacity(0.16) : Color.white.opacity(0.1), in: .rect(cornerRadius: Theme.corner))
-            .overlay { RoundedRectangle(cornerRadius: Theme.corner).strokeBorder(Color.white.opacity(isEnabled ? 0.35 : 0.15), lineWidth: 1) }
             .opacity(configuration.isPressed ? 0.7 : 1)
             .contentShape(Rectangle())
     }
+}
+
+extension EnvironmentValues {
+    /// Nebeneinander stehende Knöpfe sind gleich hoch.
+    @Entry var fillsRow = false
 }
 
 extension ContainerValues {
@@ -138,12 +143,12 @@ private struct Ask<Actions: View, Message: View>: ViewModifier {
                 .foregroundStyle(Theme.ink)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(20)
+                .accessibilityElement(children: .contain).accessibilityIdentifier("ask")
                 .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
             }
             .scrollBounceBehavior(.basedOnSize)
             .overlay(alignment: .top) { Theme.accent.frame(height: 4) }
             .background(Theme.panel)
-            .accessibilityElement(children: .contain).accessibilityIdentifier("ask")
             .presentationDetents([.height(height + 8)])
             .presentationCornerRadius(Theme.corner * 2)
         }

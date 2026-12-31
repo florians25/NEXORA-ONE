@@ -105,7 +105,7 @@ struct TicketView: View {
                 .id(section)
                 .refreshable { await model.sync() }
             }
-            .screen(ticket.number.isEmpty ? L("ticket.new") : ticket.number)
+            .screen(ticket.number.isEmpty ? L("ticket.new") : ticket.number, detail: [L("ticket.title"), model.workspace?.partner(ticket.partnerId)?.name ?? ""].filter { !$0.isEmpty }.joined(separator: " · "))
             .navigationDestination(item: $opened) { RouteView(route: $0) }
             .sheet(item: $sheet) { sheet in
                 switch sheet {

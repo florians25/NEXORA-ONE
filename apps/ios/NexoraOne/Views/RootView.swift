@@ -101,7 +101,7 @@ struct RootView: View {
     private func label(_ entry: Entry, isOn: Bool) -> some View {
         VStack(spacing: 4) {
             Symbol(entry.icon, size: 22).overlay(alignment: .topTrailing) {
-                if entry.count > 0 { Text("\(entry.count)").font(.nx(fixed: 11, .bold)).monospacedDigit().padding(.horizontal, 5).frame(minHeight: 17).background(Tone.bad.fill, in: .rect(cornerRadius: 3)).offset(x: 13, y: -7) }
+                if entry.count > 0 { Text("\(entry.count)").font(.nx(fixed: 11, .bold)).monospacedDigit().padding(.horizontal, 5).frame(minHeight: 17).background(Tone.bad.fill, in: .rect(cornerRadius: Theme.corner)).offset(x: 13, y: -7) }
             }
             Text(entry.title).font(.nx(.caption2, isOn ? .semibold : .medium)).lineLimit(1).minimumScaleFactor(0.7)
         }
