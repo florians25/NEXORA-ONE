@@ -115,7 +115,7 @@ struct ScanSearchField: View {
 
     var body: some View {
         HStack(spacing: 8) {
-            TextField(title, text: $text).textFieldStyle(KitTextFieldStyle()).focused($hasFocus).autocorrectionDisabled().textInputAutocapitalization(.never).submitLabel(.search)
+            TextField(title, text: $text).focused($hasFocus).autocorrectionDisabled().textInputAutocapitalization(.never).submitLabel(.search)
                 .onSubmit {
                     if let code = ScannedCode(text) { onCode(code) }
                     if staysReady { Task { hasFocus = true } }

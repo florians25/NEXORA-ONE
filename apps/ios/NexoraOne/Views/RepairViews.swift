@@ -283,7 +283,7 @@ struct RepairView: View {
             PushLink { LoansView(repairID: r.id, isOpen: lends) } label: { Label(r.open.loans > 0 ? L("loan.titleOpen", r.open.loans) : L("loan.title"), icon: "laptopcomputer.and.arrow.down") }
             PushLink { DocumentView(title: L("repair.intakePaper")) { try await model.api.repairPaper(r.id, "intake") } } label: { Label(L("repair.intakePaper"), icon: "doc.text") }
             PushLink { DocumentView(title: L("repair.label")) { try await model.api.repairLabel(r.id) } } label: { Label(L("repair.label"), icon: "tag") }
-            if !isHandedOver(r) { reportLink(r) }
+            reportLink(r)
         } }
     }
 

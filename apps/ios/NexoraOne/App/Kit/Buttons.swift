@@ -85,6 +85,8 @@ struct HeaderButtonStyle: ButtonStyle {
             .background(isEnabled ? tone?.fill ?? Color.white.opacity(0.16) : Color.white.opacity(0.1), in: .rect(cornerRadius: Theme.corner))
             .opacity(configuration.isPressed ? 0.7 : 1)
             .contentShape(Rectangle())
+            // Nur mit Symbol hielte VoiceOver den Knopf für ein Bild
+            .accessibilityRemoveTraits(.isImage)
     }
 }
 
