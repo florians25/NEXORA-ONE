@@ -6,19 +6,23 @@ import UIKit
 enum Theme {
     /// Rundung von Karten, Feldern und Knöpfen
     static let corner: CGFloat = 8
-    static let page = color(0xF3F4F6, dark: 0x0B0D11)
-    static let panel = color(0xFFFFFF, dark: 0x15181E)
+    /// Kopfzeile und Navigation mit ihrer Schrift
+    static let head = color(0xDCE8FC, dark: 0x13213A)
+    static let title = color(0x0D2F70, dark: 0xDCE8FF)
+    static let marked = color(0xBCD3FA, dark: 0x25437A)
+    static let page = color(0xEEF3FB, dark: 0x0A101C)
+    static let panel = color(0xFFFFFF, dark: 0x121B2B)
     /// Leisten und stille Flächen
-    static let strip = color(0xF3F4F6, dark: 0x1E222A)
-    static let field = color(0xFFFFFF, dark: 0x0F1115)
-    static let line = color(0xE2E5EA, dark: 0x2B3039)
+    static let strip = color(0xE8F0FC, dark: 0x1A2740)
+    static let field = color(0xFFFFFF, dark: 0x0D1524)
+    static let line = color(0xD2DEF0, dark: 0x263652)
     /// Rand von Eingaben: deutlicher als die Trennlinien
-    static let edge = color(0x848C99, dark: 0x6D7685)
+    static let edge = color(0x7589AB, dark: 0x5F779E)
     static let alarm = color(0xFCEBEA, dark: 0x3A1A1C)
-    static let ink = color(0x14171D, dark: 0xF2F4F7)
-    static let muted = color(0x59616E, dark: 0xA6AEBB)
+    static let ink = color(0x10213F, dark: 0xEDF3FF)
+    static let muted = color(0x4A5D7E, dark: 0xA3B5D3)
 
-    static let accent = color(0x1F5BD8, dark: 0x82AEFF)
+    static let accent = color(0x1557D0, dark: 0x85B2FF)
     static let fill = Tone.primary.fill
     static let good = color(0x0F7A43, dark: 0x4FCF8A)
     static let bad = color(0xB3261E, dark: 0xF28B85)

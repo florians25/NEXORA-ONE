@@ -49,10 +49,10 @@ private struct Screen<Actions: View>: ViewModifier {
             .frame(maxWidth: .infinity, alignment: .leading)
             HStack(spacing: 8) { actions }.labelStyle(.iconOnly).buttonStyle(HeaderButtonStyle()).dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         }
-        .foregroundStyle(Theme.ink)
+        .foregroundStyle(Theme.title)
         .padding(.horizontal, 12).padding(.vertical, height == .compact ? 3 : 5)
         .frame(minHeight: 48)
-        .background { Theme.panel.ignoresSafeArea(edges: [.top, .horizontal]) }
+        .background { Theme.head.ignoresSafeArea(edges: [.top, .horizontal]) }
         .accessibilityElement(children: .contain).accessibilityIdentifier("header.\(title)")
     }
 }
@@ -140,9 +140,9 @@ private struct SheetActions: ViewModifier {
                     }
                     .buttonStyle(HeaderButtonStyle(tone: tone)).disabled(isRunning || isBusy || !isValid).dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                 }
-                .foregroundStyle(Theme.ink)
+                .foregroundStyle(Theme.title)
                 .padding(.horizontal, 12).padding(.vertical, 8)
-                .background { Theme.panel.ignoresSafeArea(edges: [.top, .horizontal]) }
+                .background { Theme.head.ignoresSafeArea(edges: [.top, .horizontal]) }
                 .dynamicTypeSize(...DynamicTypeSize.accessibility2)
                 .accessibilityElement(children: .contain).accessibilityIdentifier("header.\(title)")
                 Theme.line.frame(height: 1)

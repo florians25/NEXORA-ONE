@@ -391,7 +391,7 @@ private struct CashBonPanel: View {
                     Text(line.product.unit).font(.nx(.subheadline)).foregroundStyle(Theme.muted)
                 }
                 Spacer()
-                Button { discount(CashDiscountTarget(line: line, worth: worth)) } label: { Symbol("percent") }.iconAct(.wait).accessibilityLabel(L("cash.discountLine") + ": " + line.title)
+                Button { discount(CashDiscountTarget(line: line, worth: worth)) } label: { Symbol("percent") }.iconAct(.scan).accessibilityLabel(L("cash.discountLine") + ": " + line.title)
                 Button { edit(line) } label: { Symbol("pencil") }.iconAct().accessibilityLabel(L("cash.line") + ": " + line.title)
                 Button(role: .destructive) { cart.lines.removeAll { $0.id == line.id } } label: { Symbol("trash") }.iconAct(.bad).accessibilityLabel(L("sale.remove", line.title))
             }
@@ -519,7 +519,7 @@ private struct CashReceiptView: View {
                     VStack(spacing: 10) {
                         PrintButton(paper: .receipt(id, copy: true), title: L("cash.printAgain"), isLarge: true).prominent(.paper)
                         Button { isMailing = true } label: { BigLabel(title: L("cash.mail"), icon: "envelope") }.act()
-                        if receipt.returnable == true { Button { isReturning = true } label: { BigLabel(title: L("cash.return"), icon: "arrow.uturn.backward") }.act(.wait) }
+                        if receipt.returnable == true { Button { isReturning = true } label: { BigLabel(title: L("cash.return"), icon: "arrow.uturn.backward") }.act(.neutral) }
                         if receipt.voidable { Button(role: .destructive) { isVoiding = true } label: { BigLabel(title: L("cash.void"), icon: "xmark.circle") }.act(.bad) }
                         if let mailed { Label(mailed, icon: "envelope").labelStyle(.compact).foregroundStyle(Theme.muted) }
                     }

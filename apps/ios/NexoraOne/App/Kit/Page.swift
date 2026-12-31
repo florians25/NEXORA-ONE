@@ -61,7 +61,7 @@ struct Card<Content: View, Header: View, Footer: View>: View {
                         Group(subviews: header) { titles in
                             if !titles.isEmpty {
                                 HStack { titles }
-                                    .font(.nx(.headline, .semibold)).foregroundStyle(Theme.ink)
+                                    .font(.nx(.headline, .semibold)).foregroundStyle(Theme.title)
                                     .frame(maxWidth: .infinity, minHeight: 20, alignment: .leading)
                                     .padding(.horizontal, 12).padding(.top, 12).padding(.bottom, 4)
                                     .accessibilityAddTraits(.isHeader)
@@ -195,7 +195,7 @@ struct SectionTabs<Value: Hashable>: View {
                         let isOn = tab.value == selection
                         Button { selection = tab.value } label: {
                             HStack(spacing: 6) {
-                                Text(tab.title).font(.nx(.subheadline, isOn ? .semibold : .medium)).foregroundStyle(isOn ? Theme.ink : Theme.muted).lineLimit(1)
+                                Text(tab.title).font(.nx(.subheadline, isOn ? .semibold : .medium)).foregroundStyle(isOn ? Theme.accent : Theme.muted).lineLimit(1)
                                 if let count = counts[tab.value], count > 0 { CountBadge(count: count) }
                             }
                                 .padding(.horizontal, 12).frame(minHeight: 44)
@@ -229,7 +229,7 @@ struct FunctionBar<Content: View>: View {
         .background(Theme.panel)
     }
 }
-/// Taste der Funktionsleiste: Farbe im Symbol, der nächste Schritt (Grün) ganz ausgefüllt
+/// Taste der Funktionsleiste: Farbe im Symbol, der nächste Schritt ganz ausgefüllt
 struct FunctionStyle: ButtonStyle {
     @Environment(\.isEnabled) private var isEnabled
     let tone: Tone

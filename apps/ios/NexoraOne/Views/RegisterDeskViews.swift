@@ -224,7 +224,7 @@ struct RegisterDesk: View {
             DeskKey(id: "number", text: L("cash.key.number"), isOff: !pad.isNumber, tone: .scan, press: { let text = pad.entry; Task { await find(text) } }),
         ], side: [
             DeskKey(id: "scan", icon: "qrcode.viewfinder", name: L("scan.action"), tone: .scan, press: { isScanning = true }),
-            DeskKey(id: "discount", text: "%", name: L("cash.key.discount"), isOff: line == nil || pad.discount == nil, tone: .wait, press: {
+            DeskKey(id: "discount", text: "%", name: L("cash.key.discount"), isOff: line == nil || pad.discount == nil, tone: .scan, press: {
                 if let line, let percent = pad.discount { cart.discount(line.id, percent.isEmpty ? nil : .percent(percent)); pad.clear() }
             }),
             DeskKey(id: "more", text: "+1", name: line.map { L("cash.more", $0.title) }, isOff: !isLoose, tone: .primary, press: { step(1) }),
@@ -234,8 +234,8 @@ struct RegisterDesk: View {
     private var bar: some View {
         HStack(spacing: 5) {
             BarKey(title: L("cash.free"), icon: "square.and.pencil", tone: .primary, press: actions.free)
-            BarKey(title: L("cash.discountLine"), icon: "percent", tone: .wait, press: { if let line { discount(line) } }).disabled(cart.lines.isEmpty)
-            BarKey(title: L("cash.discountAll"), icon: "cart.badge.minus", tone: .wait, press: { discount(nil) }).disabled(cart.lines.isEmpty)
+            BarKey(title: L("cash.discountLine"), icon: "percent", tone: .scan, press: { if let line { discount(line) } }).disabled(cart.lines.isEmpty)
+            BarKey(title: L("cash.discountAll"), icon: "cart.badge.minus", tone: .scan, press: { discount(nil) }).disabled(cart.lines.isEmpty)
             BarKey(title: cart.lines.isEmpty ? L("cash.parkedCount", parked) : L("cash.park"), icon: cart.lines.isEmpty ? "tray.and.arrow.up" : "tray.and.arrow.down", tone: .scan, press: { pad.clear(); actions.park(current?.gross) }).disabled(cart.lines.isEmpty && parked == 0)
             BarKey(title: L("cash.receipts"), icon: "list.bullet.rectangle", tone: .paper, press: actions.receipts)
             BarKey(title: L("cash.payInvoice"), icon: "doc.text", tone: .paper, press: actions.invoices)

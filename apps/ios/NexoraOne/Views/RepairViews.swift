@@ -70,7 +70,7 @@ struct RepairView: View {
                 if open {
                     FunctionBar {
                         Button(L("do.findings"), icon: "square.and.pencil") { sheet = .findings }.function()
-                        if model.workspace?.snapshot.may("stock.write") == true { Button(L("do.part"), icon: "shippingbox") { sheet = .part(nil) }.function(.wait) }
+                        if model.workspace?.snapshot.may("stock.write") == true { Button(L("do.part"), icon: "shippingbox") { sheet = .part(nil) }.function() }
                         Button(L("do.time"), icon: "clock") { sheet = .labor }.function(.paper)
                         Button(L("do.photo"), icon: "camera") { sheet = .photo }.function(.scan)
                     }
@@ -224,7 +224,7 @@ struct RepairView: View {
                     }
                 }
             }
-            if open, model.workspace?.snapshot.may("stock.write") == true { Button(L("repair.addPart"), icon: "plus") { sheet = .part(nil) }.act(.wait) }
+            if open, model.workspace?.snapshot.may("stock.write") == true { Button(L("repair.addPart"), icon: "plus") { sheet = .part(nil) }.act() }
         }
     }
 

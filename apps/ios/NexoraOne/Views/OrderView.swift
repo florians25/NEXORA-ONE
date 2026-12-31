@@ -137,7 +137,7 @@ struct OrderView: View {
             if let timer = model.workspace?.snapshot.timer, timer.orderId == order.id {
                 TimerCard(timer: timer)
                 if !timer.paused {
-                    Button(L(timer.kind == .travel ? "timer.arrive" : "timer.leave"), icon: timer.kind == .travel ? "mappin.and.ellipse" : "car") { switchKind(order.id, timer) }.act(timer.kind == .travel ? .good : .wait)
+                    Button(L(timer.kind == .travel ? "timer.arrive" : "timer.leave"), icon: timer.kind == .travel ? "mappin.and.ellipse" : "car") { switchKind(order.id, timer) }.act(timer.kind == .travel ? .good : .scan)
                 }
             } else if isOpen(order) { Button(L("timer.start"), icon: "play.fill") { sheet = .startTimer }.act(.good, .solid) }
             if isOpen(order) { Button(L("time.manual"), icon: "calendar.badge.clock") { sheet = .manualTime }.act() }
@@ -196,7 +196,7 @@ struct OrderView: View {
                 }
                 ForEach(Array(order.material.enumerated()), id: \.element.id) { index, m in
                     Line(order.reservations.count + index + 1, m.productName, detail: [L("material.kind.\(m.kind)"), m.serial, m.location].compactMap { $0 }.joined(separator: " · "), quantity: "\(Quantity.display(m.quantity)) \(m.unit)") {
-                        if isOpen(order), m.returnable > 0, UUID(uuidString: m.id) != nil { Button(L("material.return")) { returning = m }.actInline(.wait) }
+                        if isOpen(order), m.returnable > 0, UUID(uuidString: m.id) != nil { Button(L("material.return")) { returning = m }.actInline(.neutral) }
                     }
                 }
                 if isOpen(order), model.workspace?.snapshot.may("stock.write") == true { Button(L("material.take"), icon: "shippingbox") { sheet = .material }.act(.primary, .solid) }

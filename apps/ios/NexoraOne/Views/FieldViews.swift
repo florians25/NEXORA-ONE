@@ -27,7 +27,7 @@ struct NextVisitSection: View {
                 if let url = order.site.flatMap({ Links.navigation(to: $0.address) }) { Link(destination: url) { Label(L("visit.route"), icon: "map") }.act(.scan, .solid) }
                 if let url = Links.phone(phone(of: order)) { Link(destination: url) { Label(L("visit.call"), icon: "phone") }.act(.good, .solid) }
                 if workspace.snapshot.may("order.write") { Button(L("visit.notify"), icon: "paperplane") { isNotifying = true }.act(.primary, .solid) }
-                if canTravel(order) { Button(L("visit.travel"), icon: "car") { travel(order.id) }.act(.wait, .solid).disabled(isWorking) }
+                if canTravel(order) { Button(L("visit.travel"), icon: "car") { travel(order.id) }.act(.scan, .solid).disabled(isWorking) }
                 if let last = order.notices?.max(by: { $0.at < $1.at }) { RoadNoticeRow(notice: last) }
             }
             .sheet(isPresented: $isNotifying) { NotifyView(order: order) }

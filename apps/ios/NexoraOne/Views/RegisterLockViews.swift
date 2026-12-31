@@ -134,7 +134,7 @@ struct RegisterLockSettings: View {
                 Choice(L("cash.lock.after"), selection: $lock.minutes) { ForEach(RegisterLock.choices, id: \.self) { n in Text(n == 0 ? L("cash.lock.never") : L("cash.lock.minutes", n)).tag(n) } }
             } footer: { Text(L("cash.lock.afterHint")) }
             .disabled(!lock.canLock)
-            Card { Button(L("cash.lock.now"), icon: "lock.fill") { dismiss(); lock.lock() }.act(.wait, .solid) }.disabled(!lock.canLock)
+            Card { Button(L("cash.lock.now"), icon: "lock.fill") { dismiss(); lock.lock() }.act(.neutral, .solid) }.disabled(!lock.canLock)
         }
         .task { await lock.refresh() }
         .sheetActions(L("cash.lock.settings"), confirm: L("action.done")) { dismiss() }

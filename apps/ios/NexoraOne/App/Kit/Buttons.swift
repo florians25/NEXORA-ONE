@@ -1,31 +1,31 @@
 import SwiftUI
 
 /// Bedeutung eines Knopfs oder einer Anzeige. Dieselbe Farbe steht überall für dasselbe:
-/// Blau öffnet und erfasst, Grün bestätigt und startet, Rot beendet und löscht, Orange unterbricht, Türkis scannt und sucht, Violett druckt und zeigt Belege, Grau ist Nebensache.
+/// Kräftiges Blau bestätigt und startet, helleres Blau öffnet und erfasst, Cyanblau scannt und sucht, Indigo zeigt Belege, Blaugrau ist Nebensache. Rot löscht und beendet, Orange unterbricht.
 enum Tone: Hashable, Sendable {
     case primary, good, bad, wait, scan, paper, neutral
 
     /// Fläche hinter weißer Schrift, in beiden Darstellungen dunkel genug
     var fill: Color {
         switch self {
-        case .primary: Theme.color(0x1F5BD8, dark: 0x2A63DB)
-        case .good: Theme.color(0x0F7A43, dark: 0x127A45)
+        case .primary: Theme.color(0x2A69DE, dark: 0x2E67D6)
+        case .good: Theme.color(0x1149B8, dark: 0x1D58CC)
         case .bad: Theme.color(0xB3261E, dark: 0xBF2F27)
         case .wait: Theme.color(0x9A5700, dark: 0x9A5700)
-        case .scan: Theme.color(0x0B6B78, dark: 0x0D7482)
-        case .paper: Theme.color(0x5F3DB0, dark: 0x6B47C2)
-        case .neutral: Theme.color(0x4B5361, dark: 0x4B5361)
+        case .scan: Theme.color(0x0A6B9B, dark: 0x0D6F9F)
+        case .paper: Theme.color(0x4452BF, dark: 0x4F5DCB)
+        case .neutral: Theme.color(0x456084, dark: 0x456084)
         }
     }
     /// Schrift und Symbole auf hellem beziehungsweise dunklem Grund
     var ink: Color {
         switch self {
         case .primary: Theme.accent
-        case .good: Theme.good
+        case .good: Theme.color(0x1149B8, dark: 0x85B2FF)
         case .bad: Theme.bad
         case .wait: Theme.wait
-        case .scan: Theme.color(0x0B6B78, dark: 0x5CC8DA)
-        case .paper: Theme.color(0x5F3DB0, dark: 0xB79BF0)
+        case .scan: Theme.color(0x0A6B9B, dark: 0x6CC5F2)
+        case .paper: Theme.color(0x4452BF, dark: 0xA6B0FF)
         case .neutral: Theme.muted
         }
     }
@@ -79,10 +79,10 @@ struct HeaderButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.nx(.subheadline, .semibold))
-            .foregroundStyle(!isEnabled ? Theme.muted : tone == nil ? Theme.ink : Color.white)
+            .foregroundStyle(!isEnabled ? Theme.muted : tone == nil ? Theme.title : Color.white)
             .padding(.horizontal, 11)
             .frame(minWidth: 44, minHeight: 40)
-            .background(isEnabled ? tone?.fill ?? Theme.strip : Theme.strip, in: .rect(cornerRadius: Theme.corner))
+            .background(isEnabled ? tone?.fill ?? Theme.marked : Theme.marked.opacity(0.5), in: .rect(cornerRadius: Theme.corner))
             .opacity(configuration.isPressed ? 0.7 : 1)
             .contentShape(Rectangle())
             // Nur mit Symbol hielte VoiceOver den Knopf für ein Bild

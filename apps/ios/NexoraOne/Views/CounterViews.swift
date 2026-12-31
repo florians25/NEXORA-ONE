@@ -56,7 +56,7 @@ enum CounterAction: String, Identifiable, CaseIterable {
         case .takeIn: .primary
         case .handOver: .scan
         case .sell: .paper
-        case .concern: .wait
+        case .concern: .neutral
         }
     }
     var permission: String {

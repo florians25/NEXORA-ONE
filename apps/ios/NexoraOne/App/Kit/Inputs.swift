@@ -153,7 +153,7 @@ private struct ChoiceSheet<Content: View>: View {
                 Text(title).font(.nx(.headline)).frame(maxWidth: .infinity, alignment: .leading).accessibilityAddTraits(.isHeader)
                 Button { dismiss() } label: { Symbol("xmark") }.buttonStyle(HeaderButtonStyle()).accessibilityLabel(L("action.cancel"))
             }
-            .foregroundStyle(Theme.ink).padding(12).background(Theme.panel).overlay(alignment: .bottom) { Theme.line.frame(height: 1) }
+            .foregroundStyle(Theme.title).padding(12).background(Theme.head).overlay(alignment: .bottom) { Theme.line.frame(height: 1) }
             ScrollView { content.padding(.horizontal, 16).padding(.vertical, 8) }
         }
         .kitStyles().background(Theme.panel)
@@ -210,7 +210,7 @@ private struct CalendarSheet: View {
                 Text(title).font(.nx(.headline)).frame(maxWidth: .infinity, alignment: .leading).accessibilityAddTraits(.isHeader)
                 Button(L("action.apply")) { dismiss() }.buttonStyle(HeaderButtonStyle(tone: .good))
             }
-            .foregroundStyle(Theme.ink).padding(12).background(Theme.panel).overlay(alignment: .bottom) { Theme.line.frame(height: 1) }
+            .foregroundStyle(Theme.title).padding(12).background(Theme.head).overlay(alignment: .bottom) { Theme.line.frame(height: 1) }
             ScrollView {
                 VStack(spacing: 14) {
                     HStack {
