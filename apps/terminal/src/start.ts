@@ -1,7 +1,7 @@
 import { hostname } from "node:os";
 import { dialog, FormView, Line, type App, type Values, type View } from "./app.ts";
 import { Api, ServerError } from "./api.ts";
-import { zoom } from "./console.ts";
+import { zoom } from "./window.ts";
 import { loadConfig, saveConfig } from "./config.ts";
 import { publish, unpublish, type Shown } from "./display.ts";
 import type { Key } from "./keys.ts";

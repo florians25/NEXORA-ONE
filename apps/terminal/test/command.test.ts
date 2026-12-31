@@ -1,8 +1,5 @@
-import { existsSync, mkdtempSync, readdirSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { existsSync, readdirSync } from "node:fs";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { answered, args, own, report, script } from "../src/console.ts";
 import { FormView } from "../src/app.ts";
 import { ListView } from "../src/list.ts";
 import { MENU } from "../src/menu.ts";
@@ -114,14 +111,5 @@ describe("Statuszeile und Schrift", () => {
   it("nennt Vorgang und Dauer", () => {
     const t = { ticketNumber: "8000001", orderNumber: null, description: "" };
     expect(tracked(t, false, 0.4)).toBe("Zeiterfassung für Ticket 8000001, läuft, gerade gestartet"); expect(tracked(t, false, 12)).toBe("Zeiterfassung für Ticket 8000001, läuft seit 12 Min."); expect(tracked(t, true, 72)).toBe("Zeiterfassung für Ticket 8000001, Pause nach 1:12 Std.");
-  });
-  it("wechselt nur in ein Fenster, das sich gemeldet hat, und läuft nie doppelt", async () => {
-    const folder = () => mkdtempSync(join(tmpdir(), "nexora-fenster-")), a = folder(), waiting = answered(a, 5000);
-    expect(report(join(a, "da"))).toBe(true); expect(await waiting).toBe(true); expect(existsSync(a)).toBe(false);
-    const b = folder(); expect(await answered(b, 120)).toBe(false); expect(report(join(b, "da"))).toBe(false); expect(args()).toEqual(process.argv.slice(2));
-  });
-  it("stellt nur die klassische Windows-Konsole um und lässt keine fremde Eingabe in den Aufruf", () => {
-    expect(own({}, "win32")).toBe(true); expect(own({ TERM_PROGRAM: "vscode" }, "win32")).toBe(false); expect(own({ SSH_CONNECTION: "x" }, "win32")).toBe(false); expect(own({}, "linux")).toBe(false);
-    expect(script(2)).toContain("::Fit(2)"); expect(() => script(9)).toThrow(); expect(() => script("2); calc" as unknown as number)).toThrow();
   });
 });

@@ -22,7 +22,7 @@ import { claimList, deliveryList, newClaim, newPurchase, purchaseList, receivabl
 import { newTicket, ticketList } from "./modules/tickets.ts";
 import { callList, followUps, noteCall, startTimer, times } from "./modules/time.ts";
 import { agreementList, inquiryList } from "./modules/sourcing.ts";
-import { chooseFont } from "./console.ts";
+import { chooseFont } from "./window.ts";
 import { loadConfig, saveConfig } from "./config.ts";
 import { setupPrinter } from "./output.ts";
 import { recents } from "./record.ts";
@@ -220,8 +220,8 @@ In Masken: Enter oder Pfeil runter geht weiter, F4 zeigt die Auswahl, F3 wiederh
 Bei Positionen: Artikel, Enter, Menge, Enter, Preis, Enter, fertig. 3*Nummer nimmt gleich drei, 10% beim Preis gibt Rabatt, + und - ändern die Menge, F9 kopiert, F7 und F8 verschieben.
 F12 druckt jede Liste und jeden Vorgang: gleich auf den Drucker, am Bildschirm oder als PDF. Menü 92 wählt den Drucker.
 Bei Datumsfeldern: H = heute, M = morgen, Mo bis So = nächster solcher Tag, +7 = in sieben Tagen, +2W = in zwei Wochen, U = Monatsende.
-Größere Schrift: Alt und Plus, kleiner Alt und Minus, passend Alt und 0. Unter Windows richtet sich das Fenster beim Start nach dem Bildschirm (Menüpunkt 94); andere Terminals nehmen Strg und Plus.
-Esc geht immer einen Schritt zurück. Strg+C beendet das Programm.
+Größere Schrift: Alt und Plus, kleiner Alt und Minus, passend Alt und 0. Die Größe bleibt gemerkt (Menüpunkt 94).
+Esc geht immer einen Schritt zurück. Das Programm endet, wenn man sein Fenster schließt.
 
 Von überall, ohne das offene Fenster zu verlieren:
 Umschalt+F1  Springen, zuletzt Geöffnetes (auch Strg+K)

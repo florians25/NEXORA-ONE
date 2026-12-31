@@ -1,5 +1,5 @@
 import type { App } from "./app.ts";
-import { parseKeys } from "./keys.ts";
+import { parseKeys, type Key } from "./keys.ts";
 import { COLORS, type Color, type Screen } from "./screen.ts";
 
 // Die 16 Farben von damals als feste Farbwerte; so sieht es in jedem Terminal gleich aus
@@ -37,21 +37,25 @@ export function painter(write: (s: string) => void): (s: Screen) => void {
   };
 }
 
+/** Takt und Tasten, gleich für jedes Fenster. Tasten laufen der Reihe nach: Wer schnell tippt, darf keine verlieren. */
+export function drive(app: App): { press: (k: Key) => void; stop: () => void } {
+  let queue = Promise.resolve(), beat: NodeJS.Timeout;
+  const clock = setInterval(() => app.tick(), 15_000);
+  // Auf den Sekundenwechsel gelegt, sonst überspränge die Anzeige ab und zu eine Sekunde
+  const next = () => { beat = setTimeout(() => { app.second(); next(); }, 1005 - (Date.now() % 1000)); }; next();
+  return { press: (k) => { queue = queue.then(() => step(app, k)); }, stop: () => { clearInterval(clock); clearTimeout(beat); } };
+}
+/** Im Terminal von Linux und macOS */
 export function attach(app: App, title = "Nexora One"): () => void {
   const { stdin, stdout } = process;
-  if (!stdin.isTTY || !stdout.isTTY) throw new Error("Bitte in einem Konsolenfenster starten.");
+  if (!stdin.isTTY || !stdout.isTTY) throw new Error("Bitte in einem Terminal starten oder mit --fenster.");
   stdout.write(`${ESC}?1049h\x1b]0;${title}\x07`);
   stdin.setRawMode(true); stdin.setEncoding("utf8"); stdin.resume();
   app.onDraw = painter((s) => stdout.write(s));
-  const size = () => app.resize(stdout.columns, stdout.rows);
+  const size = () => app.resize(stdout.columns, stdout.rows), { press, stop } = drive(app);
   stdout.on("resize", size); size();
-  // Tasten der Reihe nach: wer schnell tippt, darf keine verlieren
-  let queue = Promise.resolve();
-  stdin.on("data", (chunk) => { for (const k of parseKeys(String(chunk))) queue = queue.then(() => step(app, k)); });
-  const clock = setInterval(() => app.tick(), 15_000);
-  // Auf den Sekundenwechsel gelegt, sonst überspränge die Anzeige ab und zu eine Sekunde
-  let beat: NodeJS.Timeout; const next = () => { beat = setTimeout(() => { app.second(); next(); }, 1005 - (Date.now() % 1000)); }; next();
-  return () => { clearInterval(clock); clearTimeout(beat); stdin.setRawMode(false); stdin.pause(); stdout.write(`${ESC}0m${ESC}?25h${ESC}?1049l`); };
+  stdin.on("data", (chunk) => { parseKeys(String(chunk)).forEach(press); });
+  return () => { stop(); stdin.setRawMode(false); stdin.pause(); stdout.write(`${ESC}0m${ESC}?25h${ESC}?1049l`); };
 }
 /** Öffnet eine Taste ein neues Fenster, läuft ihre Behandlung weiter, bis es schließt. Die nächste Taste wartet deshalb nur, bis nichts mehr lädt. */
 export async function step(app: App, k: Parameters<App["key"]>[0]): Promise<void> {

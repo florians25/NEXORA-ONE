@@ -28,6 +28,13 @@ async function runtime(name) {
   return file;
 }
 
+/** Kennzeichnet das Programm als Fensterprogramm (Feld „Subsystem“ im Kopf der EXE), sonst öffnet Windows dazu ein Terminal */
+function windowed(file) {
+  const data = readFileSync(file), at = data.readUInt32LE(0x3c) + 24 + 68;
+  if (data.toString("latin1", at - 92, at - 88) !== "PE\0\0" || data.readUInt16LE(at) !== 3) throw new Error("Unerwarteter Aufbau der EXE.");
+  data.writeUInt16LE(2, at); writeFileSync(file, data);
+}
+
 mkdirSync(work, { recursive: true });
 const built = new Intl.DateTimeFormat("de-DE", { dateStyle: "medium", timeStyle: "short", timeZone: "Europe/Berlin" }).format(new Date()).replace(",", "");
 const bundle = await rolldown({ input: join(here, "src/main.ts"), platform: "node", transform: { define: { "process.env.NEXORA_STAND": JSON.stringify(built) } } });
@@ -43,5 +50,6 @@ for (const [name, executable] of [["nexora-dos", node], ["nexora-dos.exe", windo
   writeFileSync(config, JSON.stringify({ main: join(work, "main.cjs"), output, executable, disableExperimentalSEAWarning: true, useSnapshot: false, useCodeCache: false, execArgvExtension: "none", assets: Object.fromEntries(assetNames.map((a) => [a, assetPath(a)])) }));
   // Eigenes node der festgelegten Fassung, damit Programm und Laufzeit zueinander passen
   execFileSync(node, ["--build-sea", config], { stdio: "inherit" });
+  if (name.endsWith(".exe")) windowed(output);
   console.log(`${output}  ${(statSync(output).size / 1048576).toFixed(0)} MB  sha256 ${createHash("sha256").update(readFileSync(output)).digest("hex")}`);
 }

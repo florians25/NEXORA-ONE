@@ -1,29 +1,58 @@
-"""Startet nexora-dos.exe in einer echten Windows-Konsole (ConPTY), prüft das erste Bild und beendet das Programm mit der Tastatur."""
+"""Startet nexora-dos.exe unter einem echten Windows wie per Doppelklick: eigenes Fenster, kein Terminal, Tasten kommen an, Schließen beendet das Programm."""
+import base64
+import ctypes
+import io
 import os
-import re
 import subprocess
 import sys
-import threading
+import tempfile
 import time
+from ctypes import wintypes
 
-from winpty import PtyProcess
+from PIL import ImageGrab
 
-seen = []
-# NEXORA_FENSTER: in dieser Konsole bleiben, statt ein eigenes Fenster zu öffnen
-program = PtyProcess.spawn([sys.argv[1], "nexora.invalid"], dimensions=(40, 120), env=dict(os.environ, NEXORA_FENSTER="1"))
-
-
-def read():
-    try:
-        while True:
-            seen.append(program.read(4096))
-    except EOFError:
-        pass
+user = ctypes.WinDLL("user32", use_last_error=True)
+user.SetProcessDPIAware()
+exe = os.path.abspath(sys.argv[1])
+name = os.path.basename(exe)
+TERMINALS = ("ConsoleWindowClass", "CASCADIA_HOSTING_WINDOW_CLASS")
 
 
-def text():
-    # Steuerzeichen entfernen, damit nur bleibt, was auf dem Bildschirm steht
-    return re.sub(r"\x1b(\[[0-9;?]*[a-zA-Z]|\][^\x07]*\x07)", "", "".join(seen))
+def windows():
+    found = []
+
+    @ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+    def each(handle, _):
+        if user.IsWindowVisible(handle):
+            title, kind = ctypes.create_unicode_buffer(300), ctypes.create_unicode_buffer(300)
+            user.GetWindowTextW(handle, title, 300)
+            user.GetClassNameW(handle, kind, 300)
+            found.append((handle, kind.value, title.value))
+        return True
+
+    user.EnumWindows(each, 0)
+    return found
+
+
+def ours():
+    return [w for w in windows() if w[1] == "Chrome_WidgetWin_1" and w[2].startswith("Nexora One")]
+
+
+def running():
+    return name in subprocess.run(["tasklist", "/FI", f"IMAGENAME eq {name}"], capture_output=True, text=True).stdout
+
+
+def picture(title):
+    image = ImageGrab.grab()
+    small = image.convert("P", palette=1, colors=32)
+    data = io.BytesIO()
+    small.save(data, "PNG", optimize=True)
+    text = base64.b64encode(data.getvalue()).decode()
+    print("BILD", title)
+    for i in range(0, len(text), 4000):
+        print(text[i:i + 4000])
+    print("ENDE")
+    return image.convert("RGB")
 
 
 def wait(condition, seconds, what):
@@ -32,34 +61,53 @@ def wait(condition, seconds, what):
         if condition():
             print("ok:", what)
             return
-        time.sleep(0.2)
-    print("Bildschirm:", ascii(text()[-3000:]))
-    program.terminate(force=True)
+        time.sleep(0.3)
+    print("Fenster:", ascii(windows()))
+    picture("fehler")
+    subprocess.run(["taskkill", "/F", "/IM", name], capture_output=True)
     sys.exit("Nicht erreicht: " + what)
 
 
-threading.Thread(target=read, daemon=True).start()
-wait(lambda: all(word in text() for word in ("Anmeldung", "E-Mail", "Passwort")), 60, "Anmeldemaske mit Umlauten und Rahmen")
-program.write("test@example.org")
-wait(lambda: "test@example.org" in text(), 15, "Tastatureingabe")
-program.write("\x1b")
-wait(lambda: "Die Eingaben verwerfen?" in text(), 15, "Rückfrage bei Esc")
-program.write("j")
-wait(lambda: not program.isalive(), 15, "Beenden")
+def blue(box):
+    image = ImageGrab.grab(box).convert("RGB")
+    pixels = list(image.resize((60, 40), 0).getdata())
+    return sum(1 for p in pixels if p == (0, 0, 128)) / len(pixels)
 
-# Ohne Vorgabe darf das Programm in ein eigenes Fenster wechseln, aber nie einfach verschwinden
-name = os.path.basename(sys.argv[1])
-seen.clear()
-program = PtyProcess.spawn([sys.argv[1], "nexora.invalid"], dimensions=(40, 120), env={k: v for k, v in os.environ.items() if k != "NEXORA_FENSTER"})
-threading.Thread(target=read, daemon=True).start()
-wait(lambda: not program.isalive() or "Passwort" in text(), 90, "Start ohne Vorgabe")
-if program.isalive():
-    print("ok: läuft in dieser Konsole")
-else:
-    time.sleep(5)
-    found = name in subprocess.run(["tasklist", "/FI", f"IMAGENAME eq {name}"], capture_output=True, text=True).stdout
-    if not found:
-        print("Bildschirm:", ascii(text()[-3000:]))
-        sys.exit("Das Programm ist beendet, ohne ein Fenster zu öffnen")
-    print("ok: läuft in eigenem Fenster")
-subprocess.run(["taskkill", "/F", "/IM", name], capture_output=True)
+
+def press(code):
+    user.keybd_event(code, 0, 0, 0)
+    user.keybd_event(code, 0, 2, 0)
+    time.sleep(0.08)
+
+
+before = {w[0] for w in windows() if w[1] in TERMINALS}
+os.environ["NEXORA_CONFIG_DIR"] = tempfile.mkdtemp()
+# Wie der Explorer: ohne Konsole des Aufrufers
+os.startfile(exe, arguments="nexora.invalid")
+wait(ours, 90, "eigenes Fenster")
+handle = ours()[0][0]
+rect = wintypes.RECT()
+
+
+def box():
+    user.GetWindowRect(handle, ctypes.byref(rect))
+    return (max(0, rect.left), max(0, rect.top), rect.right, rect.bottom)
+
+
+wait(lambda: blue(box()) > 0.5, 30, "blauer Schirm")
+time.sleep(2)
+extra = [w for w in windows() if w[1] in TERMINALS and w[0] not in before]
+if extra:
+    sys.exit("Ein Terminal ist offen: " + ascii(extra))
+print("ok: kein Terminal")
+user.SetForegroundWindow(handle)
+first = picture("start")
+for letter in "TEST":
+    press(ord(letter))
+time.sleep(1)
+second = picture("getippt")
+if first.crop(box()).tobytes() == second.crop(box()).tobytes():
+    sys.exit("Nach dem Tippen sieht alles aus wie vorher")
+user.PostMessageW(handle, 0x0010, 0, 0)  # WM_CLOSE, wie das X am Fenster
+wait(lambda: not ours(), 15, "Fenster geschlossen")
+wait(lambda: not running(), 20, "Programm beendet")
