@@ -52,7 +52,7 @@ func repairJSON(status: String, transitions: JSONValue = [], version: Int = 4, d
         #expect(try form.changes(from: RepairForm(r)) == ["diagnosis": "Kabel gebrochen", "budgetLimit": "99.5", "accessDuty": "vault"])
         form.budgetLimit = "1,234"
         #expect(throws: InputError.self) { try form.changes(from: RepairForm(r)) }
-        #expect(RepairForm().missingForReceipt.count == 6)
+        #expect(RepairForm().missingForReceipt.count == 4)
     }
 }
 @MainActor @Suite struct CountTests {

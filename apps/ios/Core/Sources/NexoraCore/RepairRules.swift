@@ -4,7 +4,7 @@ import Foundation
 struct RepairFacts: Codable, Sendable, Equatable {
     struct Checks: Codable, Sendable, Equatable { var diagnosis: Int; var quality: Int }
     var status: String, billing: String
-    var condition: String, accessories: String, symptom: String, diagnosis: String, workSummary: String, serialNumber: String, serialMissingReason: String
+    var symptom: String, diagnosis: String, workSummary: String, serialNumber: String, serialMissingReason: String
     var backupDuty: String?, accessDuty: String?
     var authorised: Bool, overBudget: Bool, estimateOpen: Bool
     var openMaterial: Int, issuedMaterial: Int, openChecks: Checks, failedChecks: Int
@@ -38,7 +38,7 @@ enum RepairRules {
         func authorised() { need(r.overBudget ? "REPAIR_BUDGET" : "REPAIR_NOT_AUTHORISED", r.authorised) }
 
         if to == "received" {
-            need("symptom", filled(r.symptom)); need("condition", filled(r.condition)); need("accessories", filled(r.accessories))
+            need("symptom", filled(r.symptom));
             need("serialNumber", filled(r.serialNumber) || filled(r.serialMissingReason))
             need("backupDuty", r.backupDuty != nil); need("accessDuty", r.accessDuty != nil)
         }
@@ -76,7 +76,7 @@ extension Repair {
     var facts: RepairFacts {
         let required = checks.filter(\.required), count = { (phase: String, result: String) in required.filter { $0.phase == phase && $0.result == result }.count }
         return RepairFacts(
-            status: status, billing: billing, condition: condition, accessories: accessories, symptom: symptom, diagnosis: diagnosis, workSummary: workSummary, serialNumber: serialNumber, serialMissingReason: serialMissingReason, backupDuty: backupDuty, accessDuty: accessDuty,
+            status: status, billing: billing, symptom: symptom, diagnosis: diagnosis, workSummary: workSummary, serialNumber: serialNumber, serialMissingReason: serialMissingReason, backupDuty: backupDuty, accessDuty: accessDuty,
             authorised: approval.authorised, overBudget: approval.overBudget, estimateOpen: open.estimate, openMaterial: parts.filter { $0.open > 0 }.count, issuedMaterial: parts.filter { (Quantity.decimal($0.issued) ?? 0) > 0 }.count,
             openChecks: .init(diagnosis: count("diagnosis", "open"), quality: count("quality", "open")), failedChecks: count("quality", "failed"),
             openRma: open.rma, openLoans: open.loans, openOldParts: open.oldParts, openErasures: open.erasures)

@@ -150,7 +150,7 @@ struct RepairView: View {
     /// Wo sich eine fehlende Angabe nachtragen lässt; alles andere geschieht im Büro oder beim Kunden.
     private func target(of issue: String, _ r: Repair) -> Sheet? {
         switch issue {
-        case "symptom", "condition", "accessories", "serialNumber", "backupDuty", "accessDuty", "REPAIR_NOT_AUTHORISED", "REPAIR_BUDGET": .intake
+        case "symptom", "serialNumber", "backupDuty", "accessDuty", "REPAIR_NOT_AUTHORISED", "REPAIR_BUDGET": .intake
         case "diagnosis", "workSummary": .findings
         case "REPAIR_CHECKS_FAILED": r.checks.first { $0.result == "failed" }.map { .record($0) }
         case "REPAIR_MATERIAL_OPEN": r.parts.first { $0.open > 0 }.map { .issue($0, "") }

@@ -169,7 +169,7 @@ export async function facts(c: Client, o: RepairRow): Promise<RepairFacts & { ap
             EXISTS (SELECT 1 FROM repair_estimate WHERE order_id = $1 AND status = 'sent') AS "estimateOpen"`, [o.id])).rows[0];
   const { diagnosis, quality, ...rest } = r;
   return {
-    status: o.status, billing: o.billing, condition: o.condition, accessories: o.accessories, symptom: o.symptom, diagnosis: o.diagnosis, workSummary: o.work_summary, serialNumber: o.serial_number, serialMissingReason: o.serial_missing_reason,
+    status: o.status, billing: o.billing, symptom: o.symptom, diagnosis: o.diagnosis, workSummary: o.work_summary, serialNumber: o.serial_number, serialMissingReason: o.serial_missing_reason,
     backupDuty: o.backup_duty, accessDuty: o.access_duty, authorised: a.authorised, overBudget: a.overBudget, openChecks: { diagnosis, quality }, ...rest, approval: a,
   };
 }

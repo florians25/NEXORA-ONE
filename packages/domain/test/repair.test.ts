@@ -5,7 +5,7 @@ import {
 
 const all = new Set(["repair.write", "repair.release"]), worker = new Set(["repair.write"]);
 const facts = (more: Partial<RepairFacts> = {}): RepairFacts => ({
-  status: "diagnosis", billing: "effort", condition: "gut", accessories: "keines", symptom: "geht nicht", diagnosis: "Netzteil defekt", workSummary: "getauscht", serialNumber: "S1", serialMissingReason: "", backupDuty: "customer", accessDuty: "not_needed",
+  status: "diagnosis", billing: "effort", symptom: "geht nicht", diagnosis: "Netzteil defekt", workSummary: "getauscht", serialNumber: "S1", serialMissingReason: "", backupDuty: "customer", accessDuty: "not_needed",
   authorised: true, overBudget: false, estimateOpen: false, openMaterial: 0, issuedMaterial: 0, openChecks: { diagnosis: 0, quality: 0 }, failedChecks: 0, openRma: 0, openLoans: 0, openOldParts: 0, openErasures: 0, ...more,
 });
 const codes = (f: Partial<RepairFacts>, change: Parameters<typeof checkRepairChange>[1]) => checkRepairChange(facts(f), change).map((i) => i.code);
@@ -22,9 +22,9 @@ describe("Statusmodell der Reparatur", () => {
     expect(repairTransitions("quality", worker)).toEqual(["in_repair"]);
     expect(repairTransitions("quality", all)).toContain("ready");
   });
-  test("Annahme verlangt Zustand, Zubehör, Seriennummer oder Grund und die Zuständigkeiten", () => {
-    const empty = { status: "registered", condition: "", accessories: " ", serialNumber: "", backupDuty: null, accessDuty: null } as const;
-    expect(checkRepairChange(facts(empty), { status: "received" }).map((i) => i.field)).toEqual(["condition", "accessories", "serialNumber", "backupDuty", "accessDuty"]);
+  test("Annahme verlangt Seriennummer oder Grund und die Zuständigkeiten", () => {
+    const empty = { status: "registered", serialNumber: "", backupDuty: null, accessDuty: null } as const;
+    expect(checkRepairChange(facts(empty), { status: "received" }).map((i) => i.field)).toEqual(["serialNumber", "backupDuty", "accessDuty"]);
     expect(codes({ status: "registered", serialNumber: "", serialMissingReason: "Etikett fehlt" }, { status: "received" })).toEqual([]);
   });
   test("ohne Freigabe keine Reparatur, bei Mehrkosten eine neue", () => {

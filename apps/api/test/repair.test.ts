@@ -70,10 +70,10 @@ describe("Annahme", () => {
     expect(number).toMatch(/^70\d{5}$/);
     const refused = await status(id, "received");
     expect(refused.status).toBe(422);
-    expect(refused.body.error.details.map((d: Json) => d.target)).toEqual(["condition", "accessories", "backupDuty", "accessDuty"]);
+    expect(refused.body.error.details.map((d: Json) => d.target)).toEqual(["backupDuty", "accessDuty"]);
     expect((await tech.call("PATCH", `${R}/repairs/${id}`, { condition: "gut" })).status).toBe(428);
     expect((await tech.call("PATCH", `${R}/repairs/${id}`, { condition: "gut" }, { "if-match": 'W/"99"' })).status).toBe(412);
-    await ok(patch(id, { condition: "gut", accessories: "keines", backupDuty: "provider", accessDuty: "vault", vaultReference: "Tresor: Notebook" }), 200);
+    await ok(patch(id, { backupDuty: "provider", accessDuty: "vault", vaultReference: "Tresor: Notebook" }), 200);
     await ok(status(id, "received"), 200);
     expect((await one("SELECT status FROM configuration_item WHERE id = $1", [ci])).status).toBe("in_repair");
     const pdf = await tech.raw("GET", `${R}/repairs/${id}/intake.pdf`);

@@ -23,7 +23,7 @@ async function intake(page: Page, serial: string, lastName: string, phone: strin
   await expect(find.getByRole("textbox", { name: /^Seriennummer/ })).toHaveValue(serial);
   await text(page, /^Vorname/, "Jule"); await text(page, /^Nachname/, lastName); await text(page, /^Telefon/, phone);
   await text(page, /^Gerätebezeichnung/, "Laptop privat");
-  await text(page, /^Fehlerbeschreibung/, "Bildschirm bleibt schwarz"); await text(page, /^Zustand/, "Gebrauchsspuren"); await text(page, /^Zubehör/, "Netzteil");
+  await text(page, /^Fehlerbeschreibung/, "Bildschirm bleibt schwarz"); // Zustand und Zubehör sind freiwillig
   await choose(page, find, "Verantwortung für die Datensicherung", "Gerät ohne Daten");
   await choose(page, find, "Zugang zum Gerät", "Nicht erforderlich");
   await choose(page, find, "Ticket", /^Anlegen$/);

@@ -56,7 +56,7 @@ export function repairTransitions(status: RepairStatus, permissions: ReadonlySet
 export interface RepairFacts {
   status: RepairStatus;
   billing: RepairBilling;
-  condition: string; accessories: string; symptom: string; diagnosis: string; workSummary: string;
+  symptom: string; diagnosis: string; workSummary: string;
   serialNumber: string; serialMissingReason: string;
   backupDuty: string | null; accessDuty: string | null;
   /** Der Kunde hat zugestimmt, oder es gibt keinen Voranschlag, dem er zustimmen müsste; der aktuelle Stand ist gedeckt */
@@ -88,8 +88,6 @@ export function checkRepairChange(r: RepairFacts, change: RepairChange): Issue[]
 
   if (change.status === "received") {
     need("symptom", Boolean(r.symptom.trim()));
-    need("condition", Boolean(r.condition.trim()));
-    need("accessories", Boolean(r.accessories.trim()));
     need("serialNumber", Boolean(r.serialNumber.trim() || r.serialMissingReason.trim()));
     need("backupDuty", Boolean(r.backupDuty));
     need("accessDuty", Boolean(r.accessDuty));

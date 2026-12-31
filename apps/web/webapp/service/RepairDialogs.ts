@@ -52,7 +52,7 @@ export default class RepairDialogs {
 				{ name: "serialMissingReason", label: "rep.serialMissing", maxLength: 300, visible: "!${r>/serialNumber}" }, { name: "contactId", label: "contact", type: "select" }, { name: "siteId", label: "site", type: "select" }, { name: "ownerName", label: "rep.ownerName", hint: "rep.ownerHint" }
 			]),
 			...block("mb.faultState", [
-				{ name: "symptom", label: "rep.symptom", type: "area", required: true, maxLength: 5000 }, { name: "condition", label: "rep.condition", type: "area", maxLength: 5000 }, { name: "accessories", label: "rep.accessories", maxLength: 2000, hint: "rep.accessoriesHint" }, { name: "budgetLimit", label: "rep.budgetLimit", type: "number", hint: "rep.budgetHint" },
+				{ name: "symptom", label: "rep.symptom", type: "area", required: true, maxLength: 5000 }, { name: "condition", label: "rep.condition", type: "area", maxLength: 5000 }, { name: "accessories", label: "rep.accessories", maxLength: 2000 }, { name: "budgetLimit", label: "rep.budgetLimit", type: "number", hint: "rep.budgetHint" },
 				{ name: "backupDuty", label: "rep.backupDuty", type: "select", options: [NONE, ...this.options("rep.backup.", ["customer", "provider", "not_needed"])] },
 				{ name: "accessDuty", label: "rep.accessDuty", type: "select", options: [NONE, ...this.options("rep.access.", ["not_needed", "customer_present", "on_request", "vault"])] }, { name: "vaultReference", label: "rep.vaultReference", maxLength: 300, hint: "rep.vaultHint", visible: "${r>/accessDuty} === 'vault'" }
 			]),
@@ -111,7 +111,7 @@ export default class RepairDialogs {
 		let last: Values = blank, ids: string[] = [];
 		const fields: LineField[] = [
 			{ name: "deviceName", label: "rep.deviceName", required: true }, { name: "manufacturer", label: "manufacturer", maxLength: 100 }, { name: "model", label: "assetModel", maxLength: 100 }, { name: "serialNumber", label: "serialNumber", maxLength: 100 },
-			{ name: "serialMissingReason", label: "rep.serialMissing", maxLength: 300, visible: "!${r>serialNumber}" }, { name: "symptom", label: "rep.symptom", required: true, wide: true, maxLength: 5000 }, { name: "accessories", label: "rep.accessories", maxLength: 2000, hint: "rep.accessoriesHint" }, { name: "condition", label: "rep.condition", maxLength: 5000 }
+			{ name: "serialMissingReason", label: "rep.serialMissing", maxLength: 300, visible: "!${r>serialNumber}" }, { name: "symptom", label: "rep.symptom", required: true, wide: true, maxLength: 5000 }, { name: "accessories", label: "rep.accessories", maxLength: 2000 }, { name: "condition", label: "rep.condition", maxLength: 5000 }
 		];
 		await openRecord(this.owner, {
 			title: this.text("rep.batch"), saveText: this.text("rep.batch.save"), wide: true,

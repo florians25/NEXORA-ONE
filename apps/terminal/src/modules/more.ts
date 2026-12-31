@@ -34,10 +34,10 @@ async function asset(app: App, id: string) {
     return {
       flow: ["asset", id], title: `Gerät ${str(c.Number)}`, status: { text: word(CI, c.Status), ...(c.Status === "active" ? { tone: S.good } : {}) },
       tabs: [{ name: "Gerät", blocks: [{ panels: [
-        { title: "Gerät", minor: ["Inventar-Nr."], facts: [["Bezeichnung", str(c.Name)], ["Art", word(CI_TYPE, c.Type)], ["Hersteller", str(c.Manufacturer)], ["Modell", str(c.Model)], ["Serien-Nr.", str(c.SerialNumber)], ["Inventar-Nr.", str(c.InventoryNumber)]] },
-        { title: "Standort", minor: ["Raum", "Eigentum"], facts: [["Kunde", str(sub(c, "Partner").Name)], ["Standort", str(site.Name)], ["Ort", `${str(site.PostalCode)} ${str(site.City)}`.trim()], ["Raum", str(c.Room)], ["Benutzer", `${str(contact.FirstName)} ${str(contact.LastName)}`.trim()], ["Eigentum", word({ customer: "Kunde", leased: "Leasing", rented: "Miete", provider: "Dienstleister" }, c.Ownership)]] },
+        { title: "Gerät", facts: [["Bezeichnung", str(c.Name)], ["Art", word(CI_TYPE, c.Type)], ["Hersteller", str(c.Manufacturer)], ["Modell", str(c.Model)], ["Serien-Nr.", str(c.SerialNumber)], ["Inventar-Nr.", str(c.InventoryNumber)]] },
+        { title: "Standort", facts: [["Kunde", str(sub(c, "Partner").Name)], ["Standort", str(site.Name)], ["Ort", `${str(site.PostalCode)} ${str(site.City)}`.trim()], ["Raum", str(c.Room)], ["Benutzer", `${str(contact.FirstName)} ${str(contact.LastName)}`.trim()], ["Eigentum", word({ customer: "Kunde", leased: "Leasing", rented: "Miete", provider: "Dienstleister" }, c.Ownership)]] },
         { title: "Fristen", facts: [["Garantie bis", c.WarrantyUntil ? expiry(str(c.WarrantyUntil)) : "", c.WarrantyUntil && str(c.WarrantyUntil) < today() ? S.bad : undefined], ["Läuft ab", c.ExpiresOn ? expiry(str(c.ExpiresOn)) : "", c.ExpiresOn && str(c.ExpiresOn) < today() ? S.bad : undefined], ["Ersatz geplant", day(c.ReplaceOn)]] },
-        { title: "Anschaffung", minor: ["Gekauft am", "Lieferant", "Kaufwert EUR", "Beleg"], facts: [["Gekauft am", day(c.PurchasedOn)], ["Lieferant", str(c.Supplier)], c.PurchaseValue != null ? ["Kaufwert EUR", money(c.PurchaseValue)] : null, ["Beleg", str(c.ReceiptReference)]] },
+        { title: "Anschaffung", facts: [["Gekauft am", day(c.PurchasedOn)], ["Lieferant", str(c.Supplier)], c.PurchaseValue != null ? ["Kaufwert EUR", money(c.PurchaseValue)] : null, ["Beleg", str(c.ReceiptReference)]] },
         ...(more && Object.keys(more.specs).length ? [{ title: "Ausstattung", facts: Object.entries(more.specs).map(([k, v]): [string, string] => [word(SPEC, k), str(v)]) }] : []),
       ] }, ...notes(["Notiz", c.Notes])] },
         { name: "Historie", blocks: [

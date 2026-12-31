@@ -12,7 +12,7 @@ Eine Reparatur beim Kunden bleibt eine Reparatur: **Vor-Ort-Termin** in der Repa
 
 ## Umfang
 
-- **Reparaturen** aus Ticket, Gerät oder Werkstattannahme: Annahmebeleg, Zubehör, Zustand, Fotos, Verantwortung für Datensicherung und Zugang.
+- **Reparaturen** aus Ticket, Gerät oder Werkstattannahme: Annahmebeleg, Zubehör und Zustand (beide freiwillig), Fotos, Verantwortung für Datensicherung und Zugang.
 - **Schnellannahme für Laufkundschaft und Fremdgeräte**: Suche nach Seriennummer, Name, Telefon oder E-Mail; ist nichts bekannt, entstehen Kunde, Ansprechpartner, Geräteakte, Ticket und Reparatur in einem Schritt. Gleiche Telefonnummer oder E-Mail-Adresse meldet der Server, statt den Kunden doppelt anzulegen.
 - **Statusmodell** von „Angemeldet“ bis „Abgeschlossen“ mit Pflichtangaben und Freigaben je Status. Sonderausgänge: ohne Fehler, nicht reparierbar, abgelehnt, storniert, beim Hersteller.
 - **Vorlagen** für Reparaturen, die sich wiederholen: Diagnose, Arbeiten, Prüfpunkte, Teile und Festpreis mit einem Klick. Eigene Angaben und ein vereinbarter Preis bleiben stehen.

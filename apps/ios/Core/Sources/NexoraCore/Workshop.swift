@@ -104,7 +104,7 @@ public struct RepairForm: Sendable, Equatable {
     /// Was die Annahme verlangt; der Server prüft dasselbe noch einmal.
     public var missingForReceipt: [String] {
         let blank = { (s: String) in s.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
-        return [("symptom", blank(symptom)), ("condition", blank(condition)), ("accessories", blank(accessories)), ("serialNumber", blank(serialNumber) && blank(serialMissingReason)), ("backupDuty", backupDuty.isEmpty), ("accessDuty", accessDuty.isEmpty)].filter(\.1).map(\.0)
+        return [("symptom", blank(symptom)), ("serialNumber", blank(serialNumber) && blank(serialMissingReason)), ("backupDuty", backupDuty.isEmpty), ("accessDuty", accessDuty.isEmpty)].filter(\.1).map(\.0)
     }
 }
 

@@ -75,6 +75,8 @@
 							<Label text="{i18n>rep.device}"/><VBox renderType="Bare"><Link text="{d>/deviceName}" press=".onOpenDevice" visible="{= !!${d>/ciId} }"/><Text text="{d>/deviceName}" visible="{= !${d>/ciId} }"/></VBox>
 							<Label text="{i18n>manufacturer}"/><Text text="{= ${d>/makeText} || '–' }"/>
 							<Label text="{i18n>serialNumber}"/><Text text="{= ${d>/serialNumber} || ${d>/serialMissingReason} || '–' }"/>
+							<Label text="{i18n>rep.condition}"/><Text text="{= ${d>/condition} || '–' }" renderWhitespace="true"/>
+							<Label text="{i18n>rep.accessories}"/><Text text="{= ${d>/accessories} || '–' }"/>
 							<Label text="{i18n>rep.ownerName}"/><Text text="{= ${d>/ownerName} || '–' }"/>
 							<Label text="{i18n>rep.contract}"/><Text text="{= ${d>/contractNumber} || '–' }"/>
 							<Label text="{i18n>order.ticket}"/><VBox renderType="Bare"><Link text="{d>/taskNumber}" press=".onOpenTicket" visible="{= !!${d>/taskNumber} }"/><Link id="linkTicket" text="{i18n>wl.link}" press=".onLinkTicket" visible="{= !${d>/taskNumber} &amp;&amp; !!${session>/can/repair_write} &amp;&amp; !!${session>/can/ticket_read} }"/><Text text="–" visible="{= !${d>/taskNumber} &amp;&amp; !(${session>/can/repair_write} &amp;&amp; ${session>/can/ticket_read}) }"/></VBox>
@@ -127,8 +129,6 @@
 					</VBox>
 					<VBox id="intakeCard" renderType="Bare" class="nxCard"><Title text="{i18n>rep.intake}" level="H2"/>
 						<form:SimpleForm layout="ResponsiveGridLayout" labelSpanXL="5" labelSpanL="5" labelSpanM="5" labelSpanS="5" columnsXL="1" columnsL="1" columnsM="1" backgroundDesign="Transparent" ariaLabelledBy="title">
-							<Label text="{i18n>rep.condition}"/><Text text="{= ${d>/condition} || '–' }" renderWhitespace="true"/>
-							<Label text="{i18n>rep.accessories}"/><Text text="{= ${d>/accessories} || '–' }"/>
 							<Label text="{i18n>rep.storagePlace}"/><Text text="{= ${d>/storagePlace} || '–' }"/>
 							<Label text="{i18n>rep.backupDuty}"/><Text text="{path: 'd>/backupDuty', formatter: '.rf.backup'}"/>
 							<Label text="{i18n>rep.accessDuty}"/><Text text="{path: 'd>/accessDuty', formatter: '.rf.access'} {d>/vaultReference}"/>
