@@ -16,21 +16,20 @@ struct OrderView: View {
 
     var body: some View {
         if let order = model.workspace?.order(id) {
-            VStack(spacing: 0) {
-                bar(order)
-                SectionTabs(selection: $section, tabs: [(.data, L("section.data")), (.work, L("section.work")), (.material, L("order.material")), (.photos, L("order.photos")), (.finish, L("order.finish"))])
-                Page(isWide: true) {
-                    switch section {
-                    case .data: header(order); place(order); road(order); pending(order); links(order); assets(order); OrderNotes(order: order)
-                    case .work: time(order); checklist(order)
-                    case .material: material(order); positions(order)
-                    case .photos: photos(order)
-                    case .finish: finish(order)
-                    }
+            DocumentPage(selection: $section, first: .data, tabs: [(.data, L("section.data")), (.work, L("section.work")), (.material, L("order.material")), (.photos, L("order.photos")), (.finish, L("order.finish"))]) {
+                if let stage = order.status.stage {
+                    StageTrack(names: [OrderStatus.new, .scheduled, .inProgress, .completed, .closed].map { L("order.status.\($0.rawValue)") }, current: stage, status: L("order.status.\(order.status.rawValue)"), isWaiting: order.status == .onHold)
                 }
-                .id(section)
-                .refreshable { await model.sync() }
+            } keys: { if isOpen(order) { keys(order) } } head: { header(order); place(order) } dock: { dock(order) } content: {
+                switch section {
+                case .data: road(order); pending(order); links(order); assets(order); OrderNotes(order: order)
+                case .work: time(order); checklist(order)
+                case .material: material(order); positions(order)
+                case .photos: photos(order)
+                case .finish: finish(order)
+                }
             }
+            .refreshable { await model.sync() }
             .screen(order.number.isEmpty ? L("order.new") : order.number, detail: [L("device.kind.order"), model.workspace?.partner(order.partnerId)?.name ?? ""].filter { !$0.isEmpty }.joined(separator: " · "))
             .sheet(item: $sheet) { sheet in
                 switch sheet {
@@ -56,14 +55,23 @@ struct OrderView: View {
     private func isOpen(_ order: Order) -> Bool { !order.status.isSettled }
 
     /// Häufigste Handgriffe, aus jedem Bereich erreichbar
-    @ViewBuilder private func bar(_ order: Order) -> some View {
-        if isOpen(order) {
-            FunctionBar {
-                if model.workspace?.snapshot.timer?.orderId != order.id { Button(L("do.timer"), icon: "play.fill") { sheet = .startTimer }.function(.good) }
-                if model.workspace?.snapshot.may("stock.write") == true { Button(L("order.material"), icon: "shippingbox") { sheet = .material }.function() }
-                Button(L("do.photo"), icon: "camera") { sheet = .photo }.function(.scan)
-                if model.workspace?.snapshot.may("receipt.submit") == true { Button(L("do.receipt"), icon: "doc.text.viewfinder") { sheet = .receipt }.function(.paper) }
-                if order.transitions.contains(.completed) { Button(L("do.finish"), icon: "checkmark.circle") { sheet = .status(.completed) }.function(.good) }
+    @ViewBuilder private func keys(_ order: Order) -> some View {
+        if model.workspace?.snapshot.may("stock.write") == true { Button(L("order.material"), icon: "shippingbox") { sheet = .material }.function() }
+        Button(L("do.photo"), icon: "camera") { sheet = .photo }.function(.scan)
+        if model.workspace?.snapshot.may("receipt.submit") == true { Button(L("do.receipt"), icon: "doc.text.viewfinder") { sheet = .receipt }.function(.paper) }
+        Button(L("do.time"), icon: "calendar.badge.clock") { sheet = .manualTime }.function(.neutral)
+    }
+
+    /// Zeit und nächster Status. Solange niemand arbeitet, ist der Timer das Naheliegende, danach der Abschluss.
+    @ViewBuilder private func dock(_ order: Order) -> some View {
+        let timer = model.workspace?.snapshot.timer.flatMap { $0.orderId == order.id ? $0 : nil }
+        let next = [OrderStatus.completed, .inProgress, .scheduled, .closed].first { order.transitions.contains($0) }
+        let others = order.transitions.filter { $0 != next }, isStart = timer == nil && order.status != .inProgress
+        if isOpen(order) || !order.transitions.isEmpty {
+            HStack(spacing: 8) {
+                if isOpen(order) { TimerKey(timer: timer, isNext: isStart) { sheet = .startTimer } }
+                if let next { Button(L("order.action.\(next.rawValue)"), icon: next.symbol) { sheet = .status(next) }.buttonStyle(ActionStyle(tone: next.tone, look: isOpen(order) && isStart ? .soft : .solid)) } else { Spacer(minLength: 0) }
+                if !others.isEmpty { MoreSteps(title: L("repair.otherStep")) { ForEach(others, id: \.self) { status in Button(L("order.action.\(status.rawValue)"), icon: status.symbol, role: status == .cancelled ? .destructive : nil) { sheet = .status(status) } } } }
             }
         }
     }
@@ -239,9 +247,7 @@ struct OrderView: View {
     @ViewBuilder private func finish(_ order: Order) -> some View {
         Card(L("order.finish")) {
             if !order.workSummary.isEmpty { VStack(alignment: .leading, spacing: 3) { FieldTitle(L("order.workSummary")).accessibilityHidden(false); Text(order.workSummary).font(.nx(.subheadline)) } }
-            ForEach(order.transitions, id: \.self) { status in
-                Button(L("order.action.\(status.rawValue)"), icon: status.symbol, role: status == .cancelled ? .destructive : nil) { sheet = .status(status) }.act(status.tone, status == .completed ? .solid : .soft)
-            }
+            else { Text(L("order.workSummaryHint")).font(.nx(.subheadline)).foregroundStyle(Theme.muted) }
         }
         Card(L("repair.papers")) {
             PushLink { ReportView(orderID: order.id) } label: { Label(L("report.title"), icon: "doc.text") }
@@ -251,6 +257,17 @@ struct OrderView: View {
 }
 
 extension OrderStatus {
+    /// Abschnitt im Ablauf; storniert hat keinen
+    var stage: Int? {
+        switch self {
+        case .new: 0
+        case .scheduled: 1
+        case .inProgress, .onHold: 2
+        case .completed: 3
+        case .closed: 5
+        case .cancelled: nil
+        }
+    }
     var tone: Tone {
         switch self {
         case .completed, .closed: .good

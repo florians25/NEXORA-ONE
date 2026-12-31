@@ -59,35 +59,37 @@ struct CashPayWindow: View {
     private var figures: some View {
         VStack(alignment: .leading, spacing: isWide ? 28 : 16) {
             if let invoice { Text([invoice.number, invoice.partnerName].filter { !$0.isEmpty }.joined(separator: " · ")).font(.nx(.title3)).foregroundStyle(Theme.muted) }
-            HStack(spacing: 10) { ForEach(CashTender.Way.allCases, id: \.self) { way($0) } }
-            if invoice == nil {
-                figure(L("cash.due"), Format.euro(due), size: isWide ? 76 : 44)
-            } else {
-                field(.amount, title: L("cash.amount"), value: amount, hint: L("cash.openAmount") + " " + Format.euro(due))
-            }
+            board
+            HStack(spacing: 8) { ForEach(CashTender.Way.allCases, id: \.self) { way($0) } }
+            if invoice != nil { field(.amount, title: L("cash.amount"), value: amount, hint: L("cash.openAmount") + " " + Format.euro(due)) }
             switch tender.way {
-            case .cash:
-                field(.given, title: L("cash.given"), value: tender.given, hint: L("cash.givenHint"))
-                result
+            case .cash: field(.given, title: L("cash.given"), value: tender.given, hint: L("cash.givenHint"))
             case .split:
                 field(.given, title: L("cash.given"), value: tender.given, hint: "")
                 field(.card, title: L("cash.onCard"), value: tender.card.isEmpty ? tender.cardPart.map(Cash.typed) ?? "" : tender.card, hint: L("cash.splitHint"))
-                result
-            case .card:
-                Label(L("cash.cardHint"), icon: "creditcard").font(.nx(.title3)).foregroundStyle(Theme.muted)
+            case .card: Label(L("cash.cardHint"), icon: "creditcard").font(.nx(.title3)).foregroundStyle(Theme.muted)
             }
         }
     }
-    @ViewBuilder private var result: some View {
-        if let missing = tender.missing {
-            figure(L("cash.missing"), Format.euro(missing), size: isWide ? 64 : 38, color: Theme.bad)
-        } else {
-            figure(L("cash.change"), tender.change.map(Format.euro) ?? "–", size: isWide ? 104 : 56, color: tender.change == nil || tender.given.isEmpty ? Theme.muted : Theme.good).accessibilityIdentifier("pay.change")
+    /// Zu zahlen und, sobald bar im Spiel ist, was zurückgeht oder noch fehlt
+    private var board: some View {
+        VStack(alignment: .leading, spacing: isWide ? 20 : 8) {
+            figure(L("cash.due"), Format.euro(tender.due ?? due), size: isWide ? 64 : 38)
+            if tender.way != .card {
+                Theme.boardMuted.opacity(0.4).frame(height: 1)
+                if let missing = tender.missing { figure(L("cash.missing"), Format.euro(missing), size: isWide ? 104 : 52, color: Theme.boardBad) }
+                else {
+                    let isKnown = tender.change != nil && !tender.given.isEmpty
+                    figure(L("cash.change"), tender.change.map(Format.euro) ?? "–", size: isWide ? 104 : 52, color: isKnown ? Theme.boardGood : Theme.boardMuted).accessibilityIdentifier("pay.change")
+                }
+            }
         }
+        .padding(isWide ? 28 : 16).frame(maxWidth: .infinity, alignment: .leading)
+        .background(Theme.board, in: .rect(cornerRadius: Theme.corner))
     }
-    private func figure(_ title: String, _ value: String, size: CGFloat, color: Color = Theme.ink) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(title).font(.nx(isWide ? .title2 : .headline)).foregroundStyle(Theme.muted)
+    private func figure(_ title: String, _ value: String, size: CGFloat, color: Color = Color.white) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(title).font(.nx(isWide ? .title2 : .headline)).foregroundStyle(Theme.boardMuted)
             Text(value).font(.nx(fixed: size, .bold)).monospacedDigit().foregroundStyle(color).lineLimit(1).minimumScaleFactor(0.4)
         }
         .accessibilityElement(children: .combine)
@@ -128,8 +130,8 @@ struct CashPayWindow: View {
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 3), spacing: 8) {
                     ForEach([5, 10, 20, 50, 100, 200], id: \.self) { note in
                         Button { add(note) } label: {
-                            Text("\(note) €").font(.nx(.title3, .semibold)).monospacedDigit().foregroundStyle(Theme.ink).frame(maxWidth: .infinity, minHeight: isWide ? 60 : 48)
-                                .background(Theme.panel, in: .rect(cornerRadius: Theme.corner)).overlay(RoundedRectangle(cornerRadius: Theme.corner).strokeBorder(Theme.good, lineWidth: 1.5)).contentShape(Rectangle())
+                            Text("\(note) €").font(.nx(.title3, .semibold)).monospacedDigit().foregroundStyle(Tone.scan.ink).frame(maxWidth: .infinity, minHeight: isWide ? 60 : 48)
+                                .background(Tone.scan.ink.opacity(0.14), in: .rect(cornerRadius: Theme.corner)).contentShape(Rectangle())
                         }
                         .buttonStyle(PressStyle()).accessibilityLabel(L("cash.note.add", String(note))).accessibilityIdentifier("note.\(note)")
                     }
@@ -141,7 +143,6 @@ struct CashPayWindow: View {
                     DeskKey(id: "back", icon: "delete.left", name: L("cash.key.back"), press: back),
                     DeskKey(id: "exact", text: L("cash.exact"), isOff: tender.way != .cash || tender.due == nil, press: { if let due = tender.due { tender.given = Cash.typed(due); isFresh = true } }),
                 ]) { press($0) }
-                .clipShape(.rect(cornerRadius: Theme.corner))
             }
             Button { confirm() } label: {
                 BigLabel(title: L(tender.way == .card ? "cash.cardDone" : "cash.book"), icon: "checkmark", isBusy: isBooking).foregroundStyle(Color.white).padding(.vertical, isWide ? 14 : 8)
@@ -264,10 +265,14 @@ struct CashDoneWindow: View {
     }
     private var summary: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text(headline).font(.nx(isWide ? .largeTitle : .title2)).foregroundStyle(Theme.muted)
-            Text(amount).font(.nx(fixed: isWide ? 132 : 64, .bold)).monospacedDigit().foregroundStyle(hasChange ? Theme.good : Theme.ink).lineLimit(1).minimumScaleFactor(0.35).accessibilityIdentifier("done.amount")
-            if hasChange { Text(L("cash.sum") + " " + Format.euro(receipt.gross)).font(.nx(.title2)).monospacedDigit() }
-            if let discount = forCustomer?.discount { Text(L("cash.discountSum") + " −" + Format.euro(discount)).font(.nx(.title3)).monospacedDigit().foregroundStyle(Theme.good) }
+            VStack(alignment: .leading, spacing: 4) {
+                Text(headline).font(.nx(isWide ? .title2 : .headline)).foregroundStyle(Theme.boardMuted)
+                Text(amount).font(.nx(fixed: isWide ? 124 : 60, .bold)).monospacedDigit().foregroundStyle(hasChange ? Theme.boardGood : Color.white).lineLimit(1).minimumScaleFactor(0.35).accessibilityIdentifier("done.amount")
+                if hasChange { Text(L("cash.sum") + " " + Format.euro(receipt.gross)).font(.nx(.title3)).monospacedDigit().foregroundStyle(Color.white) }
+                if let discount = forCustomer?.discount { Text(L("cash.discountSum") + " −" + Format.euro(discount)).font(.nx(.headline)).monospacedDigit().foregroundStyle(Theme.boardMuted) }
+            }
+            .padding(isWide ? 28 : 16).frame(maxWidth: .infinity, alignment: .leading)
+            .background(Theme.board, in: .rect(cornerRadius: Theme.corner))
             ForEach(Array(receipt.parts.enumerated()), id: \.offset) { _, part in Text(L("cash.method.\(part.method)") + " " + Format.euro(part.amount)).font(.nx(.title3)).monospacedDigit().foregroundStyle(Theme.muted) }
             if receipt.training { Label(L("cash.trainingBon"), icon: "graduationcap").labelStyle(.compact).foregroundStyle(Theme.wait) }
             if receipt.isUnsigned { Label(L("cash.unsigned"), icon: "exclamationmark.triangle").labelStyle(.compact).foregroundStyle(Theme.wait) }

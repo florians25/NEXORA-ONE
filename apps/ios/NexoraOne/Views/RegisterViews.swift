@@ -111,10 +111,8 @@ struct RegisterView: View {
                 park: { gross in parkOrOpen(gross) }, discount: { sheet = .discount($0) }, lock: { lockNow() }, receipt: { try await openReceipt($0) }
             ), parked: model.parkedCash(at: registerId).count, add: { add($0, quantity: $1) }, pay: { show(.pay($0 == .cash ? .cash : .card, due: $1, given: $2)) })
         } else {
-            VStack(spacing: 0) {
+            CashPhone(cart: $cart, serials: { sheet = .serials($0) }, edit: { sheet = .line(CashLineForm($0)) }, discount: { sheet = .discount($0) }, customer: { path.append(.customer) }, pay: { show(.pay($0 == .cash ? .cash : .card, due: $1, given: "")) }, abort: { Task { await abort() } }) {
                 CashGoods(receipt: { try await openReceipt($0) }) { add($0) }
-                Theme.line.frame(height: 1)
-                CashBonPanel(cart: $cart, serials: { sheet = .serials($0) }, edit: { sheet = .line(CashLineForm($0)) }, discount: { sheet = .discount($0) }, customer: { path.append(.customer) }, pay: { show(.pay($0 == .cash ? .cash : .card, due: $1, given: "")) }, abort: { Task { await abort() } }).frame(maxHeight: 340)
             }
         }
     }
@@ -310,7 +308,9 @@ private struct CashGoods: View {
     }
 }
 
-private struct CashBonPanel: View {
+/// Kasse auf dem iPhone: Artikel und Bon als zwei Bereiche in voller Höhe, Summe und Bezahlen immer unten
+private struct CashPhone<Goods: View>: View {
+    private enum Side: Hashable { case goods, bon }
     private struct PreviewKey: Equatable { var body: JSONValue?; var attempt: Int }
     @Environment(AppModel.self) private var model
     @Binding var cart: CashCart
@@ -320,6 +320,8 @@ private struct CashBonPanel: View {
     let customer: @MainActor () -> Void
     let pay: @MainActor (CashMethod, String) -> Void
     let abort: @MainActor () -> Void
+    @ViewBuilder let goods: Goods
+    @State private var side = Side.goods
     @State private var total = CashTotal()
     @State private var attempt = 0
     @State private var isAborting = false
@@ -328,48 +330,52 @@ private struct CashBonPanel: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            Page {
-                Card {
-                    if cart.lines.isEmpty { Text(L("cash.empty")).foregroundStyle(Theme.muted) }
-                    ForEach(Array(cart.lines.enumerated()), id: \.element.id) { index, line in row(line, gross: current?.gross(of: index), granted: current?.discount(of: index), worth: current?.worth(of: index)) }
-                } header: {
-                    HStack {
-                        Text(L("cash.bon"))
-                        Spacer()
-                        Button(cart.partner?.name ?? L("sale.anonymous"), icon: "person.crop.circle") { customer() }.actInline()
-                        if cart.partner != nil { Button { cart.partner = nil } label: { Symbol("xmark") }.iconAct(.neutral).accessibilityLabel(L("action.clear")) }
-                    }
-                }
-            }
+            SectionTabs(selection: $side, tabs: [(.goods, L("hit.product")), (.bon, L("cash.bon"))], counts: [.bon: cart.lines.reduce(0) { $0 + $1.count }])
+            if side == .goods { goods } else { bon }
             Theme.line.frame(height: 1)
-            VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: 8) {
                 if let problem = total.problem {
                     Label(problem, icon: "exclamationmark.circle").labelStyle(.compact).foregroundStyle(Theme.bad)
                     Button(L("action.retry")) { attempt += 1 }.act()
                 }
                 if needsCustomer { Label(L("sale.needsCustomer"), icon: "person.crop.circle.badge.exclamationmark").labelStyle(.compact).foregroundStyle(Theme.wait) }
                 CashDiscountRow(cart: cart, granted: current?.discount)
-                HStack(alignment: .firstTextBaseline) {
-                    VStack(alignment: .leading, spacing: 2) { Text(L("cash.sum")).font(.nx(.title3)); if let current { Text(L("cash.tax", Format.euro(current.tax))).font(.nx(.caption)).foregroundStyle(Theme.muted) } }
-                    Spacer()
-                    Text(Format.euro(current?.gross ?? "0")).font(.nx(.largeTitle, .bold)).monospacedDigit()
-                }
-                .accessibilityElement(children: .combine)
-                HStack(spacing: 12) {
-                    ForEach(CashMethod.allCases, id: \.self) { method in
-                        let label = Label(L("cash.method.\(method.rawValue)"), icon: method == .cash ? "banknote" : "creditcard")
-                        Button { start(method) } label: { label }.prominent(method == .cash ? .good : .primary).controlSize(.large)
+                CashBoard(count: cart.lines.reduce(0) { $0 + $1.count }, current: current).clipShape(.rect(cornerRadius: Theme.corner))
+                HStack(spacing: 8) {
+                    ForEach([CashMethod.card, .cash], id: \.self) { method in
+                        Button(L("cash.method.\(method.rawValue)"), icon: method == .cash ? "banknote" : "creditcard") { start(method) }.prominent(method == .cash ? .good : .primary).controlSize(.large)
                     }
                 }
                 .disabled(current == nil || needsCustomer)
-                Button(L("cash.abort"), role: .destructive) { isAborting = true }.act(.bad).disabled(cart.lines.isEmpty)
-                    .ask(L("cash.abortQuestion"), isPresented: $isAborting) { Button(L("cash.abort"), role: .destructive) { abort() } }
             }
+            .font(.nx(.subheadline))
             .padding(12).background(Theme.panel)
         }
+        .kitStyles()
         .task(id: PreviewKey(body: cart.body, attempt: attempt)) { await total.calculate(cart, with: model) }
     }
 
+    private var bon: some View {
+        Page {
+            Card {
+                if cart.lines.isEmpty { Text(L("cash.empty")).foregroundStyle(Theme.muted) }
+                ForEach(Array(cart.lines.enumerated()), id: \.element.id) { index, line in row(line, gross: current?.gross(of: index), granted: current?.discount(of: index), worth: current?.worth(of: index)) }
+            } header: {
+                HStack {
+                    Text(L("cash.bon"))
+                    Spacer()
+                    Button(cart.partner?.name ?? L("sale.anonymous"), icon: "person.crop.circle") { customer() }.actInline()
+                    if cart.partner != nil { Button { cart.partner = nil } label: { Symbol("xmark") }.iconAct(.neutral).accessibilityLabel(L("action.clear")) }
+                }
+            }
+            if !cart.lines.isEmpty {
+                Card {
+                    Button(L("cash.abort"), role: .destructive) { isAborting = true }.act(.bad)
+                        .ask(L("cash.abortQuestion"), isPresented: $isAborting) { Button(L("cash.abort"), role: .destructive) { abort() } }
+                }
+            }
+        }
+    }
     private var needsCustomer: Bool { current?.needsCustomer == true && cart.partner == nil }
     private func start(_ method: CashMethod) { if let current { pay(method, current.gross) } }
     private func row(_ line: CashCart.Line, gross: String?, granted: String?, worth: String?) -> some View {

@@ -229,17 +229,16 @@ struct FunctionBar<Content: View>: View {
         .background(Theme.panel)
     }
 }
-/// Taste der Funktionsleiste: Farbe im Symbol, der nächste Schritt ganz ausgefüllt
+/// Taste der Funktionsleiste: getönt in ihrer Farbe, der nächste Schritt ganz ausgefüllt
 struct FunctionStyle: ButtonStyle {
     @Environment(\.isEnabled) private var isEnabled
     let tone: Tone
     func makeBody(configuration: Configuration) -> some View {
         let isFilled = tone == .good && isEnabled
         configuration.label.labelStyle(FunctionLabelStyle(icon: !isEnabled ? Theme.muted : isFilled ? .white : tone.ink))
-            .foregroundStyle(!isEnabled ? Theme.muted : isFilled ? Color.white : Theme.ink)
+            .foregroundStyle(!isEnabled ? Theme.muted : isFilled ? Color.white : tone.ink)
             .padding(.horizontal, 6).frame(maxWidth: .infinity, minHeight: 44, maxHeight: .infinity)
-            .background(isFilled ? tone.fill : configuration.isPressed ? Theme.strip : Theme.panel, in: .rect(cornerRadius: Theme.corner))
-            .overlay { RoundedRectangle(cornerRadius: Theme.corner).strokeBorder(isEnabled ? Theme.edge.opacity(0.6) : Theme.line, lineWidth: isFilled ? 0 : 1) }
+            .background(!isEnabled ? Theme.strip : isFilled ? tone.fill : tone.ink.opacity(0.1), in: .rect(cornerRadius: Theme.corner))
             .opacity(configuration.isPressed ? 0.8 : 1)
             .contentShape(Rectangle())
     }

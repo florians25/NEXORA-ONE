@@ -59,7 +59,7 @@ struct CashDiscountRow: View {
     }
 }
 
-/// Kasse auf dem iPad, aufgebaut wie an der Ladentheke: Bon mit Ziffernblock, Warengruppen, Artikeltasten, unten die Funktionen
+/// Kasse auf dem iPad: links Suche, Warengruppen und Artikel, rechts Bon, Summe, Ziffern und Bezahlen, unten die Funktionen
 struct RegisterDesk: View {
     struct Actions {
         let customer: @MainActor () -> Void, invoices: @MainActor () -> Void, receipts: @MainActor () -> Void
@@ -97,15 +97,19 @@ struct RegisterDesk: View {
             let isWide = space.size.width > 1100
             VStack(spacing: 0) {
                 HStack(spacing: 0) {
+                    DeskGoods(search: $search, isKeyboardUp: isKeyboardUp, take: take, find: { text in Task { await find(text) } })
+                    Theme.line.frame(width: 1)
                     VStack(spacing: 0) {
                         journal
                         Theme.line.frame(height: 1)
                         summary
-                        keys(height: min(72, max(46, space.size.height * 0.075)))
+                        VStack(spacing: 6) {
+                            keys(height: min(58, max(42, space.size.height * 0.058)))
+                            HStack(spacing: 6) { payKey(.card, icon: "creditcard"); payKey(.cash, icon: "banknote") }
+                        }
+                        .padding(8).background(Theme.strip)
                     }
-                    .frame(width: isWide ? 400 : 320)
-                    Theme.line.frame(width: 1)
-                    DeskGoods(search: $search, isKeyboardUp: isKeyboardUp, isWide: isWide, canPay: current != nil && !needsCustomer, take: take, find: { text in Task { await find(text) } }, pay: start)
+                    .frame(width: isWide ? 440 : 360)
                 }
                 Theme.line.frame(height: 1)
                 bar
@@ -169,8 +173,10 @@ struct RegisterDesk: View {
             }
             .multilineTextAlignment(.leading)
             .padding(.leading, 4).padding(.trailing, 16).padding(.vertical, 10)
-            .foregroundStyle(isMarked ? Color.white : Theme.ink)
-            .background(isMarked ? Tone.neutral.fill : Color.clear)
+            .foregroundStyle(Theme.ink)
+            .background(isMarked ? Theme.head : Color.clear)
+            .overlay(alignment: .leading) { if isMarked { Theme.accent.frame(width: 4) } }
+            .overlay(alignment: .bottom) { Theme.line.frame(height: 1) }
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -179,7 +185,7 @@ struct RegisterDesk: View {
         .accessibilityIdentifier("line.\(item.product.number)")
         .id(item.id)
     }
-    private var summary: some View {
+    @ViewBuilder private var summary: some View {
         VStack(alignment: .leading, spacing: 6) {
             if let problem = total.problem {
                 Label(problem, icon: "exclamationmark.circle").labelStyle(.compact).foregroundStyle(Theme.bad)
@@ -200,18 +206,17 @@ struct RegisterDesk: View {
             }
             .font(.nx(.title3)).frame(minHeight: 28)
             CashDiscountRow(cart: cart, granted: current?.discount)
-            HStack(alignment: .firstTextBaseline) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(L("cash.sum")).font(.nx(.title3))
-                    Text(current.map { L("cash.tax", Format.euro($0.tax)) } ?? " ").font(.nx(.caption)).foregroundStyle(Theme.muted)
-                }
-                Spacer()
-                Text(Format.euro(current?.gross ?? "0")).font(.nx(.largeTitle, .bold)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.6)
-            }
-            .accessibilityElement(children: .combine)
         }
         .padding(.horizontal, 16).padding(.vertical, 8)
         .background(Theme.panel)
+        CashBoard(count: cart.lines.reduce(0) { $0 + $1.count }, current: current)
+    }
+    private func payKey(_ method: CashMethod, icon: String) -> some View {
+        Button { start(method) } label: {
+            Label(L("cash.method.\(method.rawValue)"), icon: icon).labelStyle(.compact).font(.nx(.title2, .semibold)).foregroundStyle(Color.white)
+                .frame(maxWidth: .infinity, minHeight: 64).background(method == .cash ? Tone.good.fill : Tone.primary.fill, in: .rect(cornerRadius: Theme.corner)).contentShape(Rectangle())
+        }
+        .buttonStyle(PressStyle()).disabled(current == nil || needsCustomer)
     }
 
     // Tasten
@@ -247,7 +252,7 @@ struct RegisterDesk: View {
                     Button(L("cash.abort"), role: .destructive) { pad.clear(); actions.abort() }
                 }
         }
-        .padding(6).background(Theme.strip)
+        .padding(6).background(Theme.panel)
     }
     /// Was am Ziffernblock schon steht, wandert in das Rabatt-Blatt.
     private func discount(_ item: CashCart.Line?) {
@@ -284,23 +289,18 @@ struct RegisterDesk: View {
     }
 }
 
-/// Warengruppen in der Mitte, rechts die Artikeltasten in der Farbe ihrer Gruppe, darunter Karte und Bar
+/// Suche, Warengruppen als Tasten und darunter die Artikel mit dem Farbstreifen ihrer Gruppe
 private struct DeskGoods: View {
     private struct Wanted: Equatable { var text: String; var group: ObjectID? }
-    private static let tones: [(fill: Color, edge: Color)] = [
-        (Theme.color(0xD0E2FF, dark: 0x0043CE), Theme.color(0x78A9FF, dark: 0x4589FF)), (Theme.color(0x9EF0F0, dark: 0x005D5D), Theme.color(0x08BDBA, dark: 0x009D9A)),
-        (Theme.color(0xE8DAFF, dark: 0x6929C4), Theme.color(0xBE95FF, dark: 0xA56EFF)), (Theme.color(0xBAE6FF, dark: 0x00539A), Theme.color(0x33B1FF, dark: 0x1192E8)),
-        (Theme.color(0xFFD6E8, dark: 0x9F1853), Theme.color(0xFF7EB6, dark: 0xEE5396)), (Theme.color(0xA7F0BA, dark: 0x0E6027), Theme.color(0x42BE65, dark: 0x24A148)),
+    private static let tones = [
+        Theme.color(0x1557D0, dark: 0x85B2FF), Theme.color(0x0A8FB8, dark: 0x5CCBEA), Theme.color(0x5B5FD6, dark: 0xA6B0FF),
+        Theme.color(0x4A90E2, dark: 0x9CC7FF), Theme.color(0x0E7C86, dark: 0x5FD3D8), Theme.color(0x5E7FB0, dark: 0xB3C6E6),
     ]
-    private static let plain = (fill: Theme.color(0xE0E0E0, dark: 0x525252), edge: Theme.color(0xA8A8A8, dark: 0x8D8D8D))
     @Environment(AppModel.self) private var model
     @Binding var search: String
     let isKeyboardUp: Bool
-    let isWide: Bool
-    let canPay: Bool
     let take: @MainActor (CashProduct) -> Void
     let find: @MainActor (String) -> Void
-    let pay: @MainActor (CashMethod) -> Void
     @State private var groups: [CashGroup] = []
     @State private var group: ObjectID?
     @State private var found: [CashProduct]?
@@ -308,25 +308,17 @@ private struct DeskGoods: View {
     private var text: String { search.trimmingCharacters(in: .whitespaces) }
 
     var body: some View {
-        HStack(spacing: 0) {
-            ScrollView {
-                VStack(spacing: 4) {
-                    groupKey(nil, name: L("cash.often"))
-                    ForEach(groups) { groupKey($0.id, name: title($0)) }
-                }
-                .padding(6)
+        VStack(spacing: 0) {
+            ScanSearchField(title: L("sale.search"), text: $search, staysReady: !isKeyboardUp) { code in
+                if case .number(let text) = code { find(text) } else { model.notice = .key("scan.unknown") }
             }
-            .frame(width: isWide ? 180 : 136).background(Theme.strip)
-            VStack(spacing: 0) {
-                ScanSearchField(title: L("sale.search"), text: $search, staysReady: !isKeyboardUp) { code in
-                    if case .number(let text) = code { find(text) } else { model.notice = .key("scan.unknown") }
-                }
-                .padding(.horizontal, 16)
-                Theme.line.frame(height: 1)
-                tiles
-                HStack(spacing: 5) { payKey(.card, icon: "creditcard"); payKey(.cash, icon: "banknote") }
-            }
+            .padding(12)
+            // Alle Gruppen auf einen Blick; erst sehr viele lassen sich blättern
+            if groups.count > 14 { ScrollView { groupKeys }.frame(height: 156) } else { groupKeys }
+            Theme.line.frame(height: 1)
+            tiles
         }
+        .background(Theme.panel)
         .task { groups = (try? await model.api.cashProductGroups()) ?? [] }
         .task(id: Wanted(text: text, group: group)) {
             if !text.isEmpty { guard (try? await Task.sleep(for: .milliseconds(300))) != nil else { return } }
@@ -336,6 +328,13 @@ private struct DeskGoods: View {
             } catch { if !Task.isCancelled { model.notice = Notice(error) } }
         }
     }
+    private var groupKeys: some View {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 124), spacing: 6)], spacing: 6) {
+            groupKey(nil, name: L("cash.often"))
+            ForEach(groups) { groupKey($0.id, name: title($0)) }
+        }
+        .padding(.horizontal, 12).padding(.bottom, 12)
+    }
     private func title(_ group: CashGroup) -> String { group.id == CashGroup.none ? L("cash.ungrouped") : group.name }
     private var heading: String {
         guard text.isEmpty else { return L("scan.hits") }
@@ -344,28 +343,33 @@ private struct DeskGoods: View {
     }
     private var tiles: some View {
         ScrollView {
-            Text(heading).font(.nx(.title3)).padding(.top, 10)
+            Text(heading).font(.nx(.headline, .semibold)).foregroundStyle(Theme.title).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 12).padding(.top, 12)
             if let found {
                 if found.isEmpty { Text(L("counter.nothing")).foregroundStyle(Theme.muted).padding(24) }
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 148), spacing: 6)], spacing: 6) { ForEach(found) { tile($0) } }.padding(.horizontal, 12).padding(.bottom, 12)
             } else { ProgressView().accessibilityLabel(L("state.loading")).padding(24) }
         }
-        .frame(maxHeight: .infinity)
+        .frame(maxHeight: .infinity).background(Theme.page)
     }
-    private func tone(_ id: ObjectID?) -> (fill: Color, edge: Color) {
-        guard let id, id != CashGroup.none, let place = groups.firstIndex(where: { $0.id == id }) else { return Self.plain }
+    private func tone(_ id: ObjectID?) -> Color {
+        guard let id, id != CashGroup.none, let place = groups.firstIndex(where: { $0.id == id }) else { return Theme.edge }
         return Self.tones[place % Self.tones.count]
     }
     private func groupKey(_ id: ObjectID?, name: String) -> some View {
         let isChosen = text.isEmpty && group == id
         return Button { search = ""; group = id } label: {
-            Text(name).font(.nx(.subheadline, isChosen ? .bold : .medium)).multilineTextAlignment(.leading)
-                .padding(10).frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
-                .background(isChosen ? tone(id).fill : Theme.panel)
-                .overlay(alignment: .bottom) { tone(id).edge.frame(height: 4) }
-                .contentShape(Rectangle())
+            HStack(spacing: 8) {
+                Capsule().fill(isChosen ? Color.white : tone(id)).frame(width: 4, height: 20)
+                Text(name).font(.nx(.subheadline, .semibold)).lineLimit(2).multilineTextAlignment(.leading).minimumScaleFactor(0.8)
+                Spacer(minLength: 0)
+            }
+            .foregroundStyle(isChosen ? Color.white : Theme.ink)
+            .padding(.horizontal, 10).frame(maxWidth: .infinity, minHeight: 46)
+            .background(isChosen ? Tone.primary.fill : Theme.strip, in: .rect(cornerRadius: Theme.corner))
+            .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PressStyle())
+        .accessibilityLabel(name)
         .accessibilityAddTraits(isChosen ? .isSelected : [])
         .accessibilityIdentifier("group.\(name)")
     }
@@ -373,25 +377,40 @@ private struct DeskGoods: View {
         let isOut = product.available.flatMap(Quantity.decimal).map { $0 <= 0 } == true
         return Button { take(product) } label: {
             VStack(alignment: .leading, spacing: 4) {
-                Text(product.name).font(.nx(.body)).multilineTextAlignment(.leading).lineLimit(3)
+                Text(product.name).font(.nx(.subheadline, .semibold)).multilineTextAlignment(.leading).lineLimit(3)
                 Spacer(minLength: 0)
-                Text(isOut ? L("cash.outOfStock") : product.number).font(.nx(.caption))
-                Text(Format.euro(product.gross)).font(.nx(.headline)).monospacedDigit().frame(maxWidth: .infinity, alignment: .trailing)
+                Text(isOut ? L("cash.outOfStock") : product.number).font(.nx(.caption)).foregroundStyle(isOut ? Theme.wait : Theme.muted)
+                Text(Format.euro(product.gross)).font(.nx(.title3, .semibold)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.7).frame(maxWidth: .infinity, alignment: .trailing)
             }
             .foregroundStyle(Theme.ink)
-            .padding(12).frame(maxWidth: .infinity, minHeight: 116, alignment: .leading)
-            .background(tone(product.groupId).fill)
+            .padding(.leading, 14).padding(.trailing, 10).padding(.vertical, 10).frame(maxWidth: .infinity, minHeight: 112, alignment: .leading)
+            .background(Theme.panel)
+            .overlay(alignment: .leading) { tone(product.groupId).frame(width: 4) }
+            .clipShape(.rect(cornerRadius: Theme.corner))
+            .overlay { RoundedRectangle(cornerRadius: Theme.corner).strokeBorder(Theme.line, lineWidth: 1).allowsHitTesting(false) }
             .contentShape(Rectangle())
         }
         .buttonStyle(PressStyle())
         .accessibilityIdentifier("tile.\(product.number)")
     }
-    private func payKey(_ method: CashMethod, icon: String) -> some View {
-        Button { pay(method) } label: {
-            Label(L("cash.method.\(method.rawValue)"), icon: icon).font(.nx(.title2, .semibold)).foregroundStyle(Color.white)
-                .frame(maxWidth: .infinity, minHeight: 72).background(method == .cash ? Tone.good.fill : Tone.primary.fill).contentShape(Rectangle())
+}
+
+/// Summe in großen weißen Ziffern auf dunklem Blau
+struct CashBoard: View {
+    let count: Int
+    let current: CashPreview?
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 12) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(count > 0 ? L("cash.sumCount", count) : L("cash.sum")).font(.nx(.headline)).foregroundStyle(Color.white)
+                Text(current.map { L("cash.tax", Format.euro($0.tax)) } ?? " ").font(.nx(.caption)).foregroundStyle(Theme.boardMuted)
+            }
+            Spacer(minLength: 0)
+            Text(Format.euro(current?.gross ?? "0")).font(.nx(fixed: 40, .bold)).monospacedDigit().foregroundStyle(Color.white).lineLimit(1).minimumScaleFactor(0.5)
         }
-        .buttonStyle(PressStyle()).disabled(!canPay)
+        .padding(.horizontal, 16).padding(.vertical, 10)
+        .background(Theme.board)
+        .accessibilityElement(children: .combine)
     }
 }
 
@@ -417,20 +436,19 @@ struct DeskKeypad: View {
     let digit: @MainActor (String) -> Void
 
     var body: some View {
-        VStack(spacing: 1) {
-            if !top.isEmpty { HStack(spacing: 1) { ForEach(top) { function($0) } } }
+        VStack(spacing: 6) {
+            if !top.isEmpty { HStack(spacing: 6) { ForEach(top) { function($0) } } }
             ForEach(Self.rows.indices, id: \.self) { index in
-                HStack(spacing: 1) {
+                HStack(spacing: 6) {
                     ForEach(Self.rows[index], id: \.self) { figure($0) }
                     if side.indices.contains(index) { function(side[index]) }
                 }
             }
         }
-        .background(Theme.edge)
     }
     private func figure(_ text: String) -> some View {
         Button { digit(text) } label: {
-            Text(text).font(.nx(.title2, .semibold)).foregroundStyle(Theme.ink).frame(maxWidth: .infinity, minHeight: height).background(Theme.strip).contentShape(Rectangle())
+            Text(text).font(.nx(.title2, .semibold)).foregroundStyle(Theme.ink).frame(maxWidth: .infinity, minHeight: height).background(Theme.panel, in: .rect(cornerRadius: Theme.corner)).overlay { RoundedRectangle(cornerRadius: Theme.corner).strokeBorder(Theme.line, lineWidth: 1) }.contentShape(Rectangle())
         }
         .buttonStyle(PressStyle())
         .accessibilityLabel(text == "," ? L("cash.key.comma") : text)
@@ -439,7 +457,7 @@ struct DeskKeypad: View {
     private func function(_ key: DeskKey) -> some View {
         Button { key.press() } label: {
             Group { if let icon = key.icon { Symbol(icon) } else { Text(key.text).lineLimit(1).minimumScaleFactor(0.7) } }
-                .font(.nx(.headline)).foregroundStyle(Color.white).frame(maxWidth: .infinity, minHeight: height).background(key.tone.fill).contentShape(Rectangle())
+                .font(.nx(.headline, .semibold)).foregroundStyle(key.tone == .neutral ? Theme.ink : key.tone.ink).frame(maxWidth: .infinity, minHeight: height).background(key.tone == .neutral ? Theme.marked : key.tone.ink.opacity(0.14), in: .rect(cornerRadius: Theme.corner)).contentShape(Rectangle())
         }
         .buttonStyle(PressStyle()).disabled(key.isOff)
         .accessibilityLabel(key.name ?? key.text)
@@ -455,7 +473,7 @@ private struct BarKey: View {
     var body: some View {
         Button { press() } label: {
             VStack(spacing: 4) { Symbol(icon, size: 22); Text(title).font(.nx(.caption, .semibold)).lineLimit(2).multilineTextAlignment(.center).minimumScaleFactor(0.8) }
-                .foregroundStyle(Color.white).padding(.horizontal, 4).frame(maxWidth: .infinity, minHeight: 64).background(tone.fill, in: .rect(cornerRadius: Theme.corner)).contentShape(Rectangle())
+                .foregroundStyle(tone == .neutral ? Theme.ink : tone.ink).padding(.horizontal, 4).frame(maxWidth: .infinity, minHeight: 60).background(tone == .neutral ? Theme.marked.opacity(0.6) : tone.ink.opacity(0.1), in: .rect(cornerRadius: Theme.corner)).contentShape(Rectangle())
         }
         .buttonStyle(PressStyle())
         .accessibilityLabel(title)

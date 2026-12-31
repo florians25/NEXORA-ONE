@@ -17,24 +17,62 @@ extension StatusLabel {
     }
 }
 
-/// Offene Reparaturen je Status, dringende zuerst
+extension Repair {
+    /// Abschnitt im Ablauf von der Annahme bis zur Abholung; storniert hat keinen
+    var stage: Int? {
+        switch status {
+        case "registered", "received": 0
+        case "diagnosis": 1
+        case "waiting_approval": 2
+        case "in_repair", "parts", "external": 3
+        case "quality": 4
+        case "ready": 5
+        case "handed_over", "closed": 6
+        default: nil
+        }
+    }
+}
+
+/// Offene Reparaturen je Status, dringende zuerst; die Reiter oben grenzen ein und zählen
 struct RepairsView: View {
     @Environment(AppModel.self) private var model
-    @State private var isMine = false
+    private enum Filter: Hashable, CaseIterable { case all, mine, overdue, parts, ready }
+    @State private var filter = Filter.all
     @State private var search = ""
 
     var body: some View {
-        let board = model.workspace?.repairBoard(mine: isMine, search: search) ?? []
-        Page {
-            Card { Choice(L("shop.filter"), selection: $isMine) { Text(L("shop.all")).tag(false); Text(L("shop.mine")).tag(true) }.choiceLook(.tabs) }
-            if board.isEmpty { EmptyNote(L("shop.none"), icon: "stethoscope") }
-            ForEach(board, id: \.status) { column in Card { ForEach(column.repairs) { row($0) } } header: { CountedTitle(L("repair.status.\(column.status)"), column.repairs.count) } }
-            if model.workspace?.snapshot.truncated.repairs == true { Card { Text(L("shop.truncated")).font(.nx(.footnote)).foregroundStyle(Theme.muted) } }
+        let all = model.workspace?.repairBoard(search: search) ?? [], flat = all.flatMap(\.repairs)
+        let board = all.map { (status: $0.status, repairs: $0.repairs.filter { fits($0, filter) }) }.filter { !$0.repairs.isEmpty }
+        VStack(spacing: 0) {
+            SectionTabs(selection: $filter, tabs: Filter.allCases.map { ($0, title($0)) }, counts: Dictionary(uniqueKeysWithValues: Filter.allCases.map { f in (f, flat.count { fits($0, f) }) }))
+            Page {
+                if board.isEmpty { EmptyNote(L("shop.none"), icon: "stethoscope") }
+                ForEach(board, id: \.status) { column in Card { ForEach(column.repairs) { row($0) } } header: { CountedTitle(L("repair.status.\(column.status)"), column.repairs.count) } }
+                if model.workspace?.snapshot.truncated.repairs == true { Card { Text(L("shop.truncated")).font(.nx(.footnote)).foregroundStyle(Theme.muted) } }
+            }
+            .refreshable { await model.sync() }
         }
         .search($search, prompt: L("shop.search"))
-        .refreshable { await model.sync() }
         .task { await model.sync() }
         .screen(L("shop.repairs"))
+    }
+    private func title(_ filter: Filter) -> String {
+        switch filter {
+        case .all: L("shop.all")
+        case .mine: L("shop.mine")
+        case .overdue: L("ticket.overdue")
+        case .parts: L("repair.partsMissing")
+        case .ready: L("repair.status.ready")
+        }
+    }
+    private func fits(_ r: Repair, _ filter: Filter) -> Bool {
+        switch filter {
+        case .all: true
+        case .mine: r.assigneeId == model.workspace?.snapshot.user.id
+        case .overdue: model.workspace?.isOverdue(r) == true
+        case .parts: r.missesParts
+        case .ready: r.status == "ready"
+        }
     }
     private func row(_ r: Repair) -> some View {
         RouteLink(.repair(r.id)) {
@@ -66,28 +104,27 @@ struct RepairView: View {
         let real = model.workspace?.resolve(id) ?? id
         LocalView(local: model.workspace?.repair(id)) { try await model.api.repair(real) } content: { r in
             let writes = model.workspace?.snapshot.may("repair.write") == true, open = writes && !r.isSettled
-            VStack(spacing: 0) {
+            DocumentPage(selection: $section, first: .data, tabs: [(.data, L("section.data")), (.checks, L("section.findings")), (.parts, L("section.parts")), (.papers, L("repair.papers")), (.history, L("repair.history"))], counts: [.parts: r.parts.count]) {
+                if let stage = r.stage {
+                    StageTrack(names: [L("repair.intake"), L("repair.diagnosis"), L("stage.approval"), L("hit.repair"), L("repair.check"), L("handover.way.pickup")], current: stage, status: L("repair.status.\(r.status)"), isWaiting: ["waiting_approval", "parts", "external"].contains(r.status))
+                }
+            } keys: {
                 if open {
-                    FunctionBar {
-                        Button(L("do.findings"), icon: "square.and.pencil") { sheet = .findings }.function()
-                        if model.workspace?.snapshot.may("stock.write") == true { Button(L("do.part"), icon: "shippingbox") { sheet = .part(nil) }.function() }
-                        Button(L("do.time"), icon: "clock") { sheet = .labor }.function(.paper)
-                        Button(L("do.photo"), icon: "camera") { sheet = .photo }.function(.scan)
-                    }
+                    Button(L("do.findings"), icon: "square.and.pencil") { sheet = .findings }.function()
+                    if model.workspace?.snapshot.may("stock.write") == true { Button(L("do.part"), icon: "shippingbox") { sheet = .part(nil) }.function(.scan) }
+                    Button(L("do.time"), icon: "clock") { sheet = .labor }.function(.paper)
+                    Button(L("do.photo"), icon: "camera") { sheet = .photo }.function(.neutral)
                 }
-                SectionTabs(selection: $section, tabs: [(.data, L("section.data")), (.checks, L("section.findings")), (.parts, L("section.parts")), (.papers, L("repair.papers")), (.history, L("repair.history"))], counts: [.parts: r.parts.count])
-                Page(isWide: true) {
-                    switch section {
-                    case .data: header(r); if writes { steps(r) }; intake(r, open)
-                    case .checks: findings(r, open); checks(r, open)
-                    case .parts: parts(r, open); labor(r, open)
-                    case .papers:
-                        papers(r, open: open, lends: writes && !["handed_over", "closed", "cancelled"].contains(r.status))
-                        photos(r, writes && !["closed", "cancelled"].contains(r.status))
-                    case .history: history(r)
-                    }
+            } head: { header(r) } dock: { if writes { steps(r) } } content: {
+                switch section {
+                case .data: if isHandedOver(r) { Card { reportLink(r) } }; intake(r, open)
+                case .checks: findings(r, open); checks(r, open)
+                case .parts: parts(r, open); labor(r, open)
+                case .papers:
+                    papers(r, open: open, lends: writes && !["handed_over", "closed", "cancelled"].contains(r.status))
+                    photos(r, writes && !["closed", "cancelled"].contains(r.status))
+                case .history: history(r)
                 }
-                .id(section)
             }
             .screen(r.number.isEmpty ? L("hit.repair") : r.number, detail: [L("hit.repair"), r.partnerName].filter { !$0.isEmpty }.joined(separator: " · ")) { if open { Button(L("scan.action"), icon: "qrcode.viewfinder") { isScanning = true } } }
             .sheet(isPresented: $isScanning) { ScannerView { code in Task { await scanned(code, r) } } }
@@ -137,19 +174,18 @@ struct RepairView: View {
         }
     }
 
+    /// Nächster Schritt und was dafür noch fehlt; bleibt in jedem Bereich unten stehen
     @ViewBuilder private func steps(_ r: Repair) -> some View {
-        if isHandedOver(r) || !r.transitions.isEmpty {
-            Card(L("repair.next")) {
-                if isHandedOver(r) { reportLink(r) }
-                if let step = r.nextStep {
-                    Button(L("repair.step.\(step.to)"), icon: "arrow.right") { go(r, step) }.prominent().controlSize(.large).disabled(!step.issues.isEmpty || isWorking)
-                    ForEach(step.issues, id: \.self) { issue in
-                        if let target = target(of: issue, r) { Button(L("repair.missing", L("repair.issue.\(issue)")), icon: "exclamationmark.circle") { sheet = target }.act(.wait) }
-                        else { Label(L("repair.missing", L("repair.issue.\(issue)")), icon: "exclamationmark.circle").foregroundStyle(Theme.muted) }
-                    }
-                }
+        if let step = r.nextStep, !step.issues.isEmpty {
+            let missing = L("repair.missing", step.issues.map { L("repair.issue.\($0)") }.joined(separator: ", "))
+            if let target = step.issues.lazy.compactMap({ target(of: $0, r) }).first { Button(missing, icon: "exclamationmark.circle") { sheet = target }.buttonStyle(ActionStyle(tone: .wait)) }
+            else { Label(missing, icon: "exclamationmark.circle").labelStyle(.compact).font(.nx(.subheadline)).foregroundStyle(Theme.wait).frame(maxWidth: .infinity, alignment: .leading) }
+        }
+        if !r.transitions.isEmpty {
+            HStack(spacing: 8) {
+                if let step = r.nextStep { Button(L("repair.step.\(step.to)"), icon: "arrow.right") { go(r, step) }.buttonStyle(ActionStyle(tone: .good, look: .solid)).disabled(!step.issues.isEmpty || isWorking) } else { Spacer(minLength: 0) }
                 if !r.otherSteps.isEmpty {
-                    ActionMenu(title: L("repair.otherStep")) { ForEach(r.otherSteps) { step in Button(L(r.needsOutcome(step.to) ? "repair.withoutRepair" : "repair.step.\(step.to)"), role: step.to == "cancelled" ? .destructive : nil) { go(r, step) } } } label: { Text(L("repair.otherStep")) }.act(.neutral).disabled(isWorking)
+                    MoreSteps(title: L("repair.otherStep")) { ForEach(r.otherSteps) { step in Button(L(r.needsOutcome(step.to) ? "repair.withoutRepair" : "repair.step.\(step.to)"), role: step.to == "cancelled" ? .destructive : nil) { go(r, step) } } }.disabled(isWorking)
                 }
             }
         }

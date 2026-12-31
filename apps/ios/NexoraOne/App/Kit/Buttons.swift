@@ -24,7 +24,7 @@ enum Tone: Hashable, Sendable {
         case .good: Theme.color(0x1149B8, dark: 0x85B2FF)
         case .bad: Theme.bad
         case .wait: Theme.wait
-        case .scan: Theme.color(0x0A6B9B, dark: 0x6CC5F2)
+        case .scan: Theme.color(0x095F8A, dark: 0x6CC5F2)
         case .paper: Theme.color(0x4452BF, dark: 0xA6B0FF)
         case .neutral: Theme.muted
         }

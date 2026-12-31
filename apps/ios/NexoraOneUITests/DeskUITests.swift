@@ -88,4 +88,36 @@ import XCTest
         pause(2)
         shoot("76-fotos")
     }
+
+    /// Kasse auf dem iPhone: Artikel und Bon sind zwei Bereiche, Summe und Bezahlen bleiben unten
+    func testRegisterOnPhone() throws {
+        try signOut()
+        let app = try launch()
+        signIn(app, as: "inhaber")
+        open(tab: "Scannen", in: app)
+        press("Laden", in: app)
+        press("Kasse", in: app)
+        if app.buttons["Kasse öffnen"].waitForExistence(timeout: 15) { app.buttons["Kasse öffnen"].firstMatch.tap() }
+        write("412003\n", into: "Artikel, Barcode oder Seriennummer", in: app)
+        XCTAssertTrue(text("Summe, 1 Stück", in: app).waitForExistence(timeout: 20))
+        shoot("75-kasse-iphone")
+        open(section: "Bon", in: app)
+        XCTAssertTrue(text("Patchkabel", in: app).waitForExistence(timeout: 20))
+        shoot("76-kasse-iphone-bon")
+        let cash = app.buttons["Bar"].firstMatch
+        XCTAssertTrue(cash.waitForExistence(timeout: 10))
+        cash.tap()
+        XCTAssertTrue(app.header("Bezahlen").waitForExistence(timeout: 45))
+        reach(app.buttons["note.20"], in: app)
+        app.buttons["note.20"].tap()
+        shoot("77-kasse-iphone-bezahlen")
+        reach(app.buttons["pay.confirm"], in: app)
+        app.buttons["pay.confirm"].tap()
+        XCTAssertTrue(text("Übungsbon", in: app).waitForExistence(timeout: 30))
+        shoot("78-kasse-iphone-rueckgeld")
+        press("done.next", in: app)
+        XCTAssertTrue(app.buttons["section.Artikel"].waitForExistence(timeout: 20))
+        press("Schließen", in: app)
+        try signOut()
+    }
 }

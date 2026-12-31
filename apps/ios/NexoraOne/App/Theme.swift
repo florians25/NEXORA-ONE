@@ -10,6 +10,11 @@ enum Theme {
     static let head = color(0xDCE8FC, dark: 0x13213A)
     static let title = color(0x0D2F70, dark: 0xDCE8FF)
     static let marked = color(0xBCD3FA, dark: 0x25437A)
+    /// Summenfeld der Kasse: dunkles Blau mit weißen Ziffern, hell wie dunkel
+    static let board = color(0x0D2F70, dark: 0x1B3F86)
+    static let boardMuted = color(0xC3D6FA, dark: 0xCFDEFB)
+    static let boardGood = color(0x8CEBB4, dark: 0xA2F2C4)
+    static let boardBad = color(0xFFB4AE, dark: 0xFFC4BF)
     static let page = color(0xEEF3FB, dark: 0x0A101C)
     static let panel = color(0xFFFFFF, dark: 0x121B2B)
     /// Leisten und stille Flächen

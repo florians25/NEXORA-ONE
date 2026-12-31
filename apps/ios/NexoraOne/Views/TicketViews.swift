@@ -22,12 +22,14 @@ extension StatusLabel {
         default: "tray"
         }
     }
-    static func ticketTone(_ status: String) -> Tone {
+    /// Abschnitt im Ablauf; storniert und abgelehnt haben keinen
+    static func ticketStage(_ status: String) -> Int? {
         switch status {
-        case "waiting", "approval": .wait
-        case "resolved", "closed": .good
-        case "cancelled", "rejected": .bad
-        default: .primary
+        case "resolved": 2
+        case "closed": 4
+        case "cancelled", "rejected": nil
+        case "in_progress", "waiting", "approval": 1
+        default: 0
         }
     }
 }
@@ -89,22 +91,21 @@ struct TicketView: View {
 
     var body: some View {
         if let ticket = model.workspace?.ticket(id) {
-            VStack(spacing: 0) {
-                bar(ticket)
-                SectionTabs(selection: $section, tabs: [(.data, L("section.data")), (.messages, L("ticket.messages"))], counts: [.messages: ticket.messages.count])
-                Page(isWide: true) {
-                    switch section {
-                    case .data:
-                        header(ticket)
-                        if let timer = model.workspace?.snapshot.timer, timer.taskId == ticket.id { Card(L("order.times")) { TimerCard(timer: timer) } }
-                        work(ticket)
-                        actions(ticket)
-                    case .messages: composer(ticket); messages(ticket)
-                    }
+            DocumentPage(selection: $section, first: .data, tabs: [(.data, L("section.data")), (.messages, L("ticket.messages"))], counts: [.messages: ticket.messages.count]) {
+                if let stage = StatusLabel.ticketStage(ticket.status) {
+                    StageTrack(names: ["new", "in_progress", "resolved", "closed"].map { L("ticket.status.\($0)") }, current: stage, status: L("ticket.status.\(ticket.status)"), isWaiting: ["waiting", "approval"].contains(ticket.status))
                 }
-                .id(section)
-                .refreshable { await model.sync() }
+            } keys: { keys(ticket) } head: { header(ticket) } dock: { dock(ticket) } content: {
+                switch section {
+                case .data:
+                    if !ticket.description.isEmpty { Card(L("capture.description")) { Text(ticket.description).font(.nx(.subheadline)).textSelection(.enabled) } }
+                    if let timer = running(ticket) { Card(L("order.times")) { TimerCard(timer: timer) } }
+                    work(ticket)
+                    if let last = ticket.messages.max(by: { $0.createdAt < $1.createdAt }) { Card(L("ticket.lastMessage")) { message(last) } }
+                case .messages: composer(ticket); messages(ticket)
+                }
             }
+            .refreshable { await model.sync() }
             .screen(ticket.number.isEmpty ? L("ticket.new") : ticket.number, detail: [L("ticket.title"), model.workspace?.partner(ticket.partnerId)?.name ?? ""].filter { !$0.isEmpty }.joined(separator: " · "))
             .navigationDestination(item: $opened) { RouteView(route: $0) }
             .sheet(item: $sheet) { sheet in
@@ -137,15 +138,21 @@ struct TicketView: View {
                 if let url = Links.mail(partner.email) { Link(destination: url) { Label(L("partner.email"), icon: "envelope") }.act() }
             }
         }
-        if !ticket.description.isEmpty { Card(L("capture.description")) { Text(ticket.description).font(.nx(.subheadline)).textSelection(.enabled) } }
     }
 
-    private func bar(_ ticket: Ticket) -> some View {
-        FunctionBar {
-            Button(L("do.reply"), icon: "bubble.left") { section = .messages }.function()
-            if model.workspace?.snapshot.timer?.taskId != ticket.id { Button(L("do.timer"), icon: "play.fill") { sheet = .timer }.function(.good) }
-            Button(L("do.photo"), icon: "camera") { sheet = .photo }.function(.scan)
-            if model.workspace?.snapshot.may("repair.write") == true, !Reference.isPending(ticket.id) { Button(L("ticket.work.repair"), icon: "stethoscope") { sheet = .repair }.function(.paper) }
+    private func running(_ ticket: Ticket) -> RunningTimer? { model.workspace?.snapshot.timer.flatMap { $0.taskId == ticket.id ? $0 : nil } }
+    @ViewBuilder private func keys(_ ticket: Ticket) -> some View {
+        Button(L("do.reply"), icon: "bubble.left") { section = .messages }.function()
+        Button(L("do.photo"), icon: "camera") { sheet = .photo }.function(.scan)
+        if model.workspace?.snapshot.may("repair.write") == true, !Reference.isPending(ticket.id) { Button(L("ticket.work.repair"), icon: "stethoscope") { sheet = .repair }.function(.paper) }
+    }
+    /// Zeit und nächster Status, in jedem Bereich unten
+    private func dock(_ ticket: Ticket) -> some View {
+        let next = ["resolved", "in_progress", "closed"].first { ticket.transitions.contains($0) }, others = ticket.transitions.filter { $0 != next }
+        return HStack(spacing: 8) {
+            TimerKey(timer: running(ticket), isNext: next == nil) { sheet = .timer }
+            if let next { Button(L("ticket.action.\(next)"), icon: StatusLabel.ticketSymbol(next)) { sheet = .status(next) }.buttonStyle(ActionStyle(tone: .good, look: .solid)) }
+            if !others.isEmpty { MoreSteps(title: L("repair.otherStep")) { ForEach(others, id: \.self) { status in Button(L("ticket.action.\(status)"), icon: StatusLabel.ticketSymbol(status), role: status == "cancelled" ? .destructive : nil) { sheet = .status(status) } } } }
         }
     }
 
@@ -163,16 +170,17 @@ struct TicketView: View {
     @ViewBuilder private func messages(_ ticket: Ticket) -> some View {
         Card(L("ticket.messages")) {
             if ticket.messages.isEmpty { Text(L("ticket.noMessages")).foregroundStyle(Theme.muted) }
-            ForEach(ticket.messages) { message in
-                let visible = message.visibility == "public"
-                VStack(alignment: .leading, spacing: 4) {
-                    HStack { Text(message.authorName).font(.nx(.subheadline, .bold)); Spacer(); Text(Format.dateTime(message.createdAt)).font(.nx(.caption)).foregroundStyle(Theme.muted) }
-                    Label(L(visible ? "message.public" : "message.internal"), icon: visible ? "person.2" : "lock").font(.nx(.caption)).foregroundStyle(visible ? Theme.wait : Theme.muted)
-                    Text(message.body).textSelection(.enabled)
-                }
-                .accessibilityElement(children: .combine)
-            }
+            ForEach(ticket.messages) { message($0) }
         }
+    }
+    private func message(_ message: TicketMessage) -> some View {
+        let visible = message.visibility == "public"
+        return VStack(alignment: .leading, spacing: 4) {
+            HStack { Text(message.authorName).font(.nx(.subheadline, .bold)); Spacer(); Text(Format.dateTime(message.createdAt)).font(.nx(.caption)).foregroundStyle(Theme.muted) }
+            Label(L(visible ? "message.public" : "message.internal"), icon: visible ? "person.2" : "lock").labelStyle(.compact).font(.nx(.caption)).foregroundStyle(visible ? Theme.wait : Theme.muted)
+            Text(message.body).font(.nx(.subheadline)).textSelection(.enabled)
+        }
+        .accessibilityElement(children: .combine)
     }
 
     @ViewBuilder private func composer(_ ticket: Ticket) -> some View {
@@ -182,15 +190,6 @@ struct TicketView: View {
             Toggle(L("message.toCustomer"), isOn: $isPublic)
             Button(L(isPublic ? "message.sendPublic" : "message.sendInternal"), icon: isPublic ? "paperplane" : "lock") { send(ticket.id, key) }.act(isPublic ? .good : .primary, .solid).disabled(model.draft(key).trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
         } footer: { if isPublic { Text(L("message.publicHint")) } }
-    }
-
-    @ViewBuilder private func actions(_ ticket: Ticket) -> some View {
-        Card(L("ticket.actions")) {
-            if model.workspace?.snapshot.timer?.taskId != ticket.id { Button(L("timer.start"), icon: "play.fill") { sheet = .timer }.act(.good, .solid) }
-            Button(L("photo.add"), icon: "camera") { sheet = .photo }.act(.scan)
-            if model.workspace?.snapshot.may("repair.write") == true, !Reference.isPending(ticket.id) { Button(L("shop.takeIn"), icon: "stethoscope") { sheet = .repair }.act() }
-            ForEach(ticket.transitions, id: \.self) { status in Button(L("ticket.action.\(status)"), icon: StatusLabel.ticketSymbol(status), role: status == "cancelled" ? .destructive : nil) { sheet = .status(status) }.act(StatusLabel.ticketTone(status)) }
-        }
     }
 
     private func send(_ id: ObjectID, _ key: String) {
