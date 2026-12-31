@@ -2,7 +2,7 @@ import { headerAction, openSection, popinRules } from "./helpers.ts";
 import { readFile } from "node:fs/promises";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
-import { mask } from "./helpers";
+import { mask, submitLogin } from "./helpers";
 
 const PASSWORD = "Demo-Zugang-2026!";
 
@@ -10,7 +10,7 @@ async function login(page: Page, user: string) {
   await page.goto("/");
   await page.getByRole("textbox", { name: "E-Mail" }).fill(user);
   await page.getByRole("textbox", { name: "Passwort" }).fill(PASSWORD);
-  await page.getByRole("button", { name: "Anmelden" }).click();
+  await submitLogin(page);
   await expect(page.getByRole("heading", { name: "Startseite" })).toBeVisible();
 }
 

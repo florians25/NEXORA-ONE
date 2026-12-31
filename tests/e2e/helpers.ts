@@ -24,7 +24,7 @@ export const watch = () => test.beforeEach(({ page }) => {
 export const expectClean = (page: Page) => expect(problems.get(page)).toEqual([]);
 
 /** Der Server begrenzt Anmeldungen je Minute und Rechner. Parallele Tests teilen sich diese Grenze und warten, statt zu scheitern. */
-async function submitLogin(page: Page) {
+export async function submitLogin(page: Page) {
   for (let attempt = 0; ; attempt++) {
     const [answer] = await Promise.all([page.waitForResponse((r) => r.url().endsWith("/api/v1/auth/login")), page.getByRole("button", { name: "Anmelden" }).click()]);
     if (answer.status() !== 429 || attempt === 4) return;

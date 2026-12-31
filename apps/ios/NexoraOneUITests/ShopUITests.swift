@@ -34,7 +34,7 @@ import XCTest
         XCTAssertTrue(product.waitForExistence(timeout: 15))
         product.tap()
         confirm("Sichern", in: app)
-        openSheet("Teil entnehmen", in: app)
+        openSheet("Verwendet", in: app)
         XCTAssertTrue(text("WLP-2601", in: app).waitForExistence(timeout: 15))
         shoot("23-teil-entnehmen")
         confirm("Sichern", in: app)

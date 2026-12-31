@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { expectClean, PASSWORD, problems, watch } from "./helpers";
+import { expectClean, PASSWORD, problems, submitLogin, watch } from "./helpers";
 
 /** Kasse unter /kasse/ und, wenn E2E_POS_URL gesetzt ist, als eigener Dienst (./nexora pos on) */
 watch();
@@ -7,7 +7,7 @@ const signIn = async (page: Page, url: string, user = "inhaber@nordlicht.example
   await page.goto(url);
   await page.getByRole("textbox", { name: "E-Mail" }).fill(user);
   await page.getByRole("textbox", { name: "Passwort" }).fill(PASSWORD);
-  await page.getByRole("button", { name: "Anmelden", exact: true }).click();
+  await submitLogin(page);
 };
 /** Legt eine eigene Übungskasse an und öffnet sie, damit sich gleichzeitige Tests nicht stören */
 async function openRegister(page: Page, code: string) {
