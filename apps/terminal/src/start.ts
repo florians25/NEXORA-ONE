@@ -13,8 +13,10 @@ import { fit, S, type Screen } from "./screen.ts";
 // Mehrere Personen können an einem Rechner angemeldet sein. Jede hat ihre eigene Sitzung am Server und ihre eigenen offenen Fenster.
 // Gewechselt wird mit Nummer und PIN: Die PIN prüft der Server, nach fünf falschen Eingaben beendet er die Sitzung.
 
+/** Wann diese Datei gebaut wurde; den Wert setzt build.mjs ein. So ist eine alte EXE auf den ersten Blick zu erkennen. */
+const BUILT = process.env.NEXORA_STAND ?? "Entwicklung";
 /** Kopf der Anmeldung */
-export const signOnHead = (server: string) => ({ name: "NEXORA ONE", line: "Service und Warenwirtschaft", facts: [["Arbeitsplatz", hostname()], ["Server", new URL(server).host]] as [string, string][] });
+export const signOnHead = (server: string) => ({ name: "NEXORA ONE", line: "Service und Warenwirtschaft", facts: [["Arbeitsplatz", hostname()], ["Server", new URL(server).host], ["Stand", BUILT]] as [string, string][] });
 interface Seat { api: Api; stack: View[]; pin: boolean; name: string; email: string }
 export class Desk {
   app: App;

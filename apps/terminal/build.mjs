@@ -29,7 +29,8 @@ async function runtime(name) {
 }
 
 mkdirSync(work, { recursive: true });
-const bundle = await rolldown({ input: join(here, "src/main.ts"), platform: "node" });
+const built = new Intl.DateTimeFormat("de-DE", { dateStyle: "medium", timeStyle: "short", timeZone: "Europe/Berlin" }).format(new Date()).replace(",", "");
+const bundle = await rolldown({ input: join(here, "src/main.ts"), platform: "node", transform: { define: { "process.env.NEXORA_STAND": JSON.stringify(built) } } });
 await bundle.write({ file: join(work, "main.cjs"), format: "cjs", minify: true, codeSplitting: false });
 await bundle.close();
 
