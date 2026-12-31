@@ -21,6 +21,7 @@ struct FieldTitle: View {
 }
 
 private struct FieldFrame: ViewModifier {
+    nonisolated init() {}
     func body(content: Content) -> some View {
         content.padding(.horizontal, 11).padding(.vertical, 9).frame(minHeight: 44)
             .background(Theme.field, in: .rect(cornerRadius: Theme.corner))
@@ -28,7 +29,7 @@ private struct FieldFrame: ViewModifier {
             .contentShape(Rectangle())
     }
 }
-extension View { func fieldFrame() -> some View { modifier(FieldFrame()) } }
+extension View { nonisolated func fieldFrame() -> some View { modifier(FieldFrame()) } }
 
 struct KitTextFieldStyle: TextFieldStyle {
     func _body(configuration: TextField<Self._Label>) -> some View { configuration.font(.nx(.body)).foregroundStyle(Theme.ink).fieldFrame() }

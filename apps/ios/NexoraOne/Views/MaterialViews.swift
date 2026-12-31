@@ -3,10 +3,10 @@ import SwiftUI
 
 /// Material entnehmen: aus dem Fahrzeugbestand ohne Verbindung, per Code oder Suche mit Verbindung.
 struct MaterialView: View {
-    private struct Choice: Equatable { var productId: ObjectID; var name: String; var unit: String; var tracking: Tracking }
+    private struct Picked: Equatable { var productId: ObjectID; var name: String; var unit: String; var tracking: Tracking }
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
-    @State private var choice: Choice?
+    @State private var choice: Picked?
     @State private var location = ""
     @State private var quantity = "1"
     @State private var serials: [String] = [""]
@@ -27,7 +27,7 @@ struct MaterialView: View {
         .sheetActions(L("material.take"), isValid: choice != nil && !location.isEmpty) { await save() }
     }
 
-    @ViewBuilder private func details(_ choice: Choice) -> some View {
+    @ViewBuilder private func details(_ choice: Picked) -> some View {
         Card {
             LabeledContent(L("material.product"), value: choice.name)
             Button(L("material.other")) { self.choice = nil }.act()
@@ -69,7 +69,7 @@ struct MaterialView: View {
         Card {
             TextField(L("material.search"), text: $search).submitLabel(.search).onSubmit(find)
             if isSearching { ProgressView().accessibilityLabel(L("state.loading")) }
-            ForEach(known + others) { p in Button("\(p.number) \(p.name)") { select(Choice(productId: p.id, name: p.name, unit: p.unit, tracking: p.tracking)) }.buttonStyle(RowStyle()) }
+            ForEach(known + others) { p in Button("\(p.number) \(p.name)") { select(Picked(productId: p.id, name: p.name, unit: p.unit, tracking: p.tracking)) }.buttonStyle(RowStyle()) }
         } header: { Text(L("material.search")) } footer: { Text(L("material.searchHint")) }
     }
 
@@ -85,13 +85,13 @@ struct MaterialView: View {
         if saved != nil { dismiss() }
     }
 
-    private func select(_ new: Choice, at place: ObjectID? = nil) {
+    private func select(_ new: Picked, at place: ObjectID? = nil) {
         choice = new
         location = place ?? model.workspace?.snapshot.locations.first?.id ?? ""
     }
-    private func choose(_ s: StockLine) { select(Choice(productId: s.productId, name: s.name, unit: s.unit, tracking: s.tracking), at: s.locationId) }
+    private func choose(_ s: StockLine) { select(Picked(productId: s.productId, name: s.name, unit: s.unit, tracking: s.tracking), at: s.locationId) }
     private func choose(_ r: Reservation) {
-        select(Choice(productId: r.productId, name: r.productName, unit: r.unit, tracking: r.tracking), at: r.locationId)
+        select(Picked(productId: r.productId, name: r.productName, unit: r.unit, tracking: r.tracking), at: r.locationId)
         quantity = r.quantity
         if let serial = r.serial { serials = [serial] }
     }
@@ -108,7 +108,7 @@ struct MaterialView: View {
         if case .number(let number) = code, choice?.tracking == .serial { addSerial(number); return }
         do {
             guard let hit = try await model.material(code) else { model.notice = .key("scan.unknown"); return }
-            if choice == nil || hit.serial == nil { select(Choice(productId: hit.product.id, name: hit.product.name, unit: hit.product.unit, tracking: hit.product.tracking)) }
+            if choice == nil || hit.serial == nil { select(Picked(productId: hit.product.id, name: hit.product.name, unit: hit.product.unit, tracking: hit.product.tracking)) }
             if let serial = hit.serial { addSerial(serial) }
         } catch { model.notice = Notice(error) }
     }

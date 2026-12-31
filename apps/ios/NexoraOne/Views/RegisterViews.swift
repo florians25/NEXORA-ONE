@@ -3,7 +3,7 @@ import SwiftUI
 
 /// Registrierkasse in voller Größe: auf dem iPad die Theke mit Ziffernblock, schmal eine Liste mit Bon
 struct RegisterView: View {
-    private enum Page: Hashable { case customer, invoices, receipts, receipt(ObjectID), parked, report }
+    private enum Place: Hashable { case customer, invoices, receipts, receipt(ObjectID), parked, report }
     private enum Sheet: Identifiable {
         case serials(CashProduct), line(CashLineForm), discount(CashDiscountTarget), move, close(CashShift), printer, lock, paper(CashPaper)
         var id: String {
@@ -31,7 +31,7 @@ struct RegisterView: View {
     @State private var registers: [CashRegister]?
     @State private var failure: String?
     @State private var cart = CashCart()
-    @State private var path: [Page] = []
+    @State private var path: [Place] = []
     @State private var sheet: Sheet?
     @State private var window: Shown?
     @State private var isLeaving = false
@@ -49,7 +49,7 @@ struct RegisterView: View {
                     if let register { menu(register) }
                     Button(L("cash.leave")) { if cart.lines.isEmpty { leave() } else { isLeaving = true } }.buttonStyle(HeaderButtonStyle(tone: .bad))
                 }
-                .navigationDestination(for: Page.self) { page in
+                .navigationDestination(for: Place.self) { page in
                     switch page {
                     case .customer: PartnerPicker(selection: $cart.partner)
                     case .invoices: CashInvoicesView { show(.invoice($0)) }
