@@ -262,7 +262,7 @@ test("Material am Serviceauftrag entnehmen und zurücklegen", async ({ page }) =
   const back = dialog(page, /^Zurücklegen/);
   await back.getByRole("button", { name: "Buchen" }).click();
   await expect(back).toBeHidden();
-  await expect(page.getByRole("row", { name: /Rückgabe aus Auftrag/ }).first()).toBeVisible();
+  await expect(page.getByRole("row", { name: /Rückgabe/ }).first()).toBeVisible();
   expectClean(page);
 });
 

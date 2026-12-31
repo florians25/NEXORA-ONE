@@ -5,10 +5,13 @@ import { openFlow } from "./modules/flow.ts";
 import { printOut, type Original, type Printable } from "./output.ts";
 import { chars, fit, S, wrap, type Screen, type Style } from "./screen.ts";
 
-/** Bausteine einer Akte: Angaben in zwei Spalten, Text, Tabelle */
+export type Fact = [label: string, value: string, tone?: Style] | null;
+/** Bausteine einer Akte: Angaben in zwei Spalten, Felder nebeneinander, Text, Tabelle */
 export type Block =
+  | { panels: { title: string; facts: Fact[] }[] }
+  | { /** Summen rechts unter einer Tabelle */ sum: [label: string, value: string, tone?: Style][] }
   | { head: string }
-  | { facts: ([label: string, value: string, tone?: Style] | null)[]; columns?: 1 | 2 }
+  | { facts: Fact[]; columns?: 1 | 2 }
   | { text: string; tone?: Style }
   | { table: { title: string; width: number; grow?: boolean; right?: boolean }[]; rows: string[][]; empty?: string; /** Zeilen lassen sich wählen und öffnen */ open?: (index: number, app: App) => unknown };
 export interface Tab { name: string; blocks: Block[] }
@@ -23,15 +26,34 @@ export interface RecordData { title: string; status?: { text: string; tone?: Sty
 /** „Vertrag 9000005“: Die Nummer wird Strichcode und steht für sich. Wissen und Änderungen kennt der Scanner nicht */
 const numbered = (title: string) => { const m = /^(Wissen|Änderung) /.test(title) ? null : /^(\D*\S)\s+(\d{4,}[A-Za-z0-9/-]*)$/.exec(title); return m ? { title: m[1]!, number: m[2]! } : { title }; };
 /** Die Akte als Ausdruck: alle Reiter untereinander */
-export const overview = (d: RecordData): Paper => ({ ...numbered(d.title), refs: d.status ? [["Status", d.status.text]] : [], blocks: d.tabs.flatMap((t) => [...(d.tabs.length > 1 && !(t.blocks[0] && "head" in t.blocks[0]) ? [{ head: t.name }] : []), ...t.blocks.map((b): Paper["blocks"][number] => ("facts" in b ? { facts: b.facts.filter((f) => f !== null).map((f): [string, string] => [f[0], f[1]]) } : "table" in b ? { table: b.table.map((c) => ({ ...c, title: c.title })), rows: b.rows.map((cells) => ({ cells })), ...(b.empty ? { empty: b.empty } : {}) } : "head" in b ? { head: b.head } : { text: b.text }))]) });
+export const overview = (d: RecordData): Paper => ({ ...numbered(d.title), refs: d.status ? [["Status", d.status.text]] : [], blocks: d.tabs.flatMap((t) => [...(d.tabs.length > 1 && !(t.blocks[0] && "head" in t.blocks[0]) ? [{ head: t.name }] : []), ...t.blocks.flatMap((b): Paper["blocks"] => ("panels" in b ? b.panels.flatMap((x) => [{ head: x.title }, { facts: x.facts.filter(filled).map((f): [string, string] => [f[0], f[1]]) }]) : "sum" in b ? b.sum.map(([label, value]) => ({ text: `${label}: ${value}` })) : [printed(b)]))]) });
+const printed = (b: Exclude<Block, { panels: unknown } | { sum: unknown }>): Paper["blocks"][number] => ("facts" in b ? { facts: b.facts.filter((f) => f !== null).map((f): [string, string] => [f[0], f[1]]) } : "table" in b ? { table: b.table.map((c) => ({ ...c, title: c.title })), rows: b.rows.map((cells) => ({ cells })), ...(b.empty ? { empty: b.empty } : {}) } : "head" in b ? { head: b.head } : { text: b.text });
 
+/** Der Ausdruck lässt leere Angaben weg; auf der Maske behält jedes Feld seinen Platz */
+const filled = (f: Fact): f is NonNullable<Fact> => f !== null && f[1] !== "";
+/** „Telefon.....: 089 123“ wie auf einer alten ERP-Maske */
+const led = (label: string, width: number) => `${fit(label, Math.min(chars(label).length, width)).padEnd(width, ".")}: `;
+const LABEL = 14;
+/** Feste Maske wie im ERP der 80er: ohne Rahmen, ausgerichtet in zwei Spalten, jedes Feld immer am selben Platz */
+function panels(all: { title: string; facts: Fact[] }[], inner: number): Drawn[] {
+  const list = all.map((p) => ({ title: p.title.toUpperCase(), facts: p.facts.filter((f) => f !== null) })).filter((p) => p.facts.length), per = inner >= 84 ? 2 : 1, wide = Math.floor(inner / per), out: Drawn[] = [];
+  for (let i = 0; i < list.length; i += per) {
+    const row = list.slice(i, i + per);
+    if (i) out.push({ cells: [] });
+    out.push({ cells: row.map((p, n) => ({ x: 2 + n * wide, text: p.title, style: S.head })) });
+    for (let k = 0; k < Math.max(...row.map((p) => p.facts.length)); k++) out.push({ cells: row.flatMap((p, n) => { const f = p.facts[k], x = 2 + n * wide; return f ? [{ x, text: led(f[0], LABEL), style: S.label }, { x: x + LABEL + 2, text: fit(f[1], wide - LABEL - 4), style: f[2] ?? S.text }] : []; }) });
+  }
+  return out;
+}
 export interface Drawn { cells: { x: number; text: string; style: Style }[]; pick?: () => unknown }
 /** Bausteine einer Akte als Bildschirmzeilen; auch für die Vorschau neben einer Liste */
 export function drawn(blocks: Block[], width: number, app: App): Drawn[] {
   const out: Drawn[] = [], inner = width - 4;
   for (const b of blocks) {
     if ("facts" in b && !b.facts.some(Boolean)) continue;
-    if ("head" in b) { if (out.length) out.push({ cells: [] }); out.push({ cells: [{ x: 2, text: `── ${b.head} `.padEnd(inner, "─"), style: S.label }] }); }
+    if ("panels" in b) out.push(...panels(b.panels, inner));
+    else if ("sum" in b) { out.push({ cells: [{ x: width - 35, text: "═".repeat(32), style: S.frame }] }); for (const [label, value, tone] of b.sum) out.push({ cells: [{ x: width - 35, text: led(label, 18), style: S.label }, { x: width - 15, text: fit(value, 12, "right"), style: tone ?? S.text }] }); }
+    else if ("head" in b) { if (out.length) out.push({ cells: [] }); out.push({ cells: [{ x: 2, text: "─".repeat(inner), style: S.frame }, { x: 4, text: ` ${b.head.toUpperCase()} `, style: S.head }] }); }
     else if ("facts" in b) {
       const two = b.columns !== 1 && inner >= 74, half = two ? Math.floor(inner / 2) : inner, facts = b.facts.filter((f) => f !== null), label = Math.min(20, Math.max(8, ...facts.map((f) => chars(f[0]).length + 1))), per = two ? Math.ceil(facts.length / 2) : facts.length;
       for (let i = 0; i < per; i++) out.push({ cells: [facts[i], two ? facts[i + per] : undefined].flatMap((f, n) => (f ? [{ x: 2 + n * half, text: fit(f[0], label), style: S.label }, { x: 2 + n * half + label, text: fit(f[1] || "–", half - label - 1), style: f[2] ?? S.text }] : [])) });

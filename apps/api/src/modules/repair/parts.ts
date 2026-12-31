@@ -10,6 +10,7 @@ import {
   amountSchema, batchId, book, findSerials, invalid, loadProduct, locationOfKind, noteSchema, nullableDay, once, priceSchema, quantitySchema, requirePermission, reserveStock, serialsSchema, suggestPicks, takeStock, today, type StockProduct,
 } from "../supply/core.ts";
 import { approval, documentOf, lockRepair, logEvent, releaseMaterial, requireOpen, touch, type RepairRow } from "./core.ts";
+import { partsChanged } from "./continue.ts";
 import { loanPaper, savePaper } from "./papers.ts";
 import { partUnused, useParts, type Unused } from "./use-parts.ts";
 
@@ -86,7 +87,7 @@ export async function setUnused(c: Client, p: Principal, partId: string, b: Unus
   const { operationId, ...payload } = b;
   return once(c, p, operationId, "repair.unused", { part: partId, ...payload }, async () => {
     const { part, order } = await lockPart(c, partId, null), done = await partUnused(c, p, order, part, b);
-    return { ...done, version: await touch(c, order.id) };
+    return { ...done, version: await partsChanged(c, p, order.id) };
   });
 }
 
@@ -118,7 +119,7 @@ export async function repairPartRoutes(app: FastifyInstance, { db }: { db: Datab
       // Weniger Bedarf: Reservierung und Anforderung neu aufbauen, statt Reste stehen zu lassen
       if (compare(quantity, part.quantity) < 0) await releaseMaterial(c, p, order.id, part.product_id);
       await c.query("UPDATE repair_part SET quantity = $2, unit_price = coalesce($3, unit_price) WHERE id = $1", [part.id, quantity, b.unitPrice ?? null]);
-      return { ...(await coverPart(c, p, order, part.id)), version: await touch(c, order.id) };
+      return { ...(await coverPart(c, p, order, part.id)), version: await partsChanged(c, p, order.id) };
     });
   });
   app.delete("/api/v1/repair-parts/:id", { config: write, schema: meta("Teil aus der Planung nehmen, solange nichts entnommen ist; verlangt If-Match", { params: idParams }) }, async (req, reply) => {
@@ -129,14 +130,14 @@ export async function repairPartRoutes(app: FastifyInstance, { db }: { db: Datab
       if (compare(part.issued, "0") > 0 || compare(part.unused, "0") > 0 || (await c.query("SELECT 1 FROM repair_old_part WHERE part_id = $1", [part.id])).rowCount) throw new AppError(409, "REPAIR_MATERIAL_ISSUED");
       await releaseMaterial(c, p, order.id, part.product_id);
       await c.query("DELETE FROM repair_part WHERE id = $1", [part.id]);
-      await touch(c, order.id);
+      await partsChanged(c, p, order.id);
     });
     return reply.code(204).send();
   });
   app.post("/api/v1/repair-parts/:id/cover", { config: write, schema: meta("Fehlende Menge erneut reservieren oder anfordern, z. B. nach dem Wareneingang", { params: idParams }) }, async (req) => {
     const p = requirePrincipal(req);
     requirePermission(p, "stock.write");
-    return db.asPrincipal(p, async (c) => { const { part, order } = await lockPart(c, idOf(req), null); return { ...(await coverPart(c, p, order, part.id)), version: await touch(c, order.id) }; });
+    return db.asPrincipal(p, async (c) => { const { part, order } = await lockPart(c, idOf(req), null); return { ...(await coverPart(c, p, order, part.id)), version: await partsChanged(c, p, order.id) }; });
   });
   app.get("/api/v1/repair-parts/:id/sources", { config: write, schema: meta("Woher das Teil entnommen werden kann: zuerst die eigenen Reservierungen, dann freier Bestand", { params: idParams }) }, async (req) => db.asPrincipal(requirePrincipal(req), async (c) => {
     const part = (await c.query("SELECT product_id, order_id, (quantity - issued)::text AS open FROM repair_part_state WHERE id = $1", [idOf(req)])).rows[0];
@@ -157,7 +158,7 @@ export async function repairPartRoutes(app: FastifyInstance, { db }: { db: Datab
     requirePermission(p, "stock.write");
     return reply.code(201).send(await db.asPrincipal(p, (c) => once(c, p, operationId, "repair.issue", { part: idOf(req), ...payload }, async () => {
       const { part, order } = await lockPart(c, idOf(req), null), done = await issuePart(c, p, order, part, b);
-      return { ...done, version: await touch(c, order.id) };
+      return { ...done, version: await partsChanged(c, p, order.id) };
     })));
   });
   app.post("/api/v1/repair-parts/:id/use", {
@@ -167,7 +168,7 @@ export async function repairPartRoutes(app: FastifyInstance, { db }: { db: Datab
     requirePermission(p, "stock.write");
     return reply.code(201).send(await db.asPrincipal(p, (c) => once(c, p, operationId, "repair.use", { part: idOf(req), quantity: quantity ?? null }, async () => {
       const { part, order } = await lockPart(c, idOf(req), null), done = await useParts(c, p, order, operationId, { partId: part.id, quantity });
-      return { quantity: done.reduce((n, x) => add(n, x.quantity), "0"), serials: done.flatMap((x) => x.serials), version: await touch(c, order.id) };
+      return { quantity: done.reduce((n, x) => add(n, x.quantity), "0"), serials: done.flatMap((x) => x.serials), version: await partsChanged(c, p, order.id) };
     })));
   });
   app.post("/api/v1/repair-parts/:id/unused", {
@@ -185,7 +186,7 @@ export async function repairPartRoutes(app: FastifyInstance, { db }: { db: Datab
       const order = await lockRepair(c, idOf(req), null);
       requireOpen(order);
       const done = await useParts(c, p, order, operationId);
-      return { issued: done.length, version: await touch(c, order.id) };
+      return { issued: done.length, version: await partsChanged(c, p, order.id) };
     })));
   });
   app.post("/api/v1/repairs/:id/parts/return", {

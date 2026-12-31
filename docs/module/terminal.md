@@ -51,6 +51,8 @@ Einrichtung und Auswertungen bleiben der Weboberfläche vorbehalten. Dokumente l
 
 **Materialanforderung** (Menü 9 „Materialbedarf“ und 10 „Material anfordern“, Kürzel MF und MN): Kunde und Gerät wählen, dann Artikelnummer, Enter, Menge, Enter. Was keine Nummer hat, bleibt freier Text und bekommt seinen Artikel später mit Enter auf der Position. Am Ticket zeigt jede Zeile ihren Stand, und F10 führt den nächsten Schritt aus: Besorgen, Bestellen, Wareneingang, Übergeben, Ticket lösen. Steht mehr als eines an, liegt der Rest hinter F9. An jedem anderen Ticket ergänzt F9 „Material anfordern“ Positionen.
 
+**Maske von Ticket und Reparatur:** Die Übersicht ist eine feste Maske: vier Gruppen ohne Rahmen, jede Angabe immer am selben Platz, auch wenn sie leer ist. Reparatur: Kunde, Gerät, Auftrag, Abrechnung, darunter der nächste Schritt mit seiner Taste, die Positionen mit Teilestatus und Summe, Fehler und Diagnose. Ticket: Kunde, Vorgang, Termine mit Reaktions- und Lösungsfrist, Bearbeitung, Beschreibung und Schriftverkehr. Weitere Reiter zeigen Aufgaben, Zeiten, Belege, RMA, Leihgeräte, Altteile, Abrechnung, Lagerbewegungen und das Protokoll.
+
 **Teile einer Reparatur:** Enter auf einem Teil fragt „Verwendet“ oder „Nicht verwendet“. „Verwendet“ bucht ohne weitere Fragen, nur Einzelstücke und Chargen zeigt die Maske. „Nicht verwendet“ verlangt eine Begründung und bucht das Teil ins Ersatzteillager. F3 „Teile verwendet“ setzt alles Bereitliegende auf einmal.
 
 **Bedarf am Serviceauftrag:** F9 „Bedarf melden“ erfasst fehlende Teile. Unter „Material & Kosten“ steht jede Meldung mit Stand, Bestellung und Person. Enter öffnet die Bestellung, bestellt sofort oder verwirft.
@@ -70,7 +72,10 @@ F12 druckt jede Liste und jeden Vorgang: gleich auf den Drucker, am Bildschirm o
 - **ZUGFeRD**: Das PDF einer festgeschriebenen Rechnung enthält dieselbe XML-Datei wie das Original auf dem Server und ist als PDF/A-3b aufgebaut. Entwürfe und Rechnungen ohne diese XML tragen sie nicht und behaupten es auch nicht. veraPDF 1.28.2 bestätigt PDF/A-3b, die XML ist Byte für Byte gleich. An Kunden geht per E-Mail weiter das Original vom Server; der DOS-Ausdruck heißt deshalb „Zweitausdruck“.
 - **Drucker**: jeder in Windows eingerichtete, ob USB, Netz oder WLAN. „Drucken“ schickt das Blatt ohne PDF-Datei und ohne Anzeigeprogramm dorthin, Aufbau und Maße wie im PDF, in der Auflösung des Druckers. Ohne Auswahl gilt der Standarddrucker, Menü 92 wählt einen anderen. Das Programm zeichnet über das Druckwesen von Windows (`src/direct.ts`); die Schrift kommt als Umriss mit, kein Treiber tauscht sie aus. Sehr nah am Rand liegende Falzmarken druckt nicht jedes Gerät. Unter Linux und macOS übernimmt CUPS (`lp`).
 - **Nadeldrucker** (wahlweise, Menü 92): im Netz über TCP (Anschluss 9100), ESC/P mit 24 oder 9 Nadeln, die Strichcodes als Punktgrafik. In der Einstellung „Reiner Text“ fehlen die Strichcodes.
-- **Bondrucker**: ESC/POS im Netz, eingerichtet in der Kasse unter F12.
+- **Bondrucker**: in der Kasse F12, „Bondrucker“. Zur Wahl steht jeder in Windows eingerichtete Drucker (USB, Epson, Star und andere) mit 80 oder 58 mm Papier, danach auf Wunsch ein Probedruck. Der Bon läuft über den Treiber des Herstellers, das Programm braucht daher die Sprache des Druckers nicht zu kennen; das Abschneiden stellt der Treiber ein. Wahlweise ein Bondrucker im Netz mit ESC/POS (Anschluss 9100). Unter Linux und macOS gehen die Druckdaten als ESC/POS an CUPS, das passt für Epson, nicht für Star.
+- **Kassenschublade** am Bondrucker: öffnet bei Barzahlung vor dem Druck und über F12, mit dem Impuls für Epson (`ESC p`) oder Star (`BEL`). Manche Star-Modelle nehmen ihn am Treiber vorbei nicht an; dort „Keine oder über den Druckertreiber“ wählen und die Schublade im Treiber einstellen.
+
+Mit einem echten Epson- oder Star-Drucker und einer echten Schublade ist das **noch nicht geprüft**. Der automatische Ablauf druckt einen Bon unter Windows über „Microsoft Print to PDF“ und vergleicht die Lage der Balken.
 
 Mahnungen und Dokumente gibt es nur als PDF vom Server.
 

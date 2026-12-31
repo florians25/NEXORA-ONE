@@ -11,6 +11,7 @@ import { productFacts } from "../sales/product-facts.ts";
 import { germanNumber } from "../supply/pdf.ts";
 import { invalid, noteSchema, nullableDay, nullableUuid, priceSchema, quantitySchema, requirePermission, today } from "../supply/core.ts";
 import { approval, changeStatus, costLines, laborRate, loadRepair, lockRepair, logEvent, requireOpen, touch, type RepairRow } from "./core.ts";
+import { partsMissing } from "./continue.ts";
 import { planEstimateParts } from "./estimate-parts.ts";
 import { informRepair } from "./overrun.ts";
 import { estimatePaper, readPaper, savePaper, sendPdf } from "./papers.ts";
@@ -159,7 +160,7 @@ export async function decideEstimate(c: Client, p: Principal, estimateId: string
   if (d.decision === "accept" && !["ready", "handed_over", "closed", "cancelled"].includes(o.status)) await planEstimateParts(c, p, o, true);
   // Ohne Rückfrage gibt es auch kein Warten auf den Kunden: Aus der Diagnose geht es direkt weiter
   if (o.status === "waiting_approval" || (d.channel === "limit" && o.status === "diagnosis")) {
-    const openParts = (await c.query("SELECT 1 FROM repair_part_state WHERE order_id = $1 AND issued < quantity LIMIT 1", [o.id])).rowCount;
+    const openParts = await partsMissing(c, o.id);
     const to = d.decision === "reject" ? "diagnosis" : openParts ? "parts" : "in_repair";
     // Der Kunde entscheidet, den Folgeschritt führt der Server aus: Reicht die Freigabe nicht, bleibt der Auftrag stehen und die Technik klärt es
     const system: Principal = { ...p, permissions: new Set(["repair.write"]) };

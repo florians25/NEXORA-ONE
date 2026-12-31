@@ -22,7 +22,8 @@ describe("Ticket", () => {
     for (let i = 0; i < 12 && !p.focus.includes("Titel"); i++) await p.press("ENTER");
     await p.press("Drucker im Empfang druckt blass", "ENTER", "Seit heute früh", "F10"); p.see("Ticket", "Drucker im Empfang druckt blass");
     const number = /Ticket (\d{7})/.exec(p.see(/Ticket \d{7}/))![1]!;
-    await search(number); expect(p.app.top).toBeInstanceOf(RecordView); p.see(number, "Drucker im Empfang");
+    await search(number); expect(p.app.top).toBeInstanceOf(RecordView); p.see(number, "Drucker im Empfang", "KUNDE", "VORGANG", "TERMINE", "BEARBEITUNG", "Priorität.....:", "Reaktion......: noch", "Lösung........: noch", "Seit heute früh");
+    await p.press("5"); p.see("Ticket erfasst");
   });
 });
 

@@ -2,6 +2,7 @@ import type { App, View } from "../app.ts";
 import { CHANGE, CI, CLAIM, CONTRACT, day, DELIVERY, DOC, INBOUND, INVOICE, money, ORDER, PROJECT, PURCHASE, RECEIVED, REPAIR, SERIAL, TICKET } from "../format.ts";
 import type { Key } from "../keys.ts";
 import { fit, S, type Screen, type Style } from "../screen.ts";
+import type { Block } from "../record.ts";
 import { canOpen, open } from "./open.ts";
 
 // Belegfluss: was vor einem Vorgang war und was daraus wurde, als Baum. Enter springt hin.
@@ -66,6 +67,13 @@ class FlowView implements View {
     if (!to || !canOpen(to)) return app.say(`${KIND[node.type]?.name ?? "Diesen Beleg"} gibt es hier nicht als Maske. Bitte in der Weboberfläche öffnen.`, "bad");
     await open(app, to, node.id);
   }
+}
+/** Belegfluss als Tabelle für einen Reiter; ohne den Beleg selbst */
+export function flowTable(f: Flow, app: App): Block {
+  const rows = tree(f).filter((r) => r.node.depth !== 0).map((r) => r.node);
+  return { table: [{ title: "Beleg", width: 30 }, { title: "Titel", width: 1, grow: true }, { title: "Status", width: 16 }, { title: "Datum", width: 10 }, { title: "Betrag EUR", width: 12, right: true }],
+    rows: rows.map((n) => [`${VARIANT[n.variant ?? ""] ?? KIND[n.type]?.name ?? "Beleg"} ${n.number}`, n.readable ? n.title : "ohne Leserecht", state(n), day(n.date), money(n.amount)]), empty: "Noch kein weiterer Vorgang.",
+    open: (i) => { const n = rows[i], to = n && KIND[n.type]?.opens; if (!n) return; return to && canOpen(to) && n.id && n.readable ? open(app, to, n.id) : app.say("Diesen Beleg gibt es hier nicht als Maske.", "bad"); } };
 }
 export async function openFlow(app: App, type: string, id: string): Promise<void> {
   const f = await app.run(() => app.api.get<Flow>(`/api/v1/document-flow/${type}/${id}`));

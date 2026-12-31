@@ -28,7 +28,8 @@ Registrierkasse für den Laden: am PC im Browser und auf dem iPad. **Noch nie mi
 
 ## Bon drucken
 
-- **Am PC** druckt der Browser. Im Druckdialog den Bondrucker wählen, Ränder „Keine“. Ohne Dialog druckt Chrome oder Edge, wenn er mit `--kiosk-printing` startet und der Bondrucker Standarddrucker ist. Die Kassenlade öffnet dann der Druckertreiber.
+- **Am PC** druckt der Browser auf jedem eingerichteten Drucker, auch auf USB-Bondruckern von Epson und Star. Im Druckdialog den Bondrucker wählen, Ränder „Keine“. Ohne Dialog druckt Chrome oder Edge, wenn er mit `--kiosk-printing` startet und der Bondrucker Standarddrucker ist. Die Kassenlade öffnet dann der Druckertreiber.
+- **Im DOS-Programm** auf jedem in Windows eingerichteten Bondrucker (USB, Epson oder Star) samt Schublade oder im Netz mit ESC/POS, siehe [DOS-Programm](terminal.md#drucken).
 - **Am iPad** über AirPrint oder direkt an einen Bondrucker im Netz (ESC/POS, Port 9100); dabei öffnet auch die Lade.
 
 ## Bis zum Echtbetrieb

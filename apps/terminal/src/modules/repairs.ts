@@ -1,15 +1,15 @@
-import type { App, Field } from "../app.ts";
-import { today } from "../app.ts";
+import { quiet, today, type App, type Field } from "../app.ts";
 import type { Row } from "../api.ts";
 import { COPY, type Paper } from "../forms.ts";
-import { amount, BILLING, day, minutes, money, PRIORITY, price, REPAIR, REPAIR_OUTCOME, stamp, str, typed, word } from "../format.ts";
+import { amount, BILLING, day, minutes, money, PRIORITY, price, priorityTone, REPAIR, REPAIR_OUTCOME, stamp, str, typed, word } from "../format.ts";
 import { openList } from "../list.ts";
 import { openFile } from "../output.ts";
-import { openRecord, type RecordView } from "../record.ts";
+import { openRecord, type Block, type Fact, type RecordView } from "../record.ts";
 import { S } from "../screen.ts";
 import { ask, ifMatch, partnerAddress, positions, serials, serialsAt, step, stockProducts, locations } from "./common.ts";
 import { mayCreate, newArticle } from "./article.ts";
 import { buyFor, outcome } from "./demand.ts";
+import { flowTable, type Flow } from "./flow.ts";
 import { editLines, type GridLine } from "./grid.ts";
 import { ServerError } from "../api.ts";
 import { articleId, articleInfo, articles, customers, map, options } from "./lookups.ts";
@@ -34,7 +34,9 @@ interface Check { id: string; version: number; phase: string; title: string; req
 interface Repair {
   id: string; version: number; number: string; status: string; outcome: string | null; partnerId: string; taskId: string | null; ciId: string | null; siteId: string | null; deviceName: string; manufacturer: string; model: string; serialNumber: string; serialMissingReason: string; symptom: string; accessories: string; condition: string; backupDuty: string; accessDuty: string; internalNote: string; priority: number; assigneeId: string | null; storagePlace: string; customerOrderNo: string; promisedOn: string | null; diagnosis: string; workSummary: string; billing: string; flatPrice: string | null; budgetLimit: string | null; partnerName: string; partnerNumber: string; siteAddress: string; contactPhone: string; contactEmail: string; contactName: string | null; taskNumber: string | null; assigneeName: string | null; faultCode: string | null; receivedAt: string | null; createdBy: string; createdAt: string; walkIn: boolean;
   estimateState: { revision: number; mode: string; plannedMinutes: number | null; bookedMinutes: number; excessMinutes: number; agreed: string; current: string; rows: { kind: string; agreed: string; current: string; over: boolean }[] } | null;
-  transitions: { to: string; issues: string[] }[]; approval: { limit: string | null; authorised: boolean; total: string }; net: string; checks: Check[]; labor: { kind: string; description: string; workOn: string; minutes: number; userName: string }[]; parts: Part[]; costLines: { name: string; quantity: string; unit: string; unitPrice: string; net: string; kind: string }[]; charges: { description?: string; name?: string; net?: string }[]; estimates: Estimate[]; events: { kind: string; from: string | null; to: string | null; note: string; createdBy: string; createdAt: string }[]; history: { id: string; number: string; status: string; symptom?: string; createdAt?: string }[]; papers: { kind: string; number: string; revision: number }[]; rmas: { number?: string; status?: string; supplierName?: string }[]; handover: { way: string; name: string; handedOverAt: string; accessories: string; note: string } | null;
+  transitions: { to: string; issues: string[] }[]; approval: { limit: string | null; authorised: boolean; total: string }; net: string; checks: Check[]; labor: { kind: string; description: string; workOn: string; minutes: number; userName: string }[]; parts: Part[]; costLines: { name: string; quantity: string; unit: string; unitPrice: string; net: string; kind: string }[]; charges: { description?: string; name?: string; net?: string }[]; estimates: Estimate[]; events: { kind: string; from: string | null; to: string | null; note: string; createdBy: string; createdAt: string }[]; history: { id: string; number: string; status: string; symptom?: string; createdAt?: string }[]; papers: { kind: string; number: string; revision: number }[]; rmas: { rmaNumber: string; status: string; supplierName: string; itemName: string; shippedOn: string | null; expectedOn: string | null }[];
+  customerUser: string; customerCostCenter: string; finishedAt: string | null; costs?: { total: string | null }; loans: { productName: string; serial: string; issuedOn: string; dueOn: string | null; returnedOn: string | null; overdue: boolean }[]; oldParts: { name: string; condition: string; disposition: string; settledAt: string | null }[]; visits: { number: string; startsAt: string | null }[];
+  billables?: { name: string; quantity: string; unit: string; net: string; status: string; invoiceId?: string | null; invoiceNumber?: string | null }[]; movements: { kind: string; productName: string; quantity: string; unit: string; location: string; serial: string | null; createdBy: string; createdAt: string }[]; handover: { way: string; name: string; handedOverAt: string; accessories: string; note: string } | null;
 }
 
 export async function repairList(app: App, search = "") {
@@ -68,18 +70,46 @@ export async function intake(app: App, partner?: { id: string; name: string }) {
   await repair(app, made.id);
 }
 
+const RMA: Record<string, string> = { requested: "Beantragt", approved: "Genehmigt", shipped: "Unterwegs", at_supplier: "Beim Hersteller", returning: "Auf Rückweg", received: "Zurück", closed: "Erledigt", rejected: "Abgelehnt", cancelled: "Verworfen" }, OLD: Record<string, string> = { dispose: "Entsorgen", customer: "An den Kunden", supplier: "An Lieferanten", keep: "Aufbewahren" };
+const partState = (x: Part) => (Number(x.missing) > 0 ? (x.orders?.length ? `bestellt ${day(x.orders[0]!.expectedOn)}`.trim() : "fehlt") : Number(x.reserved) > 0 ? "bereit" : Number(x.issued) > 0 ? "verwendet" : "");
+/** Tage bis zur Zusage */
+const due = (on: string) => { const n = Math.round((Date.parse(on) - Date.parse(today())) / 86_400_000); return n === 0 ? " heute" : n < 0 ? ` seit ${-n} ${n === -1 ? "Tag" : "Tagen"}` : ` in ${n} ${n === 1 ? "Tag" : "Tagen"}`; };
+/** Wann das letzte fehlende Teil erwartet wird */
+const lastArrival = (r: Repair) => r.parts.flatMap((x) => (x.orders ?? []).map((o) => o.expectedOn ?? "")).sort().at(-1) ?? "";
+const STEP: Record<string, string> = { received: "Gerät annehmen", diagnosis: "Diagnose beginnen", in_repair: "Reparatur beginnen", quality: "Endprüfung", ready: "Abholbereit melden", handed_over: "Übergabe an den Kunden", closed: "Abschluss" };
+/** Der nächste Bearbeitungsschritt mit Taste und dem, was dafür noch offen ist */
+function nextStep(r: Repair): string {
+  const lack = r.parts.filter((x) => Number(x.missing) > 0), sent = r.estimates.find((e) => e.status === "sent"), when = lastArrival(r), loose = lack.filter((x) => !(x.orders ?? []).length).length, items = (n: number) => `${n} ${n === 1 ? "Position" : "Positionen"}`;
+  if (r.status === "cancelled") return "Keiner, Auftrag storniert";
+  if (r.status === "closed") return "Keiner, Auftrag abgeschlossen";
+  if (sent) return `Kundenentscheidung erfassen, Voranschlag ${money(sent.gross)} EUR (F3)`;
+  if (lack.length && r.status === "parts") return loose ? `Ersatzteile bestellen, ${items(loose)} (F9)` : `Wareneingang ${items(lack.length)}${when ? `, Liefertermin ${day(when)}` : ""}`;
+  if (r.status === "external") return "Rücklieferung vom Hersteller, danach Status ändern (F2)";
+  const to = ({ registered: "received", received: "diagnosis", diagnosis: "in_repair", waiting_approval: "in_repair", parts: "in_repair", in_repair: "quality", quality: "ready", ready: "handed_over", handed_over: "closed" } as Record<string, string>)[r.status], next = r.transitions.find((x) => x.to === to), open_ = next?.issues.filter((i) => i !== "note" && i !== "REPAIR_OUTCOME_REQUIRED") ?? [];
+  if (!to || !next) return "Status ändern (F2)";
+  return open_.length ? `${STEP[to]!}, noch offen: ${open_.map((i) => MISSING[i] ?? i).join(", ")}` : `${STEP[to]!} (F2)`;
+}
 async function repair(app: App, id: string) {
   const write = app.api.may("repair.write"), url = `${R}/${id}`;
   await openRecord(app, async () => {
-    const r = await app.api.get<Repair>(url), v = ifMatch(r.version), sent = r.estimates.find((e) => e.status === "sent"), closed = ["handed_over", "closed", "cancelled"].includes(r.status), ready = r.parts.filter((p) => Number(p.reserved) > 0);
+    const brief = Boolean(quiet.getStore()), r = await app.api.get<Repair>(url), v = ifMatch(r.version), sent = r.estimates.find((e) => e.status === "sent"), closed = ["handed_over", "closed", "cancelled"].includes(r.status), ready = r.parts.filter((p) => Number(p.reserved) > 0);
+    const flow = brief ? null : await app.api.get<Flow>(`/api/v1/document-flow/repair/${id}`).catch((e: unknown) => { if (e instanceof ServerError && [403, 404].includes(e.status)) return null; throw e; });
+    const last = r.estimates[0], late = Boolean(r.promisedOn && r.promisedOn < today() && !closed), booked = r.labor.reduce((n, l) => n + l.minutes, 0);
     return {
       flow: ["repair", id], title: `Reparatur ${r.number}`, status: { text: `${word(REPAIR, r.status)}${r.outcome ? `, ${word(REPAIR_OUTCOME, r.outcome)}` : ""}`, ...(r.status === "ready" ? { tone: S.good } : {}) },
       tabs: [
-        { name: "Gerät", blocks: [
-          { text: `${r.deviceName}${r.model && !r.deviceName.includes(r.model) ? ` ${r.model}` : ""}`, tone: S.strong },
-          { facts: [["Kunde", `${r.partnerNumber}  ${r.partnerName}`], ["Telefon", r.contactPhone], ["E-Mail", r.contactEmail], ["Hersteller", r.manufacturer], ["Seriennummer", r.serialNumber || r.serialMissingReason], ["Angenommen", stamp(r.receivedAt)], ["Freigabe", r.approval.limit !== null ? `bis ${money(r.approval.limit)} EUR netto` : sent ? "Voranschlag wartet auf Antwort" : r.approval.authorised ? "ohne Voranschlag" : "fehlt"], ["Zugesagt bis", day(r.promisedOn), r.promisedOn && r.promisedOn < today() && !closed ? S.bad : undefined], ["Techniker", str(r.assigneeName)], ["Priorität", word(PRIORITY, r.priority)], ["Lagerplatz", r.storagePlace], ["Abrechnung", `${word(BILLING, r.billing)}${r.flatPrice ? ` ${money(r.flatPrice)}` : ""}`], ["Kostengrenze", money(r.approval.limit)], ["Datensicherung", word(BACKUP, r.backupDuty)], ["Zugang", word(ACCESS, r.accessDuty)]] },
-          { head: "Fehler" }, { text: r.symptom }, { head: "Zustand und Zubehör" }, { text: `${r.condition || "-"}\n${r.accessories || "-"}` },
-          { head: "Diagnose" }, { text: r.diagnosis || "Noch keine.", ...(r.diagnosis ? {} : { tone: S.dim }) }, ...(r.workSummary ? [{ head: "Ausgeführte Arbeiten" }, { text: r.workSummary, tone: S.good }] : []), ...(r.internalNote ? [{ head: "Interne Notiz" }, { text: r.internalNote, tone: S.strong }] : []),
+        { name: "Übersicht", blocks: [
+          { panels: [
+            { title: "Kunde", facts: [["Kunden-Nr.", r.partnerNumber], ["Name", r.partnerName], ["Anschrift", r.siteAddress], ["Kontaktperson", r.contactName ?? ""], ["Telefon", r.contactPhone], ["E-Mail", r.contactEmail], ["Bestell-Nr.", r.customerOrderNo], ["Kostenstelle", [r.customerCostCenter, r.customerUser].filter(Boolean).join(", ")]] },
+            { title: "Gerät", facts: [["Bezeichnung", r.deviceName], ["Hersteller", r.manufacturer], ["Modell", r.model], ["Serien-Nr.", r.serialNumber || r.serialMissingReason], ["Fehlercode", r.faultCode ?? ""], ["Zubehör", r.accessories], ["Zustand", r.condition], ["Sicherung", word(BACKUP, r.backupDuty)]] },
+            { title: "Auftrag", facts: [["Angenommen", `${stamp(r.receivedAt)}${r.createdBy ? ` ${r.createdBy}` : ""}`], ["Zugesagt", r.promisedOn ? `${day(r.promisedOn)}${closed ? "" : due(r.promisedOn)}` : "", late ? S.bad : undefined], ["Fertig", stamp(r.finishedAt)], ["Techniker", r.assigneeName ?? ""], ["Priorität", word(PRIORITY, r.priority), priorityTone(r.priority)], ["Lagerplatz", r.storagePlace], ["Ticket", str(r.taskNumber)], ...(r.visits.length ? [["Vor Ort", r.visits.map((x) => `${x.number}${x.startsAt ? ` ${stamp(x.startsAt)}` : ""}`).join(", ")]] as Fact[] : [])] },
+            { title: "Abrechnung", facts: [["Art", `${word(BILLING, r.billing)}${r.flatPrice ? ` ${money(r.flatPrice)} EUR` : ""}`], ["Freigabe", r.approval.limit !== null ? `bis ${money(r.approval.limit)} EUR netto` : sent ? "Antwort offen" : r.approval.authorised ? "ohne Voranschlag" : "fehlt", r.approval.authorised ? undefined : S.strong], ["Voranschlag", last ? `${money(last.net)} EUR netto, ${word(ESTIMATE, last.status)}` : ""], ["Arbeitszeit", `${minutes(booked)} Std${r.estimateState?.plannedMinutes ? ` von ${minutes(r.estimateState.plannedMinutes)}` : ""}`, r.estimateState?.excessMinutes ? S.bad : undefined], ["Prüfungen", r.checks.length ? `${r.checks.filter((c) => c.result !== "open").length} von ${r.checks.length} erledigt` : ""], ["Eigene Kosten", r.costs?.total != null ? `${money(r.costs.total)} EUR` : ""], ["Rechnung", [...new Set((r.billables ?? []).map((b) => b.invoiceNumber).filter(Boolean))].join(", ") || (r.billables?.length ? "offen" : "")], ...(r.rmas.length ? [["RMA", r.rmas.map((x) => x.rmaNumber || x.supplierName).join(", ")]] as Fact[] : []), ...(r.loans.some((l) => !l.returnedOn) ? [["Leihgerät", r.loans.filter((l) => !l.returnedOn).map((l) => `${l.productName} bis ${day(l.dueOn)}`).join(", ")]] as Fact[] : [])] },
+          ] },
+          ...(brief ? [] : [{ text: "" }, { text: `Nächster Schritt: ${nextStep(r)}`, tone: S.strong }] as Block[]),
+          { head: "Positionen" }, { table: [{ title: "Pos", width: 3, right: true }, { title: "Artikel", width: 7 }, { title: "Bezeichnung", width: 1, grow: true }, { title: "Menge", width: 11, right: true }, { title: "Teilestatus", width: 21 }, { title: "E-Preis", width: 9, right: true }, { title: "Netto EUR", width: 10, right: true }], rows: r.costLines.map((c, i) => { const x = r.parts.find((y) => y.name === c.name); return [String(i + 1), x?.productNumber ?? "", c.name, `${amount(c.quantity)} ${c.unit}`, x ? partState(x) : "", price(c.unitPrice), money(c.net)]; }), empty: "Keine Positionen erfasst." },
+          { sum: [["Summe netto EUR", money(r.net), r.approval.limit !== null && Number(r.net) > Number(r.approval.limit) ? S.bad : S.strong]] },
+          { head: "Fehler" }, { text: r.symptom },
+          { head: "Diagnose" }, { text: r.diagnosis || "Nicht erfasst (F4).", ...(r.diagnosis ? {} : { tone: S.dim }) }, ...(r.workSummary ? [{ head: "Ausgeführte Arbeiten" }, { text: r.workSummary, tone: S.good }] : []), ...(r.internalNote ? [{ head: "Interne Notiz" }, { text: r.internalNote, tone: S.strong }] : []),
           ...(r.handover ? [{ head: "Übergabe" }, { text: `${stamp(r.handover.handedOverAt)}  ${word(WAY, r.handover.way)} an ${r.handover.name}. ${r.handover.note}` }] : []),
         ] },
         { name: "Teile & Arbeit", blocks: [
@@ -89,6 +119,14 @@ async function repair(app: App, id: string) {
         ] },
         { name: "Prüfungen", blocks: [{ table: [{ title: "Phase", width: 9 }, { title: "Prüfung", width: 2, grow: true }, { title: "Ergebnis", width: 15 }, { title: "Messwert", width: 10 }, { title: "Bemerkung", width: 1, grow: true }], rows: r.checks.map((c) => [c.phase === "quality" ? "Endprüf." : "Diagnose", `${c.title}${c.required ? " *" : ""}`, word(RESULT, c.result), c.measured ? `${str(c.measured)} ${c.unit}` : "", c.note]), empty: "Keine Prüfungen. F9 ergänzt sie.", ...(write && !closed ? { open: (n: number) => check(app, view(), r.checks[n]!) } : {}) }] },
         { name: "Voranschläge", blocks: r.estimates.length ? r.estimates.flatMap((e) => [{ head: `Fassung ${e.revision}, ${word(ESTIMATE, e.status)}${e.decidedBy ? ` durch ${e.decidedBy}` : ""}, gültig bis ${day(e.validUntil)}` }, { table: [{ title: "Bezeichnung", width: 1, grow: true }, { title: "Menge", width: 12, right: true }, { title: "Preis", width: 10, right: true }, { title: "Netto EUR", width: 11, right: true }], rows: e.items.map((i) => [i.name, `${amount(i.quantity)} ${i.unit}`, price(i.unitPrice), money(i.net)]), open: () => openFile(app, `Kostenvoranschlag ${r.number}-${e.revision}`, `/api/v1/repair-estimates/${e.id}/pdf`) }, { text: `Netto ${money(e.net)}   MwSt. ${money(e.tax)}   GESAMT EUR ${money(e.gross)}`, tone: S.strong }]) : [{ text: "Noch kein Kostenvoranschlag. F9 erstellt ihn.", tone: S.dim }] },
+        { name: "Vorgänge", blocks: [
+          { head: "Tickets, Aufträge und Belege" }, flow ? flowTable(flow, app) : { text: "Kein Leserecht.", tone: S.dim },
+          ...(r.rmas.length ? [{ head: "Garantie und Hersteller (RMA)" }, { table: [{ title: "RMA", width: 16 }, { title: "Lieferant", width: 1, grow: true }, { title: "Artikel", width: 1, grow: true }, { title: "Status", width: 12 }, { title: "Versandt", width: 10 }, { title: "Erwartet", width: 10 }], rows: r.rmas.map((x) => [x.rmaNumber, x.supplierName, x.itemName, word(RMA, x.status), day(x.shippedOn), day(x.expectedOn)]) }] : []),
+          ...(r.loans.length ? [{ head: "Leihgeräte" }, { table: [{ title: "Gerät", width: 1, grow: true }, { title: "Seriennummer", width: 18 }, { title: "Ausgegeben", width: 10 }, { title: "Rückgabe bis", width: 12 }, { title: "Zurück", width: 10 }], rows: r.loans.map((l) => [l.productName, l.serial, day(l.issuedOn), `${day(l.dueOn)}${l.overdue ? " !" : ""}`, day(l.returnedOn)]) }] : []),
+          ...(r.oldParts.length ? [{ head: "Altteile" }, { table: [{ title: "Teil", width: 1, grow: true }, { title: "Zustand", width: 1, grow: true }, { title: "Verbleib", width: 16 }, { title: "Erledigt", width: 12 }], rows: r.oldParts.map((x) => [x.name, x.condition, word(OLD, x.disposition), stamp(x.settledAt) || "offen"]) }] : []),
+          ...(r.billables?.length ? [{ head: "Abrechnung" }, { table: [{ title: "Position", width: 1, grow: true }, { title: "Menge", width: 14, right: true }, { title: "Netto EUR", width: 11, right: true }, { title: "Rechnung", width: 12 }], rows: (r.billables ?? []).map((b) => [b.name, `${amount(b.quantity)} ${b.unit}`, money(b.net), b.invoiceNumber ?? (b.invoiceId ? "Entwurf" : b.status === "cancelled" ? "entfällt" : "offen")]) }] : []),
+          ...(r.movements.length ? [{ head: "Lagerbewegungen" }, { table: [{ title: "Zeit", width: 12 }, { title: "Artikel", width: 1, grow: true }, { title: "Menge", width: 10, right: true }, { title: "Ort", width: 8 }, { title: "Seriennummer", width: 16 }, { title: "Von", width: 14 }], rows: r.movements.map((x) => [stamp(x.createdAt), `${x.kind === "issue_return" ? "Zurück: " : ""}${x.productName}`, `${amount(x.quantity)} ${x.unit}`, x.location, x.serial ?? "", x.createdBy]) }] : []),
+        ] },
         { name: "Verlauf", blocks: [{ table: [{ title: "Zeit", width: 12 }, { title: "Vorgang", width: 1, grow: true }, { title: "Von", width: 16 }], rows: r.events.map((e) => [stamp(e.createdAt), [e.to ? word(REPAIR, e.to) : word(EVENT, e.kind), e.note].filter(Boolean).join(": "), e.createdBy]) }, { head: "Frühere Reparaturen" }, { table: [{ title: "Nummer", width: 9 }, { title: "Fehler", width: 1, grow: true }, { title: "Status", width: 18 }], rows: r.history.map((x) => [x.number, str(x.symptom), word(REPAIR, x.status)]), empty: "Keine.", open: (n) => repair(app, r.history[n]!.id) }] },
       ],
       actions: [

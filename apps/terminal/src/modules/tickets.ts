@@ -1,11 +1,12 @@
-import type { App } from "../app.ts";
-import type { Row } from "../api.ts";
-import { minutes, PRIORITY, priorityTone, stamp, str, sub, subs, TICKET, TICKET_TYPE, WAIT, word, ORDER } from "../format.ts";
+import { quiet, type App } from "../app.ts";
+import { ServerError, type Row } from "../api.ts";
+import { CI, day, LEVEL, minutes, PRIORITY, priorityTone, SOURCE, span, stamp, str, sub, subs, TICKET, TICKET_TYPE, TIME_STATE, WAIT, word, ORDER } from "../format.ts";
 import { each, openList, together } from "../list.ts";
 import type { Paper } from "../forms.ts";
-import { openRecord, type Block, type RecordView } from "../record.ts";
+import { openRecord, type Block, type Fact, type RecordView } from "../record.ts";
 import { S } from "../screen.ts";
 import { partnerAddress } from "./common.ts";
+import { flowTable, type Flow } from "./flow.ts";
 import { newServiceOrder } from "./orders.ts";
 import { newClaim } from "./supply.ts";
 import { newFollowUp, startTimer } from "./time.ts";
@@ -63,32 +64,63 @@ export async function newTicket(app: App, partner?: { id: string; name: string }
   if (made) { app.say(`Ticket ${str(made.Number)} angelegt.`, "good"); await ticket(app, str(made.ID)); }
 }
 
+/** Was nur intern zum Ticket gehört; ohne Leserecht bleibt der Teil leer, statt das Ticket zu verschließen */
+interface Ref { id: string; number: string; title: string; status: string }
+interface Inside { tags: string[]; reopenCount: number; handoffCount: number; estimatedMinutes: number | null; bookedMinutes: number; waitingSince: string | null; schedule: string | null; parent: Ref | null; duplicateOf: Ref | null; children: Ref[]; duplicates: Ref[]; related: Ref[]; steps: { title: string; assigneeName: string | null; dueOn: string | null; doneAt: string | null; doneByName: string; overdue: boolean }[]; problems: (Ref & { workaround: string })[]; changes: (Ref & { plannedStart: string | null })[]; major: Ref | null; alerts: { title: string; status: string; severity: string; occurrences: number; lastAt: string; source: string }[]; ratings: { score: number; comment: string; byName: string; createdAt: string }[] }
+interface Booked { id: string; day: string; userName: string; activity: string; description: string; workSeconds: number; travelSeconds: number; billable: boolean; billableMinutes: number | null; status: string }
+interface Step { at: string; actor: string; status?: { old: string; new: string }; waitReason?: string; priority?: { old: number; new: number }; ownState?: string; assignee?: { new: string | null } }
+const soft = <T>(p: Promise<T>): Promise<T | null> => p.catch((e: unknown) => { if (e instanceof ServerError && [403, 404].includes(e.status)) return null; throw e; });
+/** Frist in Worten: was bleibt oder um wie viel sie verfehlt ist */
+function clock(c: Row): Fact {
+  const end = Date.parse(str(c.DueAt)), now = c.StoppedAt ? Date.parse(str(c.StoppedAt)) : c.PausedAt ? Date.parse(str(c.PausedAt)) : Date.now(), late = now > end;
+  return [c.Target === "response" ? "Reaktion" : "Lösung", c.StoppedAt ? late ? `verfehlt um ${span(now - end)}` : "eingehalten" : c.PausedAt ? `angehalten, noch ${span(end - now)}` : late ? `seit ${span(now - end)} überfällig` : `noch ${span(end - now)}`, late ? S.bad : undefined];
+}
+
 async function ticket(app: App, id: string) {
   const internal = app.api.may("ticket.internal"), write = app.api.may("ticket.write");
   await openRecord(app, async () => {
-    const expand = ["Partner", "Contact", "Site", "Category", "Messages($orderby=CreatedAt desc)", "ServiceOrders", "Items($expand=Ci)", internal ? "Materials($orderby=Position;$expand=Product($select=Number),Order($select=Number))" : "Materials", ...(internal ? ["Assignee", "Queue", "SlaClocks"] : [])].join(","), [t, parts] = await Promise.all([app.api.one("Tickets", id, expand), partsOf(app, id)]);
-    const messages = subs(t, "Messages"), contact = sub(t, "Contact"), site = sub(t, "Site"), partner = sub(t, "Partner");
+    // Die Vorschau neben der Liste braucht nur das Nötige
+    const brief = Boolean(quiet.getStore()), may = internal && !brief;
+    const expand = ["Partner", "Contact", "Site", "Category", "Messages($orderby=CreatedAt desc)", "ServiceOrders", "Items($expand=Ci)", internal ? "Materials($orderby=Position;$expand=Product($select=Number),Order($select=Number))" : "Materials", ...(internal ? ["Assignee", "Queue", "SlaClocks"] : [])].join(",");
+    const [t, parts, x, log, times, flow] = await Promise.all([app.api.one("Tickets", id, expand), partsOf(app, id), may ? soft(app.api.get<Inside>(`/api/v1/itsm/tickets/${id}`)) : null, brief ? null : soft(app.api.get<{ value: Step[] }>(`/api/v1/tickets/${id}/timeline`)), may && app.api.may("order.internal") ? soft(app.api.get<{ value: Booked[] }>(`/api/v1/time-entries?ticketId=${id}`)) : null, brief ? null : soft(app.api.get<Flow>(`/api/v1/document-flow/ticket/${id}`))]);
+    const messages = subs(t, "Messages"), contact = sub(t, "Contact"), site = sub(t, "Site"), partner = sub(t, "Partner"), person = `${str(contact.FirstName)} ${str(contact.LastName)}`.trim(), devices = subs(t, "Items").map((i) => sub(i, "Ci")), clocks = subs(t, "SlaClocks"), open_ = x?.steps.filter((k) => !k.doneAt).length ?? 0;
     const talk: Block[] = messages.flatMap((m): Block[] => [{ text: `${m.FromCustomer ? "◄" : m.Visibility === "internal" ? "■" : "►"} ${stamp(m.CreatedAt)}  ${str(m.AuthorName)}${m.Visibility === "internal" ? "  (interne Notiz)" : ""}`, tone: m.FromCustomer ? S.good : m.Visibility === "internal" ? S.strong : S.label }, { text: str(m.Body) }, { text: "" }]);
+    const refs = (name: string, list: Ref[]) => list.map((r) => ({ name, r })), linked = x ? [...refs("Übergeordnet", x.parent ? [x.parent] : []), ...refs("Untergeordnet", x.children), ...refs("Duplikat von", x.duplicateOf ? [x.duplicateOf] : []), ...refs("Duplikat", x.duplicates), ...refs("Verwandt", x.related)] : [], itil = x ? [...refs("Problem", x.problems), ...refs("Änderung", x.changes), ...refs("Großstörung", x.major ? [x.major] : [])] : [];
+    const state = str(t.StateName) || word(TICKET, t.Status), worked = (times?.value ?? []).filter((e) => e.status !== "rejected");
     return {
-      flow: ["ticket", id], title: `Ticket ${str(t.Number)}`, status: { text: str(t.StateName) || word(TICKET, t.Status), ...(t.Status === "resolved" || t.Status === "closed" ? { tone: S.good } : {}) },
+      flow: ["ticket", id], title: `Ticket ${str(t.Number)}`, status: { text: state, ...(t.Status === "resolved" || t.Status === "closed" ? { tone: S.good } : {}) },
       tabs: [
-        ...(t.Type === "material" ? [{ name: "Material", blocks: [{ facts: [["Kunde", str(partner.Name)], ["Gerät", subs(t, "Items").map((i) => str(sub(i, "Ci").Name)).join(", ")], ["Gemeldet", `${stamp(t.CreatedAt)} ${str(t.CreatedByName)}`], ["Priorität", word(PRIORITY, t.Priority), priorityTone(t.Priority)]] }, { text: "" }, ...materialBlocks(app, t, parts)] as Block[] }] : []),
-        { name: "Daten", blocks: [
-          { text: str(t.Title), tone: S.strong },
-          { facts: [
-            ["Kunde", str(partner.Name)], ["Ansprechpartner", `${str(contact.FirstName)} ${str(contact.LastName)}`.trim()], ["Telefon", str(contact.Phone) || str(contact.Mobile) || str(partner.Phone)], ["E-Mail", str(contact.Email) || str(partner.Email)], ["Standort", [str(site.Name), str(site.City)].filter(Boolean).join(", ")], ["Art", word(TICKET_TYPE, t.Type)],
-            ["Priorität", word(PRIORITY, t.Priority), priorityTone(t.Priority)], ["Kategorie", str(sub(t, "Category").Name)], ...(internal ? [["Zuständig", str(sub(t, "Assignee").DisplayName)] as [string, string], ["Warteschlange", str(sub(t, "Queue").Name)] as [string, string]] : []), ["Fällig", stamp(t.DueAt), overdue(t) ? S.bad : undefined], ["Gemeldet", `${stamp(t.CreatedAt)} ${str(t.CreatedByName)}`], ...(t.WaitReason ? [["Wartet", word(WAIT, t.WaitReason)] as [string, string]] : []),
+        ...(t.Type === "material" ? [{ name: "Material", blocks: [{ facts: [["Kunde", str(partner.Name)], ["Gerät", devices.map((c) => str(c.Name)).join(", ")], ["Gemeldet", `${stamp(t.CreatedAt)} ${str(t.CreatedByName)}`], ["Priorität", word(PRIORITY, t.Priority), priorityTone(t.Priority)]] }, { text: "" }, ...materialBlocks(app, t, parts)] as Block[] }] : []),
+        { name: "Übersicht", blocks: [
+          { text: str(t.Title), tone: S.strong }, { text: "" },
+          { panels: [
+            { title: "Kunde", facts: [["Kunden-Nr.", str(partner.Number)], ["Name", str(partner.Name)], ["Kontaktperson", person], ["Telefon", str(contact.Phone) || str(contact.Mobile) || str(partner.Phone)], ["E-Mail", str(contact.Email) || str(partner.Email)], ["Standort", str(site.Name)], ["Anschrift", [str(site.Street), [str(site.PostalCode), str(site.City)].filter(Boolean).join(" ")].filter(Boolean).join(", ")]] },
+            { title: "Vorgang", facts: [["Art", word(TICKET_TYPE, t.Type)], ["Kategorie", str(sub(t, "Category").Name)], ["Priorität", word(PRIORITY, t.Priority), priorityTone(t.Priority)], ["Auswirkung", word(LEVEL, t.Impact)], ["Dringlichkeit", word(LEVEL, t.Urgency)], ["Gerät", devices.map((c) => `${str(c.Number)} ${str(c.Name)}`).join(", ")], t.WaitReason ? ["Wartegrund", word(WAIT, t.WaitReason), S.strong] : ["Ergebnis", t.Outcome ? word(OUTCOME, t.Outcome) : ""]] },
+            { title: "Termine", facts: [["Gemeldet", stamp(t.CreatedAt)], ["Erfasst von", str(t.CreatedByName)], ...(internal ? [["Eingang", word(SOURCE, t.Source)], ["Fällig", stamp(t.DueAt), overdue(t) ? S.bad : undefined], ...clocks.map(clock)] as Fact[] : []), ["Gelöst", stamp(t.ResolvedAt)]] },
+            internal ? { title: "Bearbeitung", facts: [["Team", str(sub(t, "Queue").Name)], ["Bearbeiter", str(sub(t, "Assignee").DisplayName)], ["Aufwand", x ? `${minutes(x.bookedMinutes)} Std${x.estimatedMinutes ? ` von ${minutes(x.estimatedMinutes)} geplant` : ""}` : "", x?.estimatedMinutes && x.bookedMinutes > x.estimatedMinutes ? S.bad : undefined], ["Aufgaben", x?.steps.length ? `${x.steps.length - open_} von ${x.steps.length} erledigt` : ""], ["Weitergaben", x ? String(x.handoffCount) : ""], ["Wiedereröffnet", x ? String(x.reopenCount) : ""], ["Stichworte", x?.tags.join(", ") ?? ""]] } : { title: "Bearbeitung", facts: [["Status", state]] },
           ] },
           { head: "Beschreibung" }, { text: str(t.Description) || "Keine Beschreibung." }, ...(t.Resolution ? [{ head: "Lösung" }, { text: str(t.Resolution), tone: S.good }] : []),
-          ...(talk.length ? [{ head: "Letzte Nachricht" }, ...talk.slice(0, 2)] : []),
+          ...(x?.problems.filter((k) => k.workaround).map((k) => ({ text: `Bekannter Fehler ${k.number}: ${k.workaround}`, tone: S.strong })) ?? []),
+          { head: "Schriftverkehr" }, { table: [{ title: "Datum", width: 12 }, { title: "Art", width: 9 }, { title: "Von", width: 18 }, { title: "Text", width: 1, grow: true }], rows: messages.slice(0, 6).map((m) => [stamp(m.CreatedAt), m.FromCustomer ? "Eingang" : m.Visibility === "internal" ? "Notiz" : "Ausgang", str(m.AuthorName), str(m.Body).replace(/\s+/g, " ")]), empty: "Kein Schriftverkehr." }, ...(messages.length > 6 ? [{ text: `${messages.length - 6} weitere unter „Nachrichten“`, tone: S.dim }] : []),
         ] },
-        { name: `Verlauf (${messages.length})`, blocks: talk.length ? talk : [{ text: "Noch keine Nachrichten.", tone: S.dim }] },
-        { name: "Geräte & Aufträge", blocks: [
-          { head: "Geräte" }, { table: [{ title: "Nummer", width: 9 }, { title: "Gerät", width: 3, grow: true }, { title: "Seriennummer", width: 18 }], rows: subs(t, "Items").map((i) => sub(i, "Ci")).map((c) => [str(c.Number), str(c.Name), str(c.SerialNumber)]), empty: "Kein Gerät verknüpft.", open: (i) => open(app, "asset", sub(subs(t, "Items")[i]!, "Ci").ID) },
-          { head: "Serviceaufträge" }, { table: [{ title: "Nummer", width: 9 }, { title: "Titel", width: 3, grow: true }, { title: "Status", width: 14 }], rows: subs(t, "ServiceOrders").map((o) => [str(o.Number), str(o.Title), word(ORDER, o.Status)]), empty: "Kein Auftrag.", open: (i) => open(app, "order", subs(t, "ServiceOrders")[i]?.ID) },
+        { name: `Nachrichten (${messages.length})`, blocks: talk.length ? talk : [{ text: "Kein Schriftverkehr.", tone: S.dim }] },
+        { name: "Vorgänge", blocks: [
+          { head: "Geräte" }, { table: [{ title: "Nummer", width: 9 }, { title: "Gerät", width: 3, grow: true }, { title: "Hersteller, Modell", width: 2, grow: true }, { title: "Seriennummer", width: 18 }, { title: "Status", width: 13 }], rows: devices.map((c) => [str(c.Number), str(c.Name), [str(c.Manufacturer), str(c.Model)].filter(Boolean).join(" "), str(c.SerialNumber), word(CI, c.Status)]), empty: "Kein Gerät verknüpft.", open: (i) => open(app, "asset", devices[i]?.ID) },
+          { head: "Reparaturen, Aufträge und Belege" }, flow ? flowTable(flow, app) : { table: [{ title: "Nummer", width: 9 }, { title: "Titel", width: 3, grow: true }, { title: "Status", width: 14 }], rows: subs(t, "ServiceOrders").map((o) => [str(o.Number), str(o.Title), word(ORDER, o.Status)]), empty: "Kein Auftrag.", open: (i) => open(app, "order", subs(t, "ServiceOrders")[i]?.ID) },
+          ...(linked.length ? [{ head: "Verknüpfte Tickets" }, { table: [{ title: "Beziehung", width: 14 }, { title: "Nummer", width: 9 }, { title: "Titel", width: 1, grow: true }, { title: "Status", width: 14 }], rows: linked.map(({ name, r }) => [name, r.number, r.title, word(TICKET, r.status)]), open: (i: number) => open(app, "ticket", linked[i]?.r.id) }] : []),
+          ...(itil.length ? [{ head: "Probleme und Änderungen" }, { table: [{ title: "Art", width: 14 }, { title: "Nummer", width: 9 }, { title: "Titel", width: 1, grow: true }], rows: itil.map(({ name, r }) => [name, r.number, r.title]) }] : []),
+          ...(x?.alerts.length ? [{ head: "Meldungen der Überwachung" }, { table: [{ title: "Zuletzt", width: 12 }, { title: "Quelle", width: 16 }, { title: "Meldung", width: 1, grow: true }, { title: "Anzahl", width: 6, right: true }], rows: x.alerts.map((a) => [stamp(a.lastAt), a.source, a.title, str(a.occurrences)]) }] : []),
         ] },
         ...(t.Type !== "material" && (parts.length || subs(t, "Materials").length) ? [{ name: "Material", blocks: materialBlocks(app, t, parts) }] : []),
-        ...(internal && subs(t, "SlaClocks").length ? [{ name: "Fristen", blocks: [{ table: [{ title: "Frist", width: 20 }, { title: "Fällig", width: 14 }, { title: "Erreicht", width: 14 }], rows: subs(t, "SlaClocks").map((c) => [str(c.Kind) === "response" ? "Reaktion" : "Lösung", stamp(c.DueAt), stamp(c.StoppedAt ?? c.MetAt)]) }] as Block[] }] : []),
+        ...(x ? [{ name: `Aufgaben & Zeit${open_ ? ` (${open_})` : ""}`, blocks: [
+          { head: "Aufgaben" }, { table: [{ title: "", width: 3 }, { title: "Aufgabe", width: 1, grow: true }, { title: "Zuständig", width: 18 }, { title: "Fällig", width: 10 }, { title: "Erledigt", width: 28 }], rows: x.steps.map((k) => [k.doneAt ? "[x]" : "[ ]", k.title, k.assigneeName ?? "", `${day(k.dueOn)}`, k.doneAt ? `${stamp(k.doneAt)} ${k.doneByName}` : k.overdue ? "überfällig" : ""]), empty: "Keine Aufgaben." },
+          { head: "Gebuchte Zeit" }, { table: [{ title: "Tag", width: 10 }, { title: "Wer", width: 16 }, { title: "Tätigkeit", width: 1, grow: true }, { title: "Arbeit", width: 6, right: true }, { title: "Fahrt", width: 6, right: true }, { title: "Berechnet", width: 9, right: true }, { title: "Status", width: 12 }], rows: (times?.value ?? []).map((e) => [day(e.day), e.userName, [e.activity, e.description].filter(Boolean).join(": "), minutes(e.workSeconds / 60), e.travelSeconds ? minutes(e.travelSeconds / 60) : "", !e.billable ? "nein" : e.billableMinutes === null ? "" : minutes(e.billableMinutes), word(TIME_STATE, e.status)]), empty: "Keine Zeit gebucht (F7)." },
+          ...(worked.length ? [{ text: `Summe Arbeit ${minutes(worked.reduce((n, e) => n + e.workSeconds, 0) / 60)}   Fahrt ${minutes(worked.reduce((n, e) => n + e.travelSeconds, 0) / 60)}   geplant ${x.estimatedMinutes ? minutes(x.estimatedMinutes) : "-"}`, tone: S.strong }] : []),
+        ] as Block[] }] : []),
+        { name: "Protokoll", blocks: [
+          { table: [{ title: "Zeit", width: 12 }, { title: "Änderung", width: 1, grow: true }, { title: "Von", width: 20 }], rows: [...(log?.value ?? []).map((e) => [stamp(e.at), [e.status ? `Status: ${word(TICKET, e.status.old)} → ${word(TICKET, e.status.new)}${e.waitReason ? ` ${word(WAIT, e.waitReason)}` : ""}` : "", e.ownState ? `Stand: ${e.ownState}` : "", e.priority ? `Priorität: ${word(PRIORITY, e.priority.old)} → ${word(PRIORITY, e.priority.new)}` : "", e.assignee ? `Zuständig: ${e.assignee.new ?? "niemand"}` : ""].filter(Boolean).join(", "), e.actor]), [stamp(t.CreatedAt), "Ticket erfasst", str(t.CreatedByName)]] },
+          ...(x?.ratings.length ? [{ head: "Bewertung des Kunden" }, ...x.ratings.map((r) => ({ text: `${stamp(r.createdAt)}  ${"★".repeat(r.score)}${"☆".repeat(Math.max(0, 5 - r.score))}  ${r.byName}${r.comment ? `: ${r.comment}` : ""}` }))] : []),
+        ] },
       ],
       actions: [
         ...(app.api.may("ticket.create") ? [{ key: "f2", label: "Antwort", run: (v: RecordView) => reply(app, id, v, "public") }] : []),

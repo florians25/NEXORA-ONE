@@ -64,3 +64,8 @@ export const INBOUND: Record<string, string> = { announced: "Angekündigt", open
 export const CLAIM: Record<string, string> = { open: "Angemeldet", received: "Ware da", sent: "Zurückgesendet", decided: "Entschieden", done: "Erledigt", cancelled: "Zurückgezogen" };
 export const RECEIVED: Record<string, string> = { received: "Zu prüfen", review: "In Klärung", approved: "Freigegeben", rejected: "Zurückgewiesen", cancelled: "Verworfen" };
 export const SERIAL: Record<string, string> = { in_stock: "Am Lager", delivered: "Ausgeliefert", installed: "Verbaut", scrapped: "Verschrottet", lost: "Verloren", returned_supplier: "Beim Lieferanten", new: "Neu", consumed: "Verbraucht", voided: "Rückgängig" };
+/** „3 Tage 4 Std“, darunter „4:20 Std“ */
+export const span = (ms: number): string => { const m = Math.round(Math.abs(ms) / 60_000), d = Math.floor(m / 1440), h = Math.floor((m % 1440) / 60); return d ? `${d} ${d === 1 ? "Tag" : "Tage"}${h ? ` ${h} Std` : ""}` : `${minutes(m)} Std`; };
+export const SOURCE: Record<string, string> = { staff: "Im Haus erfasst", portal: "Kundenportal", email: "E-Mail", monitoring: "Überwachung", phone: "Telefon" };
+export const LEVEL: Record<string, string> = { "1": "Hoch", "2": "Mittel", "3": "Niedrig" };
+export const TIME_STATE: Record<string, string> = { running: "Läuft", paused: "Pause", recorded: "Zu prüfen", released: "Freigegeben", rejected: "Abgelehnt" };

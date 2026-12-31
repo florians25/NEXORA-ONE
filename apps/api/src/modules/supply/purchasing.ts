@@ -20,6 +20,7 @@ import { announceArrival } from "./arrival.ts";
 import { agreementItems, checkCalled, useAgreements } from "./calloffs.ts";
 import { completeDelivery } from "./deliveries.ts";
 import { dropAnnounced, expectedInbound, ORDER_INBOUND, reopenInbound, settleInbound } from "./inbound.ts";
+import { repairsAfterReceipt } from "../repair/continue.ts";
 import { logEvent, touch } from "../repair/core.ts";
 import { supplierLink } from "./supplier-link.ts";
 import { confirmSchema, mailText, mailToSupplier, supplierAddress, supplyMails } from "./mail.ts";
@@ -269,6 +270,9 @@ async function reserveForDemand(c: Client, p: Principal, product: StockProduct, 
   }
 }
 
+/** Lagerartikel, die mit diesem Eingang frei verfügbar wurden */
+const receivedProducts = async (c: Client, receiptId: string): Promise<string[]> => (await c.query("SELECT DISTINCT i.product_id FROM goods_receipt_item i JOIN product a ON a.id = i.product_id WHERE i.receipt_id = $1 AND a.stocked AND i.inspection = 'none'", [receiptId])).rows.map((r) => r.product_id);
+
 export async function receive(c: Client, p: Principal, orderId: string, b: ReceiptInput) {
   const order = await lockPurchase(c, orderId, undefined, false);
   inState(order, "ordered");
@@ -310,6 +314,7 @@ export async function receive(c: Client, p: Principal, orderId: string, b: Recei
     else if (!quarantined) await reserveForDemand(c, p, product, item, subtract(item.received, item.replaced), x.quantity, locationId, { serials, batch });
   }
   await refreshOrder(c, orderId);
+  if (!direct) await repairsAfterReceipt(c, p, await receivedProducts(c, receipt));
   await announceArrival(c, p, receipt);
   // Direktlieferung: mit dem Eingang gilt die Ware als an den Kunden geliefert
   const delivery = shipped.length ? await completeDelivery(c, p, {
@@ -392,6 +397,7 @@ async function inspect(c: Client, p: Principal, itemId: string, b: { passed: boo
   if (!b.passed) return;
   const item = await orderItem(c, orderId, i.order_item_id);
   await reserveForDemand(c, p, product, item, subtract(subtract(item.received, item.replaced), i.quantity), i.quantity, target, { serials, batch: i.batch_id });
+  await repairsAfterReceipt(c, p, [product.id]);
 }
 
 /** Schließt einen Entwurf ab und liefert den neuen Status. */

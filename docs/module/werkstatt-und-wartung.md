@@ -51,6 +51,8 @@ Jedes Teil, auch aus dem Voranschlag, endet auf einem von zwei Wegen, gleich in 
 - **Verwendet**: ein Klick, ohne Frage nach dem Lagerort. Entnommen wird das Zurückgelegte, sonst freier Bestand. „Alle verwendet“ bucht alles Bereitliegende auf einmal. Einzelstücke und Chargen zeigt die Maske zur Kontrolle; anderer Lagerort und Teilmenge stehen unter den weiteren Schritten. Ohne Freigabe des Kunden lehnt der Server ab.
 - **Nicht verwendet**: verlangt eine Begründung ab 10 Zeichen. Zurückgelegte oder schon entnommene Ware geht ins Ersatzteillager, offener Bedarf an den Einkauf entfällt, berechnet wird das Teil nicht. Menge, Grund und Lagerort stehen im Verlauf und an der Lagerbewegung, nicht im Kundenportal. Bereits Bestelltes bleibt bestellt und kommt nach dem Eingang frei ins Lager.
 
+Sind alle Teile da, wechselt die Reparatur automatisch von „Wartet auf Teile“ zu „In Reparatur“, mit dem Vermerk „Alle Teile sind da“ im Verlauf. Das geschieht beim Buchen des Wareneingangs (bei Prüfpflicht mit der Freigabe der Prüfung), beim Reservieren und wenn ein Teil entfällt. Ware ohne Bezug zu einer Reparatur geht zuerst an die mit der frühesten Zusage. Fehlt noch die Freigabe des Kunden, bleibt der Status stehen. Ein Hintergrundlauf holt Reparaturen nach, die schon vorher warteten; wer den Status von Hand zurückstellt, wird nicht überstimmt (Migration `0124_repair_continues.sql`).
+
 Solange ein Teil offen ist, lässt sich die Reparatur nicht zur Endprüfung geben. Das Ersatzteillager ist in den Werkstatteinstellungen wählbar; ohne Angabe nimmt Nexora einen Lagerort, dessen Name mit „Ersatzteil“ beginnt, oder legt ihn beim ersten Mal an (Migration `0120_unused_parts.sql`).
 
 ## Datenmodell (Migration `0017_repair.sql`)

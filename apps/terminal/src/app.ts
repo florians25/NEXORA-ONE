@@ -96,7 +96,7 @@ export class App {
     if (e instanceof ServerError) {
       // Nur diese Antwort heißt: Sitzung zu Ende. Ein falsches Passwort beim Bestätigen kommt auch mit 401 und darf niemanden abmelden
       if (e.status === 401 && e.code === "AUTH_REQUIRED" && this.api.session) this.onExpired();
-      this.say(e.status === 401 && e.code === "AUTH_REQUIRED" ? "Die Anmeldung ist abgelaufen. Mit dem Passwort geht es an derselben Stelle weiter." : explain(e), "bad");
+      this.say(e.status === 401 && e.code === "AUTH_REQUIRED" ? "Die Anmeldung ist abgelaufen. Mit dem Passwort wird an derselben Stelle fortgesetzt." : explain(e), "bad");
       return;
     }
     this.say("Unerwarteter Fehler im Programm.", "bad");

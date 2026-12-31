@@ -88,7 +88,7 @@ export function materialBlocks(app: App, t: Row, parts: Part[]): Block[] {
   return [
     { table: cols, empty: "Noch keine Position. F9 ergänzt Material.", rows: items.map((m) => { const p = mine(m); return [`${amount(m.Quantity)} ${str(m.Unit)}`, str(sub(m, "Product").Number), str(m.Name), p ? STAGE[p.stage] : m.OrderID ? "In Arbeit" : m.ProductID ? "Zu besorgen" : "Artikel wählen", from(p) || str(sub(m, "Order").Number)]; }), open: (i) => { const m = items[i]!, p = mine(m); return p ? show(p) : m.OrderID ? open(app, "salesOrder", m.OrderID) : edit(app, m); } },
     ...(rest.length ? [{ head: "Teile aus Aufträgen und Reparaturen" }, { table: cols, rows: rest.map((p) => [`${amount(p.quantity)} ${p.unit}`, p.productNumber, p.name, STAGE[p.stage], from(p)]), open: (i: number) => show(rest[i]!) }] : []),
-    { text: "" }, next ? { text: `Nächster Schritt: ${next.long}. F10 führt ihn aus.`, tone: S.strong } : parts.length && parts.every((p) => p.stage === "done") ? { text: "Alles übergeben.", tone: tone("done")! } : { text: items.some((m) => !m.OrderID && !m.ProductID) ? "Enter auf der Position ordnet den Artikel zu, danach geht es mit F10 weiter." : "", tone: S.dim },
+    { text: "" }, next ? { text: `Nächster Schritt: ${next.long} (F10)`, tone: S.strong } : parts.length && parts.every((p) => p.stage === "done") ? { text: "Alles übergeben.", tone: tone("done")! } : { text: items.some((m) => !m.OrderID && !m.ProductID) ? "Enter auf der Position ordnet den Artikel zu, danach geht es mit F10 weiter." : "", tone: S.dim },
   ];
 }
 async function edit(app: App, m: Row) {

@@ -60,7 +60,6 @@ export async function seedRepair(db: Database, p: Principal, technicianId: strin
     await decideEstimate(c, p, offer.id, { decision: "accept", name: "Helena Voss", sha256: sha, channel: "phone" });
     const line = (await c.query("SELECT id, version, order_id, product_id, name, quantity::text, reserved::text, issued::text, requested::text FROM repair_part_state WHERE id = $1", [panel.id])).rows[0];
     await issuePart(c, p, await lockRepair(c, done.id, null), line, { operationId: randomUUID(), quantity: "1", locationId: warehouse });
-    await to(done.id, "in_repair");
     await work(done.id, 45, "repair", "Display-Einheit getauscht", office);
     await c.query("INSERT INTO repair_old_part (tenant_id, order_id, part_id, name, condition, disposition) VALUES ($1,$2,$3,'Defekte Display-Einheit','Kabel gebrochen','dispose')", [p.tenantId, done.id, panel.id]);
     await c.query("UPDATE repair_order SET work_summary = 'Display-Einheit samt Kabel getauscht, Helligkeit und Scharniere geprüft.' WHERE id = $1", [done.id]);

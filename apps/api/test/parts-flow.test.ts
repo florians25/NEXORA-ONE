@@ -243,3 +243,65 @@ test("Materialanforderung: Kunde meldet, Betrieb ordnet Artikel zu, der Bedarf e
   await ok(owner, "POST", `/api/v1/tickets/${made.ID}/status`, { status: "in_progress" }, { "if-match": "*" });
   await ok(owner, "POST", `/api/v1/tickets/${made.ID}/status`, { status: "resolved", resolution: "Übergeben" }, { "if-match": "*" });
 });
+
+const waiting = async (productId: string, quantity = "1", more: object = {}) => {
+  const { id } = await ok(owner, "POST", "/api/v1/repairs", { partnerId: bakery, deviceName: "Drucker", serialNumber: `WT-${randomUUID().slice(0, 8)}`, symptom: "zieht nicht ein", accessories: "keins", condition: "Gut", backupDuty: "customer", accessDuty: "customer_present", billing: "goodwill", billingReason: "Kulanz", receive: true });
+  const status = (to: string, extra: object = {}) => ok(owner, "POST", `/api/v1/repairs/${id}/status`, { status: to, ...extra }, { "if-match": "*" });
+  await status("diagnosis"); await ok(owner, "PATCH", `/api/v1/repairs/${id}`, { diagnosis: "Rolle verschlissen", ...more }, { "if-match": "*" });
+  await ok(owner, "POST", `/api/v1/repairs/${id}/parts`, { productId, quantity });
+  await status("parts");
+  return { id: id as string, status };
+};
+const state = async (id: string) => (await ok(owner, "GET", `/api/v1/repairs/${id}`)) as any;
+const buy = async (productId: string, quantity: string) => {
+  const { id } = await one("INSERT INTO purchase_order (tenant_id, number, order_date, supplier_id, currency) VALUES ($1, $2, (now() AT TIME ZONE 'Europe/Berlin')::date, $3, 'EUR') RETURNING id", tenant, `WT-${randomUUID().slice(0, 8)}`, supplier);
+  await one("INSERT INTO purchase_order_item (tenant_id, order_id, position, product_id, name, quantity, unit, unit_price, net_amount, tax_class) VALUES ($1,$2,1,$3,'Rolle',$4::numeric,'Stück','5',5 * $4::numeric,'standard') RETURNING id", tenant, id, productId, quantity);
+  await one("UPDATE purchase_order SET status = 'ordered', approval_kind = 'none', ordered_at = now() WHERE id = $1", id);
+  return id as string;
+};
+const roller = async (number: string) => (await one("INSERT INTO product (tenant_id, number, name, kind, unit, unit_code, sales_price, tax_class, stocked, tracking) VALUES ($1,$2,$2,'goods','Stück','C62','25.00','standard',true,'none') RETURNING id", tenant, number)).id as string;
+
+test("Wareneingang schaltet die wartende Reparatur weiter, erst wenn alles da ist", async () => {
+  const a = await roller("WT-A");
+  await one("INSERT INTO product_supplier (tenant_id, product_id, supplier_id, price, lead_days, preferred) VALUES ($1,$2,$3,'5.00',2,true)", tenant, a, supplier);
+  const { id } = await waiting(a, "2"), [line] = await flow(`repairId=${id}`);
+  const { orders } = await ok(owner, "POST", "/api/v1/parts-flow/order", op({ items: [{ requestId: line.requestIds[0], supplierId: supplier }], place: true }));
+  await receive(orders[0].id, { quantity: "1" });
+  expect((await state(id)).status).toBe("parts");
+  await receive(orders[0].id);
+  const o = await state(id);
+  expect(o).toMatchObject({ status: "in_repair", parts: [{ reserved: "2.000", missing: "0.000" }] });
+  expect(o.events.find((e: any) => e.to === "in_repair")).toMatchObject({ from: "parts", note: "Alle Teile sind da" });
+  // Von Hand zurückgestellt bleibt zurückgestellt
+  await sys.owner.query("UPDATE repair_order SET status = 'parts' WHERE id = $1", [id]);
+  await sys.owner.query("INSERT INTO repair_event (tenant_id, order_id, kind, from_status, to_status, note) VALUES ($1,$2,'status','in_repair','parts','')", [tenant, id]);
+  await sys.worker.drain();
+  expect((await state(id)).status).toBe("parts");
+});
+
+test("Bestellung ohne Bezug: Die Ware geht an die wartende Reparatur mit der ältesten Zusage, der offene Bedarf entfällt", async () => {
+  const b = await roller("WT-B"), late = await waiting(b, "1", { promisedOn: "2030-02-01" }), early = await waiting(b, "1", { promisedOn: "2030-01-01" }), order = await buy(b, "1");
+  await receive(order);
+  expect([(await state(early.id)).status, (await state(late.id)).status]).toEqual(["in_repair", "parts"]);
+  const requests = async (id: string) => (await sys.owner.query("SELECT status FROM purchase_request WHERE repair_order_id = $1", [id])).rows.map((r) => r.status);
+  expect([await requests(early.id), await requests(late.id)]).toEqual([["cancelled"], ["open"]]);
+});
+
+test("Ohne Freigabe des Kunden bleibt der Status stehen; schon hängende Reparaturen holt die Hintergrundaufgabe nach", async () => {
+  const x = await roller("WT-C"), { id } = await waiting(x), order = await buy(x, "1");
+  // So lag es vor dem Update: Ware im Lager, Reparatur ohne Zuordnung
+  await sys.owner.query("UPDATE repair_order SET status = 'in_repair' WHERE id = $1", [id]);
+  await receive(order);
+  await sys.owner.query("UPDATE repair_order SET status = 'parts' WHERE id = $1", [id]);
+  expect((await state(id)).parts[0]).toMatchObject({ reserved: "0.000" });
+  await sys.worker.drain();
+  expect(await state(id)).toMatchObject({ status: "in_repair", parts: [{ reserved: "1.000" }] });
+
+  const y = await roller("WT-D"), blocked = await waiting(y);
+  await ok(owner, "PATCH", `/api/v1/repairs/${blocked.id}`, { billing: "effort", budgetLimit: "1.00" }, { "if-match": "*" });
+  await receive(await buy(y, "1"));
+  expect(await state(blocked.id)).toMatchObject({ status: "parts", parts: [{ reserved: "1.000" }] });
+  await ok(owner, "PATCH", `/api/v1/repairs/${blocked.id}`, { budgetLimit: "100.00" }, { "if-match": "*" });
+  await sys.worker.drain();
+  expect((await state(blocked.id)).status).toBe("in_repair");
+});

@@ -152,7 +152,7 @@ describe("Reparatur mit Voranschlag, Freigabe, Teilen, Qualitätsprüfung und Ab
     // Zwei gleichzeitige Klicks ergeben eine Entscheidung
     const twice = await Promise.all([1, 2].map(() => mara.call("POST", `${R}/portal/repairs/${id}/estimate-decision`, body)));
     expect(twice.map((r) => r.status).sort()).toEqual([200, 409]);
-    expect((await load(id)).status).toBe("parts");
+    expect((await load(id)).status).toBe("in_repair"); // das Teil liegt bereit, es wartet niemand
     await sys.worker.drain();
     expect((await one("SELECT count(*)::int AS n FROM notification WHERE event = 'repair_decision' AND user_id = $1 AND data->>'route' = $2", [alex, `workshop/repairs/${id}`])).n).toBe(1);
 
@@ -161,7 +161,6 @@ describe("Reparatur mit Voranschlag, Freigabe, Teilen, Qualitätsprüfung und Ab
     const [first, again] = [await ok(post(tech, `repair-parts/${line.id}/issue`, take)), await ok(post(tech, `repair-parts/${line.id}/issue`, take))];
     expect(again).toEqual(first);
     expect((await load(id)).parts[0]).toMatchObject({ issued: "1.000", reserved: "0.000", missing: "0.000" });
-    await ok(status(id, "in_repair"), 200);
     await ok(post(tech, `repairs/${id}/labor`, { minutes: 45, description: "Netzteil getauscht" }));
     await ok(post(tech, `repairs/${id}/old-parts`, { partId: line.id, name: "Altes Netzteil", disposition: "supplier", returnDueOn: "2027-01-31", depositAmount: "15" }));
     await ok(patch(id, { workSummary: "Netzteil getauscht" }), 200);
@@ -515,7 +514,6 @@ describe("Teile und Geräte", () => {
     expect(await at(used)).toEqual([{ name: "Ersatzteillager", state: "available", quantity: "1.000" }]);
 
     await ok(patch(id, { workSummary: "Kabel getauscht" }), 200);
-    await ok(status(id, "in_repair"), 200);
     await ok(status(id, "quality"), 200); await ok(status(id, "ready"), 200);
     expect((await billed(id)).filter((x) => x.source === "repair_part")).toEqual([{ name: expect.any(String), net: "40.00", status: "open", source: "repair_part", key: "g0" }]);
     expect((await load(id)).events.filter((e: Json) => e.note.startsWith("Nicht verwendet")).length).toBe(3);
@@ -1166,7 +1164,7 @@ describe("Freigabe bei der Annahme", () => {
     const sent = await estimate(id, [await line("170"), { productId: part, quantity: "1", unitPrice: "80" }]);
     expect(sent.accepted).toBe(true);
     const o = await load(id);
-    expect(o).toMatchObject({ status: "parts", version: sent.version, approval: { authorised: true, overBudget: false } });
+    expect(o).toMatchObject({ status: "in_repair", version: sent.version, approval: { authorised: true, overBudget: false } });
     expect(o.estimates[0]).toMatchObject({ status: "accepted", decision: "accept", channel: "limit", decidedBy: "Freigabe bei Annahme" });
     expect(o.parts[0]).toMatchObject({ productId: part, quantity: "1.000", reserved: "1.000" });
     expect(o.events.map((e: Json) => e.to)).not.toContain("waiting_approval");

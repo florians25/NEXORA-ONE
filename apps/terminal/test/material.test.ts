@@ -51,7 +51,7 @@ describe("Bedarf am Serviceauftrag", () => {
   it("meldet ihn, zeigt ihn mit Stand, springt zur Bestellung und verwirft", async () => {
     const o = await first("ServiceOrders", "Status eq 'in_progress' or Status eq 'scheduled' or Status eq 'new'"); await go(String(o.Number)); expect(p.app.top!.title).toBe(`Serviceauftrag ${String(o.Number)}`);
     await p.press("F9"); await p.choose("Bedarf melden"); await field("Bemerkung", "Dringend", "F10"); await p.press(toner, "ENTER", "ENTER", "Dichtung", "ENTER"); if (!p.text.includes("2 Positionen")) { await p.choose("„Dichtung“ als freier"); await p.press("ENTER"); } await p.press("F10");
-    expect(p.status, p.text).toBe("Bedarf gemeldet."); await p.press("3"); p.see("Gemeldeter Bedarf", "Toner schwarz TX-1 - Dringend", "Zu bestellen", "Dichtung");
+    expect(p.status, p.text).toBe("Bedarf gemeldet."); await p.press("3"); p.see("GEMELDETER BEDARF", "Toner schwarz TX-1 - Dringend", "Zu bestellen", "Dichtung");
     const line = async (name: string) => { await p.press("3"); const rows = p.text.split("\n").filter((l) => /Toner schwarz TX-1|Dichtung/.test(l)); for (let i = 0; i < rows.findIndex((l) => l.includes(name)); i++) await p.press("DOWN"); await p.press("ENTER"); };
     await line("Dichtung"); await p.choose("Bedarf verwerfen"); await p.press("j"); expect(p.status, p.text).toBe("Bedarf verworfen."); p.see("Verworfen");
     await line("Toner"); await p.choose("Jetzt bestellen"); await p.press("F10"); expect(p.status, p.text).toMatch(/^Bestellung \d+ als bestellt/); p.see("Bestellt");
