@@ -154,6 +154,7 @@ private struct SheetActions: ViewModifier {
             .toolbar(.hidden, for: .navigationBar)
         }
         .interactiveDismissDisabled(isRunning)
+        .presentationCornerRadius(10)
     }
 }
 
