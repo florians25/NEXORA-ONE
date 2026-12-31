@@ -1,6 +1,6 @@
 /* global document, window, fetch, navigator, EventSource, setTimeout, setInterval */
 // Anzeige und Tastatur des DOS-Fensters. Gerechnet wird im Programm; hier werden nur Zeichen gemalt und Tasten weitergereicht.
-const canvas = document.getElementById("screen"), ink = canvas.getContext("2d", { alpha: false }), input = document.getElementById("keys"), note = document.getElementById("note");
+const canvas = document.getElementById("screen"), ink = canvas.getContext("2d", { alpha: false }), note = document.getElementById("note");
 const WIDE = 0.602, TALL = 1.164; // Maße der Schrift je Punkt Schriftgröße
 let cell = { w: 10, h: 20, size: 16 }, step = 0, colors = [], width = 0, height = 0, cells = [], cursor = null, blink = true, sent = "";
 
@@ -79,7 +79,7 @@ function show(frame) {
   cursor = frame.cursor; blink = true;
   for (const [x, y, text, fg, bg] of frame.runs) [...text].forEach((ch, i) => { cells[y * width + x + i] = [ch, fg, bg]; paint(x + i, y); });
   if (before) paint(before[0], before[1]);
-  if (cursor) { paint(cursor[0], cursor[1]); input.style.left = `${cursor[0] * cell.w / (window.devicePixelRatio || 1)}px`; input.style.top = `${cursor[1] * cell.h / (window.devicePixelRatio || 1)}px`; }
+  if (cursor) { paint(cursor[0], cursor[1]); }
 }
 
 // ── Tastatur ──
@@ -96,13 +96,13 @@ document.addEventListener("keydown", (e) => {
   if (e.ctrlKey && e.key.toLowerCase() === "c") { e.preventDefault(); return; }
   press({ name: e.key.toLowerCase(), ...(e.ctrlKey ? { ctrl: true } : { text: e.key, alt: true }) });
 });
-// Alles Übrige kommt als Text: Zeichen, Akzente aus zwei Tasten, Eingefügtes
-const take = () => { const text = input.value; input.value = ""; if (text) void send({ text }); };
-input.addEventListener("input", (e) => { if (!e.isComposing) take(); });
-input.addEventListener("compositionend", take);
-const focus = () => input.focus({ preventScroll: true });
+// Alles Übrige kommt als Text: Zeichen, Akzente aus zwei Tasten, Eingefügtes.
+// Bewusst ohne Eingabefeld: Schreibhilfen des Browsers setzen sonst einen farbigen Punkt neben die Eingabe.
+document.addEventListener("keypress", (e) => { e.preventDefault(); if (e.charCode >= 32) void send({ text: String.fromCodePoint(e.charCode) }); });
+document.addEventListener("paste", (e) => { e.preventDefault(); const text = e.clipboardData?.getData("text/plain"); if (text) void send({ text }); });
+const focus = () => canvas.focus({ preventScroll: true });
 document.addEventListener("mousedown", (e) => { e.preventDefault(); focus(); });
-window.addEventListener("focus", focus); input.addEventListener("blur", () => setTimeout(focus));
+window.addEventListener("focus", focus); canvas.addEventListener("blur", () => setTimeout(focus));
 for (const name of ["contextmenu", "dragover", "drop"]) document.addEventListener(name, (e) => e.preventDefault());
 document.addEventListener("wheel", (e) => { e.preventDefault(); if (Math.abs(e.deltaY) > 1) void send({ key: { name: e.deltaY > 0 ? "down" : "up" } }); }, { passive: false });
 window.addEventListener("resize", measure);

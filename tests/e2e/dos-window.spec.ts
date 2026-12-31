@@ -22,6 +22,15 @@ test("DOS-Programm im eigenen Fenster: anmelden, bedienen, größer stellen, sch
   await page.goto(url);
   await see(/Uhrzeit \.+ \d\d:\d\d:\d\d/); await see("Stand");
   const type = async (text: string) => { await page.keyboard.type(text); await page.keyboard.press("Enter"); };
+  // Kein Eingabefeld: Schreibhilfen des Browsers hängen sonst einen farbigen Punkt daran
+  await expect(page.locator("input, textarea, [contenteditable]")).toHaveCount(0);
+  // Akzente aus zwei Tasten und AltGr-Zeichen kommen als fertiges Zeichen, Eingefügtes als Ganzes
+  const keyboard = await page.context().newCDPSession(page);
+  for (const text of ["é", "@", "ß"]) await keyboard.send("Input.dispatchKeyEvent", { type: "char", text });
+  await see("é@ß");
+  await page.evaluate(() => { const data = new DataTransfer(); data.setData("text/plain", "Größe 7"); document.dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, cancelable: true })); });
+  await see("é@ßGröße 7");
+  for (let i = 0; i < 10; i++) await page.keyboard.press("Backspace");
   await type("inhaber@nordlicht.example"); await type(PASSWORD);
   await see("Hauptmenü"); await see("Kim Petersen");
   await type("21"); await see("Seriennummer");

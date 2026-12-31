@@ -108,6 +108,19 @@ time.sleep(1)
 second = picture("getippt")
 if first.crop(box()).tobytes() == second.crop(box()).tobytes():
     sys.exit("Nach dem Tippen sieht alles aus wie vorher")
+# Deutsche Tastatur: Umlaut und ein Akzent aus zwei Tasten kommen ohne Eingabefeld im Fenster an
+user.LoadKeyboardLayoutW.restype = ctypes.c_void_p
+user.LoadKeyboardLayoutW.argtypes = [wintypes.LPCWSTR, wintypes.UINT]
+user.PostMessageW.argtypes = [wintypes.HWND, wintypes.UINT, ctypes.c_void_p, ctypes.c_void_p]
+german = user.LoadKeyboardLayoutW("00000407", 1)
+user.PostMessageW(handle, 0x0050, None, german)  # WM_INPUTLANGCHANGEREQUEST
+time.sleep(1)
+for code in (0xDE, 0xDD, ord("E")):  # ä, dann Akut und e
+    press(code)
+time.sleep(1)
+third = picture("umlaute")
+if second.crop(box()).tobytes() == third.crop(box()).tobytes():
+    sys.exit("Umlaut und Akzent kamen nicht an")
 user.PostMessageW(handle, 0x0010, 0, 0)  # WM_CLOSE, wie das X am Fenster
 wait(lambda: not ours(), 15, "Fenster geschlossen")
 wait(lambda: not running(), 20, "Programm beendet")
