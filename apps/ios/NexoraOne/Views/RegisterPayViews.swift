@@ -86,7 +86,7 @@ struct CashPayWindow: View {
                 if let missing = tender.missing { figure(L("cash.missing"), Format.euro(missing), size: isWide ? 104 : 44, color: Theme.boardBad) }
                 else {
                     let isKnown = tender.change != nil && !tender.given.isEmpty
-                    figure(L("cash.change"), tender.change.map(Format.euro) ?? "–", size: isWide ? 104 : 44, color: isKnown ? Theme.boardGood : Theme.boardMuted).accessibilityIdentifier("pay.change")
+                    figure(L("cash.change"), tender.change.map(Format.euro) ?? "–", size: isWide ? 104 : 44, color: isKnown ? Color.white : Theme.boardMuted).accessibilityIdentifier("pay.change")
                 }
             }
         }
@@ -113,7 +113,7 @@ struct CashPayWindow: View {
             }
             .padding(.horizontal, 16).padding(.vertical, isWide ? 16 : 8)
             .background(Theme.field, in: .rect(cornerRadius: Theme.corner))
-            .overlay(RoundedRectangle(cornerRadius: Theme.corner).strokeBorder(isActive ? Theme.accent : Theme.edge, lineWidth: isActive ? 3 : 1))
+            .overlay(RoundedRectangle(cornerRadius: Theme.corner).strokeBorder(isActive ? Theme.accent : Theme.edge, lineWidth: isActive ? 2 : 1))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -137,8 +137,8 @@ struct CashPayWindow: View {
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 3), spacing: 8) {
                     ForEach([5, 10, 20, 50, 100, 200], id: \.self) { note in
                         Button { add(note) } label: {
-                            Text("\(note) €").font(.nx(.title3, .semibold)).monospacedDigit().foregroundStyle(Tone.scan.ink).frame(maxWidth: .infinity, minHeight: isWide ? 60 : 44)
-                                .background(Tone.scan.ink.opacity(0.14), in: .rect(cornerRadius: Theme.corner)).contentShape(Rectangle())
+                            Text("\(note) €").font(.nx(.title3, .semibold)).monospacedDigit().foregroundStyle(Theme.ink).frame(maxWidth: .infinity, minHeight: isWide ? 60 : 44)
+                                .background(Theme.panel, in: .rect(cornerRadius: Theme.corner)).overlay { RoundedRectangle(cornerRadius: Theme.corner).strokeBorder(Theme.edge, lineWidth: 1) }.contentShape(Rectangle())
                         }
                         .buttonStyle(PressStyle()).accessibilityLabel(L("cash.note.add", String(note))).accessibilityIdentifier("note.\(note)")
                     }
@@ -278,7 +278,7 @@ struct CashDoneWindow: View {
         VStack(alignment: .leading, spacing: 10) {
             VStack(alignment: .leading, spacing: 4) {
                 Text(headline).font(.nx(isWide ? .title2 : .headline)).foregroundStyle(Theme.boardMuted)
-                Text(amount).font(.nx(fixed: isWide ? 124 : 60, .bold)).monospacedDigit().foregroundStyle(hasChange ? Theme.boardGood : Color.white).lineLimit(1).minimumScaleFactor(0.35).accessibilityIdentifier("done.amount")
+                Text(amount).font(.nx(fixed: isWide ? 124 : 60, .bold)).monospacedDigit().foregroundStyle(hasChange ? Color.white : Color.white).lineLimit(1).minimumScaleFactor(0.35).accessibilityIdentifier("done.amount")
                 if hasChange { Text(L("cash.sum") + " " + Format.euro(receipt.gross)).font(.nx(.title3)).monospacedDigit().foregroundStyle(Color.white) }
                 if let discount = forCustomer?.discount { Text(L("cash.discountSum") + " −" + Format.euro(discount)).font(.nx(.headline)).monospacedDigit().foregroundStyle(Theme.boardMuted) }
             }

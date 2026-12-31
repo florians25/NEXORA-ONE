@@ -107,7 +107,7 @@ extension View {
     func function(_ tone: Tone = .primary) -> some View { buttonStyle(FunctionStyle(tone: tone)) }
 }
 
-/// Grüner Abschluss in der Kopfzeile
+/// Abschluss in der Kopfzeile
 struct DoneButton: View {
     @Environment(\.dismiss) private var dismiss
     var body: some View { Button(L("action.done")) { dismiss() }.buttonStyle(HeaderButtonStyle(tone: .good)) }
@@ -116,7 +116,7 @@ struct DoneButton: View {
 /// Anzahl neben einer Überschrift
 struct CountBadge: View {
     let count: Int
-    var body: some View { Text("\(count)").font(.nx(.caption, .semibold)).monospacedDigit().foregroundStyle(Theme.muted).padding(.horizontal, 6).frame(minHeight: 18).background(Theme.page, in: .rect(cornerRadius: Theme.corner)) }
+    var body: some View { Text("\(count)").font(.nx(.caption, .semibold)).monospacedDigit().foregroundStyle(Theme.muted) }
 }
 
 /// Kartentitel mit Anzahl

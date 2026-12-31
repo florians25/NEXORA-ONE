@@ -3,8 +3,6 @@ import SwiftUI
 extension EnvironmentValues {
     /// Karten mit Abstand zum Rand; auf dem iPhone reichen sie über die ganze Breite.
     @Entry var isInset = false
-    /// Funktionsleiste mit Symbol über dem Text
-    @Entry var isStacked = false
 }
 
 /// Seite aus Karten. In voller Breite (iPad) stehen sie auf Wunsch in zwei Spalten.
@@ -61,7 +59,7 @@ struct Card<Content: View, Header: View, Footer: View>: View {
                         Group(subviews: header) { titles in
                             if !titles.isEmpty {
                                 HStack { titles }
-                                    .font(.nx(.headline, .semibold)).foregroundStyle(Theme.title)
+                                    .font(.nx(.headline, .semibold)).foregroundStyle(Theme.ink)
                                     .frame(maxWidth: .infinity, minHeight: 20, alignment: .leading)
                                     .padding(.horizontal, 12).padding(.top, 12).padding(.bottom, 4)
                                     .accessibilityAddTraits(.isHeader)
@@ -212,47 +210,46 @@ struct SectionTabs<Value: Hashable>: View {
     }
 }
 
-/// Funktionsleiste unter der Kopfzeile: die häufigsten Handgriffe einer Seite, aus jedem Bereich erreichbar
+/// Funktionsleiste unter der Kopfzeile: die häufigsten Handgriffe einer Seite, aus jedem Bereich erreichbar.
+/// Eine durchgehende Leiste mit Trennlinien, keine einzelnen Kacheln.
 struct FunctionBar<Content: View>: View {
     @ViewBuilder let content: Content
     var body: some View {
         Group(subviews: content) { keys in
-            // Alle Tasten gleich: Symbol neben dem Text, wenn es für jede reicht, sonst darüber
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: 8) { ForEach(keys) { $0 } }
-                HStack(spacing: 8) { ForEach(keys) { $0 } }.environment(\.isStacked, true)
+            HStack(spacing: 0) {
+                ForEach(keys) { key in
+                    if key.id != keys.first?.id { Theme.line.frame(width: 1).padding(.vertical, 8) }
+                    key
+                }
             }
         }
-        .padding(.horizontal, 12).padding(.vertical, 8)
         .fixedSize(horizontal: false, vertical: true)
         .frame(maxWidth: .infinity)
         .background(Theme.panel)
+        .overlay(alignment: .top) { Theme.line.frame(height: 1) }
+        .overlay(alignment: .bottom) { Theme.line.frame(height: 1) }
     }
 }
-/// Taste der Funktionsleiste: getönt in ihrer Farbe, der nächste Schritt ganz ausgefüllt
+/// Taste der Funktionsleiste: Symbol in Blau, Text darunter
 struct FunctionStyle: ButtonStyle {
     @Environment(\.isEnabled) private var isEnabled
     let tone: Tone
     func makeBody(configuration: Configuration) -> some View {
-        let isFilled = tone == .good && isEnabled
-        configuration.label.labelStyle(FunctionLabelStyle(icon: !isEnabled ? Theme.muted : isFilled ? .white : tone.ink))
-            .foregroundStyle(!isEnabled ? Theme.muted : isFilled ? Color.white : tone.ink)
-            .padding(.horizontal, 6).frame(maxWidth: .infinity, minHeight: 44, maxHeight: .infinity)
-            .background(!isEnabled ? Theme.strip : isFilled ? tone.fill : tone.ink.opacity(0.1), in: .rect(cornerRadius: Theme.corner))
-            .opacity(configuration.isPressed ? 0.8 : 1)
+        configuration.label.labelStyle(FunctionLabelStyle(icon: !isEnabled ? Theme.muted : tone == .neutral ? Theme.accent : tone.ink))
+            .foregroundStyle(isEnabled ? Theme.ink : Theme.muted)
+            .padding(.horizontal, 4).padding(.vertical, 7).frame(maxWidth: .infinity, minHeight: 52, maxHeight: .infinity)
+            .background(configuration.isPressed ? Theme.marked : Color.clear)
             .contentShape(Rectangle())
     }
 }
 private struct FunctionLabelStyle: LabelStyle {
-    @Environment(\.isStacked) private var isStacked
     let icon: Color
     func makeBody(configuration: Configuration) -> some View {
-        let layout = isStacked ? AnyLayout(VStackLayout(spacing: 2)) : AnyLayout(HStackLayout(spacing: 6))
-        layout {
+        VStack(spacing: 3) {
             configuration.icon.foregroundStyle(icon).accessibilityHidden(true)
-            configuration.title.font(.nx(.caption, .semibold)).lineLimit(1).minimumScaleFactor(isStacked ? 0.7 : 1).fixedSize(horizontal: !isStacked, vertical: false)
+            configuration.title.font(.nx(.caption, .medium)).lineLimit(1).minimumScaleFactor(0.7)
         }
-        .environment(\.symbolSize, 18)
+        .environment(\.symbolSize, 21)
         .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
     }
 }

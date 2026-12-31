@@ -343,7 +343,7 @@ private struct CashPhone<Goods: View>: View {
                 CashBoard(count: cart.lines.reduce(0) { $0 + $1.count }, current: current).clipShape(.rect(cornerRadius: Theme.corner))
                 HStack(spacing: 8) {
                     ForEach([CashMethod.card, .cash], id: \.self) { method in
-                        Button(L("cash.method.\(method.rawValue)"), icon: method == .cash ? "banknote" : "creditcard") { start(method) }.prominent(method == .cash ? .good : .primary).controlSize(.large)
+                        Button(L("cash.method.\(method.rawValue)"), icon: method == .cash ? "banknote" : "creditcard") { start(method) }.prominent(method == .cash ? .good : .neutral).controlSize(.large)
                     }
                 }
                 .disabled(current == nil || needsCustomer)

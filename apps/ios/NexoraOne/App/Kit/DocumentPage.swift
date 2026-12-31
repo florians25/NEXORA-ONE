@@ -13,11 +13,11 @@ struct StageTrack: View {
     var isWaiting = false
 
     var body: some View {
-        HStack(alignment: .top, spacing: 4) {
+        HStack(alignment: .top, spacing: 2) {
             ForEach(names.indices, id: \.self) { index in
                 let isNow = index == current
                 VStack(alignment: .leading, spacing: 4) {
-                    Capsule().fill(index < current ? Tone.good.fill : isNow ? (isWaiting ? Theme.wait : Theme.accent) : Theme.line).frame(height: 4)
+                    Rectangle().fill(index < current ? Tone.neutral.fill : isNow ? (isWaiting ? Theme.wait : Theme.accent) : Theme.line).frame(height: 3)
                     if !typeSize.isAccessibilitySize {
                         Text(names[index]).font(.nx(fixed: 11, isNow ? .semibold : .regular)).foregroundStyle(isNow ? Theme.ink : Theme.muted).lineLimit(1).minimumScaleFactor(0.75)
                     }

@@ -78,19 +78,19 @@ struct RootView: View {
 
     /// iPhone: Leiste am unteren Rand
     private func strip(_ entries: [Entry]) -> some View {
-        HStack(spacing: 0) { ForEach(entries) { entry in key(entry) { label(entry, isOn: tab == entry.id).frame(maxWidth: .infinity, minHeight: 54) } } }
-            .background { Theme.head.ignoresSafeArea(edges: [.bottom, .horizontal]) }.overlay(alignment: .top) { Theme.line.frame(height: 1) }
+        HStack(spacing: 0) { ForEach(entries) { entry in key(entry) { label(entry, isOn: tab == entry.id, color: tab == entry.id ? Theme.accent : Theme.muted).frame(maxWidth: .infinity, minHeight: 54).overlay(alignment: .top) { if tab == entry.id { Theme.accent.frame(height: 2) } } } } }
+            .background { Theme.panel.ignoresSafeArea(edges: [.bottom, .horizontal]) }.overlay(alignment: .top) { Theme.line.frame(height: 1) }
             .accessibilityElement(children: .contain).accessibilityIdentifier("tabs")
     }
     /// iPad: Leiste am linken Rand
     private func rail(_ entries: [Entry]) -> some View {
         VStack(spacing: 0) {
             LogoView(size: 44).padding(.vertical, 14)
-            ForEach(entries) { entry in key(entry) { label(entry, isOn: tab == entry.id).frame(maxWidth: .infinity, minHeight: 70) } }
+            ForEach(entries) { entry in key(entry) { label(entry, isOn: tab == entry.id, color: tab == entry.id ? Theme.title : Theme.titleMuted).frame(maxWidth: .infinity, minHeight: 70).background(tab == entry.id ? Theme.headMarked : Color.clear) } }
             Spacer(minLength: 0)
         }
         .frame(width: 92)
-        .background { Theme.head.ignoresSafeArea() }.overlay(alignment: .trailing) { Theme.line.frame(width: 1).ignoresSafeArea() }
+        .background { Theme.head.ignoresSafeArea() }.overlay(alignment: .trailing) { Color.white.opacity(0.16).frame(width: 1).ignoresSafeArea() }
         .accessibilityElement(children: .contain).accessibilityIdentifier("tabs")
     }
     private func key(_ entry: Entry, @ViewBuilder _ label: () -> some View) -> some View {
@@ -98,14 +98,14 @@ struct RootView: View {
             .accessibilityLabel(entry.count > 0 ? "\(entry.title), \(L("sync.decisions", entry.count))" : entry.title)
             .accessibilityAddTraits(tab == entry.id ? .isSelected : []).accessibilityIdentifier("tab.\(entry.title)")
     }
-    private func label(_ entry: Entry, isOn: Bool) -> some View {
+    private func label(_ entry: Entry, isOn: Bool, color: Color) -> some View {
         VStack(spacing: 2) {
-            Symbol(entry.icon, size: 22).padding(.horizontal, 15).padding(.vertical, 4).background(isOn ? Theme.marked : Color.clear, in: .capsule).overlay(alignment: .topTrailing) {
+            Symbol(entry.icon, size: 22).padding(.horizontal, 15).padding(.vertical, 4).overlay(alignment: .topTrailing) {
                 if entry.count > 0 { Text("\(entry.count)").font(.nx(fixed: 11, .bold)).monospacedDigit().foregroundStyle(Color.white).padding(.horizontal, 5).frame(minHeight: 17).background(Tone.bad.fill, in: .rect(cornerRadius: Theme.corner)).offset(x: 2, y: -4) }
             }
             Text(entry.title).font(.nx(.caption2, isOn ? .semibold : .medium)).lineLimit(1).minimumScaleFactor(0.7)
         }
-        .foregroundStyle(isOn ? Theme.title : Theme.muted).padding(.horizontal, 2)
+        .foregroundStyle(color).padding(.horizontal, 2)
         .dynamicTypeSize(...DynamicTypeSize.xxLarge)
     }
 }

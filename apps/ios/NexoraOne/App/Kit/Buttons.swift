@@ -1,32 +1,26 @@
 import SwiftUI
 
 /// Bedeutung eines Knopfs oder einer Anzeige. Dieselbe Farbe steht überall für dasselbe:
-/// Kräftiges Blau bestätigt und startet, helleres Blau öffnet und erfasst, Cyanblau scannt und sucht, Indigo zeigt Belege, Blaugrau ist Nebensache. Rot löscht und beendet, Orange unterbricht.
+/// Blau handelt, Schiefer ist die zweite Möglichkeit daneben, Rot löscht und beendet, Orange unterbricht.
 enum Tone: Hashable, Sendable {
     case primary, good, bad, wait, scan, paper, neutral
 
     /// Fläche hinter weißer Schrift, in beiden Darstellungen dunkel genug
     var fill: Color {
         switch self {
-        case .primary: Theme.color(0x2A69DE, dark: 0x2E67D6)
-        case .good: Theme.color(0x1149B8, dark: 0x1D58CC)
+        case .primary, .good: Theme.color(0x1352C4, dark: 0x1F5FD0)
         case .bad: Theme.color(0xB3261E, dark: 0xBF2F27)
         case .wait: Theme.color(0x9A5700, dark: 0x9A5700)
-        case .scan: Theme.color(0x0A6B9B, dark: 0x0D6F9F)
-        case .paper: Theme.color(0x4452BF, dark: 0x4F5DCB)
-        case .neutral: Theme.color(0x456084, dark: 0x456084)
+        case .scan, .paper, .neutral: Theme.color(0x3D4B60, dark: 0x475569)
         }
     }
     /// Schrift und Symbole auf hellem beziehungsweise dunklem Grund
     var ink: Color {
         switch self {
-        case .primary: Theme.accent
-        case .good: Theme.color(0x1149B8, dark: 0x85B2FF)
+        case .primary, .good, .scan, .paper: Theme.accent
         case .bad: Theme.bad
         case .wait: Theme.wait
-        case .scan: Theme.color(0x095F8A, dark: 0x6CC5F2)
-        case .paper: Theme.color(0x4452BF, dark: 0xA6B0FF)
-        case .neutral: Theme.muted
+        case .neutral: Theme.ink
         }
     }
 }
@@ -72,7 +66,7 @@ struct RowStyle: ButtonStyle {
     }
 }
 
-/// Knopf in der Kopfzeile
+/// Knopf in der Kopfzeile: weiß ausgefüllt, was abschließt, sonst nur Schrift oder Symbol
 struct HeaderButtonStyle: ButtonStyle {
     @Environment(\.isEnabled) private var isEnabled
     var tone: Tone?
@@ -80,10 +74,11 @@ struct HeaderButtonStyle: ButtonStyle {
         configuration.label
             .font(.nx(.subheadline, .semibold))
             .lineLimit(1).minimumScaleFactor(0.8)
-            .foregroundStyle(!isEnabled ? Theme.muted : tone == nil ? Theme.title : Color.white)
-            .padding(.horizontal, 11)
+            .foregroundStyle(tone == nil || tone == .bad ? Color.white : Theme.color(0x0C3474, dark: 0x0C3474))
+            .padding(.horizontal, tone == nil ? 8 : 14)
             .frame(minWidth: 44, minHeight: 40)
-            .background(isEnabled ? tone?.fill ?? Theme.marked : Theme.marked.opacity(0.5), in: .rect(cornerRadius: Theme.corner))
+            .background(tone == nil ? Color.clear : tone == .bad ? Tone.bad.fill : Color.white, in: .rect(cornerRadius: Theme.corner))
+            .opacity(isEnabled ? 1 : 0.55)
             .opacity(configuration.isPressed ? 0.7 : 1)
             .contentShape(Rectangle())
     }
@@ -150,7 +145,7 @@ private struct Ask<Actions: View, Message: View>: ViewModifier {
             .scrollBounceBehavior(.basedOnSize)
             .background(Theme.panel)
             .presentationDetents([.height(height + 8)])
-            .presentationCornerRadius(Theme.corner * 2)
+            .presentationCornerRadius(10)
         }
     }
 }
@@ -181,7 +176,8 @@ struct IconStyle: ButtonStyle {
         configuration.label
             .foregroundStyle(isEnabled ? tone.ink : Theme.muted.opacity(0.6))
             .frame(minWidth: 44, minHeight: 44)
-            .background(isEnabled ? tone.ink.opacity(configuration.isPressed ? 0.3 : 0.1) : Theme.strip, in: .rect(cornerRadius: Theme.corner))
+            .background(configuration.isPressed ? Theme.marked : Theme.panel, in: .rect(cornerRadius: Theme.corner))
+            .overlay { RoundedRectangle(cornerRadius: Theme.corner).strokeBorder(isEnabled ? Theme.edge : Theme.line, lineWidth: 1) }
             .contentShape(Rectangle())
     }
 }

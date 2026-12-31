@@ -63,7 +63,7 @@ struct RegisterLockView: View {
         VStack(spacing: 16) {
             HStack(spacing: 14) {
                 ForEach(0..<max(4, pin.count), id: \.self) { index in
-                    Circle().fill(index < pin.count ? Color.white : Color.white.opacity(0.25)).frame(width: 18, height: 18)
+                    Circle().fill(index < pin.count ? Color.white : Color.white.opacity(0.25)).frame(width: 14, height: 14)
                 }
             }
             .frame(minHeight: 32)

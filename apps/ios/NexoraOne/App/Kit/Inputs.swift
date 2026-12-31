@@ -158,7 +158,7 @@ private struct ChoiceSheet<Content: View>: View {
         }
         .kitStyles().background(Theme.panel)
         .presentationDetents([.medium, .large])
-        .presentationCornerRadius(Theme.corner * 2)
+        .presentationCornerRadius(10)
     }
 }
 
@@ -231,7 +231,7 @@ private struct CalendarSheet: View {
         }
         .kitStyles().background(Theme.panel)
         .presentationDetents(showsTime ? [.large] : [.height(480), .large])
-        .presentationCornerRadius(Theme.corner * 2)
+        .presentationCornerRadius(10)
     }
 
     private func arrow(_ icon: String, _ name: String, _ step: Int) -> some View {

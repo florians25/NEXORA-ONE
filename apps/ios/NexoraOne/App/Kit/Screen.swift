@@ -44,7 +44,7 @@ private struct Screen<Actions: View>: ViewModifier {
             }
             VStack(alignment: .leading, spacing: 0) {
                 Text(title).font(.nx(.title3, .semibold)).monospacedDigit().lineLimit(2).minimumScaleFactor(0.8).accessibilityAddTraits(.isHeader)
-                if !detail.isEmpty { Text(detail).font(.nx(.caption)).foregroundStyle(Theme.muted).lineLimit(1) }
+                if !detail.isEmpty { Text(detail).font(.nx(.caption)).foregroundStyle(Theme.titleMuted).lineLimit(1) }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             HStack(spacing: 8) { actions }.labelStyle(HeaderLabelStyle()).buttonStyle(HeaderButtonStyle()).dynamicTypeSize(...DynamicTypeSize.xxxLarge)
@@ -92,7 +92,7 @@ extension View {
     func floatingAction(_ title: String, icon: String, isShown: Bool, action: @escaping @MainActor () -> Void) -> some View {
         bottomBar {
             if isShown {
-                Button(title, icon: icon, action: action).buttonStyle(ActionStyle(tone: .scan, look: .solid)).controlSize(.large).accessibilityIdentifier("floatingAction")
+                Button(title, icon: icon, action: action).buttonStyle(ActionStyle(tone: .good, look: .solid)).controlSize(.large).accessibilityIdentifier("floatingAction")
                     .padding(.horizontal, 12).padding(.vertical, 8).background(Theme.panel).overlay(alignment: .top) { Theme.line.frame(height: 1) }
             }
         }

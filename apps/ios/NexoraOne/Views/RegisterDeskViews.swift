@@ -174,7 +174,7 @@ struct RegisterDesk: View {
             .multilineTextAlignment(.leading)
             .padding(.leading, 4).padding(.trailing, 16).padding(.vertical, 10)
             .foregroundStyle(Theme.ink)
-            .background(isMarked ? Theme.head : Color.clear)
+            .background(isMarked ? Theme.marked : Color.clear)
             .overlay(alignment: .leading) { if isMarked { Theme.accent.frame(width: 4) } }
             .overlay(alignment: .bottom) { Theme.line.frame(height: 1) }
             .contentShape(Rectangle())
@@ -214,7 +214,7 @@ struct RegisterDesk: View {
     private func payKey(_ method: CashMethod, icon: String) -> some View {
         Button { start(method) } label: {
             Label(L("cash.method.\(method.rawValue)"), icon: icon).labelStyle(.compact).font(.nx(.title2, .semibold)).foregroundStyle(Color.white)
-                .frame(maxWidth: .infinity, minHeight: 64).background(method == .cash ? Tone.good.fill : Tone.primary.fill, in: .rect(cornerRadius: Theme.corner)).contentShape(Rectangle())
+                .frame(maxWidth: .infinity, minHeight: 64).background(method == .cash ? Tone.good.fill : Tone.neutral.fill, in: .rect(cornerRadius: Theme.corner)).contentShape(Rectangle())
         }
         .buttonStyle(PressStyle()).disabled(current == nil || needsCustomer)
     }
@@ -237,7 +237,7 @@ struct RegisterDesk: View {
         ]) { pad.press($0) }
     }
     private var bar: some View {
-        HStack(spacing: 5) {
+        HStack(spacing: 0) {
             BarKey(title: L("cash.free"), icon: "square.and.pencil", tone: .primary, press: actions.free)
             BarKey(title: L("cash.discountLine"), icon: "percent", tone: .scan, press: { if let line { discount(line) } }).disabled(cart.lines.isEmpty)
             BarKey(title: L("cash.discountAll"), icon: "cart.badge.minus", tone: .scan, press: { discount(nil) }).disabled(cart.lines.isEmpty)
@@ -252,7 +252,7 @@ struct RegisterDesk: View {
                     Button(L("cash.abort"), role: .destructive) { pad.clear(); actions.abort() }
                 }
         }
-        .padding(6).background(Theme.panel)
+        .background { Theme.head.ignoresSafeArea(edges: .bottom) }
     }
     /// Was am Ziffernblock schon steht, wandert in das Rabatt-Blatt.
     private func discount(_ item: CashCart.Line?) {
@@ -289,13 +289,9 @@ struct RegisterDesk: View {
     }
 }
 
-/// Suche, Warengruppen als Tasten und darunter die Artikel mit dem Farbstreifen ihrer Gruppe
+/// Suche, Warengruppen als Tasten und darunter die Artikel als durchgehende Tafel
 private struct DeskGoods: View {
     private struct Wanted: Equatable { var text: String; var group: ObjectID? }
-    private static let tones = [
-        Theme.color(0x1557D0, dark: 0x85B2FF), Theme.color(0x0A8FB8, dark: 0x5CCBEA), Theme.color(0x5B5FD6, dark: 0xA6B0FF),
-        Theme.color(0x4A90E2, dark: 0x9CC7FF), Theme.color(0x0E7C86, dark: 0x5FD3D8), Theme.color(0x5E7FB0, dark: 0xB3C6E6),
-    ]
     @Environment(AppModel.self) private var model
     @Binding var search: String
     let isKeyboardUp: Bool
@@ -343,29 +339,22 @@ private struct DeskGoods: View {
     }
     private var tiles: some View {
         ScrollView {
-            Text(heading).font(.nx(.headline, .semibold)).foregroundStyle(Theme.title).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 12).padding(.top, 12)
+            Text(heading).font(.nx(.headline, .semibold)).foregroundStyle(Theme.ink).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 12).padding(.top, 12)
             if let found {
                 if found.isEmpty { Text(L("counter.nothing")).foregroundStyle(Theme.muted).padding(24) }
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 148), spacing: 6)], spacing: 6) { ForEach(found) { tile($0) } }.padding(.horizontal, 12).padding(.bottom, 12)
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 156), spacing: 0)], spacing: 0) { ForEach(found) { tile($0) } }.overlay(alignment: .top) { Theme.line.frame(height: 1) }
             } else { ProgressView().accessibilityLabel(L("state.loading")).padding(24) }
         }
         .frame(maxHeight: .infinity).background(Theme.page)
     }
-    private func tone(_ id: ObjectID?) -> Color {
-        guard let id, id != CashGroup.none, let place = groups.firstIndex(where: { $0.id == id }) else { return Theme.edge }
-        return Self.tones[place % Self.tones.count]
-    }
     private func groupKey(_ id: ObjectID?, name: String) -> some View {
         let isChosen = text.isEmpty && group == id
         return Button { search = ""; group = id } label: {
-            HStack(spacing: 8) {
-                Capsule().fill(isChosen ? Color.white : tone(id)).frame(width: 4, height: 20)
-                Text(name).font(.nx(.subheadline, .semibold)).lineLimit(2).multilineTextAlignment(.leading).minimumScaleFactor(0.8)
-                Spacer(minLength: 0)
-            }
+            Text(name).font(.nx(.subheadline, .semibold)).lineLimit(2).multilineTextAlignment(.center).minimumScaleFactor(0.8)
             .foregroundStyle(isChosen ? Color.white : Theme.ink)
             .padding(.horizontal, 10).frame(maxWidth: .infinity, minHeight: 46)
-            .background(isChosen ? Tone.primary.fill : Theme.strip, in: .rect(cornerRadius: Theme.corner))
+            .background(isChosen ? Tone.primary.fill : Theme.panel, in: .rect(cornerRadius: Theme.corner))
+            .overlay { if !isChosen { RoundedRectangle(cornerRadius: Theme.corner).strokeBorder(Theme.edge, lineWidth: 1) } }
             .contentShape(Rectangle())
         }
         .buttonStyle(PressStyle())
@@ -383,11 +372,10 @@ private struct DeskGoods: View {
                 Text(Format.euro(product.gross)).font(.nx(.title3, .semibold)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.7).frame(maxWidth: .infinity, alignment: .trailing)
             }
             .foregroundStyle(Theme.ink)
-            .padding(.leading, 14).padding(.trailing, 10).padding(.vertical, 10).frame(maxWidth: .infinity, minHeight: 112, alignment: .leading)
+            .padding(.horizontal, 12).padding(.vertical, 10).frame(maxWidth: .infinity, minHeight: 112, alignment: .leading)
             .background(Theme.panel)
-            .overlay(alignment: .leading) { tone(product.groupId).frame(width: 4) }
-            .clipShape(.rect(cornerRadius: Theme.corner))
-            .overlay { RoundedRectangle(cornerRadius: Theme.corner).strokeBorder(Theme.line, lineWidth: 1).allowsHitTesting(false) }
+            .overlay(alignment: .trailing) { Theme.line.frame(width: 1) }
+            .overlay(alignment: .bottom) { Theme.line.frame(height: 1) }
             .contentShape(Rectangle())
         }
         .buttonStyle(PressStyle())
@@ -436,19 +424,21 @@ struct DeskKeypad: View {
     let digit: @MainActor (String) -> Void
 
     var body: some View {
-        VStack(spacing: 6) {
-            if !top.isEmpty { HStack(spacing: 6) { ForEach(top) { function($0) } } }
+        VStack(spacing: 1) {
+            if !top.isEmpty { HStack(spacing: 1) { ForEach(top) { function($0) } } }
             ForEach(Self.rows.indices, id: \.self) { index in
-                HStack(spacing: 6) {
+                HStack(spacing: 1) {
                     ForEach(Self.rows[index], id: \.self) { figure($0) }
                     if side.indices.contains(index) { function(side[index]) }
                 }
             }
         }
+        // Ein Block mit feinen Fugen statt einzelner Tasten
+        .padding(1).background(Theme.edge.opacity(0.6)).clipShape(.rect(cornerRadius: Theme.corner))
     }
     private func figure(_ text: String) -> some View {
         Button { digit(text) } label: {
-            Text(text).font(.nx(.title2, .semibold)).foregroundStyle(Theme.ink).frame(maxWidth: .infinity, minHeight: height).background(Theme.panel, in: .rect(cornerRadius: Theme.corner)).overlay { RoundedRectangle(cornerRadius: Theme.corner).strokeBorder(Theme.line, lineWidth: 1) }.contentShape(Rectangle())
+            Text(text).font(.nx(.title2, .semibold)).foregroundStyle(Theme.ink).frame(maxWidth: .infinity, minHeight: height).background(Theme.panel).contentShape(Rectangle())
         }
         .buttonStyle(PressStyle())
         .accessibilityLabel(text == "," ? L("cash.key.comma") : text)
@@ -457,9 +447,9 @@ struct DeskKeypad: View {
     private func function(_ key: DeskKey) -> some View {
         Button { key.press() } label: {
             Group { if let icon = key.icon { Symbol(icon) } else { Text(key.text).lineLimit(1).minimumScaleFactor(0.7) } }
-                .font(.nx(.headline, .semibold)).foregroundStyle(key.tone == .neutral ? Theme.ink : key.tone.ink).frame(maxWidth: .infinity, minHeight: height).background(key.tone == .neutral ? Theme.marked : key.tone.ink.opacity(0.14), in: .rect(cornerRadius: Theme.corner)).contentShape(Rectangle())
+                .font(.nx(.headline, .semibold)).foregroundStyle(key.isOff ? Theme.edge : key.tone.ink).frame(maxWidth: .infinity, minHeight: height).background(Theme.strip).contentShape(Rectangle())
         }
-        .buttonStyle(PressStyle()).disabled(key.isOff)
+        .buttonStyle(PressStyle(dims: false)).disabled(key.isOff)
         .accessibilityLabel(key.name ?? key.text)
         .accessibilityIdentifier("\(prefix).\(key.id)")
     }
@@ -473,7 +463,7 @@ private struct BarKey: View {
     var body: some View {
         Button { press() } label: {
             VStack(spacing: 4) { Symbol(icon, size: 22); Text(title).font(.nx(.caption, .semibold)).lineLimit(2).multilineTextAlignment(.center).minimumScaleFactor(0.8) }
-                .foregroundStyle(tone == .neutral ? Theme.ink : tone.ink).padding(.horizontal, 4).frame(maxWidth: .infinity, minHeight: 60).background(tone == .neutral ? Theme.marked.opacity(0.6) : tone.ink.opacity(0.1), in: .rect(cornerRadius: Theme.corner)).contentShape(Rectangle())
+                .foregroundStyle(Color.white).padding(.horizontal, 4).frame(maxWidth: .infinity, minHeight: 66).background(tone == .bad ? Tone.bad.fill : Color.clear).overlay(alignment: .trailing) { Color.white.opacity(0.16).frame(width: 1) }.contentShape(Rectangle())
         }
         .buttonStyle(PressStyle())
         .accessibilityLabel(title)
@@ -483,7 +473,8 @@ private struct BarKey: View {
 /// Flächige Taste: gedrückt dunkler, gesperrt blass
 struct PressStyle: ButtonStyle {
     @Environment(\.isEnabled) private var isEnabled
+    var dims = true
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label.brightness(configuration.isPressed ? -0.12 : 0).opacity(isEnabled ? 1 : 0.4)
+        configuration.label.brightness(configuration.isPressed ? -0.12 : 0).opacity(isEnabled || !dims ? 1 : 0.4)
     }
 }

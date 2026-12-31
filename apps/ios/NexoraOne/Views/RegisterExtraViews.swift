@@ -91,7 +91,7 @@ struct CashDiscountView: View {
     private func quick(_ percent: String) -> some View {
         Button { take(.percent(percent)) } label: {
             Text("\(percent) %").font(.nx(.title3, .semibold)).monospacedDigit().foregroundStyle(Theme.ink).frame(maxWidth: .infinity, minHeight: 56)
-                .background(Theme.panel, in: .rect(cornerRadius: Theme.corner)).overlay(RoundedRectangle(cornerRadius: Theme.corner).strokeBorder(Theme.wait, lineWidth: 1.5)).contentShape(Rectangle())
+                .background(Theme.panel, in: .rect(cornerRadius: Theme.corner)).overlay(RoundedRectangle(cornerRadius: Theme.corner).strokeBorder(Theme.edge, lineWidth: 1)).contentShape(Rectangle())
         }
         .buttonStyle(PressStyle()).accessibilityIdentifier("discount.quick.\(percent)")
     }

@@ -42,7 +42,7 @@ struct ScanHubView: View {
         let may = { (p: String) in model.workspace?.snapshot.may(p) == true }
         Page {
             Card {
-                Button(L("scan.action"), icon: "qrcode.viewfinder") { isScanning = true }.prominent(.scan).controlSize(.large)
+                Button(L("scan.action"), icon: "qrcode.viewfinder") { isScanning = true }.prominent().controlSize(.large)
                 CodeField(text: $manual) { text in if let code = ScannedCode(text) { Task { await open(code) } } }
                 if isWorking { ProgressView().accessibilityLabel(L("state.loading")) }
             } footer: { Text(L("scan.hint")) }
