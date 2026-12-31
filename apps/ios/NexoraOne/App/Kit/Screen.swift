@@ -133,12 +133,12 @@ private struct SheetActions: ViewModifier {
             VStack(spacing: 0) {
                 HStack(spacing: 12) {
                     Text(title).font(.nx(.headline, .semibold)).lineLimit(2).minimumScaleFactor(0.8).frame(maxWidth: .infinity, alignment: .leading).accessibilityAddTraits(.isHeader)
-                    Button(L("action.cancel")) { model.notice = nil; dismiss() }.buttonStyle(HeaderButtonStyle()).dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                    Button(L("action.cancel")) { model.notice = nil; dismiss() }.buttonStyle(HeaderButtonStyle()).layoutPriority(1).dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                     Button(confirm) {
                         isRunning = true
                         Task { await action(); isRunning = false }
                     }
-                    .buttonStyle(HeaderButtonStyle(tone: tone)).disabled(isRunning || isBusy || !isValid).dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                    .buttonStyle(HeaderButtonStyle(tone: tone)).disabled(isRunning || isBusy || !isValid).layoutPriority(1).dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                 }
                 .foregroundStyle(Theme.title)
                 .padding(.horizontal, 12).padding(.vertical, 8)

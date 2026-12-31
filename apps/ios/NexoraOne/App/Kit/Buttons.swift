@@ -79,6 +79,7 @@ struct HeaderButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.nx(.subheadline, .semibold))
+            .lineLimit(1).minimumScaleFactor(0.8)
             .foregroundStyle(!isEnabled ? Theme.muted : tone == nil ? Theme.title : Color.white)
             .padding(.horizontal, 11)
             .frame(minWidth: 44, minHeight: 40)
