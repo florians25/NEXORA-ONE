@@ -98,8 +98,8 @@ test("Ticket: Warteschlange, Tag, Checkliste, Workaround, Unter-Ticket und Zusam
 
   const links = page.getByRole("button", { name: "Verknüpfung hinzufügen" }), child = unique("Kabel tauschen");
   await openSection(page, "Daten");
-  await links.click();
-  await page.getByRole("menuitem", { name: "Unter-Ticket anlegen" }).click();
+  // Rollt die Seite noch zum Abschnitt, schließt sich das Menü wieder
+  await expect(async () => { await links.click({ timeout: 3_000 }); await page.getByRole("menuitem", { name: "Unter-Ticket anlegen" }).click({ timeout: 3_000 }); }).toPass({ timeout: 20_000 });
   await dialog(page).getByRole("textbox", { name: "Betreff" }).fill(child);
   await dialog(page).getByRole("textbox", { name: "Beschreibung" }).fill("Ersatzkabel mitnehmen");
   await dialog(page).getByRole("button", { name: "Anlegen", exact: true }).click();

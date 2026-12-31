@@ -107,7 +107,7 @@ Zeiten (`/time/operations`, `/time-entries`) und Material (`/service-orders/{id}
 
 ## Einrichten und Bauen
 
-Voraussetzung: Mac mit Xcode 26.1 oder neuer (App-Symbol und Liquid Glass brauchen das SDK von iOS 26), die App selbst läuft ab iOS 17, für Geräte ein Apple-Entwicklerkonto.
+Voraussetzung: Mac mit Xcode 26.1 oder neuer (das App-Symbol braucht das SDK von iOS 26), die App selbst läuft ab iOS 18, für Geräte ein Apple-Entwicklerkonto.
 
 1. `apps/ios/Config/Local.xcconfig` anlegen (nicht im Repository):
 
@@ -131,14 +131,15 @@ Voraussetzung: Mac mit Xcode 26.1 oder neuer (App-Symbol und Liquid Glass brauch
 4. Datenschutzangaben ausfüllen; Grundlage ist `PrivacyInfo.xcprivacy` (Benutzer- und Gerätekennung, Fotos, Eingaben; kein Tracking). Der Betreiber prüft sie, ebenso die Angabe zur Verschlüsselung (nur die des Systems).
 5. Für die Prüfung durch Apple einen erreichbaren Testserver mit Testzugang angeben.
 
-## Darstellung ab iOS 26
+## Oberfläche
 
-Alle Fallunterscheidungen stehen in `NexoraOne/App/Glass.swift`; `scripts/check.py` lehnt eigene Flächen hinter Leisten an anderer Stelle ab.
+Die App zeichnet ihre Oberfläche selbst, im Stil eines ERP-Programms und auf jeder iOS-Version gleich ([ADR 0012](../adr/0012-eigene-oberflaeche-ios.md)). Die Bausteine stehen in `NexoraOne/App/Kit`; `scripts/check.py` lehnt Listen, Menüs, Auswahlfelder, Leisten und Symbole des Systems außerhalb davon ab.
 
-- Glas bekommt nur, was über dem Inhalt schwebt: Leisten, Meldungen, Scan-Knopf der Zähl- und Kommissionierlisten, Leiste des Leistungsnachweises. Listen und Formulare bleiben deckend und lesbar.
-- Der laufende Timer schwebt auf allen Reitern außer „Mein Tag" über der Reiterleiste, mit Pause und Beenden (ab iOS 26.1). Beim Blättern schrumpft die Reiterleiste.
-- Das App-Symbol liegt in Schichten als `AppIcon.icon` vor; Xcode erzeugt daraus auch die Bilder für ältere Systeme.
-- Transparenz und Kontrast richten sich nach den Bedienungshilfen des Geräts. iOS 17 und 18 behalten deckende Leisten.
+- **Aufbau einer Seite:** dunkle Kopfzeile mit Titel und Zurück, darunter bei Belegen die Funktionsleiste mit den häufigsten Handgriffen, dann Bereiche (Auftrag: Daten, Arbeit, Material, Fotos, Abschluss; Reparatur: Daten, Befund, Teile, Belege, Verlauf; Ticket: Daten, Nachrichten). Der Belegkopf zeigt Bezeichnung über Wert, Positionen stehen als Tabelle mit Nummer, Bezeichnung und Menge. Auf dem iPad liegen die Karten in zwei Spalten.
+- **Farben der Knöpfe** bedeuten überall dasselbe: Grün bestätigt und startet, Blau öffnet und erfasst, Rot beendet und löscht, Orange unterbricht, Türkis scannt und sucht, Violett druckt und zeigt Belege, Grau ist Nebensache. Dazu steht immer Text oder eine Bezeichnung für VoiceOver.
+- **Navigation:** iPhone mit Leiste unten, iPad mit Leiste links. Der laufende Timer steht außerhalb von „Mein Tag“ in einer eigenen Zeile mit Pause und Beenden.
+- **Schrift** IBM Plex Sans (SIL Open Font License, liegt bei), wächst mit der eingestellten Textgröße. **Symbole** aus IBM Carbon (Apache 2.0); neu erzeugen mit `node apps/ios/scripts/icons.mjs`.
+- **Vom System bleiben** Kamera und Scanner, Fotoauswahl, Teilen, Drucken, PDF-Anzeige, Tastatur, Anmeldefenster und Entsperren mit Gesicht oder Finger. Dafür gibt es keinen sicheren oder erlaubten Ersatz.
 
 ## Geprüft
 
@@ -162,6 +163,5 @@ Alle Fallunterscheidungen stehen in `NexoraOne/App/Glass.swift`; `scripts/check.
 - Übertragung nur bei geöffneter App; kein Hintergrundabgleich, keine Widgets
 - Geräte aus der Schnellerfassung gehören zu keinem Auftrag; am Auftrag selbst angelegte werden verknüpft
 - Die Dokumentkamera gibt es im Simulator nicht; Zuschneiden und Entzerren sind auf keinem Gerät geprüft. Der Oberflächentest nimmt ein Bild aus der Mediathek.
-- iPad: Zwei Spalten hat nur der Laden; die übrigen Bereiche nutzen dieselben Ansichten in größerer Breite
 - **Laden:** Oberfläche und `CounterUITests` sind geschrieben, aber noch nicht mit Xcode gebaut und nicht im Simulator gelaufen (Gruppe „laden“ in `ios.yml`). Drucken über „Teilen“ braucht einen AirPrint-Drucker und ist ungetestet; ob ein Etikettendrucker das Format 62 × 29 mm annimmt, hängt vom Gerät ab
 - Bewusst ohne Mikrofon und Standort: Diktat über die Systemtastatur, Route über Karten. Deshalb gibt es dafür auch keine Begründung in `Info.plist`.

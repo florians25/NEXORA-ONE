@@ -14,9 +14,11 @@ type Row = { ID: string } & Record<string, string>;
 async function onSite(tech: Desk, orderId: string) {
   const ago = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString();
   const activity = (await tech.get<{ value: Row[] }>(`${O}/ActivityTypes?$filter=Name eq 'Installation'`)).value[0]!.ID;
-  // Demodaten und frühere Läufe können den jüngsten Zeitraum schon belegen
-  const from = 600 + Math.floor(Math.random() * 50_000);
-  await tech.send("POST", `${R}/time-entries`, { id: randomUUID(), orderId, activityTypeId: activity, description: "Access Point eingerichtet", segments: [{ kind: "work", startedAt: ago(from), endedAt: ago(from - 60) }] });
+  // Demodaten und frühere Läufe können einen Zeitraum schon belegen: dann ein anderer
+  await expect(async () => {
+    const from = 600 + Math.floor(Math.random() * 40_000);
+    await tech.send("POST", `${R}/time-entries`, { id: randomUUID(), orderId, activityTypeId: activity, description: "Access Point eingerichtet", segments: [{ kind: "work", startedAt: ago(from), endedAt: ago(from - 60) }] });
+  }).toPass({ timeout: 20_000 });
   const act = async (action: string, target: string, data: object) => {
     const { version } = await tech.get<{ version: number }>(`${R}/mobile/snapshot`).then((s) => (s as unknown as { orders: { id: string; version: number }[] }).orders.find((o) => o.id === orderId)!);
     return tech.send<{ id: string; sha256: string }>("POST", `${R}/mobile/operations`, { id: randomUUID(), action, target, data, ifMatch: `W/"${version}"` });

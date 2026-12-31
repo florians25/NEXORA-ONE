@@ -102,6 +102,7 @@ export IBM_TELEMETRY_DISABLED=true
 | `apps/portal` | Kundenportal: React mit IBM Carbon ([ADR 0008](docs/adr/0008-carbon-im-kundenportal.md)) |
 | `apps/pos` | Kasse: React mit IBM Carbon ([ADR 0010](docs/adr/0010-kasse-mit-cloud-tse.md)) |
 | `apps/terminal` | DOS-Programm für die Konsole ([ADR 0011](docs/adr/0011-dos-programm.md)) |
+| `apps/ios` | App für iPhone und iPad: Swift mit eigener Oberfläche ([ADR 0012](docs/adr/0012-eigene-oberflaeche-ios.md)) |
 | `packages/ui` | gemeinsame Bausteine beider Oberflächen |
 | `packages/domain` | Rechtekatalog und fachliche Prüfregeln |
 | `packages/contracts` | erzeugte Verträge: OData-CSDL und OpenAPI |
