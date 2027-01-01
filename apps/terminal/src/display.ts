@@ -4,6 +4,7 @@ import { dirname, join } from "node:path";
 import type { App, View } from "./app.ts";
 import { configDir, loadConfig, saveConfig } from "./config.ts";
 import type { Key } from "./keys.ts";
+import { findScreen } from "./place.ts";
 import { chars, fit, type Screen, type Style } from "./screen.ts";
 
 // Kasse und Kundenanzeige sind zwei Programme desselben Benutzers auf einem Rechner. Die Kasse schreibt den Stand in eine Datei, die nur dieser
@@ -98,30 +99,52 @@ export class DisplayView implements View {
     shown.forEach((l, i) => { const style = i === shown.length - 1 ? K.strong : K.text; s.put(1, 1 + i, fit(l.count, count, "right"), style); s.put(from, 1 + i, fit(l.text, w - from - gross - 2), style); s.put(w - 1 - gross, 1 + i, fit(l.gross, gross, "right"), style); });
   }
 }
+// Die Anzeige hinterlässt ein Lebenszeichen: So merkt die Kasse, ob sie wirklich offen ist, und eine neue Anzeige löst die alte ab.
+const ALIVE = 25_000, alivePath = () => join(configDir(), "anzeige-offen.txt");
+const holder = () => { try { return readFileSync(alivePath(), "utf8"); } catch { return ""; } };
+export const displayOpen = (now = Date.now()): boolean => { try { return now - statSync(alivePath()).mtimeMs < ALIVE; } catch { return false; } };
+
 /** Liest zehnmal je Sekunde und zeichnet nur, wenn sich etwas geändert hat */
 export function runDisplay(app: App): () => void {
-  const view = new DisplayView(); let shown = "";
+  const view = new DisplayView(), me = `${process.pid}-${Date.now()}`; let shown = "", beat = 0;
+  const claim = () => { try { mkdirSync(configDir(), { recursive: true }); writeFileSync(alivePath(), me, { mode: 0o600 }); beat = Date.now(); } catch { /* ohne Lebenszeichen zeigt sie trotzdem */ } };
   // Ohne neuen Stand zählt noch die Uhrzeit auf der Anzeige
-  const look = () => { const changed = view.update(read()), now = TIME.format(view.now()); if (changed || now !== shown) { shown = now; app.draw(); } };
+  const look = () => {
+    if (Date.now() - beat > BEAT) { const other = holder(); if (beat && other && other !== me) return app.onQuit(); claim(); }
+    const changed = view.update(read()), now = TIME.format(view.now()); if (changed || now !== shown) { shown = now; app.draw(); }
+  };
   void app.open(view); look();
   const timer = setInterval(look, 100);
-  return () => clearInterval(timer);
+  return () => { clearInterval(timer); if (holder() === me) rmSync(alivePath(), { force: true }); };
 }
 
-let opened = false;
-/** Startet die Anzeige als eigenes Programm: auf dem zweiten Bildschirm, sonst in einem Fenster. Je Sitzung der Kasse einmal von selbst. */
-export function openDisplay(again = false): void {
-  if (opened && !again) return;
-  opened = true;
+/** Startet die Anzeige als eigenes Programm: auf dem zweiten Bildschirm, sonst in einem Fenster */
+export function openDisplay(): void {
   // Das fertige Programm ist eine Datei; aus den Quellen gehört das Startskript dazu
   const script = process.argv[1], own = script && /\.(ts|js|cjs|mjs)$/.test(script) && script !== process.execPath ? [...process.execArgv, script] : [];
-  const p = spawn(process.execPath, [...own, "--anzeige", "--fenster"], { detached: true, stdio: "ignore", windowsHide: true });
-  p.once("error", () => { opened = false; }); p.unref();
+  const p = spawn(process.execPath, [...own, "--anzeige", "--fenster"], { detached: true, stdio: "ignore" });
+  p.once("error", () => undefined); p.unref();
 }
+/** Mit der Kasse: öffnet sich von selbst, sobald ein zweiter Bildschirm angeschlossen ist, außer jemand hat es abgestellt */
+export async function autoDisplay(): Promise<void> {
+  const { displayAuto } = loadConfig();
+  if (displayAuto === false || displayOpen()) return;
+  if (displayAuto || (await findScreen())) openDisplay();
+}
+const ONE = "Windows meldet nur einen Bildschirm. Ist der zweite angeschlossen, Windows-Taste und P drücken und „Erweitern“ wählen. Zeigen beide Bildschirme dasselbe Bild, kann die Anzeige nicht auf den zweiten.";
 export async function chooseDisplay(app: App): Promise<void> {
-  const c = loadConfig(), to = await app.choose("Kundenanzeige", [
-    { label: "Jetzt öffnen", hint: "zweiter Bildschirm", value: "open" }, { label: c.displayAuto ? "Nicht mehr mit der Kasse öffnen" : "Immer mit der Kasse öffnen", value: "auto" },
+  const auto = loadConfig().displayAuto !== false, to = await app.choose("Kundenanzeige", [
+    { label: displayOpen() ? "Neu öffnen" : "Jetzt öffnen", hint: displayOpen() ? "ist offen" : "zweiter Bildschirm", value: "open" }, { label: auto ? "Nicht mehr mit der Kasse öffnen" : "Immer mit der Kasse öffnen", value: "auto" },
   ]);
-  if (to === "open") { openDisplay(true); app.say("Die Kundenanzeige wird geöffnet.", "good"); }
-  if (to === "auto") { saveConfig({ displayAuto: !c.displayAuto }); app.say(c.displayAuto ? "Die Anzeige öffnet sich nicht mehr von selbst." : "Die Anzeige öffnet sich künftig mit der Kasse.", "good"); }
+  if (to === "auto") { saveConfig({ displayAuto: !auto }); app.say(auto ? "Die Anzeige öffnet sich nicht mehr von selbst." : "Die Anzeige öffnet sich künftig mit der Kasse.", "good"); }
+  if (to !== "open") return;
+  app.say("Die Kundenanzeige wird geöffnet.");
+  const two = process.platform !== "win32" || (await findScreen());
+  if (!two && !(await app.confirm(`${ONE} Trotzdem in einem Fenster öffnen?`, "Öffnen"))) return;
+  const before = holder(); openDisplay();
+  const until = Date.now() + 40_000, wait = setInterval(() => {
+    if (holder() && holder() !== before) { clearInterval(wait); app.say("Die Kundenanzeige ist offen.", "good"); }
+    else if (Date.now() > until) { clearInterval(wait); app.say("Die Kundenanzeige ließ sich nicht öffnen. Bitte nexora-dos.exe --anzeige starten.", "bad"); }
+  }, 500);
+  wait.unref();
 }

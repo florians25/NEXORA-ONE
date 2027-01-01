@@ -6,6 +6,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { Api } from "../src/api.ts";
 import { App, FormView } from "../src/app.ts";
 import { Screen, S } from "../src/screen.ts";
+import { secondScreen } from "../src/place.ts";
 import { attachWindow, browsers, framer, inputs, windowArgs } from "../src/window.ts";
 
 const app = new App(new Api("http://127.0.0.1:1"));
@@ -65,6 +66,10 @@ describe("Eigenes Fenster", () => {
     const t = new Screen(80, 25); t.fill(0, 0, 80, 25, S.desk); t.put(3, 2, "Neu", S.strong);
     expect(f.frame(t)).toEqual({ runs: [[3, 2, "Neu", 14, 1]], cursor: null });
     f.reset(); expect(f.frame(t)).toMatchObject({ width: 80 });
+  });
+  it("erkennt den zweiten Bildschirm, auch links vom ersten", () => {
+    expect(secondScreen("True 0 0\r\nFalse -1024 120\r\n")).toEqual({ x: -1024, y: 120 });
+    expect(secondScreen("True 0 0\r\n")).toBeNull();
   });
   it("sucht Edge vor Chrome und gibt ihm ein eigenes Profil", () => {
     const list = browsers({ "ProgramFiles(x86)": "C:/P86", ProgramFiles: "C:/P" });

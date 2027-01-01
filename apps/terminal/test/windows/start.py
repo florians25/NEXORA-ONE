@@ -2,6 +2,7 @@
 import base64
 import ctypes
 import io
+import json
 import os
 import subprocess
 import sys
@@ -124,3 +125,26 @@ if second.crop(box()).tobytes() == third.crop(box()).tobytes():
 user.PostMessageW(handle, 0x0010, 0, 0)  # WM_CLOSE, wie das X am Fenster
 wait(lambda: not ours(), 15, "Fenster geschlossen")
 wait(lambda: not running(), 20, "Programm beendet")
+
+# Kundenanzeige: eigenes Programm, bildschirmfüllend, liest den Stand der Kasse. Hier gibt es nur einen Bildschirm, darum der Hauptbildschirm.
+folder = os.path.join(os.environ["NEXORA_CONFIG_DIR"], "Nexora")
+os.makedirs(folder, exist_ok=True)
+stand = {"state": "sale", "company": "Beispiel GmbH", "lines": [{"quantity": "2 Stück", "text": "Patchkabel 2 m", "gross": "9,80"}, {"quantity": "1 Stück", "text": "Toner schwarz", "gross": "79,90"}], "discount": "", "gross": "89,70", "given": "", "change": ""}
+with open(os.path.join(folder, "anzeige.json"), "w", encoding="utf-8") as f:
+    json.dump(stand, f)
+os.environ["NEXORA_ANZEIGE"] = "hauptbildschirm"
+os.startfile(exe, arguments="--anzeige")
+display = lambda: [w for w in ours() if "Kundenanzeige" in w[2]]
+wait(display, 90, "Kundenanzeige offen")
+handle = display()[0][0]
+full = (user.GetSystemMetrics(0), user.GetSystemMetrics(1))
+wait(lambda: box() == (0, 0) + full, 40, "Kundenanzeige füllt den Bildschirm")
+time.sleep(2)
+shown = picture("anzeige")
+amber = sum(1 for p in shown.resize((120, 80), 0).getdata() if p == (232, 150, 20))
+if amber < 200:
+    sys.exit(f"Die Kundenanzeige zeigt nichts: {amber}")
+if not os.path.exists(os.path.join(folder, "anzeige-offen.txt")):
+    sys.exit("Das Lebenszeichen der Anzeige fehlt")
+user.PostMessageW(handle, 0x0010, 0, 0)
+wait(lambda: not running(), 20, "Kundenanzeige beendet")

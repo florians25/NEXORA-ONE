@@ -11,7 +11,7 @@ import { notes, openRecord, type Fact, type RecordView } from "../record.ts";
 import { fit, S, type Screen, type Style } from "../screen.ts";
 import { bonTarget, openDrawer, printReceipt, setupBonPrinter } from "./bonprint.ts";
 import { ifMatch, positions } from "./common.ts";
-import { chooseDisplay, openDisplay } from "../display.ts";
+import { autoDisplay, chooseDisplay } from "../display.ts";
 import { intake, repairList } from "./repairs.ts";
 import { newPartner } from "./partners.ts";
 import { articleInfo, byGroup, CountView, lookup, orderCard, pickupCard, pickups, printOrder, printPickup, printShift, printSlip, printVoucher, purchases, shopOrders, shopPrices, slipCard, slips, voucherCard, vouchers, type Order, type Slip, type SlipItem, type Till } from "./shop.ts";
@@ -613,7 +613,7 @@ export async function openCash(app: App) {
     r = await app.run(async () => { await app.api.call("POST", `${C}/registers/${id}/open`); return app.api.get<Register>(`${C}/registers/${id}`); }, "Kasse geöffnet.");
     if (!r) return;
   }
-  if (loadConfig().displayAuto) openDisplay();
+  void autoDisplay();
   await app.open(new SaleView(r));
 }
 

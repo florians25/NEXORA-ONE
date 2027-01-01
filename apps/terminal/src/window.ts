@@ -1,4 +1,4 @@
-import { execFile, spawn } from "node:child_process";
+import { spawn } from "node:child_process";
 import { randomBytes, timingSafeEqual } from "node:crypto";
 import { existsSync } from "node:fs";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
@@ -9,6 +9,7 @@ import { asset, type Asset } from "./assets.ts";
 import { configDir, loadConfig, saveConfig } from "./config.ts";
 import { parseKeys, type Key } from "./keys.ts";
 import { COLORS, type Screen } from "./screen.ts";
+import { findScreen, place } from "./place.ts";
 import { drive, RGB } from "./tty.ts";
 
 // Eigenes Fenster statt Konsole. Das Programm malt sein Zeichenbild auf eine Seite, die nur dieser Rechner erreicht, und öffnet sie über Microsoft Edge
@@ -71,9 +72,6 @@ export const browsers = (env: Record<string, string | undefined> = process.env):
 export const windowArgs = (url: string, profile: string) => [`--app=${url}`, `--user-data-dir=${profile}`, "--no-first-run", "--no-default-browser-check", "--disable-extensions", "--disable-sync", "--disable-background-mode", "--disable-features=Translate,msSleepingTabs", "--window-size=1200,800"];
 /** Kundenanzeige: eigenes Profil, damit sie neben der Kasse läuft, auf dem zweiten Bildschirm ohne Rahmen */
 export const displayArgs = (url: string, profile: string, at: { x: number; y: number } | null) => [...windowArgs(url, profile).filter((a) => !a.startsWith("--window-size")), ...(at ? [`--window-position=${at.x},${at.y}`, "--start-fullscreen"] : ["--window-size=900,420"])];
-/** Der Bildschirm neben dem Hauptbildschirm; nur Windows nennt ihn */
-export const secondScreen = (out: string) => { const m = /^False (-?\d+) (-?\d+) *$/m.exec(out.replace(/\r/g, "")); return m ? { x: Number(m[1]), y: Number(m[2]) } : null; };
-const findScreen = (): Promise<{ x: number; y: number } | null> => new Promise((resolve) => { if (process.platform !== "win32") { resolve(null); return; } execFile("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", "Add-Type -AssemblyName System.Windows.Forms; [System.Windows.Forms.Screen]::AllScreens | ForEach-Object { \"$($_.Primary) $($_.Bounds.X) $($_.Bounds.Y)\" }"], { timeout: 15_000, windowsHide: true }, (e, out) => { resolve(e ? null : secondScreen(out)); }); });
 const start = (program: string, args: string[]) => { const p = spawn(program, args, { detached: true, stdio: "ignore" }); p.once("error", () => undefined); p.unref(); };
 /** Der gewöhnliche Browser, falls sich kein Programmfenster öffnen lässt */
 const plain = (url: string) => { if (process.platform === "win32") start(join(process.env.SystemRoot ?? "C:\\Windows", "System32", "rundll32.exe"), ["url.dll,FileProtocolHandler", url]); else start(process.platform === "darwin" ? "open" : "xdg-open", [url]); };
@@ -84,7 +82,10 @@ async function open(url: string, connected: () => boolean, customer: boolean) {
   const program = process.platform === "win32" ? browsers().find((p) => existsSync(p)) : undefined;
   if (!program) return plain(url);
   const home = process.env.LOCALAPPDATA ? join(process.env.LOCALAPPDATA, "Nexora") : configDir();
-  start(program, customer ? displayArgs(url, join(home, "Anzeige"), await findScreen()) : windowArgs(url, join(home, "Fenster")));
+  // Für Prüfungen an einem Rechner mit nur einem Bildschirm
+  const primary = process.env.NEXORA_ANZEIGE === "hauptbildschirm", at = customer ? (primary ? { x: 0, y: 0 } : await findScreen()) : null;
+  start(program, customer ? displayArgs(url, join(home, "Anzeige"), at) : windowArgs(url, join(home, "Fenster")));
+  if (at) void place(primary);
   setTimeout(() => { if (!connected()) plain(url); }, 25_000).unref();
 }
 

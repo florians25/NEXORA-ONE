@@ -67,6 +67,8 @@ Einrichtung und Auswertungen bleiben der Weboberfläche vorbehalten. Dokumente l
 
 Ein Textbild in Bernstein auf Schwarz mit 40 Zeichen je Zeile, gedacht für einen kleinen zweiten Bildschirm (etwa 10 Zoll). Oben die Firma, darunter laufen die Artikel durch, unten Rabatt, Gutschein, Summe, Gegeben und Rückgeld, danach „Vielen Dank“. Ohne QR-Code.
 
+Ist ein zweiter Bildschirm angeschlossen, öffnet sie sich dort mit der Kasse von selbst; abstellen und von Hand öffnen unter „Kasse“ → „Kundenanzeige“. Windows muss die Bildschirme **erweitern** (Windows-Taste und P), nicht duplizieren: Sonst meldet es nur einen, und das Programm sagt das. Die Tasten bleiben bei der Kasse.
+
 Sie braucht keine Anmeldung und zeigt nie Kundendaten. Kasse und Anzeige laufen am selben Rechner unter demselben Windows-Benutzer; die Reihenfolge beim Starten ist egal. Ist die Kasse gesperrt, geschlossen oder abgestürzt, steht dort nur noch die Firma und „Diese Kasse ist geschlossen“, nach einem Absturz spätestens nach 40 Sekunden ([ADR 0011](../adr/0011-dos-programm.md)).
 
 ## Drucken
