@@ -44,12 +44,12 @@ export const salesModel: Model = {
   },
   Products: {
     name: "Products", type: "Product", table: "product", versioned: true, permissions: products,
-    search: ["Number", "PreviousNumber", "Name", "Manufacturer", "ManufacturerNumber", "Gtin"], defaultOrder: "Name",
+    search: ["Number", "PreviousNumber", "Name", "Manufacturer", "ManufacturerNumber", "Gtin", "Plu"], defaultOrder: "Name",
     properties: {
       ...id, Number: text("number", 20, computed), PreviousNumber: text("previous_number", 50, computed), Kind: text("kind", 10), MaterialType: text("material_type", 10), Name: text("name", 200), Description: text("description", 5000), InternalNote: text("internal_note", 5000, cost),
       GroupID: guid("group_id", nullable), Unit: text("unit", 20), UnitCode: text("unit_code", 3), TaxClass: text("tax_class", 10),
       SalesPrice: decimal("sales_price", 4), PurchasePrice: decimal("purchase_price", 4, { ...nullable, ...cost }),
-      Manufacturer: text("manufacturer", 100), ManufacturerNumber: text("manufacturer_number", 100), Gtin: text("gtin", 14, nullable),
+      Manufacturer: text("manufacturer", 100), ManufacturerNumber: text("manufacturer_number", 100), Gtin: text("gtin", 14, nullable), Plu: text("plu", 5, nullable),
       Stocked: flag("stocked"), Construction: flag("construction"), ReverseChargeGoods: flag("reverse_charge_goods"), Tracking: text("tracking", 10), Active: flag("active"), ForShop: flag("for_shop"), ForService: flag("for_service"),
       PlannedMinutes: int("planned_minutes", nullable), WarrantyMonths: int("warranty_months", nullable), PurchaseText: text("purchase_text", 2000, cost), Website: text("website", 500), NetWeight: decimal("net_weight", 3, nullable),
       OriginCountry: text("origin_country", 2, nullable), CustomsNumber: text("customs_number", 11, nullable), SuccessorID: guid("successor_id", nullable), ...stamps,
@@ -67,6 +67,9 @@ export const salesModel: Model = {
       }
       const issues = validateProduct(next);
       if (next.ForShop === false && next.ForService === false) issues.push({ field: "ForShop", code: "PRODUCT_USAGE" });
+      if (next.Plu === "") next.Plu = null;
+      if (next.Plu && !/^[1-9]\d{0,4}$/.test(String(next.Plu))) issues.push({ field: "Plu", code: "PLU_INVALID" });
+      else if (next.Plu && next.Plu !== before?.Plu && (await c.query("SELECT 1 FROM product WHERE plu = $1 AND id IS DISTINCT FROM $2", [next.Plu, before?.ID ?? null])).rowCount) issues.push({ field: "Plu", code: "PLU_TAKEN" });
       if (before && next.SuccessorID === before.ID) issues.push({ field: "SuccessorID", code: "INVALID_VALUE" });
       if (!issues.length && !before) next.Number = await nextNumber(c, "product");
       return issues;
@@ -74,10 +77,10 @@ export const salesModel: Model = {
   },
   /** Pflegeliste: Artikel mit Marge, Hauptlieferant und fehlenden Angaben */
   ProductList: {
-    name: "ProductList", type: "ProductListItem", table: "product_list", versioned: true, permissions: { read: "product.read" }, search: ["Number", "Name", "Manufacturer", "ManufacturerNumber", "Gtin", "MainSupplier"], defaultOrder: "Name",
+    name: "ProductList", type: "ProductListItem", table: "product_list", versioned: true, permissions: { read: "product.read" }, search: ["Number", "Name", "Manufacturer", "ManufacturerNumber", "Gtin", "Plu", "MainSupplier"], defaultOrder: "Name",
     properties: {
       ...id, Number: text("number", 20, computed), Kind: text("kind", 10, computed), Type: text("type", 10, computed), Name: text("name", 200, computed), Manufacturer: text("manufacturer", 100, computed), ManufacturerNumber: text("manufacturer_number", 100, computed),
-      Gtin: text("gtin", 14, { ...nullable, ...computed }), GroupID: guid("group_id", { ...nullable, ...computed }), GroupName: text("group_name", 100, { ...nullable, ...computed }), Unit: text("unit", 20, computed), TaxClass: text("tax_class", 10, computed),
+      Gtin: text("gtin", 14, { ...nullable, ...computed }), Plu: text("plu", 5, { ...nullable, ...computed }), GroupID: guid("group_id", { ...nullable, ...computed }), GroupName: text("group_name", 100, { ...nullable, ...computed }), Unit: text("unit", 20, computed), TaxClass: text("tax_class", 10, computed),
       SalesPrice: decimal("sales_price", 4, computed), PurchasePrice: decimal("purchase_price", 4, { ...nullable, ...computed, ...cost }), MarginPercent: decimal("margin_percent", 1, { ...nullable, ...computed, ...cost }),
       HourlyPrice: decimal("hourly_price", 2, { ...nullable, ...computed }), PlannedMinutes: int("planned_minutes", { ...nullable, ...computed }), Stocked: prop("stocked", "Edm.Boolean", computed), Active: prop("active", "Edm.Boolean", computed), ForShop: prop("for_shop", "Edm.Boolean", computed), ForService: prop("for_service", "Edm.Boolean", computed), NoSalesPrice: prop("no_sales_price", "Edm.Boolean", computed),
       MainSupplierID: guid("main_supplier_id", { ...nullable, ...computed, permission: "purchase.read" }), MainSupplier: text("main_supplier", 200, { ...nullable, ...computed, permission: "purchase.read" }), Suppliers: int("suppliers", { ...computed, permission: "purchase.read" }),

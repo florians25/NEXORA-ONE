@@ -37,7 +37,7 @@ Warteschlangen, Regeln, Major Incidents, Probleme, Changes, Statusseite, Service
 | Problem | Ursache, Workaround, bekannter Fehler; am Ticket erscheinen passende bekannte Fehler. Verknüpft mit Tickets, Geräten, Changes und Major Incidents. |
 | Change | Standard, Normal, Notfall; Risikomatrix mit Begründung aus der CMDB, Genehmigung, Pläne, Wartungsfenster und Sperrzeiten, Kalender mit Konflikthinweis, Durchführung, Prüfung. |
 | Statusseite | Dienste in Gruppen, Störungen mit Vorlagen und Nachbetrachtung, geplante Wartungen mit Kalender, Archiv nach Monaten, Updates, Abonnement in der Anwendung und auf Wunsch per E-Mail; auf Wunsch zusätzlich öffentlich ohne Anmeldung, siehe unten. |
-| Überwachung | Webseiten, Ports und Lebenszeichen fremder Anwendungen selbst prüfen; Verfügbarkeit, Ausfälle, auf Wunsch Ticket und Statusmeldung, siehe unten. |
+| Überwachung | Webseiten, Zertifikate, Ports, Mailserver, DNS, Lebenszeichen und Nexora selbst prüfen; Zentrale für alle Kunden; Verfügbarkeit, Ausfälle, auf Wunsch Ticket und Statusmeldung, siehe unten. |
 | Interne Fristen (OLA) | Ziel je Warteschlange für Übernahme und Abschluss, auf Wunsch je Priorität und mit eigener Geschäftszeit, Stand am Ticket, Hinweis bei Überschreitung in der Anwendung und per E-Mail (je Person abschaltbar), Auswertung je Team; siehe unten. |
 | Qualität | Fristerfüllung, Erstlösung, Wiedereröffnung, Rückstand und Bewertung nach Monat, Kunde oder Kategorie; Absprung in die Ticketliste, CSV. |
 | CMDB | Lizenzen mit Zuweisung und Über-/Unterlizenzierung, Ablaufliste und Ablaufwarnung, Gerätevorlagen, Geräteimport und -export als CSV. Inventar der Kunden: `docs/module/inventar.md`. |
@@ -91,6 +91,7 @@ Das Ticket ist das Anliegen des Kunden, Reparatur und Serviceauftrag sind die Ar
 | Lizenzen, Geräteimport / Ablaufliste, Export | `ci.write` / `ci.internal` |
 | Warteschlangen, Tags, Regeln, wiederkehrende Tickets, Nachfragen, Vorlagen, Matrix, Dienste, Ereignisquellen verwalten | `tenant.write` |
 | Öffentliche Statusseite schalten, Adresse erneuern / Adresse sehen | `tenant.write` / `ticket.internal` |
+| Zentrale sehen / alle Prüfungen jetzt ausführen | `ticket.internal` / `ticket.write` |
 | Gruppen und Vorlagen der Statusseite pflegen, E-Mail-Abonnenten sehen und austragen | `tenant.write` |
 | Nachbetrachtung schreiben / Monatsbericht Verfügbarkeit | `ticket.write` / `ticket.internal` |
 | Überwachung einrichten, sofort prüfen / sehen | `tenant.write` / `ticket.internal`; Kunden sehen nur die Verfügbarkeit ihrer Dienste |
@@ -122,6 +123,8 @@ Die Datenbank gibt externen Benutzern aus den internen Tabellen keine Zeile hera
 
 Kundenportal und öffentliche Seite zeigen dasselbe Gerüst aus `status-view.ts`; der Unterschied liegt allein darin, welche Dienste und Meldungen jemand sehen darf.
 
+- **Stand:** der schlechtere Wert aus Statusmeldungen und Prüfungen. Der Haken „Stand aus Prüfungen“ am Dienst schaltet den Einfluss der Prüfungen ab.
+- **Kopf:** Gesamtlage, Verfügbarkeit, Dienste in Betrieb, Störungen und ihre mittlere Dauer in 90 Tagen; darunter Suche, Filter und die letzten 14 Tage.
 - **Gruppen:** Unter *Statusseite → Einrichtung* anlegen; Reihenfolge der Gruppen und der Dienste darin ist frei. Leser klappen Gruppen zu, eine Gruppe mit Störung bleibt offen. Wird eine Gruppe gelöscht, stehen ihre Dienste ohne Gruppe da.
 - **Dienst im Einzelnen:** Verfügbarkeit für 24 Stunden, 7, 30 und 90 Tage; ein Klick zeigt Ausfälle und Meldungen der letzten 90 Tage. Antwortzeiten erscheinen nur bei Prüfungen mit dem Haken „Antwortzeiten auf der Statusseite zeigen“, höchstens 7 Tage zurück. Zeit ohne Messung heißt „keine Daten“.
 - **Archiv:** alle abgeschlossenen Meldungen nach Monaten in Europe/Berlin mit Dauer.
@@ -131,12 +134,22 @@ Kundenportal und öffentliche Seite zeigen dasselbe Gerüst aus `status-view.ts`
 - **Monatsbericht:** *Überwachung → Monatsbericht* liefert Verfügbarkeit, Ausfallzeit und Ausfälle je Prüfung als CSV, für alle oder einen Kunden. Er enthält nur Prüfungen, die es noch gibt.
 - **Aufrufe:** `components/<ID>`, `history?month=JJJJ-MM`, `calendar`, `events/<ID>/calendar` unter `/api/v1/portal/status` und `/api/v1/public/status/<Schlüssel>`.
 
+## Zentrale
+
+*Statusseite → Zentrale* zeigt dem Team die ganze Lage und lädt sich jede Minute neu: Kennzahlen, offene Probleme mit Ticket, alle Kunden und eigenen Anwendungen, laufende Meldungen, letzte Ereignisse. Den Zustand von Nexora selbst sieht nur, wer `system.read` hat. Code: `status-center.ts`, Aufruf `GET /api/v1/itsm/status-center`.
+
+- **Alle jetzt prüfen** stellt jede laufende Prüfung sofort an, höchstens dreimal je Minute.
+- **Großanzeige** füllt den Bildschirm, etwa für einen Monitor im Büro.
+- Im Wartungsfenster und bei pausierten Prüfungen entsteht kein Problem. „Messung überfällig“ heißt: Nexora hat länger nicht gemessen als vorgesehen.
+
 ## Öffentliche Statusseite
 
 Ab Werk aus. Unter „Statusseite“ einschalten; die Adresse erscheint dort und lässt sich kopieren und erneuern. Beim Erneuern gilt die alte Adresse sofort nicht mehr, beim Ausschalten bleibt sie für später erhalten.
 
 - **Inhalt:** nur Dienste und Meldungen mit dem Haken für die öffentliche Statusseite; Abgeschlossenes steht im Archiv. Entwürfe, Meldungen für einzelne Kunden und Dienste eines Kunden lassen sich nicht öffentlich machen; die Datenbank und die Abfrage prüfen das zusätzlich. Freitext prüft niemand: Mit einer Meldung werden alle ihre Texte öffentlich, auch frühere Updates.
-- **Adresse:** `https://<Adresse>/portal/#/status-page/<Schlüssel>`. Der Schlüssel hat 43 Zeichen und ist aus dem Serverschlüssel abgeleitet; gespeichert ist nur seine Prüfsumme. Ein neuer `APP_ENCRYPTION_KEY` macht die Adresse ungültig; dann einmal erneuern.
+- **Feste Adresse:** `https://<Kundenportal>/status`. Sie gehört je Installation einem Mandanten; ein zweiter bekommt `STATUS_ADDRESS_TAKEN`. Der Haken steht unter *Einrichtung*. Wer `/status` der internen Adresse aufruft, landet dort.
+- **Bild für die eigene Website:** `…/badge.svg` zeigt die Gesamtlage; die Seite bietet den fertigen Text zum Einbinden an.
+- **Adresse mit Schlüssel:** `https://<Adresse>/portal/#/status-page/<Schlüssel>`. Der Schlüssel hat 43 Zeichen und ist aus dem Serverschlüssel abgeleitet; gespeichert ist nur seine Prüfsumme. Ein neuer `APP_ENCRYPTION_KEY` macht die Adresse ungültig; dann einmal erneuern.
 - **Als Daten:** `GET /api/v1/public/status/<Schlüssel>` liefert dasselbe als JSON, höchstens 120 Abrufe je Minute und Absenderadresse. Zustände: `operational`, `maintenance`, `degraded`, `partial`, `major`.
 - **Atom-Feed und Wartungskalender:** `…/feed` und `…/calendar` (.ics) unter derselben Adresse; das Programm des Lesers fragt sie selbst ab.
 - **Per E-Mail:** Besucher tragen Adresse und Sprache ein und bestätigen über einen Link; jede Meldung hat einen Abmeldelink. Beides verlangt einen Klick auf der Seite, damit kein Virenscanner bestätigt oder abmeldet. Die Schaltfläche erscheint nur, wenn E-Mails wirklich versendet werden und nicht auf bestimmte Empfänger beschränkt sind. Die Antwort ist immer dieselbe und verrät nicht, ob eine Adresse bekannt ist. Grenzen: 5 Anfragen in 10 Minuten je Absenderadresse, eine Mail in 30 Minuten je Adresse, 100 je Stunde und 5000 Abonnenten je Mandant. Unbestätigtes wird nach zwei Tagen gelöscht, Abgemeldetes sofort. Links sind aus dem Serverschlüssel abgeleitet, gespeichert ist die Prüfsumme. Code: `status-mail.ts`.
@@ -149,10 +162,17 @@ Nexora prüft fremde Anwendungen selbst: *Statusseite → Überwachung → Prüf
 
 | Art | Was geprüft wird |
 | --- | --- |
-| Webseite oder Dienst (HTTP) | Erreichbar in der Zeitgrenze, Statuscode, auf Wunsch ein Text, der vorkommen muss oder nicht vorkommen darf, gültiges Zertifikat |
+| Webseite oder Dienst (HTTP) | Erreichbar in der Zeitgrenze, Statuscode, auf Wunsch ein Text, der vorkommen muss oder nicht vorkommen darf, gültiges Zertifikat, auf Wunsch der Wert eines JSON-Felds, etwa `status` = `ok` |
+| Zertifikat (TLS) | Verbindung zu `name:port` mit gültigem Zertifikat; warnt vor dem Ablauf |
+| Mailserver | Begrüßung von SMTP, IMAP oder POP3; auf 465, 993 und 995 gleich verschlüsselt |
+| DNS-Eintrag | A, AAAA, CNAME, MX, NS oder TXT ist vorhanden oder hat den erwarteten Wert |
+| Nexora selbst | Anwendung mit Hintergrunddienst, Mailversand oder Sicherung mit Speicherplatz; verlangt `system.read` |
 | Offener Port (TCP) | Verbindung zu `name:port` kommt zustande |
 | Lebenszeichen | Die fremde Aufgabe, etwa eine Sicherung, ruft am Ende eine geheime Adresse auf. Bleibt der Aufruf länger aus als Abstand und Kulanz, gilt das als Ausfall. |
 
+Kein Ping: Der verlangt besondere Rechte im Server. Eine Portprüfung sagt mehr aus.
+
+- **Anwendung aufnehmen:** Adresse eingeben; Nexora schlägt Prüfungen für Webseite, Zertifikat, Namensauflösung und Mailempfang vor und probiert jede einmal aus. Geprüft wird nur die eingegebene Adresse, es wird nicht nach weiteren Diensten gesucht. Dienst und Prüfungen entstehen in einem Schritt (`/monitors/suggest`, `/monitors/bundle`).
 - **Ausfall:** erst nach der eingestellten Zahl von Fehlversuchen (Vorgabe zwei). Das Team bekommt einen Hinweis in der Anwendung. Mit Kunde entsteht auf Wunsch ein Ticket, mit Dienst eine Statusmeldung: öffentlich nur bei öffentlichem Dienst, beim Dienst eines Kunden nur für ihn. Mehrere Prüfungen eines Dienstes teilen sich eine Meldung.
 - **Erholung:** Ausfall und Statusmeldung enden von selbst. Das Ticket wird gelöst, wenn niemand zugewiesen ist, sonst bekommt es eine interne Notiz. Kehrt der Ausfall binnen einer Stunde zurück, lebt dasselbe Ticket wieder auf.
 - **Kein Ticket** entsteht bei gesperrtem oder archiviertem Kunden; der Ausfall nennt das.
@@ -256,7 +276,7 @@ Quellen im eigenen Format unterschreiben wie oben, die übrigen senden nur den S
 - Automatische Inventarisierung (kein Durchsuchen von Netzen) und Abgleich von Lizenzen mit Herstellern.
 - Zertifikate fragt nur die Überwachung ab; Ablaufdaten im Inventar und Domains werden weiter von Hand oder per Import gepflegt.
 - Überwachung: Ping, DNS, Anmeldung mit Zugangsdaten oder eigenen Kopfzeilen, Messung von mehreren Standorten und Hinweise per E-Mail oder SMS. Fällt die eigene Internetleitung aus, gelten alle Ziele als ausgefallen.
-- Der Zustand eines Dienstes auf der Statusseite folgt den Statusmeldungen. Ohne „Störung automatisch veröffentlichen“ zeigt nur die Leiste einen Ausfall.
+- Die Statusseite läuft auf demselben Server wie Nexora. Fällt dieser ganz aus, ist auch sie nicht erreichbar.
 - Vertragsdeckung am Ticket kommt aus dem Vertragsmodul.
 
 ## Telefonanlage anbinden

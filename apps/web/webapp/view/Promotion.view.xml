@@ -1,0 +1,62 @@
+<mvc:View controllerName="nexora.web.controller.Promotion" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:core="sap.ui.core" xmlns:f="sap.f" xmlns:form="sap.ui.layout.form">
+	<f:DynamicPage id="page" class="rcPage erpPage" backgroundDesign="Standard" preserveHeaderStateOnScroll="false" visible="{= ${d>/state} === 'ready' }">
+		<f:title><f:DynamicPageTitle>
+			<f:breadcrumbs><Breadcrumbs><Link text="{i18n>promo.nav}" press=".onNavBack"/></Breadcrumbs></f:breadcrumbs>
+			<f:heading><HBox renderType="Bare" alignItems="Center" class="tkTitle"><Avatar src="sap-icon://tag" displaySize="Custom" customDisplaySize="2rem" displayShape="Square" backgroundColor="Accent6" decorative="true"/><Title id="title" text="{d>/title}" level="H1" wrapping="true"/></HBox></f:heading>
+			<f:snappedContent><ObjectStatus text="{d>/statusText}" state="{d>/statusState}"/></f:snappedContent>
+			<f:actions>
+				<Button id="release" text="{i18n>promo.release}" type="Emphasized" press=".onRelease" enabled="{= ${d>/items/length} > 0 }" visible="{= !!${d>/edit} }"/>
+				<Button id="end" text="{= ${d>/status} === 'planned' ? ${i18n>promo.withdraw} : ${i18n>promo.end} }" press=".onEnd" visible="{= !!${d>/manage} &amp;&amp; ( ${d>/status} === 'active' || ${d>/status} === 'planned' ) }"/>
+				<Button id="edit" text="{i18n>edit}" press=".onEdit" visible="{= !!${d>/manage} }"/>
+				<Button id="ownScanList" text="{i18n>promo.scanList}" press=".onOwnScanList" visible="{= ${d>/items/length} > 0 }"/>
+				<Button id="labels" text="{i18n>promo.labels}" press=".onLabels" visible="{= ${d>/status} === 'active' }"/>
+				<Button id="copy" text="{i18n>promo.copy}" press=".onCopy" visible="{= !!${d>/manage} }"/>
+				<Button id="delete" text="{i18n>delete}" type="Transparent" press=".onDelete" visible="{= !!${d>/edit} }"/>
+			</f:actions>
+		</f:DynamicPageTitle></f:title>
+		<f:header><f:DynamicPageHeader pinnable="false">
+			<FlexBox wrap="Wrap" class="nxTiles nxFacts">
+				<ObjectStatus title="{i18n>promo.span}" text="{d>/span}"/>
+				<ObjectStatus title="{i18n>promo.items}" text="{d>/count}"/>
+				<ObjectStatus class="rcBig" title="{i18n>status}" text="{d>/statusText}" state="{d>/statusState}"/>
+			</FlexBox>
+		</f:DynamicPageHeader></f:header>
+		<f:content><VBox renderType="Bare" class="nxWorkHost"><VBox renderType="Bare" class="nxWork">
+			<VBox id="main" renderType="Bare" class="nxStack nxWorkMain">
+				<VBox id="infoCard" renderType="Bare" class="nxCard"><Title text="{i18n>mb.info}" level="H2"/>
+					<form:SimpleForm layout="ResponsiveGridLayout" labelSpanXL="4" labelSpanL="4" labelSpanM="4" labelSpanS="5" columnsXL="2" columnsL="2" columnsM="1" backgroundDesign="Transparent" ariaLabelledBy="title">
+						<Label text="{i18n>promo.createdBy}"/><Text text="{d>/createdBy}"/>
+						<Label text="{i18n>promo.releasedBy}"/><Text text="{d>/releasedText}"/>
+						<Label text="{i18n>promo.note}"/><Text text="{= ${d>/note} || '–' }" renderWhitespace="true"/>
+					</form:SimpleForm>
+				</VBox>
+				<VBox renderType="Bare" class="nxCard" visible="{= !!${d>/edit} }">
+					<FlexBox wrap="Wrap" alignItems="End" class="nxTiles nxFilterBar">
+						<VBox><Label text="{i18n>promo.item}" labelFor="code"/><Input id="code" value="{add>/code}" width="20rem" placeholder="{i18n>promo.codeHint}" showSuggestion="true" startSuggestion="2" filterSuggests="false" suggest=".onSuggest" suggestionItemSelected=".onSuggested" liveChange=".onTyped" submit=".onAdd" suggestionItems="{path: 'add>/products', templateShareable: false}"><core:ListItem key="{add>id}" text="{add>name}" additionalText="{add>number}"/></Input></VBox>
+						<VBox><Label text="{i18n>promo.kind}" labelFor="kind"/><Select id="kind" selectedKey="{add>/kind}" width="11rem"><core:Item key="percent" text="{i18n>promo.percent}"/><core:Item key="gross" text="{i18n>promo.price}"/></Select></VBox>
+						<VBox><Label text="{= ${add>/kind} === 'gross' ? ${i18n>promo.price} : ${i18n>promo.percent} }" labelFor="value"/><Input id="value" value="{add>/value}" width="7rem" textAlign="End" submit=".onAdd" description="{= ${add>/kind} === 'gross' ? '€' : '%' }" fieldWidth="75%"/></VBox>
+						<VBox visible="{= ${add>/kind} === 'percent' }"><Label text="{i18n>promo.ending}" labelFor="ending"/><Select id="ending" selectedKey="{add>/ending}" width="9rem"><core:Item key="" text="{i18n>promo.ending.none}"/><core:Item key="99" text=",99"/><core:Item key="95" text=",95"/><core:Item key="90" text=",90"/><core:Item key="00" text=",00"/></Select></VBox>
+						<Button id="add" text="{i18n>promo.add}" press=".onAdd"/>
+						<Button id="addGroup" text="{i18n>promo.addGroup}" type="Transparent" press=".onAddGroup"/>
+					</FlexBox>
+				</VBox>
+				<Table id="items" autoPopinMode="true" contextualWidth="Auto" growing="true" growingThreshold="100" noDataText="{i18n>promo.noItems}" ariaLabelledBy="itemsTitle" items="{path: 'd>/items', templateShareable: false}">
+					<headerToolbar><OverflowToolbar><Title id="itemsTitle" text="{i18n>promo.items} ({d>/items/length})" level="H2"/></OverflowToolbar></headerToolbar>
+					<columns>
+						<Column importance="High"><Text text="{i18n>promo.item}"/></Column><Column importance="High" width="8rem" hAlign="End"><Text text="{i18n>promo.price}"/></Column><Column importance="Medium" width="8rem" hAlign="End"><Text text="{i18n>promo.regular}"/></Column>
+						<Column importance="Medium" width="6rem" hAlign="End"><Text text="{i18n>promo.percent}"/></Column><Column importance="Medium" width="9rem" hAlign="End"><Text text="{i18n>promo.lowest}"/></Column><Column importance="Low" width="9rem" hAlign="End"><Text text="{i18n>promo.stockPlanned}"/></Column>
+						<Column importance="High" width="6rem" hAlign="End" visible="{= !!${d>/edit} }"><core:InvisibleText text="{i18n>promo.actions}"/></Column>
+					</columns>
+					<items><ColumnListItem>
+						<VBox><ObjectIdentifier title="{d>name}" text="{d>numbers}"/><ObjectStatus text="{d>hint}" state="Warning" icon="sap-icon://alert" visible="{= !!${d>hint} }"/></VBox>
+						<ObjectNumber number="{path: 'd>gross', formatter: '.sf.price'}"/><Text text="{path: 'd>regular', formatter: '.sf.price'}"/><Text text="{d>percentText}"/><Text text="{path: 'd>lowest', formatter: '.sf.price'}"/><Text text="{d>stockText}"/>
+						<HBox justifyContent="End"><Button icon="sap-icon://edit" type="Transparent" tooltip="{i18n>edit}: {d>name}" press=".onItem"/><Button icon="sap-icon://delete" type="Transparent" tooltip="{i18n>delete}: {d>name}" press=".onRemove"/></HBox>
+					</ColumnListItem></items>
+				</Table>
+				<VBox id="reportHost" renderType="Bare" visible="{= !!${d>/reported} }"/>
+			</VBox>
+		</VBox></VBox></f:content>
+	</f:DynamicPage>
+	<BusyIndicator visible="{= ${d>/state} === 'loading' }" class="sapUiLargeMargin"/>
+	<IllustratedMessage visible="{= ${d>/state} === 'missing' }" illustrationType="sapIllus-PageNotFound" title="{i18n>notFoundTitle}" description="{i18n>notFoundText}"/>
+</mvc:View>

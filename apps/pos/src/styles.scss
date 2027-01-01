@@ -143,3 +143,11 @@ button.pos-person { border: 0; background: none; cursor: pointer; block-size: 3r
   html:has(.pos-print), body:has(> .pos-print) { background: #fff; margin: 0; block-size: auto; }
   .pos-print { position: static; .pos-bon { inline-size: 80mm; padding: 2mm 4mm; } }
 }
+
+/* Aktionen: Kopfaktionen und die Zeile zum Aufnehmen von Artikeln */
+.pos-actions { display: flex; flex-wrap: wrap; align-items: center; gap: $spacing-03; }
+.pos-addbar { display: flex; flex-direction: column; gap: $spacing-05; padding: $spacing-05; background: $layer-01; }
+.pos-addline { display: flex; flex-wrap: wrap; align-items: flex-end; gap: $spacing-05; > * { flex: 0 1 11rem; } > :first-child { flex: 1 1 20rem; max-inline-size: 32rem; } > .cds--btn { flex: 0 0 auto; } }
+.pos-nowrap { white-space: nowrap; }
+.pos-table tfoot th { border-block-start: 1px solid $border-strong-01; }
+.pos-table .pos-warn { color: $text-error; }

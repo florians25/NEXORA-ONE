@@ -77,7 +77,7 @@ export const serialsAt = async (app: App, productId: string, locationId?: string
 export interface Position { position: number; productNumber?: string | null; name: string; description?: string; quantity: string; unit: string; unitPrice?: string; netAmount?: string; discountPercent?: string; kind?: string; optional?: boolean; serials?: string[]; period?: string }
 const priced: PaperColumn[] = [{ title: "Pos", width: 3, right: true }, { title: "Art-Nr", width: 10 }, { title: "Bezeichnung", width: 1, grow: true }, { title: "Menge", width: 8, right: true }, { title: "Einh.", width: 5, unit: true }, { title: "Preis", width: 10, right: true }, { title: "Betrag", width: 11, right: true }];
 /** Kürzel wie früher auf Formularen, damit die Bezeichnung mehr Platz bekommt */
-const SHORT: Record<string, string> = { Stück: "Stk", Stunde: "Std", Stunden: "Std", Monat: "Mon", Monate: "Mon", Pauschale: "Psch", Meter: "m", Packung: "Pkg", Karton: "Ktn", Lizenz: "Liz", Kilometer: "km" };
+const SHORT: Record<string, string> = { Stück: "Stk", Stunde: "Std", Stunden: "Std", Monat: "Mon", Monate: "Mon", Pauschale: "Psch", pauschal: "Psch", Meter: "m", Packung: "Pkg", Karton: "Ktn", Lizenz: "Liz", Kilometer: "km" };
 export const short = (unit: string) => SHORT[unit] ?? unit;
 /** Positionstabelle mit Übertrag; `prices` false für Lieferschein und Arbeitszettel */
 export function positions(items: Position[], prices = true): PaperBlock {

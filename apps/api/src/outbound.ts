@@ -1,8 +1,8 @@
-import { lookup } from "node:dns/promises";
+import { lookup, Resolver } from "node:dns/promises";
 import http from "node:http";
 import https from "node:https";
 import net from "node:net";
-import type { TLSSocket } from "node:tls";
+import tls, { type TLSSocket } from "node:tls";
 import type { Config } from "./config.ts";
 
 // Aufrufe an Adressen, die Mandanten selbst eintragen. Schutz gegen Zugriffe auf das eigene Netz (SSRF):
@@ -71,7 +71,7 @@ export async function outbound(config: Hosts, address: string | URL, request: Ou
 }
 
 // ── Überwachung: nur erreichbar oder nicht. Dieselben Netzregeln, aber http, geprüfte Weiterleitungen und offene Verbindungen (TCP) sind erlaubt ──
-export type ProbeFailure = "blocked" | "dns" | "refused" | "connect" | "timeout" | "redirects" | "cert_expired" | "cert_name" | "cert_untrusted";
+export type ProbeFailure = "blocked" | "dns" | "refused" | "connect" | "timeout" | "redirects" | "cert_expired" | "cert_name" | "cert_untrusted" | "greeting";
 export class ProbeError extends Error {
   code: ProbeFailure; detail: string;
   constructor(code: ProbeFailure, detail = "") { super(code); this.code = code; this.detail = detail; }
@@ -120,6 +120,53 @@ export const probeTcp = (config: Hosts, target: string, timeoutMs: number): Prom
     signal.addEventListener("abort", () => { socket.destroy(); });
     socket.on("error", (e) => { reject(failure(e)); });
   });
+});
+
+const ENCRYPTED_MAIL = [465, 993, 995];
+/** Verschlüsselte Verbindung mit geprüftem Zertifikat; liefert dessen Ablauf. Mit `greets` wartet sie auf die Begrüßung eines Mailservers (SMTP, IMAP oder POP3) und meldet sich wieder ab. */
+function connected(config: Hosts, target: string, timeoutMs: number, secure: (port: number) => boolean, greets: boolean): Promise<Date | null> {
+  return within(timeoutMs, async (signal) => {
+    const t = parseTcpTarget(target, config);
+    if (!t) throw new ProbeError("blocked");
+    const address = await checkedAddress(t.host, t.exempt);
+    return new Promise<Date | null>((resolve, reject) => {
+      if (signal.aborted) return;
+      let until: Date | null = null, text = "";
+      const ready = () => {
+        if (encrypted) { const at = new Date((socket as TLSSocket).getPeerCertificate().valid_to); if (!Number.isNaN(at.getTime())) until = at; }
+        if (!greets) { socket.destroy(); resolve(until); }
+      };
+      const encrypted = secure(t.port), to = { host: address.address, port: t.port, family: address.family };
+      const socket: net.Socket = encrypted ? tls.connect({ ...to, ...(net.isIP(t.host) ? {} : { servername: t.host }), checkServerIdentity: (_name, cert) => tls.checkServerIdentity(t.host, cert) }, ready) : net.connect(to, ready);
+      signal.addEventListener("abort", () => { socket.destroy(); });
+      socket.on("error", (e) => { reject(failure(e)); });
+      socket.on("close", () => { reject(new ProbeError(greets ? "greeting" : "connect")); });
+      if (greets) socket.on("data", (chunk: Buffer) => {
+        text += chunk.toString("latin1");
+        if (!/\r?\n/.test(text) && text.length < 1000) return;
+        const command = /^220[ -]/.test(text) ? "QUIT" : /^\* (OK|PREAUTH)\b/i.test(text) ? "a LOGOUT" : /^\+OK\b/i.test(text) ? "QUIT" : null;
+        if (command) { socket.end(`${command}\r\n`); resolve(until); } else { socket.destroy(); reject(new ProbeError("greeting", text.replace(/[^ -~]/g, " ").trim().slice(0, 80))); }
+      });
+    });
+  });
+}
+export const probeTls = (config: Hosts, target: string, timeoutMs: number) => connected(config, target, timeoutMs, () => true, false);
+export const probeMail = (config: Hosts, target: string, timeoutMs: number) => connected(config, target, timeoutMs, (port) => ENCRYPTED_MAIL.includes(port), true);
+
+export const DNS_RECORDS = ["A", "AAAA", "CNAME", "MX", "NS", "TXT"] as const;
+export type DnsRecord = (typeof DNS_RECORDS)[number];
+/** Öffentlicher Name ohne Adresse und Port */
+export const isDnsName = (text: string) => text.length <= 253 && /^(?=.*[a-z])([a-z0-9_]([a-z0-9_-]{0,61}[a-z0-9_])?\.)+[a-z0-9-]{2,63}$/i.test(text);
+/** Einträge eines Namens in Textform; ohne Eintrag schlägt die Prüfung fehl. Verbunden wird dabei nichts. */
+export const probeDns = (name: string, record: DnsRecord, timeoutMs: number, servers?: string[]): Promise<string[]> => within(timeoutMs, async (signal) => {
+  const resolver = new Resolver({ timeout: timeoutMs, tries: 1 });
+  if (servers) resolver.setServers(servers);
+  signal.addEventListener("abort", () => { resolver.cancel(); });
+  try {
+    if (record === "MX") return (await resolver.resolveMx(name)).sort((a, b) => a.priority - b.priority).map((m) => m.exchange);
+    if (record === "TXT") return (await resolver.resolveTxt(name)).map((parts) => parts.join(""));
+    return record === "A" ? await resolver.resolve4(name) : record === "AAAA" ? await resolver.resolve6(name) : record === "NS" ? await resolver.resolveNs(name) : await resolver.resolveCname(name);
+  } catch { throw new ProbeError("dns"); }
 });
 
 export interface HttpProbe { method: "GET" | "HEAD"; timeoutMs: number; /** höchstens so viel Text lesen; 0 = nur Kopfzeilen */ readBytes: number; /** Diese Antwort ist gemeint, auch wenn sie weiterleitet */ expects: (status: number) => boolean }

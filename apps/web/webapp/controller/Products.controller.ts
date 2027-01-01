@@ -13,6 +13,7 @@ import type FileUploader from "sap/ui/unified/FileUploader";
 import type { FileUploader$ChangeEvent } from "sap/ui/unified/FileUploader";
 import { customFields } from "../service/customFilter";
 import { ApiError, request } from "../service/Api";
+import { preview } from "../service/documents";
 import { printPrices } from "../service/labels";
 import { Picker } from "../service/pick";
 import { bulkEdit } from "../service/ProductBulk";
@@ -65,6 +66,22 @@ export default class Products extends SalesList {
 		((table.getBindingInfo("items") as unknown as { template: ColumnListItem }).template).addCell(new Text({ text: { path, targetType: "any", formatter } }));
 	}
 	onPriceLabels() { void printPrices(this, this.picker.rows().map((r) => r.ID)); }
+	onScanList() {
+		const rows = this.picker.rows(), ids = rows.map((r) => r.ID).join(","), title = this.text("promo.scanList");
+		if (rows.length > 200) MessageToast.show(this.text("promo.scanList.limit")); // mehr passt nicht in die Adresse; dafür gibt es die Liste je Artikelgruppe
+		else if (ids) preview(this, { title, fileName: title, mimeType: "application/pdf" }, `/api/v1/cash/scan-list?${new URLSearchParams({ ids, format: "pdf" }).toString()}`);
+	}
+	/** Vergibt den gewählten Artikeln ohne PLU die nächsten freien Nummern */
+	async onPlu() {
+		const productIds = this.picker.rows().map((r) => r.ID);
+		if (!productIds.length || !(await this.confirm(this.text("sal.plu.confirm"), this.text("sal.plu.assign")))) return;
+		await this.run(async () => {
+			const { value } = await request<{ value: object[] }>("POST", "/api/v1/cash/plu", { productIds });
+			MessageToast.show(this.text("sal.plu.done", [String(value.length)]));
+			this.picker.clear();
+			this.list.refresh();
+		});
+	}
 	onBulk() {
 		const items = this.picker.rows().map((r) => ({ id: r.ID, version: Number(/\d+/.exec(r["@odata.etag"])?.[0]) }));
 		if (items.length) void bulkEdit(this, items).then((ok) => { if (!ok) return; this.picker.clear(); this.toast(); this.list.refresh(); });

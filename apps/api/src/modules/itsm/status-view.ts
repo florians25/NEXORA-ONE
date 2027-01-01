@@ -1,5 +1,5 @@
 import type { FastifyInstance, FastifyRequest, RouteShorthandOptions } from "fastify";
-import { componentState, FINAL_STATUS_STATES } from "@nexora/domain";
+import { componentState, FINAL_STATUS_STATES, worstState } from "@nexora/domain";
 import type { Client } from "../../db.ts";
 import { AppError } from "../../errors.ts";
 import { maintenanceToIcs, type IcsMaintenance } from "../ics.ts";
@@ -19,13 +19,13 @@ export interface Audience { events: string; components: string; partner: string 
 export const customerAudience = (partner: string | null): Audience => ({ partner, events: partner ? visibleTo("$1") : "e.published AND $1::uuid IS NULL", components: "k.active AND ($1::uuid IS NULL OR k.partner_id IS NULL OR k.partner_id = $1)" });
 export const PUBLIC_AUDIENCE: Audience = { partner: null, events: `${PUBLIC_EVENT} AND $1::uuid IS NULL`, components: "k.active AND k.public AND k.partner_id IS NULL AND $1::uuid IS NULL" };
 
-interface Service { id: string; name: string; description: string; group: string | null }
+interface Service { id: string; name: string; description: string; group: string | null; own: boolean; live: boolean }
 export interface EventView {
   id: string; kind: "incident" | "maintenance"; title: string; state: string; severity: string; startsAt: string; endsAt: string | null; final: boolean; general: boolean; components: { id: string; name: string }[];
   updates: { state: string; body: string; at: string }[]; review: { cause: string; measures: string } | null;
 }
 const services = async (c: Client, a: Audience, id: string | null = null) => (await c.query(
-  `SELECT k.id, k.name, k.description, g.name AS group FROM status_component k LEFT JOIN status_group g ON g.id = k.group_id WHERE ${a.components} AND ($2::uuid IS NULL OR k.id = $2) ORDER BY g.position NULLS LAST, lower(g.name), k.position, lower(k.name)`, [a.partner, id])).rows as Service[];
+  `SELECT k.id, k.name, k.description, g.name AS group, k.partner_id IS NOT NULL AS own, k.live FROM status_component k LEFT JOIN status_group g ON g.id = k.group_id WHERE ${a.components} AND ($2::uuid IS NULL OR k.id = $2) ORDER BY g.position NULLS LAST, lower(g.name), k.position, lower(k.name)`, [a.partner, id])).rows as Service[];
 
 /** Interne Verweise, andere betroffene Kunden, fremde Dienste und eine nicht freigegebene Nachbetrachtung bleiben intern. */
 export async function events(c: Client, a: Audience, where: string, values: unknown[], tail: string): Promise<EventView[]> {
@@ -38,11 +38,47 @@ export async function events(c: Client, a: Audience, where: string, values: unkn
   return rows.map((e) => ({ ...e, startsAt: (e.startsAt as Date).toISOString(), endsAt: (e.endsAt as Date | null)?.toISOString() ?? null }));
 }
 
+interface Measured { state: string | null; checkedAt: string | null; responseMs: number | null; stale: boolean; checks: number }
+const UNMEASURED: Measured = { state: null, checkedAt: null, responseMs: null, stale: false, checks: 0 };
+/**
+ * Stand eines Dienstes aus seinen aktiven Prüfungen: alle ausgefallen = Ausfall, einige = Teilausfall, langsam = eingeschränkt.
+ * Ein überfälliges Ergebnis zählt nicht mehr; fehlen alle, heißt das „veraltet“ und nicht „in Betrieb“.
+ */
+export async function measuredOf(c: Client, ids: string[]): Promise<Map<string, Measured>> {
+  const { rows } = await c.query(
+    `SELECT x.component_id AS id, count(*)::int AS checks, count(*) FILTER (WHERE fresh)::int AS fresh, count(*) FILTER (WHERE fresh AND state = 'down')::int AS down, count(*) FILTER (WHERE fresh AND state = 'slow')::int AS slow, count(*) FILTER (WHERE checked_at IS NOT NULL)::int AS seen,
+       max(checked_at) AS at, round(avg(response_ms) FILTER (WHERE fresh AND show_response))::int AS ms
+     FROM (SELECT m.component_id, m.show_response, s.state, s.checked_at, s.response_ms, s.state <> 'pending' AND s.checked_at > now() - make_interval(secs => 2 * CASE m.kind WHEN 'heartbeat' THEN 60 ELSE m.interval_seconds END + 180) AS fresh
+       FROM monitor m JOIN monitor_state s ON s.monitor_id = m.id WHERE m.active AND m.component_id = ANY($1)) x GROUP BY 1`, [ids]);
+  return new Map(rows.map((r) => [r.id as string, {
+    state: !r.fresh ? null : r.down === r.fresh ? "major" : r.down ? "partial" : r.slow ? "degraded" : "operational",
+    checkedAt: (r.at as Date | null)?.toISOString() ?? null, responseMs: r.ms as number | null, stale: !r.fresh && r.seen > 0, checks: r.checks as number,
+  }]));
+}
+/** Während einer angekündigten Wartung gilt diese; sonst das Schlechtere aus Meldungen und Messung */
+const stateOf = (k: Service, announced: string, m: Measured) => (announced === "maintenance" || !k.live || !m.state ? announced : worstState([announced, m.state]));
+/** Kennzahlen der letzten 90 Tage für den Kopf der Seite */
+async function summary(c: Client, a: Audience, list: { state: string; uptime: { percent: number | null } | null; checks: number }[]) {
+  const r = (await c.query(
+    `SELECT count(*)::int AS incidents, max(e.starts_at) AS last, round(avg(extract(epoch FROM e.ends_at - e.starts_at) / 60) FILTER (WHERE e.state = 'resolved'))::int AS minutes
+     FROM status_event e WHERE ${a.events} AND e.kind = 'incident' AND e.starts_at > now() - interval '90 days'`, [a.partner])).rows[0];
+  const measured = list.flatMap((k) => (k.uptime?.percent == null ? [] : [k.uptime.percent]));
+  return {
+    services: list.length, affected: list.filter((k) => k.state !== "operational").length, checks: list.reduce((n, k) => n + k.checks, 0),
+    // Abgerundet wie jeder einzelne Wert
+    uptime: measured.length ? Math.floor(measured.reduce((x, y) => x + y, 0) / measured.length * 100 + 1e-6) / 100 : null,
+    incidents: r.incidents as number, lastIncidentAt: (r.last as Date | null)?.toISOString() ?? null, averageMinutes: r.minutes as number | null,
+  };
+}
 /** Gesamtstand, Dienste mit Verfügbarkeit und Meldungen: laufende, geplante und die der letzten 30 Tage */
 export async function overview(c: Client, a: Audience) {
-  const list = await services(c, a), uptime = await uptimeOf(c, list.map((k) => k.id));
+  const list = await services(c, a), ids = list.map((k) => k.id), uptime = await uptimeOf(c, ids), measured = await measuredOf(c, ids);
   const shown = await events(c, a, "NOT e.state = ANY($2) OR coalesce(e.ends_at, e.updated_at) > now() - interval '30 days'", [FINAL_STATUS_STATES], "ORDER BY (e.state = ANY($2)), e.starts_at DESC LIMIT 100");
-  return { overall: componentState(shown), events: shown, components: list.map((k) => ({ ...k, state: componentState(shown.filter((e) => e.components.some((x) => x.id === k.id))), uptime: uptime.get(k.id) ?? null })) };
+  const components = list.map((k) => {
+    const { state, ...m } = measured.get(k.id) ?? UNMEASURED;
+    return { ...k, ...m, state: stateOf(k, componentState(shown.filter((e) => e.components.some((x) => x.id === k.id))), { state, ...m }), uptime: uptime.get(k.id) ?? null };
+  });
+  return { overall: worstState([componentState(shown), ...components.map((k) => k.state)]), events: shown, components, summary: await summary(c, a, components) };
 }
 
 /** Ein Dienst: Ausfälle nur mit Zeiten, Antwortzeiten nur aus dafür freigegebenen Prüfungen. Grund, Ziel und Name der Prüfung stehen nirgends. */
@@ -91,14 +127,25 @@ export const EVENTS = list({
   components: list({ id: str, name: str }), updates: list({ state: str, body: str, at: time }), review: { type: ["object", "null"], description: "veröffentlichte Nachbetrachtung", properties: { cause: str, measures: str } },
 });
 const service_ = {
-  id: str, name: str, description: str, group: { ...orNull, description: "Gruppe des Dienstes" },
+  id: str, name: str, description: str, group: { ...orNull, description: "Gruppe des Dienstes" }, own: { type: "boolean", description: "nur für diesen Kunden eingerichtet" },
   uptime: {
     type: ["object", "null"], description: "nur bei Diensten, die Nexora selbst überwacht",
     properties: { percent: percent("Verfügbarkeit der letzten 90 Tage in Prozent"), percentDay: percent("letzte 24 Stunden"), percentWeek: percent("letzte 7 Tage"), percentMonth: percent("letzte 30 Tage"), days: list({ day: { type: "string", format: "date" }, percent: percent("null: keine Daten") }) },
   },
 } as const;
 const STATE = { ...str, description: "operational, maintenance, degraded, partial oder major" } as const;
-export const OVERVIEW = { overall: STATE, components: list({ ...service_, state: STATE }), events: EVENTS } as const;
+export const OVERVIEW = {
+  overall: STATE, events: EVENTS,
+  components: list({
+    ...service_, state: STATE, checkedAt: { ...orNull, format: "date-time", description: "letzte Messung" }, responseMs: { type: ["integer", "null"], description: "letzte Antwortzeit in Millisekunden; nur wenn der Betreiber sie zeigt" },
+    stale: { type: "boolean", description: "Messung überfällig: Der Stand kann veraltet sein" }, checks: { type: "integer", description: "aktive Prüfungen" },
+  }),
+  summary: {
+    type: "object", description: "letzte 90 Tage", properties: {
+      services: { type: "integer" }, affected: { type: "integer" }, checks: { type: "integer" }, uptime: percent("Durchschnitt der gemessenen Dienste"), incidents: { type: "integer" }, lastIncidentAt: { ...orNull, format: "date-time" }, averageMinutes: { type: ["integer", "null"], description: "mittlere Dauer gelöster Störungen" },
+    },
+  },
+} as const;
 const TREND = list({ at: time, ms: { type: ["integer", "null"] }, failed: { type: "boolean" } });
 const DETAIL = {
   type: "object", properties: {

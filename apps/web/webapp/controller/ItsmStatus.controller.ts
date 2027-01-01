@@ -1,5 +1,6 @@
 import { uptimePercent } from "nexora/ui/model/uptime";
 import type DynamicPage from "sap/f/DynamicPage";
+import type CheckBox from "sap/m/CheckBox";
 import IconTabBar from "sap/m/IconTabBar";
 import IconTabFilter from "sap/m/IconTabFilter";
 import { URLHelper } from "sap/m/library";
@@ -13,14 +14,16 @@ import type { UptimeDay } from "../control/UptimeBar";
 import { request } from "../service/Api";
 import { berlinDay } from "../service/dates";
 import { choices, enumOptions, etag, orNull, pick } from "../service/itsmTools";
-import { editMonitor, MONITORS, showAddress, type MonitorRow } from "../service/monitorTools";
+import { editMonitor, milliseconds, MONITORS, reason, showAddress, type MonitorRow } from "../service/monitorTools";
 import { SetupTable } from "../service/setupTable";
+import { centerView, type Center } from "../service/statusCenter";
 import ItsmBase from "./ItsmBase";
-import { openRecord, toInstant, toLocal } from "./RecordDialog";
+import { openRecord, toInstant, toLocal, type Option, type Values } from "./RecordDialog";
 
 interface StatusEvent { id: string; version: number; kind: "incident" | "maintenance"; title: string; state: string; severity: string; startsAt: string; endsAt: string | null; final: boolean; published: boolean; general: boolean; public?: boolean; cause?: string; measures?: string; reviewPublished?: boolean; review?: { cause: string; measures: string } | null; components: { id: string; name: string }[]; partners: { id: string; name: string }[] }
-interface PublicPage { version: number; enabled: boolean; url: string | null }
+interface PublicPage { version: number; enabled: boolean; url: string | null; main: boolean; taken: boolean; address: string | null }
 interface Portal { byMail: boolean; overall: string; subscribedAll: boolean; components: { id: string; name: string; subscribed: boolean; group: string | null; uptime: { percent: number | null; percentDay: number | null; percentWeek: number | null; percentMonth: number | null; days: UptimeDay[] } | null }[]; events: StatusEvent[] }
+interface Suggested { kind: string; name: string; target: string; ok: boolean; responseMs: number | null; failure: string; detail: string; certExpiresAt: string | null }
 interface Template { ID: string; Name: string; Kind: string; Title: string; Severity: string; Body: string }
 const P = "/api/v1/itsm/status-page", SUB = "/api/v1/itsm/status-subscribers", TABS = ["overview", "monitors", "setup"], FINAL = ["resolved", "completed", "cancelled"];
 const STATES = { incident: ["investigating", "identified", "monitoring", "resolved"], maintenance: ["scheduled", "in_progress", "completed", "cancelled"] };
@@ -40,13 +43,14 @@ export default class ItsmStatus extends ItsmBase {
 		const team = this.may("ticket.internal") ? this.addTeam() : Promise.resolve();
 		this.router().getRoute("status")!.attachPatternMatched((event: Route$PatternMatchedEvent) => {
 			const { tab } = (event.getParameter("arguments") as { "?query"?: { tab?: string } })["?query"] ?? {};
-			void team.then(() => { this.tabs?.setSelectedKey(TABS.includes(tab ?? "") ? tab! : "overview"); return this.show(); });
+			void team.then(() => { this.tabs?.setSelectedKey(TABS.includes(tab ?? "") ? tab! : "center"); return this.show(); });
 		});
-		this.timer = this.everyMinute(() => (this.onMonitors() ? this.loadMonitors(true) : Promise.resolve()));
+		this.timer = this.everyMinute(() => (this.onMonitors() ? this.loadMonitors(true) : this.onCenter() ? this.loadCenter(true) : Promise.resolve()));
 	}
 	onExit() { clearInterval(this.timer); }
 	private onMonitors() { return this.tabs?.getSelectedKey() === "monitors"; }
-	private show() { return this.onMonitors() ? this.loadMonitors() : Promise.all([this.load(), this.tabs?.getSelectedKey() === "setup" ? this.loadSetup() : null]).then(() => undefined); }
+	private onCenter() { return this.tabs?.getSelectedKey() === "center"; }
+	private show() { return this.onMonitors() ? this.loadMonitors() : this.onCenter() ? Promise.all([this.loadCenter(), this.loadPage()]).then(() => undefined) : Promise.all([this.load(), this.tabs?.getSelectedKey() === "setup" ? this.loadSetup() : null]).then(() => undefined); }
 	private async addTeam() {
 		const body = this.byId("body") as VBox;
 		body.addItem(await this.loadFragment({ name: "nexora.web.fragment.ItsmStatusTeam", addToDependents: false }) as VBox);
@@ -56,13 +60,13 @@ export default class ItsmStatus extends ItsmBase {
 			new SetupTable(this, {
 				id: "services", set: "StatusComponents", query: "$expand=Partner($select=Name),Group($select=Name)&$orderby=Position,Name", title: "itm.sp.services", add: "itm.sp.addService", write, saved,
 				columns: [{ label: "name", text: (r) => r.Name as string, sub: (r) => r.Description as string }, { label: "itm.sg.group", text: (r) => (r.Group as { Name: string } | null)?.Name ?? "" }, { label: "itm.sp.visibility", text: (r) => (r.Partner as { Name: string } | null)?.Name ?? this.text(r.Public ? "itm.pub.everyone" : "itm.allCustomers") }, { label: "itm.position", width: "7rem", low: true, text: (r) => String(r.Position) }],
-				empty: { Name: "", Description: "", Position: "10", GroupID: "", PartnerID: "", Public: false },
+				empty: { Name: "", Description: "", Position: "10", GroupID: "", PartnerID: "", Public: false, Live: true },
 				fields: async (row) => [
 					{ name: "Name", label: "name", required: true, maxLength: 100 }, { name: "Description", label: "description", maxLength: 1000 }, { name: "GroupID", label: "itm.sg.group", type: "select", options: await this.groupChoices() }, { name: "Position", label: "itm.position", type: "number", hint: "itm.sg.inGroup" },
 					{ name: "PartnerID", label: "itm.sp.onlyFor", type: "select", options: [{ key: "", text: this.text("itm.allCustomers") }, ...await this.partnerChoices([row.PartnerID as string])] },
-					{ name: "Public", label: "itm.pub.title", type: "check", hint: "itm.pub.service", visible: "!${r>/PartnerID}" }
+					{ name: "Public", label: "itm.pub.title", type: "check", hint: "itm.pub.service", visible: "!${r>/PartnerID}" }, { name: "Live", label: "itm.sp.live", type: "check", hint: "itm.sp.liveHint" }
 				],
-				body: (d) => ({ Name: d.Name, Description: d.Description, Position: Number(d.Position), GroupID: orNull(d.GroupID), PartnerID: orNull(d.PartnerID), Public: !!d.Public && !d.PartnerID })
+				body: (d) => ({ Name: d.Name, Description: d.Description, Position: Number(d.Position), GroupID: orNull(d.GroupID), PartnerID: orNull(d.PartnerID), Public: !!d.Public && !d.PartnerID, Live: !!d.Live })
 			}),
 			new SetupTable(this, {
 				id: "groups", set: "StatusGroups", query: "$orderby=Position,Name", title: "itm.sg.title", add: "itm.sg.add", write, saved, active: false, remove: true,
@@ -83,10 +87,12 @@ export default class ItsmStatus extends ItsmBase {
 		// Reiter nur für das Team: Kunden sehen allein die Übersicht
 		this.setJson("w", { value: [] });
 		const monitors = await this.loadFragment({ name: "nexora.web.fragment.ItsmMonitors", addToDependents: false }) as Table, page = this.byId("page") as DynamicPage;
+		this.setJson("c", { worst: "operational", problems: [], customers: [], log: [], figures: [], announced: [] });
+		const center = await this.loadFragment({ name: "nexora.web.fragment.ItsmStatusCenter", addToDependents: false }) as VBox;
 		this.tabs = new IconTabBar(this.createId("tabs"), {
 			headerMode: "Inline", expandable: false, backgroundDesign: "Transparent",
-			items: [new IconTabFilter({ key: "overview", text: this.text("itm.mon.overview"), content: [body] }), new IconTabFilter({ key: "monitors", text: this.text("itm.mon.title"), content: [monitors] }), new IconTabFilter({ key: "setup", text: this.text("itm.sp.setup"), content: [setup] })],
-			select: () => this.router().navTo("status", (this.tabs!.getSelectedKey() === "overview" ? {} : { "?query": { tab: this.tabs!.getSelectedKey() } }) as never, true)
+			items: [new IconTabFilter({ key: "center", text: this.text("itm.ce.title"), content: [center] }), new IconTabFilter({ key: "overview", text: this.text("itm.mon.overview"), content: [body] }), new IconTabFilter({ key: "monitors", text: this.text("itm.mon.title"), content: [monitors] }), new IconTabFilter({ key: "setup", text: this.text("itm.sp.setup"), content: [setup] })],
+			select: () => this.router().navTo("status", (this.tabs!.getSelectedKey() === "center" ? {} : { "?query": { tab: this.tabs!.getSelectedKey() } }) as never, true)
 		}).addStyleClass("nxTabs");
 		page.setContent(this.tabs);
 	}
@@ -97,6 +103,54 @@ export default class ItsmStatus extends ItsmBase {
 	}
 	private async loadSetup() {
 		try { await Promise.all(this.setup.map((s) => s.load())); } catch (e) { this.showError(e); }
+	}
+
+	// ── Zentrale ──
+	private async loadCenter(quiet = false) {
+		try { this.json("c").setData(centerView(this, await request<Center>("GET", "/api/v1/itsm/status-center"))); } catch (e) { if (!quiet) this.showError(e); }
+	}
+	private async loadPage() {
+		try { this.json("s").setProperty("/page", await request<PublicPage>("GET", P)); this.json("s").setProperty("/state", "ready"); } catch (e) { this.showError(e); }
+	}
+	private row<T>(event: Event) { return (event.getSource() as unknown as Control).getBindingContext("c")!.getObject() as T; }
+	onOpenProblem(event: Event) { this.router().navTo("monitor", { id: this.row<{ monitorId: string }>(event).monitorId }); }
+	onProblemTicket(event: Event) { this.router().navTo("ticket", { id: this.row<{ ticketId: string }>(event).ticketId }); }
+	onCenterCustomer(event: Event) { this.router().navTo("partner", { id: this.row<{ id: string }>(event).id }); }
+	onFigure(event: Event) { const { tab } = this.row<{ tab: string }>(event); this.router().navTo("status", { "?query": { tab } } as never, true); }
+	onOpenPublic() { const page = this.json("s").getProperty("/page") as PublicPage; URLHelper.redirect(page.address ?? page.url!, true); }
+	async onCheckAll() {
+		if (!(await this.run(() => request("POST", `${MONITORS}/check`)))) return;
+		this.toast("itm.ce.checking");
+		// Der Hintergrunddienst braucht einen Augenblick
+		setTimeout(() => { if (this.onCenter()) void this.loadCenter(true); }, 8000);
+	}
+	/** Für einen Bildschirm im Büro: nur die Zentrale, sie lädt sich jede Minute neu */
+	onFullScreen() { void this.byId("center")!.getDomRef()?.requestFullscreen(); }
+	/** Adresse eingeben, Vorschläge prüfen lassen, gewünschte übernehmen */
+	async onAddApplication() {
+		let customers: Option[] = [], groups: Option[] = [], found: { host: string; value: Suggested[] } | undefined;
+		if (!(await this.run(async () => { [customers, groups] = await Promise.all([this.partnerChoices(), this.groupChoices()]); }))) return;
+		let first: Values = {};
+		if (!(await openRecord(this, {
+			title: this.text("itm.ce.add"), saveText: this.text("itm.ce.find"),
+			fields: [{ name: "host", label: "itm.ce.address", required: true, maxLength: 1000, hint: "itm.ce.addressHint" }, { name: "partnerId", label: "customer", type: "select", options: [{ key: "own", text: this.text("itm.ce.ours") }, ...customers] }],
+			data: { host: "", partnerId: "own" }, save: async (d) => { first = d; found = await request("POST", `${MONITORS}/suggest`, { host: d.host }); }
+		})) || !found) return;
+		const { host, value } = found, partnerId = first.partnerId === "own" ? null : orNull(first.partnerId);
+		if (await openRecord(this, {
+			title: this.text("itm.ce.takeOver", [host]), saveText: this.text("itm.ce.start"), page: true,
+			fields: [
+				{ name: "name", group: "itm.ce.service", label: "itm.ce.serviceName", required: true, maxLength: 100 }, { name: "groupId", label: "itm.sg.group", type: "select", options: groups },
+				...(partnerId ? [{ name: "openTicket", label: "ticket", type: "check" as const, hint: "itm.mon.openTicket" }] : [{ name: "public", label: "itm.pub.title", type: "check" as const, hint: "itm.pub.service" }]),
+				{ name: "publish", label: "itm.statusPage", type: "check", hint: "itm.mon.publish" },
+				...value.map((v, i) => ({ name: `check${i}`, ...(i ? {} : { group: "itm.ce.found" }), label: `itm.mon.kind.${v.kind}`, type: "check" as const, hint: `${v.target}: ${v.ok ? this.text("itm.mon.testOk", [milliseconds(v.responseMs)]) : reason(this, v.failure, v.detail)}` }))
+			],
+			data: { name: host, groupId: "", public: !partnerId, publish: false, openTicket: !!partnerId, ...Object.fromEntries(value.map((v, i) => [`check${i}`, v.ok])) },
+			save: (d) => request("POST", `${MONITORS}/bundle`, {
+				service: { name: d.name, groupId: orNull(d.groupId), public: !!d.public }, partnerId, openTicket: !!d.openTicket, publish: !!d.publish,
+				checks: value.filter((_, i) => d[`check${i}`]).map(({ ok: _ok, responseMs: _ms, failure: _f, detail: _d, certExpiresAt: _c, ...check }) => check)
+			})
+		})) { this.toast(); await this.loadCenter(); }
 	}
 
 	// ── Überwachung ──
@@ -163,9 +217,9 @@ export default class ItsmStatus extends ItsmBase {
 	}
 
 	// ── Öffentliche Statusseite ──
-	private async setPublic(enabled: boolean, renew = false) {
+	private async setPublic(enabled: boolean, renew = false, main?: boolean) {
 		const { version } = this.json("s").getProperty("/page") as PublicPage;
-		if (await this.run(async () => { this.json("s").setProperty("/page", await request("PUT", P, { enabled, renew }, etag(version))); })) this.toast();
+		if (await this.run(async () => { this.json("s").setProperty("/page", await request("PUT", P, { enabled, renew, ...(main === undefined ? {} : { main }) }, etag(version))); })) this.toast();
 	}
 	private confirm(key: string, action: string, go: () => Promise<void>) {
 		MessageBox.confirm(this.text(key), { actions: [this.text(action), MessageBox.Action.CANCEL], emphasizedAction: this.text(action), onClose: (chosen: string | null) => { if (chosen === this.text(action)) void go(); } });
@@ -174,14 +228,17 @@ export default class ItsmStatus extends ItsmBase {
 		if (this.json("s").getProperty("/page/enabled")) this.confirm("itm.pub.offConfirm", "itm.pub.switchOff", () => this.setPublic(false));
 		else void this.setPublic(true);
 	}
+	onMainAddress(event: Event) { void this.setPublic(true, false, (event.getSource() as unknown as CheckBox).getSelected()); }
 	onRenewPublic() { this.confirm("itm.pub.renewConfirm", "itm.pub.renew", () => this.setPublic(true, true)); }
 	async onCopyPublic() {
-		if (await this.run(() => navigator.clipboard.writeText(this.json("s").getProperty("/page/url") as string))) this.toast("copied");
+		if (await this.run(() => navigator.clipboard.writeText((this.json("s").getProperty("/page/address") ?? this.json("s").getProperty("/page/url")) as string))) this.toast("copied");
 	}
 
 	// ── Pflege ──
 	private event(event: Event) { return (event.getSource() as unknown as Control).getBindingContext("s")!.getObject() as StatusEvent; }
-	async onCreateEvent() { if (await this.createStatusEvent()) { this.toast(); await this.load(); } }
+	async onCreateEvent() { if (await this.createStatusEvent()) { this.toast(); await this.showEvents(); } }
+	/** Die Meldung steht in der Übersicht und lässt sich dort fortschreiben */
+	private async showEvents() { if (this.tabs!.getSelectedKey() === "overview") await this.load(); else this.router().navTo("status", { "?query": { tab: "overview" } } as never, true); }
 	async onFromTemplate() {
 		const [id] = await pick(this, {
 			title: this.text("itm.sp.fromTemplate"), search: async (q) => (await request<{ value: Template[] }>("GET", `/odata/v4/StatusTemplates?${new URLSearchParams({ $filter: "Active eq true", $orderby: "Name", ...(q ? { $search: q } : {}) }).toString()}`)).value.map((x) => ({ id: x.ID, title: x.Name, description: x.Title, info: this.text(`itm.kind.${x.Kind}`) }))
@@ -189,7 +246,7 @@ export default class ItsmStatus extends ItsmBase {
 		if (!id) return;
 		let found: Template | undefined;
 		if (!(await this.run(async () => { found = await request<Template>("GET", `/odata/v4/StatusTemplates(${id})`); })) || !found) return;
-		if (await this.createStatusEvent({ kind: found.Kind, title: found.Title, severity: found.Severity, body: found.Body })) { this.toast(); await this.load(); }
+		if (await this.createStatusEvent({ kind: found.Kind, title: found.Title, severity: found.Severity, body: found.Body })) { this.toast(); await this.showEvents(); }
 	}
 	/** Ursache und Maßnahmen nach dem Ende einer Störung */
 	async onReview(event: Event) {

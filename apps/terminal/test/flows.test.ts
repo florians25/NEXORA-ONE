@@ -131,6 +131,19 @@ describe("Ladenalltag", () => {
     await till(); await p.press("PATCH", "ENTER"); if (/Artikel: /.test(p.text)) await p.press("ENTER"); p.see("Aktion bis 31.12.", "5,95"); await p.press("?PATCH", "ENTER"); if (/Artikel: /.test(p.text)) await p.press("ENTER"); p.see("Aktion bis", "Sonst EUR"); await p.press("ESC", "ESC", "j");
     await search("49"); await p.press("F8", "j"); expect(p.status).toContain("beendet");
   });
+  it("pflegt eine Aktion mit PLU, gibt sie frei und druckt Bericht und Scanliste", async () => {
+    await p.app.api.change("Products", (await p.app.api.list("Products", { filter: "Number eq '412004'" })).rows[0]!, { Plu: "77" });
+    await search("36"); p.see("Aktionen"); await p.press("F2", "Messeangebote", "ENTER", "ENTER", "ENTER", "F10"); p.see("Aktion Messeangebote", "Entwurf", "Noch keine Artikel");
+    // Mehrere Artikel nacheinander, Nachlass und Endung bleiben stehen
+    await p.press("F2", "77", "F10"); expect(p.status).toContain("aufgenommen"); await p.press("ESC"); p.see("SSD 1 TB", "77");
+    await p.press("ENTER"); await p.choose("Preis und Menge ändern"); await p.press("99,01", "ENTER", "5", "F10"); p.see("99,01");
+    await p.press("F10", "j"); p.see("Läuft"); await p.press("2"); p.see("VERGLEICH", "Rohertrag EUR", "SSD 1 TB");
+    await p.press("F12"); await p.choose("Am Bildschirm ansehen"); p.see("**** Angebotsbericht ****", "geplant 5"); await p.press("ESC");
+    await till(); await p.press("77", "ENTER"); p.see("SSD 1 TB", "99,01"); await p.press("ESC", "j");
+    await search("49"); await p.press("DOWN", "F8"); expect(p.status, p.text).toContain("gehört zu einer Aktion");
+    await search("/sl"); await p.press("F10"); await p.choose("Am Bildschirm ansehen"); let sheet = p.text; for (let n = 0; n < 8; n++) sheet += await p.press("\x1b[6~"); for (const x of ["**** Scanliste ****", "PLU", "77", "Angebot bis"]) expect(sheet).toContain(x);
+    await search("an messe"); await p.press("ENTER", "F8", "j"); expect(p.status).toContain("endet heute");
+  });
   it("findet einen Kauf ohne Bon", async () => {
     await search("40"); p.see("Kaufnachweis suchen"); await p.press("Kabel", "F10"); p.see("Kaufnachweis", "Garantie bis", "Kabel"); await p.press("ENTER"); p.see("Beleg ", "ZAHLUNG"); await p.press("ESC");
   });

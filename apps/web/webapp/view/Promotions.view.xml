@@ -1,0 +1,33 @@
+<mvc:View controllerName="nexora.web.controller.Promotions" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:core="sap.ui.core" xmlns:f="sap.f">
+	<f:DynamicPage id="page">
+		<f:title><f:DynamicPageTitle>
+			<f:heading><Title text="{i18n>promo.nav}" level="H1"/></f:heading>
+			<f:actions>
+				<Button id="create" text="{i18n>promo.new}" type="Emphasized" press=".onCreate" visible="{= !!${session>/can/cash_manage} }"/>
+				<Button id="openReport" text="{i18n>promo.report}" press=".onReport"/>
+				<Button id="scanList" text="{i18n>promo.scanList}" press=".onScanList"/>
+			</f:actions>
+		</f:DynamicPageTitle></f:title>
+		<f:header><f:DynamicPageHeader pinnable="false">
+			<FlexBox wrap="Wrap" alignItems="End" class="nxTiles nxFilterBar">
+				<VBox><Label text="{i18n>search}" labelFor="find"/><SearchField id="find" value="{d>/q}" search=".onFilter" width="18rem" placeholder="{i18n>promo.find}"/></VBox>
+				<VBox><Label text="{i18n>status}" labelFor="state"/><Select id="state" selectedKey="{d>/status}" change=".onFilter" width="12rem">
+					<core:Item key="" text="{i18n>status.all}"/><core:Item key="active" text="{i18n>promo.status.active}"/><core:Item key="planned" text="{i18n>promo.status.planned}"/><core:Item key="draft" text="{i18n>promo.status.draft}"/><core:Item key="ended" text="{i18n>promo.status.ended}"/>
+				</Select></VBox>
+			</FlexBox>
+		</f:DynamicPageHeader></f:header>
+		<f:content><VBox renderType="Bare" class="nxStack">
+			<Table id="table" autoPopinMode="true" contextualWidth="Auto" sticky="ColumnHeaders" busy="{d>/loading}" busyIndicatorDelay="400" noDataText="{i18n>promo.none}" ariaLabelledBy="tableTitle" items="{path: 'd>/value', templateShareable: false}">
+				<headerToolbar><OverflowToolbar><Title id="tableTitle" text="{i18n>promo.nav} ({d>/value/length})" level="H2"/></OverflowToolbar></headerToolbar>
+				<columns>
+					<Column importance="High"><Text text="{i18n>promo.one}"/></Column><Column importance="High" width="15rem"><Text text="{i18n>promo.span}"/></Column><Column importance="Medium" width="6rem" hAlign="End"><Text text="{i18n>promo.items}"/></Column>
+					<Column importance="High" width="9rem"><Text text="{i18n>status}"/></Column><Column importance="Low" width="12rem"><Text text="{i18n>promo.releasedBy}"/></Column>
+				</columns>
+				<items><ColumnListItem type="Navigation" press=".onOpen">
+					<ObjectIdentifier title="{d>title}" text="{d>note}"/><Text text="{d>span}"/><Text text="{d>count}"/><ObjectStatus text="{d>statusText}" state="{d>statusState}"/><Text text="{= ${d>releasedBy} || '–' }"/>
+				</ColumnListItem></items>
+			</Table>
+			<Button id="more" text="{i18n>promo.more}" type="Transparent" press=".onMore" visible="{= !!${d>/more} }"/>
+		</VBox></f:content>
+	</f:DynamicPage>
+</mvc:View>

@@ -885,6 +885,7 @@
         <Property Name="GroupID" Type="Edm.Guid"/>
         <Property Name="PartnerID" Type="Edm.Guid"/>
         <Property Name="Public" Type="Edm.Boolean" Nullable="false"/>
+        <Property Name="Live" Type="Edm.Boolean" Nullable="false"/>
         <Property Name="Active" Type="Edm.Boolean" Nullable="false"/>
         <Property Name="CreatedAt" Type="Edm.DateTimeOffset" Nullable="false" Precision="3"/>
         <Property Name="UpdatedAt" Type="Edm.DateTimeOffset" Nullable="false" Precision="3"/>
@@ -1096,6 +1097,7 @@
         <Property Name="Manufacturer" Type="Edm.String" Nullable="false" MaxLength="100"/>
         <Property Name="ManufacturerNumber" Type="Edm.String" Nullable="false" MaxLength="100"/>
         <Property Name="Gtin" Type="Edm.String" MaxLength="14"/>
+        <Property Name="Plu" Type="Edm.String" MaxLength="5"/>
         <Property Name="Stocked" Type="Edm.Boolean" Nullable="false"/>
         <Property Name="Construction" Type="Edm.Boolean" Nullable="false"/>
         <Property Name="ReverseChargeGoods" Type="Edm.Boolean" Nullable="false"/>
@@ -1130,6 +1132,7 @@
         <Property Name="Manufacturer" Type="Edm.String" Nullable="false" MaxLength="100"/>
         <Property Name="ManufacturerNumber" Type="Edm.String" Nullable="false" MaxLength="100"/>
         <Property Name="Gtin" Type="Edm.String" MaxLength="14"/>
+        <Property Name="Plu" Type="Edm.String" MaxLength="5"/>
         <Property Name="GroupID" Type="Edm.Guid"/>
         <Property Name="GroupName" Type="Edm.String" MaxLength="100"/>
         <Property Name="Unit" Type="Edm.String" Nullable="false" MaxLength="20"/>
@@ -2771,6 +2774,7 @@
       <Annotations Target="nexora.ProductListItem/Manufacturer"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
       <Annotations Target="nexora.ProductListItem/ManufacturerNumber"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
       <Annotations Target="nexora.ProductListItem/Gtin"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
+      <Annotations Target="nexora.ProductListItem/Plu"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
       <Annotations Target="nexora.ProductListItem/GroupID"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
       <Annotations Target="nexora.ProductListItem/GroupName"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
       <Annotations Target="nexora.ProductListItem/Unit"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>

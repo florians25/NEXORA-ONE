@@ -29,6 +29,10 @@ Kasse, Verkäuferplatz und Warenausgabe arbeiten mit denselben Vorgängen, egal 
 - **Kundenbestellung** mit Anzahlung: wird ein Kundenauftrag mit Reservierung und Bestellvorschlag; bei Abholung rechnet die Kasse die Anzahlung an. Eine Anzahlung geht nur, wenn der Auftrag einen einzigen Steuersatz hat.
 - **Gutscheine** verkaufen, auch in Teilbeträgen einlösen, Guthaben prüfen, sperren; eine Rückgabe kann als Gutschein ausgezahlt werden. Es gibt nur Mehrzweckgutscheine. Der ganze Code steht nur auf dem Ausdruck; jeder Druck wird protokolliert.
 - **Ladenpreise und Aktionen**: Endpreis je Artikel ab einem Tag, mit Enddatum als Aktion. Eine Aktion geht dem dauerhaften Ladenpreis vor; ein besserer eigener Preis des Kunden bleibt. Ein begonnener Preis ist unveränderlich, nur sein Ende lässt sich setzen (Recht `sales.write`).
+- **Aktionen** (Web unter Kunden und Vertrieb, Web-Kasse, DOS `AN`; in der iPhone- und iPad-App zum Nachsehen): ein Angebotszeitraum mit vielen Artikeln. Artikel kommen über Name, Nummer, Strichcode, PLU oder als ganze Artikelgruppe hinein, mit Festpreis oder Nachlass in Prozent und Preisendung. Beim Freigeben entsteht je Artikel ein Ladenpreis; danach stehen Preise und Beginn fest. Eine laufende Aktion endet mit dem heutigen Tag, eine geplante wird wieder Entwurf. Ansehen `cash.sell`, pflegen `cash.manage`.
+- **Angebotsbericht** je Aktion und je Zeitraum, am Bildschirm, als PDF und CSV: verkaufte Menge, Umsatz, Nachlass zum Normalpreis, geplante Menge und Vergleich mit ebenso vielen Tagen davor. Rückgaben und Stornos sind abgezogen, Übungen zählen nicht. Rohertrag nur mit `sales.internal`.
+- **PLU**: Kurznummer mit höchstens fünf Ziffern am Artikel. PLU tippen und Eingabetaste holt den Artikel an jeder Kasse; sie geht Artikelnummern vor. Fehlende Nummern vergibt die Artikelliste auf Knopfdruck.
+- **Scanliste**: PLU, Artikelnummer, Preis und Strichcode nach Artikelgruppe, für alle Kassenartikel, eine Gruppe, eine Aktion oder nur Ware ohne eigenen Strichcode; als PDF, im DOS-Programm (`SL`) auch als Textdruck.
 - **Kaufnachweis** ohne Bon über Seriennummer, Artikel, Kunde, Datum oder Betrag, mit Ende der Herstellergarantie laut Artikelstamm.
 - **Zählprotokoll** nach Scheinen und Münzen beim Abschluss.
 - **Artikel für Kasse oder Dienstleistung**: Zwei Kennzeichen am Artikel steuern, wo er angeboten wird; beides zugleich ist der Normalfall.
@@ -71,17 +75,19 @@ Bis dahin läuft der Übungsbetrieb: Er bucht nichts, und jeder Bon trägt „Ü
 
 ## Technik
 
-Migration `0127`: `shop_price`. Migration `0126`: `cash_voucher`, `cash_voucher_entry`, `cash_slip`, `cash_slip_item`, `cash_pickup`, Kennzeichen am Artikel. Migration `0111`: Rückgabe, eigener QR-Code, Bonversand, PIN. Migration `0100`: `cash_register`, `cash_shift`, `cash_receipt`, `cash_receipt_line`, `cash_receipt_payment`; `payment` erhält `cash_receipt_id` und `money`. Server in `modules/cash/`, Oberfläche in `apps/pos`. Entscheidung: [ADR 0010](../adr/0010-kasse-mit-cloud-tse.md).
+Migration `0128`: `shop_promotion`, `shop_promotion_item`, `product.plu`. Migration `0127`: `shop_price`. Migration `0126`: `cash_voucher`, `cash_voucher_entry`, `cash_slip`, `cash_slip_item`, `cash_pickup`, Kennzeichen am Artikel. Migration `0111`: Rückgabe, eigener QR-Code, Bonversand, PIN. Migration `0100`: `cash_register`, `cash_shift`, `cash_receipt`, `cash_receipt_line`, `cash_receipt_payment`; `payment` erhält `cash_receipt_id` und `money`. Server in `modules/cash/`, Oberfläche in `apps/pos`. Entscheidung: [ADR 0010](../adr/0010-kasse-mit-cloud-tse.md).
 
 ## Tests
 
 - `apps/api/test/cash.test.ts`: Übung und Echtbetrieb, Rückgeld, Wiederholung, Storno, Abschluss, Ausfall der TSE, DSFinV-K, Rechte. Die TSE ist ein Ersatzserver (`tse-double.ts`).
+- `apps/api/test/cash-promotion.test.ts`: Aktionen, Freigabe, Bericht, PLU, Scanliste, Rechte.
 - `apps/api/test/cash-shop.test.ts`: Gutscheine, Kaufzettel, Abholschein, Kundenbestellung mit Anzahlung, Ladenpreise, Kaufnachweis, Zählprotokoll, Kassendaten.
 - `apps/api/test/pos-gateway.test.ts`: eigener Dienst, Freigabeliste, Sitzungen. `packages/domain/test/cash.test.ts`: Steueraufteilung und Summen.
 - `tests/e2e/pos.spec.ts`: Verkauf bis Abschluss im Browser mit axe.
 
 ## Offen
 
+- Der niedrigste Preis der 30 Tage davor berücksichtigt nur Ladenpreise und den heutigen Normalpreis; frühere Änderungen am Listenpreis kennt er nicht.
 - Echte TSE, Bondrucker, Kassenlade, Scanner und Prüfung der DSFinV-K mit der Prüfsoftware der Finanzverwaltung (IDEA/AmadeusVerify).
 - Wird eine Kasse stillgelegt, muss der Betrieb die TSE bei fiskaly selbst außer Betrieb nehmen und die Abmeldung ans Finanzamt schicken.
 - Pfand, Trinkgeld, Einzweckgutscheine, Rücknahme von Altgeräten und Kassen ohne Verbindung sind nicht vorgesehen.

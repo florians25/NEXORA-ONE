@@ -3,59 +3,61 @@ import { toCsv, type Issue } from "@nexora/domain";
 import type { Config } from "../../config.ts";
 import { newToken, sha256 } from "../../crypto.ts";
 import { audit, type Client, type Database, type Principal } from "../../db.ts";
-import { AppError, assertValid, pickLang } from "../../errors.ts";
+import { AppError, assertValid, pickLang, validationError } from "../../errors.ts";
 import type { Model } from "../../odata/edm.ts";
 import { ODataService } from "../../odata/service.ts";
-import { parseOutboundUrl, parseTcpTarget } from "../../outbound.ts";
+import { DNS_RECORDS, isDnsName, parseOutboundUrl, parseTcpTarget, probeDns, type DnsRecord } from "../../outbound.ts";
 import { requirePrincipal } from "../auth.ts";
 import { systemPrincipal } from "../communication/jobs.ts";
 import { assertVersion, idOf, idParams } from "../rest.ts";
-import { abandon, beat, probe, record, type Monitor, type MonitorKind } from "./monitor.ts";
+import { abandon, beat, measureNow, MONITOR_KINDS, probe, record, SYSTEM_PARTS, type Monitor, type MonitorKind } from "./monitor.ts";
 import { PERCENT, TODAY, UPTIME_DAYS } from "./uptime.ts";
 
 const MAX_ACTIVE = 200, BUCKET = 900;
 const nullableId = { type: ["string", "null"], format: "uuid" } as const, text = (maxLength: number) => ({ type: "string", maxLength }) as const, int = (minimum: number, maximum: number) => ({ type: "integer", minimum, maximum }) as const, flag = { type: "boolean" } as const;
 const target = {
-  target: { ...text(1000), description: "http: Adresse; tcp: name:port; heartbeat: leer" }, method: { type: "string", enum: ["GET", "HEAD"] }, expectStatus: { ...text(100), description: "Codes und Bereiche, z. B. 200-299,401" },
-  mustContain: { ...text(200), description: "muss in den ersten 512 KB der Antwort vorkommen" }, mustNotContain: text(200), timeoutSeconds: int(1, 30),
+  target: { ...text(1000), description: "http: Adresse; tcp, tls und mail: name:port; dns: Name; system: application, mail oder backup; heartbeat: leer" }, method: { type: "string", enum: ["GET", "HEAD"] }, expectStatus: { ...text(100), description: "Codes und Bereiche, z. B. 200-299,401" },
+  mustContain: { ...text(200), description: "http: muss in den ersten 512 KB der Antwort vorkommen; dns: erwarteter Eintrag" }, mustNotContain: text(200),
+  recordType: { type: "string", enum: [...DNS_RECORDS], description: "nur dns" }, jsonPath: { ...text(200), description: "nur http: Stelle in der JSON-Antwort, z. B. checks.0.status" }, jsonValue: { ...text(200), description: "erwarteter Wert an dieser Stelle; leer: muss nur vorhanden sein" }, timeoutSeconds: int(1, 30),
 } as const;
 const settings = {
   name: { ...text(100), minLength: 1 }, ...target, intervalSeconds: { ...int(60, 2_678_400), description: "http und tcp höchstens 3600; heartbeat bis 31 Tage" }, graceSeconds: { ...int(60, 86_400), description: "nur heartbeat: erlaubte Verspätung" }, attempts: int(1, 10),
   slowMs: { type: ["integer", "null"], minimum: 50, maximum: 30_000 }, certDays: int(0, 90), partnerId: nullableId, componentId: { ...nullableId, description: "Dienst der Statusseite" }, openTicket: { ...flag, description: "nur mit Kunde" }, queueId: nullableId,
   publish: { ...flag, description: "Statusmeldung zum Dienst selbst veröffentlichen" }, showResponse: { ...flag, description: "Antwortzeiten des Dienstes auf der Statusseite zeigen; nicht für heartbeat" }, active: flag,
 } as const;
-const kind = { type: "string", enum: ["http", "tcp", "heartbeat"] } as const;
+const kind = { type: "string", enum: [...MONITOR_KINDS] } as const;
 const body = (properties: object, required: string[]) => ({ type: "object", additionalProperties: false, required, properties });
 
 interface Input {
-  kind: MonitorKind; name: string; target?: string; method?: "GET" | "HEAD"; expectStatus?: string; mustContain?: string; mustNotContain?: string; timeoutSeconds?: number; intervalSeconds?: number; graceSeconds?: number; attempts?: number;
+  kind: MonitorKind; name: string; target?: string; method?: "GET" | "HEAD"; expectStatus?: string; mustContain?: string; mustNotContain?: string; recordType?: DnsRecord; jsonPath?: string; jsonValue?: string; timeoutSeconds?: number; intervalSeconds?: number; graceSeconds?: number; attempts?: number;
   slowMs?: number | null; certDays?: number; partnerId?: string | null; componentId?: string | null; openTicket?: boolean; queueId?: string | null; publish?: boolean; showResponse?: boolean; active?: boolean;
 }
 type Row = Omit<Monitor, "id" | "version">;
 
 /** Prüft die Angaben und ergänzt Vorgaben. Was zur Art nicht passt, wird nicht gespeichert. */
 function clean(b: Input, config: Config): Row {
-  const issues: Issue[] = [], bad = (field: string, code = "INVALID_VALUE") => { issues.push({ field, code }); };
+  const named = b.kind === "dns", issues: Issue[] = [], bad = (field: string, code = "INVALID_VALUE") => { issues.push({ field, code }); };
   const web = b.kind === "http", beats = b.kind === "heartbeat", address = beats ? "" : (b.target ?? "").trim();
   if (!b.name.trim()) bad("name", "REQUIRED");
   if (!beats && !address) bad("target", "REQUIRED");
-  else if (web && !parseOutboundUrl(address, config, true) || b.kind === "tcp" && !parseTcpTarget(address, config)) bad("target", "MONITOR_TARGET");
+  else if (web && !parseOutboundUrl(address, config, true) || ["tcp", "tls", "mail"].includes(b.kind) && !parseTcpTarget(address, config) || named && !isDnsName(address) || b.kind === "system" && !Object.hasOwn(SYSTEM_PARTS, address)) bad("target", "MONITOR_TARGET");
+  const path = web ? (b.jsonPath ?? "").trim() : "", value = path ? (b.jsonValue ?? "").trim() : "";
   const codes = web ? (b.expectStatus ?? "").replace(/\s+/g, "") || "200-399" : "200-399";
   if (!/^[1-5]\d\d(-[1-5]\d\d)?(,[1-5]\d\d(-[1-5]\d\d)?){0,9}$/.test(codes) || codes.split(",").some((r) => { const [from, to] = r.split("-"); return !!to && to < from!; })) bad("expectStatus", "MONITOR_STATUS_CODES");
-  const must = web ? (b.mustContain ?? "").trim() : "", not = web ? (b.mustNotContain ?? "").trim() : "", method = web ? b.method ?? "GET" : "GET", interval = b.intervalSeconds ?? (beats ? 86_400 : 60);
-  if (method === "HEAD" && (must || not)) bad("method", "MONITOR_HEAD_TEXT");
+  const must = web || named ? (b.mustContain ?? "").trim() : "", not = web ? (b.mustNotContain ?? "").trim() : "", method = web ? b.method ?? "GET" : "GET", interval = b.intervalSeconds ?? (beats ? 86_400 : 60);
+  if (method === "HEAD" && (must || not || path)) bad("method", "MONITOR_HEAD_TEXT");
   if (!beats && interval > 3600) bad("intervalSeconds");
   if (b.openTicket && !b.partnerId) bad("partnerId", "REQUIRED");
   if ((b.publish || b.showResponse && !beats) && !b.componentId) bad("componentId", "REQUIRED");
   assertValid(issues);
   return {
-    name: b.name.trim(), kind: b.kind, target: address, method, expect_status: codes, must_contain: must, must_not_contain: not, timeout_seconds: b.timeoutSeconds ?? 10, interval_seconds: interval, grace_seconds: b.graceSeconds ?? 300, attempts: beats ? 1 : b.attempts ?? 2,
+    name: b.name.trim(), kind: b.kind, target: address, method, expect_status: codes, must_contain: must, must_not_contain: not, record_type: named ? b.recordType ?? "A" : "A", json_path: path, json_value: value, timeout_seconds: b.timeoutSeconds ?? 10, interval_seconds: interval, grace_seconds: b.graceSeconds ?? 300, attempts: beats ? 1 : b.attempts ?? 2,
     slow_ms: beats ? null : b.slowMs ?? null, cert_days: b.certDays ?? 14, partner_id: b.partnerId ?? null, component_id: b.componentId ?? null, open_ticket: b.openTicket ?? false, queue_id: b.openTicket ? b.queueId ?? null : null, publish: b.publish ?? false, show_response: !beats && (b.showResponse ?? false), active: b.active ?? true,
   };
 }
 
 const sums = (from: string) => `(SELECT ${PERCENT("sum(d.measured_seconds)", "sum(d.down_seconds)")} FROM monitor_day d WHERE d.monitor_id = m.id AND d.day > ${TODAY} - ${from})`;
-const VIEW = `SELECT m.id, m.version, m.name, m.kind, m.target, m.method, m.expect_status AS "expectStatus", m.must_contain AS "mustContain", m.must_not_contain AS "mustNotContain", m.interval_seconds AS "intervalSeconds", m.timeout_seconds AS "timeoutSeconds",
+const VIEW = `SELECT m.id, m.version, m.name, m.kind, m.target, m.method, m.expect_status AS "expectStatus", m.must_contain AS "mustContain", m.must_not_contain AS "mustNotContain", m.record_type AS "recordType", m.json_path AS "jsonPath", m.json_value AS "jsonValue", m.interval_seconds AS "intervalSeconds", m.timeout_seconds AS "timeoutSeconds",
   m.grace_seconds AS "graceSeconds", m.attempts, m.slow_ms AS "slowMs", m.cert_days AS "certDays", m.partner_id AS "partnerId", m.component_id AS "componentId", m.open_ticket AS "openTicket", m.queue_id AS "queueId", m.publish, m.show_response AS "showResponse", m.active,
   b.name AS "partnerName", k.name AS "componentName", q.name AS "queueName",
   CASE WHEN m.active THEN s.state ELSE 'paused' END AS state, CASE WHEN m.active THEN s.since ELSE m.updated_at END AS since, s.failures, s.checked_at AS "checkedAt", s.response_ms AS "responseMs", s.error AS failure, s.detail, s.cert_expires_at AS "certExpiresAt", s.beat_at AS "beatAt",
@@ -63,7 +65,7 @@ const VIEW = `SELECT m.id, m.version, m.name, m.kind, m.target, m.method, m.expe
   o.started_at AS "downSince", o.problem AS "ticketProblem", t.id AS "ticketId", t.number AS "ticketNumber", e.id AS "eventId", e.title AS "eventTitle"
   FROM monitor m JOIN monitor_state s ON s.monitor_id = m.id LEFT JOIN business_partner b ON b.id = m.partner_id LEFT JOIN status_component k ON k.id = m.component_id LEFT JOIN ticket_queue q ON q.id = m.queue_id
   LEFT JOIN monitor_outage o ON o.monitor_id = m.id AND o.ended_at IS NULL LEFT JOIN task t ON t.id = o.task_id LEFT JOIN status_event e ON e.id = o.event_id`;
-const FIELDS = ["name", "kind", "target", "method", "expect_status", "must_contain", "must_not_contain", "timeout_seconds", "interval_seconds", "grace_seconds", "attempts", "slow_ms", "cert_days", "partner_id", "component_id", "open_ticket", "queue_id", "publish", "show_response", "active"] as const;
+const FIELDS = ["name", "kind", "target", "method", "expect_status", "must_contain", "must_not_contain", "record_type", "json_path", "json_value", "timeout_seconds", "interval_seconds", "grace_seconds", "attempts", "slow_ms", "cert_days", "partner_id", "component_id", "open_ticket", "queue_id", "publish", "show_response", "active"] as const;
 
 export function monitorRoutes(app: FastifyInstance, { db, config, model }: { db: Database; config: Config; model: Model }) {
   const tags = ["itsm"], read = { permission: "ticket.internal" }, manage = { permission: "tenant.write" }, x = { db, config, odata: new ODataService(model, db) }, M = "/api/v1/itsm/monitors";
@@ -137,14 +139,62 @@ export function monitorRoutes(app: FastifyInstance, { db, config, model }: { db:
   });
 
   app.post(M, { config: manage, schema: { tags, summary: "Prüfung anlegen. Bei heartbeat enthält nur diese Antwort die Adresse für das Lebenszeichen", body: body({ kind, ...settings }, ["kind", "name"]) } }, async (req, reply) => {
-    const p = requirePrincipal(req), m = clean(req.body as Input, config), token = m.kind === "heartbeat" ? newToken() : null;
-    const created = await db.asPrincipal(p, async (c) => {
-      await references(c, p, m, null);
-      const id: string = (await c.query(`INSERT INTO monitor (tenant_id, token_hash, ${FIELDS.join(", ")}) VALUES ($1, $2, ${FIELDS.map((_, i) => `$${i + 3}`).join(", ")}) RETURNING id`, [p.tenantId, token && sha256(token), ...FIELDS.map((f) => m[f])])).rows[0].id;
-      await c.query("INSERT INTO monitor_state (tenant_id, monitor_id) VALUES ($1, $2)", [p.tenantId, id]);
-      return one(c, id);
+    const p = requirePrincipal(req), b = req.body as Input;
+    return reply.code(201).send(await db.asPrincipal(p, (c) => insert(c, p, b)));
+  });
+  async function insert(c: Client, p: Principal, b: Input) {
+    // Der Zustand der Installation gehört denen, die auch das Betriebsbild sehen
+    if (b.kind === "system" && !p.permissions.has("system.read")) throw new AppError(403, "FORBIDDEN");
+    const m = clean(b, config), token = m.kind === "heartbeat" ? newToken() : null;
+    await references(c, p, m, null);
+    const id: string = (await c.query(`INSERT INTO monitor (tenant_id, token_hash, ${FIELDS.join(", ")}) VALUES ($1, $2, ${FIELDS.map((_, i) => `$${i + 3}`).join(", ")}) RETURNING id`, [p.tenantId, token && sha256(token), ...FIELDS.map((f) => m[f])])).rows[0].id;
+    await c.query("INSERT INTO monitor_state (tenant_id, monitor_id) VALUES ($1, $2)", [p.tenantId, id]);
+    return { ...await one(c, id), ...(token ? { url: beatUrl(token) } : {}) };
+  }
+
+  app.post(`${M}/suggest`, { config: { ...manage, ...byHand }, schema: { tags, summary: "Schlägt zu einer Adresse passende Prüfungen vor und führt jede einmal aus: Webseite, Zertifikat, Namensauflösung, Mailempfang. Speichert nichts und sucht nicht nach weiteren Ports", body: body({ host: text(1000) }, ["host"]) } }, async (req) => {
+    const typed = (req.body as { host: string }).host.trim(), url = parseOutboundUrl(/^https?:\/\//i.test(typed) ? typed : `https://${typed}`, config, true);
+    if (!url || !(isDnsName(url.hostname) || config.outboundPrivateHosts?.has(url.host))) throw validationError([{ field: "host", code: "MONITOR_TARGET" }]);
+    const host = url.hostname, checks: Input[] = [{ kind: "http", name: `${host}: Webseite`, target: url.href }];
+    if (url.protocol === "https:") checks.push({ kind: "tls", name: `${host}: Zertifikat`, target: `${host}:${url.port || 443}`, intervalSeconds: 3600 });
+    if (isDnsName(host)) {
+      checks.push({ kind: "dns", name: `${host}: Namensauflösung`, target: host, recordType: "A", intervalSeconds: 300 });
+      const mail = host.replace(/^www\./i, ""), servers = await probeDns(mail, "MX", 5000, config.dnsServers).catch(() => []);
+      if (servers[0]) checks.push({ kind: "dns", name: `${mail}: Mail-Eintrag (MX)`, target: mail, recordType: "MX", mustContain: servers[0], intervalSeconds: 900 }, { kind: "mail", name: `${mail}: Mailempfang`, target: `${servers[0]}:25`, intervalSeconds: 300 });
+    }
+    return { host, value: await Promise.all(checks.map(async (k) => { const r = await probe(config, clean({ ...k, timeoutSeconds: 8 }, config)); return { ...k, ok: r.ok, responseMs: r.ms, failure: r.error, detail: r.detail, certExpiresAt: r.certExpiresAt }; })) };
+  });
+
+  app.post(`${M}/bundle`, {
+    config: manage, schema: {
+      tags, summary: "Anwendung mit mehreren Prüfungen auf einmal aufnehmen, auf Wunsch mit neuem Dienst der Statusseite. Alles oder nichts",
+      body: body({
+        componentId: nullableId, service: body({ name: { ...text(100), minLength: 1 }, groupId: nullableId, public: flag }, ["name"]), partnerId: nullableId, openTicket: flag, publish: flag,
+        checks: { type: "array", minItems: 1, maxItems: 10, items: body({ kind, ...settings }, ["kind", "name"]) },
+      }, ["checks"]),
+    },
+  }, async (req, reply) => {
+    const p = requirePrincipal(req), b = req.body as { componentId?: string | null; service?: { name: string; groupId?: string | null; public?: boolean }; partnerId?: string | null; openTicket?: boolean; publish?: boolean; checks: Input[] };
+    const made = await db.asPrincipal(p, async (c) => {
+      let componentId = b.componentId ?? null;
+      if (b.service) {
+        if (!b.service.name.trim()) assertValid([{ field: "service.name", code: "REQUIRED" }]);
+        componentId = (await c.query("INSERT INTO status_component (tenant_id, name, group_id, partner_id, public) VALUES ($1,$2,$3,$4,$5) RETURNING id", [p.tenantId, b.service.name.trim(), b.service.groupId ?? null, b.partnerId ?? null, !!b.service.public && !b.partnerId])).rows[0].id as string;
+      }
+      const value = [];
+      for (const k of b.checks) value.push(await insert(c, p, { ...k, componentId, partnerId: b.partnerId ?? null, openTicket: !!b.openTicket && !!b.partnerId, publish: !!b.publish && !!componentId, showResponse: !!componentId && k.kind === "http" }));
+      return { componentId, value };
     });
-    return reply.code(201).send({ ...created, ...(token ? { url: beatUrl(token) } : {}) });
+    return reply.code(201).send(made);
+  });
+
+  app.post(`${M}/check`, { config: { permission: "ticket.write", rateLimit: { max: 3, timeWindow: "1 minute" } }, schema: { tags, summary: "Alle aktiven Prüfungen sofort anstoßen; die Ergebnisse folgen innerhalb einer Minute" } }, async (req, reply) => {
+    const count = await db.asPrincipal(requirePrincipal(req), async (c) => {
+      const { rowCount } = await c.query("UPDATE monitor_state s SET due_at = now() FROM monitor m WHERE m.id = s.monitor_id AND m.active");
+      await c.query("SELECT schedule_monitor_jobs()");
+      return rowCount ?? 0;
+    });
+    return reply.code(202).send({ count });
   });
 
   app.put(`${M}/:id`, { config: manage, schema: { tags, summary: "Prüfung ändern, pausieren oder fortsetzen; verlangt If-Match. Die Art steht fest", params: idParams, body: body(settings, ["name"]) } }, async (req) => {
@@ -155,7 +205,7 @@ export function monitorRoutes(app: FastifyInstance, { db, config, model }: { db:
       await c.query(`UPDATE monitor SET ${FIELDS.map((f, i) => `${f} = $${i + 2}`).join(", ")} WHERE id = $1`, [id, ...FIELDS.map((f) => m[f])]);
       if (before.active && !m.active) await abandon(c, p.tenantId, id);
       // Anderes Ziel oder wieder aufgenommen: Der alte Zustand sagt nichts mehr aus
-      const fresh = before.active !== m.active || (["target", "method", "expect_status", "must_contain", "must_not_contain"] as const).some((f) => before[f] !== m[f]);
+      const fresh = before.active !== m.active || (["target", "method", "expect_status", "must_contain", "must_not_contain", "record_type", "json_path", "json_value"] as const).some((f) => before[f] !== m[f]);
       if (fresh) await c.query("UPDATE monitor_state SET state = 'pending', since = now(), failures = 0, failing_since = NULL, checked_at = NULL, response_ms = NULL, error = '', detail = '', cert_expires_at = NULL, beat_at = NULL, due_at = now() WHERE monitor_id = $1", [id]);
       else await c.query("UPDATE monitor_state SET due_at = least(due_at, now() + make_interval(secs => $2)) WHERE monitor_id = $1", [id, m.kind === "heartbeat" ? 60 : m.interval_seconds]);
       return one(c, id);
@@ -186,12 +236,12 @@ export function monitorRoutes(app: FastifyInstance, { db, config, model }: { db:
     const m = await db.asPrincipal(p, async (c) => (await c.query("SELECT * FROM monitor WHERE id = $1", [id])).rows[0]) as Monitor | undefined;
     if (!m) throw new AppError(404, "NOT_FOUND");
     if (!m.active) throw new AppError(409, "MONITOR_PAUSED");
-    const result = m.kind === "heartbeat" ? null : await probe(config, m);
+    const result = await measureNow(x, p.tenantId, m);
     await db.asPrincipal(systemPrincipal(p.tenantId), (c) => record(c, x, p.tenantId, id, m.version, result));
     return db.asPrincipal(p, (c) => one(c, id));
   });
 
-  app.post(`${M}/test`, { config: { ...manage, ...byHand }, schema: { tags, summary: "Ziel einmal prüfen, ohne etwas zu speichern", body: body({ kind: { type: "string", enum: ["http", "tcp"] }, ...target }, ["kind", "target"]) } }, async (req) => {
+  app.post(`${M}/test`, { config: { ...manage, ...byHand }, schema: { tags, summary: "Ziel einmal prüfen, ohne etwas zu speichern", body: body({ kind: { type: "string", enum: ["http", "tcp", "tls", "dns", "mail"] }, ...target }, ["kind", "target"]) } }, async (req) => {
     const m = clean({ ...req.body as Input, name: "Test" }, config), r = await probe(config, m);
     return { ok: r.ok, responseMs: r.ms, failure: r.error, detail: r.detail, certExpiresAt: r.certExpiresAt };
   });

@@ -29,7 +29,7 @@ export async function editProduct(owner: SalesBase, existing?: Row): Promise<str
 	const may = (p: string) => owner.session().permissions.includes(p), costs = may("sales.internal") || may("purchase.read");
 	let id: string | undefined, groups: Option[] = [];
 	if (!(await owner.run(async () => { groups = await productGroups(); }))) return undefined;
-	const plain = ["Name", "Description", "Manufacturer", "ManufacturerNumber", "Gtin"], type = existing ? typeOf(existing) : "service";
+	const plain = ["Name", "Description", "Manufacturer", "ManufacturerNumber", "Gtin", "Plu"], type = existing ? typeOf(existing) : "service";
 	const fields: Field[] = [
 		{ name: "Type", group: "masterData", label: "sal.productKind", type: "select", options: PRODUCT_TYPES.map((key) => ({ key, text: owner.text(`sal.kind.${key}`) })) }, { name: "Name", label: "sal.product", required: true },
 		{ name: "Description", label: "description", type: "area", maxLength: 5000, hint: "sal.productDescriptionHint" }, { name: "GroupID", label: "sal.group", type: "select", options: groups },
@@ -38,7 +38,7 @@ export async function editProduct(owner: SalesBase, existing?: Row): Promise<str
 		{ name: "PlannedMinutes", group: "mask.stockDetails", label: "sal.plannedMinutes", type: "number", hint: "sal.plannedHint", visible: "!!${r>/labor}" }, { name: "Construction", label: "sal.construction", type: "check", hint: "sal.constructionHint", visible: "!!${r>/labor}" },
 		{ name: "ReverseChargeGoods", label: "sal.reverseCharge", type: "check", hint: "sal.reverseChargeHint", visible: "!!${r>/goods}" },
 		{ name: "Stocked", label: "sal.stocked", type: "check", hint: "sal.stockedHint", visible: "!!${r>/goods}" }, { name: "Tracking", label: "sal.trackingLabel", type: "select", options: ["none", "serial", "batch"].map((key) => ({ key, text: owner.text(`sal.tracking.${key}`) })), visible: "!!${r>/goods} && !!${r>/Stocked}" },
-		{ name: "ForShop", group: "sal.usageFlags", label: "sal.forShop", type: "check", hint: "sal.forShopHint" }, { name: "ForService", label: "sal.forService", type: "check", hint: "sal.forServiceHint" },
+		{ name: "ForShop", group: "sal.usageFlags", label: "sal.forShop", type: "check", hint: "sal.forShopHint" }, { name: "Plu", label: "sal.plu", hint: "sal.pluHint", maxLength: 5, visible: "!!${r>/ForShop}" }, { name: "ForService", label: "sal.forService", type: "check", hint: "sal.forServiceHint" },
 		{ name: "Manufacturer", group: "sal.furtherData", label: "sal.manufacturer", visible: "!!${r>/made}" }, { name: "ManufacturerNumber", label: "sal.manufacturerNumber", visible: "!!${r>/made}" }, { name: "Gtin", label: "sal.gtin", visible: "!!${r>/goods}", maxLength: 14 },
 		...(costs ? [{ name: "InternalNote", label: "sal.internalNote", type: "area" as const, maxLength: 5000, hint: "sal.internalNoteHint" }] : []), ...(existing ? [{ name: "Active", label: "sal.active", type: "check" as const, hint: "sal.activeHint" }] : [])
 	];
@@ -57,7 +57,7 @@ export async function editProduct(owner: SalesBase, existing?: Row): Promise<str
 			const { SalesPrice, PurchasePrice, PlannedMinutes } = owner.decimals(v, ["SalesPrice", "PlannedMinutes", ...(costs ? ["PurchasePrice"] : [])]);
 			const { goods, labor } = shape(v.Type as string), stocked = goods && !!v.Stocked;
 			const body = {
-				...Object.fromEntries(plain.map((k) => [k, v[k]])), Gtin: goods ? v.Gtin || null : null, Kind: goods ? "goods" : v.Type, MaterialType: goods ? v.Type : "trade", GroupID: v.GroupID || null, UnitCode: v.UnitCode, Unit: UNITS.find(([key]) => key === v.UnitCode)?.[1] ?? existing?.Unit, TaxClass: v.TaxClass, SalesPrice: SalesPrice ?? "0",
+				...Object.fromEntries(plain.map((k) => [k, v[k]])), Gtin: goods ? v.Gtin || null : null, Plu: String(v.Plu ?? "").trim() || null, Kind: goods ? "goods" : v.Type, MaterialType: goods ? v.Type : "trade", GroupID: v.GroupID || null, UnitCode: v.UnitCode, Unit: UNITS.find(([key]) => key === v.UnitCode)?.[1] ?? existing?.Unit, TaxClass: v.TaxClass, SalesPrice: SalesPrice ?? "0",
 				PlannedMinutes: labor && PlannedMinutes ? whole(PlannedMinutes) ?? 0 : null, ForShop: !!v.ForShop, ForService: !!v.ForService, Stocked: stocked, Construction: labor && !!v.Construction, ReverseChargeGoods: goods && !!v.ReverseChargeGoods, Tracking: stocked ? v.Tracking : "none", ...(costs ? { PurchasePrice, InternalNote: v.InternalNote } : {}), ...(existing ? { Active: v.Active } : {})
 			};
 			if (existing) await request("PATCH", `${O}/Products(${existing.ID})`, body, { "If-Match": existing["@odata.etag"] });

@@ -96,9 +96,12 @@ export async function buildGateway(config: GatewayConfig) {
     if (config.maintenanceDir) pages.get("/wartung/status.json", { logLevel: "warn" }, (_req, reply) => reply.header("cache-control", "no-store").sendFile("status.json", config.maintenanceDir!));
     // Adressen aus der Zeit, als das Portal unter /portal/ lag. Was hinter # steht, nimmt der Browser mit.
     pages.get("/portal", (_req, reply) => reply.redirect("/", 308));
+    pages.get("/portal/status", (_req, reply) => reply.redirect("/status", 308));
     pages.get("/portal/*", (_req, reply) => reply.redirect("/", 308));
+    // Feste Adresse der öffentlichen Statusseite; ohne Schrägstrich am Ende, weil die Seite ihre Dateien daneben sucht
+    pages.get("/status/", (_req, reply) => reply.redirect("/status", 308));
     pages.get("/*", { logLevel: "warn" }, async (req, reply) => {
-      const file = (req.params as { "*": string })["*"] || "index.html";
+      const asked = (req.params as { "*": string })["*"], file = !asked || asked === "status" ? "index.html" : asked;
       if (file === "index.html" && config.maintenanceDir && (isMaintained() || !(await isUp()))) {
         const page = await readFile(join(config.maintenanceDir, "index.html"), "utf8");
         return reply.code(503).headers({ "cache-control": "no-store", "retry-after": "30", "content-security-policy": MAINTENANCE_CSP }).type("text/html; charset=utf-8").send(page);

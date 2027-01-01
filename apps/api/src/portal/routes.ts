@@ -4,7 +4,7 @@ import { allowlist, ANY, ID, NAME, READ, type Rules } from "./allowlist.ts";
  * Was der getrennte Portaldienst an die Anwendung weiterreicht. Alles andere gibt es von außen nicht, auch wenn die Anwendung es kennt.
  * Wer im Portal einen neuen Aufruf braucht, trägt ihn hier ein; portal-gateway.test.ts vergleicht die Liste mit dem Quelltext des Portals.
  */
-const TOKEN = "[\\w-]{43}";
+const TOKEN = "[\\w-]{43}", PAGE = `(main|${TOKEN})`;
 
 const RULES: Rules = [
   // Anmeldung und eigenes Konto
@@ -16,7 +16,7 @@ const RULES: Rules = [
   [ANY, `/api/v1/portal(/${NAME}){1,5}`],
   // Persönliche Links ohne Anmeldung
   [ANY, `/api/v1/(sign|supplier-notice|status-mail|receipt-link)(/${NAME}){0,2}`],
-  [READ, `/api/v1/public/status/${TOKEN}(/(history|calendar|feed|components/${ID}|events/${ID}/calendar))?`], [["POST"], `/api/v1/public/status/${TOKEN}/subscription`],
+  [READ, `/api/v1/public/status/${PAGE}(/(history|calendar|feed|badge\\.svg|components/${ID}|events/${ID}/calendar))?`], [["POST"], `/api/v1/public/status/${PAGE}/subscription`],
   // Lebenszeichen fremder Anwendungen: Die Adresse mit ihrem Geheimnis zeigt nach außen
   [["GET", "POST"], `/api/v1/public/heartbeat/${TOKEN}`],
   // Anliegen

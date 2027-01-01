@@ -21,9 +21,11 @@ public struct CashProduct: Codable, Sendable, Equatable, Identifiable {
     public var groupId: ObjectID?
     /// Während einer Aktion: Normalpreis, falls er höher ist, und letzter Tag (JJJJ-MM-TT)
     public var regular: String?; public var until: String?
+    /// Kurznummer zum Eintippen
+    public var plu: String?
     /// Genau dieser Artikel oder der einzige Treffer
     public static func only(_ text: String, in hits: [CashProduct]) -> CashProduct? {
-        hits.first { $0.gtin == text || $0.number.caseInsensitiveCompare(text) == .orderedSame } ?? (hits.count == 1 ? hits[0] : nil)
+        hits.first { $0.plu == text } ?? hits.first { $0.gtin == text || $0.number.caseInsensitiveCompare(text) == .orderedSame } ?? (hits.count == 1 ? hits[0] : nil)
     }
 }
 

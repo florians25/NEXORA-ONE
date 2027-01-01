@@ -18,7 +18,7 @@ import { articleInfo, byGroup, CountView, lookup, orderCard, pickupCard, pickups
 
 const C = "/api/v1/cash";
 interface Register { id: string; code: string; name: string; mode: string; active: boolean; shift: { id: string; number: number; training: boolean; openedBy: string } | null }
-interface Product { id: string; number: string; name: string; unit: string; serial: boolean; available: string | null; gross: string; regular?: string | null; until?: string | null }
+interface Product { id: string; plu?: string | null; number: string; name: string; unit: string; serial: boolean; available: string | null; gross: string; regular?: string | null; until?: string | null }
 interface Customer { id: string; number: string; name: string; street: string; city: string }
 interface Preview { net: string; tax: string; /** nur die Ware */ gross: string; needsCustomer: boolean; /** gewährter Rabatt insgesamt */ discount: string; lines: { item: number | null; name: string; quantity?: string; unit: string; gross: string; discount: string }[]; /** verkaufte Gutscheine */ voucherSales: string; redeemed: { code: string; amount: string; left: string }[]; /** zu zahlen */ due: string }
 interface Receipt { id: string; number: number; kind: string; training: boolean; finishedAt: string; operator: string; gross: string; tendered: string | null; change: string | null; partnerName: string; invoiceNumber: string; note: string; voidable: boolean; returnable: boolean; email: string; voidedBy: number | null; reversesNumber: number | null; registerCode: string; registerSerial: string; discount: string; tse: { state: string; number: string | null; startedAt: string | null; finishedAt: string | null; counter: string | null; signature: string; serial: string }; lines: { position: number; article: string; unitGross: string; net: string; tax: string; discount: string; taxRate: string; taxKey: number; name: string; quantity: string; unit: string; gross: string; left: string; serials: string[] }[]; payments: { method: string; amount: string }[]; total: string; vouchers: { id: string; position: number; sold: boolean; hint: string; amount: string; balance: string; expiresOn: string }[]; pickup: { id: string; number: string; status: string } | null; slip: { number: string; seller: string } | null; orderNumber: string | null }
@@ -242,7 +242,7 @@ export class SaleView implements View, Till {
     const found = await app.run(() => app.api.get<{ value: Product[] }>(`${C}/products?q=${encodeURIComponent(text)}`));
     if (!found) return;
     if (!found.value.length) return app.say(`Kein Artikel zu „${text}“.`, "bad");
-    const exact = found.value.find((p) => p.number === text), product = exact ?? (found.value.length === 1 ? found.value[0] : await app.choose(`Artikel: ${text}`, found.value.map((p) => ({ label: `${p.number}  ${p.name}`, hint: `${p.available === null ? "" : `frei ${amount(p.available)}`}  ${money(p.gross).padStart(9)}`, value: p }))));
+    const exact = found.value.find((p) => p.plu === text) ?? found.value.find((p) => p.number === text), product = exact ?? (found.value.length === 1 ? found.value[0] : await app.choose(`Artikel: ${text}`, found.value.map((p) => ({ label: `${p.number}  ${p.name}`, hint: `${p.available === null ? "" : `frei ${amount(p.available)}`}  ${money(p.gross).padStart(9)}`, value: p }))));
     if (product) await this.take(app, product, quantity);
   }
   /** Menge der markierten Position; Exemplare mit Seriennummer zählen einzeln */

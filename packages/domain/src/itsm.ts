@@ -114,10 +114,9 @@ export const STATUS_SEVERITIES = ["degraded", "partial", "major"] as const;
 export const FINAL_STATUS_STATES: readonly string[] = ["resolved", "completed", "cancelled"];
 /** Schlechtester Zustand eines Dienstes; geplante Wartung zählt erst, wenn sie läuft. */
 export function componentState(events: { kind: string; state: string; severity: string }[]): string {
-  const order = ["major", "partial", "degraded", "maintenance"];
-  const active = events.filter((e) => !FINAL_STATUS_STATES.includes(e.state) && e.state !== "scheduled").map((e) => e.severity);
-  return order.find((s) => active.includes(s)) ?? "operational";
+  return worstState(events.filter((e) => !FINAL_STATUS_STATES.includes(e.state) && e.state !== "scheduled").map((e) => e.severity));
 }
+export const worstState = (states: string[]) => ["major", "partial", "degraded", "maintenance"].find((s) => states.includes(s)) ?? "operational";
 
 // ── Zuordnungsregeln ──
 export interface RuleTicket { categoryId: string | null; partnerId: string; senders: string[]; title: string; description: string }

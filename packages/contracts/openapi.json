@@ -13026,6 +13026,10 @@
                       ],
                       "description": "Gruppe des Dienstes"
                     },
+                    "own": {
+                      "type": "boolean",
+                      "description": "nur für diesen Kunden eingerichtet"
+                    },
                     "uptime": {
                       "type": [
                         "object",
@@ -13576,12 +13580,29 @@
                   },
                   "renew": {
                     "type": "boolean"
+                  },
+                  "main": {
+                    "type": "boolean",
+                    "description": "zusätzlich unter der festen Adresse /status; je Installation nur ein Mandant. Ohne Angabe beim ersten Einschalten, sofern sie frei ist"
                   }
                 }
               }
             }
           }
         },
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/itsm/status-center": {
+      "get": {
+        "summary": "Zentrale: Lage aller Prüfungen, Dienste und Kunden, offene Probleme, letzte Ereignisse und Nexora selbst",
+        "tags": [
+          "itsm"
+        ],
         "responses": {
           "200": {
             "description": "Default Response"
@@ -13762,7 +13783,11 @@
                     "enum": [
                       "http",
                       "tcp",
-                      "heartbeat"
+                      "heartbeat",
+                      "tls",
+                      "dns",
+                      "mail",
+                      "system"
                     ]
                   },
                   "name": {
@@ -13773,7 +13798,7 @@
                   "target": {
                     "type": "string",
                     "maxLength": 1000,
-                    "description": "http: Adresse; tcp: name:port; heartbeat: leer"
+                    "description": "http: Adresse; tcp, tls und mail: name:port; dns: Name; system: application, mail oder backup; heartbeat: leer"
                   },
                   "method": {
                     "type": "string",
@@ -13790,11 +13815,33 @@
                   "mustContain": {
                     "type": "string",
                     "maxLength": 200,
-                    "description": "muss in den ersten 512 KB der Antwort vorkommen"
+                    "description": "http: muss in den ersten 512 KB der Antwort vorkommen; dns: erwarteter Eintrag"
                   },
                   "mustNotContain": {
                     "type": "string",
                     "maxLength": 200
+                  },
+                  "recordType": {
+                    "type": "string",
+                    "enum": [
+                      "A",
+                      "AAAA",
+                      "CNAME",
+                      "MX",
+                      "NS",
+                      "TXT"
+                    ],
+                    "description": "nur dns"
+                  },
+                  "jsonPath": {
+                    "type": "string",
+                    "maxLength": 200,
+                    "description": "nur http: Stelle in der JSON-Antwort, z. B. checks.0.status"
+                  },
+                  "jsonValue": {
+                    "type": "string",
+                    "maxLength": 200,
+                    "description": "erwarteter Wert an dieser Stelle; leer: muss nur vorhanden sein"
                   },
                   "timeoutSeconds": {
                     "type": "integer",
@@ -13960,7 +14007,7 @@
                   "target": {
                     "type": "string",
                     "maxLength": 1000,
-                    "description": "http: Adresse; tcp: name:port; heartbeat: leer"
+                    "description": "http: Adresse; tcp, tls und mail: name:port; dns: Name; system: application, mail oder backup; heartbeat: leer"
                   },
                   "method": {
                     "type": "string",
@@ -13977,11 +14024,33 @@
                   "mustContain": {
                     "type": "string",
                     "maxLength": 200,
-                    "description": "muss in den ersten 512 KB der Antwort vorkommen"
+                    "description": "http: muss in den ersten 512 KB der Antwort vorkommen; dns: erwarteter Eintrag"
                   },
                   "mustNotContain": {
                     "type": "string",
                     "maxLength": 200
+                  },
+                  "recordType": {
+                    "type": "string",
+                    "enum": [
+                      "A",
+                      "AAAA",
+                      "CNAME",
+                      "MX",
+                      "NS",
+                      "TXT"
+                    ],
+                    "description": "nur dns"
+                  },
+                  "jsonPath": {
+                    "type": "string",
+                    "maxLength": 200,
+                    "description": "nur http: Stelle in der JSON-Antwort, z. B. checks.0.status"
+                  },
+                  "jsonValue": {
+                    "type": "string",
+                    "maxLength": 200,
+                    "description": "erwarteter Wert an dieser Stelle; leer: muss nur vorhanden sein"
                   },
                   "timeoutSeconds": {
                     "type": "integer",
@@ -14100,6 +14169,277 @@
         }
       }
     },
+    "/api/v1/itsm/monitors/suggest": {
+      "post": {
+        "summary": "Schlägt zu einer Adresse passende Prüfungen vor und führt jede einmal aus: Webseite, Zertifikat, Namensauflösung, Mailempfang. Speichert nichts und sucht nicht nach weiteren Ports",
+        "tags": [
+          "itsm"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "host"
+                ],
+                "properties": {
+                  "host": {
+                    "type": "string",
+                    "maxLength": 1000
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/itsm/monitors/bundle": {
+      "post": {
+        "summary": "Anwendung mit mehreren Prüfungen auf einmal aufnehmen, auf Wunsch mit neuem Dienst der Statusseite. Alles oder nichts",
+        "tags": [
+          "itsm"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "checks"
+                ],
+                "properties": {
+                  "componentId": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uuid"
+                  },
+                  "service": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "name"
+                    ],
+                    "properties": {
+                      "name": {
+                        "type": "string",
+                        "maxLength": 100,
+                        "minLength": 1
+                      },
+                      "groupId": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "format": "uuid"
+                      },
+                      "public": {
+                        "type": "boolean"
+                      }
+                    }
+                  },
+                  "partnerId": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uuid"
+                  },
+                  "openTicket": {
+                    "type": "boolean"
+                  },
+                  "publish": {
+                    "type": "boolean"
+                  },
+                  "checks": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 10,
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "kind",
+                        "name"
+                      ],
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "http",
+                            "tcp",
+                            "heartbeat",
+                            "tls",
+                            "dns",
+                            "mail",
+                            "system"
+                          ]
+                        },
+                        "name": {
+                          "type": "string",
+                          "maxLength": 100,
+                          "minLength": 1
+                        },
+                        "target": {
+                          "type": "string",
+                          "maxLength": 1000,
+                          "description": "http: Adresse; tcp, tls und mail: name:port; dns: Name; system: application, mail oder backup; heartbeat: leer"
+                        },
+                        "method": {
+                          "type": "string",
+                          "enum": [
+                            "GET",
+                            "HEAD"
+                          ]
+                        },
+                        "expectStatus": {
+                          "type": "string",
+                          "maxLength": 100,
+                          "description": "Codes und Bereiche, z. B. 200-299,401"
+                        },
+                        "mustContain": {
+                          "type": "string",
+                          "maxLength": 200,
+                          "description": "http: muss in den ersten 512 KB der Antwort vorkommen; dns: erwarteter Eintrag"
+                        },
+                        "mustNotContain": {
+                          "type": "string",
+                          "maxLength": 200
+                        },
+                        "recordType": {
+                          "type": "string",
+                          "enum": [
+                            "A",
+                            "AAAA",
+                            "CNAME",
+                            "MX",
+                            "NS",
+                            "TXT"
+                          ],
+                          "description": "nur dns"
+                        },
+                        "jsonPath": {
+                          "type": "string",
+                          "maxLength": 200,
+                          "description": "nur http: Stelle in der JSON-Antwort, z. B. checks.0.status"
+                        },
+                        "jsonValue": {
+                          "type": "string",
+                          "maxLength": 200,
+                          "description": "erwarteter Wert an dieser Stelle; leer: muss nur vorhanden sein"
+                        },
+                        "timeoutSeconds": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 30
+                        },
+                        "intervalSeconds": {
+                          "type": "integer",
+                          "minimum": 60,
+                          "maximum": 2678400,
+                          "description": "http und tcp höchstens 3600; heartbeat bis 31 Tage"
+                        },
+                        "graceSeconds": {
+                          "type": "integer",
+                          "minimum": 60,
+                          "maximum": 86400,
+                          "description": "nur heartbeat: erlaubte Verspätung"
+                        },
+                        "attempts": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 10
+                        },
+                        "slowMs": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ],
+                          "minimum": 50,
+                          "maximum": 30000
+                        },
+                        "certDays": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 90
+                        },
+                        "partnerId": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "format": "uuid"
+                        },
+                        "componentId": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "format": "uuid",
+                          "description": "Dienst der Statusseite"
+                        },
+                        "openTicket": {
+                          "type": "boolean",
+                          "description": "nur mit Kunde"
+                        },
+                        "queueId": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "format": "uuid"
+                        },
+                        "publish": {
+                          "type": "boolean",
+                          "description": "Statusmeldung zum Dienst selbst veröffentlichen"
+                        },
+                        "showResponse": {
+                          "type": "boolean",
+                          "description": "Antwortzeiten des Dienstes auf der Statusseite zeigen; nicht für heartbeat"
+                        },
+                        "active": {
+                          "type": "boolean"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/itsm/monitors/check": {
+      "post": {
+        "summary": "Alle aktiven Prüfungen sofort anstoßen; die Ergebnisse folgen innerhalb einer Minute",
+        "tags": [
+          "itsm"
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
     "/api/v1/itsm/monitors/{id}/token": {
       "post": {
         "summary": "Neue Adresse für das Lebenszeichen; die alte gilt sofort nicht mehr. Verlangt If-Match",
@@ -14170,13 +14510,16 @@
                     "type": "string",
                     "enum": [
                       "http",
-                      "tcp"
+                      "tcp",
+                      "tls",
+                      "dns",
+                      "mail"
                     ]
                   },
                   "target": {
                     "type": "string",
                     "maxLength": 1000,
-                    "description": "http: Adresse; tcp: name:port; heartbeat: leer"
+                    "description": "http: Adresse; tcp, tls und mail: name:port; dns: Name; system: application, mail oder backup; heartbeat: leer"
                   },
                   "method": {
                     "type": "string",
@@ -14193,11 +14536,33 @@
                   "mustContain": {
                     "type": "string",
                     "maxLength": 200,
-                    "description": "muss in den ersten 512 KB der Antwort vorkommen"
+                    "description": "http: muss in den ersten 512 KB der Antwort vorkommen; dns: erwarteter Eintrag"
                   },
                   "mustNotContain": {
                     "type": "string",
                     "maxLength": 200
+                  },
+                  "recordType": {
+                    "type": "string",
+                    "enum": [
+                      "A",
+                      "AAAA",
+                      "CNAME",
+                      "MX",
+                      "NS",
+                      "TXT"
+                    ],
+                    "description": "nur dns"
+                  },
+                  "jsonPath": {
+                    "type": "string",
+                    "maxLength": 200,
+                    "description": "nur http: Stelle in der JSON-Antwort, z. B. checks.0.status"
+                  },
+                  "jsonValue": {
+                    "type": "string",
+                    "maxLength": 200,
+                    "description": "erwarteter Wert an dieser Stelle; leer: muss nur vorhanden sein"
                   },
                   "timeoutSeconds": {
                     "type": "integer",
@@ -14953,90 +15318,6 @@
                       "type": "string",
                       "description": "operational, maintenance, degraded, partial oder major"
                     },
-                    "components": {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "properties": {
-                          "id": {
-                            "type": "string"
-                          },
-                          "name": {
-                            "type": "string"
-                          },
-                          "description": {
-                            "type": "string"
-                          },
-                          "group": {
-                            "type": [
-                              "string",
-                              "null"
-                            ],
-                            "description": "Gruppe des Dienstes"
-                          },
-                          "uptime": {
-                            "type": [
-                              "object",
-                              "null"
-                            ],
-                            "description": "nur bei Diensten, die Nexora selbst überwacht",
-                            "properties": {
-                              "percent": {
-                                "type": [
-                                  "number",
-                                  "null"
-                                ],
-                                "description": "Verfügbarkeit der letzten 90 Tage in Prozent"
-                              },
-                              "percentDay": {
-                                "type": [
-                                  "number",
-                                  "null"
-                                ],
-                                "description": "letzte 24 Stunden"
-                              },
-                              "percentWeek": {
-                                "type": [
-                                  "number",
-                                  "null"
-                                ],
-                                "description": "letzte 7 Tage"
-                              },
-                              "percentMonth": {
-                                "type": [
-                                  "number",
-                                  "null"
-                                ],
-                                "description": "letzte 30 Tage"
-                              },
-                              "days": {
-                                "type": "array",
-                                "items": {
-                                  "type": "object",
-                                  "properties": {
-                                    "day": {
-                                      "type": "string",
-                                      "format": "date"
-                                    },
-                                    "percent": {
-                                      "type": [
-                                        "number",
-                                        "null"
-                                      ],
-                                      "description": "null: keine Daten"
-                                    }
-                                  }
-                                }
-                              }
-                            }
-                          },
-                          "state": {
-                            "type": "string",
-                            "description": "operational, maintenance, degraded, partial oder major"
-                          }
-                        }
-                      }
-                    },
                     "events": {
                       "type": "array",
                       "items": {
@@ -15122,6 +15403,156 @@
                           }
                         }
                       }
+                    },
+                    "components": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "description": {
+                            "type": "string"
+                          },
+                          "group": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "description": "Gruppe des Dienstes"
+                          },
+                          "own": {
+                            "type": "boolean",
+                            "description": "nur für diesen Kunden eingerichtet"
+                          },
+                          "uptime": {
+                            "type": [
+                              "object",
+                              "null"
+                            ],
+                            "description": "nur bei Diensten, die Nexora selbst überwacht",
+                            "properties": {
+                              "percent": {
+                                "type": [
+                                  "number",
+                                  "null"
+                                ],
+                                "description": "Verfügbarkeit der letzten 90 Tage in Prozent"
+                              },
+                              "percentDay": {
+                                "type": [
+                                  "number",
+                                  "null"
+                                ],
+                                "description": "letzte 24 Stunden"
+                              },
+                              "percentWeek": {
+                                "type": [
+                                  "number",
+                                  "null"
+                                ],
+                                "description": "letzte 7 Tage"
+                              },
+                              "percentMonth": {
+                                "type": [
+                                  "number",
+                                  "null"
+                                ],
+                                "description": "letzte 30 Tage"
+                              },
+                              "days": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "day": {
+                                      "type": "string",
+                                      "format": "date"
+                                    },
+                                    "percent": {
+                                      "type": [
+                                        "number",
+                                        "null"
+                                      ],
+                                      "description": "null: keine Daten"
+                                    }
+                                  }
+                                }
+                              }
+                            }
+                          },
+                          "state": {
+                            "type": "string",
+                            "description": "operational, maintenance, degraded, partial oder major"
+                          },
+                          "checkedAt": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "format": "date-time",
+                            "description": "letzte Messung"
+                          },
+                          "responseMs": {
+                            "type": [
+                              "integer",
+                              "null"
+                            ],
+                            "description": "letzte Antwortzeit in Millisekunden; nur wenn der Betreiber sie zeigt"
+                          },
+                          "stale": {
+                            "type": "boolean",
+                            "description": "Messung überfällig: Der Stand kann veraltet sein"
+                          },
+                          "checks": {
+                            "type": "integer",
+                            "description": "aktive Prüfungen"
+                          }
+                        }
+                      }
+                    },
+                    "summary": {
+                      "type": "object",
+                      "description": "letzte 90 Tage",
+                      "properties": {
+                        "services": {
+                          "type": "integer"
+                        },
+                        "affected": {
+                          "type": "integer"
+                        },
+                        "checks": {
+                          "type": "integer"
+                        },
+                        "uptime": {
+                          "type": [
+                            "number",
+                            "null"
+                          ],
+                          "description": "Durchschnitt der gemessenen Dienste"
+                        },
+                        "incidents": {
+                          "type": "integer"
+                        },
+                        "lastIncidentAt": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "format": "date-time"
+                        },
+                        "averageMinutes": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ],
+                          "description": "mittlere Dauer gelöster Störungen"
+                        }
+                      }
                     }
                   }
                 }
@@ -15181,6 +15612,10 @@
                         "null"
                       ],
                       "description": "Gruppe des Dienstes"
+                    },
+                    "own": {
+                      "type": "boolean",
+                      "description": "nur für diesen Kunden eingerichtet"
                     },
                     "uptime": {
                       "type": [
@@ -15617,6 +16052,31 @@
     "/api/v1/public/status/{token}/feed": {
       "get": {
         "summary": "Öffentliche Statusseite: Meldungen als Atom-Feed",
+        "tags": [
+          "itsm"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 100
+            },
+            "in": "path",
+            "name": "token",
+            "required": true
+          }
+        ],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/public/status/{token}/badge.svg": {
+      "get": {
+        "summary": "Gesamtstand als Bild (SVG) zum Einbinden",
         "tags": [
           "itsm"
         ],
@@ -22820,6 +23280,632 @@
             "required": true
           }
         ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/cash/promotions": {
+      "get": {
+        "summary": "Aktionen: laufende zuerst, dann geplante, Entwürfe und beendete",
+        "tags": [
+          "cash"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{1,6}$"
+            },
+            "in": "query",
+            "name": "skip",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 100
+            },
+            "in": "query",
+            "name": "q",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "draft",
+                "planned",
+                "active",
+                "ended"
+              ]
+            },
+            "in": "query",
+            "name": "status",
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      },
+      "post": {
+        "summary": "Aktion als Entwurf anlegen, auf Wunsch mit den Artikeln einer früheren",
+        "tags": [
+          "cash"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "title",
+                  "validFrom",
+                  "validTo"
+                ],
+                "properties": {
+                  "title": {
+                    "type": "string",
+                    "maxLength": 100
+                  },
+                  "validFrom": {
+                    "type": "string",
+                    "format": "date"
+                  },
+                  "validTo": {
+                    "type": "string",
+                    "format": "date"
+                  },
+                  "note": {
+                    "type": "string",
+                    "maxLength": 500
+                  },
+                  "copyOf": {
+                    "type": "string",
+                    "format": "uuid"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/cash/promotions/report": {
+      "get": {
+        "summary": "Angebotsbericht über alle Aktionen eines Zeitraums",
+        "tags": [
+          "cash"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "in": "query",
+            "name": "from",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "in": "query",
+            "name": "to",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "json",
+                "pdf",
+                "csv"
+              ],
+              "default": "json"
+            },
+            "in": "query",
+            "name": "format",
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/cash/promotions/{id}": {
+      "get": {
+        "summary": "Eine Aktion mit Artikeln, Normalpreis und niedrigstem Preis der 30 Tage davor",
+        "tags": [
+          "cash"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      },
+      "patch": {
+        "summary": "Titel, Notiz oder Zeitraum ändern; der Zeitraum nur im Entwurf. Verlangt If-Match",
+        "tags": [
+          "cash"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [],
+                "properties": {
+                  "title": {
+                    "type": "string",
+                    "maxLength": 100
+                  },
+                  "validFrom": {
+                    "type": "string",
+                    "format": "date"
+                  },
+                  "validTo": {
+                    "type": "string",
+                    "format": "date"
+                  },
+                  "note": {
+                    "type": "string",
+                    "maxLength": 500
+                  }
+                },
+                "minProperties": 1
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      },
+      "delete": {
+        "summary": "Entwurf löschen. Verlangt If-Match",
+        "tags": [
+          "cash"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/cash/promotions/{id}/report": {
+      "get": {
+        "summary": "Angebotsbericht einer Aktion",
+        "tags": [
+          "cash"
+        ],
+        "description": "Verglichen wird mit ebenso vielen Tagen direkt davor. Wareneinsatz und Rohertrag nur mit dem Recht sales.internal.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "json",
+                "pdf",
+                "csv"
+              ],
+              "default": "json"
+            },
+            "in": "query",
+            "name": "format",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/cash/promotions/{id}/items": {
+      "post": {
+        "summary": "Artikel aufnehmen: einzeln, per Code oder eine ganze Warengruppe. Verlangt If-Match",
+        "tags": [
+          "cash"
+        ],
+        "description": "Genau eines von productIds, code (Strichcode, PLU, Artikelnummer) und groupId; dazu entweder gross oder percent. Mit ending endet der errechnete Preis auf diese Cent. Ein Artikel, der schon dabei ist, bekommt den neuen Preis.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [],
+                "properties": {
+                  "productIds": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 500,
+                    "uniqueItems": true,
+                    "items": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  },
+                  "code": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 60
+                  },
+                  "groupId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "gross": {
+                    "type": "string",
+                    "pattern": "^\\d{1,8}(\\.\\d{1,2})?$",
+                    "description": "Endpreis je Einheit mit Steuer"
+                  },
+                  "percent": {
+                    "type": "string",
+                    "pattern": "^\\d{1,3}(\\.\\d{1,2})?$"
+                  },
+                  "ending": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "pattern": "^\\d{2}$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "planned": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "pattern": "^\\d{1,8}(\\.\\d{1,3})?$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "geplante Menge"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/cash/promotions/{id}/items/{itemId}": {
+      "patch": {
+        "summary": "Preis oder geplante Menge ändern. Verlangt If-Match",
+        "tags": [
+          "cash"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [],
+                "properties": {
+                  "gross": {
+                    "type": "string",
+                    "pattern": "^\\d{1,8}(\\.\\d{1,2})?$",
+                    "description": "Endpreis je Einheit mit Steuer"
+                  },
+                  "planned": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "pattern": "^\\d{1,8}(\\.\\d{1,3})?$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "geplante Menge"
+                  }
+                },
+                "minProperties": 1
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "itemId",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      },
+      "delete": {
+        "summary": "Artikel aus dem Entwurf nehmen. Verlangt If-Match",
+        "tags": [
+          "cash"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "itemId",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/cash/promotions/{id}/release": {
+      "post": {
+        "summary": "Freigeben: Die Preise gelten im Zeitraum an Kasse, Verkäuferplatz und Etikett. Verlangt If-Match",
+        "tags": [
+          "cash"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/cash/promotions/{id}/end": {
+      "post": {
+        "summary": "Laufende Aktion mit dem heutigen Tag beenden; eine geplante wird wieder Entwurf. Verlangt If-Match",
+        "tags": [
+          "cash"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/cash/scan-list": {
+      "get": {
+        "summary": "Scanliste: PLU, Artikelnummer, Endpreis und Strichcode, nach Warengruppe",
+        "tags": [
+          "cash"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^(none|[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12})$"
+            },
+            "in": "query",
+            "name": "groupId",
+            "required": false,
+            "description": "nur diese Warengruppe; none = ohne"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "query",
+            "name": "promotionId",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}(,[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}){0,499}$"
+            },
+            "in": "query",
+            "name": "ids",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true"
+              ]
+            },
+            "in": "query",
+            "name": "withoutGtin",
+            "required": false,
+            "description": "nur Artikel ohne GTIN/EAN"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "json",
+                "pdf"
+              ],
+              "default": "json"
+            },
+            "in": "query",
+            "name": "format",
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/cash/plu": {
+      "post": {
+        "summary": "Freie PLU-Nummern vergeben",
+        "tags": [
+          "cash"
+        ],
+        "description": "Für die genannten Artikel oder alle Kassenartikel ohne PLU. Vorhandene Nummern bleiben.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [],
+                "properties": {
+                  "productIds": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 500,
+                    "uniqueItems": true,
+                    "items": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  },
+                  "start": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 99999
+                  }
+                }
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "Default Response"

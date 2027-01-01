@@ -645,3 +645,39 @@ test("Ladenpreise mit Aktion, Auskunft mit Garantie und Alternativen, Kaufnachwe
   await expect(dialog.getByRole("button", { name: "Stornieren" })).toBeVisible();
   await expectClean(page);
 });
+
+test("Aktion mit PLU pflegen und freigeben, Angebotspreis beim Eintippen der PLU, Bericht, beenden", async ({ page }) => {
+  test.setTimeout(120_000);
+  const own = code(), dialog = page.getByRole("dialog"), sure = page.getByRole("alertdialog");
+  await signIn(page, "/kasse/");
+  await openRegister(page, own);
+  const berlin = (days: number) => new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Berlin" }).format(new Date(Date.now() + days * 86_400_000));
+  await page.getByRole("link", { name: "Aktionen" }).first().click();
+  await page.locator("#promoNew").click();
+  await dialog.locator("#promoTitle").fill(`Angebot ${own}`);
+  await dialog.locator("#promoFrom").fill(berlin(0));
+  await dialog.locator("#promoTo").fill(berlin(0));
+  await dialog.getByRole("button", { name: "Anlegen" }).click();
+  await expect(page.getByRole("heading", { name: `Angebot ${own}` })).toBeVisible();
+  // PLU 109 ist die Display-Einheit, davon liegt eine da; 260,61 mit 10 % Nachlass und Preisendung
+  await page.locator("#promoCode").fill("109");
+  await page.locator("#promoPercent").fill("10");
+  await page.keyboard.press("Enter");
+  const item = page.getByRole("row", { name: /Display-Einheit/ });
+  await expect(item).toContainText("233,99");
+  await page.locator("#promoRelease").click();
+  await sure.getByRole("button", { name: "Freigeben" }).click();
+  await expect(page.locator("#promoEnd")).toBeVisible();
+  // Ohne gedrucktes Etikett: PLU tippen
+  await toSale(page);
+  await scan(page, "109");
+  await expect(line(page, "Display-Einheit")).toContainText("233,99");
+  await page.getByRole("link", { name: "Aktionen" }).first().click();
+  await page.getByRole("link", { name: `Angebot ${own}` }).or(page.getByRole("button", { name: `Angebot ${own}` })).click();
+  await expect(page.locator("#reportPdf")).toBeVisible();
+  const list = await page.request.get("/api/v1/cash/scan-list?format=pdf");
+  expect(list.headers()["content-type"]).toContain("application/pdf");
+  await page.locator("#promoEnd").click();
+  await sure.getByRole("button", { name: "Heute beenden" }).click();
+  await expectClean(page);
+});

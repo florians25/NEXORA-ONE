@@ -267,11 +267,11 @@ export const itsm: Model = {
   },
 
   StatusComponents: setting("StatusComponents", "StatusComponent", "status_component", {
-    Name: text("name", 100), Description: text("description", 1000), Position: number("position"), GroupID: ref("group_id", nullable), PartnerID: ref("partner_id", nullable), Public: flag("public"), Active: flag("active"),
+    Name: text("name", 100), Description: text("description", 1000), Position: number("position"), GroupID: ref("group_id", nullable), PartnerID: ref("partner_id", nullable), Public: flag("public"), Live: flag("live"), Active: flag("active"),
   }, {
     navigations: { Group: to("StatusGroups", "GroupID"), Partner: to("BusinessPartners", "PartnerID") }, defaultOrder: "Position",
     prepare(_c, _p, next) {
-      defaults(next, { Active: true, Description: "", Position: 10, Public: false });
+      defaults(next, { Active: true, Description: "", Position: 10, Public: false, Live: true });
       return [...required(next, "Name"), ...between(next, "Position", 1, 9999), ...(next.Public && next.PartnerID ? [{ field: "Public", code: "STATUS_PUBLIC_CUSTOMER" }] : [])];
     },
   }),

@@ -115,6 +115,13 @@ export async function seed(ownerUrl: string | undefined, appUrl: string, storage
     for (const [name, filter] of [["Ersatzteile", "material_type = 'spare'"], ["Werkstatt", "(kind <> 'goods' OR material_type = 'consumable')"], ["Netzwerk und Zubehör", "name ~ '^(Access Point|Patchkabel|SSD)'"]] as const)
       await c.query(`WITH g AS (INSERT INTO product_group (tenant_id, name) VALUES ($1, $2) RETURNING id) UPDATE product SET group_id = g.id FROM g WHERE group_id IS NULL AND ${filter}`, [principals.nord.tenantId, name]);
   });
+  // Kurznummern für die Ware im Laden und ein Aktionsentwurf; Entwürfe ändern keinen Preis
+  await db.asPrincipal(principals.nord, async (c) => {
+    await c.query("UPDATE product SET plu = n.plu::text FROM (SELECT id, 100 + row_number() OVER (ORDER BY number) AS plu FROM product WHERE kind = 'goods' AND active AND for_shop) n WHERE n.id = product.id");
+    await c.query(
+      `WITH a AS (INSERT INTO shop_promotion (tenant_id, title, valid_from, valid_to, note, created_by_name) VALUES ($1, 'Frühjahrsaktion', $2, $3, 'Plakat und Regalstopper vorbereiten', 'Kim Petersen') RETURNING id)
+       INSERT INTO shop_promotion_item (tenant_id, promotion_id, product_id, gross, planned) SELECT $1, a.id, p.id, round(p.sales_price * 1.19 * 0.9, 2), 10 FROM a, product p WHERE p.name ~ '^(Monitor 27|Dockingstation|Patchkabel)' AND p.active AND p.for_shop AND p.kind <> 'bundle'`, [principals.nord.tenantId, inDays(30), inDays(44)]);
+  });
   // Registrierkasse im Übungsbetrieb; für den Echtbetrieb fehlt mit Absicht die TSE
   await db.asPrincipal(principals.nord, (c) => c.query("INSERT INTO cash_register (tenant_id, code, name, serial_number) VALUES ($1, 'DEMO', 'Ladentheke', 'NX-DEMO-0000000000A1')", [principals.nord.tenantId]));
   await db.pool.end();

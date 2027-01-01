@@ -59,7 +59,7 @@ export default class ItsmMonitor extends ItsmBase {
 			record: {
 				...m, ...this.monitorTexts(m), every: m.kind === "heartbeat" ? this.text("itm.mon.beatEvery", [span(m.intervalSeconds), span(m.graceSeconds)]) : span(m.intervalSeconds),
 				conditions: m.kind === "heartbeat" ? "–" : lines([
-					...(m.kind === "http" ? [`${m.method}, ${this.text("itm.mon.expect")} ${m.expectStatus}`, !!m.mustContain && `${this.text("itm.mon.must")}: ${m.mustContain}`, !!m.mustNotContain && `${this.text("itm.mon.mustNot")}: ${m.mustNotContain}`] : []),
+					...(m.kind === "http" ? [`${m.method}, ${this.text("itm.mon.expect")} ${m.expectStatus}`, !!m.mustContain && `${this.text("itm.mon.must")}: ${m.mustContain}`, !!m.mustNotContain && `${this.text("itm.mon.mustNot")}: ${m.mustNotContain}`, !!m.jsonPath && `${m.jsonPath as string}${m.jsonValue ? ` = ${m.jsonValue as string}` : ""}`] : m.kind === "dns" && m.mustContain ? [`${this.text("itm.mon.recordValue")}: ${m.mustContain}`] : []),
 					`${this.text("itm.mon.timeoutShort")}: ${span(m.timeoutSeconds)}`, m.slowMs !== null && `${this.text("itm.mon.slow")}: ${milliseconds(m.slowMs)}`
 				]),
 				reaction: lines([this.text("itm.mon.tellTeam"), m.openTicket && this.text("itm.mon.openTicket") + (m.queueName ? ` (${m.queueName})` : ""), m.publish && this.text("itm.mon.publish"), m.showResponse && this.text("itm.mon.showResponse")]),

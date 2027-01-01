@@ -40,6 +40,7 @@ async function open(): Promise<boolean> {
   window.addEventListener("hashchange", () => { if (/^#\/(sign|delivery|status-page|status-mail|receipt)\/[\w-]{43}$/.test(window.location.hash)) window.location.reload(); });
   const status = /^#\/status-page\/([\w-]{43})$/.exec(window.location.hash);
   if (status) { applyTheme("auto"); show(<PublicStatusPage token={status[1]!}/>); return false; }
+  if (/\/status$/.test(window.location.pathname)) { applyTheme("auto"); show(<PublicStatusPage token="main"/>); return false; }
   const mail = /^#\/status-mail\/([\w-]{43})$/.exec(window.location.hash);
   if (mail) { applyTheme("auto"); show(<StatusMailPage token={mail[1]!}/>); return false; }
   const bon = /^#\/receipt\/([\w-]{43})$/.exec(window.location.hash);

@@ -3,7 +3,7 @@ import SwiftUI
 
 /// Seiten des Ladens; die Kasse und der Verkäuferplatz zeigen dieselben
 enum ShopPlace: Hashable {
-    case home, articles, article(ObjectID), slips, slip(ObjectID), orders, order(ObjectID), pickups, pickup(ObjectID), vouchers, voucher(ObjectID), receipt(ObjectID), purchases, prices
+    case home, articles, article(ObjectID), slips, slip(ObjectID), orders, order(ObjectID), pickups, pickup(ObjectID), vouchers, voucher(ObjectID), receipt(ObjectID), purchases, prices, promotions, promotion(ObjectID)
 
     init(_ hit: CashHit) {
         self = switch hit.type {
@@ -66,6 +66,8 @@ struct ShopPage: View {
         case .receipt(let id): ShopReceipt(id: id)
         case .purchases: ShopPurchases(actions: actions)
         case .prices: ShopPrices()
+        case .promotions: ShopPromotions(actions: actions)
+        case .promotion(let id): ShopPromotion(id: id, actions: actions)
         }
     }
 }
@@ -92,6 +94,7 @@ private struct ShopHome: View {
                 row(L("shop.pickups"), icon: "box.truck") { actions.open(.pickups) }
                 row(L("shop.vouchers"), icon: "tag") { actions.open(.vouchers) }
                 row(L("shop.purchases"), icon: "list.bullet.rectangle") { actions.open(.purchases) }
+                row(L("shop.promotions"), icon: "calendar") { actions.open(.promotions) }
                 row(L("shop.prices"), icon: "percent") { actions.open(.prices) }
             }
         }
@@ -285,6 +288,7 @@ private struct ShopArticle: View {
                 if !info.components.isEmpty { Card(L("shop.info.components")) { ForEach(Array(info.components.enumerated()), id: \.offset) { _, part in LabeledContent(part.name, value: Quantity.display(part.quantity) + " " + part.unit) } } }
                 Card {
                     LabeledContent(L("shop.info.number"), value: info.number)
+                    if let plu = info.plu, !plu.isEmpty { LabeledContent(L("shop.info.plu"), value: plu) }
                     if !info.gtin.isEmpty { LabeledContent(L("shop.info.gtin"), value: info.gtin) }
                     if !info.manufacturer.isEmpty { LabeledContent(L("shop.info.manufacturer"), value: [info.manufacturer, info.manufacturerNumber].filter { !$0.isEmpty }.joined(separator: " · ")) }
                     if let months = info.warrantyMonths { LabeledContent(L("shop.info.warranty"), value: L("shop.info.months", String(months))) }
@@ -941,6 +945,100 @@ private struct ShopPurchases: View {
 extension AppModel {
     /// Anlegen und Beenden; der Server prüft es noch einmal
     var maySetPrices: Bool { workspace?.snapshot.may("sales.write") == true }
+}
+
+private struct ShopPromotions: View {
+    @State private var status = CashPromotion.Status.active
+    let actions: ShopActions
+    var body: some View {
+        VStack(spacing: 0) {
+            Choice(L("shop.state"), selection: $status) { ForEach(CashPromotion.Status.allCases, id: \.self) { Text(L("shop.promo.status.\($0.rawValue)")).tag($0) } }.choiceLook(.tabs).padding(12)
+            PromotionList(status: status, actions: actions).id(status)
+        }
+        .kitStyles()
+        .screen(L("shop.promotions"))
+    }
+}
+
+private struct PromotionList: View {
+    @Environment(AppModel.self) private var model
+    @State private var search = ""
+    @State private var found: [CashPromotion]?
+    let status: CashPromotion.Status
+    let actions: ShopActions
+    var body: some View {
+        Page {
+            if let found {
+                Card {
+                    ForEach(found) { promotion in
+                        Button { actions.open(.promotion(promotion.id)) } label: {
+                            ListLine(number: L("shop.price.period", Format.day(iso: promotion.validFrom), Format.day(iso: promotion.validTo)), title: promotion.title, detail: promotion.note) { Text(L("shop.promo.count", String(promotion.count))).monospacedDigit() }
+                        }
+                        .buttonStyle(RowStyle())
+                    }
+                    if found.isEmpty { Text(L("shop.promo.none")).foregroundStyle(Theme.muted) }
+                }
+            } else { ProgressView().accessibilityLabel(L("state.loading")) }
+            Card { PushLink { DocumentView(title: L("shop.scanList")) { try await model.api.cashScanList() } } label: { Label(L("shop.scanList"), icon: "barcode") } } footer: { Text(L("shop.scanListHint")) }
+        }
+        .search($search, prompt: L("shop.promo.find"))
+        .task(id: search) {
+            if !search.isEmpty { guard (try? await Task.sleep(for: .milliseconds(300))) != nil else { return } }
+            do { let new = try await model.api.cashPromotions(search, status: status); if !Task.isCancelled { found = new } } catch { if !Task.isCancelled { model.notice = Notice(error) } }
+        }
+    }
+}
+
+/// Eine Aktion zum Nachsehen; angelegt und freigegeben wird sie am Rechner
+private struct ShopPromotion: View {
+    private struct Loaded: Sendable { var promotion: CashPromotion; var report: CashPromotionReport? }
+    @Environment(AppModel.self) private var model
+    let id: ObjectID
+    let actions: ShopActions
+    var body: some View {
+        RemoteView(title: L("shop.promotions"), load: {
+            let promotion = try await model.api.cashPromotion(id), hasSales = promotion.status == .active || promotion.status == .ended
+            return Loaded(promotion: promotion, report: hasSales ? try await model.api.cashPromotionReport(id) : nil)
+        }) { (loaded: Loaded, _) in
+            let promotion = loaded.promotion
+            Page {
+                Card {
+                    LabeledContent(L("shop.state"), value: L("shop.promo.status.\(promotion.status.rawValue)"))
+                    LabeledContent(L("shop.promo.period"), value: L("shop.price.period", Format.day(iso: promotion.validFrom), Format.day(iso: promotion.validTo)))
+                    if !promotion.note.isEmpty { Text(promotion.note).font(.nx(.subheadline)) }
+                } header: { Text(promotion.title) }
+                Card(L("shop.promo.items")) {
+                    ForEach(promotion.items ?? []) { item in
+                        Button { actions.open(.article(item.productId)) } label: {
+                            ListLine(number: item.plu.isEmpty ? item.number : L("shop.promo.plu", item.plu, item.number), title: item.name, detail: item.available.map { L("shop.promo.available", Quantity.display($0), item.unit) } ?? "") {
+                                if item.regular != item.gross { RegularPrice(gross: item.regular) }
+                                Text(Format.euro(item.gross)).font(.nx(.title3, .bold)).monospacedDigit()
+                            }
+                        }
+                        .buttonStyle(RowStyle())
+                    }
+                    if promotion.items?.isEmpty != false { Text(L("shop.promo.empty")).foregroundStyle(Theme.muted) }
+                }
+                if let report = loaded.report {
+                    Card {
+                        LabeledContent(L("shop.promo.revenue")) { Text(Format.euro(report.totals.revenue)).monospacedDigit() }
+                        LabeledContent(L("shop.promo.sold")) { Text(Quantity.display(report.totals.quantity)).monospacedDigit() }
+                        LabeledContent(L("shop.promo.receipts"), value: String(report.receipts))
+                        LabeledContent(L("shop.promo.saved")) { Text(Format.euro(report.totals.saved)).monospacedDigit() }
+                        if let margin = report.totals.margin { LabeledContent(L("shop.promo.margin")) { Text(Format.euro(margin)).monospacedDigit() } }
+                        ForEach(report.rows) { row in
+                            ListLine(number: row.number, title: row.name, detail: L("shop.promo.sales", Quantity.display(row.quantity), Quantity.display(row.before))) { Text(Format.euro(row.revenue)).monospacedDigit() }
+                        }
+                    } header: { Text(L("shop.promo.report")) } footer: { Text(L("shop.promo.reportHint", Format.day(iso: report.beforeFrom), Format.day(iso: report.beforeTo))) }
+                }
+                Card {
+                    if loaded.report != nil { PushLink { DocumentView(title: L("shop.promo.report")) { try await model.api.cashPromotionPaper(id) } } label: { Label(L("shop.promo.reportPdf"), icon: "doc.text") } }
+                    PushLink { DocumentView(title: L("shop.scanList")) { try await model.api.cashScanList(promotion: id) } } label: { Label(L("shop.scanList"), icon: "barcode") }
+                }
+            }
+            .screen(promotion.title)
+        }
+    }
 }
 
 private struct ShopPrices: View {

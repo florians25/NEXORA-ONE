@@ -1,0 +1,15 @@
+<mvc:View controllerName="nexora.web.controller.PromotionReport" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:f="sap.f">
+	<f:DynamicPage id="page">
+		<f:title><f:DynamicPageTitle>
+			<f:breadcrumbs><Breadcrumbs><Link text="{i18n>promo.nav}" press=".onNavBack"/></Breadcrumbs></f:breadcrumbs>
+			<f:heading><Title text="{i18n>promo.report}" level="H1"/></f:heading>
+		</f:DynamicPageTitle></f:title>
+		<f:header><f:DynamicPageHeader pinnable="false">
+			<FlexBox wrap="Wrap" alignItems="End" class="nxTiles nxFilterBar">
+				<VBox><Label text="{i18n>promo.from}" labelFor="from"/><DatePicker id="from" value="{d>/from}" valueFormat="yyyy-MM-dd" displayFormat="medium" change=".onFilter" width="10rem"/></VBox>
+				<VBox><Label text="{i18n>promo.to}" labelFor="to"/><DatePicker id="to" value="{d>/to}" valueFormat="yyyy-MM-dd" displayFormat="medium" change=".onFilter" width="10rem"/></VBox>
+			</FlexBox>
+		</f:DynamicPageHeader></f:header>
+		<f:content><VBox renderType="Bare" class="nxStack" busy="{d>/loading}" busyIndicatorDelay="400"><Text class="nxMuted" text="{i18n>promo.report.hint}"/><VBox id="reportHost" renderType="Bare"/></VBox></f:content>
+	</f:DynamicPage>
+</mvc:View>

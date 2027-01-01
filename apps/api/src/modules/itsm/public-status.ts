@@ -18,7 +18,10 @@ import { STATE_TEXT } from "./status.ts";
 
 const secretOf = (config: Config, link: string) => createHmac("sha256", config.encryptionKey).update(`status-page:${link}`).digest("base64url");
 const hashOf = (token: string) => createHash("sha256").update(token).digest("hex");
-const SETTINGS = "SELECT version, status_page_enabled AS enabled, status_page_link AS link FROM itsm_settings";
+const SETTINGS = "SELECT version, status_page_enabled AS enabled, status_page_link AS link, status_page_main AS main, status_page_main_taken() AS taken FROM itsm_settings";
+/** Feste Adresse der Statusseite, die unter /status steht */
+export const MAIN = "main";
+export const mainUrl = (config: Pick<Config, "publicUrl" | "portalAddress">) => new URL("/status", config.portalAddress ?? config.publicUrl).href;
 
 const PUBLIC = {
   type: "object", properties: {
@@ -42,22 +45,32 @@ async function feed(c: Client, page: string, self: string, lang: MailLanguage): 
   ].join("\n");
 }
 
+const BADGE: Record<string, [de: string, en: string, color: string]> = {
+  operational: ["Alle Dienste laufen", "All services operational", "#198038"], maintenance: ["Wartung läuft", "Maintenance in progress", "#0043ce"], degraded: ["Eingeschränkt", "Degraded", "#8e6a00"], partial: ["Teilausfall", "Partial outage", "#ba4e00"], major: ["Ausfall", "Major outage", "#da1e28"],
+};
+function badge(lang: MailLanguage, state: string): string {
+  const [de, en, color] = BADGE[state] ?? BADGE.major!, text = lang === "en" ? en : de, width = Math.round(text.length * 6.6) + 20, all = 56 + width;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${all}" height="24" role="img" aria-label="Status: ${xml(text)}"><title>Status: ${xml(text)}</title><rect width="56" height="24" fill="#393939"/><rect x="56" width="${width}" height="24" fill="${color}"/><g fill="#fff" font-family="'IBM Plex Sans','Segoe UI',Arial,sans-serif" font-size="12"><text x="10" y="16">Status</text><text x="66" y="16" textLength="${width - 20}" lengthAdjust="spacingAndGlyphs">${xml(text)}</text></g></svg>`;
+}
+
 export function publicStatusRoutes(app: FastifyInstance, { db, config }: { db: Database; config: Config }) {
   const tags = ["itsm"], manage = { permission: "tenant.write" };
   const view = async (c: Client) => {
-    const s = (await c.query(SETTINGS)).rows[0] as { version: number; enabled: boolean; link: string | null };
-    return { version: s.version, enabled: s.enabled, url: s.enabled ? portalUrl(config, `status-page/${secretOf(config, s.link!)}`) : null };
+    const s = (await c.query(SETTINGS)).rows[0] as { version: number; enabled: boolean; link: string | null; main: boolean; taken: boolean };
+    return { version: s.version, enabled: s.enabled, url: s.enabled ? portalUrl(config, `status-page/${secretOf(config, s.link!)}`) : null, main: s.main, taken: s.taken, address: s.enabled && s.main ? mainUrl(config) : null };
   };
   app.get("/api/v1/itsm/status-page", { config: { permission: "ticket.internal" }, schema: { tags, summary: "Öffentliche Statusseite: eingeschaltet oder nicht, und ihre Adresse" } }, async (req) => db.asPrincipal(requirePrincipal(req), view));
   app.put("/api/v1/itsm/status-page", {
-    config: manage, schema: { tags, summary: "Öffentliche Statusseite ein- oder ausschalten; mit renew entsteht eine neue Adresse und die alte gilt nicht mehr. Verlangt If-Match", body: { type: "object", additionalProperties: false, required: ["enabled"], properties: { enabled: { type: "boolean" }, renew: { type: "boolean" } } } },
+    config: manage, schema: { tags, summary: "Öffentliche Statusseite ein- oder ausschalten; mit renew entsteht eine neue Adresse und die alte gilt nicht mehr. Verlangt If-Match", body: { type: "object", additionalProperties: false, required: ["enabled"], properties: { enabled: { type: "boolean" }, renew: { type: "boolean" }, main: { type: "boolean", description: "zusätzlich unter der festen Adresse /status; je Installation nur ein Mandant. Ohne Angabe beim ersten Einschalten, sofern sie frei ist" } } } },
   }, async (req) => {
-    const b = req.body as { enabled: boolean; renew?: boolean };
+    const b = req.body as { enabled: boolean; renew?: boolean; main?: boolean };
     return db.asPrincipal(requirePrincipal(req), async (c) => {
       const s = (await c.query(`${SETTINGS} FOR UPDATE`)).rows[0];
       assertVersion(req.headers["if-match"], s.version);
       const link: string | null = b.renew || (b.enabled && !s.link) ? randomUUID() : s.link;
-      await c.query("UPDATE itsm_settings SET status_page_enabled = $1, status_page_link = $2, status_page_hash = $3", [b.enabled, link, link && hashOf(secretOf(config, link))]);
+      if (b.main && s.taken) throw new AppError(409, "STATUS_ADDRESS_TAKEN");
+      const main: boolean = b.main ?? (s.main || (b.enabled && !s.link && !s.taken));
+      await c.query("UPDATE itsm_settings SET status_page_enabled = $1, status_page_link = $2, status_page_hash = $3, status_page_main = $4", [b.enabled, link, link && hashOf(secretOf(config, link)), main]);
       return view(c);
     });
   });
@@ -67,7 +80,7 @@ export function publicStatusRoutes(app: FastifyInstance, { db, config }: { db: D
   const open = { config: { public: true, rateLimit: { max: 120, timeWindow: "1 minute" } }, logLevel: "warn" as const, schema: { tags, security: [], params } };
   const tokenOf = (req: { params: unknown }) => (req.params as { token: string }).token;
   async function viaPage<T>(req: { params: unknown }, fn: (c: Client, tenantId: string) => Promise<T>): Promise<T> {
-    const tenantId: string | null = (await db.pool.query("SELECT status_page_tenant($1) AS id", [hashOf(tokenOf(req))])).rows[0].id;
+    const token = tokenOf(req), tenantId: string | null = (token === MAIN ? await db.pool.query("SELECT status_page_main_tenant() AS id") : await db.pool.query("SELECT status_page_tenant($1) AS id", [hashOf(token)])).rows[0].id;
     if (!tenantId) throw new AppError(404, "LINK_INVALID");
     return db.asPrincipal(systemPrincipal(tenantId), (c) => fn(c, tenantId));
   }
@@ -79,8 +92,13 @@ export function publicStatusRoutes(app: FastifyInstance, { db, config }: { db: D
     statusViews(pages, P, "Öffentliche Statusseite", open, (req, fn) => viaPage(req, (c) => fn(c, PUBLIC_AUDIENCE)));
     pages.get(`${P}/feed`, { ...open, schema: { ...open.schema, summary: "Öffentliche Statusseite: Meldungen als Atom-Feed" } }, async (req, reply) => {
       const origin = config.portalAddress ?? config.publicUrl, self = new URL(`/api/v1/public/status/${tokenOf(req)}/feed`, origin).href;
-      const text = await viaPage(req, (c) => feed(c, portalUrl(config, `status-page/${tokenOf(req)}`), self, pickLang(req.headers["accept-language"])));
+      const text = await viaPage(req, (c) => feed(c, tokenOf(req) === MAIN ? mainUrl(config) : portalUrl(config, `status-page/${tokenOf(req)}`), self, pickLang(req.headers["accept-language"])));
       return reply.type("application/atom+xml; charset=utf-8").send(text);
+    });
+    // Kleines Bild für die eigene Website; es darf deshalb auch auf fremden Seiten stehen
+    pages.get(`${P}/badge.svg`, { ...open, schema: { ...open.schema, summary: "Gesamtstand als Bild (SVG) zum Einbinden" } }, async (req, reply) => {
+      const lang = pickLang(req.headers["accept-language"]), state = await viaPage(req, async (c) => (await overview(c, PUBLIC_AUDIENCE)).overall);
+      return reply.headers({ "cross-origin-resource-policy": "cross-origin", "cache-control": "public, max-age=60", vary: "accept-language" }).type("image/svg+xml; charset=utf-8").send(badge(lang, state));
     });
     // Immer dieselbe Antwort: Ob eine Adresse schon angemeldet ist, bleibt offen
     pages.post(`${P}/subscription`, {

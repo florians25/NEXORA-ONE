@@ -241,6 +241,11 @@ button.nxKpi:focus-visible { outline: 2px solid var(--sapContent_FocusColor); ou
 .itmMatrix td.itmHere { border-color: var(--sapTextColor); font-weight: 700; }
 .itmMatrixBox { max-width: 100%; overflow-x: auto; }
 .itmOverall { gap: 0.75rem; }
+.stGrid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(18rem, 24rem); gap: 1.5rem 2rem; align-items: start; }
+.stCenter { container-type: inline-size; }
+@container (max-width: 72rem) { .stGrid { grid-template-columns: minmax(0, 1fr); } .stGrid > .nxStack.nxStack:last-child { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr)); align-items: start; } }
+.stGrid > .nxStack.nxStack { gap: 1.5rem; }
+.stCenter:fullscreen { background: var(--sapBackgroundColor); padding: 2rem; overflow: auto; font-size: 1.125rem; }
 .itmPriority { max-width: 52rem; overflow-x: auto; }
 .itmStepInfo { padding-inline-start: 2.75rem; }
 @media (forced-colors: active) { .itmMatrix td { border-color: GrayText; } .itmMatrix td.itmHere { border: 3px solid Highlight; } }

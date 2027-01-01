@@ -188,6 +188,18 @@ a.nx-row .nx-row-text { flex-basis: 0; }
 .nx-uptime-axis { display: flex; justify-content: space-between; gap: $spacing-03; color: $text-secondary; @include type-style("label-01"); }
 
 // ── Startseite und Auswertung ──
+// ── Statusseite ──
+.nx-status { max-inline-size: 72rem; h1 { @include type-style("fluid-heading-05", true); } }
+.nx-status-company { color: $text-secondary; @include type-style("heading-compact-02"); }
+.nx-status-hero { display: flex; align-items: center; gap: $spacing-06; padding: $spacing-07 $spacing-06; background: $layer-01; border-inline-start: $spacing-03 solid $border-interactive; svg { flex: none; } h2 { @include type-style("fluid-heading-04", true); } p { color: $text-secondary; @include type-style("body-02"); } }
+@each $tone, $color in (success: $support-success, warning: $support-warning, error: $support-error, info: $border-interactive) { .nx-status-hero.nx-tone-#{$tone} { border-color: $color; background: color-mix(in srgb, #{$color} 12%, #{$layer-01}); } }
+.nx-status-figures { display: grid; grid-template-columns: repeat(4, 1fr); background: $layer-01; border-block: 1px solid $border-subtle-01; @include breakpoint-down(md) { grid-template-columns: repeat(2, 1fr); }
+  > div { padding: $spacing-05 $spacing-06; border-inline-start: 1px solid $border-subtle-01; &:first-child { border-inline-start: 0; } @include breakpoint-down(md) { padding: $spacing-05; &:nth-child(odd) { border-inline-start: 0; } &:nth-child(n + 3) { border-block-start: 1px solid $border-subtle-01; } } }
+  dt { color: $text-secondary; @include type-style("label-01"); } dd { margin: 0; @include type-style("heading-04"); font-variant-numeric: tabular-nums; } dd.nx-muted { @include type-style("helper-text-01"); } }
+.nx-status-tools { display: flex; flex-wrap: wrap; align-items: center; gap: $spacing-05; > .cds--search { flex: 1 1 18rem; } }
+.nx-days { list-style: none; > li { display: grid; grid-template-columns: 17rem 1fr; gap: $spacing-05; align-items: baseline; padding-block: $spacing-03; border-block-start: 1px solid $border-subtle-01; &:first-child { border: 0; } @include breakpoint-down(md) { grid-template-columns: 1fr; gap: $spacing-01; } } > li > span:first-child { font-variant-numeric: tabular-nums; } .nx-plain > li { display: flex; flex-wrap: wrap; align-items: center; gap: $spacing-02 $spacing-04; } }
+.nx-days > .nx-day-busy > span:first-child { @include type-style("heading-compact-01"); }
+.nx-status-embed { summary { cursor: pointer; color: $link-primary; padding-block: $spacing-03; &:focus-visible { outline: 2px solid $focus; } } p { color: $text-secondary; } img { display: block; margin-block: $spacing-05; } }
 .nx-overall-line { padding: $spacing-04 $spacing-05; gap: $spacing-04; color: $text-primary; text-decoration: none; &:hover { background: $layer-hover-01; } &:focus-visible { outline: 2px solid $focus; outline-offset: -2px; } svg { flex: none; } }
 .nx-contact { display: inline-flex; align-items: center; gap: $spacing-03; align-self: flex-start; }
 .nx-lead { color: $text-secondary; }

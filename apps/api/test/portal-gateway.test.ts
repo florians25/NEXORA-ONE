@@ -148,6 +148,9 @@ test("Während einer Wartung zeigt der Dienst die Wartungsseite", async () => {
     await writeFile(join(dir, "index.html"), "<title>Wartung</title>");
     const url = await site.listen({ host: "127.0.0.1", port: 0 });
     expect([(await fetch(`${url}/`)).status, (await fetch(`${url}/readyz`)).status, (await fetch(`${url}/wartung/status.json`)).status]).toEqual([200, 200, 404]);
+    // Die Statusseite liegt unter ihrer festen Adresse, ohne Anmeldung
+    const fixed = await fetch(`${url}/status`), slash = await fetch(`${url}/status/`, { redirect: "manual" }), long = await fetch(`${url}/portal/status`, { redirect: "manual" });
+    expect([fixed.status, fixed.headers.get("content-type"), slash.status, slash.headers.get("location"), long.status, long.headers.get("location")]).toEqual([200, expect.stringContaining("text/html"), 308, "/status", 308, "/status"]);
     await writeFile(join(dir, "aktiv"), "");
     await writeFile(join(dir, "status.json"), JSON.stringify({ state: "now" }));
     const page = await fetch(`${url}/`);

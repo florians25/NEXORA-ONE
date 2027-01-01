@@ -12,7 +12,7 @@
 		<f:content>
 			<Table id="table" contextualWidth="Auto" mode="MultiSelect" growing="true" growingThreshold="50" sticky="ColumnHeaders" autoPopinMode="true" noDataText="{i18n>sal.noProducts}" updateFinished=".updateCount" ariaLabelledBy="tableTitle"
 				items="{path: '/ProductList', suspended: true, parameters: {$count: true}, events: {dataReceived: '.onDataReceived'}, templateShareable: false}">
-				<headerToolbar><OverflowToolbar id="toolbar"><Title id="tableTitle" text="{i18n>sal.products} ({filter>/count})" level="H2"/><ToolbarSpacer/><Button id="priceLabels" text="{i18n>lbl.prices}" icon="sap-icon://tags" press=".onPriceLabels" enabled="{= ${sel>/count} > 0 }"/><Button id="bulk" text="{i18n>sal.bulk}" press=".onBulk" enabled="{= ${sel>/count} > 0 }" visible="{= !!${session>/can/product_write} }"/></OverflowToolbar></headerToolbar>
+				<headerToolbar><OverflowToolbar id="toolbar"><Title id="tableTitle" text="{i18n>sal.products} ({filter>/count})" level="H2"/><ToolbarSpacer/><Button id="priceLabels" text="{i18n>lbl.prices}" icon="sap-icon://tags" press=".onPriceLabels" enabled="{= ${sel>/count} > 0 }"/><Button id="scanList" text="{i18n>promo.scanList}" press=".onScanList" enabled="{= ${sel>/count} > 0 }" visible="{= !!${session>/can/cash_sell} }"/><Button id="assignPlu" text="{i18n>sal.plu.assign}" press=".onPlu" enabled="{= ${sel>/count} > 0 }" visible="{= !!${session>/can/cash_manage} }"/><Button id="bulk" text="{i18n>sal.bulk}" press=".onBulk" enabled="{= ${sel>/count} > 0 }" visible="{= !!${session>/can/product_write} }"/></OverflowToolbar></headerToolbar>
 				<columns>
 					<Column importance="High" app:key="name"><Text text="{i18n>sal.product}"/></Column>
 					<Column importance="Medium" app:key="kind" width="9rem"><Text text="{i18n>sal.productKind}"/></Column>
@@ -23,6 +23,7 @@
 					<Column importance="Low" app:key="manufacturer" visible="false"><Text text="{i18n>sal.manufacturer}"/></Column>
 					<Column importance="Low" app:key="mpn" visible="false"><Text text="{i18n>sal.manufacturerNumber}"/></Column>
 					<Column importance="Low" app:key="gtin" visible="false"><Text text="{i18n>sal.gtin}"/></Column>
+					<Column importance="Low" app:key="plu" width="5rem" visible="false"><Text text="{i18n>sal.pluShort}"/></Column>
 					<Column importance="Low" app:key="stocked" width="7rem" visible="false"><Text text="{i18n>sal.stocked}"/></Column>
 					<Column importance="Low" app:key="usage" width="8.5rem"><Text text="{i18n>sal.usageFlags}"/></Column>
 				</columns>
@@ -36,6 +37,7 @@
 					<Text text="{Manufacturer}"/>
 					<Text text="{ManufacturerNumber}"/>
 					<Text text="{Gtin}"/>
+					<Text text="{Plu}"/>
 					<Text text="{= ${path: 'Stocked', targetType: 'any'} ? ${i18n>bool.true} : ${i18n>bool.false} }"/>
 					<Text text="{= ${path: 'ForShop', targetType: 'any'} ? ( ${path: 'ForService', targetType: 'any'} ? ${i18n>sal.usage.any} : ${i18n>sal.usage.shop} ) : ${i18n>sal.usage.service} }"/>
 				</ColumnListItem></items>

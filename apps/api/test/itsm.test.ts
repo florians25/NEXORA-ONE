@@ -546,7 +546,7 @@ describe("Öffentliche Statusseite", () => {
     expect(res.body).not.toMatch(/GEHEIM|Lindental|Voss|Alex|10\d{5}/);
     // Kennungen gibt es nur für das Gezeigte: Dienst und Meldung
     expect(new Set(res.body.match(/[0-9a-f]{8}-[0-9a-f-]{27}/g))).toEqual(new Set([shown.ID, event.body.id]));
-    expect(Object.keys(page).sort()).toEqual(["checkedAt", "company", "components", "events", "overall", "subscribe"]);
+    expect(Object.keys(page).sort()).toEqual(["checkedAt", "company", "components", "events", "overall", "subscribe", "summary"]);
     expect(page).toMatchObject({ overall: "major", components: [{ name: "Hosting offen", description: "Webserver", state: "major" }] });
     expect(page.components).toHaveLength(1);
     expect(page.events).toHaveLength(1);

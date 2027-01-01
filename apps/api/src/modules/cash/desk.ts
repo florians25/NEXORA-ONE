@@ -33,7 +33,7 @@ export async function priceCart(c: Client, b: { items: Item[]; discount?: SaleDi
 /** Alles, was ein Verkäufer im Kundengespräch braucht; keine Einkaufspreise, keine internen Notizen */
 async function productInfo(c: Client, id: string) {
   const r = (await c.query(
-    `SELECT p.id, p.number, p.name, p.description, p.unit, p.kind, p.manufacturer, p.manufacturer_number AS "manufacturerNumber", coalesce(p.gtin, '') AS gtin, coalesce(g.name, '') AS "group", p.stocked, p.tracking = 'serial' AS serial, p.active, p.for_shop AS "forShop", p.warranty_months AS "warrantyMonths", p.group_id, p.sales_price::text, p.tax_class,
+    `SELECT p.id, p.number, p.name, p.description, p.unit, p.kind, p.manufacturer, p.manufacturer_number AS "manufacturerNumber", coalesce(p.gtin, '') AS gtin, coalesce(p.plu, '') AS plu, coalesce(g.name, '') AS "group", p.stocked, p.tracking = 'serial' AS serial, p.active, p.for_shop AS "forShop", p.warranty_months AS "warrantyMonths", p.group_id, p.sales_price::text, p.tax_class,
        s.available::text, s.reserved::text, s.on_order::text AS "onOrder" FROM product p LEFT JOIN product_group g ON g.id = p.group_id LEFT JOIN stock_product_list s ON s.id = p.id WHERE p.id = $1`, [id])).rows[0];
   if (!r) throw new AppError(404, "NOT_FOUND");
   const { sales_price, tax_class, group_id, ...view } = r, day = today(), list = async (sql: string) => (await c.query(sql, [id])).rows;
@@ -70,7 +70,7 @@ export function deskRoutes(app: FastifyInstance, { db, odata, staff: who, cart, 
       const hit = (await c.query(
         `SELECT * FROM (SELECT 1 AS n, 'slip' AS type, id FROM cash_slip WHERE number = upper($1) UNION ALL SELECT 2, 'pickup', id FROM cash_pickup WHERE number = upper($1) UNION ALL SELECT 3, 'voucher', id FROM cash_voucher WHERE code = $2
            UNION ALL SELECT 4, 'receipt', r.id FROM cash_receipt r JOIN cash_register g ON g.id = r.register_id WHERE g.code || '-' || r.number = upper($1)
-           UNION ALL SELECT 5, 'order', id FROM sales_document WHERE kind = 'order' AND status = 'open' AND number = upper($1) UNION ALL SELECT 6, 'product', id FROM product WHERE active AND (gtin = $1 OR number = upper($1) OR (previous_number <> '' AND lower(previous_number) = lower($1)))) x ORDER BY n LIMIT 1`, [code, voucher])).rows[0];
+           UNION ALL SELECT 5, 'order', id FROM sales_document WHERE kind = 'order' AND status = 'open' AND number = upper($1) UNION ALL SELECT CASE WHEN plu = $1 THEN 0 ELSE 6 END, 'product', id FROM product WHERE active AND (gtin = $1 OR plu = $1 OR number = upper($1) OR (previous_number <> '' AND lower(previous_number) = lower($1)))) x ORDER BY n LIMIT 1`, [code, voucher])).rows[0];
       if (!hit) throw new AppError(404, voucher ? "CASH_VOUCHER_UNKNOWN" : "NOT_FOUND");
       return { type: hit.type as string, id: hit.id as string };
     });

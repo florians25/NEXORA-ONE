@@ -206,6 +206,23 @@ private func slip(_ items: [String], _ more: String = "") throws -> CashSlip {
         #expect(sent.method == "POST" && sent.url.path == "/api/v1/cash/prices/x1/end" && sent.headers["if-match"] == "W/\"3\"")
     }
 
+    @Test func showsPromotionsWithReportAndScanList() async throws {
+        let (model, fake) = try await AppModelTests().signedIn()
+        let promotion = try decode(CashPromotion.self, #"{"id":"a1","title":"Angebote","validFrom":"2027-01-04","validTo":"2027-01-10","note":"","status":"active","count":1,"version":2,"items":[{"id":"i1","productId":"p1","number":"P-1","plu":"101","name":"Kabel","unit":"Stk","gross":"5.95","regular":"7.95","available":"3.000"}]}"#)
+        #expect(promotion.status == .active && promotion.items?.first?.plu == "101")
+        // Ohne das Recht auf Einkaufspreise fehlt der Rohertrag
+        let report = try decode(CashPromotionReport.self, #"{"beforeFrom":"2026-12-28","beforeTo":"2027-01-03","receipts":2,"totals":{"quantity":"3.000","revenue":"17.85","saved":"6.00","before":"1.000"},"rows":[{"number":"P-1","name":"Kabel","unit":"Stk","quantity":"3.000","before":"1.000","revenue":"17.85"}]}"#)
+        #expect(report.totals.margin == nil && report.rows.count == 1)
+        await fake.respond { _ in HTTPResponse(status: 200, headers: [:], body: Data("%PDF-1".utf8)) }
+        _ = try await model.api.cashScanList(promotion: "a1")
+        let sent = try #require(await fake.requests.last)
+        #expect(sent.url.path == "/api/v1/cash/scan-list" && sent.url.query?.contains("promotionId=a1") == true && sent.url.query?.contains("format=pdf") == true)
+        // Die Kurznummer geht vor: 101 kann auch eine Artikelnummer sein
+        var (a, b) = (product(1), product(2))
+        (a.number, b.plu) = ("101", "101")
+        #expect(CashProduct.only("101", in: [a, b])?.id == b.id)
+    }
+
     @Test func papersAskForTheRightPrint() {
         #expect(CashPaper.gift("r1").path == "/api/v1/cash/receipts/r1/print" && CashPaper.gift("r1").query == ["gift": "1"])
         #expect(CashPaper.slip("s1").path == "/api/v1/cash/slips/s1/print" && CashPaper.pickup("a1").path.contains("/pickups/") && CashPaper.order("o1").path.contains("/orders/") && CashPaper.voucher("v1").path.contains("/vouchers/") && CashPaper.voucher("v1").query.isEmpty)

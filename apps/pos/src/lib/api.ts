@@ -6,7 +6,7 @@ export interface Register {
   id: string; code: string; name: string; serialNumber: string; mode: "training" | "live"; active: boolean; receiptFooter: string; /** Adresse als QR-Code unten auf dem Bon */ receiptLink: string; receiptLinkText: string; /** Kunden laden den Bon über einen QR-Code */ receiptDownload: boolean; liveSince: string | null; reportedOn: string | null; version: number;
   tse: { provider: string | null; environment: string | null; ready: boolean; serial: string; started: boolean }; shift: { id: string; number: number; training: boolean; openedAt: string; openedBy: string } | null;
 }
-export interface Product { id: string; number: string; name: string; unit: string; gtin: string | null; serial: boolean; available: string | null; gross: string; groupId: string | null; /** Normalpreis während einer Aktion */ regular?: string | null; /** letzter Tag der Aktion */ until?: string | null }
+export interface Product { id: string; number: string; /** Kurznummer zum Eintippen */ plu?: string | null; name: string; unit: string; gtin: string | null; serial: boolean; available: string | null; gross: string; groupId: string | null; /** Normalpreis während einer Aktion */ regular?: string | null; /** letzter Tag der Aktion */ until?: string | null }
 export interface Group { id: string; name: string }
 export interface Customer { id: string; number: string; name: string; street: string; postalCode: string; city: string }
 export interface NewCustomer { kind: "person" | "company"; name?: string; firstName?: string; lastName?: string; phone?: string; email?: string; street?: string; postalCode?: string; city?: string; separate?: boolean }
@@ -59,7 +59,16 @@ export interface ProductInfo {
 /** Verkaufte Position zum Nachweis ohne Bon */
 export interface Purchase { receiptId: string; receipt: string; registerId: string; training: boolean; voided: boolean; at: string; position: number; number: string; name: string; quantity: string; /** noch nicht zurückgegeben */ left: string; unit: string; gross: string; serials: string[]; customer: string; invoice: string; warrantyUntil: string | null }
 /** Ladenpreis; mit Enddatum eine Aktion */
-export interface ShopPrice { id: string; productId: string; number: string; name: string; gross: string; regular: string; validFrom: string; validTo: string | null; status: "active" | "planned" | "ended"; note: string; createdBy: string; version: number }
+/** Aktion im Laden; der Server leitet den Zustand aus Freigabe und Datum ab */
+export interface Promotion { id: string; title: string; validFrom: string; validTo: string; note: string; status: "draft" | "planned" | "active" | "ended"; count: number; releasedAt: string | null; releasedBy: string; createdBy: string; version: number }
+export interface PromotionItem { id: string; productId: string; number: string; plu: string; gtin: string; name: string; unit: string; group: string; gross: string; regular: string; lowest: string; percent: string; planned: string | null; available: string | null; problem: string | null; conflict: string | null }
+export type PromotionFull = Promotion & { items: PromotionItem[] };
+interface PromotionFigures { quantity: string; revenue: string; saved: string; before: string; margin?: string | null; marginPercent?: string | null }
+export interface PromotionReport {
+  from: string; to: string; until: string; beforeFrom: string; beforeTo: string; receipts: number; totals: PromotionFigures;
+  rows: (PromotionFigures & { promotionId: string; promotion: string; number: string; plu: string; name: string; unit: string; gross: string; regular: string; planned: string | null; change: string | null; available: string | null })[];
+}
+export interface ShopPrice { /** gehört zu einer Aktion und endet mit ihr */ promotionId: string | null; id: string; productId: string; number: string; name: string; gross: string; regular: string; validFrom: string; validTo: string | null; status: "active" | "planned" | "ended"; note: string; createdBy: string; version: number }
 /** Kaufzettel vom Verkäuferplatz */
 export interface SlipRow { id: string; number: string; status: "open" | "paid" | "cancelled"; partnerId: string | null; customerName: string; customerNumber: string | null; pickup: boolean; note: string; discountPercent: string | null; discountGross: string | null; gross: string; seller: string; createdAt: string; version: number; receiptId: string | null; receipt: string | null; positions: number }
 export interface SlipItem { position: number; productId: string | null; number: string; gtin: string; name: string; ownName: boolean; ownPrice: boolean; quantity: string; unit: string; unitGross: string; gross: string; taxClass: TaxClass | null; discountPercent: string | null; discountGross: string | null; serials: string[]; serial: boolean; available: string | null; location: string }
@@ -78,6 +87,10 @@ export type ScanHit = { type: "slip" | "pickup" | "voucher" | "receipt" | "order
 const list = async <T>(url: string) => (await request<{ value: T[] }>("GET", url)).value, search = (q: string) => encodeURIComponent(q);
 const match = (version: number) => ({ "If-Match": `W/"${version}"` }), paged = <T>(path: string, q: string, status = "", skip = 0) => request<Page<T>>("GET", `${C}/${path}?q=${search(q)}${status && `&status=${status}`}&skip=${skip}`), print = (path: string) => request<Bon>("GET", `${C}/${path}/print`);
 
+type PromotionScope = { id: string } | { from: string; to: string };
+const reportUrl = (x: PromotionScope, format = "json") => ("id" in x ? `${C}/promotions/${x.id}/report?format=${format}` : `${C}/promotions/report?from=${x.from}&to=${x.to}&format=${format}`);
+/** Adressen fertiger Dateien: Der Browser öffnet sie im eigenen Fenster und druckt von dort */
+export const file = { promotionReport: reportUrl, scanList: (filter: Record<string, string>) => `${C}/scan-list?${new URLSearchParams({ ...filter, format: "pdf" }).toString()}` };
 export const api = {
   registers: () => list<Register>(`${C}/registers`),
   register: (id: string) => request<Register>("GET", `${C}/registers/${id}`),
@@ -115,6 +128,17 @@ export const api = {
   purchases: (q: string, skip = 0) => paged<Purchase>("purchases", q, "", skip),
   prices: (q: string, status: string, skip = 0) => paged<ShopPrice>("prices", q, status, skip),
   addPrice: (body: { productId: string; gross: string; validFrom: string; validTo?: string; note?: string }) => request<ShopPrice>("POST", `${C}/prices`, body),
+  promotions: (q: string, status: string, skip = 0) => paged<Promotion>("promotions", q, status, skip),
+  promotion: (id: string) => request<PromotionFull>("GET", `${C}/promotions/${id}`),
+  addPromotion: (body: object) => request<PromotionFull>("POST", `${C}/promotions`, body),
+  changePromotion: (a: Promotion, body: object) => request<PromotionFull>("PATCH", `${C}/promotions/${a.id}`, body, match(a.version)),
+  dropPromotion: (a: Promotion) => request<undefined>("DELETE", `${C}/promotions/${a.id}`, undefined, match(a.version)),
+  releasePromotion: (a: Promotion) => request<PromotionFull>("POST", `${C}/promotions/${a.id}/release`, undefined, match(a.version)),
+  endPromotion: (a: Promotion) => request<PromotionFull>("POST", `${C}/promotions/${a.id}/end`, undefined, match(a.version)),
+  addPromotionItems: (a: Promotion, body: object) => request<PromotionFull>("POST", `${C}/promotions/${a.id}/items`, body, match(a.version)),
+  changePromotionItem: (a: Promotion, item: string, body: object) => request<PromotionFull>("PATCH", `${C}/promotions/${a.id}/items/${item}`, body, match(a.version)),
+  dropPromotionItem: (a: Promotion, item: string) => request<PromotionFull>("DELETE", `${C}/promotions/${a.id}/items/${item}`, undefined, match(a.version)),
+  promotionReport: (scope: PromotionScope) => request<PromotionReport>("GET", reportUrl(scope)),
   endPrice: (p: ShopPrice) => request<undefined>("POST", `${C}/prices/${p.id}/end`, {}, match(p.version)),
   vouchers: (q: string, _status = "", skip = 0) => paged<VoucherRow>("vouchers", q, "", skip),
   voucher: (id: string) => request<Voucher>("GET", `${C}/vouchers/${id}`),

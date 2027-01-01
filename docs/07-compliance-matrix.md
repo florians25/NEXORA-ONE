@@ -61,7 +61,7 @@ Recherche am 29.12.2026 per Websuche. Die amtlichen Seiten ließen sich nicht di
 | Mehrzweckgutschein: Die Ausgabe ist kein Umsatz, die Steuer entsteht beim Einlösen | § 3 Abs. 13 bis 15 UStG, BMF vom 02.11.2020 (III C 2 - S 7100/19/10001 :002), Abschn. 3.17 UStAE | 01.01.2019 | sekundär, **durch die Steuerberatung zu bestätigen** | Ausgabe als Verbindlichkeit ohne Steuer, Einlösung als Zahlungsmittel; kein Einzweckgutschein (bei nur einem Steuersatz und Leistungsort im Inland zu klären); getestet |
 | Gutscheine verjähren drei Jahre nach Ende des Ausgabejahres | §§ 195, 199 BGB | 01.01.2002 | sekundär | Gültigkeit bis zum 31.12. des dritten Folgejahres; getestet |
 | Anzahlung: Steuer entsteht mit dem Geldeingang | § 13 Abs. 1 Nr. 1 Buchst. a Satz 4 UStG | 01.01.2007 | sekundär | Abschlagsrechnung mit dem Kassenbeleg, Verrechnung bei Abholung; nur bei einem Steuersatz; getestet |
-| Werbung mit einer Preisermäßigung nennt den niedrigsten Gesamtpreis der letzten 30 Tage | § 11 PAngV | 28.05.2022 | sekundär, rechtlich nicht geprüft | Der Normalpreis steht nur auf Bildschirmen des Personals. Etikett und Kundenanzeige zeigen keinen durchgestrichenen Preis; für eigene Werbung muss der Betrieb den 30-Tage-Preis selbst angeben |
+| Werbung mit einer Preisermäßigung nennt den niedrigsten Gesamtpreis der letzten 30 Tage | § 11 PAngV | 28.05.2022 | sekundär, rechtlich nicht geprüft | Der Normalpreis steht nur auf Bildschirmen des Personals. Etikett und Kundenanzeige zeigen keinen durchgestrichenen Preis; die Aktion zeigt beim Pflegen den niedrigsten Ladenpreis der 30 Tage davor (ohne frühere Listenpreise, Test `cash-promotion.test.ts`); für eigene Werbung muss der Betrieb den 30-Tage-Preis selbst angeben |
 
 ## E-Rechnung
 

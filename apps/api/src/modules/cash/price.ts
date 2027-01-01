@@ -22,7 +22,7 @@ const factor = (rate: string) => add("1", divide(rate, "100", 4));
 /** Nettopreis je Einheit zu einem Endpreis */
 export const netOf = (gross: string, rate: string) => divide(gross, factor(rate), 4);
 /** Betrag, den ein einzelnes Stück an der Kasse kostet */
-const charged = (net: string, rate: string) => round(multiply([round(net), factor(rate)], 4));
+export const charged = (net: string, rate: string) => round(multiply([round(net), factor(rate)], 4));
 
 /** Preis mit Steuer für Kunden ohne eigene Preise. Kasse und Preisetikett zeigen denselben Betrag. */
 export async function shopOffer(c: Client, r: Row, day: string, small?: boolean): Promise<Offer> {
@@ -36,8 +36,8 @@ export async function shopOffer(c: Client, r: Row, day: string, small?: boolean)
 export const shopPrice = async (c: Client, r: Row, day: string, small?: boolean): Promise<string> => (await shopOffer(c, r, day, small)).gross;
 
 // ── Pflege ──
-export interface ShopPriceView { id: string; productId: string; number: string; name: string; gross: string; regular: string; validFrom: string; validTo: string | null; status: "active" | "planned" | "ended"; note: string; createdBy: string; version: number }
-const VIEW = `SELECT x.id, x.product_id AS "productId", p.number, p.name, x.gross::text, x.valid_from::text AS "validFrom", x.valid_to::text AS "validTo", x.note, x.created_by_name AS "createdBy", x.version, p.sales_price::text, p.tax_class,
+export interface ShopPriceView { id: string; productId: string; number: string; name: string; gross: string; regular: string; validFrom: string; validTo: string | null; status: "active" | "planned" | "ended"; note: string; createdBy: string; /** aus dieser Aktion */ promotionId: string | null; version: number }
+const VIEW = `SELECT x.id, x.product_id AS "productId", p.number, p.name, x.gross::text, x.valid_from::text AS "validFrom", x.valid_to::text AS "validTo", x.note, x.created_by_name AS "createdBy", x.promotion_id AS "promotionId", x.version, p.sales_price::text, p.tax_class,
   CASE WHEN x.valid_to < $1 THEN 'ended' WHEN x.valid_from > $1 THEN 'planned' ELSE 'active' END AS status FROM shop_price x JOIN product p ON p.id = x.product_id`;
 async function present(c: Client, rows: (ShopPriceView & { sales_price: string; tax_class: string })[]): Promise<ShopPriceView[]> {
   const day = today(), small = await smallBusinessOn(c, day), out: ShopPriceView[] = [];
@@ -69,6 +69,8 @@ export async function endShopPrice(c: Client, id: string, match: string | undefi
   const x = await one(c, id);
   assertVersion(match, x.version);
   if (x.status === "ended") throw new AppError(409, "INVALID_STATE");
+  // Sonst fehlte der Preis, während die Aktion noch als laufend gilt
+  if (x.promotionId) throw new AppError(409, "SHOP_PRICE_PROMOTION");
   // Ab morgen; heute kann schon dazu verkauft worden sein
   if (x.status === "planned") await c.query("DELETE FROM shop_price WHERE id = $1", [id]); else await c.query("UPDATE shop_price SET valid_to = $2 WHERE id = $1", [id, today()]);
 }

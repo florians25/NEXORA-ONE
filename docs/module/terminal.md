@@ -27,7 +27,7 @@ nexora-dos.exe --anzeige                 Kundenanzeige für den zweiten Bildschi
 | Kunden | Partner, Verträge (ansehen), Projekte, Wissen, Änderungen |
 | Werkstatt | Geräteannahme, Diagnose, Kostenvoranschlag, Prüfungen, Abholung, Geräte, Reklamationen |
 | Verkauf | Angebote, Aufträge, Lieferungen mit Kommissionieren und Rückgabe, Auftrag noch einmal anlegen |
-| Kasse | Barverkauf, freie Positionen, Rabatte, Parken, Storno, Rückgabe, Gutscheine, Kaufzettel, Abholscheine, Kundenbestellungen mit Anzahlung, Artikelauskunft, Ladenpreise, Kaufnachweis, Zählprotokoll, Abschluss, Barverkauf auf A4 |
+| Kasse | Barverkauf, freie Positionen, Rabatte, Parken, Storno, Rückgabe, Gutscheine, Kaufzettel, Abholscheine, Kundenbestellungen mit Anzahlung, Artikelauskunft, Ladenpreise, Aktionen mit Angebotsbericht (`AN`), Scanliste mit PLU und Strichcode (`SL`), Kaufnachweis, Zählprotokoll, Abschluss, Barverkauf auf A4 |
 | Lager, Einkauf | Artikel anlegen, ändern und kopieren, Konditionen der Lieferanten, Bestand, Wareneingang mit Seriennummern, Umlagern, Verlust, Inventur, Bestellungen, Bestellvorschläge, Lieferantenanfragen, Rahmenverträge |
 | Finanzen | Rechnungen, Zahlungen, offene Posten, Eingangsrechnungen, Mahnläufe (ansehen, Vorschlag) |
 

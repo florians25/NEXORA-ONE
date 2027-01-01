@@ -8,6 +8,11 @@
 			</HBox>
 			<Text class="nxMuted" text="{i18n>itm.pub.lead}"/>
 			<Link id="publicUrl" text="{s>/page/url}" href="{s>/page/url}" target="_blank" wrapping="true" visible="{= !!${s>/page/enabled} }"/>
+			<VBox renderType="Bare" visible="{= !!${s>/page/enabled} }">
+				<CheckBox id="publicMain" text="{i18n>itm.pub.main}" selected="{path: 's>/page/main', mode: 'OneWay'}" select=".onMainAddress" editable="{= !!${session>/can/tenant_write} }" enabled="{= !${s>/page/taken} }"/>
+				<Link id="publicMainUrl" class="sapUiTinyMarginTopBottom" text="{s>/page/address}" href="{s>/page/address}" target="_blank" wrapping="true" visible="{= !!${s>/page/address} }"/>
+				<Text class="nxMuted" text="{i18n>itm.pub.taken}" visible="{= !!${s>/page/taken} }"/>
+			</VBox>
 			<HBox renderType="Bare" class="nxRow" wrap="Wrap">
 				<Button id="publicCopy" text="{i18n>itm.pub.copy}" press=".onCopyPublic" visible="{= !!${s>/page/enabled} }"/>
 				<Button id="publicRenew" text="{i18n>itm.pub.renew}" type="Transparent" press=".onRenewPublic" visible="{= !!${s>/page/enabled} &amp;&amp; !!${session>/can/tenant_write} }"/>

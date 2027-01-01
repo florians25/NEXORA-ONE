@@ -79,7 +79,7 @@ test("Prüfung anlegen, ändern, löschen; Lebenszeichen melden", async ({ page 
 for (const scheme of ["light", "dark"] as const) test(`Verlauf intern und auf den Statusseiten (${scheme})`, async ({ page, browser }) => {
   await page.emulateMedia({ colorScheme: scheme });
   await login(page, "technik@nordlicht.example");
-  await page.goto("/#/status");
+  await page.goto("/#/status?tab=overview");
   await expect(page.getByRole("img", { name: /Verfügbarkeit der letzten 90 Tage: 99,\d+\s%\. Tage mit Ausfall: 2/ })).toBeVisible();
   await shot(page, `overview-${scheme}`);
   await axe(page);

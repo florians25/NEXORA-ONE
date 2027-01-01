@@ -10,6 +10,8 @@ public struct CashProductInfo: Decodable, Sendable, Equatable, Identifiable {
     public struct Component: Decodable, Sendable, Equatable { public var number: String; public var name: String; public var quantity: String; public var unit: String }
     public var id: ObjectID; public var number: String; public var name: String; public var description: String; public var unit: String
     public var manufacturer: String; public var manufacturerNumber: String; public var gtin: String; public var group: String
+    /// Kurznummer für die Kasse
+    public var plu: String?
     public var stocked: Bool; public var serial: Bool; public var active: Bool
     /// An der Kasse verkäuflich
     public var forShop: Bool
@@ -23,7 +25,7 @@ public struct CashProductInfo: Decodable, Sendable, Equatable, Identifiable {
     public var alternatives: [Alternative]?
     public var locations: [Location]; public var incoming: [Incoming]; public var components: [Component]
     /// Derselbe Artikel für den Bon
-    public var product: CashProduct { CashProduct(id: id, number: number, name: name, unit: unit, gtin: gtin.isEmpty ? nil : gtin, serial: serial, available: available, gross: gross, regular: regular, until: until) }
+    public var product: CashProduct { CashProduct(id: id, number: number, name: name, unit: unit, gtin: gtin.isEmpty ? nil : gtin, serial: serial, available: available, gross: gross, regular: regular, until: until, plu: plu) }
 }
 extension CashProductInfo.Alternative {
     public var product: CashProduct { CashProduct(id: id, number: number, name: name, unit: unit, serial: false, available: available, gross: gross) }
@@ -126,6 +128,28 @@ public struct CashPriceForm: Sendable, Equatable {
         if hasEnd { out["validTo"] = .string(Cash.day(to, in: calendar)) }
         return .object(out)
     }
+}
+
+/// Aktion mit Zeitraum und Artikeln; die Liste nennt keine Artikel. Gepflegt wird sie am Rechner.
+public struct CashPromotion: Decodable, Sendable, Equatable, Identifiable {
+    public enum Status: String, Decodable, Sendable, CaseIterable { case active, planned, draft, ended }
+    public struct Item: Decodable, Sendable, Equatable, Identifiable {
+        public var id: ObjectID; public var productId: ObjectID; public var number: String; public var plu: String; public var name: String; public var unit: String
+        public var gross: String; public var regular: String; public var available: String?
+    }
+    public var id: ObjectID; public var title: String; public var validFrom: String; public var validTo: String; public var note: String; public var status: Status; public var count: Int
+    public var items: [Item]?
+}
+
+/// Angebotsbericht einer Aktion. Rückgaben sind abgezogen, Übungen zählen nicht.
+public struct CashPromotionReport: Decodable, Sendable, Equatable {
+    /// Der Rohertrag fehlt ohne das Recht auf Einkaufspreise.
+    public struct Totals: Decodable, Sendable, Equatable { public var quantity: String; public var revenue: String; public var saved: String; public var margin: String? }
+    public struct Row: Decodable, Sendable, Equatable, Identifiable {
+        public var number: String; public var name: String; public var unit: String; public var quantity: String; public var before: String; public var revenue: String
+        public var id: String { number }
+    }
+    public var beforeFrom: String; public var beforeTo: String; public var receipts: Int; public var totals: Totals; public var rows: [Row]
 }
 
 /// Wozu ein gescannter Code gehört
@@ -382,6 +406,18 @@ extension APIClient {
     public func create(_ form: CashPriceForm) async throws -> CashPrice { try await command(CashPrice.self, "POST", "\(C)/prices", form.json()) }
     /// Ein laufender Preis gilt noch heute, ein geplanter entfällt
     public func end(_ price: CashPrice) async throws { _ = try await command("POST", "\(C)/prices/\(price.id)/end", version: price.version) }
+
+    // Aktionen
+    public func cashPromotions(_ text: String, status: CashPromotion.Status) async throws -> [CashPromotion] { try await shopList(CashPromotion.self, "promotions", text, status.rawValue) }
+    public func cashPromotion(_ id: ObjectID) async throws -> CashPromotion { try await get(CashPromotion.self, "\(C)/promotions/\(id)") }
+    public func cashPromotionReport(_ id: ObjectID) async throws -> CashPromotionReport { try await get(CashPromotionReport.self, "\(C)/promotions/\(id)/report") }
+    public func cashPromotionPaper(_ id: ObjectID) async throws -> Data { try await pdf("\(C)/promotions/\(id)/report", query: ["format": "pdf"]) }
+    /// PLU, Preis und Strichcode zum Ausdrucken; ohne Aktion alle Kassenartikel
+    public func cashScanList(promotion: ObjectID? = nil) async throws -> Data {
+        var query = ["format": "pdf"]
+        query["promotionId"] = promotion
+        return try await pdf("\(C)/scan-list", query: query)
+    }
 
     // Gutscheine
     public func cashVouchers(_ text: String) async throws -> [CashVoucher] { try await shopList(CashVoucher.self, "vouchers", text, nil) }

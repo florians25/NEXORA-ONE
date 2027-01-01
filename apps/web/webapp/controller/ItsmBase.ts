@@ -195,7 +195,7 @@ export default class ItsmBase extends BaseController {
 		const percent = (value: number | null) => uptimePercent(value, document.documentElement.lang || "de"), left = m.certExpiresAt ? Math.floor((Date.parse(m.certExpiresAt) - Date.now()) / 86_400_000) : null;
 		return {
 			// „Ausstehend“ gehört hier zu Genehmigungen
-			state: m.state === "pending" ? "first" : m.state, what: m.target || this.text("itm.mon.kind.heartbeat"), day: percent(m.uptimeDay), month: percent(m.uptimeMonth), quarter: percent(m.uptimeQuarter), response: milliseconds(m.responseMs),
+			state: m.state === "pending" ? "first" : m.state, what: m.kind === "system" ? `${this.text("itm.mon.kind.system")}: ${this.text(`itm.mon.part.${m.target}`)}` : m.kind === "dns" ? `${m.target} (${String(m.recordType)})` : m.target || this.text("itm.mon.kind.heartbeat"), day: percent(m.uptimeDay), month: percent(m.uptimeMonth), quarter: percent(m.uptimeQuarter), response: milliseconds(m.responseMs),
 			cert: m.certExpiresAt ? this.formatter.day(berlinDay(0, m.certExpiresAt)) : "–", certState: left === null ? "None" : left < 0 ? "Error" : left <= (m.certDays as number) ? "Warning" : "None",
 			why: reason(this, m.failure, m.detail), checked: m.checkedAt ? this.formatter.dateTime(m.checkedAt) : "–"
 		};

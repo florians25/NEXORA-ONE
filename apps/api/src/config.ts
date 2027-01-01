@@ -49,6 +49,8 @@ export interface Config {
   graphEndpoints?: { login: string; graph: string };
   /** Ziele für Webhooks und KI im eigenen Netz als "host:port"; nur der Betreiber trägt sie ein */
   outboundPrivateHosts?: Set<string>;
+  /** Ersatzserver für DNS-Prüfungen; nur Tests setzen ihn, im Betrieb gilt der Namensdienst des Servers */
+  dnsServers?: string[];
   /** Ersatzserver für die Abfrage von USt-IdNrn.; nur Tests setzen ihn, im Betrieb gilt die Adresse des Bundeszentralamts */
   /** Ersatzserver für die TSE; nur Tests setzen ihn, im Betrieb gilt die Adresse des Anbieters */
   tseUrl?: string | undefined;

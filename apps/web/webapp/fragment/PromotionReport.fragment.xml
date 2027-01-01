@@ -1,0 +1,33 @@
+<core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core" xmlns:app="http://schemas.sap.com/sapui5/extension/sap.ui.core.CustomData/1">
+	<Table id="report" autoPopinMode="true" hiddenInPopin="Low" contextualWidth="Auto" growing="true" growingThreshold="200" noDataText="{i18n>promo.report.none}" ariaLabelledBy="reportTitle" items="{path: 'rep>/rows', templateShareable: false}">
+		<headerToolbar><OverflowToolbar><Title id="reportTitle" text="{i18n>promo.report}" level="H2"/><ToolbarSpacer/>
+			<Button id="reportPdf" text="PDF" icon="sap-icon://pdf-attachment" type="Transparent" tooltip="{i18n>promo.report.pdf}" press=".onReportPdf"/>
+			<Button id="reportCsv" text="CSV" icon="sap-icon://excel-attachment" type="Transparent" tooltip="{i18n>promo.report.csv}" press=".onReportCsv"/>
+		</OverflowToolbar></headerToolbar>
+		<infoToolbar><OverflowToolbar><Text text="{rep>/info}" wrapping="false"/></OverflowToolbar></infoToolbar>
+		<columns>
+			<Column importance="High"><Text text="{i18n>promo.item}"/><footer><Text text="{rep>/receiptsText}"/></footer></Column>
+			<Column importance="Low" visible="{= !${rep>/single} }"><Text text="{i18n>promo.one}"/></Column>
+			<Column importance="Medium" width="8rem" hAlign="End"><Text text="{i18n>promo.price}"/></Column>
+			<Column importance="High" width="7rem" hAlign="End"><Text text="{i18n>promo.sold}"/><footer><Text text="{path: 'rep>/totals/quantity', formatter: '.sf.quantity'}"/></footer></Column>
+			<Column importance="High" width="8rem" hAlign="End"><Text text="{i18n>promo.revenue}"/><footer><Text text="{path: 'rep>/totals/revenue', formatter: '.sf.price'}"/></footer></Column>
+			<Column importance="Medium" width="7.5rem" hAlign="End"><Text text="{i18n>promo.saved}"/><footer><Text text="{path: 'rep>/totals/saved', formatter: '.sf.price'}"/></footer></Column>
+			<Column importance="Medium" width="8rem" hAlign="End"><Text text="{i18n>promo.before}"/><footer><Text text="{path: 'rep>/totals/before', formatter: '.sf.quantity'}"/></footer></Column>
+			<Column importance="Medium" width="7rem" hAlign="End"><Text text="{i18n>promo.change}"/></Column>
+			<Column importance="Low" width="6.5rem" hAlign="End"><Text text="{i18n>promo.stock}"/></Column>
+			<Column importance="Medium" width="8.5rem" hAlign="End" visible="{= !!${rep>/internal} }"><Text text="{i18n>promo.margin}"/><footer><Text text="{path: 'rep>/totals/margin', formatter: '.sf.price'}"/></footer></Column>
+		</columns>
+		<items><ColumnListItem>
+			<ObjectIdentifier title="{rep>name}" text="{rep>numbers}"/>
+			<Link text="{rep>promotion}" press=".onPromotion" wrapping="true"/>
+			<Text text="{rep>priceText}" renderWhitespace="true"/>
+			<Text text="{rep>soldText}"/>
+			<Text text="{path: 'rep>revenue', formatter: '.sf.price'}"/>
+			<Text text="{path: 'rep>saved', formatter: '.sf.price'}"/>
+			<Text text="{path: 'rep>before', formatter: '.sf.quantity'}"/>
+			<ObjectStatus text="{rep>changeText}" state="{rep>changeState}"/>
+			<Text text="{path: 'rep>available', formatter: '.sf.quantity'}"/>
+			<Text text="{rep>marginText}"/>
+		</ColumnListItem></items>
+	</Table>
+</core:FragmentDefinition>

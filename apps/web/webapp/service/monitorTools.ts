@@ -15,7 +15,7 @@ import { choices, enumOptions, etag, orNull } from "./itsmTools";
 
 export const MONITORS = "/api/v1/itsm/monitors";
 export interface MonitorRow extends Values {
-	id: string; version: number; name: string; kind: "http" | "tcp" | "heartbeat"; target: string; active: boolean; state: string; since: string; intervalSeconds: number; graceSeconds: number;
+	id: string; version: number; name: string; kind: "http" | "tcp" | "heartbeat" | "tls" | "dns" | "mail" | "system"; target: string; active: boolean; state: string; since: string; intervalSeconds: number; graceSeconds: number;
 	partnerId: string | null; componentId: string | null; queueId: string | null; checkedAt: string | null; beatAt: string | null; responseMs: number | null; failure: string; detail: string; certExpiresAt: string | null;
 	uptimeDay: number | null; uptimeMonth: number | null; uptimeQuarter: number | null; ticketProblem?: string; url?: string;
 }
@@ -36,12 +36,12 @@ const number = (value: unknown) => { const text = String(value ?? "").trim(); re
 
 /** Prüft das eingegebene Ziel sofort, ohne zu speichern */
 function testButton(owner: BaseController) {
-	const result = new Text({ wrapping: true }), web = "{= ${r>/kind} !== 'heartbeat' }" as const;
+	const result = new Text({ wrapping: true }), web = "{= ${r>/kind} !== 'heartbeat' && ${r>/kind} !== 'system' }" as const;
 	const show = (text: string, css: string) => { for (const c of ["nxGood", "nxBad"]) result.removeStyleClass(c); result.setText(text).addStyleClass(css); };
 	const button: Button = new Button({
 		text: owner.text("itm.mon.test"), press: () => void owner.run(async () => {
-			const d = (button.getModel("r") as JSONModel).getData() as Values, http = d.kind === "http";
-			const r = await request<Probe>("POST", `${MONITORS}/test`, { kind: d.kind, target: d.target, timeoutSeconds: Number(d.timeoutSeconds) || 10, ...(http ? { method: d.method, expectStatus: d.expectStatus, mustContain: d.mustContain, mustNotContain: d.mustNotContain } : {}) });
+			const d = (button.getModel("r") as JSONModel).getData() as Values, http = d.kind === "http", dns = d.kind === "dns";
+			const r = await request<Probe>("POST", `${MONITORS}/test`, { kind: d.kind, target: d.target, timeoutSeconds: Number(d.timeoutSeconds) || 10, ...(http ? { method: d.method, expectStatus: d.expectStatus, mustContain: d.mustContain, mustNotContain: d.mustNotContain, jsonPath: d.jsonPath, jsonValue: d.jsonValue } : {}), ...(dns ? { recordType: d.recordType, mustContain: d.mustContain } : {}) });
 			show(r.ok ? owner.text("itm.mon.testOk", [milliseconds(r.responseMs)]) : reason(owner, r.failure, r.detail), r.ok ? "nxGood" : "nxBad");
 		})
 	});
@@ -68,36 +68,39 @@ export function showAddress(owner: BaseController, url: string): Promise<void> {
 /** Prüfung anlegen oder ändern; liefert den gespeicherten Stand */
 export async function editMonitor(owner: BaseController, partners: () => Promise<Option[]>, row?: MonitorRow): Promise<MonitorRow | undefined> {
 	let fields: Field[] = [];
-	const http = "${r>/kind} === 'http'", net = "${r>/kind} !== 'heartbeat'", beat = "${r>/kind} === 'heartbeat'";
+	const http = "${r>/kind} === 'http'", net = "${r>/kind} !== 'heartbeat'", beat = "${r>/kind} === 'heartbeat'", dns = "${r>/kind} === 'dns'", typed = "${r>/kind} !== 'heartbeat' && ${r>/kind} !== 'system'", system = "${r>/kind} === 'system'";
+	const kinds = ["http", "tls", "tcp", "mail", "dns", "heartbeat", ...((owner.getOwnerComponent()!.getModel("session") as JSONModel).getProperty("/can/system_read") ? ["system"] : [])];
 	const at = row?.intervalSeconds ?? 60;
 	if (!(await owner.run(async () => {
 		const [customers, services, queues] = await Promise.all([partners(), choices("StatusComponents", true, row?.componentId), choices("TicketQueues", true, row?.queueId)]);
 		fields = [
 			{ name: "name", group: "itm.mon.g.what", label: "name", required: true, maxLength: 100 },
-			...(row ? [] : [{ name: "kind", label: "itm.mon.kind", type: "select" as const, options: enumOptions(owner, "itm.mon.kind.", ["http", "tcp", "heartbeat"]) }]),
-			{ name: "target", label: "itm.mon.target", required: true, maxLength: 1000, hint: "itm.mon.targetHint", visible: net },
+			...(row ? [] : [{ name: "kind", label: "itm.mon.kind", type: "select" as const, options: enumOptions(owner, "itm.mon.kind.", kinds) }]),
+			{ name: "target", label: "itm.mon.target", required: true, maxLength: 1000, hint: "itm.mon.targetHint", visible: typed }, { name: "part", label: "itm.mon.part", type: "select", options: enumOptions(owner, "itm.mon.part.", ["application", "mail", "backup"]), visible: system },
+			{ name: "recordType", label: "itm.mon.record", type: "select", options: ["A", "AAAA", "CNAME", "MX", "NS", "TXT"].map((key) => ({ key, text: key })), visible: dns }, { name: "record", label: "itm.mon.recordValue", maxLength: 200, hint: "itm.mon.recordHint", visible: dns },
 			{ name: "interval", label: "itm.mon.interval", type: "select", options: spans(EVERY, row?.kind === "heartbeat" ? 60 : at), visible: net },
 			{ name: "beat", label: "itm.mon.beat", type: "select", options: spans(BEATS, row?.kind === "heartbeat" ? at : 86_400), visible: beat }, { name: "graceSeconds", label: "itm.mon.grace", type: "select", options: spans(GRACE, row?.graceSeconds ?? 300), visible: beat },
 			{ name: "active", label: "status", type: "check", hint: "itm.mon.activeHint" },
 			{ name: "attempts", group: "itm.mon.g.when", label: "itm.mon.attempts", type: "number", visible: net }, { name: "timeoutSeconds", label: "itm.mon.timeout", type: "number", visible: net }, { name: "slowMs", label: "itm.mon.slow", type: "number", hint: "itm.mon.slowHint", visible: net },
 			{ name: "expectStatus", label: "itm.mon.expect", maxLength: 100, visible: http }, { name: "mustContain", label: "itm.mon.must", maxLength: 200, visible: http }, { name: "mustNotContain", label: "itm.mon.mustNot", maxLength: 200, visible: http },
-			{ name: "method", label: "itm.mon.method", type: "select", options: enumOptions(owner, "itm.mon.method.", ["GET", "HEAD"]), visible: http }, { name: "certDays", label: "itm.mon.certDays", type: "number", visible: http },
+			{ name: "jsonPath", label: "itm.mon.jsonPath", maxLength: 200, hint: "itm.mon.jsonHint", visible: http }, { name: "jsonValue", label: "itm.mon.jsonValue", maxLength: 200, visible: http },
+			{ name: "method", label: "itm.mon.method", type: "select", options: enumOptions(owner, "itm.mon.method.", ["GET", "HEAD"]), visible: http }, { name: "certDays", label: "itm.mon.certDays", type: "number", visible: `${http} || \${r>/kind} === 'tls' || \${r>/kind} === 'mail'` },
 			{ name: "partnerId", group: "itm.mon.g.then", label: "customer", type: "select", options: [{ key: "", text: "–" }, ...customers] }, { name: "openTicket", label: "ticket", type: "check", hint: "itm.mon.openTicket", visible: "!!${r>/partnerId}" }, { name: "queueId", label: "itm.queue", type: "select", options: queues, visible: "!!${r>/partnerId} && ${r>/openTicket}" },
 			{ name: "componentId", label: "itm.mon.component", type: "select", options: services }, { name: "publish", label: "itm.statusPage", type: "check", hint: "itm.mon.publish", visible: "!!${r>/componentId}" }, { name: "showResponse", label: "itm.mon.response", type: "check", hint: "itm.mon.showResponse", visible: "!!${r>/componentId} && ${r>/kind} !== 'heartbeat'" }
 		];
 	}))) return undefined;
 	let saved: MonitorRow | undefined;
-	const start: Values = { name: "", kind: "http", target: "", active: true, attempts: 2, timeoutSeconds: 10, slowMs: null, expectStatus: "200-399", mustContain: "", mustNotContain: "", method: "GET", certDays: 14, partnerId: "", openTicket: false, queueId: "", componentId: "", publish: false, showResponse: false, graceSeconds: 300, ...row };
+	const start: Values = { name: "", kind: "http", target: "", active: true, attempts: 2, timeoutSeconds: 10, slowMs: null, expectStatus: "200-399", mustContain: "", mustNotContain: "", method: "GET", certDays: 14, partnerId: "", openTicket: false, queueId: "", componentId: "", publish: false, showResponse: false, graceSeconds: 300, recordType: "A", jsonPath: "", jsonValue: "", ...row, record: row?.kind === "dns" ? row.mustContain : "", part: row?.kind === "system" ? row.target : "application" };
 	const data = Object.fromEntries(Object.entries(start).map(([k, v]) => [k, v === null ? "" : typeof v === "number" ? String(v) : v]));
 	return await openRecord(owner, {
 		title: row?.name ?? owner.text("itm.mon.add"), page: true, fields, extra: [testButton(owner)],
 		data: { ...data, interval: String(row && row.kind !== "heartbeat" ? at : 60), beat: String(row?.kind === "heartbeat" ? at : 86_400) },
 		save: async (d) => {
-			const beats = d.kind === "heartbeat", web = d.kind === "http";
+			const beats = d.kind === "heartbeat", web = d.kind === "http", named = d.kind === "dns", secure = d.kind === "tls" || d.kind === "mail";
 			const body = {
 				name: d.name, ...(row ? {} : { kind: d.kind }), active: !!d.active, intervalSeconds: Number(beats ? d.beat : d.interval), partnerId: orNull(d.partnerId), componentId: orNull(d.componentId), openTicket: !!d.partnerId && !!d.openTicket, queueId: d.partnerId && d.openTicket ? orNull(d.queueId) : null, publish: !!d.componentId && !!d.publish, showResponse: !beats && !!d.componentId && !!d.showResponse,
-				...(beats ? { graceSeconds: Number(d.graceSeconds) } : { target: d.target, attempts: number(d.attempts) ?? 2, timeoutSeconds: number(d.timeoutSeconds) ?? 10, slowMs: number(d.slowMs) }),
-				...(web ? { expectStatus: d.expectStatus, mustContain: d.mustContain, mustNotContain: d.mustNotContain, method: d.method, certDays: number(d.certDays) ?? 14 } : {})
+				...(beats ? { graceSeconds: Number(d.graceSeconds) } : { target: d.kind === "system" ? d.part : d.target, attempts: number(d.attempts) ?? 2, timeoutSeconds: number(d.timeoutSeconds) ?? 10, slowMs: number(d.slowMs) }),
+				...(web ? { expectStatus: d.expectStatus, mustContain: d.mustContain, mustNotContain: d.mustNotContain, method: d.method, certDays: number(d.certDays) ?? 14, jsonPath: d.jsonPath, jsonValue: d.jsonValue } : {}), ...(named ? { recordType: d.recordType, mustContain: d.record } : {}), ...(secure ? { certDays: number(d.certDays) ?? 14 } : {})
 			};
 			saved = row ? await request<MonitorRow>("PUT", `${MONITORS}/${row.id}`, body, etag(row.version)) : await request<MonitorRow>("POST", MONITORS, body);
 		}

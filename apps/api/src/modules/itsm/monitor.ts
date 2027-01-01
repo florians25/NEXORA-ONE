@@ -4,7 +4,7 @@ import type { Client, Database, Principal } from "../../db.ts";
 import { AppError } from "../../errors.ts";
 import type { Model } from "../../odata/edm.ts";
 import { ODataService } from "../../odata/service.ts";
-import { ProbeError, probeHttp, probeTcp } from "../../outbound.ts";
+import { ProbeError, probeDns, probeHttp, probeMail, probeTcp, probeTls, type DnsRecord } from "../../outbound.ts";
 import { systemPrincipal, type Job, type JobContext, type JobHandler } from "../communication/jobs.ts";
 import { create } from "../repair/intake.ts";
 import { changeTicketStatus } from "../service-desk.ts";
@@ -13,13 +13,17 @@ import { openIncident, resolveIncident } from "./status.ts";
 
 // Überwachung externer Anwendungen. Der Netzaufruf läuft immer außerhalb einer Transaktion; das Ergebnis trägt `record` je Prüfung für sich ein.
 
-export type MonitorKind = "http" | "tcp" | "heartbeat";
+export const MONITOR_KINDS = ["http", "tcp", "heartbeat", "tls", "dns", "mail", "system"] as const;
+export type MonitorKind = (typeof MONITOR_KINDS)[number];
+/** Was „Nexora selbst“ umfasst: Arten aus der Betriebsüberwachung */
+export const SYSTEM_PARTS: Record<string, string[]> = { application: ["database", "worker", "jobs"], mail: ["mail"], backup: ["backup", "offsite", "disk", "watch"] };
 export interface Monitor {
   id: string; version: number; name: string; kind: MonitorKind; target: string; method: "GET" | "HEAD"; expect_status: string; must_contain: string; must_not_contain: string;
   interval_seconds: number; timeout_seconds: number; grace_seconds: number; attempts: number; slow_ms: number | null; cert_days: number;
+  record_type: DnsRecord; json_path: string; json_value: string;
   partner_id: string | null; component_id: string | null; open_ticket: boolean; queue_id: string | null; publish: boolean; show_response: boolean; active: boolean;
 }
-type Target = Pick<Monitor, "kind" | "target" | "method" | "expect_status" | "must_contain" | "must_not_contain" | "timeout_seconds">;
+type Target = Pick<Monitor, "kind" | "target" | "method" | "expect_status" | "must_contain" | "must_not_contain" | "timeout_seconds" | "record_type" | "json_path" | "json_value">;
 export interface Result { ok: boolean; ms: number | null; error: string; detail: string; certExpiresAt: Date | null }
 export interface MonitorContext { db: Database; config: Config; odata: ODataService }
 
@@ -34,13 +38,39 @@ const STEP = `CASE m.kind WHEN 'heartbeat' THEN ${HEARTBEAT_STEP} ELSE m.interva
 
 const ranges = (text: string) => text.split(",").map((part) => part.split("-").map(Number)).map(([from, to]) => ({ from: from!, to: to ?? from! }));
 
+/** Wert unter `status` oder `checks.0.state`; undefined, wenn es ihn nicht gibt */
+function valueAt(text: string, path: string): unknown {
+  let value: unknown;
+  try { value = JSON.parse(text); } catch { return undefined; }
+  for (const key of path.split(".")) { if (typeof value !== "object" || value === null || !Object.hasOwn(value, key)) return undefined; value = (value as Record<string, unknown>)[key]; }
+  return value;
+}
+const short = (text: string) => (text.length > 120 ? `${text.slice(0, 119)}…` : text);
+/** Nexora selbst: gestört ist, was die Betriebsüberwachung gerade als Störung führt */
+async function measure(x: Pick<MonitorContext, "db" | "config">, tenantId: string, m: Monitor): Promise<Result | null> {
+  if (m.kind === "heartbeat") return null;
+  if (m.kind !== "system") return probe(x.config, m);
+  const start = performance.now();
+  const { rows } = await x.db.asPrincipal(systemPrincipal(tenantId), (c) => c.query("SELECT DISTINCT kind FROM system_alert WHERE resolved_at IS NULL AND notified_at IS NOT NULL AND kind = ANY($1) ORDER BY kind", [SYSTEM_PARTS[m.target] ?? []]));
+  return { ok: !rows.length, ms: rows.length ? null : Math.max(1, Math.round(performance.now() - start)), error: rows.length ? "system" : "", detail: rows.map((r) => r.kind as string).join(", "), certExpiresAt: null };
+}
+export const measureNow = measure;
+
 /** Führt eine Prüfung aus und wirft nie: Jeder Fehlschlag ist ein Ergebnis. */
 export async function probe(config: Config, m: Target): Promise<Result> {
   const start = performance.now(), timeoutMs = m.timeout_seconds * 1000;
   const done = (error = "", detail = "", certExpiresAt: Date | null = null): Result => ({ ok: !error, ms: error ? null : Math.max(1, Math.round(performance.now() - start)), error, detail, certExpiresAt });
   try {
     if (m.kind === "tcp") { await probeTcp(config, m.target, timeoutMs); return done(); }
-    const expected = ranges(m.expect_status), search = !!(m.must_contain || m.must_not_contain);
+    if (m.kind === "tls") return done("", "", await probeTls(config, m.target, timeoutMs));
+    if (m.kind === "mail") return done("", "", await probeMail(config, m.target, timeoutMs));
+    if (m.kind === "dns") {
+      const found = await probeDns(m.target, m.record_type, timeoutMs, config.dnsServers), plain = (v: string) => v.toLowerCase().replace(/\.$/, "");
+      // TXT-Einträge sind lang, dort genügt ein Ausschnitt
+      if (m.must_contain && !found.some((v) => (m.record_type === "TXT" ? v.includes(m.must_contain) : plain(v) === plain(m.must_contain)))) return done("record", short(found.join(", ")));
+      return done();
+    }
+    const expected = ranges(m.expect_status), search = !!(m.must_contain || m.must_not_contain || m.json_path);
     const res = await probeHttp(config, m.target, {
       method: m.method, timeoutMs, readBytes: search ? READ_BYTES : 0,
       // Nur ein einzeln genannter Code meint die Weiterleitung selbst; „200-399“ folgt ihr
@@ -49,6 +79,11 @@ export async function probe(config: Config, m: Target): Promise<Result> {
     if (!expected.some((r) => res.status >= r.from && res.status <= r.to)) return done("status", String(res.status), res.certExpiresAt);
     if (m.must_contain && !res.text.includes(m.must_contain)) return done("text_missing", "", res.certExpiresAt);
     if (m.must_not_contain && res.text.includes(m.must_not_contain)) return done("text_found", "", res.certExpiresAt);
+    if (m.json_path) {
+      const value = valueAt(res.text, m.json_path), found = typeof value === "object" ? JSON.stringify(value) : String(value);
+      if (value === undefined) return done("json_missing", m.json_path, res.certExpiresAt);
+      if (m.json_value && found !== m.json_value) return done("json_value", short(`${m.json_path} = ${found}`), res.certExpiresAt);
+    }
     return done("", "", res.certExpiresAt);
   } catch (e) {
     if (e instanceof ProbeError) return done(e.code, e.detail);
@@ -66,6 +101,7 @@ const lockTicket = async (c: Client, id: string | null) => (id ? (await c.query(
 const REASONS: Record<string, string> = {
   blocked: "Adresse liegt in einem gesperrten Netz", dns: "Name konnte nicht aufgelöst werden", refused: "Verbindung abgelehnt", connect: "Verbindung fehlgeschlagen", timeout: "Zeitüberschreitung", redirects: "zu viele oder fehlerhafte Weiterleitungen",
   status: "unerwarteter Statuscode", text_missing: "erwarteter Text fehlt", text_found: "unerwünschter Text gefunden", cert_expired: "Zertifikat abgelaufen", cert_name: "Zertifikat passt nicht zum Namen", cert_untrusted: "Zertifikat ist nicht vertrauenswürdig", missed: "Lebenszeichen ist ausgeblieben",
+  greeting: "Server meldet sich nicht als Mailserver", record: "DNS-Eintrag weicht ab", json_missing: "Wert fehlt in der Antwort", json_value: "Wert in der Antwort weicht ab", system: "Nexora meldet selbst eine Störung",
 };
 const reasonOf = (error: string, detail: string) => `${REASONS[error] ?? error}${detail ? ` (${detail})` : ""}`;
 
@@ -213,7 +249,7 @@ async function run(job: Job, { db, config }: JobContext, model: Model) {
       const m = await claim();
       if (!m) return;
       try {
-        const result = m.kind === "heartbeat" ? null : await probe(config, m);
+        const result = await measure(x, job.tenant_id, m);
         await db.asPrincipal(system, (c) => record(c, x, job.tenant_id, m.id, m.version, result));
       } catch (e) { errors.push(e); } // eine gestörte Prüfung hält die übrigen nicht auf
     }

@@ -191,7 +191,11 @@ export async function buildApp(config: Config, db: Database) {
       const away = portalUrl(config, "").split("#")[0]!;
       app.get("/portal", page, (_req, reply) => reply.redirect(away, 302));
       app.get("/portal/*", page, (_req, reply) => reply.redirect(away, 302));
-    } else if (portalDist) part("/portal", portalDist);
+    } else if (portalDist) {
+      part("/portal", portalDist);
+      app.get("/portal/status", page, (_req, reply) => reply.header("cache-control", "no-cache").sendFile("index.html", portalDist));
+    }
+    for (const at of ["/status", "/status/"]) app.get(at, page, (_req, reply) => reply.redirect(config.portalAddress ? new URL("/status", config.portalAddress).href : "/portal/status", 302));
   }
   app.setNotFoundHandler(() => { throw new AppError(404, "NOT_FOUND"); });
   return app;

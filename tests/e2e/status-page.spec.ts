@@ -156,3 +156,58 @@ test("Öffentliche Seite: Anmeldung per E-Mail und Seite hinter dem Link", async
   await expect(guest.getByText(/Dieser Link gilt nicht mehr/)).toBeVisible();
   expectClean(page);
 });
+
+test("Zentrale: Lage im Haus, Anwendung aufnehmen, feste Adresse /status", async ({ page, browser }) => {
+  const name = unique("Lagerprogramm");
+  await login(page, "inhaber@nordlicht.example");
+  await page.goto("/#/status");
+  await expect(page.getByRole("tab", { name: "Zentrale" })).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByRole("heading", { name: /^Offene Probleme/ })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /^Kunden und eigene Anwendungen/ })).toBeVisible();
+  await expect(page.getByText("Datenbank", { exact: true })).toBeVisible();
+  await axe(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect(await narrow(page)).toBe(true);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  // Der Name ist im Test nicht auflösbar: Vorschläge kommen trotzdem, vorausgewählt ist nur Erreichbares
+  await button(page, "Anwendung aufnehmen").click();
+  await dialog(page).getByRole("textbox", { name: "Adresse" }).fill("lager.invalid");
+  await button(page, "Prüfungen vorschlagen").click();
+  const check = dialog(page).getByRole("checkbox", { name: /lager\.invalid:/ });
+  await expect(check.first()).toBeVisible({ timeout: 20_000 });
+  await expect(check.first()).not.toBeChecked();
+  await axe(page);
+  await dialog(page).getByRole("textbox", { name: "Name auf der Statusseite" }).fill(name);
+  await dialog(page).getByRole("checkbox", { name: /auch ohne Anmeldung/ }).click();
+  await check.first().click();
+  const made = page.waitForResponse((r) => r.url().endsWith("/monitors/bundle"));
+  await button(page, "Überwachung starten").click();
+  const { componentId, value } = await (await made).json() as { componentId: string; value: { id: string }[] };
+  expect(value).toHaveLength(1);
+  await page.getByRole("tab", { name: "Einrichtung" }).click();
+  await expect(page.getByText(name, { exact: true })).toBeVisible();
+  // Aufräumen, damit andere Tests keinen Ausfall sehen
+  expect(componentId).toBeTruthy();
+  const gone = await page.evaluate(async (id) => {
+    const token = (await fetch("/api/v1/me", { headers: { "x-csrf-token": "Fetch" } })).headers.get("x-csrf-token")!, one = `/api/v1/itsm/monitors/${id}`;
+    const { version } = await (await fetch(one)).json() as { version: number };
+    return (await fetch(one, { method: "DELETE", headers: { "x-csrf-token": token, "if-match": `W/"${version}"` } })).status;
+  }, value[0]!.id);
+  expect(gone).toBe(204);
+
+  await expect(button(page, "Einschalten").or(button(page, "Ausschalten"))).toBeVisible();
+  if (await button(page, "Einschalten").isVisible()) await button(page, "Einschalten").click();
+  const fixed = page.getByRole("checkbox", { name: /festen/ });
+  await expect(fixed).toBeVisible();
+  if (!await fixed.isChecked()) await fixed.click();
+  await expect(page.locator("[id$=publicMainUrl]")).toHaveAttribute("href", /\/status$/);
+  const guest = await (await browser.newContext({ locale: "de-DE" })).newPage();
+  await guest.goto("/status");
+  await expect(guest.getByRole("heading", { level: 1, name: "Status der Dienste" })).toBeVisible();
+  await expect(guest.getByText(name)).toHaveCount(0);
+  await axe(guest);
+  await guest.setViewportSize({ width: 390, height: 844 });
+  expect(await narrow(guest)).toBe(true);
+  await guest.context().close();
+  expectClean(page);
+});

@@ -42,6 +42,7 @@
 							<Label text="{i18n>sal.manufacturer}"/><Text text="{= ${o>/Manufacturer} || '–' }" renderWhitespace="true"/>
 							<Label text="{i18n>sal.manufacturerNumber}"/><Text text="{= ${o>/ManufacturerNumber} || '–' }" renderWhitespace="true"/>
 							<Label text="{i18n>sal.gtin}"/><Text text="{= ${o>/Gtin} || '–' }" renderWhitespace="true"/>
+							<Label text="{i18n>sal.plu}"/><Text id="plu" text="{= ${o>/Plu} || '–' }" renderWhitespace="true"/>
 							<Label text="{i18n>sal.warrantyMonths}" visible="{= !!${o>/WarrantyMonths} }"/><Text text="{o>/WarrantyMonths} {i18n>sal.months}" visible="{= !!${o>/WarrantyMonths} }"/>
 							<Label text="{i18n>sal.netWeight}" visible="{= !!${o>/NetWeight} }"/><Text text="{path: 'o>/NetWeight', formatter: '.sf.quantity'} kg" visible="{= !!${o>/NetWeight} }"/>
 							<Label text="{i18n>sal.originCountry}"/><Text text="{= ${o>/OriginCountry} || '–' }" renderWhitespace="true"/>

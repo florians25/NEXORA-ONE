@@ -7,6 +7,7 @@ import { newArticle } from "./modules/article.ts";
 import { canOpen, open } from "./modules/open.ts";
 import { calculator } from "./modules/calc.ts";
 import { openCash, openReceipt, openSeller, slipList } from "./modules/cash.ts";
+import { promotions, scanList } from "./modules/promotion.ts";
 import { articleInfo, pickups, purchases, shopOrders, shopPrices, vouchers } from "./modules/shop.ts";
 import { demandList } from "./modules/demand.ts";
 import { documentList, dunningList } from "./modules/archive.ts";
@@ -51,6 +52,7 @@ export const MENU: Group[] = [
   ] },
   { title: "VERKAUF", items: [
     { no: "31", code: "AG", label: "Angebote", need: "sales.read", run: (a, q) => quoteList(a, q) }, { no: "32", code: "NA", label: "Angebot erfassen", need: "sales.write", run: (a) => newQuote(a) }, { no: "33", code: "AU", label: "Kundenaufträge", need: "sales.read", run: (a, q) => orderList(a, q) }, { no: "34", code: "KN", label: "Auftrag erfassen", need: "sales.write", run: (a) => newOrder(a) }, { no: "35", code: "LF", label: "Lieferungen", need: "stock.read", run: (a, q) => deliveryList(a, q) },
+    { no: "36", code: "AN", label: "Aktionen im Laden", need: "cash.sell", run: (a, q) => promotions(a, q) }, { no: "37", code: "SL", label: "Scanliste mit PLU", need: "cash.sell", run: (a) => scanList(a) },
   ] },
   { title: "KASSE", items: [
     { no: "41", code: "KA", label: "Barverkauf", need: "cash.sell", run: cash }, { no: "42", code: "KB", label: "Kassenbericht", need: "cash.sell", run: cashReport }, { no: "43", code: "VK", label: "Verkäuferplatz", need: "cash.sell", run: (a) => openSeller(a) }, { no: "44", code: "AK", label: "Artikelauskunft", need: "cash.sell", run: (a, q) => articleInfo(a, q) },

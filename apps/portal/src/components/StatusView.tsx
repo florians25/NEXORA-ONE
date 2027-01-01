@@ -1,20 +1,23 @@
-import { Button, InlineLoading } from "@carbon/react";
+import { Button, InlineLoading, Search } from "@carbon/react";
 import { CalendarAdd, CheckmarkFilled, ChevronDown, ChevronLeft, ChevronRight, Tools, WarningAltFilled } from "@carbon/icons-react";
 import { request } from "nexora/ui/service/Api";
 import { useEffect, useId, useState, type ReactNode } from "react";
 import { messageOf } from "../lib/feedback";
-import { dateTime, dayTime, lasting, month, span, type Tone } from "../lib/format";
+import { dateTime, day, dayTime, lasting, month, span, type Tone } from "../lib/format";
 import { t } from "../lib/i18n";
+import { uptimePercent } from "nexora/ui/model/uptime";
+import Localization from "../lib/localization";
 import { Trend, Uptime, type Slot, type UptimeData } from "./Uptime";
 import { Card, Meta, Muted, Note, Prose, Status } from "./base";
-import { Show } from "./form";
+import { Check, Show } from "./form";
 
-export interface StatusService { id: string; name: string; description: string; group: string | null; state: string; uptime: UptimeData | null }
+export interface StatusService { id: string; name: string; description: string; group: string | null; state: string; uptime: UptimeData | null; own: boolean; checkedAt: string | null; responseMs: number | null; stale: boolean; checks: number }
 export interface Notice {
   id: string; kind: "incident" | "maintenance"; title: string; state: string; severity: string; startsAt: string; endsAt: string | null; final: boolean; components: { id: string; name: string }[]; updates: { state: string; body: string; at: string }[];
   review: { cause: string; measures: string } | null;
 }
-export interface Overview { overall: string; components: StatusService[]; events: Notice[] }
+interface Summary { services: number; affected: number; checks: number; uptime: number | null; incidents: number; lastIncidentAt: string | null; averageMinutes: number | null }
+export interface Overview { summary: Summary; overall: string; components: StatusService[]; events: Notice[] }
 interface Detail { uptime: UptimeData | null; response: { day: Slot[]; week: Slot[] } | null; outages: { startedAt: string; endedAt: string | null }[]; events: Notice[] }
 interface History { months: { month: string; incidents: number; maintenance: number }[]; month: string | null; events: Notice[] }
 
@@ -53,6 +56,13 @@ const Past = ({ notice: e }: { notice: Notice }) => <li>
   <details><summary>{t("por.status.course")}<span className="cds--visually-hidden">: {e.title}</span></summary><Updates items={e.updates}/></details>
 </li>;
 
+const number = (value: number) => new Intl.NumberFormat(Localization.getLanguage()).format(value);
+/** Wann zuletzt gemessen wurde; ein überfälliges Ergebnis wird ausdrücklich so genannt */
+const Measured = ({ service: k }: { service: StatusService }) => <Meta>
+  {k.stale ? <Status text={t("por.status.stale")} tone="warning"/> : null}
+  <Muted>{t("por.status.measured", [dayTime(k.checkedAt!)])}</Muted>{k.responseMs !== null && <Muted>{t("por.status.answers", [number(k.responseMs)])}</Muted>}
+</Meta>;
+
 /** Ein Dienst: Verfügbarkeit in der Liste, Antwortzeiten, Ausfälle und Meldungen nach einem Klick */
 function Service({ service: k, base, stamp }: { service: StatusService; base: string; stamp: unknown }) {
   const [open, setOpen] = useState(false), [data, setData] = useState<Detail>(), [failed, setFailed] = useState(""), [range, setRange] = useState("day");
@@ -64,7 +74,7 @@ function Service({ service: k, base, stamp }: { service: StatusService; base: st
     return () => { current = false; };
   }, [open, base, k.id, stamp]);
   return <li>
-    <Fold level="h4" title={k.name} side={<State value={k.state}/>} open={open} onToggle={() => { setOpen(!open); }} lead={(k.description || k.uptime) && <>{k.description && <Muted>{k.description}</Muted>}{k.uptime && <Uptime data={k.uptime} name={k.name}/>}</>}>
+    <Fold level="h4" title={k.name} side={<State value={k.state}/>} open={open} onToggle={() => { setOpen(!open); }} lead={(k.description || k.uptime || k.checkedAt) && <>{k.description && <Muted>{k.description}</Muted>}{k.checkedAt && <Measured service={k}/>}{k.uptime && <Uptime data={k.uptime} name={k.name}/>}</>}>
       {data ? <div className="nx-stack">
         {data.response && <section className="nx-stack"><div className="nx-card-head"><h5>{t("por.status.response")}</h5><Show value={range} onValue={setRange} options={[{ id: "day", name: t("por.uptime.day") }, { id: "week", name: t("por.uptime.week") }]}/></div><Trend slots={data.response[range === "week" ? "week" : "day"]} name={k.name}/></section>}
         {data.uptime && <section className="nx-stack-small"><h5>{t("por.status.outages")}</h5>{data.outages.length ? <ul className="nx-plain">{data.outages.map((o) => <li key={o.startedAt}>{o.endedAt ? period(o.startedAt, o.endedAt) : t("por.status.since", [dayTime(o.startedAt)])}<Muted> · {lasting(minutes(o.startedAt, o.endedAt))}</Muted></li>)}</ul> : <Muted>{t("por.status.noOutages")}</Muted>}</section>}
@@ -78,16 +88,23 @@ const CLOSED = "nx-status-closed";
 const readClosed = (): string[] => { try { const v: unknown = JSON.parse(localStorage.getItem(CLOSED) ?? "[]"); return Array.isArray(v) ? v.filter((x) => typeof x === "string") : []; } catch { return []; } };
 /** Dienste nach Gruppen. Eine Gruppe mit Störung bleibt offen, auch wenn sie zugeklappt wurde. */
 function Services({ data, base }: { data: Overview; base: string }) {
-  const [closed, setClosed] = useState(readClosed);
+  const [closed, setClosed] = useState(readClosed), [query, setQuery] = useState(""), [onlyBad, setOnlyBad] = useState(false);
+  const words = query.trim().toLowerCase(), shown = data.components.filter((k) => (!onlyBad || k.state !== "operational") && (!words || [k.name, k.description, k.group ?? ""].some((x) => x.toLowerCase().includes(words))));
   const groups: { name: string | null; items: StatusService[] }[] = [];
-  for (const k of data.components) { const last = groups.at(-1); if (last?.name === k.group) last.items.push(k); else groups.push({ name: k.group, items: [k] }); }
+  const own = shown.filter((k) => k.own), general = shown.filter((k) => !k.own);
+  // Was nur diesen Kunden betrifft, steht zuerst
+  if (own.length && data.components.some((k) => !k.own)) groups.push({ name: t("por.status.own"), items: own }); else general.unshift(...own);
+  const first = groups.length;
+  for (const k of general) { const last = groups.length > first ? groups.at(-1) : undefined; if (last?.name === k.group) last.items.push(k); else groups.push({ name: k.group, items: [k] }); }
   const toggle = (name: string) => { const next = closed.includes(name) ? closed.filter((x) => x !== name) : [...closed, name]; setClosed(next); try { localStorage.setItem(CLOSED, JSON.stringify(next)); } catch { /* ohne Speicher gilt es bis zum Neuladen */ } };
   const list = (items: StatusService[]) => <ul className="nx-plain nx-lines">{items.map((k) => <Service key={k.id} service={k} base={base} stamp={data}/>)}</ul>;
   return <section className="nx-stack"><h2>{t("por.status.services")}</h2>
+    {data.components.length > 5 && <div className="nx-status-tools"><Search size="lg" labelText={t("por.status.find")} placeholder={t("por.status.find")} value={query} onChange={(e) => { setQuery(e.target.value); }}/><Check label={t("por.status.onlyBad")} checked={onlyBad} onValue={setOnlyBad}/></div>}
+    {shown.length === 0 && <Muted>{t(onlyBad && !words ? "por.status.noneBad" : "por.status.noneFound")}</Muted>}
     {groups.map((g) => {
       const name = g.name ?? t("por.status.more"), bad = g.items.filter((k) => k.state !== "operational").length, count = t(g.items.length === 1 ? "por.status.oneService" : "por.status.countServices", [g.items.length]);
       return <Card key={name}>{groups.length === 1 && !g.name ? list(g.items)
-        : <Fold title={name} side={<Muted>{bad ? t("por.status.affected", [bad, g.items.length]) : count}</Muted>} open={bad > 0 || !closed.includes(name)} onToggle={bad ? undefined : () => { toggle(name); }}>{list(g.items)}</Fold>}</Card>;
+        : <Fold title={name} side={<Muted>{bad ? t("por.status.affected", [bad, g.items.length]) : count}</Muted>} open={bad > 0 || !!words || !closed.includes(name)} onToggle={bad ? undefined : () => { toggle(name); }}>{list(g.items)}</Fold>}</Card>;
     })}
   </section>;
 }
@@ -140,15 +157,39 @@ function Archive({ base, stamp }: { base: string; stamp: string }) {
   </section>;
 }
 
+const DAYS = 14;
+/** Die letzten zwei Wochen Tag für Tag, auch die ruhigen */
+function Recent({ data }: { data: Overview }) {
+  const now = Date.now(), days = Array.from({ length: DAYS }, (_, i) => berlinDay(now - i * 86_400_000)), happened = data.events.filter((e) => e.state !== "scheduled" && e.state !== "cancelled");
+  // Aufeinanderfolgende ruhige Tage teilen sich eine Zeile
+  const rows: { days: string[]; events: Notice[] }[] = [];
+  for (const d of days) {
+    const events = happened.filter((e) => berlinDay(e.startsAt) <= d && (e.final ? berlinDay(e.endsAt ?? e.startsAt) : days[0]!) >= d), last = rows.at(-1);
+    if (!events.length && last && !last.events.length) last.days.push(d); else rows.push({ days: [d], events });
+  }
+  const name = (d: string) => `${weekday("short", new Date(`${d}T00:00:00Z`))} ${day(d)}`;
+  return <section className="nx-stack"><h2>{t("por.status.recent")}</h2><Card><ol className="nx-days">{rows.map(({ days: [to, ...rest], events }) => <li key={to} className={events.length ? "nx-day-busy" : undefined}>
+    <span>{rest.length ? `${name(rest.at(-1)!)} – ${name(to!)}` : name(to!)}</span>
+    {events.length ? <ul className="nx-plain">{events.map((e) => <li key={e.id}><State value={e.final ? e.state : e.kind === "incident" ? e.severity : e.state}/><span>{t(`por.status.kind.${e.kind}`, [e.title])}</span></li>)}</ul> : <Muted>{t(rest.length ? "por.status.quietDays" : "por.status.quietDay", [rest.length + 1])}</Muted>}
+  </li>)}</ol></Card></section>;
+}
+
 /** Ganze Statusseite, für Kunden mit Zugang und öffentlich gleich; `base` ist die Adresse der Schnittstelle, unter der beide dieselben Aufrufe anbieten. */
 export function StatusOverview({ data: m, base }: { data: Overview; base: string }) {
   const Icon = m.overall === "operational" ? CheckmarkFilled : m.overall === "maintenance" ? Tools : WarningAltFilled;
+  const s = m.summary, calm = s.lastIncidentAt ? Math.floor((Date.now() - Date.parse(s.lastIncidentAt)) / 86_400_000) : null;
+  const figures: [string, string, string?][] = [
+    [t("por.status.f.uptime"), s.uptime === null ? "–" : uptimePercent(s.uptime, Localization.getLanguage()), t(s.uptime === null ? "por.uptime.unmeasured" : "por.status.f.days")], [t("por.status.f.running"), `${s.services - s.affected} / ${s.services}`, t(s.checks === 1 ? "por.status.f.check" : "por.status.f.checks", [s.checks])],
+    [t("por.status.f.incidents"), number(s.incidents), calm === null ? t("por.status.f.noIncident") : calm === 0 ? t("por.status.f.today") : t(calm === 1 ? "por.status.f.yesterday" : "por.status.f.ago", [calm])], [t("por.status.f.average"), s.averageMinutes === null ? "–" : lasting(s.averageMinutes), t("por.status.f.solved")],
+  ];
   const current = m.events.filter((e) => !e.final && e.state !== "scheduled"), planned = m.events.filter((e) => e.state === "scheduled").sort((a, b) => a.startsAt.localeCompare(b.startsAt));
   return <>
-    <div className={`nx-overall nx-tone-${TONES[m.overall] ?? "none"}`}><Icon size={32}/><h2 id="status--overall">{t(`por.status.overall.${m.overall}`)}</h2></div>
+    <div className={`nx-status-hero nx-tone-${TONES[m.overall] ?? "none"}`}><Icon size={48}/><div><h2 id="status--overall">{t(`por.status.overall.${m.overall}`)}</h2><p>{s.affected ? t("por.status.affected", [s.affected, s.services]) : t("por.status.allWell", [s.services])}</p></div></div>
+    <dl className="nx-status-figures">{figures.map(([label, value, note]) => <div key={label}><dt>{label}</dt><dd>{value}</dd>{note && <dd className="nx-muted">{note}</dd>}</div>)}</dl>
     {current.length > 0 && <section className="nx-stack"><h2>{t("por.status.current")}</h2>{current.map((e) => <Running key={e.id} notice={e}/>)}</section>}
     {m.components.length > 0 && <Services data={m} base={base}/>}
     {planned.length > 0 && <Maintenance key={planned.map((e) => e.id).join()} items={planned} base={base}/>}
+    <Recent data={m}/>
     <Archive base={base} stamp={m.events.filter((e) => e.final).map((e) => `${e.id}${e.review ? "+" : ""}`).join()}/>
   </>;
 }
