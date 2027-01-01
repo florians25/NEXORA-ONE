@@ -135,7 +135,7 @@ button.pos-person { border: 0; background: none; cursor: pointer; block-size: 3r
 .pos-bon-frame { max-block-size: 20rem; overflow-y: auto; padding: $spacing-05; background: $layer-accent-01; &:focus { outline: 2px solid $focus; } }
 .pos-bon { inline-size: 72mm; max-inline-size: 100%; margin-inline: auto; padding: 4mm; background: #fff; color: #000; font: 9pt/1.35 "IBM Plex Sans", sans-serif; font-variant-numeric: tabular-nums;
   > div { display: flex; justify-content: space-between; gap: 2mm; white-space: pre-wrap; span:last-child:not(:first-child) { white-space: nowrap; } }
-  .pos-bold { font-weight: 600; } .pos-big { font-size: 12pt; line-height: 1.35; } .pos-center { justify-content: center; text-align: center; } .pos-gap { block-size: 2mm; } hr { border: 0; border-block-start: 1px solid #000; margin-block: 1.5mm; } .pos-double { block-size: 1mm; border-block-end: 1px solid #000; }
+  .pos-bold { font-weight: 600; } .pos-big { font-size: 12pt; line-height: 1.35; } .pos-center { justify-content: center; text-align: center; } .pos-gap { block-size: 2mm; } hr { border: 0; border-block-start: 1px solid #000; margin-block: 1.5mm; } .pos-cut { border-block-start: 1px dashed #000; margin-block: 5mm; } .pos-double { block-size: 1mm; border-block-end: 1px solid #000; }
   .pos-logo { display: block; max-inline-size: 70%; max-block-size: 20mm; margin: 0 auto 2mm; }
   .pos-cells { display: grid; grid-template-columns: 1.4fr repeat(3, 1fr); gap: 1mm; font-size: 8.5pt; span { text-align: end; } span:first-child { text-align: start; } }
   .pos-qr, .pos-code { flex-direction: column; align-items: center; gap: 1mm; margin-block-start: 2mm; text-align: center; span { font-size: 8.5pt; white-space: normal !important; } svg { display: block; } }

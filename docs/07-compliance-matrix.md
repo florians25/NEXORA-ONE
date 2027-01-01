@@ -62,6 +62,8 @@ Recherche am 29.12.2026 per Websuche. Die amtlichen Seiten ließen sich nicht di
 | Gutscheine verjähren drei Jahre nach Ende des Ausgabejahres | §§ 195, 199 BGB | 01.01.2002 | sekundär | Gültigkeit bis zum 31.12. des dritten Folgejahres; getestet |
 | Anzahlung: Steuer entsteht mit dem Geldeingang | § 13 Abs. 1 Nr. 1 Buchst. a Satz 4 UStG | 01.01.2007 | sekundär | Abschlagsrechnung mit dem Kassenbeleg, Verrechnung bei Abholung; nur bei einem Steuersatz; getestet |
 | Werbung mit einer Preisermäßigung nennt den niedrigsten Gesamtpreis der letzten 30 Tage | § 11 PAngV | 28.05.2022 | sekundär, rechtlich nicht geprüft | Der Normalpreis steht nur auf Bildschirmen des Personals. Etikett und Kundenanzeige zeigen keinen durchgestrichenen Preis; die Aktion zeigt beim Pflegen den niedrigsten Ladenpreis der 30 Tage davor (ohne frühere Listenpreise, Test `cash-promotion.test.ts`); für eigene Werbung muss der Betrieb den 30-Tage-Preis selbst angeben |
+| Ein Coupon des Betriebs mindert beim Einlösen das Entgelt und damit die Steuer je Steuersatz; er ist kein Gutschein mit Guthaben und kein Zahlungsmittel | § 10 Abs. 1 UStG; Abgrenzung zu § 3 Abs. 13 UStG (Preiserstattungs- und Rabattgutscheine) | 01.01.2019 | ungeprüft, **steuerlich nicht bestätigt** | Nachlass als Rabatt auf die passenden Positionen vor der Steuerberechnung; die Ausgabe ist kein Umsatz; getestet in `cash-coupon.test.ts` |
+| Bedingungen einer Verkaufsförderung sind klar angegeben | § 5a UWG | 28.05.2022 | ungeprüft, rechtlich nicht geprüft | Jeder Coupon druckt Wert, Mindesteinkauf, Warengruppe, Ausnahmen und Gültigkeit; nach der Ausgabe lassen sie sich nicht verschlechtern; `cash-coupon.test.ts` |
 
 ## E-Rechnung
 

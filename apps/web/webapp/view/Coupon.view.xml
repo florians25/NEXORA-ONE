@@ -1,0 +1,56 @@
+<mvc:View controllerName="nexora.web.controller.Coupon" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:f="sap.f" xmlns:form="sap.ui.layout.form">
+	<f:DynamicPage id="page" class="rcPage erpPage" backgroundDesign="Standard" preserveHeaderStateOnScroll="false" visible="{= ${d>/state} === 'ready' }">
+		<f:title><f:DynamicPageTitle>
+			<f:breadcrumbs><Breadcrumbs><Link text="{i18n>coupon.nav}" press=".onNavBack"/></Breadcrumbs></f:breadcrumbs>
+			<f:heading><HBox renderType="Bare" alignItems="Center" class="tkTitle"><Avatar src="sap-icon://scissors" displaySize="Custom" customDisplaySize="2rem" displayShape="Square" backgroundColor="Accent6" decorative="true"/><Title id="title" text="{d>/title}" level="H1" wrapping="true"/></HBox></f:heading>
+			<f:snappedContent><ObjectStatus text="{d>/statusText}" state="{d>/statusState}"/></f:snappedContent>
+			<f:actions>
+				<Button id="print" text="{i18n>coupon.print}" type="Emphasized" press=".onPrint" visible="{= !!${d>/manage} &amp;&amp; !!${d>/coupon} &amp;&amp; ${d>/status} === 'active' }"/>
+				<Button id="edit" text="{i18n>edit}" press=".onEdit" visible="{= !!${d>/manage} }"/>
+				<Button id="end" text="{i18n>coupon.end}" press=".onEnd" visible="{= !!${d>/manage} &amp;&amp; ${d>/status} === 'active' }"/>
+				<Button id="start" text="{i18n>coupon.start}" press=".onStart" visible="{= !!${d>/manage} &amp;&amp; ${d>/status} !== 'active' }"/>
+				<Button id="block" text="{i18n>coupon.block}" press=".onBlock" visible="{= !!${d>/manage} &amp;&amp; !!${d>/coupon} &amp;&amp; ${d>/status} !== 'blocked' }"/>
+				<Button id="delete" text="{i18n>delete}" type="Transparent" press=".onDelete" visible="{= !!${d>/manage} &amp;&amp; !${d>/fixed} }"/>
+			</f:actions>
+		</f:DynamicPageTitle></f:title>
+		<f:header><f:DynamicPageHeader pinnable="false">
+			<FlexBox wrap="Wrap" class="nxTiles nxFacts">
+				<ObjectStatus title="{i18n>coupon.kind}" text="{d>/kindText}"/>
+				<ObjectStatus title="{i18n>coupon.value}" text="{d>/worth}" visible="{= !!${d>/coupon} }"/>
+				<ObjectStatus title="{i18n>coupon.printed}" text="{d>/printed}"/>
+				<ObjectStatus title="{i18n>coupon.used}" text="{d>/usedText}" visible="{= !!${d>/coupon} }"/>
+				<ObjectStatus class="rcBig" title="{i18n>status}" text="{d>/statusText}" state="{d>/statusState}"/>
+			</FlexBox>
+		</f:DynamicPageHeader></f:header>
+		<f:content><VBox renderType="Bare" class="nxWorkHost"><VBox renderType="Bare" class="nxWork">
+			<VBox id="main" renderType="Bare" class="nxStack nxWorkMain">
+				<VBox renderType="Bare" class="nxCard"><Title text="{i18n>coupon.gPrint}" level="H2"/>
+					<form:SimpleForm layout="ResponsiveGridLayout" labelSpanXL="2" labelSpanL="2" labelSpanM="4" labelSpanS="5" columnsXL="1" columnsL="1" columnsM="1" backgroundDesign="Transparent" ariaLabelledBy="title">
+						<Label text="{i18n>coupon.onBons}"/><Text text="{d>/onBons}"/>
+						<Label text="{i18n>coupon.printMinimum}" visible="{= !!${d>/hasPrintMinimum} }"/><Text text="{path: 'd>/printMinimum', formatter: '.sf.price'}" visible="{= !!${d>/hasPrintMinimum} }"/>
+						<Label text="{i18n>coupon.createdBy}"/><Text text="{d>/createdBy}"/>
+						<Label text="{i18n>coupon.text}"/><Text text="{= ${d>/text} || '–' }" renderWhitespace="true"/>
+					</form:SimpleForm>
+				</VBox>
+				<VBox renderType="Bare" class="nxCard" visible="{= !!${d>/coupon} }"><Title id="termsTitle" text="{i18n>coupon.gCoupon}" level="H2"/>
+					<form:SimpleForm layout="ResponsiveGridLayout" labelSpanXL="2" labelSpanL="2" labelSpanM="4" labelSpanS="5" columnsXL="1" columnsL="1" columnsM="1" backgroundDesign="Transparent" ariaLabelledBy="termsTitle">
+						<Label text="{i18n>coupon.minimum}" visible="{= !!${d>/hasMinimum} }"/><Text text="{path: 'd>/minimum', formatter: '.sf.price'}" visible="{= !!${d>/hasMinimum} }"/>
+						<Label text="{i18n>coupon.scope}"/><Text text="{d>/scope}"/>
+						<Label text="{i18n>coupon.use}"/><Text text="{d>/useText}"/>
+						<Label text="{i18n>coupon.code}" visible="{= !!${d>/code} }"/><Text text="{d>/code}" visible="{= !!${d>/code} }"/>
+						<Label text="{i18n>coupon.validity}"/><Text text="{d>/validity}"/>
+					</form:SimpleForm>
+				</VBox>
+				<VBox renderType="Bare" class="nxCard" visible="{= !!${d>/coupon} }"><Title id="resultTitle" text="{i18n>coupon.result}" level="H2"/>
+					<form:SimpleForm layout="ResponsiveGridLayout" labelSpanXL="2" labelSpanL="2" labelSpanM="4" labelSpanS="5" columnsXL="1" columnsL="1" columnsM="1" backgroundDesign="Transparent" ariaLabelledBy="resultTitle">
+						<Label text="{i18n>coupon.used}"/><Text text="{d>/usedText}"/>
+						<Label text="{i18n>coupon.granted}"/><Text text="{path: 'd>/granted', formatter: '.sf.price'}"/>
+						<Label text="{i18n>coupon.revenue}"/><Text text="{path: 'd>/revenue', formatter: '.sf.price'}"/>
+					</form:SimpleForm>
+				</VBox>
+			</VBox>
+		</VBox></VBox></f:content>
+	</f:DynamicPage>
+	<BusyIndicator visible="{= ${d>/state} === 'loading' }" class="sapUiLargeMargin"/>
+	<IllustratedMessage visible="{= ${d>/state} === 'missing' }" illustrationType="sapIllus-PageNotFound" title="{i18n>notFoundTitle}" description="{i18n>notFoundText}"/>
+</mvc:View>

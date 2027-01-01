@@ -681,3 +681,81 @@ test("Aktion mit PLU pflegen und freigeben, Angebotspreis beim Eintippen der PLU
   await sure.getByRole("button", { name: "Heute beenden" }).click();
   await expectClean(page);
 });
+
+test("Coupon pflegen, auf den Bon drucken, beim nächsten Einkauf scannen; als eigener Zettel nach dem Schnitt", async ({ page }) => {
+  test.setTimeout(150_000);
+  await printer(page);
+  const own = code(), dialog = page.getByRole("dialog"), sure = page.getByRole("alertdialog");
+  await signIn(page, "/kasse/");
+  await openRegister(page, own);
+  const berlin = (days: number) => new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Berlin" }).format(new Date(Date.now() + days * 86_400_000));
+  const coupons = page.getByRole("link", { name: "Coupons" }).first();
+  await coupons.click();
+  await page.locator("#couponNew").click();
+  await dialog.locator("#couponTitle").fill(`Danke ${own}`);
+  await dialog.locator("#couponText").fill("Bis zum nächsten Mal");
+  await dialog.locator("#couponOff").fill("zehn");
+  await dialog.getByRole("button", { name: "Anlegen" }).click();
+  await expect(dialog).toContainText("Bitte einen Prozentsatz");
+  await dialog.locator("#couponOff").fill("10%");
+  await dialog.locator("#couponMinimum").fill("80");
+  await dialog.locator("#couponFrom").fill(berlin(0));
+  await dialog.locator("#couponTo").fill(berlin(0));
+  await expectClean(page);
+  await dialog.getByRole("button", { name: "Anlegen" }).click();
+  await expect(page.getByRole("heading", { name: `Danke ${own}` })).toBeVisible();
+
+  // Der erste Einkauf bringt den Coupon unter dem Bon mit
+  await toSale(page);
+  await scan(page, "412024");
+  await expect(page.locator(".pos-total strong")).toHaveText(/46,41/);
+  await page.keyboard.press("F8");
+  await dialog.getByRole("button", { name: "Buchen" }).click();
+  await page.getByRole("button", { name: "Bon drucken", exact: true }).click();
+  const under = await paper(page, new RegExp(`hier abtrennen[\\s\\S]*Danke ${own}`)), ticket = (/(97\d{2} (?:\d{4} ){2}\d{4})/.exec(under) ?? [""])[0]!.replace(/ /g, "");
+  expect(under).toContain("Summe EUR"); expect(ticket).toMatch(/^97\d{14}$/);
+  await next(page);
+
+  // Erst fehlt der Mindesteinkauf, mit dem zweiten Stück zählt er
+  await scan(page, "412024");
+  await expect(page.locator("#find")).toHaveValue("");
+  await scan(page, ticket);
+  const row = page.locator(".pos-redeemed");
+  await expect(row).toContainText("Mindesteinkauf ist noch nicht erreicht");
+  await scan(page, "412024");
+  await expect(row).toContainText("9,28");
+  await expect(page.locator(".pos-total strong")).toHaveText(/83,54/);
+  await expectClean(page);
+  await page.locator("#couponDrop").click();
+  await expect(page.locator(".pos-total strong")).toHaveText(/92,82/);
+  await page.locator("#voucherRedeem").click();
+  await dialog.locator("#voucherCode").fill(ticket);
+  await dialog.locator("#voucherTake").click();
+  await expect(page.locator(".pos-total strong")).toHaveText(/83,54/);
+
+  // Einstellung: nach dem Bon schneiden, der Coupon ist ein eigener Druckauftrag
+  await page.getByRole("link", { name: "Einrichtung" }).click();
+  await page.getByRole("button", { name: "Kasse bearbeiten" }).click();
+  await dialog.getByText("Coupons als einzelnen Zettel drucken").click();
+  await dialog.getByRole("button", { name: "Speichern" }).click();
+  await expect(dialog).toHaveCount(0);
+  await toSale(page);
+  await expect(page.locator(".pos-total strong")).toHaveText(/83,54/);
+  await expect(page.locator("#payCash")).toBeEnabled();
+  await page.evaluate(() => { (window as unknown as { papers: string[] }).papers.length = 0; });
+  await page.keyboard.press("F8");
+  await dialog.getByRole("button", { name: "Buchen" }).click();
+  await page.getByRole("button", { name: "Bon drucken", exact: true }).click();
+  const receipt = await paper(page, /davon Coupon/), slip = await paper(page, /COUPON/);
+  expect(receipt).not.toContain("Bis zum nächsten Mal"); expect(slip).toContain("Bis zum nächsten Mal"); expect(slip).not.toContain("Summe EUR");
+  await next(page);
+
+  await coupons.click();
+  await page.getByRole("button", { name: `Danke ${own}` }).click();
+  // Übungen zählen nicht im Ergebnis
+  await expect(page.locator("main")).toContainText("Bis zum nächsten Mal");
+  await page.locator("#couponEnd").click();
+  await sure.getByRole("button", { name: "Druck beenden" }).click();
+  await expect(page.locator("#couponStart")).toBeVisible();
+  await expectClean(page);
+});

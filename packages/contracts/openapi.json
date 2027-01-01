@@ -21413,6 +21413,10 @@
                     "type": "boolean",
                     "description": "Kunden laden ihren Bon über einen QR-Code auf der Kundenanzeige"
                   },
+                  "couponCut": {
+                    "type": "boolean",
+                    "description": "true = Papier nach dem Bon schneiden und jeden Coupon als eigenen Zettel drucken; false = Coupons unter dem Bon"
+                  },
                   "reportedOn": {
                     "type": [
                       "string",
@@ -22160,6 +22164,12 @@
                     },
                     "description": "Anzahlung auf einen Kundenauftrag"
                   },
+                  "coupon": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 40,
+                    "description": "Code eines Coupons; mindert den Preis der passenden Ware, höchstens einer je Einkauf"
+                  },
                   "slipId": {
                     "type": "string",
                     "format": "uuid",
@@ -22446,6 +22456,12 @@
                       }
                     },
                     "description": "Anzahlung auf einen Kundenauftrag"
+                  },
+                  "coupon": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 40,
+                    "description": "Code eines Coupons; mindert den Preis der passenden Ware, höchstens einer je Einkauf"
                   },
                   "slipId": {
                     "type": "string",
@@ -23913,6 +23929,631 @@
         }
       }
     },
+    "/api/v1/cash/coupons": {
+      "get": {
+        "summary": "Werbetexte und Coupons: laufende zuerst",
+        "tags": [
+          "cash"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{1,6}$"
+            },
+            "in": "query",
+            "name": "skip",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 100
+            },
+            "in": "query",
+            "name": "q",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "active",
+                "planned",
+                "ended",
+                "blocked"
+              ]
+            },
+            "in": "query",
+            "name": "status",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "advert",
+                "coupon"
+              ]
+            },
+            "in": "query",
+            "name": "kind",
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      },
+      "post": {
+        "summary": "Werbetext oder Coupon anlegen",
+        "tags": [
+          "cash"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "kind",
+                  "title"
+                ],
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "advert",
+                      "coupon"
+                    ],
+                    "description": "advert = Werbetext, coupon = Nachlass beim nächsten Einkauf"
+                  },
+                  "title": {
+                    "type": "string",
+                    "maxLength": 60
+                  },
+                  "text": {
+                    "type": "string",
+                    "maxLength": 500
+                  },
+                  "percent": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "pattern": "^\\d{1,3}(\\.\\d{1,2})?$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "Nachlass in Prozent; entweder percent oder amount"
+                  },
+                  "amount": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "pattern": "^\\d{1,8}(\\.\\d{1,2})?$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "Nachlass als Betrag mit Steuer"
+                  },
+                  "minimum": {
+                    "type": "string",
+                    "pattern": "^\\d{1,8}(\\.\\d{1,2})?$",
+                    "description": "Mindestwert der passenden Ware mit Steuer; bei einem Betrag mindestens so hoch wie dieser"
+                  },
+                  "groupId": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "gilt nur für diese Warengruppe samt Untergruppen"
+                  },
+                  "excludesReduced": {
+                    "type": "boolean",
+                    "description": "gilt nicht für Ware mit Aktionspreis"
+                  },
+                  "singleUse": {
+                    "type": "boolean",
+                    "description": "true = jeder Ausdruck hat einen eigenen Code und gilt einmal; false = gemeinsamer Code für alle"
+                  },
+                  "code": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 20
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "gemeinsamer Code, 4 bis 16 Zeichen, beginnt mit einem Buchstaben"
+                  },
+                  "validDays": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 1095
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "gültig so viele Tage ab Ausgabe; entweder validDays oder validTo"
+                  },
+                  "validTo": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "format": "date"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "printFrom": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "format": "date"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "Zeitraum, in dem Verkaufsbons ihn tragen; leer = nicht auf Bons"
+                  },
+                  "printTo": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "format": "date"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "printMinimum": {
+                    "type": "string",
+                    "pattern": "^\\d{1,8}(\\.\\d{1,2})?$",
+                    "description": "nur auf Bons ab diesem Warenwert"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/cash/coupons/lookup": {
+      "post": {
+        "summary": "Coupon prüfen, ohne ihn einzulösen",
+        "tags": [
+          "cash"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "code"
+                ],
+                "properties": {
+                  "code": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 40
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/cash/coupons/{id}": {
+      "get": {
+        "summary": "Ein Werbetext oder Coupon mit Auswertung",
+        "tags": [
+          "cash"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      },
+      "patch": {
+        "summary": "Ändern. Nach der ersten Ausgabe nur noch Texte, Druckzeitraum und eine längere Gültigkeit. Verlangt If-Match",
+        "tags": [
+          "cash"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [],
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "advert",
+                      "coupon"
+                    ],
+                    "description": "advert = Werbetext, coupon = Nachlass beim nächsten Einkauf"
+                  },
+                  "title": {
+                    "type": "string",
+                    "maxLength": 60
+                  },
+                  "text": {
+                    "type": "string",
+                    "maxLength": 500
+                  },
+                  "percent": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "pattern": "^\\d{1,3}(\\.\\d{1,2})?$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "Nachlass in Prozent; entweder percent oder amount"
+                  },
+                  "amount": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "pattern": "^\\d{1,8}(\\.\\d{1,2})?$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "Nachlass als Betrag mit Steuer"
+                  },
+                  "minimum": {
+                    "type": "string",
+                    "pattern": "^\\d{1,8}(\\.\\d{1,2})?$",
+                    "description": "Mindestwert der passenden Ware mit Steuer; bei einem Betrag mindestens so hoch wie dieser"
+                  },
+                  "groupId": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "gilt nur für diese Warengruppe samt Untergruppen"
+                  },
+                  "excludesReduced": {
+                    "type": "boolean",
+                    "description": "gilt nicht für Ware mit Aktionspreis"
+                  },
+                  "singleUse": {
+                    "type": "boolean",
+                    "description": "true = jeder Ausdruck hat einen eigenen Code und gilt einmal; false = gemeinsamer Code für alle"
+                  },
+                  "code": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 20
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "gemeinsamer Code, 4 bis 16 Zeichen, beginnt mit einem Buchstaben"
+                  },
+                  "validDays": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 1095
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "gültig so viele Tage ab Ausgabe; entweder validDays oder validTo"
+                  },
+                  "validTo": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "format": "date"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "printFrom": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "format": "date"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "Zeitraum, in dem Verkaufsbons ihn tragen; leer = nicht auf Bons"
+                  },
+                  "printTo": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "format": "date"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "printMinimum": {
+                    "type": "string",
+                    "pattern": "^\\d{1,8}(\\.\\d{1,2})?$",
+                    "description": "nur auf Bons ab diesem Warenwert"
+                  }
+                },
+                "minProperties": 1
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      },
+      "delete": {
+        "summary": "Löschen, solange nichts ausgegeben ist. Verlangt If-Match",
+        "tags": [
+          "cash"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/cash/coupons/{id}/status": {
+      "post": {
+        "summary": "Druck beenden, Annahme sperren oder wieder einschalten. Verlangt If-Match",
+        "tags": [
+          "cash"
+        ],
+        "description": "ended = wird nicht mehr gedruckt, Ausgegebenes gilt weiter. blocked = wird auch an der Kasse nicht mehr angenommen.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "status"
+                ],
+                "properties": {
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "active",
+                      "ended",
+                      "blocked"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/cash/coupons/{id}/hand-out": {
+      "post": {
+        "summary": "Einzelnen Coupon ohne Einkauf ausgeben; gedruckt wird er mit der zurückgegebenen Kennung",
+        "tags": [
+          "cash"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/cash/coupon-prints/{id}/print": {
+      "get": {
+        "summary": "Einzeln ausgegebenen Coupon drucken",
+        "tags": [
+          "cash"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "json",
+                "pdf",
+                "escpos"
+              ]
+            },
+            "in": "query",
+            "name": "format",
+            "required": false,
+            "description": "json = Zeilen für die Anzeige, pdf = 80 mm breit, escpos = Rohdaten für Bondrucker"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "80",
+                "58"
+              ]
+            },
+            "in": "query",
+            "name": "width",
+            "required": false,
+            "description": "Papierbreite in mm für escpos"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "0",
+                "1"
+              ]
+            },
+            "in": "query",
+            "name": "drawer",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "0",
+                "1"
+              ]
+            },
+            "in": "query",
+            "name": "copy",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "0",
+                "1"
+              ]
+            },
+            "in": "query",
+            "name": "gift",
+            "required": false,
+            "description": "Geschenkbon ohne Preise"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
     "/api/v1/cash/products/{id}": {
       "get": {
         "summary": "Artikelauskunft: Preis, Bestand je Lagerplatz und erwarteter Zulauf",
@@ -23939,7 +24580,7 @@
     },
     "/api/v1/cash/scan": {
       "get": {
-        "summary": "Gescannten Code zuordnen: Kaufzettel, Abholschein, Gutschein, Kassenbeleg, Kundenauftrag oder Artikel",
+        "summary": "Gescannten Code zuordnen: Kaufzettel, Abholschein, Gutschein, Coupon, Kassenbeleg, Kundenauftrag oder Artikel",
         "tags": [
           "cash"
         ],

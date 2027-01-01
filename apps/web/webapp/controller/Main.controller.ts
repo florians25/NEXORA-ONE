@@ -70,6 +70,7 @@ const PARENT: Record<string, string> = {
 	stockProduct: "stock",
 	stockSerial: "stockSerials",
 	stockCount: "stockCounts",
+	coupon: "coupons",
 	promotion: "promotions",
 	promotionReport: "promotions",
 	goodsReceipt: "receiving",

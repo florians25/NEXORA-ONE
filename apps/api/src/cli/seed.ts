@@ -121,6 +121,9 @@ export async function seed(ownerUrl: string | undefined, appUrl: string, storage
     await c.query(
       `WITH a AS (INSERT INTO shop_promotion (tenant_id, title, valid_from, valid_to, note, created_by_name) VALUES ($1, 'Frühjahrsaktion', $2, $3, 'Plakat und Regalstopper vorbereiten', 'Kim Petersen') RETURNING id)
        INSERT INTO shop_promotion_item (tenant_id, promotion_id, product_id, gross, planned) SELECT $1, a.id, p.id, round(p.sales_price * 1.19 * 0.9, 2), 10 FROM a, product p WHERE p.name ~ '^(Monitor 27|Dockingstation|Patchkabel)' AND p.active AND p.for_shop AND p.kind <> 'bundle'`, [principals.nord.tenantId, inDays(30), inDays(44)]);
+    // Werbetext und Coupon für die Bons, ab dem Zeitraum der Aktion
+    await c.query(`INSERT INTO cash_coupon (tenant_id, kind, title, text, percent, minimum_gross, valid_days, print_from, print_to, print_minimum, created_by_name) VALUES ($1, 'advert', 'Werkstatt im Haus', 'Wir reparieren Notebooks, PCs und Drucker.\nFragen Sie uns an der Theke.', NULL, 0, NULL, $2, $3, 0, 'Kim Petersen'),
+      ($1, 'coupon', 'Danke für Ihren Einkauf', 'Für Ihren nächsten Besuch bei uns.', 10, 20, 60, $2, $3, 25, 'Kim Petersen')`, [principals.nord.tenantId, inDays(30), inDays(44)]);
   });
   // Registrierkasse im Übungsbetrieb; für den Echtbetrieb fehlt mit Absicht die TSE
   await db.asPrincipal(principals.nord, (c) => c.query("INSERT INTO cash_register (tenant_id, code, name, serial_number) VALUES ($1, 'DEMO', 'Ladentheke', 'NX-DEMO-0000000000A1')", [principals.nord.tenantId]));

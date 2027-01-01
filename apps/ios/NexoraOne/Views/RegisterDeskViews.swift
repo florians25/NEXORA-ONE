@@ -57,6 +57,18 @@ struct CashHints: View {
                     .padding(10).frame(maxWidth: .infinity, alignment: .leading)
                     .overlay { RoundedRectangle(cornerRadius: Theme.corner).strokeBorder(Theme.wait, lineWidth: 2) }.accessibilityIdentifier("slip.differs")
             }
+            if cart.coupon != nil {
+                HStack(spacing: 10) {
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text(current?.coupon.map { L("shop.coupon.of", $0.title) } ?? L("shop.coupon")).font(.nx(.headline))
+                        if let problem = current?.coupon?.problem { Text(L("shop.coupon.p.\(problem)")).font(.nx(.caption)).foregroundStyle(Theme.wait) }
+                    }
+                    Spacer(minLength: 0)
+                    if current?.coupon?.problem == nil { Text(current?.coupon.map { "−" + Format.euro($0.amount) } ?? "…").font(.nx(.headline)).monospacedDigit() }
+                    Button { cart.coupon = nil } label: { Symbol("xmark") }.iconAct(.neutral).accessibilityLabel(L("sale.remove", L("shop.coupon")))
+                }
+                .accessibilityElement(children: .contain).accessibilityIdentifier("coupon")
+            }
             if let codes = cart.vouchers, !codes.isEmpty {
                 if let current { HStack { Text(L("cash.sum")); Spacer(); Text(Format.euro(current.total)).monospacedDigit() }.accessibilityElement(children: .combine) }
                 ForEach(codes, id: \.self) { code in

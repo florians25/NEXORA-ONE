@@ -1,5 +1,5 @@
 // Kassenbon als Zeichnung für jeden Bondrucker, der in Windows eingerichtet ist (Epson, Star und andere): Der Treiber kennt die Sprache des Druckers, das Programm nicht.
-export interface BonLine { text?: string; right?: string; bold?: boolean; big?: boolean; center?: boolean; rule?: true; stars?: true; double?: boolean; space?: true; qr?: { size: number; path: string }; caption?: string; barcode?: { text: string; widths: number[] }; logo?: string; cells?: string[] }
+export interface BonLine { text?: string; right?: string; bold?: boolean; big?: boolean; center?: boolean; rule?: true; stars?: true; double?: boolean; space?: true; qr?: { size: number; path: string }; caption?: string; barcode?: { text: string; widths: number[] }; logo?: string; cells?: string[]; /** Papier schneiden, danach ein eigener Zettel */ cut?: true }
 export interface Bon { title: string; lines: BonLine[] }
 export type BonWidth = 80 | 58;
 /** In Punkten von oben links, y ist die Grundlinie */
@@ -23,8 +23,14 @@ function wrap(text: string, width: number): string[] {
   return [...out, row];
 }
 const THANKS = "Vielen Dank für Ihren Einkauf!";
+/** Der Bon und jeder Coupon, den die Kasse als eigenen Zettel ausgibt: Der Treiber schneidet nach jedem Auftrag. */
+export const slipsOf = (bon: Bon): Bon[] => bon.lines.reduce<Bon[]>((all, l) => { if (l.cut) all.push({ title: bon.title.replace(/^Kassenbeleg/, "Coupon"), lines: [] }); else all.at(-1)!.lines.push(l); return all; }, [{ ...bon, lines: [] }]);
 /** Bon im Stil alter Kassen: Sternzeilen um den Kopf, Überschriften in Großbuchstaben, ohne Bild. Beträge und Angaben bleiben, wie der Server sie liefert. */
-function classic({ title, lines }: Bon): BonLine[] {
+function classic({ title, lines: given }: Bon): BonLine[] {
+  // Coupons unter dem Bon hängen hinter einer Trennzeile; der Beleg selbst endet davor
+  const tear = given.findIndex((l) => l.text?.includes("hier abtrennen"));
+  if (tear > 0) return [...classic({ title, lines: given.slice(0, tear) }), ...given[tear - 1]?.space ? [] : [{ space: true } as const], given[tear]!, ...classic({ title: "Coupon", lines: given.slice(tear + 1) })];
+  const lines = given;
   const out: BonLine[] = [], stars: BonLine = { stars: true }, caps = (x = "") => x.toUpperCase();
   const from = lines.findIndex((l) => l.big && l.center), head = from >= 0 && lines.slice(0, from).every((l) => l.logo), end = head ? lines.findIndex((l, i) => i > from && (!l.center || l.bold)) : 0;
   const total = lines.findIndex((l) => l.text === "Summe EUR" && l.big), code = lines.findLastIndex((l) => l.barcode);
@@ -51,14 +57,16 @@ export function bonDrawing(bon: Bon, paper: BonWidth): BonDrawing {
   const n = columns(paper), width = n * BON_COLUMN, d: BonDrawing = { width, height: 0, breaks: [], rows: [], bars: [] };
   let y = 4;
   const put = (text: string, at: "left" | "center" | "right", bold = false, size = 1) => { const long = count(text) * BON_COLUMN * size; if (text.trim()) d.rows.push({ x: at === "left" ? 0 : at === "right" ? width - long : (width - long) / 2, y: y + 7.5 * (size), text, bold, size }); };
-  for (const l of classic(bon)) {
+  const lines = classic(bon);
+  for (const [i, l] of lines.entries()) {
     d.breaks.push(y);
     if (l.rule || l.stars) { put((l.stars ? "*" : l.double ? "=" : "-").repeat(n), "left"); y += LINE; continue; }
     if (l.space) { y += 6; continue; }
     if (l.barcode) {
       const units = l.barcode.widths.reduce((a, b) => a + b, 0), unit = Math.max(1, Math.min(4, Math.floor((width - 12) / units / DOT))) * DOT; let x = (width - units * unit) / 2;
       l.barcode.widths.forEach((w, i) => { if (i % 2 === 0) d.bars.push({ x, y: y + 2, width: w * unit, height: 38 }); x += w * unit; });
-      y += 42; put(l.barcode.text, "center"); y += LINE + 2; continue;
+      // Steht der Code in Viererblöcken darunter, genügt diese Zeile
+      y += 42; if (lines[i + 1]?.text?.replaceAll(" ", "") !== l.barcode.text) { put(l.barcode.text, "center"); y += LINE + 2; } continue;
     }
     if (l.qr) {
       const { size, path } = l.qr, side = Math.min(width, size > 45 ? 116 : 80), cell = side / size, left = (width - side) / 2, dark = new Set([...path.matchAll(/M(\d+) (\d+)/g)].map((m) => Number(m[2]) * size + Number(m[1])));

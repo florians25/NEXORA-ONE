@@ -31,7 +31,8 @@ export function preview(owner: BaseController, file: Pick<FileRow, "title" | "fi
 	const title = file.title || file.fileName;
 	const dialog: Dialog = new Dialog({
 		title, contentWidth: "64rem", contentHeight: "80%", resizable: true, draggable: true,
-		content: [new FilePreview({ src: `${url}?inline=true`, mimeType: file.mimeType, label: title } as object)],
+		// Erzeugte Drucke tragen ihr Format schon in der Adresse und kommen immer zur Ansicht
+		content: [new FilePreview({ src: url.includes("?") ? url : `${url}?inline=true`, mimeType: file.mimeType, label: title } as object)],
 		buttons: [
 			new Button({ text: owner.text("doc.download"), icon: "sap-icon://download", press: () => download(url) }),
 			new Button({ text: owner.text("close"), press: () => dialog.close() })

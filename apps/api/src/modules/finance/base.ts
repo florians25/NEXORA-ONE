@@ -25,6 +25,8 @@ export async function loadBlob(c: Client, id: string | null): Promise<Blob> {
 export function sendBlob(reply: FastifyReply, file: { name: string; mime: string; content: Buffer }) {
   const inline = file.mime === "application/pdf" ? "inline" : "attachment";
   const ascii = file.name.normalize("NFKD").replace(/[^\x20-\x7e]/g, "").replace(/["\\]/g, "") || "datei";
+  // PDF zeigt die eigene Oberfläche eingebettet; fremde Seiten dürfen das nicht
+  if (inline === "inline") reply.header("content-security-policy", "default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; frame-ancestors 'self'");
   return reply.header("content-type", file.mime).header("content-disposition", `${inline}; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(file.name)}`).header("x-content-type-options", "nosniff").send(file.content);
 }
 export const actorName = async (c: Client, p: Principal): Promise<string> => (p.userId ? (await c.query("SELECT display_name FROM app_user WHERE id = $1", [p.userId])).rows[0]?.display_name : null) ?? "System";

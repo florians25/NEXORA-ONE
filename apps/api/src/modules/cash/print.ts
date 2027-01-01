@@ -8,6 +8,7 @@ import { FONTS } from "../form.ts";
 import { AppError } from "../../errors.ts";
 import { loadIssuer, loadStyle } from "../letterhead.ts";
 import type { ReceiptView } from "./core.ts";
+import { couponPrint, couponsOf, type CouponPrint } from "./coupons.ts";
 import type { ShopOrder } from "./orders.ts";
 import type { PickupView, SlipView } from "./slips.ts";
 import type { Master, ShiftView } from "./shift.ts";
@@ -15,7 +16,7 @@ import type { Master, ShiftView } from "./shift.ts";
 // Bon und Kassenabschluss: ein gemeinsamer Aufbau aus Zeilen, ausgegeben als Text für die Oberfläche, als PDF (80 mm) und als ESC/POS für Bondrucker.
 // Pflichtangaben nach § 6 KassenSichV; bei Verkäufen zugleich die der Rechnung, deren Nummer der Bon trägt.
 
-export type BonLine = { text: string; right?: string; bold?: boolean; big?: boolean; center?: boolean } | { rule: true; double?: boolean } | { space: true } | { qr: string; caption?: string }
+export type BonLine = { text: string; right?: string; bold?: boolean; big?: boolean; center?: boolean } | { rule: true; double?: boolean } | { space: true } | { /** Papier schneiden: Danach beginnt ein eigener Zettel */ cut: true } | { qr: string; caption?: string }
   | { barcode: string } | { logo: Buffer } | { /** Spalten einer Tabelle; ab der zweiten rechtsbündig */ cells: string[]; bold?: boolean };
 export interface Bon { title: string; lines: BonLine[] }
 
@@ -41,7 +42,7 @@ async function heading(c: Client, p: Principal, shiftId: string): Promise<BonLin
 
 export async function receiptBon(c: Client, p: Principal, r: ReceiptView, copy = false, gift = false): Promise<Bon> {
   if (gift) return giftBon(c, p, r);
-  const { footer, link, hint } = (await c.query("SELECT receipt_footer AS footer, receipt_link AS link, receipt_link_text AS hint FROM cash_register WHERE id = $1", [r.registerId])).rows[0] as { footer: string; link: string; hint: string };
+  const { footer, link, hint, apart } = (await c.query("SELECT receipt_footer AS footer, receipt_link AS link, receipt_link_text AS hint, coupon_cut AS apart FROM cash_register WHERE id = $1", [r.registerId])).rows[0] as { footer: string; link: string; hint: string; apart: boolean };
   const goods = ["sale", "void", "return"].includes(r.kind), back = r.kind === "void" || r.kind === "return", number = `${r.registerCode}-${r.number ?? ""}`;
   const buyer = r.partnerName && r.invoiceId ? (await c.query("SELECT buyer FROM invoice WHERE id = $1", [r.invoiceId])).rows[0]?.buyer as { street: string; postalCode: string; city: string } | null : null;
   const lines: BonLine[] = [...await heading(c, p, r.shiftId), ...(r.training ? TRAINING : []), ...(copy ? [{ text: "KOPIE", bold: true, center: true }] : []), ...(HEAD[r.kind] ? [{ text: HEAD[r.kind], bold: true, center: true, big: back }] : [])];
@@ -63,7 +64,7 @@ export async function receiptBon(c: Client, p: Principal, r: ReceiptView, copy =
     if (l.businessCase === "MehrzweckgutscheinKauf") lines.push({ text: `  Nr. ${voucherAt(l.position)?.hint ?? ""}, gültig bis ${date(voucherAt(l.position)?.expiresOn ?? null)}` });
     if (less) lines.push({ text: "  Rabatt", right: `-${euro(l.discount)}${sign}` });
   }
-  if (!isZero(r.discount)) lines.push(RULE, { text: "Zwischensumme", right: euro(add(r.total, r.discount)) }, { text: "Rabatt gesamt", right: `-${euro(r.discount)}` });
+  if (!isZero(r.discount)) lines.push(RULE, { text: "Zwischensumme", right: euro(add(r.total, r.discount)) }, { text: "Rabatt gesamt", right: `-${euro(r.discount)}` }, ...(r.coupon && !isZero(r.coupon.amount) ? [{ text: `  davon Coupon ${r.coupon.title}`, right: `-${euro(r.coupon.amount)}` }] : []));
   lines.push(DOUBLE, { text: goods ? "Summe EUR" : "Betrag EUR", right: euro(r.total), bold: true, big: true }, DOUBLE);
   for (const l of redeemed) { const v = voucherAt(l.position); lines.push({ text: `Gutschein ${v?.hint ?? ""}`, right: euro(negate(l.gross)) }, ...(r.status === "finished" && v && !back ? [{ text: `  Restguthaben ${euro(v.balance)}` }] : [])); }
   for (const m of r.payments) lines.push({ text: METHOD[m.method]!, right: euro(r.tendered && m.method === "cash" ? r.tendered : m.amount) });
@@ -81,12 +82,33 @@ export async function receiptBon(c: Client, p: Principal, r: ReceiptView, copy =
   else lines.push({ text: `Kasse ${r.registerCode}`, right: `Bediener: ${r.operator}` });
   if (r.pickup) lines.push(SPACE, { text: r.pickup.status === "cancelled" ? `Abholschein ${r.pickup.number} ist ungültig` : `Ware gegen Abholschein ${r.pickup.number}`, bold: true, center: true });
   if (footer.trim() && r.kind === "sale") lines.push(SPACE, ...footer.trim().split("\n").map((text) => ({ text, center: true })));
+  // Wer den Einkauf storniert, bekommt auch keinen Coupon dafür
+  const extras = r.kind === "sale" && r.status === "finished" && r.voidedBy === null ? await couponsOf(c, r.id) : [];
+  for (const x of extras) if (x.kind === "advert") lines.push(SPACE, { text: x.title, bold: true, center: true, big: true }, ...centred(x.text));
   // Der Strichcode trägt die Belegnummer: An der Kasse gescannt, öffnet er den Beleg für Rückgabe oder Storno
   if (r.number && code128(number)) lines.push(SPACE, { barcode: number });
   if (link && r.kind === "sale") lines.push({ qr: link, caption: hint || link.replace(/^https?:\/\//, "") });
   lines.push(RULE, ...tseLines(r));
   if (r.training) lines.push(SPACE, ...TRAINING.slice(0, 2));
+  const shop = lines.find((l) => "text" in l && l.big);
+  for (const x of extras) if (x.kind === "coupon") {
+    // Ein einzelner Zettel braucht den ganzen Kopf, unter dem Bon genügt der Name
+    if (apart) lines.push({ cut: true }, ...await heading(c, p, r.shiftId)); else lines.push(SPACE, { text: TEAR, center: true }, SPACE, ...(shop ? [{ ...shop, big: false }] : []));
+    lines.push(...couponLines(x));
+  }
   return { title: `Kassenbeleg_${r.registerCode}-${r.number ?? "offen"}`, lines };
+}
+/** Trennzeile vor einem Coupon unter dem Bon; die DOS-Kasse erkennt daran, wo der Beleg endet */
+const TEAR = "- - - - hier abtrennen - - - -";
+const centred = (text: string): BonLine[] => (text.trim() ? text.trim().split("\n").map((t) => ({ text: t, center: true })) : []);
+const couponLines = (x: CouponPrint): BonLine[] => [
+  DOUBLE, { text: "COUPON", bold: true, center: true }, { text: x.value, bold: true, center: true, big: true }, DOUBLE, { text: x.title, bold: true, center: true }, ...centred(x.text), ...x.terms.map((text) => ({ text, center: true })),
+  { text: `Gültig bis ${date(x.validTo)}`, bold: true, center: true }, ...(x.training ? [{ text: "*** ÜBUNG ***", bold: true, center: true }] : []), SPACE, { barcode: x.code! }, ...(/^97\d{14}$/.test(x.code!) ? [{ text: x.code!.replace(/(.{4})(?=.)/g, "$1 "), center: true }] : []),
+];
+/** Einzeln ausgegebener Coupon */
+export async function couponBon(c: Client, p: Principal, id: string): Promise<Bon> {
+  const x = await couponPrint(c, id);
+  return { title: `Coupon_${(x.code ?? "").slice(-4)}`, lines: [...await heading(c, p, ""), ...couponLines(x)] };
 }
 const date = (day: string | null) => (day ? day.split("-").reverse().join(".") : "");
 
@@ -193,17 +215,19 @@ export function qrPath(value: string): { size: number; path: string } {
 const isPng = (file: Buffer) => file[0] === 0x89;
 export const bonView = (b: Bon) => ({ title: b.title, lines: b.lines.map((l) => ("qr" in l ? { ...l, qr: qrPath(l.qr) } : "logo" in l ? { logo: `data:image/${isPng(l.logo) ? "png" : "jpeg"};base64,${l.logo.toString("base64")}` } : "barcode" in l ? { barcode: { text: l.barcode, widths: code128(l.barcode)! } } : l)) });
 
-// ── PDF, 80 mm breit und so hoch wie der Inhalt ──
+// ── PDF, 80 mm breit und so hoch wie der Inhalt; jeder Schnitt beginnt eine neue Seite ──
 const MM = 72 / 25.4, WIDTH = 80 * MM, SIDE = 4 * MM, ROOM = WIDTH - 2 * SIDE;
 export async function bonPdf(b: Bon): Promise<Buffer> {
-  const draw = (doc: PDFKit.PDFDocument, paint: boolean): number => {
+  const parts = b.lines.reduce<BonLine[][]>((all, l) => { if ("cut" in l) all.push([]); else all.at(-1)!.push(l); return all; }, [[]]);
+  const draw = (doc: PDFKit.PDFDocument, lines: BonLine[], paint: boolean): number => {
     let y = 5 * MM;
-    for (const l of b.lines) {
-      if ("rule" in l) { if (paint) for (const at of l.double ? [2, 4] : [3]) doc.moveTo(SIDE, y + at).lineTo(WIDTH - SIDE, y + at).lineWidth(0.5).stroke("#000000"); y += 6; continue; }
+    for (const [at, l] of lines.entries()) {
+      if ("cut" in l) continue;
+      if ("rule" in l) { if (paint) for (const d of l.double ? [2, 4] : [3]) doc.moveTo(SIDE, y + d).lineTo(WIDTH - SIDE, y + d).lineWidth(0.5).stroke("#000000"); y += 6; continue; }
       if ("logo" in l) { const box: [number, number] = [ROOM * 0.7, 20 * MM]; if (paint) doc.image(l.logo, SIDE + ROOM * 0.15, y, { fit: box, align: "center", valign: "center" }); y += box[1] + 6; continue; }
       if ("barcode" in l) {
         const bars = code128(l.barcode)!, unit = Math.min(1.1, (ROOM - 20) / bars.reduce((a, n) => a + n, 0)), width = bars.reduce((a, n) => a + n, 0) * unit;
-        if (paint) { let left = (WIDTH - width) / 2; bars.forEach((n, i) => { if (i % 2 === 0) doc.rect(left, y + 2, n * unit, 11 * MM); left += n * unit; }); doc.fill("#000000"); doc.font("regular").fontSize(8.5).text(l.barcode, SIDE, y + 11 * MM + 4, { width: ROOM, align: "center" }); }
+        if (paint) { let left = (WIDTH - width) / 2; bars.forEach((n, i) => { if (i % 2 === 0) doc.rect(left, y + 2, n * unit, 11 * MM); left += n * unit; }); doc.fill("#000000"); const next = lines[at + 1]; if (!(next && "text" in next && next.text.replaceAll(" ", "") === l.barcode)) doc.font("regular").fontSize(8.5).text(l.barcode, SIDE, y + 11 * MM + 4, { width: ROOM, align: "center" }); }
         y += 11 * MM + 18;
         continue;
       }
@@ -228,9 +252,9 @@ export async function bonPdf(b: Bon): Promise<Buffer> {
     return y + 6 * MM;
   };
   const make = (height: number) => { const doc = new PDFDocument({ size: [WIDTH, height], margin: 0, info: { Title: b.title } }); doc.registerFont("regular", FONTS.regular); doc.registerFont("bold", FONTS.bold); return doc; };
-  const probe = make(1000), height = draw(probe, false), doc = make(Math.max(height, 60 * MM)), chunks: Buffer[] = [];
+  const probe = make(1000), heights = parts.map((lines) => Math.max(draw(probe, lines, false), 60 * MM)), doc = make(heights[0]!), chunks: Buffer[] = [];
   const ready = new Promise<Buffer>((resolve, reject) => { doc.on("data", (x: Buffer) => chunks.push(x)); doc.on("end", () => resolve(Buffer.concat(chunks))); doc.on("error", reject); });
-  draw(doc, true);
+  parts.forEach((lines, i) => { if (i) doc.addPage({ size: [WIDTH, heights[i]!], margin: 0 }); draw(doc, lines, true); });
   doc.end();
   return ready;
 }
@@ -276,7 +300,9 @@ function raster(file: Buffer, dots: number): Buffer | null {
 export function escPos(b: Bon, columns: 48 | 32, drawer: boolean): Buffer {
   const out: Buffer[] = [Buffer.from([0x1b, 0x40, 0x1b, 0x74, 19])];
   if (drawer) out.push(Buffer.from([0x1b, 0x70, 0, 25, 250]));
+  const cut = Buffer.from([0x1b, 0x45, 0, 0x1d, 0x21, 0, 0x1b, 0x61, 0, 0x0a, 0x0a, 0x0a, 0x1d, 0x56, 66, 0]);
   for (const l of b.lines) {
+    if ("cut" in l) { out.push(cut); continue; }
     if ("rule" in l) { out.push(Buffer.from(`${(l.double ? "=" : "-").repeat(columns)}\n`)); continue; }
     if ("logo" in l) { const image = raster(l.logo, columns * 12); if (image) out.push(image); continue; }
     if ("barcode" in l) {
@@ -300,5 +326,5 @@ export function escPos(b: Bon, columns: 48 | 32, drawer: boolean): Buffer {
     const right = (l.right ?? "").slice(0, columns - 8), parts = wrap(l.text, right ? columns - right.length - 1 : columns);
     parts.forEach((text, i) => out.push(cp858(i || !right ? text : text.padEnd(columns - right.length) + right), Buffer.from("\n")));
   }
-  return Buffer.concat([...out, Buffer.from([0x1b, 0x45, 0, 0x1d, 0x21, 0, 0x1b, 0x61, 0, 0x0a, 0x0a, 0x0a, 0x1d, 0x56, 66, 0])]);
+  return Buffer.concat([...out, cut]);
 }

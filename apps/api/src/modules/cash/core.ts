@@ -143,7 +143,8 @@ export async function viewReceipt(c: Client, id: string) {
   const cash = payments.find((m) => m.method === "cash")?.amount;
   const vouchers = (await c.query(`SELECT v.id, l.position, l.business_case = 'MehrzweckgutscheinKauf' AS sold, '… ' || right(v.code, 4) AS hint, l.gross::text AS amount, v.balance::text, v.expires_on::text AS "expiresOn" FROM cash_receipt_line l JOIN cash_voucher v ON v.id = l.voucher_id WHERE l.receipt_id = $1 ORDER BY l.position`, [id])).rows as ReceiptView["vouchers"];
   const shop = (await c.query(
-    `SELECT (SELECT json_build_object('id', a.id, 'number', a.number, 'status', a.status) FROM cash_pickup a WHERE a.receipt_id = $1) AS pickup, (SELECT json_build_object('id', s.id, 'number', s.number, 'seller', s.created_by_name) FROM cash_slip s WHERE s.receipt_id = $1) AS slip,
+    `SELECT (SELECT json_build_object('title', u.title, 'hint', u.hint, 'amount', u.amount::text) FROM cash_coupon_use u WHERE u.receipt_id = $1) AS coupon, (SELECT count(*)::int FROM cash_coupon_print o JOIN cash_coupon a ON a.id = o.coupon_id AND a.kind = 'coupon' WHERE o.receipt_id = $1) AS coupons,
+       (SELECT json_build_object('id', a.id, 'number', a.number, 'status', a.status) FROM cash_pickup a WHERE a.receipt_id = $1) AS pickup, (SELECT json_build_object('id', s.id, 'number', s.number, 'seller', s.created_by_name) FROM cash_slip s WHERE s.receipt_id = $1) AS slip,
        (SELECT d.number FROM invoice i JOIN sales_document d ON d.id = i.reference_id AND i.reference_type = 'order' AND NOT d.from_delivery WHERE i.id = $2) AS "orderNumber"`, [id, r.invoiceId])).rows[0];
   // Was Ware und verkaufte Gutscheine kosten, bevor eingelöste Gutscheine abgehen
   const total = add("0.00", ...lines.filter((l) => l.businessCase !== "MehrzweckgutscheinEinloesung").map((l) => l.gross));
@@ -156,5 +157,6 @@ export interface ReceiptView {
   lines: { position: number; businessCase: string; productId: string | null; article: string; name: string; quantity: string; unit: string; unitGross: string; net: string; tax: string; gross: string; discount: string; taxRate: string; taxKey: number; left: string; serials: string[] }[];
   payments: { method: Method; amount: string }[];
   /** vor eingelösten Gutscheinen */ total: string; vouchers: { id: string; position: number; /** auf diesem Beleg ausgegeben, sonst eingelöst */ sold: boolean; hint: string; amount: string; balance: string; expiresOn: string }[];
+  /** eingelöster Coupon; der Betrag steckt schon im Nachlass der Positionen */ coupon: { title: string; hint: string; amount: string } | null; /** so viele Coupons stehen auf diesem Bon */ coupons: number;
   pickup: { id: string; number: string; status: string } | null; slip: { id: string; number: string; seller: string } | null; /** Kundenauftrag, zu dem Ware oder Anzahlung gehört */ orderNumber: string | null;
 }

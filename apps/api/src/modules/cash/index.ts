@@ -15,6 +15,7 @@ import { shopOffer } from "./price.ts";
 import { quantitySchema, serialsSchema } from "../supply/core.ts";
 import { announce, beginReceipt, lockRegister, openShift, requireShift, targetOf, viewReceipt } from "./core.ts";
 import { deskRoutes } from "./desk.ts";
+import { couponRoutes } from "./coupon-routes.ts";
 import { promotionRoutes } from "./promotion-routes.ts";
 import { cashExport } from "./export.ts";
 import { cashReport, checkPin, hasPin, mailReceipt, setPin } from "./extras.ts";
@@ -24,7 +25,7 @@ import { abortSale, finishSale, moveCash, payInvoice, previewSale, returnItems, 
 import { closeRegister, openRegister, viewShift } from "./shift.ts";
 import { openTse, sealTse, setUpTse, startTseExport, tseExportFile, tseExportState, TseError, type TseSetup, type TseTarget } from "./tse.ts";
 
-const REGISTER = `SELECT r.id, r.code, r.name, r.serial_number AS "serialNumber", r.mode, r.active, r.receipt_footer AS "receiptFooter", r.receipt_link AS "receiptLink", r.receipt_link_text AS "receiptLinkText", r.receipt_download AS "receiptDownload", r.live_since AS "liveSince", r.reported_on::text AS "reportedOn", r.version,
+const REGISTER = `SELECT r.id, r.code, r.name, r.serial_number AS "serialNumber", r.mode, r.active, r.receipt_footer AS "receiptFooter", r.receipt_link AS "receiptLink", r.receipt_link_text AS "receiptLinkText", r.receipt_download AS "receiptDownload", r.coupon_cut AS "couponCut", r.live_since AS "liveSince", r.reported_on::text AS "reportedOn", r.version,
   json_build_object('provider', r.tse_provider, 'environment', r.tse_environment, 'ready', r.tse_ready, 'serial', coalesce(r.tse_info ->> 'serial', ''), 'started', r.tse_id IS NOT NULL) AS tse,
   (SELECT json_build_object('id', s.id, 'number', s.number, 'training', s.training, 'openedAt', s.opened_at, 'openedBy', s.opened_by_name) FROM cash_shift s WHERE s.register_id = r.id AND s.closed_at IS NULL) AS shift FROM cash_register r`;
 const view = async (c: Client, id: string) => { const r = (await c.query(`${REGISTER} WHERE r.id = $1`, [id])).rows[0]; if (!r) throw new AppError(404, "NOT_FOUND"); return r; };
@@ -55,15 +56,15 @@ export async function cashPlugin(app: FastifyInstance, { db, config, odata }: { 
   app.patch("/api/v1/cash/registers/:id", {
     config: manage, schema: {
       tags, summary: "Name, Bontext, Meldung ans Finanzamt oder Stilllegung", params: idParams,
-      body: { type: "object", additionalProperties: false, minProperties: 1, properties: { name: { type: "string", minLength: 1, maxLength: 60 }, receiptFooter: string(500), receiptLink: { type: "string", maxLength: 300, pattern: "^(https?://[^\\s]+)?$", description: "Adresse als QR-Code auf dem Bon; leer = keiner" }, receiptLinkText: string(80), receiptDownload: { type: "boolean", description: "Kunden laden ihren Bon über einen QR-Code auf der Kundenanzeige" }, reportedOn: { type: ["string", "null"], format: "date" }, active: { type: "boolean" } } },
+      body: { type: "object", additionalProperties: false, minProperties: 1, properties: { name: { type: "string", minLength: 1, maxLength: 60 }, receiptFooter: string(500), receiptLink: { type: "string", maxLength: 300, pattern: "^(https?://[^\\s]+)?$", description: "Adresse als QR-Code auf dem Bon; leer = keiner" }, receiptLinkText: string(80), receiptDownload: { type: "boolean", description: "Kunden laden ihren Bon über einen QR-Code auf der Kundenanzeige" }, couponCut: { type: "boolean", description: "true = Papier nach dem Bon schneiden und jeden Coupon als eigenen Zettel drucken; false = Coupons unter dem Bon" }, reportedOn: { type: ["string", "null"], format: "date" }, active: { type: "boolean" } } },
     },
   }, async (req, reply) => {
-    const p = staff(req), id = idOf(req), b = req.body as { name?: string; receiptFooter?: string; receiptLink?: string; receiptLinkText?: string; receiptDownload?: boolean; reportedOn?: string | null; active?: boolean };
+    const p = staff(req), id = idOf(req), b = req.body as { name?: string; receiptFooter?: string; receiptLink?: string; receiptLinkText?: string; receiptDownload?: boolean; couponCut?: boolean; reportedOn?: string | null; active?: boolean };
     const r = await db.asPrincipal(p, async (c) => {
       const old = await lockRegister(c, id, false);
       assertVersion(req.headers["if-match"], old.version);
       if (b.active === false && await openShift(c, id)) throw new AppError(409, "CASH_SHIFT_OPEN");
-      await c.query("UPDATE cash_register SET name = coalesce($2, name), receipt_footer = coalesce($3, receipt_footer), reported_on = CASE WHEN $4 THEN $5::date ELSE reported_on END, active = coalesce($6, active), receipt_link = coalesce($7, receipt_link), receipt_link_text = coalesce($8, receipt_link_text), receipt_download = coalesce($9, receipt_download) WHERE id = $1", [id, b.name?.trim() ?? null, b.receiptFooter ?? null, b.reportedOn !== undefined, b.reportedOn ?? null, b.active ?? null, b.receiptLink ?? null, b.receiptLinkText?.trim() ?? null, b.receiptDownload ?? null]);
+      await c.query("UPDATE cash_register SET name = coalesce($2, name), receipt_footer = coalesce($3, receipt_footer), reported_on = CASE WHEN $4 THEN $5::date ELSE reported_on END, active = coalesce($6, active), receipt_link = coalesce($7, receipt_link), receipt_link_text = coalesce($8, receipt_link_text), receipt_download = coalesce($9, receipt_download), coupon_cut = coalesce($10, coupon_cut) WHERE id = $1", [id, b.name?.trim() ?? null, b.receiptFooter ?? null, b.reportedOn !== undefined, b.reportedOn ?? null, b.active ?? null, b.receiptLink ?? null, b.receiptLinkText?.trim() ?? null, b.receiptDownload ?? null, b.couponCut ?? null]);
       return view(c, id);
     });
     return reply.header("etag", `W/"${r.version}"`).send(r);
@@ -193,6 +194,7 @@ export async function cashPlugin(app: FastifyInstance, { db, config, odata }: { 
     ...cart, vouchers, voucherSales: { type: "array", maxItems: 20, items: positive, description: "neue Gutscheine mit diesen Beträgen; Mehrzweckgutscheine, beim Verkauf ohne Umsatzsteuer" },
     order: { type: "object", additionalProperties: false, required: ["orderId"], description: "Ware eines Kundenauftrags herausgeben und abrechnen; ohne items alles, was da ist", properties: { orderId: uuid, items: { type: "array", maxItems: 100, items: { type: "object", additionalProperties: false, required: ["salesItemId", "quantity"], properties: { salesItemId: uuid, quantity: quantitySchema, serials: serialsSchema } } } } },
     deposit: { type: "object", additionalProperties: false, required: ["orderId", "gross"], properties: { orderId: uuid, gross: positive }, description: "Anzahlung auf einen Kundenauftrag" },
+    coupon: { ...code, description: "Code eines Coupons; mindert den Preis der passenden Ware, höchstens einer je Einkauf" },
     slipId: { ...uuid, description: "Kaufzettel, der damit bezahlt ist" }, pickup: { type: "boolean", description: "Abholschein ausstellen; ohne Angabe wie auf dem Kaufzettel" }, pickupNote: string(500),
   };
   app.post("/api/v1/cash/registers/:id/receipts/:receiptId/start", {
@@ -281,6 +283,7 @@ export async function cashPlugin(app: FastifyInstance, { db, config, odata }: { 
   });
 
   promotionRoutes(app, { db, staff });
+  couponRoutes(app, { db, staff, format, output });
   deskRoutes(app, { db, odata, staff, cart, format, output });
 
   // ── Prüfdaten ──

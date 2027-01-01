@@ -1,0 +1,29 @@
+<mvc:View controllerName="nexora.web.controller.Coupons" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:core="sap.ui.core" xmlns:f="sap.f">
+	<f:DynamicPage id="page">
+		<f:title><f:DynamicPageTitle>
+			<f:heading><Title text="{i18n>coupon.nav}" level="H1"/></f:heading>
+			<f:actions><Button id="create" text="{i18n>coupon.new}" type="Emphasized" press=".onCreate" visible="{= !!${session>/can/cash_manage} }"/></f:actions>
+		</f:DynamicPageTitle></f:title>
+		<f:header><f:DynamicPageHeader pinnable="false">
+			<FlexBox wrap="Wrap" alignItems="End" class="nxTiles nxFilterBar">
+				<VBox><Label text="{i18n>search}" labelFor="find"/><SearchField id="find" value="{d>/q}" search=".onFilter" width="18rem" placeholder="{i18n>coupon.find}"/></VBox>
+				<VBox><Label text="{i18n>status}" labelFor="state"/><Select id="state" selectedKey="{d>/status}" change=".onFilter" width="12rem">
+					<core:Item key="" text="{i18n>status.all}"/><core:Item key="active" text="{i18n>coupon.status.active}"/><core:Item key="planned" text="{i18n>coupon.status.planned}"/><core:Item key="ended" text="{i18n>coupon.status.ended}"/><core:Item key="blocked" text="{i18n>coupon.status.blocked}"/>
+				</Select></VBox>
+			</FlexBox>
+		</f:DynamicPageHeader></f:header>
+		<f:content><VBox renderType="Bare" class="nxStack">
+			<Table id="table" autoPopinMode="true" contextualWidth="Auto" sticky="ColumnHeaders" busy="{d>/loading}" busyIndicatorDelay="400" noDataText="{i18n>coupon.none}" ariaLabelledBy="tableTitle" items="{path: 'd>/value', templateShareable: false}">
+				<headerToolbar><OverflowToolbar><Title id="tableTitle" text="{i18n>coupon.nav} ({d>/value/length})" level="H2"/></OverflowToolbar></headerToolbar>
+				<columns>
+					<Column importance="High"><Text text="{i18n>coupon.head}"/></Column><Column importance="High" width="8rem"><Text text="{i18n>coupon.kind}"/></Column><Column importance="High" width="8rem" hAlign="End"><Text text="{i18n>coupon.value}"/></Column><Column importance="Medium" width="15rem"><Text text="{i18n>coupon.onBons}"/></Column>
+					<Column importance="Medium" width="7rem" hAlign="End"><Text text="{i18n>coupon.printed}"/></Column><Column importance="Medium" width="7rem" hAlign="End"><Text text="{i18n>coupon.used}"/></Column><Column importance="High" width="8rem"><Text text="{i18n>status}"/></Column>
+				</columns>
+				<items><ColumnListItem type="Navigation" press=".onOpen">
+					<ObjectIdentifier title="{d>title}" text="{d>text}"/><Text text="{d>kindText}"/><Text text="{d>worth}"/><Text text="{d>onBons}"/><Text text="{d>printed}"/><Text text="{d>usedText}"/><ObjectStatus text="{d>statusText}" state="{d>statusState}"/>
+				</ColumnListItem></items>
+			</Table>
+			<Button id="more" text="{i18n>coupon.more}" type="Transparent" press=".onMore" visible="{= !!${d>/more} }"/>
+		</VBox></f:content>
+	</f:DynamicPage>
+</mvc:View>

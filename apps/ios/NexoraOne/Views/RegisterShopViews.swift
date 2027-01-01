@@ -3,13 +3,14 @@ import SwiftUI
 
 /// Seiten des Ladens; die Kasse und der Verkäuferplatz zeigen dieselben
 enum ShopPlace: Hashable {
-    case home, articles, article(ObjectID), slips, slip(ObjectID), orders, order(ObjectID), pickups, pickup(ObjectID), vouchers, voucher(ObjectID), receipt(ObjectID), purchases, prices, promotions, promotion(ObjectID)
+    case home, articles, article(ObjectID), slips, slip(ObjectID), orders, order(ObjectID), pickups, pickup(ObjectID), vouchers, voucher(ObjectID), receipt(ObjectID), purchases, prices, promotions, promotion(ObjectID), coupons, coupon(ObjectID)
 
     init(_ hit: CashHit) {
         self = switch hit.type {
         case .slip: .slip(hit.id)
         case .pickup: .pickup(hit.id)
         case .voucher: .voucher(hit.id)
+        case .coupon: .coupon(hit.id)
         case .receipt: .receipt(hit.id)
         case .order: .order(hit.id)
         case .product: .article(hit.id)
@@ -68,6 +69,8 @@ struct ShopPage: View {
         case .prices: ShopPrices()
         case .promotions: ShopPromotions(actions: actions)
         case .promotion(let id): ShopPromotion(id: id, actions: actions)
+        case .coupons: ShopCoupons(actions: actions)
+        case .coupon(let id): ShopCoupon(id: id)
         }
     }
 }
@@ -95,6 +98,7 @@ private struct ShopHome: View {
                 row(L("shop.vouchers"), icon: "tag") { actions.open(.vouchers) }
                 row(L("shop.purchases"), icon: "list.bullet.rectangle") { actions.open(.purchases) }
                 row(L("shop.promotions"), icon: "calendar") { actions.open(.promotions) }
+                row(L("shop.coupons"), icon: "tag") { actions.open(.coupons) }
                 row(L("shop.prices"), icon: "percent") { actions.open(.prices) }
             }
         }
@@ -828,7 +832,7 @@ struct VoucherCodeField: View {
             FieldTitle(L("shop.voucher.code"))
             ScanSearchField(title: L("shop.voucher.code"), text: $text, staysReady: true) { scanned in
                 guard !isBusy else { return }
-                guard case .number(let raw) = scanned, let code = Cash.voucherCode(raw) else { model.notice = .key("shop.voucher.invalid"); return }
+                guard case .number(let raw) = scanned, let code = Cash.voucherCode(raw) ?? Cash.couponCode(raw) else { model.notice = .key("shop.voucher.invalid"); return }
                 isBusy = true
                 Task { await use(code); isBusy = false }
             }
@@ -843,7 +847,7 @@ struct VoucherRedeemView: View {
     let redeem: @MainActor (String) async -> Bool
     var body: some View {
         Page { Card { VoucherCodeField(text: $text) { await use($0) } } footer: { Text(L("shop.voucher.redeemHint")) } }
-            .sheetActions(L("shop.voucher.redeem"), confirm: L("shop.voucher.redeemNow"), isValid: Cash.voucherCode(text) != nil) { if let code = Cash.voucherCode(text) { await use(code) } }
+            .sheetActions(L("shop.voucher.redeem"), confirm: L("shop.voucher.redeemNow"), isValid: (Cash.voucherCode(text) ?? Cash.couponCode(text)) != nil) { if let code = Cash.voucherCode(text) ?? Cash.couponCode(text) { await use(code) } }
     }
     private func use(_ code: String) async { if await redeem(code) { dismiss() } }
 }
@@ -987,6 +991,93 @@ private struct PromotionList: View {
             do { let new = try await model.api.cashPromotions(search, status: status); if !Task.isCancelled { found = new } } catch { if !Task.isCancelled { model.notice = Notice(error) } }
         }
     }
+}
+
+private struct ShopCoupons: View {
+    @State private var status = CashCoupon.Status.active
+    let actions: ShopActions
+    var body: some View {
+        VStack(spacing: 0) {
+            Choice(L("shop.state"), selection: $status) { ForEach(CashCoupon.Status.allCases, id: \.self) { Text(L("shop.coupon.status.\($0.rawValue)")).tag($0) } }.choiceLook(.tabs).padding(12)
+            CouponList(status: status, actions: actions).id(status)
+        }
+        .kitStyles()
+        .screen(L("shop.coupons"))
+    }
+}
+
+private struct CouponList: View {
+    @Environment(AppModel.self) private var model
+    @State private var search = ""
+    @State private var found: [CashCoupon]?
+    let status: CashCoupon.Status
+    let actions: ShopActions
+    var body: some View {
+        Page {
+            if let found {
+                Card {
+                    ForEach(found) { coupon in
+                        Button { actions.open(.coupon(coupon.id)) } label: {
+                            ListLine(number: L("shop.coupon.kind.\(coupon.kind.rawValue)"), title: coupon.title, detail: coupon.kind == .coupon ? L("shop.coupon.counts", String(coupon.printed), String(coupon.used)) : coupon.text) { Text(coupon.worth).monospacedDigit() }
+                        }
+                        .buttonStyle(RowStyle())
+                    }
+                    if found.isEmpty { Text(L("shop.coupon.none")).foregroundStyle(Theme.muted) }
+                }
+            } else { ProgressView().accessibilityLabel(L("state.loading")) }
+        }
+        .search($search, prompt: L("shop.coupon.find"))
+        .task(id: search) {
+            if !search.isEmpty { guard (try? await Task.sleep(for: .milliseconds(300))) != nil else { return } }
+            do { let new = try await model.api.cashCoupons(search, status: status); if !Task.isCancelled { found = new } } catch { if !Task.isCancelled { model.notice = Notice(error) } }
+        }
+    }
+}
+
+extension CashCoupon {
+    /// „10 %“ oder „5,00 €“; ein Werbetext hat keinen Wert
+    fileprivate var worth: String { percent.map { Quantity.display($0) + " %" } ?? amount.map { Format.euro($0) } ?? "" }
+    fileprivate var validity: String { validTo.map { L("shop.coupon.until", Format.day(iso: $0)) } ?? validDays.map { L("shop.coupon.days", String($0)) } ?? "" }
+}
+
+/// Ein Coupon oder Werbetext zum Nachsehen; einzelne Coupons gibt es hier gleich auf Papier
+private struct ShopCoupon: View {
+    @Environment(AppModel.self) private var model
+    @State private var paper: CashPaper?
+    let id: ObjectID
+    var body: some View {
+        RemoteView(title: L("shop.coupons"), load: { try await model.api.cashCoupon(id) }) { (coupon: CashCoupon, reload) in
+            Page {
+                Card {
+                    LabeledContent(L("shop.state"), value: L("shop.coupon.status.\(coupon.state.rawValue)"))
+                    if coupon.kind == .coupon {
+                        LabeledContent(L("shop.coupon.value"), value: coupon.worth)
+                        if let minimum = Cash.granted(coupon.minimum) { LabeledContent(L("shop.coupon.minimum"), value: Format.euro(minimum)) }
+                        if !coupon.group.isEmpty { LabeledContent(L("shop.coupon.scope"), value: coupon.group) }
+                        if coupon.excludesReduced { Text(L("shop.coupon.excludes")).font(.nx(.subheadline)) }
+                        if let code = coupon.code { LabeledContent(L("shop.voucher.code"), value: code) }
+                        LabeledContent(L("shop.coupon.validity"), value: coupon.validity)
+                    }
+                    if let from = coupon.printFrom, let to = coupon.printTo { LabeledContent(L("shop.coupon.onBons"), value: L("shop.price.period", Format.day(iso: from), Format.day(iso: to))) }
+                    if !coupon.text.isEmpty { Text(coupon.text).font(.nx(.subheadline)) }
+                } header: { Text(coupon.title) }
+                if coupon.kind == .coupon {
+                    Card(L("shop.coupon.result")) {
+                        LabeledContent(L("shop.coupon.printed"), value: String(coupon.printed))
+                        LabeledContent(L("shop.coupon.used"), value: String(coupon.used))
+                        LabeledContent(L("shop.coupon.granted")) { Text(Format.euro(coupon.granted)).monospacedDigit() }
+                        LabeledContent(L("shop.coupon.revenue")) { Text(Format.euro(coupon.revenue)).monospacedDigit() }
+                    }
+                    if coupon.status == .active, model.workspace?.snapshot.may("cash.manage") == true {
+                        Card { Button(L("shop.coupon.print"), icon: "printer") { Task { await print(coupon); await reload() } }.act(.paper) } footer: { Text(L("shop.coupon.printHint")) }
+                    }
+                }
+            }
+            .sheet(item: $paper) { paper in NavigationStack { CashPaperView(paper: paper, title: L("shop.coupon"), print: L("cash.print")) } }
+            .screen(coupon.title)
+        }
+    }
+    private func print(_ coupon: CashCoupon) async { _ = await model.attempt { paper = try await model.api.handOut(coupon) } }
 }
 
 /// Eine Aktion zum Nachsehen; angelegt und freigegeben wird sie am Rechner

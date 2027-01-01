@@ -21,6 +21,9 @@ import { t } from "#portal/lib/i18n";
 const isOut = (p: Product) => p.available !== null && !(Number(p.available) > 0);
 /** Nummern aus dem Haus, etwa Kaufzettel oder Auftrag, und Gutscheine; alles andere ist die Suche nach einem Artikel */
 const isCode = (q: string) => /^([A-Z0-9-]+-)?\d{4,}$/i.test(q.replace(/\s/g, ""));
+/** Coupon vom Bon (16 Ziffern ab 97) oder ein gemeinsamer Code wie SOMMER10 */
+const isCoupon = (code: string) => /^(97\d{14}|[A-Za-z][A-Za-z0-9]{3,15})$/.test(code);
+const couponProblem = (code: string) => t(`pos.coupon.p.${code}`);
 const SLIP_STATE = { paid: "pos.slipPaid", cancelled: "pos.slipCancelled" };
 const VOUCHER_STATE = { empty: "pos.voucherEmpty", expired: "pos.voucherExpired", blocked: "pos.voucherBlocked" };
 
@@ -58,7 +61,7 @@ export function SalePage({ register, reload, desk = false }: PageProps & { desk?
     if ("slipId" in x) void run(async () => { await takeSlip(x.slipId); }); else if ("cart" in x) void load(x.cart); else setDialog("sell");
     // eslint-disable-next-line react-hooks/exhaustive-deps -- nur beim Öffnen der Seite
   }, []);
-  useEffect(() => { remember(key, isFilled(cart) || cart.partner || cart.customer || cart.vouchers?.length ? cart : null); }, [key, cart]);
+  useEffect(() => { remember(key, isFilled(cart) || cart.partner || cart.customer || cart.vouchers?.length || cart.coupon ? cart : null); }, [key, cart]);
   // Treffer zur Eingabe; ohne Eingabe die gewählte Warengruppe oder die meistverkauften
   useEffect(() => {
     let on = true;
@@ -116,6 +119,7 @@ export function SalePage({ register, reload, desk = false }: PageProps & { desk?
   /** Gutschein anrechnen. Ohne Ware auf dem Bon wird er geprüft und vorgemerkt. Liefert den Text, wenn es nicht geht. */
   const redeem = async (input: string): Promise<string> => {
     const code = input.replace(/[\s-]/g, "");
+    if (isCoupon(code)) return redeemCoupon(code);
     if (vouchers.includes(code)) return t("pos.voucherTwice");
     const next = { ...cart, vouchers: [...vouchers, code] };
     try {
@@ -128,6 +132,21 @@ export function SalePage({ register, reload, desk = false }: PageProps & { desk?
       return "";
     } catch (e) { return messageOf(e); }
   };
+  /** Ein Coupon senkt den Preis der Ware. Zählt er noch nicht, bleibt er vorgemerkt, außer es wird schon bezahlt. */
+  const redeemCoupon = async (code: string): Promise<string> => {
+    if (doc) return t("pos.coupon.onlyGoods");
+    const next = { ...cart, coupon: code };
+    try {
+      if (goods) {
+        const b = bodyOf(next), p = await api.preview(register.id, b);
+        if (paying && p.coupon?.problem) return couponProblem(p.coupon.problem);
+        setTotal(p); setProblem(""); setRated(JSON.stringify(b));
+      } else { const c = await api.findCoupon(code); if (c.problem) return couponProblem(c.problem); }
+      setCart(next);
+      return "";
+    } catch (e) { return messageOf(e); }
+  };
+  const dropCoupon = () => { const { coupon: _, ...rest } = cart; setCart(rest); };
   const dropVoucher = (code: string) => { update({ vouchers: vouchers.filter((v) => v !== code) }); };
 
   /** Setzt einen anderen Vorgang ein; was gerade auf dem Bon steht, wird vorher geparkt */
@@ -153,6 +172,7 @@ export function SalePage({ register, reload, desk = false }: PageProps & { desk?
     else if (hit.type === "order") goTo({ to: "orders", id: hit.id });
     else if (hit.type === "receipt") goTo({ to: "receipts", id: hit.id });
     else if (hit.type === "product") setInfo(hit.id);
+    else if (hit.type === "coupon" && desk) { const c = await api.findCoupon(q); setMissing(c.problem ? `${c.title}: ${couponProblem(c.problem)}` : t("pos.coupon.is", [c.value, [c.title, ...c.terms].join(", "), day(c.validTo)])); }
     else if (desk) goTo({ to: "vouchers", id: hit.id });
     else { const problem = await redeem(q); if (problem) setMissing(problem); }
     return true;
@@ -166,6 +186,7 @@ export function SalePage({ register, reload, desk = false }: PageProps & { desk?
       if (own && await scan(q)) return;
       const hits = own ? [] : await api.products(q), exact = exactProduct(hits, q);
       if (!exact && isCode(q) && await scan(q)) return;
+      if (!hits.length && isCoupon(q) && await scan(q)) return;
       // Strichcode einer Rechnung: gleich zum Bezahlen
       if (!hits.length && /^\d{7}$/.test(q) && (await api.invoices(q)).some((i) => i.number === q)) { setQuery(""); setEntry(""); remember("findInvoice", q); window.location.hash = "#/invoice"; return; }
       const only = exact ?? (hits.length === 1 ? hits[0] : undefined);
@@ -265,6 +286,7 @@ export function SalePage({ register, reload, desk = false }: PageProps & { desk?
         {cart.slip && known && !desk && cents(known.gross) !== cents(cart.slip.gross) && <Note tone="warning">{t("pos.slipDiffers", [money(cart.slip.gross), money(known.gross)])}</Note>}
         <div className="pos-entry" aria-live="polite">{times || entry ? <><span>{times ? t("pos.times", [times]) : t("pos.typed")}</span><strong>{entry}</strong></> : current ? <><button type="button" id="editLine" aria-label={t("pos.editLine", [titleOf(current)])} onClick={() => { setEdit(at); }}><span>{titleOf(current)}</span><Edit size={16}/></button></> : null}</div>
         {goods && total && cents(total.discount) > 0n && <p className="pos-off"><button type="button" id="editOff" aria-label={t("pos.discountEdit")} onClick={() => { setOff("all"); }}><span>{t("pos.discountTotal")}{cart.discount?.percent ? ` (${t("pos.offAll", [cart.discount.percent.replace(".", ",")])})` : ""}</span><Edit size={16}/></button><strong>{fresh ? `−${money(total.discount)}` : "…"}</strong></p>}
+        {cart.coupon && <p className="pos-off pos-redeemed"><span>{known?.coupon ? t("pos.coupon.of", [known.coupon.title]) : t("pos.coupon.one")}{known?.coupon?.problem ? <small>{couponProblem(known.coupon.problem)}</small> : !goods && <small>{t("pos.coupon.ready")}</small>}</span>{goods && !known?.coupon?.problem && <strong>{known?.coupon ? `−${money(known.coupon.amount)}` : wait}</strong>}<button type="button" id="couponDrop" aria-label={t("pos.coupon.drop")} title={t("pos.coupon.drop")} onClick={dropCoupon}><Close size={20}/></button></p>}
         {hasDue && filled && <p className="pos-off"><span>{t("pos.sum")}</span><strong>{known ? money(plus(known.gross, known.voucherSales)) : wait}</strong></p>}
         {hasDue && (known && filled ? <RedeemedRows redeemed={known.redeemed} onDrop={dropVoucher}/> : vouchers.map((v) => <p key={v} className="pos-off pos-redeemed"><span>{t("pos.voucherOf", [hintOf(v)])}<small>{t("pos.voucherReady")}</small></span><button type="button" aria-label={t("pos.voucherDrop", [hintOf(v)])} onClick={() => { dropVoucher(v); }}><Close size={20}/></button></p>))}
         <p className="pos-total" aria-live="polite"><span>{t(hasDue ? "pos.due" : "pos.sum")}<Muted>{filled && total?.tax ? t("pos.taxIn", [money(total.tax)]) : ""}</Muted></span><strong>{filled ? (known ? money(known.due) : wait) : money("0.00")}</strong></p>
@@ -303,7 +325,7 @@ export function SalePage({ register, reload, desk = false }: PageProps & { desk?
         {!desk && <><Key id="park" icon={Pause} disabled={!filled && !parked.length} press={() => { if (filled) park(); else setShowParked(true); }}>{filled ? t("pos.park") : t("pos.parked", [parked.length])}</Key>
           <Key id="lastBon" icon={Printer} press={() => void again()}>{t("pos.lastBon")}</Key>
           <Key id="display" icon={Screen} press={openDisplay}>{t("pos.display")}</Key></>}
-        <Key id="clearSale" icon={Close} disabled={!filled && !hasDue} press={() => void clear()}>{t("pos.clear")}</Key>
+        <Key id="clearSale" icon={Close} disabled={!filled && !hasDue && !cart.coupon} press={() => void clear()}>{t("pos.clear")}</Key>
       </div>
       {desk ? <div className="pos-pay pos-pay-desk">
         <button type="button" id="makeOrder" disabled={!ready} onMouseDown={stay} onClick={order}><Package size={24}/><strong>{t("pos.orderMake")}</strong><kbd>F9</kbd></button>
@@ -322,7 +344,7 @@ export function SalePage({ register, reload, desk = false }: PageProps & { desk?
     {dialog === "pickup" && <PickupChoice cart={cart} onTake={(pickup, pickupNote) => { update({ pickup, pickupNote }); setDialog(undefined); focus(); }} onClose={() => { setDialog(undefined); focus(); }}/>}
     {dialog === "slip" && <SlipDialog cart={cart} onDone={slipDone} onClose={() => { setDialog(undefined); focus(); }}/>}
     {dialog === "order" && <OrderDialog cart={cart} onCustomer={() => { setDialog(undefined); setCustomer("order"); }} onDone={(o) => void orderDone(o)} onClose={() => { setDialog(undefined); focus(); }}/>}
-    {paying && total && <PayDialog method={paying} typedIn={entry} bill={{ total: plus(total.gross, total.voucherSales), goods: cents(total.gross) > 0n, redeemed: total.redeemed, due: total.due }} waiting={!fresh} receiptId={cart.receiptId} redeem={redeem} onDrop={dropVoucher} send={(pay) => api.sale(register.id, cart.receiptId, { ...bodyOf(cart), ...pay })} onClose={() => { setPaying(undefined); focus(); }} onDone={(r) => { setPaying(undefined); setDone(r); reset(); printPapers(r); }}/>}
+    {paying && total && <PayDialog method={paying} typedIn={entry} bill={{ total: plus(total.gross, total.voucherSales), goods: cents(total.gross) > 0n, redeemed: total.redeemed, due: total.due }} waiting={!fresh} receiptId={cart.receiptId} redeem={redeem} onDrop={dropVoucher} send={(pay) => { const { coupon, ...rest } = bodyOf(cart); return api.sale(register.id, cart.receiptId, { ...rest, ...(coupon && !total.coupon?.problem ? { coupon } : {}), ...pay }); }} onClose={() => { setPaying(undefined); focus(); }} onDone={(r) => { setPaying(undefined); setDone(r); reset(); printPapers(r); }}/>}
     {done && <DoneDialog receipt={done} onClose={() => { setDone(undefined); void reload(); setTimeout(focus); }}/>}
   </div>;
 }

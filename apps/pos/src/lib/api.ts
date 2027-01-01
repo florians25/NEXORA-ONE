@@ -3,7 +3,7 @@ import { confirmPerson } from "#portal/lib/feedback";
 
 const C = "/api/v1/cash";
 export interface Register {
-  id: string; code: string; name: string; serialNumber: string; mode: "training" | "live"; active: boolean; receiptFooter: string; /** Adresse als QR-Code unten auf dem Bon */ receiptLink: string; receiptLinkText: string; /** Kunden laden den Bon über einen QR-Code */ receiptDownload: boolean; liveSince: string | null; reportedOn: string | null; version: number;
+  id: string; code: string; name: string; serialNumber: string; mode: "training" | "live"; active: boolean; receiptFooter: string; /** Adresse als QR-Code unten auf dem Bon */ receiptLink: string; receiptLinkText: string; /** Kunden laden den Bon über einen QR-Code */ receiptDownload: boolean; /** Coupons als eigener Zettel statt unter dem Bon */ couponCut: boolean; liveSince: string | null; reportedOn: string | null; version: number;
   tse: { provider: string | null; environment: string | null; ready: boolean; serial: string; started: boolean }; shift: { id: string; number: number; training: boolean; openedAt: string; openedBy: string } | null;
 }
 export interface Product { id: string; number: string; /** Kurznummer zum Eintippen */ plu?: string | null; manufacturerNumber?: string; name: string; unit: string; gtin: string | null; serial: boolean; available: string | null; gross: string; groupId: string | null; /** Normalpreis während einer Aktion */ regular?: string | null; /** letzter Tag der Aktion */ until?: string | null }
@@ -21,7 +21,14 @@ export interface Receipt {
 export interface ReceiptRow { id: string; number: number; kind: string; status: string; training: boolean; finishedAt: string; gross: string; partnerName: string; invoiceNumber: string; operator: string; tseState: string; method: Method | "split" | null; voided: boolean }
 export interface Redeemed { code: string; balance: string; /** hier eingelöst */ amount: string; left: string }
 /** `gross` ist der Preis der Ware; `due` bleibt nach Gutscheinen zu zahlen, verkaufte Gutscheine eingeschlossen */
-export interface Preview { net: string; tax: string; gross: string; discount: string; needsCustomer: boolean; voucherSales: string; redeemed: Redeemed[]; due: string; /** `item` = Stelle auf dem Bon, null bei Auftrag und Anzahlung; ein Paket hat mehrere Zeilen */ lines: { item: number | null; name: string; quantity: string; unit: string; gross: string; discount: string }[] }
+/** `problem`: zählt noch nicht, etwa weil der Mindesteinkauf fehlt */
+export interface CouponUsed { title: string; hint: string; amount: string; problem: string | null }
+export interface Coupon {
+  id: string; kind: "advert" | "coupon"; title: string; text: string; percent: string | null; amount: string | null; minimum: string; groupId: string | null; group: string; excludesReduced: boolean; singleUse: boolean; code: string | null; validDays: number | null; validTo: string | null;
+  printFrom: string | null; printTo: string | null; printMinimum: string; status: "active" | "ended" | "blocked"; state: "planned" | "active" | "ended" | "blocked"; /** schon gedruckt oder eingelöst: Wert und Bedingungen stehen fest */ fixed: boolean; printed: number; used: number; granted: string; revenue: string; createdBy: string; version: number;
+}
+export interface CouponInfo { title: string; value: string; terms: string[]; validTo: string; training: boolean; problem: string | null; receipt: string | null; hint: string }
+export interface Preview { net: string; tax: string; gross: string; discount: string; needsCustomer: boolean; voucherSales: string; redeemed: Redeemed[]; due: string; /** Nachlass aus dem Coupon, schon im Rabatt enthalten */ coupon: CouponUsed | null; /** `item` = Stelle auf dem Bon, null bei Auftrag und Anzahlung; ein Paket hat mehrere Zeilen */ lines: { item: number | null; name: string; quantity: string; unit: string; gross: string; discount: string }[] }
 export interface Shift {
   id: string; registerId: string; number: number; training: boolean; openedAt: string; openedBy: string; opening: string; closedAt: string | null; closedBy: string; expected: string; counted: string | null; difference: string | null; note: string;
   counts: { sales: number; voids: number; aborted: number; unsigned: number }; summary: { cases: { businessCase: string; taxRate: string; taxKey: number; gross: string }[]; revenue: string; cash: string; card: string };
@@ -30,7 +37,7 @@ export interface ShiftRow { id: string; number: number; training: boolean; opene
 export interface Qr { size: number; path: string }
 /** Nachlass: entweder Prozent oder Betrag mit Steuer */
 export interface Discount { percent?: string; gross?: string }
-export interface BonLine { text?: string; right?: string; bold?: boolean; big?: boolean; center?: boolean; rule?: true; double?: boolean; space?: true; qr?: Qr; caption?: string; barcode?: { text: string; widths: number[] }; logo?: string; cells?: string[] }
+export interface BonLine { text?: string; right?: string; bold?: boolean; big?: boolean; center?: boolean; rule?: true; double?: boolean; space?: true; qr?: Qr; caption?: string; barcode?: { text: string; widths: number[] }; logo?: string; cells?: string[]; /** Papier schneiden */ cut?: true }
 export interface Bon { title: string; lines: BonLine[] }
 export interface Page<T> { value: T[]; more: boolean }
 
@@ -46,7 +53,7 @@ export type Pay = { payment: Method; tendered?: string; card?: string };
 export type TaxClass = "standard" | "reduced";
 export interface SaleItem { productId?: string; quantity: string; serials?: string[]; discountPercent?: string; discountGross?: string; name?: string; gross?: string; taxClass?: TaxClass; unit?: string }
 export interface SaleBody {
-  items?: SaleItem[]; discount?: Discount; partnerId?: string; customer?: NewCustomer; /** einzulösen */ vouchers?: string[]; /** Beträge neuer Gutscheine */ voucherSales?: string[]; slipId?: string; pickup?: boolean; pickupNote?: string;
+  items?: SaleItem[]; discount?: Discount; partnerId?: string; customer?: NewCustomer; /** einzulösen */ vouchers?: string[]; /** höchstens ein Coupon */ coupon?: string; /** Beträge neuer Gutscheine */ voucherSales?: string[]; slipId?: string; pickup?: boolean; pickupNote?: string;
   order?: { orderId: string; items: { salesItemId: string; quantity: string; serials?: string[] }[] }; deposit?: { orderId: string; gross: string };
 }
 
@@ -83,7 +90,7 @@ export interface Order extends OrderRow { items: OrderItem[]; advances: { id: st
 /** Den ganzen Code zeigt nur der gedruckte Gutschein; `hint` sind die letzten vier Ziffern */
 export interface VoucherRow { id: string; hint: string; training: boolean; origin: "sale" | "refund"; amount: string; balance: string; expiresOn: string; blocked: boolean; note: string; version: number; createdAt: string; receipt: string; receiptId: string; status: "active" | "empty" | "expired" | "blocked" }
 export interface Voucher extends VoucherRow { entries: { receiptId: string; receipt: string; kind: string; at: string; amount: string; operator: string }[] }
-export type ScanHit = { type: "slip" | "pickup" | "voucher" | "receipt" | "order" | "product"; id: string };
+export type ScanHit = { type: "slip" | "pickup" | "voucher" | "coupon" | "receipt" | "order" | "product"; id: string };
 const list = async <T>(url: string) => (await request<{ value: T[] }>("GET", url)).value, search = (q: string) => encodeURIComponent(q);
 const match = (version: number) => ({ "If-Match": `W/"${version}"` }), paged = <T>(path: string, q: string, status = "", skip = 0) => request<Page<T>>("GET", `${C}/${path}?q=${search(q)}${status && `&status=${status}`}&skip=${skip}`), print = (path: string) => request<Bon>("GET", `${C}/${path}/print`);
 
@@ -109,7 +116,7 @@ export const api = {
   invoices: (q: string) => list<OpenInvoice>(`${C}/invoices?q=${search(q)}`),
   preview: (registerId: string, body: SaleBody) => request<Preview>("POST", `${C}/preview`, { ...body, registerId }),
   /** Preise am Verkäuferplatz: wie beim Verkauf gerechnet, aber auch für Ware, die gerade nicht da ist */
-  quote: async (body: SaleBody): Promise<Preview> => { const q = await request<Pick<Preview, "lines" | "gross" | "discount">>("POST", `${C}/quote`, body); return { ...q, net: "", tax: "", needsCustomer: false, voucherSales: "0.00", redeemed: [], due: q.gross }; },
+  quote: async (body: SaleBody): Promise<Preview> => { const q = await request<Pick<Preview, "lines" | "gross" | "discount">>("POST", `${C}/quote`, body); return { ...q, net: "", tax: "", needsCustomer: false, voucherSales: "0.00", redeemed: [], coupon: null, due: q.gross }; },
   product: (id: string) => request<ProductInfo>("GET", `${C}/products/${id}`),
   scan: (code: string) => request<ScanHit>("GET", `${C}/scan?code=${search(code)}`),
   slips: (q: string, status: string, skip = 0) => paged<SlipRow>("slips", q, status, skip),
@@ -129,6 +136,15 @@ export const api = {
   prices: (q: string, status: string, skip = 0) => paged<ShopPrice>("prices", q, status, skip),
   addPrice: (body: { productId: string; gross: string; validFrom: string; validTo?: string; note?: string }) => request<ShopPrice>("POST", `${C}/prices`, body),
   promotions: (q: string, status: string, skip = 0) => paged<Promotion>("promotions", q, status, skip),
+  coupons: (q: string, status: string, skip = 0) => paged<Coupon>("coupons", q, status, skip),
+  coupon: (id: string) => request<Coupon>("GET", `${C}/coupons/${id}`),
+  addCoupon: (body: object) => request<Coupon>("POST", `${C}/coupons`, body),
+  changeCoupon: (a: Coupon, body: object) => request<Coupon>("PATCH", `${C}/coupons/${a.id}`, body, match(a.version)),
+  dropCoupon: (a: Coupon) => request<undefined>("DELETE", `${C}/coupons/${a.id}`, undefined, match(a.version)),
+  couponStatus: (a: Coupon, status: Coupon["status"]) => request<Coupon>("POST", `${C}/coupons/${a.id}/status`, { status }, match(a.version)),
+  handOutCoupon: (id: string) => request<{ id: string }>("POST", `${C}/coupons/${id}/hand-out`),
+  couponBon: (id: string) => print(`coupon-prints/${id}`),
+  findCoupon: (code: string) => request<CouponInfo>("POST", `${C}/coupons/lookup`, { code }),
   promotion: (id: string) => request<PromotionFull>("GET", `${C}/promotions/${id}`),
   addPromotion: (body: object) => request<PromotionFull>("POST", `${C}/promotions`, body),
   changePromotion: (a: Promotion, body: object) => request<PromotionFull>("PATCH", `${C}/promotions/${a.id}`, body, match(a.version)),

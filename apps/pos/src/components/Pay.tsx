@@ -34,7 +34,7 @@ export function VoucherEntry({ redeem, onDone }: { redeem: (code: string) => Pro
     setBusy(false); setMessage(problem);
     if (!problem) { setCode(""); onDone?.(); }
   };
-  return <div className="pos-inline"><TextField id="voucherCode" inputMode="numeric" autoComplete="off" maxLength={40} label={t("pos.voucherCode")} help={t("pos.voucherCodeHint")} value={code} onValue={(v) => { setCode(v); setMessage(""); }} onEnter={() => void go()} error={message || undefined}/><Button id="voucherTake" kind="tertiary" size="md" disabled={busy} onClick={() => void go()}>{t("pos.redeem")}</Button></div>;
+  return <div className="pos-inline"><TextField id="voucherCode" autoComplete="off" maxLength={40} label={t("pos.voucherCode")} help={t("pos.voucherCodeHint")} value={code} onValue={(v) => { setCode(v); setMessage(""); }} onEnter={() => void go()} error={message || undefined}/><Button id="voucherTake" kind="tertiary" size="md" disabled={busy} onClick={() => void go()}>{t("pos.redeem")}</Button></div>;
 }
 
 interface PayProps { method: Method; bill: Bill; /** neuer Zahlbetrag wird noch gerechnet */ waiting?: boolean; receiptId: string; /** am Ziffernblock schon eingetippt */ typedIn?: string; redeem: (code: string) => Promise<string>; onDrop: (code: string) => void; send: (pay: Pay) => Promise<Receipt>; onDone: (r: Receipt) => void; onClose: () => void }

@@ -7,27 +7,32 @@ import { showError } from "#portal/lib/feedback";
 import { t } from "#portal/lib/i18n";
 import type { Bon, BonLine, Qr } from "../lib/api";
 
-const Bars = ({ text, widths }: { text: string; widths: number[] }) => {
+const Bars = ({ text, widths, bare }: { text: string; widths: number[]; bare: boolean }) => {
   let x = 0;
   const path = widths.map((w, i) => { const from = x; x += w; return i % 2 ? "" : `M${from} 0h${w}v1h${-w}z`; }).join("");
-  return <div className="pos-code"><svg viewBox={`0 0 ${x} 1`} preserveAspectRatio="none" aria-hidden="true"><path d={path}/></svg><span>{text}</span></div>;
+  return <div className="pos-code"><svg viewBox={`0 0 ${x} 1`} preserveAspectRatio="none" aria-hidden="true"><path d={path}/></svg>{!bare && <span>{text}</span>}</div>;
 };
 export const QrCode = ({ qr, label }: { qr: Qr; label: string }) => <svg viewBox={`-2 -2 ${qr.size + 4} ${qr.size + 4}`} role="img" aria-label={label}><path d={qr.path} shapeRendering="crispEdges"/></svg>;
-const Row = ({ l }: { l: BonLine }) => {
+const Row = ({ l, next }: { l: BonLine; next: BonLine | undefined }) => {
+  if (l.cut) return <hr className="pos-cut"/>;
   if (l.rule) return <hr className={l.double ? "pos-double" : undefined}/>;
   if (l.space) return <div className="pos-gap"/>;
   if (l.logo) return <img className="pos-logo" src={l.logo} alt=""/>;
-  if (l.barcode) return <Bars {...l.barcode}/>;
+  if (l.barcode) return <Bars {...l.barcode} /* Der Code in Viererblöcken darunter genügt */ bare={next?.text?.replaceAll(" ", "") === l.barcode.text}/>;
   if (l.cells) return <div className={`pos-cells${l.bold ? " pos-bold" : ""}`}>{l.cells.map((c, i) => <span key={i}>{c}</span>)}</div>;
   if (l.qr) return <div className="pos-qr"><QrCode qr={l.qr} label={l.caption ?? t("pos.qr")}/>{l.caption && <span>{l.caption}</span>}</div>;
   return <div className={[l.bold && "pos-bold", l.big && "pos-big", l.center && "pos-center"].filter(Boolean).join(" ")}><span>{l.text}</span>{l.right && <span>{l.right}</span>}</div>;
 };
-export const BonPaper = ({ bon }: { bon: Bon }) => <div className="pos-bon">{bon.lines.map((l, i) => <Row key={i} l={l}/>)}</div>;
+export const BonPaper = ({ bon }: { bon: Bon }) => <div className="pos-bon">{bon.lines.map((l, i) => <Row key={i} l={l} next={bon.lines[i + 1]}/>)}</div>;
 
-/** Druckt nur den Bon, 80 mm breit und so lang wie sein Inhalt. Startet der Browser mit --kiosk-printing, erscheint kein Druckfenster. Fertig ist er, wenn das Druckfenster zu ist. */
+/** Jeder Coupon auf eigenem Zettel ist ein eigener Druckauftrag: Bondrucker schneiden danach das Papier. */
 export async function printBon(load: () => Promise<Bon>): Promise<void> {
   let bon: Bon;
   try { bon = await load(); } catch (e) { showError(e); return; }
+  for (const lines of bon.lines.reduce<BonLine[][]>((all, l) => { if (l.cut) all.push([]); else all.at(-1)!.push(l); return all; }, [[]])) await printSlip({ ...bon, lines });
+}
+/** Druckt nur den Bon, 80 mm breit und so lang wie sein Inhalt. Startet der Browser mit --kiosk-printing, erscheint kein Druckfenster. Fertig ist er, wenn das Druckfenster zu ist. */
+async function printSlip(bon: Bon): Promise<void> {
   document.querySelector(".pos-print")?.remove();
   const paper = document.createElement("div"), sheet = new CSSStyleSheet(), before = document.adoptedStyleSheets, title = document.title;
   paper.className = "pos-print";

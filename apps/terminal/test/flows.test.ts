@@ -144,6 +144,17 @@ describe("Ladenalltag", () => {
     await search("/sl"); await p.press("F10"); await p.choose("Am Bildschirm ansehen"); let sheet = p.text; for (let n = 0; n < 8; n++) sheet += await p.press("\x1b[6~"); for (const x of ["SCANLISTE", "PLU", "77", "Angebot bis"]) expect(sheet).toContain(x);
     await search("an messe"); await p.press("ENTER", "F8", "j"); expect(p.status).toContain("endet heute");
   });
+  it("pflegt einen Coupon, zieht ihn beim Scannen ab und nimmt ihn wieder heraus", async () => {
+    await search("38"); p.see("Coupons und Werbetexte", "Werkstatt im Haus", "Geplant"); await p.press("F2"); const to = async (label: string) => { for (let i = 0; i < 14 && !p.focus.includes(label); i++) await p.press("ENTER"); expect(p.focus).toContain(label); };
+    await to("Überschrift"); await p.press("Sommerfest"); await to("Nachlass"); await p.press("10%", "ENTER", "20"); await to("Gültig Tage"); await p.press("F10"); p.see("Coupon Sommerfest", "10 %", "60 Tage ab Druck", "nicht auf Bons");
+    await p.press("ESC", "F8"); await p.choose("Einzelner Zettel"); expect(p.status).toContain("einzelner Zettel"); await p.press("F8"); await p.choose("Direkt unter"); expect(p.status).toContain("unter dem Bon");
+    // Gemeinsamer Code, wie er auf einem Handzettel steht
+    const until = new Date(Date.now() + 9 * 86_400_000).toISOString().slice(0, 10); await p.app.api.call("POST", "/api/v1/cash/coupons", { kind: "coupon", title: "Handzettel", percent: "10", minimum: "20", singleUse: false, code: "SOMMER10", validTo: until });
+    await till(); await p.press("sommer10", "ENTER"); p.see("10 % Rabatt: Handzettel"); await p.press("ESC");
+    await p.press("10,00 Kabel", "ENTER", "ENTER", "sommer10", "ENTER"); p.see("Mindesteinkauf fehlt", "10,00"); await p.press("*3", "ENTER"); p.see("davon Coupon", "-3,00", "27,00");
+    await p.press("F12"); await p.choose("Coupon wieder entfernen"); p.see("30,00"); expect(p.text).not.toContain("davon Coupon");
+    await p.press("F10", "F8", "SOMMER10", "F10"); expect(p.text).toContain("27,00"); await p.press("ESC"); await p.press("F10", "ENTER"); p.see("B E Z A H L T", "Coupon Handzettel: 3,00 EUR Nachlass"); await p.press("n");
+  });
   it("findet einen Kauf ohne Bon", async () => {
     await search("40"); p.see("Kaufnachweis suchen"); await p.press("Kabel", "F10"); p.see("Kaufnachweis", "Garantie bis", "Kabel"); await p.press("ENTER"); p.see("Beleg ", "ZAHLUNG"); await p.press("ESC");
   });

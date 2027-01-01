@@ -8,6 +8,7 @@ import { smallBusinessOn } from "../finance/invoices.ts";
 import { saleLines, type Item, type SaleDiscount } from "../mobile/counter.ts";
 import { CUSTOMER_BODY } from "../repair/intake.ts";
 import { assertVersion, idOf, idParams, paged, pageQuery, pageSql } from "../rest.ts";
+import { couponCode } from "./coupons.ts";
 import { createShopOrder, listShopOrders, viewShopOrder, type ShopOrderInput } from "./orders.ts";
 import { addShopPrice, endShopPrice, findPurchases, listShopPrices, shopOffer } from "./price.ts";
 import { orderBon, pickupBon, slipBon, voucherBon, type Bon } from "./print.ts";
@@ -63,15 +64,16 @@ export function deskRoutes(app: FastifyInstance, { db, odata, staff: who, cart, 
   app.get("/api/v1/cash/products/:id", { config: sell, schema: { tags, summary: "Artikelauskunft: Preis, Bestand je Lagerplatz und erwarteter Zulauf", params: idParams } }, async (req) => db.asPrincipal(staff(req), (c) => productInfo(c, idOf(req))));
 
   /** Ein Scan, ein Ergebnis: Der Strichcode sagt selbst, was er ist. */
-  app.get("/api/v1/cash/scan", { config: sell, schema: { tags, summary: "Gescannten Code zuordnen: Kaufzettel, Abholschein, Gutschein, Kassenbeleg, Kundenauftrag oder Artikel", querystring: { type: "object", additionalProperties: false, required: ["code"], properties: { code: { type: "string", minLength: 1, maxLength: 60 } } } } }, async (req) => {
+  app.get("/api/v1/cash/scan", { config: sell, schema: { tags, summary: "Gescannten Code zuordnen: Kaufzettel, Abholschein, Gutschein, Coupon, Kassenbeleg, Kundenauftrag oder Artikel", querystring: { type: "object", additionalProperties: false, required: ["code"], properties: { code: { type: "string", minLength: 1, maxLength: 60 } } } } }, async (req) => {
     const code = (req.query as { code: string }).code.trim();
     return db.asPrincipal(staff(req), async (c) => {
-      const voucher = voucherCode(code);
+      const voucher = voucherCode(code), coupon = couponCode(code);
       const hit = (await c.query(
         `SELECT * FROM (SELECT 1 AS n, 'slip' AS type, id FROM cash_slip WHERE number = upper($1) UNION ALL SELECT 2, 'pickup', id FROM cash_pickup WHERE number = upper($1) UNION ALL SELECT 3, 'voucher', id FROM cash_voucher WHERE code = $2
+           UNION ALL SELECT 3, 'coupon', id FROM cash_coupon WHERE code = $3 UNION ALL SELECT 3, 'coupon', coupon_id FROM cash_coupon_print WHERE code = $3 AND code LIKE '97%'
            UNION ALL SELECT 4, 'receipt', r.id FROM cash_receipt r JOIN cash_register g ON g.id = r.register_id WHERE g.code || '-' || r.number = upper($1)
-           UNION ALL SELECT 5, 'order', id FROM sales_document WHERE kind = 'order' AND status = 'open' AND number = upper($1) UNION ALL SELECT CASE WHEN plu = $1 THEN 0 ELSE 6 END, 'product', id FROM product WHERE active AND (gtin = $1 OR plu = $1 OR number = upper($1) OR (previous_number <> '' AND lower(previous_number) = lower($1)))) x ORDER BY n LIMIT 1`, [code, voucher])).rows[0];
-      if (!hit) throw new AppError(404, voucher ? "CASH_VOUCHER_UNKNOWN" : "NOT_FOUND");
+           UNION ALL SELECT 5, 'order', id FROM sales_document WHERE kind = 'order' AND status = 'open' AND number = upper($1) UNION ALL SELECT CASE WHEN plu = $1 THEN 0 ELSE 6 END, 'product', id FROM product WHERE active AND (gtin = $1 OR plu = $1 OR number = upper($1) OR (previous_number <> '' AND lower(previous_number) = lower($1)))) x ORDER BY n LIMIT 1`, [code, voucher, coupon])).rows[0];
+      if (!hit) throw new AppError(404, voucher ? "CASH_VOUCHER_UNKNOWN" : coupon?.startsWith("97") ? "CASH_COUPON_UNKNOWN" : "NOT_FOUND");
       return { type: hit.type as string, id: hit.id as string };
     });
   });

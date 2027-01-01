@@ -69,6 +69,18 @@ private func slip(_ items: [String], _ more: String = "") throws -> CashSlip {
         #expect(cart.vouchers == nil && cart.isEmpty && cart.body == nil)
     }
 
+    @Test func couponLowersGoodsOnly() throws {
+        #expect(Cash.couponCode("9712 3456-7890 1234") == "9712345678901234" && Cash.couponCode("sommer10") == "SOMMER10")
+        #expect(Cash.couponCode("9812345678901234") == nil && Cash.couponCode("412001") == nil && Cash.couponCode("K1") == nil)
+        var cart = CashCart()
+        cart.add(product(1))
+        cart.coupon = "SOMMER10"
+        #expect(cart.body?["coupon"] == "SOMMER10")
+        cart.lines = []
+        #expect(cart.coupon == nil)
+        #expect(CashPaper.coupon("c1").path == "/api/v1/cash/coupon-prints/c1/print")
+    }
+
     @Test func orderAndDepositStandAlone() throws {
         var cart = CashCart()
         cart.partner = Partner(id: "b1", number: "1", name: "Probe")

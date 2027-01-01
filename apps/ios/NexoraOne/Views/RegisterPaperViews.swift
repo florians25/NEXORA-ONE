@@ -33,11 +33,16 @@ struct BonPaper: View {
     }
 }
 
+private struct CutLine: Shape {
+    func path(in rect: CGRect) -> Path { Path { $0.move(to: CGPoint(x: rect.minX, y: rect.midY)); $0.addLine(to: CGPoint(x: rect.maxX, y: rect.midY)) } }
+}
+
 private struct BonLine: View {
     let line: CashBon.Line
 
     var body: some View {
         if line.rule == true { rule }
+        else if line.cut == true { CutLine().stroke(Color.black.opacity(0.6), style: StrokeStyle(lineWidth: 1, dash: [6, 5])).frame(height: 1).padding(.horizontal, -22).padding(.vertical, 18).accessibilityHidden(true) }
         else if line.space == true { Color.clear.frame(height: 8) }
         else if let data = line.logoData, let image = UIImage(data: data) {
             Image(uiImage: image).resizable().scaledToFit().frame(maxWidth: 220, maxHeight: 72).frame(maxWidth: .infinity).accessibilityHidden(true)

@@ -93,6 +93,9 @@ public struct CashPreview: Decodable, Sendable, Equatable {
     /// Verkaufte Gutscheine zusammen
     public var voucherSales: String?
     public var redeemed: [Redeemed]?
+    /// Nachlass aus dem Coupon, schon im Rabatt enthalten. Mit `problem` zählt er noch nicht.
+    public struct Coupon: Decodable, Sendable, Equatable { public var title: String; public var hint: String; public var amount: String; public var problem: String? }
+    public var coupon: Coupon?
     /// Bleibt nach Gutscheinen zu zahlen
     public var due: String?
     public var payable: String { due ?? gross }
@@ -178,6 +181,8 @@ public struct CashBon: Decodable, Sendable, Equatable {
     public struct Line: Decodable, Sendable, Equatable {
         public var text: String?; public var right: String?; public var bold: Bool?; public var big: Bool?; public var center: Bool?; public var rule: Bool?; public var space: Bool?
         public var double: Bool?
+        /// Papier schneiden, danach ein eigener Zettel
+        public var cut: Bool?
         /// Bild als „data:image/…;base64,…“
         public var logo: String?
         public var barcode: Barcode?; public var qr: QR?; public var caption: String?
@@ -281,6 +286,8 @@ public struct CashCart: Codable, Sendable, Equatable {
     public var voucherSales: [String]? { didSet { tidy() } }
     /// Codes einzulösender Gutscheine
     public var vouchers: [String]?
+    /// Code des Coupons auf die Ware, höchstens einer
+    public var coupon: String?
     public var slip: Slip?
     /// Statt eigener Positionen: Ware eines Kundenauftrags oder eine Anzahlung darauf
     public var order: Order? { didSet { tidy() } }
@@ -295,7 +302,7 @@ public struct CashCart: Codable, Sendable, Equatable {
     public var needsSerials: Line? { lines.first { $0.wanted != nil } }
     /// Was zum vorigen Inhalt gehörte, gehört nie zum nächsten Kunden.
     private mutating func tidy() {
-        if lines.isEmpty { (discount, slip) = (nil, nil) }
+        if lines.isEmpty { (discount, slip, coupon) = (nil, nil, nil) }
         if !hasGoods { (pickup, pickupNote) = (nil, nil) }
         if isEmpty { vouchers = nil }
     }
@@ -354,6 +361,7 @@ public struct CashCart: Codable, Sendable, Equatable {
         } else if let deposit { body["deposit"] = ["orderId": .string(deposit.orderId), "gross": .string(deposit.gross)] } else { body = goods }
         if let voucherSales, !voucherSales.isEmpty { body["voucherSales"] = .array(voucherSales.map(JSONValue.string)) }
         if let vouchers, !vouchers.isEmpty { body["vouchers"] = .array(vouchers.map(JSONValue.string)) }
+        if let coupon, !lines.isEmpty { body["coupon"] = .string(coupon) }
         if let slip { body["slipId"] = .string(slip.id) }
         if pickup == true || slip != nil { body["pickup"] = .bool(pickup == true) }
         if pickup == true, let note = pickupNote, !note.isEmpty { body["pickupNote"] = .string(note) }
@@ -441,7 +449,7 @@ extension APIClient {
 
 /// Was gedruckt wird: Bon, Zweitschrift, Geschenkbon, Kassenabschluss und die Zettel des Ladens
 public enum CashPaper: Sendable, Hashable, Identifiable {
-    case receipt(ObjectID, copy: Bool), gift(ObjectID), shift(ObjectID), slip(ObjectID), pickup(ObjectID), order(ObjectID), voucher(ObjectID)
+    case receipt(ObjectID, copy: Bool), gift(ObjectID), shift(ObjectID), slip(ObjectID), pickup(ObjectID), order(ObjectID), voucher(ObjectID), coupon(ObjectID)
     public var id: Self { self }
     var path: String {
         let (kind, id) = switch self {
@@ -451,6 +459,7 @@ public enum CashPaper: Sendable, Hashable, Identifiable {
         case .pickup(let id): ("pickups", id)
         case .order(let id): ("orders", id)
         case .voucher(let id): ("vouchers", id)
+        case .coupon(let id): ("coupon-prints", id)
         }
         return "\(C)/\(kind)/\(id)/print"
     }

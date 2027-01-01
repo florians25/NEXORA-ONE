@@ -14,14 +14,15 @@ import { ifMatch, positions } from "./common.ts";
 import { autoDisplay, chooseDisplay } from "../display.ts";
 import { intake, repairList } from "./repairs.ts";
 import { newPartner } from "./partners.ts";
+import { couponInfo, isCoupon, PROBLEM } from "./coupon.ts";
 import { articleInfo, byGroup, CountView, lookup, orderCard, pickupCard, pickups, printOrder, printPickup, printShift, printSlip, printVoucher, purchases, shopOrders, shopPrices, slipCard, slips, voucherCard, vouchers, type Order, type Slip, type SlipItem, type Till } from "./shop.ts";
 
 const C = "/api/v1/cash";
 interface Register { id: string; code: string; name: string; mode: string; active: boolean; shift: { id: string; number: number; training: boolean; openedBy: string } | null }
 interface Product { id: string; plu?: string | null; number: string; name: string; unit: string; serial: boolean; available: string | null; gross: string; regular?: string | null; until?: string | null }
 interface Customer { id: string; number: string; name: string; street: string; city: string }
-interface Preview { net: string; tax: string; /** nur die Ware */ gross: string; needsCustomer: boolean; /** gewährter Rabatt insgesamt */ discount: string; lines: { item: number | null; name: string; quantity?: string; unit: string; gross: string; discount: string }[]; /** verkaufte Gutscheine */ voucherSales: string; redeemed: { code: string; amount: string; left: string }[]; /** zu zahlen */ due: string }
-interface Receipt { id: string; number: number; kind: string; training: boolean; finishedAt: string; operator: string; gross: string; tendered: string | null; change: string | null; partnerName: string; invoiceNumber: string; note: string; voidable: boolean; returnable: boolean; email: string; voidedBy: number | null; reversesNumber: number | null; registerCode: string; registerSerial: string; discount: string; tse: { state: string; number: string | null; startedAt: string | null; finishedAt: string | null; counter: string | null; signature: string; serial: string }; lines: { position: number; article: string; unitGross: string; net: string; tax: string; discount: string; taxRate: string; taxKey: number; name: string; quantity: string; unit: string; gross: string; left: string; serials: string[] }[]; payments: { method: string; amount: string }[]; total: string; vouchers: { id: string; position: number; sold: boolean; hint: string; amount: string; balance: string; expiresOn: string }[]; pickup: { id: string; number: string; status: string } | null; slip: { number: string; seller: string } | null; orderNumber: string | null }
+interface Preview { net: string; tax: string; /** nur die Ware */ gross: string; needsCustomer: boolean; /** gewährter Rabatt insgesamt */ discount: string; lines: { item: number | null; name: string; quantity?: string; unit: string; gross: string; discount: string }[]; /** verkaufte Gutscheine */ voucherSales: string; redeemed: { code: string; amount: string; left: string }[]; /** zu zahlen */ due: string; coupon?: { title: string; hint: string; amount: string; problem: string | null } | null }
+interface Receipt { /** eingelöst */ coupon: { title: string; hint: string; amount: string } | null; /** mit diesem Bon ausgegeben */ coupons: number; id: string; number: number; kind: string; training: boolean; finishedAt: string; operator: string; gross: string; tendered: string | null; change: string | null; partnerName: string; invoiceNumber: string; note: string; voidable: boolean; returnable: boolean; email: string; voidedBy: number | null; reversesNumber: number | null; registerCode: string; registerSerial: string; discount: string; tse: { state: string; number: string | null; startedAt: string | null; finishedAt: string | null; counter: string | null; signature: string; serial: string }; lines: { position: number; article: string; unitGross: string; net: string; tax: string; discount: string; taxRate: string; taxKey: number; name: string; quantity: string; unit: string; gross: string; left: string; serials: string[] }[]; payments: { method: string; amount: string }[]; total: string; vouchers: { id: string; position: number; sold: boolean; hint: string; amount: string; balance: string; expiresOn: string }[]; pickup: { id: string; number: string; status: string } | null; slip: { number: string; seller: string } | null; orderNumber: string | null }
 interface Shift { number: number; opening: string; expected: string; counts: { sales: number; voids: number; aborted: number; unsigned: number }; summary: { revenue: string; cash: string; card: string } }
 /** `name` und `gross` ersetzen Text und Preis des Artikels; eine freie Position hat statt eines Artikels einen Steuersatz */
 /** Prozent oder Euro, nie beides */
@@ -44,7 +45,7 @@ const free = (name: string, gross: string, taxClass: string, quantity = "1", uni
 export const freeEntry = (input: string): { quantity: string; gross: string; name: string } | null => { const { quantity, text } = entry(input), m = /^(\d{1,6},\d{1,2})\s+(\S.*)$/.exec(text), gross = m && cents(m[1]!); return gross && compare(gross, "0") > 0 ? { quantity, gross, name: m[2]!.trim().slice(0, 200) } : null; };
 interface Cart {
   receiptId: string; shiftId: string; items: Item[]; partner: Customer | null; /** auf den ganzen Bon, zusätzlich zu den Positionen */ discount: Discount;
-  /** Beträge neuer Gutscheine */ sold: string[]; /** Codes, mit denen bezahlt wird */ vouchers: string[]; slip: { id: string; number: string; version: number; gross: string; note: string } | null; /** Ausgabe im Lager gegen Abholschein */ pickup: boolean;
+  /** Beträge neuer Gutscheine */ sold: string[]; /** Codes, mit denen bezahlt wird */ vouchers: string[]; /** Coupon auf die Ware, höchstens einer */ coupon: string; slip: { id: string; number: string; version: number; gross: string; note: string } | null; /** Ausgabe im Lager gegen Abholschein */ pickup: boolean;
   /** Ware eines Kundenauftrags */ order: { id: string; number: string; items?: { salesItemId: string; quantity: string; serials?: string[] }[] } | null; /** Anzahlung auf einen Kundenauftrag */ deposit: { id: string; number: string; gross: string } | null;
 }
 interface Row { item?: Item; sold?: number; quantity: string; unit: string; number: string; text: string; serials: string; reduction: string; price: string; gross: string }
@@ -91,15 +92,16 @@ export class SaleView implements View, Till {
   constructor(register: Register = DESK) { this.register = register; this.title = register.id ? "Kasse" : "Verkäuferplatz"; this.cart = this.empty(); }
   /** ohne Kasse */
   get seller() { return !this.register.id; }
-  private empty(): Cart { return { receiptId: crypto.randomUUID(), shiftId: this.register.shift?.id ?? "", items: [], partner: null, discount: null, sold: [], vouchers: [], slip: null, pickup: false, order: null, deposit: null }; }
+  private empty(): Cart { return { receiptId: crypto.randomUUID(), shiftId: this.register.shift?.id ?? "", items: [], partner: null, discount: null, sold: [], vouchers: [], coupon: "", slip: null, pickup: false, order: null, deposit: null }; }
   private get training() { return this.register.mode !== "live"; }
   private filled(c = this.cart) { return Boolean(c.items.length || c.sold.length || c.order || c.deposit); }
   private goods() { return { items: this.cart.items.map((i) => ({ ...(i.product.id ? { productId: i.product.id, ...(i.name ? { name: i.name } : {}), ...(i.gross ? { gross: i.gross } : {}) } : { name: i.product.name, gross: i.product.gross, unit: i.product.unit, taxClass: i.taxClass }), quantity: i.quantity, ...(i.serials.length ? { serials: i.serials } : {}), ...(!i.discount ? {} : "percent" in i.discount ? { discountPercent: i.discount.percent } : { discountGross: i.discount.gross }) })), ...(this.cart.discount ? { discount: this.cart.discount } : {}), ...(this.cart.partner ? { partnerId: this.cart.partner.id } : {}) }; }
-  private body() {
+  /** `ask`: auch ein Coupon, der gerade nicht wirkt; gebucht wird er so nicht */
+  private body(ask = false) {
     const c = this.cart;
     return {
       ...(c.order ? { order: { orderId: c.order.id, ...(c.order.items ? { items: c.order.items } : {}) } } : c.deposit ? { deposit: { orderId: c.deposit.id, gross: c.deposit.gross } } : c.items.length ? this.goods() : {}),
-      ...(c.sold.length ? { voucherSales: c.sold } : {}), ...(c.vouchers.length ? { vouchers: c.vouchers } : {}), ...(c.slip ? { slipId: c.slip.id } : {}), ...(c.pickup && !c.deposit ? { pickup: true, ...(c.slip?.note ? { pickupNote: c.slip.note } : {}) } : {}),
+      ...(c.sold.length ? { voucherSales: c.sold } : {}), ...(c.vouchers.length ? { vouchers: c.vouchers } : {}), ...(c.coupon && c.items.length && (ask || !this.total?.coupon?.problem) ? { coupon: c.coupon } : {}), ...(c.slip ? { slipId: c.slip.id } : {}), ...(c.pickup && !c.deposit ? { pickup: true, ...(c.slip?.note ? { pickupNote: c.slip.note } : {}) } : {}),
     };
   }
   /** Was auf dem Bon steht: Ware, Auftrag oder Anzahlung, dann neue Gutscheine */
@@ -156,7 +158,8 @@ export class SaleView implements View, Till {
     if (this.training) s.put(p + 2, 6, fit("** ÜBUNGSBETRIEB **", inner), S.strong);
     const off = t?.discount ?? "0.00", y = grid - 9, redeemed = add("0.00", ...(t?.redeemed ?? []).map((r) => r.amount));
     s.rule(p, y, side, S.frame);
-    put(y + 1, "Zwischensumme", money(add(this.sum, off))); put(y + 2, `Rabatt${c.discount && "percent" in c.discount ? reduction(c.discount) : ""}`, money(negate(off))); put(y + 3, this.seller ? "einschließlich MwSt." : "darin MwSt.", this.seller ? "" : money(t?.tax ?? "0"));
+    put(y + 1, "Zwischensumme", money(add(this.sum, off))); put(y + 2, `Rabatt${c.discount && "percent" in c.discount ? reduction(c.discount) : ""}`, money(negate(off)));
+    if (t?.coupon) { const k = t.coupon; if (k.problem) s.put(p + 2, y - 1, fit(`Coupon: ${PROBLEM[k.problem] ?? "gilt nicht"}`, inner), S.bad); else put(y - 1, "davon Coupon", money(negate(k.amount)), S.strong); } put(y + 3, this.seller ? "einschließlich MwSt." : "darin MwSt.", this.seller ? "" : money(t?.tax ?? "0"));
     rule(y + 4); bar(y + 5, "SUMME", money(this.sum)); rule(y + 6);
     if (this.seller) { if (c.slip) put(y + 7, "Bisher", money(c.slip.gross)); }
     else if (!isZero(redeemed)) { put(y + 7, "Gutschein", money(negate(redeemed))); bar(y + 8, "ZU ZAHLEN", money(t!.due)); }
@@ -188,7 +191,7 @@ export class SaleView implements View, Till {
   }
   /** Nach dem Buchen: das Rückgeld groß, darunter jeder Schein und jede Münze */
   private drawPaid(s: Screen, r: Receipt) {
-    const back = r.change && !isZero(r.change) ? r.change : null, pieces = back ? coins(back) : [], per = 3, rows = Math.ceil(pieces.length / per), extra = [...r.vouchers.filter((v) => v.sold).map((v) => `Gutschein über ${money(v.amount)} EUR wird gedruckt`), ...(r.pickup ? [`Abholschein ${r.pickup.number} wird gedruckt`] : []), ...r.vouchers.filter((v) => !v.sold).map((v) => `Gutschein ${v.hint}: Restguthaben ${money(v.balance)} EUR`)];
+    const back = r.change && !isZero(r.change) ? r.change : null, pieces = back ? coins(back) : [], per = 3, rows = Math.ceil(pieces.length / per), extra = [...(r.coupon ? [`Coupon ${r.coupon.title}: ${money(r.coupon.amount)} EUR Nachlass`] : []), ...(r.coupons ? [r.coupons === 1 ? "Ein Coupon wird mit dem Bon gedruckt" : `${r.coupons} Coupons werden mit dem Bon gedruckt`] : []), ...r.vouchers.filter((v) => v.sold).map((v) => `Gutschein über ${money(v.amount)} EUR wird gedruckt`), ...(r.pickup ? [`Abholschein ${r.pickup.number} wird gedruckt`] : []), ...r.vouchers.filter((v) => !v.sold).map((v) => `Gutschein ${v.hint}: Restguthaben ${money(v.balance)} EUR`)];
     const d = dialog(s, back ? "RÜCKGELD" : "BEZAHLT", 60, 10 + rows + (back ? 1 : 0) + extra.length + (extra.length ? 1 : 0)), line = (y: number, label: string, value: string) => { s.put(d.x, y, label, S.dialog); s.put(d.x + d.width - 14, y, fit(value, 14, "right"), S.dialog); };
     let y = d.y + 1;
     line(y++, r.payments.length ? r.payments.map((p) => word(METHOD, p.method)).join(" und ") : "Mit Gutschein bezahlt", money(add("0.00", ...r.payments.map((p) => p.amount))));
@@ -207,7 +210,7 @@ export class SaleView implements View, Till {
   private async calculate(app: App, undo?: () => void): Promise<boolean> {
     if (!this.filled()) { this.total = null; return true; }
     const r = await app.run(async (): Promise<Preview> => {
-      if (!this.seller) return app.api.call<Preview>("POST", `${C}/preview`, { ...this.body(), registerId: this.register.id });
+      if (!this.seller) return app.api.call<Preview>("POST", `${C}/preview`, { ...this.body(true), registerId: this.register.id });
       const q = await app.api.call<{ lines: Preview["lines"]; gross: string; discount: string }>("POST", `${C}/quote`, this.goods());
       return { ...q, net: "0.00", tax: "0.00", needsCustomer: false, voucherSales: "0.00", redeemed: [], due: q.gross };
     });
@@ -221,7 +224,7 @@ export class SaleView implements View, Till {
   private async add(app: App, input: string) {
     if (input.trim().startsWith("?")) { this.line.set(""); return articleInfo(app, input.trim().slice(1).trim()); }
     // Zettel, Schein, Auftrag, Beleg und Gutschein haben eigene Nummern; erst danach gilt die Eingabe als Artikel
-    if (/^(\d{7}|98\d{2}[\d\s-]{12,16}|[A-Za-z0-9]{1,12}-\d{1,9})$/.test(input.trim())) { const r = await this.scanned(app, input.trim()); if (r !== null) return; }
+    if (/^(\d{7}|9[78]\d{2}[\d\s-]{12,16}|[A-Za-z0-9]{1,12}-\d{1,9})$/.test(input.trim())) { const r = await this.scanned(app, input.trim()); if (r !== null) return; }
     if (input.trim() === "#") { this.line.set(""); return this.group(app); }
     if (this.alone(app)) return;
     const marked = this.rows[this.at]?.item, many = /^[*x]\s*(\d{1,5}(?:[.,]\d{1,3})?)$/i.exec(input.trim()), less = /^-?(\d{1,3}(?:[.,]\d{1,2})?)\s*%$/.exec(input.trim());
@@ -241,7 +244,11 @@ export class SaleView implements View, Till {
     if (!text) return;
     const found = await app.run(() => app.api.get<{ value: Product[] }>(`${C}/products?q=${encodeURIComponent(text)}`));
     if (!found) return;
-    if (!found.value.length) return app.say(`Kein Artikel zu „${text}“.`, "bad");
+    if (!found.value.length) {
+      // Gemeinsame Coupon-Codes wie SOMMER10 sehen aus wie ein Suchwort
+      if (/^[A-Za-z][A-Za-z0-9]{3,15}$/.test(text)) { const r = await this.scanned(app, text); if (r !== null) return; }
+      return app.say(`Kein Artikel zu „${text}“.`, "bad");
+    }
     const exact = found.value.find((p) => p.plu === text) ?? found.value.find((p) => p.number === text), product = exact ?? (found.value.length === 1 ? found.value[0] : await app.choose(`Artikel: ${text}`, found.value.map((p) => ({ label: `${p.number}  ${p.name}`, hint: `${p.available === null ? "" : `frei ${amount(p.available)}`}  ${money(p.gross).padStart(9)}`, value: p }))));
     if (product) await this.take(app, product, quantity);
   }
@@ -270,6 +277,7 @@ export class SaleView implements View, Till {
     if (hit.type === "pickup") await pickupCard(app, hit.id);
     else if (hit.type === "order") await orderCard(app, hit.id, this.seller ? undefined : this);
     else if (hit.type === "receipt") { const r = await registerOf(app, hit.id); if (r) await receipt(app, r, hit.id); }
+    else if (hit.type === "coupon") { if (this.seller || !this.filled()) await couponInfo(app, code); else await this.redeem(app, code); }
     else if (hit.type === "voucher") { if (this.seller || !this.filled()) await voucherCard(app, hit.id); else await this.redeem(app, code); }
     else if (this.seller) await slipCard(app, hit.id, undefined, (a, s) => this.revise(a, s));
     else { const s = await app.run(() => app.api.get<Slip>(`${C}/slips/${hit.id}`)); if (s?.status === "open") { if (this.free(app)) await this.slip(app, s); } else if (s) { await slipCard(app, hit.id); } }
@@ -408,12 +416,23 @@ export class SaleView implements View, Till {
     this.cart.sold.push(v); await this.taken(app, first, () => { this.cart.sold = before; }); this.at = this.rows.length - 1;
   }
   private async redeem(app: App, code: string) {
+    // Ein Coupon senkt den Preis der Ware, ein Gutschein bezahlt ihn
+    const shared = isCoupon(code) || (/^[A-Za-z]/.test(code.trim()) && (await lookup(app, code.trim()))?.type === "coupon");
+    if (shared) {
+      const last = this.cart.coupon;
+      if (!this.cart.items.length) return app.say("Coupons gelten nur für Ware aus dem Laden.", "bad");
+      this.cart.coupon = code.replace(/[\s-]/g, "");
+      if (!(await this.calculate(app, () => { this.cart.coupon = last; }))) return;
+      const k = this.total!.coupon;
+      if (k) app.say(k.problem ? `Coupon ${k.title}: ${PROBLEM[k.problem] ?? "gilt nicht"}. Er zählt, sobald es passt.` : `Coupon ${k.title}: ${money(k.amount)} EUR Nachlass.`, k.problem ? "bad" : "good");
+      return;
+    }
     const before = [...this.cart.vouchers];
     this.cart.vouchers.push(code.replace(/[\s-]/g, ""));
     if (await this.calculate(app, () => { this.cart.vouchers = before; })) { const r = this.total!.redeemed.at(-1); if (r) app.say(`Gutschein: ${money(r.amount)} EUR angerechnet${isZero(r.left) ? ", damit eingelöst" : `, Restguthaben ${money(r.left)} EUR`}.`, "good"); }
   }
   private async askVoucher(app: App) {
-    const r = await app.form("Gutschein einlösen", [{ key: "code", label: "Gutscheincode", required: true, max: 40, help: "Strichcode scannen oder die 16 Ziffern eingeben" }], async (v) => str(v.code), "Anrechnen");
+    const r = await app.form("Gutschein oder Coupon einlösen", [{ key: "code", label: "Code", required: true, max: 40, help: "Strichcode scannen oder den Code darunter eingeben" }], async (v) => str(v.code), "Anrechnen");
     if (r) await this.redeem(app, r);
   }
 
@@ -486,7 +505,7 @@ export class SaleView implements View, Till {
         if (row.sold !== undefined) this.cart.sold.splice(row.sold, 1); else this.cart.items.splice(this.at, 1);
         this.at = Math.max(0, this.at - 1);
         // Der Gutschein zählt nur, solange es Ware zu bezahlen gibt
-        if (!this.cart.items.length) this.cart.vouchers = [];
+        if (!this.cart.items.length) { this.cart.vouchers = []; this.cart.coupon = ""; }
         if (!this.filled()) { if (!this.seller) await this.abort(app); this.cart = { ...this.empty(), receiptId: this.cart.receiptId, partner: this.cart.partner, slip: this.seller ? this.cart.slip : null }; }
         await this.calculate(app); return;
       case "f4": return this.customer(app);
@@ -542,7 +561,7 @@ export class SaleView implements View, Till {
   }
   private async more(app: App) {
     const c = this.cart, what = await app.choose("Kasse", [
-      { label: "Gutschein verkaufen", key: "g", value: "sell" }, { label: "Gutschein einlösen", key: "e", value: "redeem", ...(c.items.length || c.order || c.deposit ? {} : { disabled: "Erst die Ware erfassen." }) }, { label: "Gutscheine, Guthaben prüfen", key: "h", value: "vouchers" },
+      { label: "Gutschein verkaufen", key: "g", value: "sell" }, { label: "Gutschein oder Coupon einlösen", key: "e", value: "redeem", ...(c.items.length || c.order || c.deposit ? {} : { disabled: "Erst die Ware erfassen." }) }, { label: "Gutscheine, Guthaben prüfen", key: "h", value: "vouchers" }, ...(c.coupon ? [{ label: "Coupon wieder entfernen", key: "j", value: "uncoupon" }] : []),
       { label: "Kaufzettel kassieren", key: "k", value: "slips" }, { label: "Kundenbestellung: Anzahlung, Abholung", key: "a", value: "orders" }, { label: "Ware für den Kunden bestellen", key: "b", value: "order", ...(c.items.length ? {} : { disabled: "Erst die gewünschte Ware erfassen." }) },
       { label: c.pickup ? "Ware gleich mitgeben" : "Ausgabe im Lager mit Abholschein", key: "l", value: "later", ...(c.items.length || c.order ? {} : { disabled: "Erst die Ware erfassen." }) }, { label: "Warenausgabe", key: "w", value: "pickups" }, { label: "Artikelauskunft", hint: "?", key: "i", value: "info" }, { label: "Artikel nach Warengruppe", hint: "#", key: "q", value: "group" },
       { label: "Ladenpreise und Aktionen", key: "p", value: "prices" }, { label: "Kaufnachweis und Garantie suchen", key: "v", value: "purchases" }, ...repairs(app),
@@ -551,6 +570,7 @@ export class SaleView implements View, Till {
     ]);
     if (what === "sell") return this.sellVoucher(app);
     if (what === "redeem") return this.askVoucher(app);
+    if (what === "uncoupon") { c.coupon = ""; await this.calculate(app); return; }
     if (what === "vouchers") return vouchers(app);
     if (what === "slips") return slips(app, "", this);
     if (what === "orders") return shopOrders(app, "", this);
@@ -589,8 +609,8 @@ export class SaleView implements View, Till {
 const repairs = (app: App) => [
   ...(app.api.may("repair.write") ? [{ label: "Gerät zur Reparatur annehmen", key: "t", value: "intake" }] : []), ...(app.api.may("repair.read") ? [{ label: "Abholbereite Reparaturen", key: "u", value: "repairs" }] : []), ...(app.api.may("partner.write") ? [{ label: "Kunde anlegen", key: "y", value: "partner" }] : []),
 ];
-const ENTRY = "Eingabezeile: Artikelnummer, GTIN oder Name. 3*412001 nimmt drei Stück, 12,50 Text legt eine freie Position an, ?Name zeigt Preis und Bestand. Strichcodes von Kaufzettel, Abholschein, Auftrag, Gutschein und Kassenbeleg öffnen den Vorgang.\n\nFür die markierte Position: + und - ändern die Menge, *5 setzt fünf Stück, 10% gibt Rabatt. # zeigt die Warengruppen.";
-const TILL_HELP = `KASSE\n\n${ENTRY}\n\nF10 öffnet die Barzahlung, 50 F10 gleich mit 50 EUR gegeben: Betrag tippen oder mit Pfeil hoch und runter einen Vorschlag wählen. F8 rechnet dort einen Gutschein an, F9 bucht den Rest mit Karte.\n\nF12 bietet alles Weitere: Gutscheine, Kaufzettel, Bestellungen mit Anzahlung, Warenausgabe, Ladenpreise, Kaufnachweis ohne Bon, Reparaturannahme, Abschluss mit Zählprotokoll und Kundenanzeige.`;
+const ENTRY = "Eingabezeile: Artikelnummer, GTIN oder Name. 3*412001 nimmt drei Stück, 12,50 Text legt eine freie Position an, ?Name zeigt Preis und Bestand. Strichcodes von Kaufzettel, Abholschein, Auftrag, Gutschein und Kassenbeleg öffnen den Vorgang; ein Coupon nach der Ware gescannt zieht seinen Nachlass ab.\n\nFür die markierte Position: + und - ändern die Menge, *5 setzt fünf Stück, 10% gibt Rabatt. # zeigt die Warengruppen.";
+const TILL_HELP = `KASSE\n\n${ENTRY}\n\nF10 öffnet die Barzahlung, 50 F10 gleich mit 50 EUR gegeben: Betrag tippen oder mit Pfeil hoch und runter einen Vorschlag wählen. F8 rechnet dort einen Gutschein oder Coupon an, F9 bucht den Rest mit Karte.\n\nF12 bietet alles Weitere: Gutscheine, Kaufzettel, Bestellungen mit Anzahlung, Warenausgabe, Ladenpreise, Kaufnachweis ohne Bon, Reparaturannahme, Abschluss mit Zählprotokoll und Kundenanzeige.`;
 const SELLER_HELP = `VERKÄUFERPLATZ\n\n${ENTRY}\n\nF10 druckt den Kaufzettel; der Kunde bezahlt damit an der Kasse. F9 bestellt die erfasste Ware für den Kunden. F6 gibt Auskunft zu Preis, Lagerplatz und erwarteter Lieferung, F7 zeigt geschriebene Zettel.`;
 /** Verkäuferplatz: ohne Kasse, darum auch ohne offenen Kassentag */
 export async function openSeller(app: App, s?: Slip) { const view = new SaleView(), closed = app.open(view); if (s) await view.slip(app, s); await closed; }

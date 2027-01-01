@@ -9,7 +9,7 @@ export interface Line { product: Product; quantity: string; serials: string[]; /
 export interface SlipRef { id: string; number: string; version: number; seller: string; gross: string; customerName: string; note: string }
 export interface Cart {
   receiptId: string; lines: Line[]; partner?: Customer | undefined; customer?: NewCustomer | undefined; /** auf den ganzen Bon */ discount?: Discount;
-  /** Beträge neuer Gutscheine */ sold?: string[]; /** einzulösende Gutscheine */ vouchers?: string[];
+  /** Beträge neuer Gutscheine */ sold?: string[]; /** einzulösende Gutscheine */ vouchers?: string[]; /** Code des Coupons auf die Ware */ coupon?: string;
   /** geladener Kaufzettel */ slip?: SlipRef; /** Die Warenausgabe gibt die Ware gegen Abholschein heraus */ pickup?: boolean; pickupNote?: string;
   /** statt eigener Positionen: Ware eines Kundenauftrags oder eine Anzahlung darauf */ order?: { id: string; number: string; partnerName: string; items: { salesItemId: string; quantity: string; serials?: string[] }[] }; deposit?: { orderId: string; number: string; partnerName: string; gross: string };
 }
@@ -33,7 +33,7 @@ const offOfCart = (c: Cart) => (c.discount?.percent || c.discount?.gross ? { dis
 export const quoteOf = (c: Cart) => ({ items: itemsOf(c), ...offOfCart(c), ...(c.partner ? { partnerId: c.partner.id } : {}) });
 export const bodyOf = (c: Cart): SaleBody => ({
   ...(c.order ? { order: { orderId: c.order.id, items: c.order.items } } : c.deposit ? { deposit: { orderId: c.deposit.orderId, gross: c.deposit.gross } } : { ...(c.lines.length ? { items: itemsOf(c), ...offOfCart(c) } : {}), ...(c.partner ? { partnerId: c.partner.id } : c.customer ? { customer: c.customer } : {}) }),
-  ...(c.sold?.length ? { voucherSales: c.sold } : {}), ...(c.vouchers?.length ? { vouchers: c.vouchers } : {}), ...(c.slip ? { slipId: c.slip.id } : {}),
+  ...(c.sold?.length ? { voucherSales: c.sold } : {}), ...(c.vouchers?.length ? { vouchers: c.vouchers } : {}), ...(c.coupon && c.lines.length ? { coupon: c.coupon } : {}), ...(c.slip ? { slipId: c.slip.id } : {}),
   ...(c.pickup || c.slip ? { pickup: !!c.pickup } : {}), ...(c.pickup && c.pickupNote ? { pickupNote: c.pickupNote } : {}),
 });
 

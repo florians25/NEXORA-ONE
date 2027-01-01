@@ -24,8 +24,12 @@ export interface Item {
 }
 /** Nachlass auf den ganzen Verkauf, nach den Nachlässen der Positionen: entweder Prozent oder Betrag mit Steuer */
 export interface SaleDiscount { percent?: string; gross?: string }
-export interface Sale { partnerId?: string; customer?: NewCustomer; payment?: "transfer" | "card" | "cash"; items: Item[]; discount?: SaleDiscount }
-export interface Drafted { invoiceId: string; /** verkaufte Position je Rechnungszeile */ origin: number[]; /** Betrag mit Steuer je Rechnungszeile vor dem Nachlass; null = keiner gewährt */ before: (string | null)[]; orderId: string; version: number; orderNumber: string; needs: "COUNTER_CUSTOMER" | "COUNTER_CUSTOMER_LIMIT" | null }
+/** Coupon der Kasse: gilt nach allen anderen Nachlässen und nur für passende Ware */
+export interface CouponTerms { percent: string | null; gross: string | null; /** Mindestwert der passenden Ware */ minimum: string; groupId: string | null; excludesReduced: boolean }
+/** Warum der Coupon nicht wirkt, und was die übrigen Nachlässe zusammen ausmachen */
+export interface CouponResult { problem: "CASH_COUPON_SCOPE" | "CASH_COUPON_MINIMUM" | null; others: string }
+export interface Sale { partnerId?: string; customer?: NewCustomer; payment?: "transfer" | "card" | "cash"; items: Item[]; discount?: SaleDiscount; coupon?: CouponTerms }
+export interface Drafted { coupon: CouponResult | null; invoiceId: string; /** verkaufte Position je Rechnungszeile */ origin: number[]; /** Betrag mit Steuer je Rechnungszeile vor dem Nachlass; null = keiner gewährt */ before: (string | null)[]; orderId: string; version: number; orderNumber: string; needs: "COUNTER_CUSTOMER" | "COUNTER_CUSTOMER_LIMIT" | null }
 
 /** Zum Vergleich einer Wiederholung genügt die Prüfsumme; Name und Rufnummer stehen nur beim Kunden selbst. */
 const masked = <T extends { customer?: NewCustomer }>(b: T) => b.customer ? { ...b, customer: createHash("sha256").update(JSON.stringify(Object.entries(b.customer).sort(([x], [y]) => x < y ? -1 : 1))).digest("hex") } : b;
@@ -49,7 +53,7 @@ type Line = ReturnType<typeof complete>;
  * Nachlässe der Kasse auf die fertigen Zeilen. Prozente bleiben als Rabatt der Zeile sichtbar; Beträge gehen in den Einzelpreis,
  * je Steuersatz auf den Cent verteilt. Weil Rechnungen von netto rechnen, kann die Summe um einen Cent abweichen; Rechnung und Bon zeigen immer dieselbe. Liefert je Zeile den Betrag davor.
  */
-function reduce(lines: Line[], origin: number[], b: Pick<Sale, "items" | "discount">, rateOf: (tax: TaxClass) => string): (string | null)[] {
+function reduce(lines: Line[], origin: number[], b: Pick<Sale, "items" | "discount" | "coupon">, rateOf: (tax: TaxClass) => string, fits: (item: number) => boolean): { before: (string | null)[]; coupon: CouponResult | null } {
   const factor = (l: Line) => add("1", divide(rateOf(l.taxClass), "100", 4)), grossOf = (l: Line) => multiply([lineNet(l), factor(l)]), given = (v?: string) => v !== undefined && !isZero(v);
   const before = lines.map((l) => grossOf(l)), touched = lines.map(() => false);
   const percent = (at: number[], value: string, field: string) => { if (compare(value, "100") > 0) throw invalid(field, "CASH_DISCOUNT_HIGH"); for (const i of at) { lines[i] = { ...lines[i]!, discountPercent: combined(lines[i]!.discountPercent, value) }; touched[i] = true; } };
@@ -70,7 +74,13 @@ function reduce(lines: Line[], origin: number[], b: Pick<Sale, "items" | "discou
   const all = lines.map((_, i) => i), d = b.discount;
   if (given(d?.percent) && given(d?.gross)) throw invalid("discount/gross");
   if (given(d?.percent)) percent(all, d!.percent!, "discount/percent"); else if (given(d?.gross)) amount(all, d!.gross!, "discount/gross");
-  return before.map((v, i) => (touched[i] ? v : null));
+  let coupon: CouponResult | null = null;
+  if (b.coupon) {
+    const at = all.filter((i) => fits(origin[i]!)), worth = add("0.00", ...at.map((i) => grossOf(lines[i]!))), x = b.coupon;
+    coupon = { problem: !at.length || isZero(worth) ? "CASH_COUPON_SCOPE" : compare(worth, x.minimum) < 0 ? "CASH_COUPON_MINIMUM" : null, others: round(subtract(add("0.00", ...before), add("0.00", ...lines.map((l) => grossOf(l))))) };
+    if (!coupon.problem && x.percent !== null) percent(at, x.percent, "coupon"); else if (!coupon.problem) amount(at, x.gross!, "coupon");
+  }
+  return { before: before.map((v, i) => (touched[i] ? v : null)), coupon };
 }
 
 /** Ein Exemplar wird dort entnommen, wo es liegt; geraten wird es nie. */
@@ -83,7 +93,7 @@ async function serialSources(c: Client, productId: string, serials: string[], fi
 }
 
 /** Positionen mit den Preisen des Kunden und den Nachlässen der Kasse; `origin` nennt je Zeile die verkaufte Position. */
-export async function saleLines(c: Client, b: Pick<Sale, "items" | "discount">, partnerId: string | null, day: string) {
+export async function saleLines(c: Client, b: Pick<Sale, "items" | "discount" | "coupon">, partnerId: string | null, day: string) {
   const lines: ReturnType<typeof complete>[] = [], stocked: boolean[] = [], origin: number[] = [];
   const untaxed = await smallBusinessOn(c, day), rateOf = (tax: TaxClass) => (untaxed ? "0" : taxRateOn(tax, day)), known = b.items.flatMap((x) => x.productId ?? []);
   /** Eingegeben wird der Endpreis; Belege rechnen von netto */
@@ -116,8 +126,10 @@ export async function saleLines(c: Client, b: Pick<Sale, "items" | "discount">, 
     if (shop && (partnerId === null || (await counter()) === partnerId || compare(whole!, multiply([lineNet(usual), factor(product.tax_class)])) < 0)) Object.assign(own, { unitPrice: netOf(shop.gross, product.tax_class), discountPercent: "0", priceSource: "manual" });
     for (const line of sold.lines) { lines.push(complete({ ...line, kind: "item", ...own })); stocked.push(line.stocked); origin.push(index); }
   }
-  const before = reduce(lines, origin, b, rateOf);
-  return { lines, stocked, origin, before };
+  const limit = b.coupon?.groupId, inside = new Set(limit ? (await c.query("SELECT p.id FROM product p JOIN product_group g ON g.id = p.group_id WHERE p.id = ANY($1) AND (g.id = $2 OR g.parent_id = $2)", [known, limit])).rows.map((r) => r.id as string) : []);
+  const fits = (n: number) => { const x = b.items[n]!; return (!limit || (!!x.productId && inside.has(x.productId))) && !(b.coupon?.excludesReduced && x.productId && x.gross === undefined && fixed.get(x.productId)?.until); };
+  const { before, coupon } = reduce(lines, origin, b, rateOf, fits);
+  return { lines, stocked, origin, before, coupon };
 }
 
 export async function sell(odata: ODataService, c: Client, p: Principal, b: Sale): Promise<Drafted> {
@@ -127,7 +139,7 @@ export async function sell(odata: ODataService, c: Client, p: Principal, b: Sale
   const partner = (await c.query("SELECT payment_term_id FROM business_partner WHERE id = $1 AND is_customer AND status = 'active' AND merged_into_id IS NULL", [partnerId])).rows[0];
   if (!partner) throw invalid("partnerId", "REFERENCE_INVALID");
 
-  const day = await today(c), { lines, stocked, origin, before } = await saleLines(c, b, partnerId, day);
+  const day = await today(c), { lines, stocked, origin, before, coupon } = await saleLines(c, b, partnerId, day);
   const order = await openOrder(c, p, { partnerId, title: "Verkauf im Laden", paymentTermId: partner.payment_term_id, day }, lines);
 
   // Leistungen gehen direkt in den Fakturavorrat, Lagerware über die Lieferung
@@ -169,7 +181,7 @@ export async function sell(odata: ODataService, c: Client, p: Principal, b: Sale
   if (small && !view.business && view.issues.some((i) => i.code === "INVOICE_BUYER_ADDRESS")) await c.query("UPDATE invoice SET format = 'pdf' WHERE id = $1", [id]);
   // Ohne Namen gibt es niemanden, der später überweist, und über 250 € fehlen der Rechnung Pflichtangaben
   const needs = !anonymous ? null : !small ? "COUNTER_CUSTOMER_LIMIT" as const : b.payment === "transfer" ? "COUNTER_CUSTOMER" as const : null;
-  return { invoiceId: id, origin: sold.map((i) => origin[i]!), before: shares, orderId: order.id, version: (await c.query("SELECT version FROM invoice WHERE id = $1", [id])).rows[0].version, orderNumber: order.number, needs };
+  return { coupon, invoiceId: id, origin: sold.map((i) => origin[i]!), before: shares, orderId: order.id, version: (await c.query("SELECT version FROM invoice WHERE id = $1", [id])).rows[0].version, orderNumber: order.number, needs };
 }
 
 const summary = (v: Awaited<ReturnType<typeof viewInvoice>>) => ({

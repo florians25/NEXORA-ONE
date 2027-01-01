@@ -39,6 +39,10 @@ test("Aktion anlegen, Artikel per PLU und Warengruppe aufnehmen, freigeben, Beri
   const key = /promotions\/([0-9a-f-]{36})/.exec(page.url())![1]!;
   for (const path of [`promotions/${key}/report?format=pdf`, `scan-list?promotionId=${key}&format=pdf`]) { const file = await page.request.get(`/api/v1/cash/${path}`); expect(file.headers()["content-type"]).toContain("application/pdf"); }
 
+  // Die Vorschau zeigt das PDF eingebettet; eine Ablehnung stünde unten in expectClean
+  await id("ownScanList").click();
+  await expect(page.locator('iframe[src*="scan-list"]')).toBeVisible();
+  await page.keyboard.press("Escape");
   await id("end").click();
   await page.getByRole("alertdialog").or(page.getByRole("dialog")).getByRole("button", { name: "Heute beenden" }).click();
   await page.goto("/#/promotions");

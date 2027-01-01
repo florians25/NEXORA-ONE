@@ -152,9 +152,18 @@ public struct CashPromotionReport: Decodable, Sendable, Equatable {
     public var beforeFrom: String; public var beforeTo: String; public var receipts: Int; public var totals: Totals; public var rows: [Row]
 }
 
+/// Coupon oder Werbetext auf dem Kassenbon; gepflegt wird er am Rechner
+public struct CashCoupon: Decodable, Sendable, Equatable, Identifiable {
+    public enum Status: String, Decodable, Sendable, CaseIterable { case active, planned, ended, blocked }
+    public enum Kind: String, Decodable, Sendable { case advert, coupon }
+    public var id: ObjectID; public var kind: Kind; public var title: String; public var text: String; public var percent: String?; public var amount: String?; public var minimum: String; public var group: String; public var excludesReduced: Bool
+    public var code: String?; public var validDays: Int?; public var validTo: String?; public var printFrom: String?; public var printTo: String?
+    public var status: Status; public var state: Status; public var printed: Int; public var used: Int; public var granted: String; public var revenue: String
+}
+
 /// Wozu ein gescannter Code gehört
 public struct CashHit: Decodable, Sendable, Equatable {
-    public enum Kind: String, Decodable, Sendable { case slip, pickup, voucher, receipt, order, product }
+    public enum Kind: String, Decodable, Sendable { case slip, pickup, voucher, coupon, receipt, order, product }
     public var type: Kind; public var id: ObjectID
 }
 
@@ -202,6 +211,12 @@ extension Cash {
     public static func voucherCode(_ input: String) -> String? {
         let code = input.filter { !$0.isWhitespace && $0 != "-" }
         return code.count == 16 && code.hasPrefix("98") && code.allSatisfy { $0.isASCII && $0.isNumber } ? code : nil
+    }
+    /// Coupon vom Bon (16 Ziffern ab 97) oder ein gemeinsamer Code wie SOMMER10
+    public static func couponCode(_ input: String) -> String? {
+        let code = input.filter { !$0.isWhitespace && $0 != "-" }, isPlain = code.allSatisfy { $0.isASCII && ($0.isNumber || $0.isLetter) }
+        if code.count == 16, code.hasPrefix("97"), code.allSatisfy({ $0.isASCII && $0.isNumber }) { return code }
+        return isPlain && (4...16).contains(code.count) && code.first?.isLetter == true ? code.uppercased() : nil
     }
     /// Auf dem Bildschirm stehen nur die letzten vier Ziffern.
     public static func voucherHint(_ code: String) -> String { "… \(code.suffix(4))" }
@@ -406,6 +421,15 @@ extension APIClient {
     public func create(_ form: CashPriceForm) async throws -> CashPrice { try await command(CashPrice.self, "POST", "\(C)/prices", form.json()) }
     /// Ein laufender Preis gilt noch heute, ein geplanter entfällt
     public func end(_ price: CashPrice) async throws { _ = try await command("POST", "\(C)/prices/\(price.id)/end", version: price.version) }
+
+    // Coupons und Werbetexte
+    public func cashCoupons(_ text: String, status: CashCoupon.Status) async throws -> [CashCoupon] { try await shopList(CashCoupon.self, "coupons", text, status.rawValue) }
+    public func cashCoupon(_ id: ObjectID) async throws -> CashCoupon { try await get(CashCoupon.self, "\(C)/coupons/\(id)") }
+    /// Gibt einen Coupon ohne Einkauf aus und nennt den Zettel zum Drucken
+    public func handOut(_ coupon: CashCoupon) async throws -> CashPaper {
+        struct Made: Decodable { var id: ObjectID }
+        return .coupon(try await command(Made.self, "POST", "\(C)/coupons/\(coupon.id)/hand-out").id)
+    }
 
     // Aktionen
     public func cashPromotions(_ text: String, status: CashPromotion.Status) async throws -> [CashPromotion] { try await shopList(CashPromotion.self, "promotions", text, status.rawValue) }

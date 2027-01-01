@@ -89,6 +89,7 @@
 						<tnt:NavigationListItem key="contracts" text="{i18n>con.nav}" icon="sap-icon://document-text" visible="{= !!${session>/can/contract_read} }"/>
 						<tnt:NavigationListItem key="billingRuns" text="{i18n>con.runs}" icon="sap-icon://accounting-document-verification" visible="{= !!${session>/can/contract_read} }"/>
 						<tnt:NavigationListItem key="promotions" text="{i18n>promo.nav}" icon="sap-icon://tag" visible="{= !!${session>/can/cash_sell} }"/>
+						<tnt:NavigationListItem key="coupons" text="{i18n>coupon.nav}" icon="sap-icon://scissors" visible="{= !!${session>/can/cash_sell} }"/>
 						<tnt:NavigationListItem id="posNav" text="{i18n>pos.nav}" icon="sap-icon://simple-payment" href="/kasse/" target="_blank" selectable="false" visible="{= !!${session>/can/cash_sell} }"/>
 					</tnt:NavigationListGroup>
 					<tnt:NavigationListGroup key="supply" text="{i18n>nav.supply}">

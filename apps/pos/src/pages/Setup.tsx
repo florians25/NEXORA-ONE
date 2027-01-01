@@ -54,7 +54,7 @@ function CreateDialog({ onDone, onClose }: { onDone: (r: Register) => void; onCl
   </Dialog>;
 }
 function EditDialog({ register: r, onDone, onClose }: { register: Register; onDone: () => void; onClose: () => void }) {
-  const f = useForm({ name: r.name, receiptFooter: r.receiptFooter, receiptLink: r.receiptLink, receiptLinkText: r.receiptLinkText, receiptDownload: r.receiptDownload, reportedOn: r.reportedOn ?? "" });
+  const f = useForm({ name: r.name, receiptFooter: r.receiptFooter, receiptLink: r.receiptLink, receiptLinkText: r.receiptLinkText, receiptDownload: r.receiptDownload, couponCut: r.couponCut, reportedOn: r.reportedOn ?? "" });
   const save = () => { if (f.values.receiptLink.trim() && !/^https:\/\/\S+$/.test(f.values.receiptLink.trim())) { f.fail("receiptLink", t("pos.linkInvalid")); return; } if (!f.missing(["name"])) void f.submit(async () => { await api.change(r, { ...f.values, receiptLink: f.values.receiptLink.trim(), reportedOn: f.values.reportedOn || null }); onDone(); }); };
   const retire = async () => { if (await confirmed(t("pos.retireAsk", [r.name]), t("pos.retire"), true)) await run(async () => { await api.change(r, { active: false }); onDone(); }); };
   return <Dialog title={t("pos.edit")} busy={f.busy} onClose={onClose} action={t("pos.save")} onAction={save}>
@@ -63,6 +63,7 @@ function EditDialog({ register: r, onDone, onClose }: { register: Register; onDo
     <TextField id="receiptLink" type="url" label={t("pos.link")} help={t("pos.linkHint")} maxLength={300} {...f.bind("receiptLink")}/>
     {f.values.receiptLink.trim() && <TextField id="receiptLinkText" label={t("pos.linkText")} placeholder={t("pos.linkTextHint")} maxLength={60} {...f.bind("receiptLinkText")}/>}
     <Check label={t("pos.download")} checked={f.values.receiptDownload} onValue={(on) => { f.set("receiptDownload", on); }}/>
+    <Check label={t("pos.couponCut")} checked={f.values.couponCut} onValue={(on) => { f.set("couponCut", on); }}/>
     <TextField label={t("pos.reported")} type="date" help={t("pos.reportedHint")} {...f.bind("reportedOn")}/>
     {r.active && <Button kind="danger--ghost" size="md" disabled={!!r.shift} onClick={() => void retire()}>{t("pos.retire")}</Button>}
   </Dialog>;

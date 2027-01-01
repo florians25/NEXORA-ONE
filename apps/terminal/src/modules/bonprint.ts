@@ -1,6 +1,6 @@
 import type { App } from "../app.ts";
 import { ServerError } from "../api.ts";
-import { bonDrawing, drawerOf, pulse, type Bon, type Drawer } from "../bon.ts";
+import { bonDrawing, drawerOf, pulse, slipsOf, type Bon, type Drawer } from "../bon.ts";
 import { loadConfig, saveConfig } from "../config.ts";
 import { drawsBon, printBon, printers, printRaw } from "../direct.ts";
 import { str } from "../format.ts";
@@ -26,8 +26,10 @@ export async function printReceipt(app: App, id: string, copy = false, drawer = 
     if (bonPrinter && drawsBon) {
       const bon = await app.api.get<Bon>(url);
       if (drawer) await openDrawer().catch(() => undefined);
-      const done = await printBon(bonDrawing(bon, width), bon.title, bonPrinter);
-      if (done !== "ok") throw new ServerError(0, "PRINTER", done === "fehlt" ? `Den Drucker „${bonPrinter}“ gibt es an diesem Rechner nicht mehr. Der Beleg ist gespeichert.` : "Der Bondrucker druckt nicht. Der Beleg ist gespeichert und lässt sich erneut drucken.");
+      for (const slip of slipsOf(bon)) {
+        const done = await printBon(bonDrawing(slip, width), slip.title, bonPrinter);
+        if (done !== "ok") throw new ServerError(0, "PRINTER", done === "fehlt" ? `Den Drucker „${bonPrinter}“ gibt es an diesem Rechner nicht mehr. Der Beleg ist gespeichert.` : "Der Bondrucker druckt nicht. Der Beleg ist gespeichert und lässt sich erneut drucken.");
+      }
       return;
     }
     const data = await app.api.file(`${url}format=escpos&width=${bonPrinter ? width : 80}${drawer && (!bonPrinter || (loadConfig().drawer ?? drawerOf(bonPrinter)) === "epson") ? "&drawer=1" : ""}`);

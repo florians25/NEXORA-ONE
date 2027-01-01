@@ -439,6 +439,21 @@ const MESSAGES: Record<string, [de: string, en: string]> = {
   PLU_TAKEN: ["Diese PLU hat schon ein anderer Artikel.", "Another product already uses this PLU."],
   SCAN_LIST_LONG: ["Die Liste wäre zu lang. Bitte eine Warengruppe wählen.", "The list would be too long. Please choose a product group."],
   PRODUCT_NOT_SHOP: ["Dieser Artikel ist nicht für die Kasse freigegeben.", "This product is not enabled for the register."],
+  CASH_COUPON_UNKNOWN: ["Diesen Coupon gibt es nicht. Bitte den Code prüfen.", "This coupon does not exist. Please check the code."],
+  CASH_COUPON_USED: ["Dieser Coupon ist schon eingelöst.", "This coupon has already been redeemed."],
+  CASH_COUPON_EXPIRED: ["Dieser Coupon ist abgelaufen.", "This coupon has expired."],
+  CASH_COUPON_BLOCKED: ["Dieser Coupon ist gesperrt.", "This coupon is blocked."],
+  CASH_COUPON_VOIDED: ["Der Einkauf zu diesem Coupon wurde storniert.", "The purchase this coupon came with was voided."],
+  CASH_COUPON_SCOPE: ["Der Coupon gilt für keine Ware in diesem Einkauf.", "The coupon does not apply to any goods in this purchase."],
+  CASH_COUPON_MINIMUM: ["Der Mindesteinkauf für diesen Coupon ist nicht erreicht.", "The minimum purchase for this coupon has not been reached."],
+  CASH_COUPON_GOODS: ["Coupons gelten nur für Ware aus dem Laden, nicht für Aufträge, Anzahlungen oder Gutscheine.", "Coupons apply to shop goods only, not to orders, deposits or vouchers."],
+  CASH_COUPON_MINIMUM_LOW: ["Der Mindesteinkauf muss mindestens so hoch sein wie der Nachlass.", "The minimum purchase must be at least as high as the discount."],
+  CASH_COUPON_CODE_FORMAT: ["Der Code hat 4 bis 16 Buchstaben oder Ziffern und beginnt mit einem Buchstaben.", "The code has 4 to 16 letters or digits and starts with a letter."],
+  CASH_COUPON_CODE_TAKEN: ["Diesen Code hat schon ein anderer Coupon.", "Another coupon already uses this code."],
+  CASH_COUPON_ENDS_EARLY: ["Der Coupon muss mindestens bis zum letzten Drucktag gelten.", "The coupon must be valid at least until the last printing day."],
+  CASH_COUPON_FIXED: ["Dieser Coupon ist schon ausgegeben. Wert und Bedingungen stehen fest, die Gültigkeit lässt sich nur verlängern.", "This coupon has already been issued. Its value and terms are fixed; the validity can only be extended."],
+  CASH_COUPON_ENDED: ["Dieser Coupon wird nicht mehr ausgegeben.", "This coupon is no longer issued."],
+  CASH_COUPON_ADVERT: ["Ein Werbetext lässt sich nicht einzeln ausgeben.", "An advertising text cannot be handed out on its own."],
   CASH_VOUCHER_UNKNOWN: ["Diesen Gutschein gibt es nicht. Bitte den Code prüfen.", "This voucher does not exist. Please check the code."],
   CASH_VOUCHER_BLOCKED: ["Dieser Gutschein ist gesperrt.", "This voucher is blocked."],
   CASH_VOUCHER_EXPIRED: ["Dieser Gutschein ist abgelaufen.", "This voucher has expired."],
@@ -757,6 +772,8 @@ export function toAppError(error: unknown): AppError {
     // Trigger aus 0126_shop_counter.sql
     case "NX157": return new AppError(409, "CASH_VOUCHER_EMPTY");
     case "NX158": return new AppError(409, "CASH_SLIP_SETTLED");
+    // Trigger aus 0131_cash_coupon.sql
+    case "NX159": return new AppError(409, "CASH_COUPON_FIXED");
     case "NX126": return new AppError(409, "DOCUMENT_IN_USE");
     // Trigger aus 0011_supply.sql
     case "NX111": return new AppError(409, "STOCK_INSUFFICIENT");

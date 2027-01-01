@@ -7,11 +7,12 @@ import type { ODataService } from "../../odata/service.ts";
 import { hash, today } from "../finance/base.ts";
 import { createFollowUp, issueInvoice, lockInvoice, viewInvoice } from "../finance/invoices.ts";
 import { chargeback, recordPayment } from "../finance/payments.ts";
-import { sell, type Item, type SaleDiscount } from "../mobile/counter.ts";
+import { sell, type CouponResult, type Item, type SaleDiscount } from "../mobile/counter.ts";
 import type { NewCustomer } from "../repair/intake.ts";
 import { settleOrder } from "../sales/documents.ts";
 import { returnDelivery } from "../supply/deliveries.ts";
 import { abortReceipt, assertCash, beginReceipt, finishReceipt, journal, lockRegister, requireShift, sign, viewReceipt, type LineInput, type Method, type ReceiptRow, type Register, type Shift } from "./core.ts";
+import { printCoupons, takeCoupon, useCoupon, type Redeemable } from "./coupons.ts";
 import { depositInvoice, orderInvoice, type OrderSale } from "./orders.ts";
 import { createPickup, cancelPickup, lockSlip, settleSlip } from "./slips.ts";
 import { bookVoucher, issueVoucher, planRedemption, postVoucherSale, redeemedLine, soldLine, type Redeemed } from "./vouchers.ts";
@@ -21,7 +22,7 @@ import { bookVoucher, issueVoucher, planRedemption, postVoucherSale, redeemedLin
 export interface SaleInput {
   partnerId?: string; customer?: NewCustomer; items?: Item[]; discount?: SaleDiscount; payment: Method; tendered?: string; card?: string;
   /** Ware eines Kundenauftrags herausgeben und abrechnen */ order?: OrderSale; /** Anzahlung auf einen Kundenauftrag */ deposit?: { orderId: string; gross: string };
-  /** einzulösende Gutscheine */ vouchers?: string[]; /** Beträge neuer Gutscheine */ voucherSales?: string[];
+  /** einzulösende Gutscheine */ vouchers?: string[]; /** Beträge neuer Gutscheine */ voucherSales?: string[]; /** Code eines Coupons, höchstens einer je Einkauf */ coupon?: string;
   /** Kaufzettel vom Verkäuferplatz */ slipId?: string; /** Die Ware gibt die Warenausgabe gegen Abholschein heraus */ pickup?: boolean; pickupNote?: string;
 }
 interface Paid { payment: Method; tendered?: string; /** Teil, der bei Barzahlung am Kartengerät bezahlt wird */ card?: string }
@@ -48,36 +49,45 @@ function linesOf(v: Awaited<ReturnType<typeof viewInvoice>>, before: (string | n
   });
 }
 
-interface Goods { invoiceId: string | null; /** erfasste Position je Rechnungszeile */ origin: (number | null)[]; before: (string | null)[]; needs: string | null }
+interface Goods { coupon: CouponResult | null; invoiceId: string | null; /** erfasste Position je Rechnungszeile */ origin: (number | null)[]; before: (string | null)[]; needs: string | null }
 /** Was verkauft wird: Ware aus dem Laden, ein Kundenauftrag, eine Anzahlung oder allein Gutscheine */
-async function goodsOf(odata: ODataService, c: Client, own: Principal, b: SaleInput): Promise<Goods> {
+async function goodsOf(odata: ODataService, c: Client, own: Principal, b: SaleInput, coupon: Redeemable | null): Promise<Goods> {
   if ([b.items?.length, b.order, b.deposit].filter(Boolean).length > 1) throw validationError([{ field: b.order ? "order" : "deposit", code: "CASH_ONE_KIND" }]);
-  if (b.items?.length) return sell(odata, c, own, { ...b, items: b.items });
-  if (b.order || b.deposit) return { ...(b.order ? await orderInvoice(c, own, b.order, b.payment) : await depositInvoice(c, own, b.deposit!, b.payment)), origin: [], before: [], needs: null };
+  if (b.items?.length) return sell(odata, c, own, { ...b, items: b.items, coupon: coupon?.terms });
+  if (b.order || b.deposit) return { ...(b.order ? await orderInvoice(c, own, b.order, b.payment) : await depositInvoice(c, own, b.deposit!, b.payment)), origin: [], before: [], needs: null, coupon: null };
   if (!b.voucherSales?.length) throw validationError([{ field: "items", code: "REQUIRED" }]);
-  return { invoiceId: null, origin: [], before: [], needs: null };
+  return { invoiceId: null, origin: [], before: [], needs: null, coupon: null };
 }
+/** Der Coupon wirkt auf Ware aus dem Laden; Aufträge haben ihren vereinbarten Preis, Gutscheine ihren Wert. */
+async function couponFor(c: Client, b: SaleInput, training: boolean): Promise<Redeemable | null> {
+  if (b.coupon === undefined) return null;
+  if (!b.items?.length) throw validationError([{ field: "coupon", code: "CASH_COUPON_GOODS" }]);
+  return takeCoupon(c, b.coupon, training);
+}
+/** Anteil des Coupons am Nachlass; Cent aus der Rechnung von netto gehören ihm, damit alles zusammen aufgeht */
+const couponAmount = (r: CouponResult | null, discount: string) => { const n = r && !r.problem ? subtract(discount, r.others) : "0.00"; return compare(n, "0") > 0 ? n : "0.00"; };
 const soldTotal = (b: SaleInput) => {
   for (const [i, v] of (b.voucherSales ?? []).entries()) if (compare(v, "0") <= 0) throw validationError([{ field: `voucherSales/${i}`, code: "INVALID_VALUE" }]);
   return add("0.00", ...b.voucherSales ?? []);
 };
 
 /** Rechnet einen Verkauf vollständig durch und nimmt alles wieder zurück: für Vorschau und Übung */
-async function rehearse(odata: ODataService, c: Client, p: Principal, b: SaleInput) {
+async function rehearse(odata: ODataService, c: Client, p: Principal, b: SaleInput, coupon: Redeemable | null) {
   await c.query("SAVEPOINT rehearsal");
-  const g = await goodsOf(odata, c, elevated(p), b), v = g.invoiceId ? await viewInvoice(c, p, g.invoiceId) : null, lines = v ? linesOf(v, g.before) : [];
+  const g = await goodsOf(odata, c, elevated(p), b, coupon), v = g.invoiceId ? await viewInvoice(c, p, g.invoiceId) : null, lines = v ? linesOf(v, g.before) : [];
   await c.query("ROLLBACK TO SAVEPOINT rehearsal");
-  return { needs: g.needs, lines, origin: g.origin, gross: v?.totals.gross ?? "0.00", net: v?.totals.net ?? "0.00", tax: v?.totals.tax ?? "0.00", partnerName: v?.partnerName ?? "" };
+  return { needs: g.needs, coupon: g.coupon, lines, origin: g.origin, gross: v?.totals.gross ?? "0.00", net: v?.totals.net ?? "0.00", tax: v?.totals.tax ?? "0.00", partnerName: v?.partnerName ?? "" };
 }
 
 export async function previewSale({ db, odata }: Context, p: Principal, b: SaleInput & { registerId?: string }) {
   return db.asPrincipal(p, async (c) => {
-    const x = await rehearse(odata, c, p, b), sold = soldTotal(b);
     const training = b.registerId ? ((await c.query("SELECT mode FROM cash_register WHERE id = $1", [b.registerId])).rows[0]?.mode ?? "training") === "training" : false;
+    const coupon = await couponFor(c, b, training), x = await rehearse(odata, c, p, b, coupon), sold = soldTotal(b);
     const redeemed = await planRedemption(c, b.vouchers ?? [], x.gross, training);
     return {
       net: x.net, tax: x.tax, gross: x.gross, discount: discountOf(x.lines), needsCustomer: x.needs !== null, lines: x.lines.map(({ productId, name, quantity, unit, gross, discount, taxRate }, i) => ({ item: x.origin[i] ?? null, productId, name, quantity, unit, gross, discount, taxRate })),
       voucherSales: sold, redeemed: redeemed.map(({ code, balance, amount, left }) => ({ code, balance, amount, left })), due: subtract(add(x.gross, sold), sum(redeemed)),
+      coupon: coupon && { title: coupon.title, hint: coupon.hint, amount: couponAmount(x.coupon, discountOf(x.lines)), problem: x.coupon?.problem ?? null },
     };
   });
 }
@@ -136,15 +146,17 @@ export async function finishSale(x: Context, p: Principal, registerId: string, i
     const o = await openReceipt(c, p, registerId, id, "sale", hashed);
     if (!o) return;
     const training = o.s.training, own = elevated(p), sold = soldTotal(b), slip = b.slipId ? await lockSlip(c, b.slipId) : null;
-    let goods: { lines: LineInput[]; gross: string; partnerName: string; needs: string | null }, v: Awaited<ReturnType<typeof viewInvoice>> | null = null;
-    if (training) goods = await rehearse(x.odata, c, p, b);
+    const coupon = await couponFor(c, b, training);
+    let goods: { coupon: CouponResult | null; lines: LineInput[]; gross: string; partnerName: string; needs: string | null }, v: Awaited<ReturnType<typeof viewInvoice>> | null = null;
+    if (training) goods = await rehearse(x.odata, c, p, b, coupon);
     else {
-      const g = await goodsOf(x.odata, c, own, b);
+      const g = await goodsOf(x.odata, c, own, b, coupon);
       if (g.invoiceId && !g.needs) await issueInvoice(c, own, g.invoiceId, x.config);
       v = g.invoiceId && !g.needs ? await viewInvoice(c, p, g.invoiceId) : null;
-      goods = { lines: v ? linesOf(v, g.before) : [], gross: v?.totals.gross ?? "0.00", partnerName: v?.partnerName ?? "", needs: g.needs };
+      goods = { coupon: g.coupon, lines: v ? linesOf(v, g.before) : [], gross: v?.totals.gross ?? "0.00", partnerName: v?.partnerName ?? "", needs: g.needs };
     }
     if (goods.needs) throw validationError([{ field: "partnerId", code: goods.needs }]);
+    if (goods.coupon?.problem) throw validationError([{ field: "coupon", code: goods.coupon.problem }]);
     const redeemed = await planRedemption(c, b.vouchers ?? [], goods.gross, training), rest = subtract(goods.gross, sum(redeemed));
     const parts = split(b, add(rest, sold)), tendered = checkTendered(b, parts), share = shareOut(parts, rest);
     const payments = v?.openItem ? await receive(c, p, parts, { partnerId: v.partnerId, reference: v.number!, openItemId: v.openItem.id, receiptId: id, share: share.invoice, redeemed }) : parts;
@@ -156,6 +168,8 @@ export async function finishSale(x: Context, p: Principal, registerId: string, i
       kind: "sale", hash: hashed, lines: [...goods.lines, ...issued, ...redeemed.map(redeemedLine)], payments, tendered, partnerName: named, ...(v ? { partnerId: v.partnerId, invoiceId: v.id, invoiceNumber: v.number! } : {}),
     });
     if (!training) await postVoucherSale(c, p, o.r, id, number, share.rest);
+    if (coupon) await useCoupon(c, p, coupon, id, couponAmount(goods.coupon, discountOf(goods.lines)));
+    await printCoupons(c, p, id, goods.gross, training);
     // Eine Übung verbraucht keinen echten Zettel
     if (slip && !training) await settleSlip(c, b.slipId!, id);
     if ((b.pickup ?? slip?.pickup) && !b.deposit && goods.lines.length) await createPickup(c, p, id, named || slip?.customer_name || "", b.pickupNote ?? "");

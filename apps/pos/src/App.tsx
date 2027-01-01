@@ -1,5 +1,5 @@
 import { Button, Header, HeaderGlobalAction, HeaderGlobalBar } from "@carbon/react";
-import { Bullhorn, Calendar, CertificateCheck, ChartBar, Document, InventoryManagement, Locked, Logout, Package, Receipt, Settings, ShoppingCart, Store, Tag, Task } from "@carbon/icons-react";
+import { Bullhorn, Calendar, CutOut, CertificateCheck, ChartBar, Document, InventoryManagement, Locked, Logout, Package, Receipt, Settings, ShoppingCart, Store, Tag, Task } from "@carbon/icons-react";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { Card, Note } from "#portal/components/base";
 import { ErrorBoundary } from "#portal/components/ErrorBoundary";
@@ -22,14 +22,15 @@ import { ReceiptsPage } from "./pages/Receipts";
 import { ReportPage } from "./pages/Report";
 import { DeskPage, SalePage } from "./pages/Sale";
 import { SetupPage } from "./pages/Setup";
+import { CouponsPage } from "./pages/Coupons";
 import { SlipsPage } from "./pages/Slips";
 import { VouchersPage } from "./pages/Vouchers";
 
 export const NoAccess = () => <main className="nx-entry"><div className="nx-entry-box nx-stack"><h1>{t("por.appTitle")}</h1><p>{t("pos.noAccess")}</p><Button onClick={() => void signOut()}>{t("signOut")}</Button></div></main>;
 
 export interface PageProps { register: Register; reload: () => Promise<void> }
-const PAGES = [["sale", SalePage], ["desk", DeskPage], ["slips", SlipsPage], ["orders", OrdersPage], ["pickups", PickupsPage], ["vouchers", VouchersPage], ["prices", PricesPage], ["promotions", PromotionsPage], ["invoice", InvoicePage], ["receipts", ReceiptsPage], ["report", ReportPage], ["day", DayPage]] as const;
-const ICONS: Record<string, typeof Receipt> = { sale: ShoppingCart, desk: Store, slips: Task, orders: InventoryManagement, pickups: Package, vouchers: CertificateCheck, prices: Tag, promotions: Bullhorn, invoice: Document, receipts: Receipt, report: ChartBar, day: Calendar, setup: Settings };
+const PAGES = [["sale", SalePage], ["desk", DeskPage], ["slips", SlipsPage], ["orders", OrdersPage], ["pickups", PickupsPage], ["vouchers", VouchersPage], ["prices", PricesPage], ["promotions", PromotionsPage], ["coupons", CouponsPage], ["invoice", InvoicePage], ["receipts", ReceiptsPage], ["report", ReportPage], ["day", DayPage]] as const;
+const ICONS: Record<string, typeof Receipt> = { sale: ShoppingCart, desk: Store, slips: Task, orders: InventoryManagement, pickups: Package, vouchers: CertificateCheck, prices: Tag, promotions: Bullhorn, coupons: CutOut, invoice: Document, receipts: Receipt, report: ChartBar, day: Calendar, setup: Settings };
 const place = () => window.location.hash.replace(/^#\//, "") || "sale";
 
 /** Rahmen: schmale Kopfzeile, die ganze Fläche für die Arbeit und unten die Leiste mit den Funktionen */

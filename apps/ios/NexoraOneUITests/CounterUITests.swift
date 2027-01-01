@@ -200,7 +200,7 @@ import XCTest
         let code = try await Office(environment["NEXORA_SERVER"]!).lastVoucherCode()
         pay(app)
         openSheet(tapping: app.buttons["pay.voucher"].firstMatch, in: app)
-        write(code, into: "Gutscheincode", in: app)
+        write(code, into: "Code", in: app)
         confirm("Einlösen", in: app)
         XCTAssertTrue(text("Es ist nichts mehr zu zahlen", in: app).waitForExistence(timeout: 20))
         shoot("79e-laden-eingeloest")

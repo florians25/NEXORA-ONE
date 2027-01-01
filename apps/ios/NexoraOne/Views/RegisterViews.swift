@@ -178,7 +178,10 @@ struct RegisterView: View {
     @ViewBuilder private func fill(_ window: Stage) -> some View {
         switch window {
         case .pay(let way, let preview, let given): CashPayWindow(way: way, due: preview.payable, given: given, redeemed: preview.redeemed ?? [], isTraining: register?.isTraining == true, reprice: repricing, cancel: { closeWindow() }) { t, _ in
-            guard let order = CashOrder.sale(cart, at: registerId, by: t.method, given: t.tendered, card: t.cardPart) else { return }
+            // Ein Coupon, der nicht zählt, bleibt unbenutzt; der Server lehnte ihn sonst ab
+            var sold = cart
+            if preview.coupon?.problem != nil { sold.coupon = nil }
+            guard let order = CashOrder.sale(sold, at: registerId, by: t.method, given: t.tendered, card: t.cardPart) else { return }
             await book(order)
         }
         case .invoice(let invoice): CashPayWindow(way: .cash, due: invoice.open, invoice: invoice, isTraining: register?.isTraining == true, cancel: { closeWindow() }) { t, paid in
@@ -260,6 +263,10 @@ struct RegisterView: View {
                 // Der Grund steht schon in der Meldung und soll stehen bleiben
                 if await !redeem(code) { throw CancellationError() }
             } else { path.append(.shop(.voucher(hit.id))) }
+        case .coupon:
+            if let coupon = Cash.couponCode(text), !cart.lines.isEmpty {
+                if await !redeem(coupon) { throw CancellationError() }
+            } else { path.append(.shop(.coupon(hit.id))) }
         default: path.append(.shop(ShopPlace(hit)))
         }
         return true
@@ -291,7 +298,7 @@ struct RegisterView: View {
     }
     /// Erst prüfen, dann anrechnen: Ein abgelehnter Gutschein sperrt den Bon nicht.
     private func redeem(_ text: String) async -> Bool {
-        guard let code = Cash.voucherCode(text) else { model.notice = .key("shop.voucher.invalid"); return false }
+        guard let code = Cash.voucherCode(text) ?? Cash.couponCode(text) else { model.notice = .key("shop.voucher.invalid"); return false }
         guard cart.hasGoods else { model.notice = .key("shop.voucher.needsGoods"); return false }
         let known = cart.vouchers ?? []
         guard !known.contains(code) else { model.notice = .key("shop.voucher.twice"); return false }
@@ -299,13 +306,17 @@ struct RegisterView: View {
     }
     /// Rechnet den Bon mit genau diesen Gutscheinen neu; nil und eine Meldung, wenn der Server sie ablehnt
     private func reprice(_ codes: [String]) async -> CashPreview? {
+        let coupon = codes.first { Cash.voucherCode($0) == nil }, vouchers = codes.filter { Cash.voucherCode($0) != nil }
+        guard coupon == nil || !cart.lines.isEmpty else { model.notice = .key("shop.coupon.onlyGoods"); return nil }
         var new = cart
-        new.vouchers = codes.isEmpty ? nil : codes
+        new.vouchers = vouchers.isEmpty ? nil : vouchers
+        if let coupon { new.coupon = coupon }
         guard let body = new.body else { return nil }
         var preview: CashPreview?
         _ = await model.attempt { preview = try await model.api.cashPreview(body, at: registerId) }
         guard preview != nil, new.receipt == cart.receipt else { return nil }
-        cart.vouchers = new.vouchers
+        if coupon != nil, let problem = preview?.coupon?.problem { model.notice = .key("shop.coupon.p.\(problem)"); return nil }
+        (cart.vouchers, cart.coupon) = (new.vouchers, new.coupon)
         return preview
     }
     private var redeeming: (@MainActor (String) async -> Bool)? {

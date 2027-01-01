@@ -1,7 +1,7 @@
 import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { HUGE, BON_COLUMN, bonDrawing, drawerOf, pulse, type Bon } from "../src/bon.ts";
+import { HUGE, BON_COLUMN, bonDrawing, drawerOf, pulse, slipsOf, type Bon } from "../src/bon.ts";
 import { loadConfig, saveConfig } from "../src/config.ts";
 import { bonJob } from "../src/direct.ts";
 import { Person, startSystem } from "./driver.ts";
@@ -33,6 +33,15 @@ describe("Bon über den Druckertreiber", () => {
     expect(thanks(plain)).toBe(true); expect(plain).toEqual(expect.arrayContaining(["  2 Stück x 9,40         Art. 412003", "GEGEBEN BAR", "RÜCKGELD", "1,20"]));
     for (const text of ["STORNO", "RÜCKGABE", "Vorgang abgebrochen"]) expect(thanks(sale([{ text, bold: true, center: true }])), text).toBe(false);
     expect(thanks(sale([], [{ text: "Bis bald", center: true }]))).toBe(false); expect(thanks(sale([], [], "Kaufzettel_1"))).toBe(false);
+  });
+  it("druckt Coupons unter dem Bon mit Trennzeile oder je als eigenen Auftrag, damit der Drucker dazwischen schneidet", () => {
+    const code = (text: string) => ({ barcode: { text, widths: [2, 1, 2] } }), sale: Bon["lines"] = [{ text: "Muster GmbH", bold: true, big: true, center: true }, { rule: true }, { text: "Summe EUR", right: "18,80", bold: true, big: true }, code("K1-12"), { text: "TSE-Prüfcode" }], coupon: Bon["lines"] = [{ rule: true, double: true }, { text: "10 % Rabatt", bold: true, big: true, center: true }, code("9712345678901234")];
+    const rows = (b: Bon) => bonDrawing(b, 80).rows.map((r) => r.text), under: Bon = { title: "Kassenbeleg_K1-12", lines: [...sale, { space: true }, { text: "- - - - hier abtrennen - - - -", center: true }, { space: true }, ...coupon] };
+    expect(slipsOf(under)).toHaveLength(1); const text = rows(under);
+    // Der Dank gehört zum Beleg, nicht auf den Coupon; die TSE-Angaben bleiben vor der Trennzeile
+    expect(text.findIndex((x) => x.startsWith("Vielen Dank"))).toBeLessThan(text.indexOf("K1-12")); expect(text.indexOf("TSE-Prüfcode")).toBeLessThan(text.findIndex((x) => x.includes("hier abtrennen"))); expect(text.some((x) => x.includes("10 % RABATT"))).toBe(true);
+    const apart = slipsOf({ title: "Kassenbeleg_K1-12", lines: [...sale, { cut: true }, ...coupon, { cut: true }, ...coupon] });
+    expect(apart.map((b) => b.title)).toEqual(["Kassenbeleg_K1-12", "Coupon_K1-12", "Coupon_K1-12"]); expect(apart[0]!.lines).toEqual(sale); expect(rows(apart[1]!)).toContain("9712345678901234"); expect(rows(apart[1]!).some((x) => x.startsWith("Vielen Dank"))).toBe(false);
   });
   it("fasst Felder des QR-Codes zu Balken zusammen", () => { const d = bonDrawing({ title: "x", lines: [bon.lines.at(-1)!] }, 80); expect(d.bars).toHaveLength(2); expect(d.bars[0]!.width).toBeCloseTo(2 * d.bars[1]!.width, 5); });
   it("gibt dem Drucker Maße, Text und Balken nur in ASCII", () => {
