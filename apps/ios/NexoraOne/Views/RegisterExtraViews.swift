@@ -107,6 +107,17 @@ struct CashDiscountView: View {
     private func take(_ discount: CashDiscount?) { apply(discount); dismiss() }
 }
 
+extension CashCart {
+    /// Inhalt in Worten für die Liste der geparkten Bons
+    var contents: [String] {
+        var out = lines.map { Quantity.display($0.amount) + " × " + $0.title }
+        if let order { out.append(L("shop.order.number", order.number)) }
+        if let deposit { out.append(L("shop.deposit.for", deposit.number)) }
+        return out + (voucherSales ?? []).map { L("shop.voucher.worth", Format.euro($0)) }
+    }
+    var parkedTitle: String { partner?.name ?? order?.partnerName ?? deposit?.partnerName ?? contents.first ?? "" }
+}
+
 /// Zurückgelegte Verkäufe dieses Geräts
 struct CashParkedView: View {
     @Environment(AppModel.self) private var model
@@ -120,7 +131,7 @@ struct CashParkedView: View {
                 ForEach(parked) { p in
                     HStack(spacing: 10) {
                         Button { resume(p) } label: {
-                            ListLine(number: Format.dateTime(p.at), title: p.cart.partner?.name ?? p.cart.lines.first?.title ?? "", detail: p.cart.lines.map { "\($0.count) × \($0.title)" }.joined(separator: ", ")) { Text(p.gross.map(Format.euro) ?? "").font(.nx(.headline)).monospacedDigit() }
+                            ListLine(number: Format.dateTime(p.at), title: p.cart.parkedTitle, detail: p.cart.contents.joined(separator: ", ")) { Text(p.gross.map(Format.euro) ?? "").font(.nx(.headline)).monospacedDigit() }
                         }.buttonStyle(RowStyle())
                         Button(role: .destructive) { discard(p) } label: { Symbol("trash") }.iconAct(.bad).accessibilityLabel(L("cash.parkedDiscard"))
                     }
@@ -152,9 +163,9 @@ struct CashReturnView: View {
             Card {
                 Field(L("cash.voidReason"), text: $form.reason, axis: .vertical)
                 Toggle(L("cash.defective"), isOn: $form.isDefective)
-                Choice(L("cash.return.payment"), selection: $form.payment) { ForEach(CashMethod.allCases, id: \.self) { Text(L("cash.method.\($0.rawValue)")).tag($0) } }.choiceLook(.tabs)
+                Choice(L("cash.return.payment"), selection: $form.payment) { ForEach(CashRefund.allCases, id: \.self) { Text(L("cash.refund.\($0.rawValue)")).tag($0) } }.choiceLook(.tabs)
                 LabeledContent(L("cash.return.about"), value: Format.euro(form.estimate)).font(.nx(.title2, .semibold))
-            } footer: { Text(L(form.payment == .card ? "cash.return.cardHint" : "cash.return.hint")) }
+            } footer: { Text(L(form.payment == .voucher ? "cash.return.voucherHint" : form.payment == .card ? "cash.return.cardHint" : "cash.return.hint")) }
         }
         .sheetActions(L("cash.return"), confirm: L("cash.return.book"), isValid: form.isReady) {
             guard let order = form.order(at: register) else { return }
@@ -237,6 +248,13 @@ private struct CashReportPage: View {
             if !report.groups.isEmpty {
                 let all = report.groups.map(\.gross)
                 Card(L("cash.report.groups")) { ForEach(report.groups) { g in ShareBar(title: g.name.isEmpty ? L("cash.ungrouped") : g.name, detail: "", value: g.gross, of: all) } }
+            }
+            if let vouchers = report.vouchers, vouchers.count > 0 {
+                Card(L("cash.report.vouchers")) { fact(L("cash.report.vouchersOpen", String(vouchers.count)), Format.euro(vouchers.balance)) }
+            }
+            if let sellers = report.sellers, !sellers.isEmpty {
+                let all = sellers.map(\.gross)
+                Card(L("cash.report.sellers")) { ForEach(sellers) { s in ShareBar(title: s.name, detail: "", value: s.gross, of: all) } }
             }
             if report.operators.count > 1 {
                 let all = report.operators.map(\.gross)

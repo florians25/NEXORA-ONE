@@ -43,8 +43,11 @@ struct CustomerPage: View {
             if let discount = bon.discount {
                 HStack { Text(L("cash.discountSum")); Spacer(); Text("−" + Format.euro(discount)).monospacedDigit() }.font(.nx(fixed: 34 * unit)).foregroundStyle(Theme.good)
             }
+            if let redeemed = bon.redeemed {
+                HStack { Text(L("shop.voucher.redeemed")); Spacer(); Text("−" + Format.euro(redeemed)).monospacedDigit() }.font(.nx(fixed: 34 * unit))
+            }
             HStack(alignment: .firstTextBaseline) {
-                Text(L("cash.sum")).font(.nx(fixed: 48 * unit, .semibold))
+                Text(L(bon.redeemed == nil ? "cash.sum" : "cash.due")).font(.nx(fixed: 48 * unit, .semibold))
                 Spacer()
                 Text(bon.gross.map(Format.euro) ?? "…").font(.nx(fixed: 96 * unit, .bold)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.5)
             }
@@ -54,7 +57,7 @@ struct CustomerPage: View {
         HStack(alignment: .firstTextBaseline, spacing: 20 * unit) {
             Text("\(line.count) ×").monospacedDigit().foregroundStyle(Theme.muted)
             VStack(alignment: .leading, spacing: 2 * unit) {
-                Text(line.title).lineLimit(2)
+                Text(line.isVoucher ? L("shop.voucher") : line.title).lineLimit(2)
                 if let discount = line.discount { Text(L("cash.discountValue", Format.euro(discount))).font(.nx(fixed: 24 * unit)).foregroundStyle(Theme.good) }
             }
             Spacer(minLength: 0)
@@ -69,7 +72,7 @@ struct CustomerPage: View {
             VStack(alignment: .leading, spacing: 24 * unit) {
                 Text(company).font(.nx(fixed: 34 * unit, .semibold)).foregroundStyle(Theme.accent).lineLimit(2)
                 Text(L("cash.thanks")).font(.nx(fixed: 52 * unit, .bold))
-                amount(L(receipt.isPaidBack ? "cash.paidBack" : "cash.sum"), receipt.gross, size: receipt.change == nil ? 96 : 56, unit: unit)
+                amount(L(receipt.isVoucher ? "shop.voucher" : receipt.isPaidBack ? "cash.paidBack" : "cash.sum"), receipt.gross, size: receipt.change == nil ? 96 : 56, unit: unit)
                 if let discount = receipt.discount { Text(L("cash.discountSum") + " −" + Format.euro(discount)).font(.nx(fixed: 28 * unit)).monospacedDigit().foregroundStyle(Theme.good) }
                 if let change = receipt.change { amount(L("cash.change"), change, size: 112, unit: unit, color: Theme.good) }
             }

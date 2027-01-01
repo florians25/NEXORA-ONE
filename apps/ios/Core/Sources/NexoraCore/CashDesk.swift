@@ -39,10 +39,12 @@ public struct CashTender: Sendable, Equatable {
         guard change == nil, let owed = cashPart.flatMap(Quantity.decimal), let paid = Cash.amount(given, zero: true).flatMap(Quantity.decimal), paid < owed else { return nil }
         return Quantity.string(owed - paid)
     }
-    public var isReady: Bool { way == .card ? due != nil : change != nil }
-    public var method: CashMethod { way == .card ? .card : .cash }
+    /// Gutscheine decken alles; es gibt nichts zu kassieren
+    public var isSettled: Bool { due.flatMap(Quantity.decimal) == 0 }
+    public var isReady: Bool { isSettled || (way == .card ? due != nil : change != nil) }
+    public var method: CashMethod { way == .card && !isSettled ? .card : .cash }
     /// Für den Server; nil heißt passend bezahlt
-    public var tendered: String? { way == .card || given.isEmpty ? nil : Cash.amount(given) }
+    public var tendered: String? { way == .card || given.isEmpty || isSettled ? nil : Cash.amount(given) }
 }
 
 /// Freie Position erfassen oder eine Zeile des Bons ändern
@@ -62,14 +64,15 @@ public struct CashLineForm: Sendable, Equatable {
         taxClass = line.taxClass ?? .standard
     }
     public var isFree: Bool { line?.isFree ?? true }
-    public var hasSerials: Bool { line?.product.serial == true }
+    /// Die Menge steht fest: durch Seriennummern oder als Teilmenge aus einem Kaufzettel
+    public var hasSerials: Bool { line?.product.serial == true || line?.exact != nil }
 
     private var count: Int? { Int(quantity.trimmingCharacters(in: .whitespaces)).flatMap { (1...9999).contains($0) ? $0 : nil } }
     private var typed: String { discount.trimmingCharacters(in: .whitespaces).replacingOccurrences(of: ".", with: ",") }
     /// Leer oder 0 heißt ohne Rabatt; höher als der Betrag ist nicht möglich
     private var isDiscountValid: Bool { typed.isEmpty || Quantity.decimal(typed.replacingOccurrences(of: ",", with: ".")) == 0 || reduction != nil }
     private var reduction: CashDiscount? {
-        let worth = Cash.amount(price).flatMap(Quantity.decimal).map { Quantity.string($0 * Decimal(hasSerials ? line?.count ?? 1 : count ?? 1)) }
+        let worth = Cash.amount(price).flatMap(Quantity.decimal).map { Quantity.string($0 * (hasSerials ? line.flatMap { Quantity.decimal($0.amount) } ?? 1 : Decimal(count ?? 1))) }
         return CashDiscountForm(unit: discountUnit, entry: typed, worth: worth).value
     }
     private var title: String { name.trimmingCharacters(in: .whitespacesAndNewlines) }
@@ -85,7 +88,7 @@ public struct CashLineForm: Sendable, Equatable {
                 line.name = title == line.product.name ? nil : title
                 line.price = amount == Cash.amount(Cash.typed(line.product.gross)) ? nil : amount
             }
-            if !hasSerials, let count { line.quantity = count }
+            if !hasSerials, let count, count != line.quantity { (line.quantity, line.serials) = (count, []) }
             line.reduction = reduction
             cart.lines[i] = line
         } else if line == nil, let count {
@@ -143,31 +146,44 @@ public struct CashDiscountForm: Sendable, Equatable {
 
 /// Was die Kundenanzeige vom Verkauf zeigt: nur Text, Menge und Beträge, nie Kunde, Seriennummer oder Einkauf
 public struct CustomerBon: Sendable, Equatable {
-    public struct Line: Sendable, Equatable, Identifiable { public var id: Int; public var count: Int; public var title: String; public var gross: String?; public var discount: String? }
+    public struct Line: Sendable, Equatable, Identifiable {
+        public var id: Int; public var count: Int; public var title: String; public var gross: String?; public var discount: String?
+        /// Neuer Gutschein; den Text dazu kennt die Oberfläche
+        public var isVoucher = false
+    }
     public var lines: [Line]
     /// nil, solange der Server nicht gerechnet hat
     public var gross: String?
     public var discount: String?
+    /// Mit Gutscheinen bezahlt
+    public var redeemed: String?
     /// nil ohne Positionen
     public init?(_ cart: CashCart, _ preview: CashPreview?) {
-        guard !cart.lines.isEmpty else { return nil }
+        guard !cart.isEmpty else { return nil }
         lines = cart.lines.enumerated().map { Line(id: $0, count: $1.count, title: $1.title, gross: preview?.gross(of: $0), discount: preview?.discount(of: $0)) }
-        (gross, discount) = (preview?.gross, Cash.granted(preview?.discount))
+        // Ware eines Auftrags und Anzahlungen nennt nur der Server
+        for line in preview?.others ?? [] { lines.append(Line(id: lines.count, count: 1, title: line.name ?? "", gross: line.gross, discount: Cash.granted(line.discount))) }
+        for amount in cart.voucherSales ?? [] { lines.append(Line(id: lines.count, count: 1, title: "", gross: amount, discount: nil, isVoucher: true)) }
+        let used = (preview?.redeemed ?? []).compactMap { Quantity.decimal($0.amount) }.reduce(0, +)
+        (gross, discount, redeemed) = (preview?.payable, Cash.granted(preview?.discount), used > 0 ? Quantity.string(used) : nil)
     }
 }
 
 /// Was der Kunde nach dem Bezahlen sieht
 public struct CustomerReceipt: Sendable, Equatable {
     public var gross: String; public var change: String?; public var discount: String?
-    /// Der Kunde bekommt Geld zurück
-    public var isPaidBack: Bool
+    /// Der Kunde bekommt Geld zurück, als Gutschein oder bar
+    public var isPaidBack: Bool; public var isVoucher: Bool
     /// Öffnet genau diesen Bon ohne Anmeldung
     public var link: String?
     /// nil bei Vorgängen, die keinen Kunden betreffen, etwa einer Entnahme
     public init?(_ receipt: CashReceipt, link: String? = nil) {
         guard ["sale", "invoice_payment", "void", "return"].contains(receipt.kind) else { return nil }
         isPaidBack = receipt.kind == "void" || receipt.kind == "return"
-        gross = String(receipt.gross.drop { $0 == "-" })
+        // Als Gutschein fließt kein Geld; genannt wird dann sein Wert
+        let voucher = receipt.kind == "return" ? receipt.soldVouchers.first : nil
+        isVoucher = voucher != nil
+        gross = voucher?.amount ?? String(receipt.gross.drop { $0 == "-" })
         change = isPaidBack ? nil : Cash.granted(receipt.change)
         discount = isPaidBack ? nil : Cash.granted(receipt.discount)
         self.link = link
@@ -184,6 +200,9 @@ public struct ParkedCash: Codable, Sendable, Equatable, Identifiable {
     public var id: ObjectID { cart.receipt }
 }
 
+/// Wie der Kunde bei einer Rückgabe sein Geld bekommt; der Gutschein ist neu und gilt wie ein gekaufter
+public enum CashRefund: String, Sendable, Hashable, CaseIterable { case cash, card, voucher }
+
 /// Rücknahme einzelner Positionen eines Verkaufs
 public struct CashReturnForm: Sendable, Equatable {
     public let receipt: ObjectID
@@ -192,13 +211,15 @@ public struct CashReturnForm: Sendable, Equatable {
     public private(set) var serials: [Int: [String]] = [:]
     public var reason = ""
     public var isDefective = false
-    public var payment: CashMethod
+    public var payment: CashRefund
 
     public init(_ receipt: CashReceipt) {
         self.receipt = receipt.id
         lines = (receipt.lines ?? []).filter { ($0.left.flatMap(Quantity.decimal) ?? 0) > 0 }
         // Mit Karte bezahlt geht auf die Karte zurück
-        payment = receipt.payments?.isEmpty == false && receipt.payments!.allSatisfy { $0.method == CashMethod.card.rawValue } ? .card : .cash
+        let paid = receipt.payments ?? []
+        // Wer nur mit Gutschein bezahlt hat, bekommt wieder einen
+        payment = paid.isEmpty && !receipt.usedVouchers.isEmpty ? .voucher : !paid.isEmpty && paid.allSatisfy { $0.method == CashMethod.card.rawValue } ? .card : .cash
     }
     private func left(_ line: CashReceipt.Line) -> Decimal { line.left.flatMap(Quantity.decimal) ?? 0 }
     public func count(_ line: CashReceipt.Line) -> Decimal { hasSerials(line) ? Decimal(serials[line.position]?.count ?? 0) : picked[line.position] ?? 0 }
@@ -273,6 +294,11 @@ public struct CashReport: Decodable, Sendable, Equatable {
     public struct Product: Decodable, Sendable, Equatable, Identifiable { public var number: String; public var name: String; public var quantity: String; public var unit: String; public var gross: String; public var id: String { "\(number)|\(name)|\(unit)" } }
     public var revenue: String; public var net: String; public var sales: Int; public var average: String; public var cash: String; public var card: String; public var returns: String
     public var hours: [Hour]; public var days: [Day]; public var groups: [Group]; public var operators: [Seller]; public var products: [Product]
+    /// Verkäufer, deren Kaufzettel bezahlt wurden
+    public var sellers: [Seller]?
+    /// Ausstehende Gutscheine
+    public struct OpenVouchers: Decodable, Sendable, Equatable { public var count: Int; public var balance: String }
+    public var vouchers: OpenVouchers?
 
     /// Länge eines Balkens zwischen 0 und 1, gemessen am größten Wert
     public static func share(_ value: String, of values: [String]) -> Double {
@@ -339,7 +365,7 @@ extension AppModel {
     /// Älteste zuerst
     public func parkedCash(at register: ObjectID) -> [ParkedCash] { allParked.filter { $0.register == register }.sorted { $0.at < $1.at } }
     public func park(_ cart: CashCart, at register: ObjectID, shift: ObjectID, gross: String?, now: Date = Date()) async {
-        guard !cart.lines.isEmpty else { return }
+        guard !cart.isEmpty else { return }
         allParked = allParked.filter { $0.id != cart.receipt } + [ParkedCash(register: register, shift: shift, at: now, cart: cart, gross: gross)]
         await flushDrafts()
     }

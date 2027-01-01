@@ -15,6 +15,7 @@ export const ACCOUNT_TEMPLATES: readonly AccountTemplate[] = [
   a("receivable", "asset", "1400", "1200", "Forderungen an Kunden"),
   a("payable", "liability", "1600", "3300", "Verbindlichkeiten bei Lieferanten"),
   a("advance", "liability", "1710", "3250", "Berechnete Abschläge von Kunden"),
+  a("voucher", "liability", "1705", "3505", "Ausgegebene Gutscheine"),
   a("tax_19", "liability", "1776", "3806", "Umsatzsteuer 19 %"),
   a("tax_7", "liability", "1771", "3801", "Umsatzsteuer 7 %"),
   a("tax_pending_19", "liability", "1766", "3816", "Umsatzsteuer 19 %, noch nicht fällig"),

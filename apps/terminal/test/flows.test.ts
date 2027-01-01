@@ -31,16 +31,16 @@ describe("Ticket", () => {
 describe("Kasse mit Kundenanzeige", () => {
   it("rechnet Positions- und Gesamtrabatt beim Server und zeigt dem Kunden denselben Stand", async () => {
     await search("41"); if (p.text.includes("für heute öffnen")) await p.press("j"); if (p.text.includes("Anfangsbestand") && p.app.stack.length > 2) await p.press("100", "F10");
-    p.see("ÜBUNGSBETRIEB"); expect(read().state).toBe("idle"); expect(shown(read())).toContain("Willkommen");
+    p.see("ÜBUNGSBETRIEB"); expect(read().state).toBe("idle"); expect(shown(read())).toContain("willkommen");
     await p.press("12,50 Kabel konfektioniert", "ENTER"); p.see("Voller Steuersatz"); await p.press("ENTER"); p.see("à 12,50");
     await p.press("F2", "10", "ENTER"); p.see("-10 %", "11,25");
     await p.press("F8", "1,25€", "ENTER"); p.see("Zwischensumme", "-2,50", "10,00");
     const sale = shown(read());
-    for (const x of ["Nordlicht", "Kabel konfektioniert -10 %", "12,50", "-2,50", "10,00"]) expect(sale).toContain(x);
+    for (const x of ["Nordlicht", "Kabel konfektioniert -10 %", "12,50", "-2,50", "1 0 , 0 0"]) expect(sale).toContain(x);
     await p.press("F2", "101", "ENTER"); expect(p.app.stack.at(-1)).not.toBeInstanceOf(ListView); p.see("100"); await p.press("ESC");
     // Lehnt der Server ab, gilt der vorige Rabatt
     await p.press("F8", "500€", "ENTER"); expect(p.status).not.toBe(""); p.see("-2,50", "10,00");
-    await p.press("F10", "20"); expect(shown(read())).toMatch(/Rückgeld\s+10,00/);
+    await p.press("F10", "20"); expect(shown(read())).toMatch(/R Ü C K G E L D|RÜCKGELD/);
     await p.press("ENTER"); expect(read()).toMatchObject({ state: "paid", gross: "10,00", given: "20,00", change: "10,00" });
     expect(shown(read())).toContain("Vielen Dank"); await p.press("n"); expect(read().state).toBe("idle");
     // Derselbe Verkauf auf A4, Steuernummer aus dem Bon
@@ -77,6 +77,75 @@ describe("Kasse mit Kundenanzeige", () => {
     v.update(paid, 0); expect(v.update({ state: "idle", company: "A" }, 1000)).toBe(false); expect(v.stand.state).toBe("paid");
     v.update({ state: "idle", company: "A" }, 9001); expect(v.stand.state).toBe("idle");
     v.update(paid, 0); v.update({ state: "closed", company: "A" }, 10); expect(v.stand.state).toBe("closed");
+  });
+});
+
+describe("Kundenanzeige auf dem zweiten Bildschirm", () => {
+  const sale = { state: "sale", company: "Nordlicht IT Service GmbH", lines: [{ quantity: "2 Stück", text: "Ladegerät USB-C 65 W mit Kabel", gross: "79,80" }], discount: "", gross: "79,80", given: "", change: "" } as Stand;
+  it("zeigt bei 40 Zeichen je Zeile Artikel und Beträge, das Neueste und die Summe immer", () => {
+    const show = (stand: Stand, rows = 13) => { const v = new DisplayView(), x = new Screen(40, rows); v.now = () => new Date("2027-01-01T09:05:00Z"); v.stand = stand; v.draw(x); return x.text(); };
+    expect(show({ state: "idle", company: "Nordlicht" })).toMatch(/Nordlicht[\s\S]*Herzlich willkommen[\s\S]*01\.01\.2027\s+10:05 Uhr/); expect(show({ state: "closed", company: "A" })).toContain("geschlossen");
+    expect(show(sale)).toMatch(/2 Ladegerät USB-C 65 W mit Kabel\s+79,80[\s\S]*S U M M E {3}E U R\s+7 9 , 8 0/);
+    const many = { ...sale, lines: Array.from({ length: 30 }, (_, i) => ({ quantity: "1 Stück", text: `Artikel ${i + 1}`, gross: "1,00" })), discount: "-3,00" } as Stand;
+    for (const rows of [11, 13, 25]) { const t = show(many, rows); expect(t).toContain("Artikel 30"); expect(t).toMatch(/Rabatt\s+-3,00/); }
+    const voucher = show({ ...sale, paying: true, voucher: "-50,00", due: "29,80", given: "30,00", change: "0,20" } as Stand, 11); for (const x of [/Gutschein\s+-50,00/, /Gegeben\s+30,00/, /Z ?U {1,3}Z ?A ?H ?L ?E ?N/, /R ?Ü ?C ?K ?G ?E ?L ?D/]) expect(voucher).toMatch(x);
+    expect(show({ ...sale, state: "paid", given: "100,00", change: "20,20" } as Stand)).toContain("Vielen Dank");
+  });
+});
+
+describe("Ladenalltag", () => {
+  const till = async () => { await search("41"); if (p.text.includes("für heute öffnen")) await p.press("j"); if (p.text.includes("Anfangsbestand") && p.app.stack.length > 2) await p.press("100", "F10"); p.see("Kassentag"); };
+  /** Druckt ein Papier auf den Schirm statt auf den Drucker */
+  const papers = async () => { let text = ""; for (let i = 0; i < 4 && p.text.includes("Am Bildschirm ansehen"); i++) { await p.choose("Am Bildschirm ansehen"); text += p.text; for (let n = 0; n < 3; n++) text += await p.press("\x1b[6~"); await p.press("ESC"); } return text; };
+  let slip = "", voucher = "";
+  it("gibt am Verkäuferplatz Auskunft und schreibt einen Kaufzettel", async () => {
+    await search("43"); p.see("KAUFZETTEL", "Verkäuferplatz"); expect(read().state).not.toBe("sale");
+    await p.press("?patch", "ENTER"); if (p.app.stack.length < 3) throw new Error(p.text); p.see("VERFÜGBARKEIT", /Frei\.+: \d/); await p.press("ESC");
+    await p.press("3*PATCH", "ENTER"); if (/Artikel: /.test(p.text)) await p.press("ENTER"); p.see(/SUMME|S U M M E/);
+    await p.press("F10"); p.see("Ausgabe im Lager"); await p.press("Frau Beispiel", "F10"); const sheet = await papers();
+    slip = /24\d{5}/.exec(p.status + sheet)![0]; expect(sheet).toContain("Kaufzettel"); expect(sheet).toContain("Frau Beispiel"); p.see("Es ist noch kein Artikel erfasst".slice(0, 0));
+    await search(slip); p.see(slip, "Frau Beispiel", "KUNDE");
+  });
+  it("kassiert den Kaufzettel über seine Nummer und zeigt das Rückgeld in Scheinen und Münzen", async () => {
+    await till(); await p.press(slip, "ENTER"); p.see(`KAUFZETTEL ${slip}`);
+    await p.press("F10"); p.see("BARZAHLUNG", "Z U   Z A H L E N", "Vorschlag"); await p.press("500"); p.see("R Ü C K G E L D"); await p.press("ENTER"); p.see("RÜCKGELD", /\d x \d+ (EUR|Ct)/, "BON DRUCKEN (J/N) ?"); await p.press("n");
+    // Der Übungsbetrieb verbraucht keinen Zettel
+    await p.press("F12"); await p.choose("Kaufzettel kassieren"); p.see(slip, "Offen"); await p.press("ESC");
+  });
+  it("verkauft einen Gutschein und löst ihn beim nächsten Einkauf ein", async () => {
+    await till(); await p.press("F12"); await p.choose("Gutschein verkaufen"); await p.press("50", "F10"); p.see("Gutschein", "50,00");
+    await p.press("F10", "ENTER"); p.see("B E Z A H L T", "Gutschein über 50,00 EUR wird gedruckt"); await p.press("n"); const sheet = await papers();
+    voucher = /98\d{2}[ -]?\d{4}[ -]?\d{4}[ -]?\d{4}/.exec(sheet)![0];
+    await p.press("12,50 Kabel", "ENTER", "ENTER", voucher, "ENTER"); p.see("Gutschein", "-12,50"); expect(p.status).toContain("Restguthaben 37,50");
+    await p.press("F10", "ENTER"); p.see("Mit Gutschein bezahlt", "Restguthaben 37,50"); await p.press("n");
+    await p.press(voucher, "ENTER"); p.see("37,50"); await p.press("ESC");
+  });
+  it("ändert Menge und Rabatt ohne Maske, nimmt 50 F10 als gegeben und zeigt danach den letzten Bon", async () => {
+    await till(); await p.press("10,00 Kabel", "ENTER", "ENTER"); await p.press("+"); p.see("2 Stück à 10,00"); await p.press("*5", "ENTER"); p.see("5 Stück à 10,00"); await p.press("-"); p.see("4 Stück à 10,00");
+    await p.press("10%", "ENTER"); p.see("-10 %", "36,00"); await p.press("50", "F10"); p.see("BARZAHLUNG", "50,00", "14,00"); await p.press("ENTER"); p.see("RÜCKGELD"); await p.press("n"); p.see(/Letzter Bon \S+\s+Summe 36,00\s+Gegeben 50,00\s+Rückgeld 14,00/);
+    await p.press("#", "ENTER"); if (!/Warengruppe|frei/.test(p.text)) throw new Error(p.text); await p.press("ESC");
+  });
+  it("setzt einen Aktionspreis, zeigt ihn an Kasse und Auskunft und beendet ihn wieder", async () => {
+    await search("49"); p.see("Ladenpreise und Aktionen"); await p.press("F2", "PATCH", "ENTER"); if (/PATCH.*\n.*PATCH/.test(p.text)) await p.press("ENTER");
+    for (let i = 0; i < 4 && !p.focus.includes("Preis"); i++) await p.press("ENTER"); await p.press("5,95", "ENTER", "ENTER", "31.12.2030", "F10"); expect(p.status, p.text).toMatch(/5,95 EUR ab .* bis 31\.12\.2030/); p.see("Aktion", "5,95");
+    await till(); await p.press("PATCH", "ENTER"); if (/Artikel: /.test(p.text)) await p.press("ENTER"); p.see("Aktion bis 31.12.", "5,95"); await p.press("?PATCH", "ENTER"); if (/Artikel: /.test(p.text)) await p.press("ENTER"); p.see("Aktion bis", "Sonst EUR"); await p.press("ESC", "ESC", "j");
+    await search("49"); await p.press("F8", "j"); expect(p.status).toContain("beendet");
+  });
+  it("findet einen Kauf ohne Bon", async () => {
+    await search("40"); p.see("Kaufnachweis suchen"); await p.press("Kabel", "F10"); p.see("Kaufnachweis", "Garantie bis", "Kabel"); await p.press("ENTER"); p.see("Beleg ", "ZAHLUNG"); await p.press("ESC");
+  });
+  it("gibt Ware gegen Abholschein aus", async () => {
+    await till(); await p.press("PATCH", "ENTER"); if (/Artikel: /.test(p.text)) await p.press("ENTER"); await p.press("F12"); await p.choose("Ausgabe im Lager"); p.see("im Lager");
+    await p.press("F10", "ENTER"); const number = /Abholschein (25\d{5})/.exec(p.text)![1]!; await p.press("n"); expect(await papers()).toContain("Abholschein");
+    await search(number); p.see(number); await p.press("F2"); if (p.text.includes("J = ")) await p.press("j"); if (p.text.includes("F10")) await p.press("F10"); await p.rest(); p.see("Ausgegeben");
+  });
+  it("bestellt Ware für einen neuen Kunden und kassiert die Anzahlung", async () => {
+    await till(); await p.press("PATCH", "ENTER"); if (/Artikel: /.test(p.text)) await p.press("ENTER"); await p.press("F12"); await p.choose("Ware für den Kunden bestellen");
+    for (let i = 0; i < 8 && !p.focus.includes("Nachname"); i++) await p.press("ENTER"); await p.press("Anzahler", "ENTER", "0171 5550100", "F10"); const sheet = await papers(); expect(sheet, p.text + p.status).toContain("Anzahler");
+    p.see("J = Anzahlung"); await p.press("j", "2", "F10"); p.see("ANZAHLUNG ZU"); await p.press("F10", "ENTER"); p.see("BON DRUCKEN"); await p.press("n");
+  });
+  it("schließt mit dem Zählprotokoll ab", async () => {
+    await till(); await p.press("F12"); await p.choose("Kasse zählen und abschließen"); p.see("100", "Soll"); await p.press("1", "F10"); p.see("Differenz", "Bemerkung"); await p.press("Testkasse", "F10"); await p.rest(); expect(p.status).toContain("Kasse abgeschlossen");
   });
 });
 

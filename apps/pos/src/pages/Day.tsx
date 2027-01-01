@@ -1,5 +1,5 @@
 import { Button } from "@carbon/react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { since, type PageProps } from "../App";
 import { BonView } from "../components/Bon";
 import { api, type Page, type Shift, type ShiftRow } from "../lib/api";
@@ -11,6 +11,7 @@ import { dayTime, money } from "#portal/lib/format";
 import { t } from "#portal/lib/i18n";
 import { useForm } from "#portal/lib/useForm";
 
+const VOUCHER_CASES = [["MehrzweckgutscheinKauf", "pos.vouchersSold"], ["MehrzweckgutscheinEinloesung", "pos.vouchersRedeemed"]] as const;
 /** Kassentag: Stand, Einlagen und Entnahmen, Zählen und Abschließen, frühere Abschlüsse */
 export function DayPage({ register: r, reload }: PageProps) {
   const [shift, setShift] = useState<Shift>(), [past, setPast] = useState<Page<ShiftRow>>(), [again, setAgain] = useState(0), [open, setOpen] = useState<"move" | "close">(), [bon, setBon] = useState<string>();
@@ -26,7 +27,7 @@ export function DayPage({ register: r, reload }: PageProps) {
     {!r.shift && <Card><p>{t("pos.closedHint")}</p><div className="nx-actions"><Button onClick={() => void run(async () => { await api.open(r.id); refresh(); })}>{t("pos.openRegister")}</Button></div></Card>}
     {s && <Card title={t("pos.today", [s.number])} action={<Button kind="ghost" size="md" onClick={() => { setBon(s.id); }}>{t("pos.interim")}</Button>}>
       <Muted>{since(r)}</Muted>
-      <Facts row items={[[t("pos.revenue"), <strong key="r" className="pos-big">{money(s.summary.revenue)}</strong>, "revenue"], [t("pos.inRegister"), <strong key="c" className="pos-big">{money(s.summary.cash)}</strong>, "inRegister"], [t("pos.card"), money(s.summary.card)], [t("pos.sales"), String(s.counts.sales)], [t("pos.voids"), String(s.counts.voids)], ...(s.counts.unsigned && !s.training ? [[t("pos.noTse"), String(s.counts.unsigned)] as [string, string]] : [])]}/>
+      <Facts row items={[[t("pos.revenue"), <strong key="r" className="pos-big">{money(s.summary.revenue)}</strong>, "revenue"], [t("pos.inRegister"), <strong key="c" className="pos-big">{money(s.summary.cash)}</strong>, "inRegister"], [t("pos.card"), money(s.summary.card)], [t("pos.sales"), String(s.counts.sales)], [t("pos.voids"), String(s.counts.voids)], ...VOUCHER_CASES.flatMap(([kind, label]) => { const n = s.summary.cases.filter((c) => c.businessCase === kind).reduce((n, c) => n + cents(c.gross), 0n); return n ? [[t(label), money(text(n < 0n ? -n : n))] as [string, string]] : []; }), ...(s.counts.unsigned && !s.training ? [[t("pos.noTse"), String(s.counts.unsigned)] as [string, string]] : [])]}/>
       <div className="nx-actions"><Button id="closeDay" onClick={() => { setOpen("close"); }}>{t("pos.closeDay")}</Button><Button id="move" kind="tertiary" onClick={() => { setOpen("move"); }}>{t("pos.move")}</Button></div>
     </Card>}
     <h2>{t("pos.past")}</h2>
@@ -57,17 +58,20 @@ function MoveDialog({ registerId, onDone, onClose }: { registerId: string; onDon
 
 /** Kassensturz: Stückzahlen je Schein und Münze oder gleich der Gesamtbetrag */
 function CloseDialog({ registerId, expected, onDone, onClose }: { registerId: string; expected: string; onDone: (shiftId: string) => void; onClose: () => void }) {
-  const [pieces, setPieces] = useState<Record<number, string>>({}), [byPiece, setByPiece] = useState(false);
+  const [pieces, setPieces] = useState<Record<number, string>>({}), [byPiece, setByPiece] = useState(true), list = useRef<HTMLDivElement>(null);
   const f = useForm({ counted: "", note: "" });
-  const sum = text(COINS.reduce((n, c) => n + BigInt(c) * BigInt(/^\d{1,5}$/.test(pieces[c] ?? "") ? pieces[c]! : "0"), 0n)), counted = byPiece ? sum : typed(f.values.counted), difference = counted === undefined ? undefined : cents(counted) - cents(expected);
+  const worth = (c: number) => BigInt(c) * BigInt(pieces[c] || "0"), sum = text(COINS.reduce((n, c) => n + worth(c), 0n)), counted = byPiece ? sum : typed(f.values.counted), difference = counted === undefined ? undefined : cents(counted) - cents(expected);
   const save = () => {
     if (counted === undefined) { f.fail("counted", t("pos.amountInvalid")); return; }
     if (difference !== 0n && f.missing(["note"])) return;
-    void f.submit(async () => { onDone((await api.close(registerId, { counted, note: f.values.note.trim() })).id); });
+    void f.submit(async () => { onDone((await api.close(registerId, { counted, note: f.values.note.trim(), ...(byPiece ? { denominations: Object.fromEntries(COINS.flatMap((c) => (Number(pieces[c]) ? [[c, Number(pieces[c])]] : []))) } : {}) })).id); });
   };
-  return <Dialog title={t("pos.closeDay")} busy={f.busy} onClose={onClose} action={t("pos.closeNow")} onAction={save}>
+  /** Eingabetaste springt zum nächsten Wert, wie man die Kasse durchzählt */
+  const next = (c: number) => { const all = [...list.current?.querySelectorAll("input") ?? []]; all[COINS.indexOf(c) + 1]?.focus(); };
+  const half = (coins: number[], title: string) => <div className="pos-count"><h3>{title}</h3>{coins.map((c) => <div key={c} className="pos-count-row"><span aria-hidden="true">{money(text(BigInt(c)))}</span><TextField inputMode="numeric" autoComplete="off" label={money(text(BigInt(c)))} value={pieces[c] ?? ""} onValue={(v) => { setPieces({ ...pieces, [c]: v.replace(/\D/g, "").slice(0, 5) }); }} onEnter={() => { next(c); }}/><strong>{worth(c) ? money(text(worth(c))) : "–"}</strong></div>)}</div>;
+  return <Dialog size={byPiece ? "md" : "sm"} title={t("pos.closeDay")} busy={f.busy} onClose={onClose} action={t("pos.closeNow")} onAction={save}>
     <p>{t("pos.closeHint")}</p>
-    {byPiece ? <div className="pos-coins">{COINS.map((c) => <TextField key={c} inputMode="numeric" label={money(text(BigInt(c)))} value={pieces[c] ?? ""} onValue={(v) => { setPieces({ ...pieces, [c]: v.replace(/\D/g, "").slice(0, 5) }); }}/>)}</div>
+    {byPiece ? <div ref={list} className="pos-counts">{half(COINS.filter((c) => c >= 500), t("pos.notes"))}{half(COINS.filter((c) => c < 500), t("pos.coins"))}</div>
       : <TextField id="counted" label={t("pos.countedCash")} required {...f.bind("counted")} onEnter={save}/>}
     <Button kind="ghost" size="md" onClick={() => { setByPiece(!byPiece); }}>{t(byPiece ? "pos.bySum" : "pos.byPiece")}</Button>
     <Facts row items={[[t("pos.expected"), money(expected)], [t("pos.counted"), counted === undefined ? "–" : money(counted)], [t("pos.difference"), difference === undefined ? "–" : <strong key="d" className={difference === 0n ? undefined : "nx-bad"}>{money(text(difference))}</strong>, "difference"]]}/>

@@ -150,6 +150,88 @@ import XCTest
         XCTAssertTrue(app.buttons["Kasse öffnen"].waitForExistence(timeout: 20))
     }
 
+    /// Ladenalltag im Übungsbetrieb: Auskunft, Gutschein verkaufen, Kaufzettel schreiben, kassieren und mit dem Gutschein bezahlen
+    func testShopFromSlipToVoucher() async throws {
+        let app = try openCounter()
+        press("Kasse", in: app)
+        XCTAssertTrue(app.headerButtons["Mehr"].waitForExistence(timeout: 20))
+        if app.buttons["Kasse öffnen"].waitForExistence(timeout: 5) { app.buttons["Kasse öffnen"].firstMatch.tap() }
+
+        // Artikelauskunft: Preis und Lagerplatz, der Bon bleibt leer
+        press("Artikelauskunft", in: app)
+        XCTAssertTrue(app.header("Artikelauskunft").waitForExistence(timeout: 20))
+        write("412003\n", into: "Artikel, Barcode oder Seriennummer", in: app)
+        XCTAssertTrue(app.descendants(matching: .any)["article.price"].firstMatch.waitForExistence(timeout: 20))
+        XCTAssertTrue(text("Bestand je Lagerplatz", in: app).waitForExistence(timeout: 10))
+        shoot("79a-laden-auskunft")
+        for _ in 0..<2 { app.buttons["back"].firstMatch.tap(); pause(1) }
+
+        // Gutschein verkaufen, mit Rückgeld in Scheinen
+        press("Gutscheine", in: app)
+        openSheet(tapping: app.buttons["voucher.sell"].firstMatch, in: app)
+        app.buttons["voucher.50"].firstMatch.tap()
+        confirm("Übernehmen", in: app)
+        pay(app)
+        XCTAssertTrue(app.buttons["give.100.00"].waitForExistence(timeout: 20))
+        app.buttons["give.100.00"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["change.pieces"].firstMatch.waitForExistence(timeout: 10))
+        shoot("79b-laden-rueckgeld")
+        app.buttons["pay.confirm"].tap()
+        XCTAssertTrue(app.buttons["print.voucher"].waitForExistence(timeout: 30))
+        shoot("79c-laden-gutschein")
+        reach(app.buttons["done.next"], in: app)
+        app.buttons["done.next"].tap()
+
+        // Kaufzettel schreiben und gleich kassieren
+        press("Kaufzettel", in: app)
+        openSheet(tapping: app.buttons["floatingAction"].firstMatch, in: app)
+        write("412003\n", into: "Artikel, Barcode oder Seriennummer", in: app)
+        XCTAssertTrue(app.descendants(matching: .any)["basket.sum"].firstMatch.waitForExistence(timeout: 20))
+        shoot("79d-laden-kaufzettel")
+        confirm("Sichern", in: app)
+        XCTAssertTrue(app.buttons["Kaufzettel drucken"].waitForExistence(timeout: 30))
+        confirm("Fertig", in: app)
+        let take = app.buttons["slip.pay"].firstMatch
+        XCTAssertTrue(take.waitForExistence(timeout: 20))
+        take.tap()
+        XCTAssertTrue(app.buttons["line.412003"].waitForExistence(timeout: 20))
+
+        // Der Gutschein deckt alles; es bleibt nichts zu zahlen
+        let code = try await Office(environment["NEXORA_SERVER"]!).lastVoucherCode()
+        pay(app)
+        openSheet(tapping: app.buttons["pay.voucher"].firstMatch, in: app)
+        write(code, into: "Gutscheincode", in: app)
+        confirm("Einlösen", in: app)
+        XCTAssertTrue(text("Es ist nichts mehr zu zahlen", in: app).waitForExistence(timeout: 20))
+        shoot("79e-laden-eingeloest")
+        app.buttons["pay.confirm"].tap()
+        XCTAssertTrue(app.buttons["print.gift"].waitForExistence(timeout: 30))
+        shoot("79f-laden-bon")
+        reach(app.buttons["done.next"], in: app)
+        app.buttons["done.next"].tap()
+        XCTAssertTrue(text("Noch nichts auf dem Bon", in: app).waitForExistence(timeout: 20))
+
+        // Der Kunde kommt ohne Bon wieder: über den Artikel zum Beleg
+        press("Belege", in: app)
+        let purchases = app.buttons["receipts.purchases"].firstMatch
+        reach(purchases, in: app)
+        purchases.tap()
+        XCTAssertTrue(app.header("Kaufnachweis suchen").waitForExistence(timeout: 20))
+        write("Patchkabel\n", into: "Seriennummer, Artikel, Kunde, Datum oder Betrag", in: app)
+        let bought = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Patchkabel'")).firstMatch
+        XCTAssertTrue(bought.waitForExistence(timeout: 20))
+        shoot("79g-laden-kaufnachweis")
+        bought.tap()
+        XCTAssertTrue(app.header("Kaufnachweis suchen").waitForNonExistence(timeout: 20))
+        shoot("79h-laden-beleg")
+    }
+    private func pay(_ app: XCUIApplication) {
+        let cash = app.buttons["Bar"].firstMatch
+        XCTAssertEqual(XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "isEnabled == true"), object: cash)], timeout: 20), .completed, "Bezahlen gesperrt")
+        cash.tap()
+        XCTAssertTrue(app.header("Bezahlen").waitForExistence(timeout: 45))
+    }
+
     func testConcernOfANewCustomer() throws {
         let app = try openCounter()
         openSheet("Anliegen aufnehmen", in: app)

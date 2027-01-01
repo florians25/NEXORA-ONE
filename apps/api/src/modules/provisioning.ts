@@ -18,7 +18,7 @@ export async function createTenant(c: Client, name: string): Promise<string> {
   // Debitoren/Kreditoren folgen der in SKR03/SKR04 üblichen Aufteilung der Personenkonten
   await c.query(
     `INSERT INTO number_range (tenant_id, object, prefix, next_value, max_value) VALUES
-     ($1,'partner','GP-',100001,999999), ($1,'customer','',10001,69999), ($1,'supplier','',70001,99999), ($1,'material','MAT-',1,999999), ($1,'invoice_credit','KO-',100001,999999)`, [tenantId]);
+     ($1,'partner','GP-',100001,999999), ($1,'customer','',10001,69999), ($1,'supplier','',70001,99999), ($1,'material','MAT-',1,999999), ($1,'cash_slip','KZ-',1,999999), ($1,'cash_pickup','AB-',1,999999), ($1,'invoice_credit','KO-',100001,999999)`, [tenantId]);
   for (const [code, label, net, days, percent] of TERMS)
     await c.query("INSERT INTO payment_term (tenant_id, code, name, net_days, discount_days, discount_percent) VALUES ($1,$2,$3,$4,$5,$6)",
       [tenantId, code, label, net, days, percent]);

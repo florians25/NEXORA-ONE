@@ -18,7 +18,7 @@ export interface EditLine extends Line, EditorRow { id?: string; name: string }
 
 /** Positionseditor von Angebot und Auftrag. Die View erreicht ihn über `onLine…` am Controller. */
 export default class SalesLines extends LineEditor<SalesDocument, Line, EditLine> {
-	protected productFilter = "Active eq true";
+	protected productFilter = "Active eq true and ForService eq true";
 
 	/** Eine Zeile zeigt alles Wichtige; der Rest steht in den Details. */
 	protected describe(rows: EditLine[]) {

@@ -418,6 +418,24 @@ const MESSAGES: Record<string, [de: string, en: string]> = {
   CASH_INVOICE_PAID: ["Diese Rechnung ist schon bezahlt oder der Betrag ist zu hoch.", "This invoice is already paid or the amount is too high."],
   CASH_TAX_RATE: ["Diese Position hat eine Steuer, die an der Kasse nicht vorgesehen ist. Bitte eine Rechnung schreiben.", "This item has a tax that the register does not support. Please write an invoice."],
   CASH_LIVE_FIXED: ["Die Kasse ist in Betrieb. Ihre TSE lässt sich nicht mehr wechseln; für eine neue TSE bitte eine neue Kasse anlegen.", "The register is live. Its security device can no longer be changed; please create a new register for a new device."],
+  PRODUCT_USAGE: ["Bitte mindestens eines wählen: Kasse oder Dienstleistung.", "Please choose at least one: register or service."],
+  SHOP_PRICE_PAST: ["Ein Ladenpreis beginnt frühestens heute.", "A shop price starts today at the earliest."],
+  PRODUCT_NOT_SHOP: ["Dieser Artikel ist nicht für die Kasse freigegeben.", "This product is not enabled for the register."],
+  CASH_VOUCHER_UNKNOWN: ["Diesen Gutschein gibt es nicht. Bitte den Code prüfen.", "This voucher does not exist. Please check the code."],
+  CASH_VOUCHER_BLOCKED: ["Dieser Gutschein ist gesperrt.", "This voucher is blocked."],
+  CASH_VOUCHER_EXPIRED: ["Dieser Gutschein ist abgelaufen.", "This voucher has expired."],
+  CASH_VOUCHER_EMPTY: ["Dieser Gutschein ist aufgebraucht.", "This voucher has no balance left."],
+  CASH_VOUCHER_UNUSED: ["Der Betrag ist schon gedeckt. Gutscheine bezahlen Ware, keine neuen Gutscheine.", "The amount is already covered. Vouchers pay for goods, not for new vouchers."],
+  CASH_VOUCHER_USED: ["Mit dem verkauften Gutschein wurde schon bezahlt. Der Beleg lässt sich nicht mehr stornieren.", "The voucher sold has already been used. The receipt can no longer be voided."],
+  CASH_SLIP_SETTLED: ["Dieser Kaufzettel ist schon bezahlt oder verworfen.", "This sales slip has already been paid or discarded."],
+  CASH_PICKUP_DONE: ["Dieser Abholschein ist schon erledigt oder ungültig.", "This pickup slip has already been settled or is void."],
+  CASH_ONE_KIND: ["Ware, Kundenauftrag und Anzahlung bitte getrennt kassieren.", "Please take goods, customer orders and deposits separately."],
+  CASH_ORDER_EMPTY: ["Zu diesem Auftrag kann im Moment nichts ausgegeben oder abgerechnet werden.", "Nothing on this order can be handed out or invoiced right now."],
+  CASH_ORDER_ADVANCE: ["Eine Anzahlung zu diesem Auftrag ist noch offen. Bitte zuerst kassieren.", "A deposit for this order is still open. Please take it first."],
+  CASH_ORDER_SERIAL: ["Seriennummern werden erst bei der Abholung erfasst.", "Serial numbers are recorded at pickup."],
+  CASH_DEPOSIT_TAX: ["Der Auftrag enthält verschiedene Steuersätze. Bitte die Anzahlung als Abschlagsrechnung schreiben.", "The order contains different tax rates. Please write an advance invoice."],
+  CASH_DEPOSIT_HIGH: ["Die Anzahlungen sind höher als der Auftrag.", "The deposits exceed the order total."],
+  CASH_COUNT_SUM: ["Das Zählprotokoll ergibt einen anderen Betrag.", "The counted pieces add up to a different amount."],
   CASH_LIVE_TSE: ["Für den Echtbetrieb fehlt eine TSE. Der eingetragene Zugang ist keiner oder gehört zu einer Test-TSE.", "Live operation needs a technical security device. There is none, or it belongs to a test environment."],
   CASH_LIVE_COMPANY: ["Für den Echtbetrieb fehlen Name, Anschrift oder Steuernummer des Betriebs.", "Live operation needs the company's name, address and tax number."],
   TSE_PIN_REQUIRED: ["Für eine vorhandene TSE wird die Admin-PIN gebraucht.", "An existing security device needs its admin PIN."],
@@ -718,6 +736,9 @@ export function toAppError(error: unknown): AppError {
     case "NX154": return new AppError(409, "CASH_RECEIPT_OPEN");
     case "NX155": return new AppError(409, "CASH_SHIFT_CLOSED");
     case "NX156": return new AppError(409, "CASH_UNBALANCED");
+    // Trigger aus 0126_shop_counter.sql
+    case "NX157": return new AppError(409, "CASH_VOUCHER_EMPTY");
+    case "NX158": return new AppError(409, "CASH_SLIP_SETTLED");
     case "NX126": return new AppError(409, "DOCUMENT_IN_USE");
     // Trigger aus 0011_supply.sql
     case "NX111": return new AppError(409, "STOCK_INSUFFICIENT");

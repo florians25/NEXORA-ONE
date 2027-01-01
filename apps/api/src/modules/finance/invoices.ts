@@ -372,7 +372,7 @@ interface ItemInput {
   quantity: string; unit: string; unitCode?: string; unitPrice: string; discountPercent?: string; netAmount?: string; serviceFrom: string | null; serviceTo: string | null; taxClass?: string; supply?: string;
   tax?: { treatment: string; category: string; rate: string; note: string; rule: string; version: string; reason: string };
 }
-async function insertItem(c: Client, p: Principal, invoiceId: string, partnerId: string, i: ItemInput): Promise<string> {
+export async function insertItem(c: Client, p: Principal, invoiceId: string, partnerId: string, i: ItemInput): Promise<string> {
   const { rows } = await c.query(
     `INSERT INTO invoice_item (tenant_id, invoice_id, partner_id, position, kind, billable_item_id, product_id, cost_center_id, corrects_item_id, deducts_invoice_id, name, description, quantity, unit, unit_code, unit_price, discount_percent, net_amount,
        service_from, service_to, tax_class, supply, treatment, tax_category, tax_rate, tax_note, tax_rule, tax_rules_version, tax_reason)
@@ -381,6 +381,26 @@ async function insertItem(c: Client, p: Principal, invoiceId: string, partnerId:
       i.unitPrice, i.discountPercent ?? "0", i.netAmount ?? lineAmount(i.quantity, i.unitPrice, i.discountPercent ?? "0"), i.serviceFrom, i.serviceTo, i.taxClass ?? "standard", i.supply ?? "service",
       i.tax?.treatment ?? null, i.tax?.category ?? null, i.tax?.rate ?? null, i.tax?.note ?? "", i.tax?.rule ?? "", i.tax?.version ?? "", i.tax?.reason ?? ""]);
   return rows[0].id;
+}
+/** Zieht Abschlagsrechnungen in der Schlussrechnung ab. */
+export async function deductAdvances(c: Client, p: Principal, inv: Pick<InvoiceRow, "id" | "partner_id">, ids: string[]) {
+  let position = await nextPosition(c, inv.id);
+  for (const id of [...new Set(ids)].sort()) {
+    const a = await lockInvoice(c, id, "issued");
+    const taken = (await c.query("SELECT 1 FROM invoice_deduction WHERE advance_id = $1 AND released_at IS NULL UNION ALL SELECT 1 FROM invoice WHERE corrects_id = $1 AND status = 'issued' AND kind = 'cancellation'", [id])).rowCount;
+    if (a.kind !== "advance" || a.partner_id !== inv.partner_id) throw new AppError(409, "REFERENCE_INVALID");
+    if (taken) throw new AppError(409, "INVOICE_ADVANCE_USED");
+    await c.query("INSERT INTO invoice_deduction (tenant_id, invoice_id, advance_id) VALUES ($1,$2,$3)", [p.tenantId, inv.id, id]);
+    // Je Steuergruppe eine Abzugszeile, inzwischen berichtigte Beträge eingeschlossen
+    const groups = (await c.query(
+      `SELECT t.category, t.rate, sum(t.base)::text AS base, (SELECT json_build_object('treatment', x.treatment, 'note', x.tax_note, 'version', x.tax_rules_version) FROM invoice_item x WHERE x.invoice_id = $1 AND x.tax_category = t.category AND x.tax_rate = t.rate LIMIT 1) AS tax
+       FROM invoice_tax t JOIN invoice i ON i.id = t.invoice_id WHERE i.status = 'issued' AND (i.id = $1 OR i.corrects_id = $1) GROUP BY t.category, t.rate ORDER BY t.category, t.rate DESC`, [id])).rows;
+    for (const g of groups.filter((x) => !isZero(x.base)))
+      await insertItem(c, p, inv.id, inv.partner_id, {
+        position: position++, kind: "deduction", deductsInvoiceId: id, name: `Abzug Abschlagsrechnung ${a.number} vom ${day(a.day!)}`, quantity: "-1", unit: "pauschal", unitPrice: g.base, serviceFrom: a.day, serviceTo: a.day,
+        tax: { treatment: g.tax.treatment, category: g.category, rate: g.rate, note: g.tax.note, rule: "INVOICE-FINAL", version: g.tax.version, reason: "" },
+      });
+  }
 }
 const copyTax = (i: ItemRow) => ({ treatment: i.treatment!, category: i.tax_category!, rate: i.tax_rate!, note: i.tax_note, rule: i.tax_rule, version: i.tax_rules_version, reason: i.tax_reason });
 
@@ -650,23 +670,7 @@ export function invoiceRoutes(app: FastifyInstance, { db, config }: { db: Databa
     const p = requirePrincipal(req);
     return change(p, idOf(req), req.headers["if-match"], async (c, inv) => {
       if (inv.kind !== "final") throw new AppError(409, "INVOICE_NOT_FINAL");
-      let position = await nextPosition(c, inv.id);
-      for (const id of [...new Set((req.body as { advanceIds: string[] }).advanceIds)].sort()) {
-        const a = await lockInvoice(c, id, "issued");
-        const taken = (await c.query("SELECT 1 FROM invoice_deduction WHERE advance_id = $1 AND released_at IS NULL UNION ALL SELECT 1 FROM invoice WHERE corrects_id = $1 AND status = 'issued' AND kind = 'cancellation'", [id])).rowCount;
-        if (a.kind !== "advance" || a.partner_id !== inv.partner_id) throw new AppError(409, "REFERENCE_INVALID");
-        if (taken) throw new AppError(409, "INVOICE_ADVANCE_USED");
-        await c.query("INSERT INTO invoice_deduction (tenant_id, invoice_id, advance_id) VALUES ($1,$2,$3)", [p.tenantId, inv.id, id]);
-        // Je Steuergruppe eine Abzugszeile, inzwischen berichtigte Beträge eingeschlossen
-        const groups = (await c.query(
-          `SELECT t.category, t.rate, sum(t.base)::text AS base, (SELECT json_build_object('treatment', x.treatment, 'note', x.tax_note, 'version', x.tax_rules_version) FROM invoice_item x WHERE x.invoice_id = $1 AND x.tax_category = t.category AND x.tax_rate = t.rate LIMIT 1) AS tax
-           FROM invoice_tax t JOIN invoice i ON i.id = t.invoice_id WHERE i.status = 'issued' AND (i.id = $1 OR i.corrects_id = $1) GROUP BY t.category, t.rate ORDER BY t.category, t.rate DESC`, [id])).rows;
-        for (const g of groups.filter((x) => !isZero(x.base)))
-          await insertItem(c, p, inv.id, inv.partner_id, {
-            position: position++, kind: "deduction", deductsInvoiceId: id, name: `Abzug Abschlagsrechnung ${a.number} vom ${day(a.day!)}`, quantity: "-1", unit: "pauschal", unitPrice: g.base, serviceFrom: a.day, serviceTo: a.day,
-            tax: { treatment: g.tax.treatment, category: g.category, rate: g.rate, note: g.tax.note, rule: "INVOICE-FINAL", version: g.tax.version, reason: "" },
-          });
-      }
+      await deductAdvances(c, p, inv, (req.body as { advanceIds: string[] }).advanceIds);
     });
   });
 

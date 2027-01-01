@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { CASH_MOVEMENTS, type CashMovement } from "@nexora/domain";
+import { CASH_MOVEMENTS, DENOMINATIONS, type CashMovement } from "@nexora/domain";
 import type { FastifyInstance } from "fastify";
 import type { Config } from "../../config.ts";
 import { audit, type Client, type Database, type Principal } from "../../db.ts";
@@ -11,9 +11,10 @@ import { assertTaxPeriod, smallBusinessOn } from "../finance/invoices.ts";
 import { loadIssuer } from "../letterhead.ts";
 import { CUSTOMER_BODY } from "../repair/intake.ts";
 import { assertVersion, day as dayType, idOf, idParams, paged, pageQuery, pageSql, uuid } from "../rest.ts";
-import { shopPrice } from "./price.ts";
+import { shopOffer } from "./price.ts";
 import { quantitySchema, serialsSchema } from "../supply/core.ts";
 import { announce, beginReceipt, lockRegister, openShift, requireShift, targetOf, viewReceipt } from "./core.ts";
+import { deskRoutes } from "./desk.ts";
 import { cashExport } from "./export.ts";
 import { cashReport, checkPin, hasPin, mailReceipt, setPin } from "./extras.ts";
 import { bonPdf, bonView, escPos, receiptBon, shiftBon, type Bon } from "./print.ts";
@@ -126,9 +127,9 @@ export async function cashPlugin(app: FastifyInstance, { db, config, odata }: { 
     return db.asPrincipal(p, (c) => view(c, id));
   });
   app.post("/api/v1/cash/registers/:id/close", {
-    config: sellRight, schema: { tags, summary: "Bargeld zählen und Kassentag abschließen (Z-Bon)", params: idParams, body: { type: "object", additionalProperties: false, required: ["counted"], properties: { counted: { type: "string", pattern: "^\\d{1,10}(\\.\\d{1,2})?$" }, note: string(500) } } },
+    config: sellRight, schema: { tags, summary: "Bargeld zählen und Kassentag abschließen (Z-Bon)", params: idParams, body: { type: "object", additionalProperties: false, required: ["counted"], properties: { counted: { type: "string", pattern: "^\\d{1,10}(\\.\\d{1,2})?$" }, note: string(500), denominations: { type: "object", description: "Zählprotokoll: Stück je Münze und Schein, Schlüssel ist der Wert in Cent", additionalProperties: false, properties: Object.fromEntries(DENOMINATIONS.map((v) => [v, { type: "integer", minimum: 0, maximum: 100_000 }])) } } } },
   }, async (req) => {
-    const p = staff(req), b = req.body as { counted: string; note?: string }, shiftId = await closeRegister(db, config, p, idOf(req), { counted: b.counted, note: b.note ?? "" });
+    const p = staff(req), b = req.body as { counted: string; note?: string; denominations?: Record<string, number> }, shiftId = await closeRegister(db, config, p, idOf(req), { counted: b.counted, note: b.note ?? "", ...(b.denominations ? { denominations: b.denominations } : {}) });
     return db.asPrincipal(p, (c) => viewShift(c, shiftId));
   });
   app.get("/api/v1/cash/registers/:id/shifts", { config: sellRight, schema: { tags, summary: "Kassentage, neueste zuerst", params: idParams, querystring: pageQuery } }, async (req) => db.asPrincipal(staff(req), async (c) => paged((await c.query(
@@ -143,17 +144,17 @@ export async function cashPlugin(app: FastifyInstance, { db, config, odata }: { 
     const q = textOf(req), group = (req.query as { groupId?: string }).groupId ?? null, on = today(), small = await smallBusinessOn(c, on);
     const rows = (await c.query(
       `SELECT p.id, p.number, p.name, p.unit, p.tax_class, p.sales_price::text, p.tracking, p.stocked, p.gtin, p.group_id, CASE WHEN p.stocked THEN (SELECT available::text FROM stock_product_list s WHERE s.id = p.id) END AS available FROM product p
-       WHERE p.active AND ($1 = '' OR p.gtin = $1 OR p.number ILIKE $2 OR lower(p.previous_number) = lower($1) OR p.name ILIKE $2 OR p.manufacturer_number ILIKE $2) AND ($3::text IS NULL OR coalesce(p.group_id::text, 'none') = $3)
+       WHERE p.active AND p.for_shop AND ($1 = '' OR p.gtin = $1 OR p.number ILIKE $2 OR lower(p.previous_number) = lower($1) OR p.name ILIKE $2 OR p.manufacturer_number ILIKE $2) AND ($3::text IS NULL OR coalesce(p.group_id::text, 'none') = $3)
        ORDER BY CASE WHEN $3::text IS NOT NULL THEN lower(p.name) END, p.gtin = $1 DESC, lower($1) IN (lower(p.number), nullif(lower(p.previous_number), '')) DESC, (SELECT count(*) FROM cash_receipt_line l WHERE l.product_id = p.id AND l.created_at > now() - interval '180 days') DESC, coalesce((SELECT s.available > 0 FROM stock_product_list s WHERE s.id = p.id AND p.stocked), false) DESC, p.stocked, lower(p.name), p.id LIMIT CASE WHEN $3::text IS NULL THEN 40 ELSE 120 END`, [q, like(q), group])).rows;
     const value = [];
     for (const r of rows) {
-      value.push({ id: r.id, number: r.number, name: r.name, unit: r.unit, gtin: r.gtin, groupId: r.group_id, serial: r.tracking === "serial", available: r.available, gross: await shopPrice(c, r, on, small) });
+      value.push({ id: r.id, number: r.number, name: r.name, unit: r.unit, gtin: r.gtin, groupId: r.group_id, serial: r.tracking === "serial", available: r.available, ...await shopOffer(c, r, on, small) });
     }
     return { value };
   }));
   app.get("/api/v1/cash/product-groups", { config: sellRight, schema: { tags, summary: "Warengruppen mit aktiven Artikeln, für die Artikeltasten", description: "ungrouped: Es gibt aktive Artikel ohne Warengruppe." } }, async (req) => db.asPrincipal(staff(req), async (c) => ({
-    value: (await c.query("SELECT g.id, g.name FROM product_group g WHERE g.active AND EXISTS (SELECT 1 FROM product p WHERE p.group_id = g.id AND p.active) ORDER BY lower(g.name), g.id")).rows,
-    ungrouped: (await c.query("SELECT EXISTS (SELECT 1 FROM product WHERE active AND group_id IS NULL) AS some")).rows[0].some as boolean,
+    value: (await c.query("SELECT g.id, g.name FROM product_group g WHERE g.active AND EXISTS (SELECT 1 FROM product p WHERE p.group_id = g.id AND p.active AND p.for_shop) ORDER BY lower(g.name), g.id")).rows,
+    ungrouped: (await c.query("SELECT EXISTS (SELECT 1 FROM product WHERE active AND for_shop AND group_id IS NULL) AS some")).rows[0].some as boolean,
   })));
   app.get("/api/v1/cash/products/:id/serials", { config: sellRight, schema: { tags, summary: "Verfügbare Exemplare eines Artikels", params: idParams } }, async (req) => ({ value: await db.asPrincipal(staff(req), async (c) =>
     (await c.query("SELECT s.number, l.code AS location FROM stock_serial s JOIN stock_location l ON l.id = s.location_id WHERE s.product_id = $1 AND s.state = 'available' AND s.owner_id IS NULL AND s.status = 'in_stock' ORDER BY s.number LIMIT 200", [idOf(req)])).rows) }));
@@ -182,6 +183,13 @@ export async function cashPlugin(app: FastifyInstance, { db, config, odata }: { 
       name: { type: "string", minLength: 1, maxLength: 200, description: "Text auf Bon und Rechnung, bei Artikeln statt der Bezeichnung" }, gross: { ...positive, description: "Preis je Einheit mit Steuer, bei Artikeln statt des Artikelpreises. Belege rechnen von netto; die Vorschau nennt den genauen Betrag." }, taxClass: oneOf(["standard", "reduced"]), unit: string(20) } } },
     discount: { type: "object", additionalProperties: false, properties: { percent, gross: positive }, description: "Nachlass auf den ganzen Verkauf nach den Nachlässen der Positionen: entweder percent oder gross (Betrag mit Steuer)" },
   };
+  const code = { type: "string", minLength: 1, maxLength: 40 } as const, vouchers = { type: "array", maxItems: 10, items: code, description: "einzulösende Gutscheine; ihr Guthaben geht vom Betrag ab" };
+  const shop = {
+    ...cart, vouchers, voucherSales: { type: "array", maxItems: 20, items: positive, description: "neue Gutscheine mit diesen Beträgen; Mehrzweckgutscheine, beim Verkauf ohne Umsatzsteuer" },
+    order: { type: "object", additionalProperties: false, required: ["orderId"], description: "Ware eines Kundenauftrags herausgeben und abrechnen; ohne items alles, was da ist", properties: { orderId: uuid, items: { type: "array", maxItems: 100, items: { type: "object", additionalProperties: false, required: ["salesItemId", "quantity"], properties: { salesItemId: uuid, quantity: quantitySchema, serials: serialsSchema } } } } },
+    deposit: { type: "object", additionalProperties: false, required: ["orderId", "gross"], properties: { orderId: uuid, gross: positive }, description: "Anzahlung auf einen Kundenauftrag" },
+    slipId: { ...uuid, description: "Kaufzettel, der damit bezahlt ist" }, pickup: { type: "boolean", description: "Abholschein ausstellen; ohne Angabe wie auf dem Kaufzettel" }, pickupNote: string(500),
+  };
   app.post("/api/v1/cash/registers/:id/receipts/:receiptId/start", {
     config: { ...sellRight, rateLimit: false as const }, schema: { tags, summary: "Vorgang beginnen, sobald die erste Position erfasst ist", description: "Die Kennung vergibt das Gerät (UUID Version 4). Meldet der TSE den Beginn (§ 2 KassenSichV).", params: both },
   }, async (req, reply) => {
@@ -190,13 +198,13 @@ export async function cashPlugin(app: FastifyInstance, { db, config, odata }: { 
     await announce(db, config, p, receiptId);
     return reply.code(204).send();
   });
-  app.post("/api/v1/cash/preview", { config: sellRight, schema: { tags, summary: "Verkauf durchrechnen, ohne zu buchen", body: { type: "object", additionalProperties: false, required: ["items"], properties: cart } } }, async (req) => previewSale(x, staff(req), { payment: "cash", ...(req.body as Omit<SaleInput, "payment">) }));
+  app.post("/api/v1/cash/preview", { config: sellRight, schema: { tags, summary: "Verkauf durchrechnen, ohne zu buchen", body: { type: "object", additionalProperties: false, properties: { ...shop, registerId: { ...uuid, description: "bestimmt, ob Übungsgutscheine gelten" } } } } }, async (req) => previewSale(x, staff(req), { payment: "cash", ...(req.body as Omit<SaleInput, "payment">) }));
   app.put("/api/v1/cash/registers/:id/receipts/:receiptId/sale", {
-    config: sellRight, schema: { tags, summary: "Verkauf abschließen: Lagerabgang, Rechnung, Zahlung und signierter Beleg", description: "Dieselbe Kennung bucht genau einmal. Im Übungsbetrieb entsteht nur der gekennzeichnete Bon.", params: both, body: { type: "object", additionalProperties: false, required: ["items", "payment"], properties: cart } },
+    config: sellRight, schema: { tags, summary: "Verkauf abschließen: Lagerabgang, Rechnung, Zahlung und signierter Beleg", description: "Dieselbe Kennung bucht genau einmal. Im Übungsbetrieb entsteht nur der gekennzeichnete Bon.", params: both, body: { type: "object", additionalProperties: false, required: ["payment"], properties: shop } },
   }, async (req) => finishSale(x, staff(req), ids(req).id, ids(req).receiptId, req.body as SaleInput));
   app.put("/api/v1/cash/registers/:id/receipts/:receiptId/invoice", {
-    config: sellRight, schema: { tags, summary: "Offene Rechnung an der Kasse bezahlen", params: both, body: { type: "object", additionalProperties: false, required: ["invoiceId", "amount", "payment"], properties: { invoiceId: uuid, amount: positive, payment: method, tendered: positive, card: positive } } },
-  }, async (req) => payInvoice(x, staff(req), ids(req).id, ids(req).receiptId, req.body as { invoiceId: string; amount: string; payment: "cash" | "card"; tendered?: string; card?: string }));
+    config: sellRight, schema: { tags, summary: "Offene Rechnung an der Kasse bezahlen", params: both, body: { type: "object", additionalProperties: false, required: ["invoiceId", "amount", "payment"], properties: { invoiceId: uuid, amount: positive, payment: method, tendered: positive, card: positive, vouchers } } },
+  }, async (req) => payInvoice(x, staff(req), ids(req).id, ids(req).receiptId, req.body as { invoiceId: string; amount: string; payment: "cash" | "card"; tendered?: string; card?: string; vouchers?: string[] }));
   app.put("/api/v1/cash/registers/:id/receipts/:receiptId/movement", {
     config: sellRight, schema: { tags, summary: "Geld einlegen oder entnehmen", params: both, body: { type: "object", additionalProperties: false, required: ["type", "amount"], properties: { type: oneOf(Object.keys(CASH_MOVEMENTS)), amount: positive, note: string(500) } } },
   }, async (req) => { const b = req.body as { type: CashMovement; amount: string; note?: string }; return moveCash(x, staff(req), ids(req).id, ids(req).receiptId, { ...b, note: b.note ?? "" }); });
@@ -206,7 +214,7 @@ export async function cashPlugin(app: FastifyInstance, { db, config, odata }: { 
   app.put("/api/v1/cash/registers/:id/receipts/:receiptId/return", {
     config: sellRight, schema: {
       tags, summary: "Einzelne Positionen zurücknehmen: Rechnungskorrektur, Geld und Ware zurück", description: "Der Verkauf bleibt bestehen; mehrere Rückgaben sind möglich, zusammen nie mehr als verkauft.", params: both,
-      body: { type: "object", additionalProperties: false, required: ["receiptId", "reason", "payment", "items"], properties: { receiptId: uuid, reason: { type: "string", minLength: 1, maxLength: 500 }, goods: oneOf(["available", "defective"]), payment: { ...method, description: "wie das Geld zurückgeht" },
+      body: { type: "object", additionalProperties: false, required: ["receiptId", "reason", "payment", "items"], properties: { receiptId: uuid, reason: { type: "string", minLength: 1, maxLength: 500 }, goods: oneOf(["available", "defective"]), payment: { ...oneOf(["cash", "card", "voucher"]), description: "wie das Geld zurückgeht; voucher = als Gutschein" },
         items: { type: "array", minItems: 1, maxItems: 100, items: { type: "object", additionalProperties: false, required: ["position", "quantity"], properties: { position: { type: "integer", minimum: 1 }, quantity: quantitySchema, serials: serialsSchema } } } } },
     },
   }, async (req) => { const b = req.body as Omit<ReturnInput, "goods"> & { goods?: "available" | "defective" }; return returnItems(x, staff(req), ids(req).id, ids(req).receiptId, { ...b, goods: b.goods ?? "available" }); });
@@ -254,18 +262,20 @@ export async function cashPlugin(app: FastifyInstance, { db, config, odata }: { 
   app.get("/api/v1/cash/receipts/:id", { config: sellRight, schema: { tags, summary: "Beleg", params: idParams } }, async (req) => db.asPrincipal(staff(req), (c) => viewReceipt(c, idOf(req))));
 
   // ── Ausgabe ──
-  const format = { type: "object", additionalProperties: false, properties: { format: { ...oneOf(["json", "pdf", "escpos"]), description: "json = Zeilen für die Anzeige, pdf = 80 mm breit, escpos = Rohdaten für Bondrucker" }, width: { ...oneOf(["80", "58"]), description: "Papierbreite in mm für escpos" }, drawer: oneOf(["0", "1"]), copy: oneOf(["0", "1"]) } } as const;
-  type Format = { format?: "json" | "pdf" | "escpos"; width?: "80" | "58"; drawer?: string; copy?: string };
+  const format = { type: "object", additionalProperties: false, properties: { format: { ...oneOf(["json", "pdf", "escpos"]), description: "json = Zeilen für die Anzeige, pdf = 80 mm breit, escpos = Rohdaten für Bondrucker" }, width: { ...oneOf(["80", "58"]), description: "Papierbreite in mm für escpos" }, drawer: oneOf(["0", "1"]), copy: oneOf(["0", "1"]), gift: { ...oneOf(["0", "1"]), description: "Geschenkbon ohne Preise" } } } as const;
+  type Format = { format?: "json" | "pdf" | "escpos"; width?: "80" | "58"; drawer?: string; copy?: string; gift?: string };
   const output = async (reply: Parameters<typeof sendBlob>[0], b: Bon, f: Format) => f.format === "pdf" ? sendBlob(reply, { name: `${b.title}.pdf`, mime: "application/pdf", content: await bonPdf(b) })
     : f.format === "escpos" ? sendBlob(reply, { name: `${b.title}.bin`, mime: "application/octet-stream", content: escPos(b, f.width === "58" ? 32 : 48, f.drawer === "1") }) : reply.send(bonView(b));
   app.get("/api/v1/cash/receipts/:id/print", { config: sellRight, schema: { tags, summary: "Bon anzeigen, als PDF oder für den Bondrucker", params: idParams, querystring: format } }, async (req, reply) => {
     const p = staff(req), f = req.query as Format;
-    return output(reply, await db.asPrincipal(p, async (c) => { const r = await viewReceipt(c, idOf(req)); if (r.status === "open") throw new AppError(409, "CASH_RECEIPT_OPEN"); return receiptBon(c, p, r, f.copy === "1"); }), f);
+    return output(reply, await db.asPrincipal(p, async (c) => { const r = await viewReceipt(c, idOf(req)); if (r.status === "open") throw new AppError(409, "CASH_RECEIPT_OPEN"); return receiptBon(c, p, r, f.copy === "1", f.gift === "1"); }), f);
   });
   app.get("/api/v1/cash/shifts/:id/print", { config: sellRight, schema: { tags, summary: "Kassenabschluss oder Zwischenstand drucken", params: idParams, querystring: format } }, async (req, reply) => {
     const p = staff(req);
     return output(reply, await db.asPrincipal(p, async (c) => shiftBon(c, p, await viewShift(c, idOf(req)))), req.query as Format);
   });
+
+  deskRoutes(app, { db, odata, staff, cart, format, output });
 
   // ── Prüfdaten ──
   const range = { type: "object", additionalProperties: false, required: ["from", "to"], properties: { from: dayType, to: dayType } } as const;

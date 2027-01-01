@@ -1,5 +1,5 @@
 import { readFile } from "node:fs/promises";
-import { add, CASH_TAXES, cashSummary, isZero, round } from "@nexora/domain";
+import { add, CASH_TAXES, cashSummary, isTaxedCase, isZero, round } from "@nexora/domain";
 import type { Client } from "../../db.ts";
 import { AppError } from "../../errors.ts";
 import { zipFiles } from "../finance/ledger.ts";
@@ -92,7 +92,7 @@ async function addShift(c: Client, s: { id: string; number: number; master: Mast
   const receipts = (await c.query(
     `SELECT x.*, x.gross::text AS gross, o.id AS ref_id, z.number AS ref_shift, z.closed_at AS ref_closed, b.number AS partner_number, i.buyer FROM cash_receipt x LEFT JOIN cash_receipt o ON o.id = coalesce(x.reverses_id, x.returns_id) LEFT JOIN cash_shift z ON z.id = o.shift_id
      LEFT JOIN business_partner b ON b.id = x.partner_id LEFT JOIN invoice i ON i.id = x.invoice_id WHERE x.shift_id = $1 ORDER BY x.number`, [s.id])).rows;
-  const lines = Map.groupBy((await c.query("SELECT l.*, l.quantity::text, l.unit_gross::text, l.net::text, l.tax::text, l.gross::text, coalesce(p.gtin, '') AS gtin, coalesce(g.name, '') AS product_group FROM cash_receipt_line l JOIN cash_receipt r ON r.id = l.receipt_id LEFT JOIN product p ON p.id = l.product_id LEFT JOIN product_group g ON g.id = p.group_id WHERE r.shift_id = $1 ORDER BY r.number, l.position", [s.id])).rows, (l) => l.receipt_id as string);
+  const lines = Map.groupBy((await c.query("SELECT l.*, l.quantity::text, l.unit_gross::text, l.net::text, l.tax::text, l.gross::text, coalesce(p.gtin, '') AS gtin, coalesce(g.name, '') AS product_group, (SELECT v.code FROM cash_voucher v WHERE v.id = l.voucher_id) AS voucher_code FROM cash_receipt_line l JOIN cash_receipt r ON r.id = l.receipt_id LEFT JOIN product p ON p.id = l.product_id LEFT JOIN product_group g ON g.id = p.group_id WHERE r.shift_id = $1 ORDER BY r.number, l.position", [s.id])).rows, (l) => l.receipt_id as string);
   const payments = Map.groupBy((await c.query("SELECT m.receipt_id, m.method, m.amount::text FROM cash_receipt_payment m JOIN cash_receipt r ON r.id = m.receipt_id WHERE r.shift_id = $1 ORDER BY r.number, m.method", [s.id])).rows, (m) => m.receipt_id as string);
   const data = await shiftData(c, s.id), sums = cashSummary(data.lines, data.payments);
 
@@ -105,13 +105,15 @@ async function addShift(c: Client, s: { id: string; number: number; master: Mast
     const taxes = new Map<number, { net: string; tax: string; gross: string }>();
     for (const l of own) {
       const line = { ...id, POS_ZEILE: l.position };
-      put("lines.csv", { ...line, ARTIKELTEXT: l.name, POS_TERMINAL_ID: register.code, GV_TYP: l.business_case, GV_NAME: l.business_case === "Umsatz" ? "" : l.name, INHAUS: false, P_STORNO: false, AGENTUR_ID: 0, ART_NR: l.article, GTIN: l.gtin, WARENGR: l.product_group, MENGE: l.quantity, FAKTOR: 1, EINHEIT: l.unit, STK_BR: l.unit_gross });
+      put("lines.csv", { ...line, ARTIKELTEXT: l.name, POS_TERMINAL_ID: register.code, GV_TYP: l.business_case, GV_NAME: isTaxedCase(l.business_case) ? "" : l.name, GUTSCHEIN_NR: l.voucher_code, INHAUS: false, P_STORNO: false, AGENTUR_ID: 0, ART_NR: l.article, GTIN: l.gtin, WARENGR: l.product_group, MENGE: l.quantity, FAKTOR: 1, EINHEIT: l.unit, STK_BR: l.unit_gross });
       put("lines_vat.csv", { ...line, UST_SCHLUESSEL: l.tax_key, POS_BRUTTO: l.gross, POS_NETTO: l.net, POS_UST: l.tax });
       const t = taxes.get(l.tax_key);
       taxes.set(l.tax_key, { net: add(t?.net ?? "0", l.net), tax: add(t?.tax ?? "0", l.tax), gross: add(t?.gross ?? "0", l.gross) });
     }
     for (const [key, t] of taxes) put("transactions_vat.csv", { ...id, UST_SCHLUESSEL: key, BON_BRUTTO: t.gross, BON_NETTO: t.net, BON_UST: t.tax });
     for (const m of payments.get(r.id) ?? []) put("datapayment.csv", { ...id, ZAHLART_TYP: PAY[m.method]![0], ZAHLART_NAME: PAY[m.method]![1], ZAHLWAEH_CODE: "EUR", ZAHLWAEH_BETRAG: m.amount, BASISWAEH_BETRAG: m.amount });
+    // Ganz mit Gutschein bezahlt oder statt Geld ein Gutschein: Der Beleg nennt ausdrücklich keine Zahlung
+    if (!aborted && !payments.has(r.id)) put("datapayment.csv", { ...id, ZAHLART_TYP: "Keine", ZAHLART_NAME: "Keine", ZAHLWAEH_CODE: "EUR", ZAHLWAEH_BETRAG: "0.00", BASISWAEH_BETRAG: "0.00" });
     if (r.ref_id) put("references.csv", { ...id, REF_TYP: "Transaktion", REF_DATUM: r.ref_closed ?? r.finished_at, REF_Z_KASSE_ID: register.code, REF_Z_NR: r.ref_shift, REF_BON_ID: r.ref_id });
     if (r.invoice_number) put("references.csv", { ...id, REF_TYP: "ExterneRechnung", REF_DATUM: r.finished_at, REF_BON_ID: r.invoice_number });
     put("transactions_tse.csv", {

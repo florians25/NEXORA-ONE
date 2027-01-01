@@ -38,14 +38,15 @@ export async function editProduct(owner: SalesBase, existing?: Row): Promise<str
 		{ name: "PlannedMinutes", group: "mask.stockDetails", label: "sal.plannedMinutes", type: "number", hint: "sal.plannedHint", visible: "!!${r>/labor}" }, { name: "Construction", label: "sal.construction", type: "check", hint: "sal.constructionHint", visible: "!!${r>/labor}" },
 		{ name: "ReverseChargeGoods", label: "sal.reverseCharge", type: "check", hint: "sal.reverseChargeHint", visible: "!!${r>/goods}" },
 		{ name: "Stocked", label: "sal.stocked", type: "check", hint: "sal.stockedHint", visible: "!!${r>/goods}" }, { name: "Tracking", label: "sal.trackingLabel", type: "select", options: ["none", "serial", "batch"].map((key) => ({ key, text: owner.text(`sal.tracking.${key}`) })), visible: "!!${r>/goods} && !!${r>/Stocked}" },
-		{ name: "Manufacturer", label: "sal.manufacturer", visible: "!!${r>/made}" }, { name: "ManufacturerNumber", label: "sal.manufacturerNumber", visible: "!!${r>/made}" }, { name: "Gtin", label: "sal.gtin", visible: "!!${r>/goods}", maxLength: 14 },
+		{ name: "ForShop", group: "sal.usageFlags", label: "sal.forShop", type: "check", hint: "sal.forShopHint" }, { name: "ForService", label: "sal.forService", type: "check", hint: "sal.forServiceHint" },
+		{ name: "Manufacturer", group: "sal.furtherData", label: "sal.manufacturer", visible: "!!${r>/made}" }, { name: "ManufacturerNumber", label: "sal.manufacturerNumber", visible: "!!${r>/made}" }, { name: "Gtin", label: "sal.gtin", visible: "!!${r>/goods}", maxLength: 14 },
 		...(costs ? [{ name: "InternalNote", label: "sal.internalNote", type: "area" as const, maxLength: 5000, hint: "sal.internalNoteHint" }] : []), ...(existing ? [{ name: "Active", label: "sal.active", type: "check" as const, hint: "sal.activeHint" }] : [])
 	];
 	const saved = await openRecord(owner, {
 		title: owner.text(existing ? "sal.product.edit" : "sal.product.create"), saveText: owner.text(existing ? "save" : "create"), fields,
 		data: {
 			...Object.fromEntries(plain.map((k) => [k, existing?.[k] ?? ""])), Type: type, ...shape(type), GroupID: existing?.GroupID ?? "", UnitCode: existing?.UnitCode ?? USUAL_UNIT[type], TaxClass: existing?.TaxClass ?? "standard", SalesPrice: showDecimal(existing?.SalesPrice as string, 2),
-			PurchasePrice: showDecimal(existing?.PurchasePrice as string, 2), PlannedMinutes: String((existing?.PlannedMinutes as number | null) ?? ""), Stocked: existing?.Stocked ?? false, Construction: existing?.Construction ?? false, ReverseChargeGoods: existing?.ReverseChargeGoods ?? false, Tracking: existing?.Tracking ?? "none", InternalNote: existing?.InternalNote ?? "", Active: existing?.Active ?? true
+			PurchasePrice: showDecimal(existing?.PurchasePrice as string, 2), PlannedMinutes: String((existing?.PlannedMinutes as number | null) ?? ""), Stocked: existing?.Stocked ?? false, Construction: existing?.Construction ?? false, ReverseChargeGoods: existing?.ReverseChargeGoods ?? false, Tracking: existing?.Tracking ?? "none", InternalNote: existing?.InternalNote ?? "", ForShop: existing?.ForShop ?? true, ForService: existing?.ForService ?? true, Active: existing?.Active ?? true
 		},
 		changed: (name, model) => {
 			if (name !== "Type") return;
@@ -57,7 +58,7 @@ export async function editProduct(owner: SalesBase, existing?: Row): Promise<str
 			const { goods, labor } = shape(v.Type as string), stocked = goods && !!v.Stocked;
 			const body = {
 				...Object.fromEntries(plain.map((k) => [k, v[k]])), Gtin: goods ? v.Gtin || null : null, Kind: goods ? "goods" : v.Type, MaterialType: goods ? v.Type : "trade", GroupID: v.GroupID || null, UnitCode: v.UnitCode, Unit: UNITS.find(([key]) => key === v.UnitCode)?.[1] ?? existing?.Unit, TaxClass: v.TaxClass, SalesPrice: SalesPrice ?? "0",
-				PlannedMinutes: labor && PlannedMinutes ? whole(PlannedMinutes) ?? 0 : null, Stocked: stocked, Construction: labor && !!v.Construction, ReverseChargeGoods: goods && !!v.ReverseChargeGoods, Tracking: stocked ? v.Tracking : "none", ...(costs ? { PurchasePrice, InternalNote: v.InternalNote } : {}), ...(existing ? { Active: v.Active } : {})
+				PlannedMinutes: labor && PlannedMinutes ? whole(PlannedMinutes) ?? 0 : null, ForShop: !!v.ForShop, ForService: !!v.ForService, Stocked: stocked, Construction: labor && !!v.Construction, ReverseChargeGoods: goods && !!v.ReverseChargeGoods, Tracking: stocked ? v.Tracking : "none", ...(costs ? { PurchasePrice, InternalNote: v.InternalNote } : {}), ...(existing ? { Active: v.Active } : {})
 			};
 			if (existing) await request("PATCH", `${O}/Products(${existing.ID})`, body, { "If-Match": existing["@odata.etag"] });
 			id = existing?.ID ?? (await request<Row>("POST", `${O}/Products`, body)).ID;

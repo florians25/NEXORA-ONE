@@ -22,6 +22,16 @@ async function openRegister(page: Page, code: string) {
   await page.getByRole("button", { name: "Kasse öffnen" }).click();
   await expect(page.locator("#find")).toBeFocused();
 }
+/** Der Drucker des Tests: hebt den Text jedes Papiers auf und meldet sich wie ein geschlossenes Druckfenster */
+const printer = (page: Page) => page.addInitScript(() => {
+  const papers: string[] = []; Object.assign(window, { papers });
+  window.print = () => { papers.push([...document.querySelectorAll(".pos-print .pos-bon > *")].map((x) => x.textContent).join("\n")); setTimeout(() => window.dispatchEvent(new Event("afterprint"))); };
+});
+/** Wartet auf ein Papier und liefert seinen Text */
+const paper = async (page: Page, text: RegExp) => { let found: string | undefined; await expect.poll(async () => { found = (await page.evaluate(() => (window as unknown as { papers: string[] }).papers)).find((x) => text.test(x)); return !!found; }, { message: `Papier ${String(text)}` }).toBe(true); return found!; };
+const scan = async (page: Page, value: string) => { await page.locator("#find").fill(value); await page.keyboard.press("Enter"); };
+const toSale = async (page: Page) => { await page.getByRole("link", { name: "Verkauf", exact: true }).click(); await expect(page.locator("#payCash, #payNone")).toBeVisible(); };
+const next = (page: Page) => page.getByRole("button", { name: "Weiter", exact: true }).click();
 const code = () => `T${Date.now().toString(36).slice(-6)}${Math.floor(Math.random() * 90 + 10)}`.toUpperCase();
 const line = (page: Page, name: string) => page.locator(".pos-lines li").filter({ hasText: name });
 
@@ -55,7 +65,7 @@ test("Verkaufen wie am Tresen: scannen, bar bezahlen, Bon, Storno, Abschluss", a
   await expectClean(page);
   // Gedruckt wird nur der Bon, auf eine Seite in Papierbreite
   await page.evaluate(() => { window.print = () => { document.body.dataset.printed = "1"; }; });
-  await page.getByRole("button", { name: "Bon drucken" }).click();
+  await page.getByRole("button", { name: "Bon drucken", exact: true }).click();
   await expect(page.locator("body")).toHaveAttribute("data-printed", "1");
   await page.emulateMedia({ media: "print" });
   await expect(page.locator(".pos-print .pos-bon")).toBeVisible();
@@ -82,7 +92,6 @@ test("Verkaufen wie am Tresen: scannen, bar bezahlen, Bon, Storno, Abschluss", a
   await expect(page.locator("#inRegister")).toContainText("20,50");
   await expectClean(page);
   await page.locator("#closeDay").click();
-  await page.getByRole("button", { name: /Scheine und Münzen/ }).click();
   await page.getByLabel("20,00 €", { exact: true }).fill("1");
   await expect(page.locator("#difference")).toContainText("-0,50");
   await page.getByLabel(/Erklärung der Differenz/).fill("Münze verloren");
@@ -328,4 +337,311 @@ test("Positionsrabatt, Gesamtrabatt, Kundenanzeige und Bon aufs Handy", async ({
   await free("Neu", "5,00");
   await expect(display.locator(".pos-display-qr")).toHaveCount(0);
   await expect(display.locator(".pos-display-sum")).toContainText("5,00");
+});
+
+test("Gutschein verkaufen, prüfen, einlösen, sperren; Rückgabe als Gutschein und Geschenkbon", async ({ page, context }) => {
+  test.setTimeout(150_000);
+  await printer(page);
+  await signIn(page, "/kasse/");
+  await openRegister(page, code());
+  const dialog = page.getByRole("dialog");
+  await page.locator("#voucherSell").click();
+  await dialog.getByRole("button", { name: "50,00" }).click();
+  await expectClean(page);
+  await dialog.getByRole("button", { name: "Übernehmen" }).click();
+  await expect(line(page, "Gutschein")).toContainText("50,00");
+  await expect(page.locator("#payCash")).toBeEnabled();
+  await page.keyboard.press("F8");
+  // Mit einem Gutschein lässt sich kein Gutschein bezahlen
+  await expect(dialog.locator("#payVoucher")).toHaveCount(0);
+  await dialog.getByRole("button", { name: "Buchen" }).click();
+  const voucher = (/(\d{4} ){3}\d{4}$/m.exec(await paper(page, /50,00/)) ?? [""])[0].replace(/ /g, "");
+  expect(voucher).toMatch(/^\d{16}$/);
+  await next(page);
+
+  // Im Zahlfenster einlösen: Der Rest wird bar bezahlt, das Rückgeld steht in Scheinen und Münzen da
+  const display = await context.newPage();
+  await display.goto("/kasse/#/display");
+  for (let i = 0; i < 2; i++) { await scan(page, "412024"); await expect(page.locator("#find")).toHaveValue(""); }
+  await expect(page.locator(".pos-total strong")).toHaveText(/92,82/);
+  await page.keyboard.press("F8");
+  await dialog.locator("#payVoucher").click();
+  await dialog.locator("#voucherCode").fill(voucher);
+  await page.keyboard.press("Enter");
+  await expect(dialog.locator(".pos-topay")).toContainText("42,82");
+  await expect(dialog.locator(".pos-redeemed")).toContainText("50,00");
+  await expect(display.locator(".pos-display-sum")).toContainText("42,82");
+  await expect(display.locator(".pos-display-sum")).toContainText("−50,00");
+  await dialog.getByRole("group", { name: "Gegeben" }).getByRole("button", { name: "50,00" }).click();
+  await expect(dialog.locator(".pos-due").last()).toContainText("7,18");
+  await expect(dialog.locator(".pos-pieces li")).toHaveText([/1 ×5/, /1 ×2/, /1 ×10/, /1 ×5/, /1 ×2/, /1 ×1/]);
+  await expectClean(page);
+  await dialog.getByRole("button", { name: "Buchen" }).click();
+  await expect(page.locator(".pos-back")).toContainText("7,18");
+  await expect(page.locator(".pos-bon-frame")).toContainText("Restguthaben 0,00");
+  await page.locator("#giftBon").click();
+  expect(await paper(page, /Geschenk/i)).not.toContain("46,41");
+  await expectClean(page);
+  await next(page);
+
+  // Leer ist leer: gescannt sagt die Kasse es sofort
+  await scan(page, voucher);
+  await expect(page.locator(".pos-goods")).toContainText("aufgebraucht");
+
+  // Ein Stück zurück, das Geld als neuer Gutschein
+  await page.getByRole("link", { name: "Belege" }).click();
+  await page.getByRole("row", { name: /42,82/ }).getByRole("button").click();
+  await dialog.getByRole("button", { name: "Rückgabe einzelner Artikel" }).click();
+  await dialog.getByLabel(/Diagnosepauschale/).fill("1");
+  await dialog.getByLabel(/Grund/).fill("Passt nicht");
+  await dialog.getByText("Gutschein", { exact: true }).click();
+  await expectClean(page);
+  await dialog.getByRole("button", { name: "Rückgabe buchen" }).click();
+  const second = (/(\d{4} ){3}\d{4}$/m.exec(await paper(page, /GUTSCHEIN[^]*46,41|Gutschein[^]*46,41/)) ?? [""])[0].replace(/ /g, "");
+  expect(second).not.toBe(voucher);
+  await next(page);
+
+  // Guthaben prüfen, sperren; gesperrt löst ihn niemand ein
+  await page.getByRole("link", { name: "Gutscheine" }).click();
+  await expectClean(page);
+  await page.locator("#balanceCode").fill(second);
+  await page.keyboard.press("Enter");
+  await expect(page.locator("#voucherBalance")).toContainText("46,41");
+  await page.locator("#voucherBlock").click();
+  await dialog.locator("#voucherNote").fill("Verloren gemeldet");
+  await dialog.getByRole("button", { name: "Sperren" }).click();
+  await expect(page.locator(".pos-side")).toContainText("gesperrt");
+  await expectClean(page);
+  await toSale(page);
+  await scan(page, "412024");
+  await expect(page.locator(".pos-total strong")).toHaveText(/46,41/);
+  await page.locator("#voucherRedeem").click();
+  await dialog.locator("#voucherCode").fill(second);
+  await dialog.locator("#voucherTake").click();
+  await expect(dialog).toContainText("gesperrt");
+  expect(problems.get(page)!.splice(0)).toEqual([expect.stringMatching(/^422 .*\/preview$/)]);
+  await dialog.getByRole("button", { name: /Abbrechen|Schließen/ }).first().click();
+  await page.getByRole("link", { name: "Gutscheine" }).click();
+  await page.locator("#balanceCode").fill(second);
+  await page.keyboard.press("Enter");
+  await page.locator("#voucherBlock").click();
+  await dialog.getByRole("button", { name: "Freigeben" }).click();
+  await expect(page.locator(".pos-side")).toContainText("gültig");
+  // Deckt der Gutschein alles, fließt kein Geld
+  await toSale(page);
+  await scan(page, second);
+  await expect(page.locator(".pos-total strong")).toHaveText(/^0,00/);
+  await page.locator("#payNone").click();
+  await dialog.getByRole("button", { name: "Abschließen" }).click();
+  await expect(page.locator(".pos-bon-frame")).toContainText("Gutschein");
+});
+
+test("Verkäuferplatz, Kaufzettel, Kasse und Warenausgabe", async ({ page }) => {
+  test.setTimeout(150_000);
+  await printer(page);
+  await signIn(page, "/kasse/");
+  await openRegister(page, code());
+  const dialog = page.getByRole("dialog");
+  // Auskunft an der Kasse lässt den Bon, wie er ist
+  await page.keyboard.press("F3");
+  await scan(page, "412003");
+  await expect(dialog).toContainText("9,40");
+  await expect(dialog).toContainText("Lagerplatz");
+  await dialog.getByRole("button", { name: /Abbrechen|Schließen/ }).first().click();
+  await expect(page.locator(".pos-lines")).toContainText("Noch nichts auf dem Bon");
+
+  await page.getByRole("link", { name: "Verkäuferplatz" }).click();
+  await expect(page.locator("#makeSlip")).toBeVisible();
+  await expectClean(page);
+  await scan(page, "412003");
+  await dialog.locator("#infoQuantity").fill("2");
+  await expectClean(page);
+  await dialog.getByRole("button", { name: "Auf den Kaufzettel" }).click();
+  await expect(line(page, "Patchkabel")).toContainText("18,80");
+  await expect(page.locator("#makeSlip")).toBeEnabled();
+  await page.keyboard.press("F8");
+  await dialog.locator("#slipName").fill("Frau Sommer");
+  await expectClean(page);
+  await dialog.getByRole("button", { name: "Kaufzettel drucken" }).click();
+  await paper(page, /KAUFZETTEL|Kaufzettel/);
+  await expect(page.locator(".pos-lines")).toContainText("Noch nichts auf dem Kaufzettel");
+
+  // Ändern: zurück an den Verkäuferplatz, derselbe Zettel
+  await page.getByRole("link", { name: "Kaufzettel", exact: true }).click();
+  const row = page.getByRole("row", { name: /Frau Sommer/ }).first(), number = (await row.getByRole("button").textContent())!.trim();
+  await row.getByRole("button").click();
+  await expect(page.locator(".pos-side")).toContainText("Patchkabel");
+  await expectClean(page);
+  await page.locator("#slipEdit").click();
+  await expect(page.locator(".pos-facts")).toContainText(number);
+  await page.locator("#keyMore").click();
+  await expect(page.locator(".pos-total strong")).toHaveText(/28,20/);
+  await page.locator("#makeSlip").click();
+  await dialog.getByText("Ausgabe im Lager").click();
+  await dialog.getByRole("button", { name: "Kaufzettel drucken" }).click();
+  await paper(page, /28,20/);
+
+  // Kasse: gescannter Zettel steht auf dem Bon, der Abholschein kommt mit
+  await toSale(page);
+  await scan(page, number);
+  await expect(line(page, "Patchkabel")).toContainText("28,20");
+  await expect(page.locator(".pos-facts")).toContainText("Ausgabe im Lager");
+  await expect(page.locator("#payCash")).toBeEnabled();
+  await page.keyboard.press("F8");
+  await dialog.getByRole("button", { name: "Buchen" }).click();
+  await expect(page.locator("#pickupBon")).toBeVisible();
+  const pickup = /(\S+) drucken/.exec((await page.locator("#pickupBon").textContent())!)![1]!;
+  await paper(page, new RegExp(pickup));
+  await next(page);
+
+  // Warenausgabe: Der Abholschein gilt genau einmal
+  await scan(page, pickup);
+  await expect(page.getByRole("heading", { name: "Warenausgabe" })).toBeVisible();
+  await expect(page.locator(".pos-side")).toContainText("Patchkabel");
+  await page.locator("#handOut").click();
+  await expect(page.locator(".pos-side")).toContainText("Bitte ausfüllen");
+  await page.locator("#collectedBy").fill("Frau Sommer");
+  await expectClean(page);
+  await page.locator("#handOut").click();
+  await expect(page.locator("#handOut")).toHaveCount(0);
+  await expect(page.locator(".pos-side")).toContainText("ausgegeben");
+
+  // Der Übungsbetrieb verbraucht den Zettel nicht; verworfen lässt er sich nicht mehr kassieren
+  await page.getByRole("link", { name: "Kaufzettel", exact: true }).click();
+  await page.getByRole("row", { name: new RegExp(number) }).getByRole("button").click();
+  await page.locator("#slipCancel").click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Verwerfen" }).click();
+  await expect(page.locator(".pos-side")).toContainText("verworfen");
+  await toSale(page);
+  await scan(page, number);
+  await expect(page.locator(".pos-goods")).toContainText("wurde verworfen");
+  await expect(page.locator(".pos-lines")).toContainText("Noch nichts auf dem Bon");
+  await page.getByRole("link", { name: "Auswertung" }).click();
+  await expect(page.locator("#vouchersOpen")).toBeVisible();
+  await expectClean(page);
+});
+
+test("Für Kunden bestellen: Bestellschein, Anzahlung, Abholung", async ({ page }) => {
+  test.setTimeout(150_000);
+  await printer(page);
+  await signIn(page, "/kasse/");
+  await openRegister(page, code());
+  const dialog = page.getByRole("dialog");
+  await page.getByRole("link", { name: "Verkäuferplatz" }).click();
+  await expect(page.locator("#makeSlip")).toBeVisible();
+  await scan(page, "412005");
+  await dialog.getByRole("button", { name: "Auf den Kaufzettel" }).click();
+  await expect(page.locator("#makeOrder")).toBeEnabled();
+  // Ohne Kunden fragt die Maske danach
+  await page.keyboard.press("F9");
+  await dialog.getByRole("searchbox").fill("Lindental");
+  await page.getByRole("button", { name: "Bäckerei Lindental GmbH übernehmen" }).click();
+  await expect(dialog).toContainText("Bäckerei Lindental GmbH");
+  await dialog.locator("#orderNote").fill("Bitte anrufen");
+  await expectClean(page);
+  await dialog.getByRole("button", { name: "Bestellen und drucken" }).click();
+  await paper(page, /Bestellschein|BESTELLSCHEIN/);
+  const side = page.locator(".pos-side");
+  await expect(side.getByRole("heading", { name: /^Auftrag / })).toBeVisible();
+  const number = (await side.getByRole("heading", { name: /^Auftrag / }).textContent())!.replace("Auftrag ", "");
+  await expectClean(page);
+
+  await page.locator("#orderDeposit").click();
+  await dialog.locator("#depositAmount").fill("5");
+  await expectClean(page);
+  await dialog.getByRole("button", { name: "Kassieren" }).click();
+  await expect(page.locator(".pos-facts")).toContainText(number);
+  await expect(page.locator(".pos-total strong")).toHaveText(/^5,00/);
+  // Ein Artikel kommt zu einer Anzahlung nicht dazu
+  await page.locator(".pos-tiles button").first().click();
+  await expect(page.locator(".pos-lines li")).toHaveCount(1);
+  await page.locator("#payCard").click();
+  await dialog.getByRole("button", { name: "Zahlung ist erfolgt" }).click();
+  await expect(page.locator(".pos-bon-frame")).toContainText("5,00");
+  await next(page);
+
+  // Der Kunde kommt mit dem Bestellschein zurück
+  await scan(page, number);
+  // Im Übungsbetrieb ändert die Anzahlung den Auftrag nicht
+  await expect(side).toContainText("abholbereit");
+  await page.locator("#orderGive").click();
+  await expectClean(page);
+  await dialog.getByRole("button", { name: "Kassieren" }).click();
+  await expect(page.locator(".pos-lines")).toContainText("Wärmeleitpaste");
+  await expect(page.locator("#payCash")).toBeEnabled();
+  await expectClean(page);
+  await page.keyboard.press("F8");
+  await dialog.getByRole("button", { name: "Buchen" }).click();
+  await expect(page.locator(".pos-bon-frame")).toContainText("Wärmeleitpaste");
+  await next(page);
+});
+
+test("Ladenpreise mit Aktion, Auskunft mit Garantie und Alternativen, Kaufnachweis ohne Bon", async ({ page }) => {
+  test.setTimeout(150_000);
+  const own = code(), dialog = page.getByRole("dialog");
+  await signIn(page, "/kasse/");
+  await openRegister(page, own);
+  const berlin = (days: number) => new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Berlin" }).format(new Date(Date.now() + days * 86_400_000));
+  const price = async (article: string, gross: string, from: string, to: string) => {
+    await page.locator("#priceNew").click();
+    await dialog.getByRole("searchbox").fill(article);
+    await dialog.getByRole("button", { name: new RegExp(article) }).click();
+    await dialog.locator("#priceGross").fill(gross);
+    await dialog.locator("#priceFrom").fill(from);
+    await dialog.locator("#priceTo").fill(to);
+    await dialog.locator("#priceNote").fill(own);
+    await dialog.getByRole("button", { name: "Anlegen" }).click();
+  };
+  const row = page.getByRole("row", { name: new RegExp(own) });
+  await page.getByRole("link", { name: "Ladenpreise" }).click();
+  // 99,99 gibt es bei 19 % nicht: Die Maske nennt den Betrag, den die Kasse wirklich berechnet
+  await price("412023", "99,99", berlin(0), berlin(7));
+  await expect(page.getByText(/99,99\s€ ist mit der Umsatzsteuer nicht/)).toBeVisible();
+  await expect(row).toContainText("109,48");
+  await expectClean(page);
+  const gross = /(?:99,98|100,00|100,01)/.exec((await row.textContent())!)![0];
+  // Ein Paket hat keinen eigenen Preis; die Maske zeigt die Absage des Servers
+  await price("412016", "1999,00", berlin(0), "");
+  const refusal = page.getByRole("alertdialog");
+  await expect(refusal).toContainText("Paket");
+  await refusal.getByRole("button").last().click();
+  expect(problems.get(page)!.splice(0)).toEqual([expect.stringMatching(/^422 .*\/prices$/)]);
+  await dialog.getByRole("button", { name: "Abbrechen" }).click();
+  // Geplant und wieder entfernt
+  await price("412009", "35,70", berlin(3), berlin(5));
+  await expect(row).toContainText("geplant");
+  await row.getByRole("button", { name: /Entfernen/ }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Entfernen" }).click();
+  await expect(row).toHaveCount(0);
+
+  await toSale(page);
+  const tile = page.locator(".pos-tiles button").filter({ hasText: "Werkstattarbeit" });
+  await expect(tile).toContainText("Aktion bis");
+  await expect(tile.locator("s")).toContainText("109,48");
+  await page.keyboard.press("F3");
+  await scan(page, "412023");
+  await expect(dialog.locator(".pos-offer")).toContainText("statt 109,48");
+  await expectClean(page);
+  await dialog.getByRole("button", { name: "Auf den Bon" }).click();
+  await expect(line(page, "Werkstattarbeit")).toContainText(gross);
+  await expect(page.locator("#payCard")).toBeEnabled();
+  await page.keyboard.press("F9");
+  await dialog.getByRole("button", { name: "Zahlung ist erfolgt" }).click();
+  await expect(page.locator(".pos-bon-frame")).toContainText("Werkstattarbeit");
+  await next(page);
+  // Nicht vorrätig: Die Auskunft nennt, was stattdessen da ist, und wechselt dorthin
+  await page.keyboard.press("F3");
+  await scan(page, "412021");
+  await expect(dialog).toContainText("Ähnliche Artikel am Lager");
+  await dialog.getByRole("button", { name: /^Display-Einheit 14 Zoll$/ }).click();
+  await expect(page.getByRole("dialog", { name: /^Display-Einheit 14 Zoll$/ })).toContainText("260,61");
+  await dialog.getByRole("button", { name: "Abbrechen" }).click();
+
+  await page.getByRole("link", { name: "Belege" }).click();
+  await page.getByText("Kauf ohne Bon suchen").click();
+  await page.getByRole("searchbox").fill(`${own}-2 Werkstatt`);
+  await page.getByRole("row", { name: /Werkstattarbeit/ }).getByRole("button").click();
+  await expect(page.locator(".pos-bon-frame")).toContainText("Werkstattarbeit");
+  await expect(dialog.getByRole("button", { name: "Stornieren" })).toBeVisible();
+  await expectClean(page);
 });

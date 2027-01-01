@@ -22,7 +22,8 @@ export function DisplayPage() {
       </div>
       <div className="pos-display-sum" aria-live="polite">
         {some(shown.discount) && <p className="pos-display-off"><span>{t("pos.discountTotal")}</span><strong>−{money(shown.discount)}</strong></p>}
-        <p><span>{t("pos.sum")}<Muted>{t("pos.displayTax")}</Muted></span><strong>{shown.total ? money(shown.total) : "…"}</strong></p>
+        {shown.vouchers.length > 0 && <><p className="pos-display-off"><span>{t("pos.sum")}</span><strong>{shown.total ? money(shown.total) : "…"}</strong></p>{shown.vouchers.map((v) => <p key={v.hint} className="pos-display-off"><span>{t("pos.voucherOf", [v.hint])}</span><strong>−{money(v.amount)}</strong></p>)}</>}
+        <p><span>{t(shown.vouchers.length ? "pos.due" : "pos.sum")}<Muted>{t("pos.displayTax")}</Muted></span><strong>{shown.due ? money(shown.due) : "…"}</strong></p>
         {shown.paid && (shown.change ? <p><span>{t("pos.change")}</span><strong>{money(shown.change)}</strong></p> : <p>{t("pos.thanks")}</p>)}
       </div></> : <p className="pos-welcome">{t("pos.welcome")}</p>}
   </main>;

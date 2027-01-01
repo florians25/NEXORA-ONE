@@ -367,6 +367,114 @@ extension IntegrationTests {
         #expect(try await api.cashRegister(register.id).shift == nil)
     }
 
+    /// Ladenalltag im Übungsbetrieb: Gutschein, Kaufzettel, Abholschein, Kundenbestellung mit Anzahlung, Rückgabe als Gutschein, Zählprotokoll
+    @Test func shopFromSlipToVoucher() async throws {
+        let (session, _, _, _) = try await signIn("vertrieb@nordlicht.example"), api = session.api
+        let found = try #require(try await api.cashRegisters().first { $0.code == "DEMO" }), register = found.shift == nil ? try await api.openCashRegister(found.id) : found
+        let cable = try #require(try await api.cashProducts("412003").first)
+        func sell(_ cart: CashCart, given: String? = nil) async throws -> CashReceipt {
+            let due = try await api.cashPreview(try #require(cart.body), at: register.id).payable, tender = CashTender(way: .cash, due: due, given: given ?? "")
+            #expect(tender.isReady)
+            return try await api.send(try #require(CashOrder.sale(cart, at: register.id, by: tender.method, given: tender.tendered, card: tender.cardPart)))
+        }
+        // Artikelauskunft
+        let info = try await api.cashProductInfo(cable.id)
+        #expect(info.number == "412003" && info.forShop && info.product.gross == cable.gross && !info.locations.isEmpty)
+        #expect(try await api.cashScan("412003") == CashHit(type: .product, id: cable.id))
+        await #expect(throws: ServerError.self) { _ = try await api.cashScan("GIBT-ES-NICHT") }
+
+        // Kaufnachweis und Aktion; Preise setzt nur, wer das Recht dazu hat
+        _ = try await api.cashPurchases("412003")
+        if try await api.cashPrices("412005", status: .active).isEmpty {
+            let product = try #require(try await api.cashProducts("412005").first)
+            var offer = CashPriceForm(product)
+            offer.gross = "1,23"
+            let made = try await api.create(offer)
+            #expect(made.status == .active && made.gross == "1.23" && made.validTo == Cash.day(Date()))
+            let now = try await api.cashProductInfo(product.id)
+            #expect(now.gross == "1.23" && now.until == made.validTo && now.regular == product.gross)
+            try await api.end(made)
+        }
+        // Gutschein verkaufen; den Code trägt nur der Ausdruck
+        var cart = CashCart()
+        cart.voucherSales = ["50"]
+        let bought = try await sell(cart, given: "100"), voucher = try #require(bought.soldVouchers.first)
+        #expect(bought.gross == "50.00" && bought.change == "50.00" && voucher.balance == "50.00")
+        let code = try #require(try await api.cashBon(.voucher(voucher.id)).lines.compactMap(\.barcode?.text).compactMap(Cash.voucherCode).first)
+        #expect(try await api.cashScan(code) == CashHit(type: .voucher, id: voucher.id))
+        #expect(try await api.findCashVoucher(code).status == .active)
+        #expect(try await api.cashVoucher(voucher.id).entries?.count == 1)
+        #expect(try await api.cashVouchers(String(code.suffix(4))).contains { $0.id == voucher.id })
+
+        // Kaufzettel schreiben, ändern, scannen, mit Gutschein bezahlen, Ware gegen Abholschein
+        var form = CashSlipForm()
+        form.cart.add(cable.withoutSerial, quantity: 2); form.cart.discount = .percent("10")
+        (form.customerName, form.note, form.hasPickup) = ("Laufkunde", "Rampe", true)
+        let quote = try await api.cashQuote(form.cart), draft = try await api.save(form)
+        #expect(draft.gross == quote.gross && draft.status == .open && draft.items?.count == 1)
+        var change = CashSlipForm(draft, cart: try await api.cashCart(from: draft, isSale: false))
+        change.cart.step(cable.id, by: 1)
+        let slip = try await api.save(change)
+        #expect(slip.id == draft.id && slip.version > draft.version && slip.items?.first?.quantity.hasPrefix("3") == true)
+        // Der alte Stand darf nichts mehr überschreiben
+        await #expect(throws: ServerError.self) { _ = try await api.save(change) }
+        #expect(try await api.cashScan(slip.number) == CashHit(type: .slip, id: slip.id))
+        #expect(try await api.cashSlips(slip.number, status: .open).first?.id == slip.id)
+        #expect(try await api.cashBon(.slip(slip.id)).lines.contains { $0.barcode?.text == slip.number })
+        var paid = try await api.cashCart(from: slip, isSale: true)
+        #expect(paid.slip?.gross == slip.gross && paid.pickup == true && paid.pickupNote == "Rampe")
+        paid.vouchers = [code]
+        let preview = try await api.cashPreview(try #require(paid.body), at: register.id)
+        #expect(preview.gross == slip.gross && preview.redeemed?.first?.balance == "50.00")
+        let local = Cash.redeem([(code, "50.00")], due: preview.gross)
+        #expect(Quantity.decimal(local.due) == Quantity.decimal(preview.payable) && Quantity.decimal(local.used[0].left) == Quantity.decimal(preview.redeemed![0].left))
+        let sale = try await sell(paid), pickup = try #require(sale.pickup)
+        let proof = try #require(try await api.cashPurchases(sale.code).first)
+        #expect(proof.receiptId == sale.id && proof.registerId == register.id && Quantity.decimal(proof.left) == 3)
+        #expect(sale.total == slip.gross && sale.usedVouchers.first?.id == voucher.id)
+        #expect(try await api.cashBon(.gift(sale.id)).lines.allSatisfy { $0.right == nil || $0.right?.contains("€") != true })
+        let waiting = try await api.cashPickup(pickup.id)
+        #expect(waiting.status == .open && waiting.items?.first?.quantity.hasPrefix("3") == true && waiting.note == "Rampe")
+        #expect(try await api.cashBonPDF(.pickup(pickup.id)).starts(with: Data("%PDF".utf8)))
+        let handed = try await api.handOut(waiting, to: "A. Probe", note: "")
+        #expect(handed.status == .done && handed.collectedBy == "A. Probe")
+        await #expect(throws: ServerError.self) { _ = try await api.handOut(waiting, to: "B. Probe", note: "") }
+
+        // Rückgabe als Gutschein
+        var back = CashReturnForm(try await api.cashReceipt(sale.id))
+        back.takeAll()
+        (back.reason, back.payment) = ("Umtausch", .voucher)
+        let returned = try await api.send(try #require(back.order(at: register.id)))
+        #expect(returned.kind == "return" && Quantity.decimal(returned.gross) == 0 && returned.soldVouchers.first.map { Quantity.decimal($0.amount) } == Quantity.decimal(slip.gross))
+
+        // Ware bestellen, anzahlen, abholen
+        var wish = CashOrderForm()
+        wish.cart.add(cable.withoutSerial, quantity: 1)
+        (wish.isNewCustomer, wish.walkIn.lastName, wish.walkIn.phone, wish.hasDate) = (true, "Probe", "040 5550\(Int.random(in: 1000...9999))", true)
+        #expect(wish.isReady)
+        let order = try await api.create(wish)
+        #expect(order.partnerName.contains("Probe") && order.deliveryDate == Cash.day(wish.date) && order.items?.first?.open.hasPrefix("1") == true)
+        #expect(try await api.cashOrders(order.number).first?.id == order.id)
+        #expect(try await api.cashBonPDF(.order(order.id)).starts(with: Data("%PDF".utf8)))
+        cart = CashCart()
+        cart.deposit = order.deposit("1")
+        let advance = try await sell(cart)
+        #expect(advance.gross == "1.00" && advance.orderNumber ?? order.number == order.number)
+        cart = CashCart()
+        cart.order = CashCollectForm(order).cart
+        let goods = try await api.cashPreview(try #require(cart.body), at: register.id)
+        #expect(!goods.others.isEmpty && goods.gross == goods.payable)
+        #expect(try await sell(cart).kind == "sale")
+
+        // Verkäufer und ausstehende Gutscheine in der Auswertung, Abschluss mit Zählprotokoll
+        let today = Workspace.testDay(), report = try await api.cashReport(register.id, from: today, to: today)
+        #expect(report.vouchers.map { $0.count > 0 } == true && report.sellers != nil)
+        let shift = try await api.cashShift(try #require(try await api.cashRegister(register.id).shift).id), pieces = Dictionary(uniqueKeysWithValues: Cash.changePieces(shift.expected).map { ($0.value, $0.count) })
+        #expect(Quantity.decimal(Cash.counted(pieces)) == Quantity.decimal(shift.expected))
+        await #expect(throws: ServerError.self) { _ = try await api.closeCashRegister(register.id, counted: "1", note: "Test", pieces: pieces) }
+        #expect(try await api.closeCashRegister(register.id, counted: Cash.counted(pieces), note: "", pieces: pieces).counted == shift.expected)
+    }
+
     /// Laden: Kunde finden, seine Lage sehen, verkaufen mit verlorener Antwort, Anliegen aufnehmen, Etikett drucken
     @Test func counterFromSearchToSale() async throws {
         let (session, engine, http, _) = try await signIn("inhaber@nordlicht.example"), api = session.api

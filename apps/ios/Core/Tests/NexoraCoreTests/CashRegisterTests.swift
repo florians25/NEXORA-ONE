@@ -10,7 +10,7 @@ private let receipt: JSONValue = ["id": "00000000-0000-4000-8000-0000000000d1", 
     @Test func moneyIsReadAndCountedExactly() {
         #expect(Cash.amount("20,5") == "20.5" && Cash.amount("0") == nil && Cash.amount("0", zero: true) == "0.00" && Cash.amount("-1", zero: true) == nil && Cash.amount("1,234") == nil)
         #expect(Cash.change(given: "20", due: "18.80") == "1.2" && Cash.change(given: "18,80", due: "18.80") == "0" && Cash.change(given: "18,79", due: "18.80") == nil && Cash.change(given: "zwanzig", due: "1") == nil)
-        #expect(Cash.suggestions(for: "18.80") == ["20", "50", "100"] && Cash.suggestions(for: "65.21") == ["70", "80", "100"] && Cash.suggestions(for: "0").isEmpty)
+        #expect(Cash.suggestions(for: "18.80") == ["18.80", "20.00", "50.00", "100.00", "200.00"] && Cash.suggestions(for: "65.21") == ["65.21", "70.00", "80.00", "100.00", "200.00"] && Cash.suggestions(for: "0").isEmpty)
         #expect(Cash.difference(counted: "19,5", expected: "20.50") == "-1" && Cash.difference(counted: "", expected: "1") == nil)
     }
 

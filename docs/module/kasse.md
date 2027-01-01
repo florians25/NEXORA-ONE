@@ -20,6 +20,19 @@ Registrierkasse für den Laden: am PC im Browser und auf dem iPad. **Noch nie mi
 - **Preisetiketten** aus Artikel und Bestand, siehe [Einkauf und Lager](einkauf-und-lager.md).
 - **Prüfung**: Kassendaten nach DSFinV-K 2.4 als ZIP und Prüfdaten der TSE (TAR) unter „Einrichtung“.
 
+## Ladenalltag
+
+Kasse, Verkäuferplatz und Warenausgabe arbeiten mit denselben Vorgängen, egal ob im DOS-Programm, in der Web-Kasse oder in der App.
+
+- **Verkäuferplatz**: Preis, Bestand je Lagerplatz, erwartete Lieferung, Garantie und Alternativen aus derselben Warengruppe nachsehen; größere Einkäufe als **Kaufzettel** drucken. Der Kunde bezahlt damit an der Kasse. Gerechnet wird beim Bezahlen neu; weicht die Summe ab, sagt es die Kasse.
+- **Abholschein**: bezahlte Ware gibt das Lager gegen den Schein heraus. Das Lager ist schon mit dem Verkauf abgebucht, der Schein hält nur die Übergabe fest.
+- **Kundenbestellung** mit Anzahlung: wird ein Kundenauftrag mit Reservierung und Bestellvorschlag; bei Abholung rechnet die Kasse die Anzahlung an. Eine Anzahlung geht nur, wenn der Auftrag einen einzigen Steuersatz hat.
+- **Gutscheine** verkaufen, auch in Teilbeträgen einlösen, Guthaben prüfen, sperren; eine Rückgabe kann als Gutschein ausgezahlt werden. Es gibt nur Mehrzweckgutscheine. Der ganze Code steht nur auf dem Ausdruck; jeder Druck wird protokolliert.
+- **Ladenpreise und Aktionen**: Endpreis je Artikel ab einem Tag, mit Enddatum als Aktion. Eine Aktion geht dem dauerhaften Ladenpreis vor; ein besserer eigener Preis des Kunden bleibt. Ein begonnener Preis ist unveränderlich, nur sein Ende lässt sich setzen (Recht `sales.write`).
+- **Kaufnachweis** ohne Bon über Seriennummer, Artikel, Kunde, Datum oder Betrag, mit Ende der Herstellergarantie laut Artikelstamm.
+- **Zählprotokoll** nach Scheinen und Münzen beim Abschluss.
+- **Artikel für Kasse oder Dienstleistung**: Zwei Kennzeichen am Artikel steuern, wo er angeboten wird; beides zugleich ist der Normalfall.
+
 ## Aufruf
 
 - Am PC unter `/kasse/` oder über „Kasse“ im Menü „Kunden und Vertrieb“. Jedes Gerät merkt sich seine Kasse. F8 heißt bar, F9 Karte.
@@ -58,11 +71,12 @@ Bis dahin läuft der Übungsbetrieb: Er bucht nichts, und jeder Bon trägt „Ü
 
 ## Technik
 
-Migration `0111`: Rückgabe, eigener QR-Code, Bonversand, PIN. Migration `0100`: `cash_register`, `cash_shift`, `cash_receipt`, `cash_receipt_line`, `cash_receipt_payment`; `payment` erhält `cash_receipt_id` und `money`. Server in `modules/cash/`, Oberfläche in `apps/pos`. Entscheidung: [ADR 0010](../adr/0010-kasse-mit-cloud-tse.md).
+Migration `0127`: `shop_price`. Migration `0126`: `cash_voucher`, `cash_voucher_entry`, `cash_slip`, `cash_slip_item`, `cash_pickup`, Kennzeichen am Artikel. Migration `0111`: Rückgabe, eigener QR-Code, Bonversand, PIN. Migration `0100`: `cash_register`, `cash_shift`, `cash_receipt`, `cash_receipt_line`, `cash_receipt_payment`; `payment` erhält `cash_receipt_id` und `money`. Server in `modules/cash/`, Oberfläche in `apps/pos`. Entscheidung: [ADR 0010](../adr/0010-kasse-mit-cloud-tse.md).
 
 ## Tests
 
 - `apps/api/test/cash.test.ts`: Übung und Echtbetrieb, Rückgeld, Wiederholung, Storno, Abschluss, Ausfall der TSE, DSFinV-K, Rechte. Die TSE ist ein Ersatzserver (`tse-double.ts`).
+- `apps/api/test/cash-shop.test.ts`: Gutscheine, Kaufzettel, Abholschein, Kundenbestellung mit Anzahlung, Ladenpreise, Kaufnachweis, Zählprotokoll, Kassendaten.
 - `apps/api/test/pos-gateway.test.ts`: eigener Dienst, Freigabeliste, Sitzungen. `packages/domain/test/cash.test.ts`: Steueraufteilung und Summen.
 - `tests/e2e/pos.spec.ts`: Verkauf bis Abschluss im Browser mit axe.
 
@@ -70,4 +84,4 @@ Migration `0111`: Rückgabe, eigener QR-Code, Bonversand, PIN. Migration `0100`:
 
 - Echte TSE, Bondrucker, Kassenlade, Scanner und Prüfung der DSFinV-K mit der Prüfsoftware der Finanzverwaltung (IDEA/AmadeusVerify).
 - Wird eine Kasse stillgelegt, muss der Betrieb die TSE bei fiskaly selbst außer Betrieb nehmen und die Abmeldung ans Finanzamt schicken.
-- Gutscheine, Pfand, Trinkgeld und Kassen ohne Verbindung sind nicht vorgesehen.
+- Pfand, Trinkgeld, Einzweckgutscheine, Rücknahme von Altgeräten und Kassen ohne Verbindung sind nicht vorgesehen.

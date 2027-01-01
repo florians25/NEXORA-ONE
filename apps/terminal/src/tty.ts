@@ -3,7 +3,7 @@ import { parseKeys, type Key } from "./keys.ts";
 import { COLORS, type Color, type Screen } from "./screen.ts";
 
 // Die 16 Farben von damals als feste Farbwerte; so sieht es in jedem Terminal gleich aus
-export const RGB: Record<Color, [number, number, number]> = { black: [0, 0, 0], blue: [0, 0, 128], green: [0, 130, 0], cyan: [0, 118, 122], red: [170, 0, 0], magenta: [170, 0, 170], brown: [170, 85, 0], light: [192, 192, 192], gray: [85, 85, 85], lightblue: [85, 85, 255], lightgreen: [85, 255, 85], lightcyan: [85, 255, 255], lightred: [255, 120, 120], pink: [255, 85, 255], yellow: [255, 255, 85], white: [255, 255, 255] };
+export const RGB: Record<Color, [number, number, number]> = { amber: [232, 150, 20], bright: [255, 190, 70], black: [0, 0, 0], blue: [0, 0, 128], green: [0, 130, 0], cyan: [0, 118, 122], red: [170, 0, 0], magenta: [170, 0, 170], brown: [170, 85, 0], light: [192, 192, 192], gray: [85, 85, 85], lightblue: [85, 85, 255], lightgreen: [85, 255, 85], lightcyan: [85, 255, 255], lightred: [255, 120, 120], pink: [255, 85, 255], yellow: [255, 255, 85], white: [255, 255, 255] };
 const ESC = "\x1b[", FG = Object.fromEntries(COLORS.map((c) => [c, `38;2;${RGB[c].join(";")}`])), BG = Object.fromEntries(COLORS.map((c) => [c, `48;2;${RGB[c].join(";")}`]));
 
 /** Schreibt nur, was sich gegenüber dem letzten Bild geändert hat – sonst flackert die Windows-Konsole */

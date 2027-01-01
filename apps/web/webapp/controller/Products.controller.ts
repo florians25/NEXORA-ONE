@@ -48,6 +48,7 @@ export default class Products extends SalesList {
 				{ key: "group", label: "sal.group", kind: "multi", path: "GroupID", options: () => this.pickList("ProductGroups") },
 				...(buying ? [{ key: "supplier", label: "sal.mainSupplier", kind: "multi" as const, path: "MainSupplierID", options: async () => (await this.rows("BusinessPartners?$select=ID,Name&$filter=IsSupplier eq true&$orderby=Name&$top=500")).map((b) => ({ key: b.ID, text: b.Name as string })) }] : []),
 				{ key: "missing", label: "sal.missing", kind: "select", options: this.all(missing.map((key) => ({ key, text: this.text(`sal.missing.${key}`) }))), initial: "all", filter: ([v]) => (missing.includes(v) ? new Filter(v, FilterOperator.EQ, true) : undefined) },
+				{ key: "usage", label: "sal.usageFlags", kind: "select", initial: "all", options: this.all(["shop", "service"].map((key) => ({ key, text: this.text(`sal.usage.in.${key}`) }))), filter: ([v]) => (v === "shop" || v === "service" ? new Filter(v === "shop" ? "ForShop" : "ForService", FilterOperator.EQ, true) : undefined) },
 				{ key: "state", label: "status", kind: "select", initial: "active", options: [{ key: "active", text: this.text("sal.active") }, { key: "inactive", text: this.text("sal.inactive") }, { key: "all", text: this.text("status.all") }], filter: ([v]) => (v === "all" ? undefined : new Filter("Active", FilterOperator.EQ, v === "active")) },
 				...customFields(this, "item")
 			],

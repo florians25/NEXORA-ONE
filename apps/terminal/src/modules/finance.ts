@@ -8,7 +8,7 @@ import { openList } from "../list.ts";
 import { notes, openRecord, upNext, type RecordView } from "../record.ts";
 import { S } from "../screen.ts";
 import { confirmed } from "../start.ts";
-import { address, ask, ifMatch, mailed, positions, reason, todayField } from "./common.ts";
+import { address, ask, ifMatch, mailed, partnerAddress, positions, reason, todayField } from "./common.ts";
 import { open, register } from "./open.ts";
 import { related } from "./flow.ts";
 import { newClaim } from "./supply.ts";
@@ -52,8 +52,9 @@ const paper = (i: Invoice): Paper => {
       { sums: [...(Number(i.totals.discount) ? [{ label: "Summe Positionen", value: money(i.totals.lineTotal) }, { label: Number(i.discountPercent) ? `Rabatt ${amount(i.discountPercent)} %` : "Rabatt", value: `-${money(i.totals.discount)}` }] : []), ...(small ? [] : [{ label: "Netto EUR", value: money(i.totals.net), parted: Boolean(Number(i.totals.discount)) }, ...i.totals.groups.map((g) => ({ label: `MwSt. ${amount(g.rate)} % auf ${money(g.base)}`, value: money(g.tax) }))]), { label: i.totals.gross.startsWith("-") ? "GUTSCHRIFT EUR" : issued && !rest && Number(i.totals.gross) && !["card", "cash"].includes(i.paymentMethod) ? "ZU ZAHLEN EUR" : "GESAMT EUR", value: money(i.totals.gross), strong: true }, ...(rest ? [{ label: "bereits bezahlt", value: `-${money(received)}` }, { label: "REST EUR", value: money(rest), strong: true }] : [])] },
       ...(paid ? [{ note: "BETRAG DANKEND ERHALTEN" }] : []),
       ...i.advances.map((a) => ({ text: `Abgezogene Abschlagsrechnung ${str(a.number)} vom ${day(a.date)}: Entgelt ${money(a.net)}, MwSt. ${money(a.tax)} EUR` })), ...i.notes.map((n) => ({ text: typeof n === "string" ? n : n.text })),
-      ...(issued ? [{ blank: 1 }, due(i, rest), ...(transfer ? [{ blank: 1 }, { facts: ([["Empfänger", i.seller.holder || i.seller.name], ["IBAN", str(i.seller.iban).replace(/(.{4})(?=.)/g, "$1 ")], ["BIC, Bank", [i.seller.bic, i.seller.bankName].filter(Boolean).join(", ")], ["Verwendungszweck", i.number]] as [string, string][]).filter(([, v]) => v) }] : [])] : []),
-      ...(i.closing ? [{ blank: 1 }, { text: i.closing }] : [])],
+      ...(issued ? [{ blank: 1 }, due(i, rest)] : []),
+      ...(i.closing ? [{ blank: 1 }, { text: i.closing }] : []),
+      ...(transfer && !paid ? [{ tear: "ZAHLUNGSABSCHNITT", facts: [["Empfänger", i.seller.holder || i.seller.name], ["IBAN", str(i.seller.iban).replace(/(.{4})(?=.)/g, "$1 ")], ["BIC", str(i.seller.bic)], ["Bank", str(i.seller.bankName)], ["Betrag EUR", money(rest || i.totals.gross)], ["Zahlbar bis", day(i.dueOn)], ["Verwendung", i.number]] as [string, string][] }] : [])],
     footer: [i.seller.taxNumber && `Steuernummer ${i.seller.taxNumber}`, i.seller.vatId && `USt-IdNr. ${i.seller.vatId}`, i.seller.legalFooter].filter(Boolean).join(" - "),
   };
 };
@@ -94,6 +95,16 @@ interface Item { id: string; side: string; number: string; partnerId: string; pa
 type Due = Pick<Item, "id" | "number" | "partnerId" | "partnerName" | "open">;
 async function pay(app: App, i: Due): Promise<boolean> {
   return ask(app, null, `Zahlung zu ${i.number}, ${i.partnerName}`, [todayField("paidOn", "Zahltag"), { key: "amount", label: "Betrag EUR", kind: "number", required: true, value: i.open, help: `Offen sind ${money(i.open)} EUR.` }, { key: "reference", label: "Verwendungszweck", max: 200, value: i.number }], "Zahlung gebucht.", (v) => app.api.call("POST", "/api/v1/finance/payments", { partnerId: i.partnerId, paidOn: v.paidOn, amount: str(v.amount), reference: v.reference, allocations: [{ openItemId: i.id, amount: str(v.amount) }] }), "Buchen");
+}
+/** Kontoauszug des Kunden: was offen ist, mit Fälligkeit und laufender Summe */
+export async function statement(app: App, partnerId: string, number: string): Promise<Paper> {
+  const [items, to] = await Promise.all([app.api.get<{ value: Item[] }>(`/api/v1/finance/open-items?side=receivable&partnerId=${partnerId}`), partnerAddress(app, partnerId)]), rows = items.value, total = (x: Item[]) => money(x.reduce((n, i) => add(n, i.open), "0.00")), late = rows.filter((i) => i.daysOverdue > 0);
+  return {
+    title: "Kontoauszug", number, address: to, refs: [["Kunden-Nr.", number], ["Stand", day(today())], ["Posten", String(rows.length)]],
+    blocks: [{ text: "Nach unseren Büchern sind zum genannten Tag folgende Posten offen." }, { blank: 1 },
+      { carry: true, table: [{ title: "Beleg", width: 9 }, { title: "Vom", width: 10 }, { title: "Fällig", width: 10 }, { title: "Tage", width: 1, grow: true }, { title: "Betrag", width: 12, right: true }, { title: "Offen EUR", width: 12, right: true }], rows: rows.map((i) => ({ cells: [i.number, day(i.date), day(i.dueOn), i.daysOverdue > 0 ? `${i.daysOverdue} Tage überfällig` : "", money(i.amount), money(i.open)], amount: i.open })), empty: "Keine offenen Posten" },
+      { sums: [...(late.length ? [{ label: "davon überfällig", value: total(late) }] : []), { label: "SALDO EUR", value: total(rows), strong: true }] }, { text: "Zahlungen der letzten Tage sind möglicherweise noch nicht berücksichtigt." }],
+  };
 }
 export async function openItems(app: App) {
   let key = "", all: Item[] = [];

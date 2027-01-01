@@ -12,10 +12,18 @@ import type { NewCustomer } from "../repair/intake.ts";
 import { settleOrder } from "../sales/documents.ts";
 import { returnDelivery } from "../supply/deliveries.ts";
 import { abortReceipt, assertCash, beginReceipt, finishReceipt, journal, lockRegister, requireShift, sign, viewReceipt, type LineInput, type Method, type ReceiptRow, type Register, type Shift } from "./core.ts";
+import { depositInvoice, orderInvoice, type OrderSale } from "./orders.ts";
+import { createPickup, cancelPickup, lockSlip, settleSlip } from "./slips.ts";
+import { bookVoucher, issueVoucher, planRedemption, postVoucherSale, redeemedLine, soldLine, type Redeemed } from "./vouchers.ts";
 
 // Verkaufen, Rechnung kassieren, stornieren, Geld einlegen und entnehmen
 
-export interface SaleInput { partnerId?: string; customer?: NewCustomer; items: Item[]; discount?: SaleDiscount; payment: Method; tendered?: string; card?: string }
+export interface SaleInput {
+  partnerId?: string; customer?: NewCustomer; items?: Item[]; discount?: SaleDiscount; payment: Method; tendered?: string; card?: string;
+  /** Ware eines Kundenauftrags herausgeben und abrechnen */ order?: OrderSale; /** Anzahlung auf einen Kundenauftrag */ deposit?: { orderId: string; gross: string };
+  /** einzulösende Gutscheine */ vouchers?: string[]; /** Beträge neuer Gutscheine */ voucherSales?: string[];
+  /** Kaufzettel vom Verkäuferplatz */ slipId?: string; /** Die Ware gibt die Warenausgabe gegen Abholschein heraus */ pickup?: boolean; pickupNote?: string;
+}
 interface Paid { payment: Method; tendered?: string; /** Teil, der bei Barzahlung am Kartengerät bezahlt wird */ card?: string }
 interface Context { db: Database; config: Config; odata: ODataService }
 
@@ -31,32 +39,54 @@ const discountOf = (lines: LineInput[]) => add("0.00", ...lines.map((l) => l.dis
 /** Positionen mit Steuer aus der Rechnung: Bon und Rechnung stimmen dadurch immer überein. */
 function linesOf(v: Awaited<ReturnType<typeof viewInvoice>>, before: (string | null)[] = []): LineInput[] {
   const key = (category: string | null, rate: string | null) => `${category ?? ""}|${round(rate ?? "0")}`;
-  const parts = spreadTax(v.items.map((i) => ({ net: i.netAmount, group: key(i.category, i.rate) })), v.totals.groups.map((g) => ({ group: key(g.category, g.rate), base: g.base, tax: g.tax })));
+  const parts = spreadTax(v.items.map((i) => ({ net: i.netAmount, group: key(i.category, i.rate) })), v.totals.groups.map((g) => ({ group: key(g.category, g.rate), base: g.base, tax: g.tax, rate: g.rate })));
   return v.items.map((i, n) => {
     let taxKey;
     if (!["standard", "reduced", "small_business", "exempt", "not_taxable"].includes(i.treatment ?? "")) throw new AppError(422, "CASH_TAX_RATE");
     try { taxKey = cashTaxKey(i.rate ?? "0", i.treatment ?? ""); } catch { throw new AppError(422, "CASH_TAX_RATE"); }
-    return { businessCase: "Umsatz", productId: i.productId, article: i.article ?? "", name: i.name, quantity: i.quantity, unit: i.unit, ...parts[n]!, discount: savedOn(before[n], parts[n]!.gross), taxRate: i.rate ?? "0", taxKey };
+    return { businessCase: i.kind === "deduction" ? "Anzahlungsaufloesung" : v.kind === "advance" ? "Anzahlungseinstellung" : "Umsatz", productId: i.productId, article: i.article ?? "", name: i.name, quantity: i.quantity, unit: i.unit, ...parts[n]!, discount: savedOn(before[n], parts[n]!.gross), taxRate: i.rate ?? "0", taxKey };
   });
 }
+
+interface Goods { invoiceId: string | null; /** erfasste Position je Rechnungszeile */ origin: (number | null)[]; before: (string | null)[]; needs: string | null }
+/** Was verkauft wird: Ware aus dem Laden, ein Kundenauftrag, eine Anzahlung oder allein Gutscheine */
+async function goodsOf(odata: ODataService, c: Client, own: Principal, b: SaleInput): Promise<Goods> {
+  if ([b.items?.length, b.order, b.deposit].filter(Boolean).length > 1) throw validationError([{ field: b.order ? "order" : "deposit", code: "CASH_ONE_KIND" }]);
+  if (b.items?.length) return sell(odata, c, own, { ...b, items: b.items });
+  if (b.order || b.deposit) return { ...(b.order ? await orderInvoice(c, own, b.order, b.payment) : await depositInvoice(c, own, b.deposit!, b.payment)), origin: [], before: [], needs: null };
+  if (!b.voucherSales?.length) throw validationError([{ field: "items", code: "REQUIRED" }]);
+  return { invoiceId: null, origin: [], before: [], needs: null };
+}
+const soldTotal = (b: SaleInput) => {
+  for (const [i, v] of (b.voucherSales ?? []).entries()) if (compare(v, "0") <= 0) throw validationError([{ field: `voucherSales/${i}`, code: "INVALID_VALUE" }]);
+  return add("0.00", ...b.voucherSales ?? []);
+};
 
 /** Rechnet einen Verkauf vollständig durch und nimmt alles wieder zurück: für Vorschau und Übung */
 async function rehearse(odata: ODataService, c: Client, p: Principal, b: SaleInput) {
   await c.query("SAVEPOINT rehearsal");
-  const { needs, invoiceId, origin, before } = await sell(odata, c, elevated(p), b), v = await viewInvoice(c, p, invoiceId), lines = linesOf(v, before);
+  const g = await goodsOf(odata, c, elevated(p), b), v = g.invoiceId ? await viewInvoice(c, p, g.invoiceId) : null, lines = v ? linesOf(v, g.before) : [];
   await c.query("ROLLBACK TO SAVEPOINT rehearsal");
-  return { needs, lines, origin, gross: v.totals.gross, net: v.totals.net, tax: v.totals.tax, partnerName: v.partnerName };
+  return { needs: g.needs, lines, origin: g.origin, gross: v?.totals.gross ?? "0.00", net: v?.totals.net ?? "0.00", tax: v?.totals.tax ?? "0.00", partnerName: v?.partnerName ?? "" };
 }
 
-export async function previewSale({ db, odata }: Context, p: Principal, b: SaleInput) {
+export async function previewSale({ db, odata }: Context, p: Principal, b: SaleInput & { registerId?: string }) {
   return db.asPrincipal(p, async (c) => {
-    const x = await rehearse(odata, c, p, b);
-    return { net: x.net, tax: x.tax, gross: x.gross, discount: discountOf(x.lines), needsCustomer: x.needs !== null, lines: x.lines.map(({ productId, name, quantity, unit, gross, discount, taxRate }, i) => ({ item: x.origin[i]!, productId, name, quantity, unit, gross, discount, taxRate })) };
+    const x = await rehearse(odata, c, p, b), sold = soldTotal(b);
+    const training = b.registerId ? ((await c.query("SELECT mode FROM cash_register WHERE id = $1", [b.registerId])).rows[0]?.mode ?? "training") === "training" : false;
+    const redeemed = await planRedemption(c, b.vouchers ?? [], x.gross, training);
+    return {
+      net: x.net, tax: x.tax, gross: x.gross, discount: discountOf(x.lines), needsCustomer: x.needs !== null, lines: x.lines.map(({ productId, name, quantity, unit, gross, discount, taxRate }, i) => ({ item: x.origin[i] ?? null, productId, name, quantity, unit, gross, discount, taxRate })),
+      voucherSales: sold, redeemed: redeemed.map(({ code, balance, amount, left }) => ({ code, balance, amount, left })), due: subtract(add(x.gross, sold), sum(redeemed)),
+    };
   });
 }
+const sum = (rows: readonly { amount: string }[]) => add("0.00", ...rows.map((r) => r.amount));
 
 /** Eine Zahlart oder bar und Karte zusammen */
 function split(b: Paid, gross: string): { method: Method; amount: string }[] {
+  // Gutscheine decken alles: Es fließt kein Geld
+  if (isZero(gross) && b.card === undefined) return [];
   if (b.card === undefined) return [{ method: b.payment, amount: gross }];
   const card = add(b.card, "0.00");
   if (b.payment !== "cash" || compare(card, "0") <= 0 || compare(card, gross) >= 0) throw validationError([{ field: "card", code: "CASH_SPLIT" }]);
@@ -91,50 +121,70 @@ async function done({ db, config }: Context, p: Principal, id: string) {
   return db.asPrincipal(p, (c) => viewReceipt(c, id));
 }
 
+type Parts = { method: Method; amount: string }[];
+/** Teilt das Geld auf: Die Rechnung nimmt zuerst die Karte, was übrig bleibt, gehört zu verkauften Gutscheinen. */
+function shareOut(parts: Parts, invoice: string): { invoice: Parts; rest: Parts } {
+  let open = invoice;
+  const take = new Map<Method, string>();
+  for (const m of [...parts].sort((a, z) => (a.method === z.method ? 0 : a.method === "card" ? -1 : 1))) { const n = compare(m.amount, open) > 0 ? open : m.amount; take.set(m.method, n); open = subtract(open, n); }
+  return { invoice: parts.map((m) => ({ ...m, amount: take.get(m.method)! })), rest: parts.map((m) => ({ ...m, amount: subtract(m.amount, take.get(m.method)!) })) };
+}
+
 export async function finishSale(x: Context, p: Principal, registerId: string, id: string, b: SaleInput) {
   const hashed = digest("sale", b);
   await x.db.asPrincipal(p, async (c) => {
     const o = await openReceipt(c, p, registerId, id, "sale", hashed);
     if (!o) return;
-    const need = (n: string | null) => { if (n) throw validationError([{ field: "partnerId", code: n }]); };
-    if (o.s.training) {
-      const t = await rehearse(x.odata, c, p, b);
-      need(t.needs);
-      const parts = split(b, t.gross), tendered = checkTendered(b, parts);
-      return void await finishReceipt(c, p, o.r, o.receipt, { kind: "sale", hash: hashed, lines: t.lines, payments: parts, tendered, partnerName: b.partnerId || b.customer ? t.partnerName : "" });
+    const training = o.s.training, own = elevated(p), sold = soldTotal(b), slip = b.slipId ? await lockSlip(c, b.slipId) : null;
+    let goods: { lines: LineInput[]; gross: string; partnerName: string; needs: string | null }, v: Awaited<ReturnType<typeof viewInvoice>> | null = null;
+    if (training) goods = await rehearse(x.odata, c, p, b);
+    else {
+      const g = await goodsOf(x.odata, c, own, b);
+      if (g.invoiceId && !g.needs) await issueInvoice(c, own, g.invoiceId, x.config);
+      v = g.invoiceId && !g.needs ? await viewInvoice(c, p, g.invoiceId) : null;
+      goods = { lines: v ? linesOf(v, g.before) : [], gross: v?.totals.gross ?? "0.00", partnerName: v?.partnerName ?? "", needs: g.needs };
     }
-    const own = elevated(p), sale = await sell(x.odata, c, own, b);
-    need(sale.needs);
-    await issueInvoice(c, own, sale.invoiceId, x.config);
-    const v = await viewInvoice(c, p, sale.invoiceId), parts = split(b, v.totals.gross), tendered = checkTendered(b, parts);
-    const payments = await receive(c, p, parts, { partnerId: v.partnerId, reference: v.number!, openItemId: v.openItem?.id, receiptId: id });
-    await finishReceipt(c, p, o.r, o.receipt, {
-      kind: "sale", hash: hashed, lines: linesOf(v, sale.before), payments, tendered, partnerId: v.partnerId, partnerName: b.partnerId || b.customer ? v.partnerName : "", invoiceId: v.id, invoiceNumber: v.number!,
+    if (goods.needs) throw validationError([{ field: "partnerId", code: goods.needs }]);
+    const redeemed = await planRedemption(c, b.vouchers ?? [], goods.gross, training), rest = subtract(goods.gross, sum(redeemed));
+    const parts = split(b, add(rest, sold)), tendered = checkTendered(b, parts), share = shareOut(parts, rest);
+    const payments = v?.openItem ? await receive(c, p, parts, { partnerId: v.partnerId, reference: v.number!, openItemId: v.openItem.id, receiptId: id, share: share.invoice, redeemed }) : parts;
+    for (const r of redeemed) await bookVoucher(c, p, r.id, id, negate(r.amount));
+    const issued: LineInput[] = [];
+    for (const amount of b.voucherSales ?? []) issued.push(soldLine(await issueVoucher(c, p, { amount: add(amount, "0.00"), origin: "sale", receiptId: id, training }), add(amount, "0.00")));
+    const named = b.partnerId || b.customer || b.order || b.deposit ? goods.partnerName : "";
+    const number = await finishReceipt(c, p, o.r, o.receipt, {
+      kind: "sale", hash: hashed, lines: [...goods.lines, ...issued, ...redeemed.map(redeemedLine)], payments, tendered, partnerName: named, ...(v ? { partnerId: v.partnerId, invoiceId: v.id, invoiceNumber: v.number! } : {}),
     });
+    if (!training) await postVoucherSale(c, p, o.r, id, number, share.rest);
+    // Eine Übung verbraucht keinen echten Zettel
+    if (slip && !training) await settleSlip(c, b.slipId!, id);
+    if ((b.pickup ?? slip?.pickup) && !b.deposit && goods.lines.length) await createPickup(c, p, id, named || slip?.customer_name || "", b.pickupNote ?? "");
   });
   return done(x, p, id);
 }
 
-/** Je Zahlart eine Zahlung zur Rechnung */
-async function receive(c: Client, p: Principal, parts: { method: Method; amount: string }[], x: { partnerId: string; reference: string; openItemId: string; receiptId: string }) {
-  const out = [];
-  for (const m of parts) out.push({ ...m, paymentId: isZero(m.amount) ? null : await recordPayment(c, p, { kind: "payment", partnerId: x.partnerId, paidOn: today(), amount: m.amount, reference: x.reference, money: m.method, cashReceiptId: x.receiptId, allocations: [{ openItemId: x.openItemId, amount: m.amount }] }) });
+/** Je Zahlart eine Zahlung zur Rechnung; eingelöste Gutscheine zahlen ohne Geldfluss */
+async function receive(c: Client, p: Principal, parts: Parts, x: { partnerId: string; reference: string; openItemId: string; receiptId: string; share?: Parts; redeemed?: Redeemed[] }) {
+  const pay = (money: Method | "voucher", amount: string) => (isZero(amount) ? null : recordPayment(c, p, { kind: "payment", partnerId: x.partnerId, paidOn: today(), amount, reference: x.reference, money, cashReceiptId: x.receiptId, allocations: [{ openItemId: x.openItemId, amount }] })), out = [];
+  for (const [i, m] of parts.entries()) out.push({ ...m, paymentId: await pay(m.method, (x.share ?? parts)[i]!.amount) });
+  await pay("voucher", sum(x.redeemed ?? []));
   return out;
 }
 
 /** Offene Ausgangsrechnung an der Kasse bezahlen */
-export async function payInvoice(x: Context, p: Principal, registerId: string, id: string, b: Paid & { invoiceId: string; amount: string }) {
+export async function payInvoice(x: Context, p: Principal, registerId: string, id: string, b: Paid & { invoiceId: string; amount: string; vouchers?: string[] }) {
   const hashed = digest("invoice", b);
   await x.db.asPrincipal(p, async (c) => {
     const o = await openReceipt(c, p, registerId, id, "invoice_payment", hashed);
     if (!o) return;
     const item = (await c.query("SELECT o.id, o.open_amount::text AS open, i.number, i.partner_id, b.name FROM invoice i JOIN open_item o ON o.invoice_id = i.id JOIN business_partner b ON b.id = i.partner_id WHERE i.id = $1 AND i.status = 'issued' FOR UPDATE OF o", [b.invoiceId])).rows[0];
     if (!item || compare(b.amount, "0") <= 0 || compare(b.amount, item.open) > 0) throw new AppError(409, "CASH_INVOICE_PAID");
-    const amount = add(b.amount, "0.00"), parts = split(b, amount), tendered = checkTendered(b, parts);
-    const payments = o.s.training ? parts : await receive(c, p, parts, { partnerId: item.partner_id, reference: item.number, openItemId: item.id, receiptId: id });
+    const amount = add(b.amount, "0.00"), redeemed = await planRedemption(c, b.vouchers ?? [], amount, o.s.training), parts = split(b, subtract(amount, sum(redeemed))), tendered = checkTendered(b, parts);
+    const payments = o.s.training ? parts : await receive(c, p, parts, { partnerId: item.partner_id, reference: item.number, openItemId: item.id, receiptId: id, redeemed });
+    for (const r of redeemed) await bookVoucher(c, p, r.id, id, negate(r.amount));
     await finishReceipt(c, p, o.r, o.receipt, {
       kind: "invoice_payment", hash: hashed, payments, tendered, partnerId: item.partner_id, partnerName: item.name, ...(o.s.training ? {} : { invoiceId: b.invoiceId }), invoiceNumber: item.number,
-      lines: [{ businessCase: "Forderungsaufloesung", name: `Rechnung ${item.number}`, quantity: "1", net: amount, tax: "0.00", gross: amount, taxRate: "0", taxKey: 5 }],
+      lines: [{ businessCase: "Forderungsaufloesung", name: `Rechnung ${item.number}`, quantity: "1", net: amount, tax: "0.00", gross: amount, taxRate: "0", taxKey: 5 }, ...redeemed.map(redeemedLine)],
     });
   });
   return done(x, p, id);
@@ -183,28 +233,36 @@ export async function voidReceipt(x: Context, p: Principal, registerId: string, 
     const inCash = v.payments.find((m) => m.method === "cash")?.amount ?? "0", payments: { method: Method; amount: string; paymentId: string | null }[] = v.payments.map((m) => ({ method: m.method, amount: negate(m.amount), paymentId: null }));
     if (compare(inCash, "0") > 0) await assertCash(c, o.s.id, inCash);
     let invoice = { id: v.invoiceId, number: v.invoiceNumber };
-    if (!v.training && v.kind === "invoice_payment") {
-      const originals = new Map((await c.query("SELECT method, payment_id FROM cash_receipt_payment WHERE receipt_id = $1", [v.id])).rows.map((m) => [m.method as Method, m.payment_id as string]));
-      for (const m of payments) m.paymentId = await chargeback(c, p, originals.get(m.method)!, { returnedOn: today(), fee: "0", reason: `Storno Kassenbeleg ${v.registerCode}-${v.number}`, cashReceiptId: id });
-    }
-    if (!v.training && v.kind === "sale") {
-      const own = elevated(p), cancelled = await createFollowUp(c, own, await lockInvoice(c, v.invoiceId!, "issued"), "cancellation", b.reason);
+    // Zahlungen zur Rechnung, eingelöste Gutscheine eingeschlossen; der Rest des Geldes gehörte zu verkauften Gutscheinen
+    const booked = (await c.query("SELECT id, money, amount::text FROM payment WHERE cash_receipt_id = $1 AND kind = 'payment' ORDER BY money", [v.id])).rows as { id: string; money: Method | "voucher"; amount: string }[];
+    const noted = (money: string, paymentId: string) => { const m = payments.find((y) => y.method === money); if (m) m.paymentId = paymentId; };
+    if (!v.training && v.kind === "invoice_payment")
+      for (const m of booked) noted(m.money, await chargeback(c, p, m.id, { returnedOn: today(), fee: "0", reason: `Storno Kassenbeleg ${v.registerCode}-${v.number}`, cashReceiptId: id }));
+    if (!v.training && v.kind === "sale" && v.invoiceId) {
+      const own = elevated(p), cancelled = await createFollowUp(c, own, await lockInvoice(c, v.invoiceId, "issued"), "cancellation", b.reason);
       invoice = { id: cancelled, number: (await issueInvoice(c, own, cancelled, x.config)).number };
       const credit = (await c.query("SELECT id, open_amount::text AS open FROM open_item WHERE invoice_id = $1", [cancelled])).rows[0];
       // Ist die Rechnung inzwischen anders erstattet, darf die Kasse nicht noch einmal auszahlen
-      if (credit && compare(credit.open, negate(v.gross)) !== 0) throw new AppError(409, "CASH_VOID_KIND");
-      if (credit) for (const m of payments) m.paymentId = await recordPayment(c, p, { kind: "refund", partnerId: v.partnerId, paidOn: today(), amount: m.amount, reference: `Storno ${v.invoiceNumber}`, money: m.method, cashReceiptId: id, allocations: [{ openItemId: credit.id, amount: m.amount }] });
-      await takeBack(c, own, v.invoiceId!, b);
+      if (credit && compare(credit.open, negate(sum(booked))) !== 0) throw new AppError(409, "CASH_VOID_KIND");
+      if (credit) for (const m of booked) noted(m.money, await recordPayment(c, p, { kind: "refund", partnerId: v.partnerId, paidOn: today(), amount: negate(m.amount), reference: `Storno ${v.invoiceNumber}`, money: m.money, cashReceiptId: id, allocations: [{ openItemId: credit.id, amount: negate(m.amount) }] }));
+      await takeBack(c, own, v.invoiceId, b);
     }
-    await finishReceipt(c, p, o.r, o.receipt, {
+    for (const g of v.vouchers) {
+      // Ein schon benutzter Gutschein lässt sich nicht mehr zurücknehmen
+      if (g.sold && compare(g.balance, g.amount) !== 0) throw new AppError(409, "CASH_VOUCHER_USED");
+      await bookVoucher(c, p, g.id, id, negate(g.amount));
+    }
+    await cancelPickup(c, v.id);
+    const number = await finishReceipt(c, p, o.r, o.receipt, {
       kind: "void", hash: hashed, note: b.reason, partnerId: v.partnerId, partnerName: v.partnerName, invoiceId: invoice.id, invoiceNumber: invoice.number, payments,
-      lines: v.lines.map((l) => reverseLine({ ...l, taxKey: l.taxKey as LineInput["taxKey"] })),
+      lines: v.lines.map((l) => reverseLine({ ...l, taxKey: l.taxKey as LineInput["taxKey"], voucherId: v.vouchers.find((g) => g.position === l.position)?.id ?? null })),
     });
+    if (!v.training && v.vouchers.some((g) => g.sold)) await postVoucherSale(c, p, o.r, id, number, v.payments.map((m) => ({ ...m, amount: subtract(m.amount, booked.find((y) => y.money === m.method)?.amount ?? "0") })), true);
   });
   return done(x, p, id);
 }
 
-export interface ReturnInput { receiptId: string; reason: string; goods: "available" | "defective"; payment: Method; items: { position: number; quantity: string; serials?: string[] }[] }
+export interface ReturnInput { receiptId: string; reason: string; goods: "available" | "defective"; /** voucher = statt Geld ein Gutschein über den Betrag */ payment: Method | "voucher"; items: { position: number; quantity: string; serials?: string[] }[] }
 /** Rückgabe einzelner Positionen: Rechnungskorrektur über die Teilmenge, Geld zurück, Ware zurück ins Lager. Der übrige Verkauf bleibt bestehen. */
 export async function returnItems(x: Context, p: Principal, registerId: string, id: string, b: ReturnInput) {
   const hashed = digest("return", b);
@@ -251,26 +309,29 @@ export async function returnItems(x: Context, p: Principal, registerId: string, 
       await takeBack(c, own, v.invoiceId!, b, picked);
     }
     if (b.payment === "cash" && !isZero(gross)) await assertCash(c, o.s.id, negate(gross));
-    await finishReceipt(c, p, o.r, o.receipt, { kind: "return", hash: hashed, note: b.reason, partnerId: v.partnerId, partnerName: v.partnerName, invoiceId: invoice.id, invoiceNumber: invoice.number, payments: [{ method: b.payment, amount: gross, paymentId }], lines });
+    const instead = b.payment !== "voucher" || isZero(gross) ? [] : [soldLine(await issueVoucher(c, p, { amount: negate(gross), origin: "refund", receiptId: id, training: v.training }), negate(gross))];
+    await finishReceipt(c, p, o.r, o.receipt, { kind: "return", hash: hashed, note: b.reason, partnerId: v.partnerId, partnerName: v.partnerName, invoiceId: invoice.id, invoiceNumber: invoice.number, ...(b.payment === "voucher" ? { payments: [], lines: [...lines, ...instead] } : { payments: [{ method: b.payment, amount: gross, paymentId }], lines }) });
   });
   return done(x, p, id);
 }
 
 /** Ware der stornierten Rechnung zurücknehmen; wieder geöffnete Leistungen des Verkaufs entfallen */
 async function takeBack(c: Client, p: Principal, invoiceId: string, b: { reason: string; goods: "available" | "defective" }, only?: { position: number; quantity: string; serials?: string[] }[]) {
-  const orderId = (await c.query("SELECT reference_id FROM invoice WHERE id = $1 AND reference_type = 'order'", [invoiceId])).rows[0]?.reference_id as string | undefined;
+  const orderId = (await c.query("SELECT reference_id FROM invoice WHERE id = $1 AND reference_type = 'order' AND kind <> 'advance'", [invoiceId])).rows[0]?.reference_id as string | undefined;
   if (!orderId) return;
   // Rechnungszeile → gelieferte Position; Leistungen haben keine
-  const parts = only && new Map((await c.query("SELECT i.position, b.source_id AS id FROM invoice_item i JOIN billable_item b ON b.id = i.billable_item_id AND b.source_type = 'delivery_item' WHERE i.invoice_id = $1", [invoiceId])).rows
-    .flatMap((r) => { const x = only.find((o) => o.position === r.position); return x ? [[r.id as string, x] as const] : []; }));
+  const own = new Map((await c.query("SELECT i.position, b.source_id AS id FROM invoice_item i JOIN billable_item b ON b.id = i.billable_item_id AND b.source_type = 'delivery_item' WHERE i.invoice_id = $1", [invoiceId])).rows
+    .map((r) => [r.id as string, only?.find((o) => o.position === r.position)] as const));
   for (const d of (await c.query("SELECT id FROM delivery WHERE sales_document_id = $1 AND kind = 'delivery' AND status = 'posted' ORDER BY number", [orderId])).rows) {
     const items = (await c.query(
       `SELECT i.id, i.location_id AS "locationId", (i.quantity - coalesce((SELECT sum(r.quantity) FROM delivery_item r JOIN delivery h ON h.id = r.delivery_id WHERE r.returns_item_id = i.id AND h.status = 'posted'), 0))::text AS quantity,
          ARRAY(SELECT s.number FROM delivery_item_serial x JOIN stock_serial s ON s.id = x.serial_id WHERE x.item_id = i.id AND s.status IN ('delivered', 'installed') ORDER BY s.number) AS serials
        FROM delivery_item i WHERE i.delivery_id = $1 ORDER BY i.position`, [d.id])).rows.filter((i) => !isZero(i.quantity));
-    const back = parts ? items.flatMap((i) => { const x = parts.get(i.id); return x ? [{ ...i, quantity: x.quantity, serials: x.serials ?? [] }] : []; }) : items;
+    // Andere Lieferungen desselben Kundenauftrags gehören zu anderen Rechnungen
+    const back = items.flatMap((i) => { if (!own.has(i.id)) return []; const x = own.get(i.id); return only ? (x ? [{ ...i, quantity: x.quantity, serials: x.serials ?? [] }] : []) : [i]; });
     if (back.length) await returnDelivery(c, p, d.id, { operationId: randomUUID(), credit: true, reason: b.reason, items: back.map((i) => ({ itemId: i.id, quantity: i.quantity, locationId: i.locationId, state: b.goods, ...(i.serials.length ? { serials: i.serials } : {}) })) });
   }
-  await c.query("UPDATE billable_item SET status = 'cancelled' WHERE reference_type = 'order' AND reference_id = $1 AND status = 'open'", [orderId]);
+  // Es entfallen die Zeilen dieser Rechnung und die eben entstandenen Gutschriften, nicht was am Auftrag sonst noch offen ist
+  await c.query("UPDATE billable_item SET status = 'cancelled' WHERE reference_type = 'order' AND reference_id = $1 AND status = 'open' AND (created_at >= now() OR id IN (SELECT billable_item_id FROM invoice_item WHERE invoice_id = $2))", [orderId, invoiceId]);
   await settleOrder(c, orderId);
 }

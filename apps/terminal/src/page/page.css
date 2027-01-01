@@ -1,5 +1,7 @@
 @font-face { font-family: Nexora; src: url(mono.ttf); }
 html, body { margin: 0; height: 100%; overflow: hidden; background: #000080; cursor: default; user-select: none; }
+body.customer { cursor: none; background: #000; }
+body.customer #note { background: #000; color: #e89614; }
 canvas { display: block; outline: none; }
 #note { position: fixed; inset: 0; margin: 0; padding-top: 40vh; text-align: center; background: #000080; color: #fff; font: 20px Nexora, monospace; }
 #note[hidden] { display: none; }

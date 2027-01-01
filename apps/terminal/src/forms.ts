@@ -37,6 +37,14 @@ export type PaperBlock =
   | { table: PaperColumn[]; rows: PaperRow[]; empty?: string; carry?: boolean }
   | { sums: Sum[] }
   | { signatures: string[] }
+  /** Mittig gesetzt; `big` in Breitschrift */
+  | { center: string; big?: boolean }
+  /** Durchgehende Linie aus einem Zeichen */
+  | { rule: string }
+  /** Leere Zeilen zum Ausfüllen von Hand */
+  | { write: number }
+  /** Abschnitt zum Abtrennen am Fuß des letzten Blatts; ohne Platz stehen dieselben Angaben im Text */
+  | { tear: string; facts: [string, string][] }
   /** Vermerk am rechten Rand */
   | { note: string };
 export interface Paper { title: string; number?: string; /** Inhalt des Strichcodes, wenn er von der gedruckten Nummer abweicht: Beim Scannen gilt die Belegnummer ohne Fassung */ code?: string; /** Entwurf oder Zweitausdruck */ mark?: string; address?: string[]; refs: [string, string][]; blocks: PaperBlock[]; footer?: string; /** Weg zur festgeschriebenen XML, die als ZUGFeRD in das PDF gehört */ xml?: string }
@@ -54,11 +62,13 @@ const lines = (text: string, width: number) => wrap(plain(text), width);
 
 const HALF = Math.floor((WIDTH - 2) / 2), LINE = "-".repeat(WIDTH), HEAVY = "=".repeat(WIDTH);
 const facts = (refs: [string, string][], width: number): string[][] => { const shown = refs.filter(([, v]) => v), label = Math.max(...shown.map(([l]) => l.length + 4), 10); return shown.map(([l, v]) => lines(v, width - label).map((t, i) => (i ? " ".repeat(label) : dots(l, label)) + t)); };
-/** Belegdaten über die ganze Breite, in zwei Spalten */
-function wideBox(refs: [string, string][], rule: string): string[] {
-  const all = facts(refs, HALF), half = Math.ceil(all.flat().length / 2), one: string[] = [], two: string[] = [];
-  for (const f of all) (two.length || one.length + f.length > half ? two : one).push(...f);
-  return [...Array.from({ length: Math.max(one.length, two.length) }, (_, i) => `${cut(one[i] ?? "", HALF)}  ${cut(two[i] ?? "", HALF)}`), rule];
+/** Belegdaten über die ganze Breite, in zwei Spalten; die linke so breit, wie ihr Inhalt es braucht */
+function wideBox(refs: [string, string][], rule: string, left = HALF): string[] {
+  const shown = refs.filter(([, v]) => v), at = (width: number) => facts(shown, width), right = WIDTH - left - 2, all = at(left), half = Math.ceil(all.flat().length / 2), one: string[] = [];
+  let n = 0;
+  while (n < all.length && (!one.length || one.length + all[n]!.length <= half)) one.push(...all[n++]!);
+  const two = facts(shown.slice(n), right).flat();
+  return [...Array.from({ length: Math.max(one.length, two.length) }, (_, i) => `${cut(one[i] ?? "", left)}  ${cut(two[i] ?? "", right)}`.trimEnd()), rule];
 }
 /** Anschrift im Fenster, die Rücksendezeile klein darüber, daneben die Belegdaten; beginnt eine Zeile vor dem Fenster */
 function letterHead(to: string[], refs: [string, string][], sender: string, rule: string): string[] {
@@ -111,13 +121,21 @@ export function layout(paper: Paper, house: House, printed = "", kind: FrameKind
   let ended: { grid: Grid; page: string[]; at: number } | null = null;
   for (const [index, b] of paper.blocks.entries()) {
     if ("blank" in b) keep(Array.from({ length: b.blank }, () => ""));
-    else if ("head" in b) { if (room() < 5) feed(); push("", BOLD + cut(b.head, WIDTH).trimEnd(), LINE); }
+    else if ("head" in b) { const next = paper.blocks[index + 1]; if (room() < (next && "table" in next ? 9 : 5)) feed(); push(...(page.at(-1)?.trim() ? [""] : []), BOLD + cut(b.head, WIDTH).trimEnd(), ...(next && "table" in next ? [] : [LINE])); }
+    else if ("center" in b) { const t = plain(b.center), wide = b.big && 2 * t.length <= WIDTH, full = wide ? Math.floor(WIDTH / 2) : WIDTH; keep((wide ? [t] : lines(t, WIDTH)).map((x) => `${wide ? WIDE : ""}${" ".repeat(Math.max(0, Math.floor((full - x.length) / 2)))}${x}`)); }
+    else if ("rule" in b) keep([b.rule.repeat(WIDTH).slice(0, WIDTH)]);
+    else if ("write" in b) keep(Array.from({ length: b.write }, () => ["", "_".repeat(WIDTH)]).flat());
+    else if ("tear" in b) {
+      const shown = b.facts.filter(([, v]) => v), slip = [`${"- ".repeat(16)} Hier abtrennen ${"- ".repeat(16)}`.slice(0, WIDTH).trimEnd(), "", BOLD + cut(b.tear, WIDTH).trimEnd(), ...wideBox(shown, "", 46).slice(0, -1)];
+      if (index === paper.blocks.length - 1 && room() > slip.length) { while (room() > slip.length) push(""); push(...slip); }
+      else { keep([""]); for (const [label, value] of shown) lines(value, WIDTH - 22).forEach((t, i) => { keep([(i ? " ".repeat(22) : dots(label, 22)) + t]); }); }
+    }
     else if ("text" in b) for (const t of lines(b.text, WIDTH)) keep([t]);
     else if ("due" in b) {
       const value = Math.max(...b.due.map(([, v]) => plain(v).length)), label = Math.min(Math.max(...b.due.map(([l]) => plain(l).length)) + 5, WIDTH - value - 4);
       keep(b.due.map(([l, v]) => `${dots(cut(l, label).trimEnd(), label + 1)}${plain(v).padStart(value)} EUR`));
     }
-    else if ("facts" in b) for (const [label, value] of b.facts) lines(value || "-", WIDTH - 22).forEach((t, i) => { keep([(i ? " ".repeat(22) : dots(label, 22)) + t]); });
+    else if ("facts" in b) { for (const [label, value] of b.facts) if (value) lines(value, WIDTH - 22).forEach((t, i) => { keep([(i ? " ".repeat(22) : dots(label, 22)) + t]); }); }
     else if ("sums" in b) {
       const sums = b.sums.map((s) => ({ ...s, label: plain(s.label), value: plain(s.value) })), joins = ended && ended.page === page && ended.at === page.length - 1, text = sumLines(sums, WIDTH, joins ? ended!.grid.at : undefined, kind).map((l) => (l.strong ? BOLD + l.text : l.text));
       keep(joins ? text : ["", ...text]);
@@ -141,7 +159,8 @@ export function layout(paper: Paper, house: House, printed = "", kind: FrameKind
         if (value) text.push(withCode(blank, { col: at + QUIET, rows: 2, value }), blank, blank);
         return text;
       });
-      if (page.at(-1)?.trim()) push("");
+      const before = paper.blocks[index - 1];
+      if (page.at(-1)?.trim() && !(before && "head" in before)) push("");
       if (room() < 5 + Math.min(texts[0]?.length ?? 1, 30)) feed();
       head();
       if (!b.rows.length) push(g.row(columns_.map((_, i) => (i === g.main ? b.empty ?? "Keine Einträge" : ""))));

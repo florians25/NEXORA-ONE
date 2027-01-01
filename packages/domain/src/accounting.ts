@@ -25,7 +25,7 @@ export const reportGroup = (a: { type: AccountType; reportGroup: string }): stri
 
 /** Zeile der Konten, die das Buchungsschema selbst anspricht; entspricht Migration 0036. */
 export function groupOfRole(role: string): string {
-  const fixed: Record<string, string> = { bank: "cash", transit: "clearing", receivable: "receivables", payable: "payables", advance: "advances", purchase: "unassigned", purchase_discount: "material", bank_fee: "interest", bad_debt: "other_cost", cash: "cash", private_in: "equity", private_out: "equity", cash_difference: "other_cost" };
+  const fixed: Record<string, string> = { bank: "cash", transit: "clearing", receivable: "receivables", payable: "payables", advance: "advances", voucher: "other_liability", purchase: "unassigned", purchase_discount: "material", bank_fee: "interest", bad_debt: "other_cost", cash: "cash", private_in: "equity", private_out: "equity", cash_difference: "other_cost" };
   return fixed[role] ?? (role.startsWith("tax_") ? "tax_payable" : role.startsWith("input_") ? "tax_receivable" : /^(revenue|discount)_/.test(role) ? "revenue" : "");
 }
 

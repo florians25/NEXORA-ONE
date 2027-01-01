@@ -32,7 +32,7 @@ export class Desk {
   /** Zahlen der Statuszeile neu holen */
   refresh() { return this.pulse.refresh(this.app); }
   private show() {
-    const sale = this.now ? this.app.stack.find((v): v is SaleView => v instanceof SaleView) : undefined;
+    const sale = this.now ? this.app.stack.find((v): v is SaleView => v instanceof SaleView && !v.seller) : undefined;
     if (sale) { this.shows = true; this.company = this.app.api.session?.tenant.name ?? this.company; }
     const shown: Shown = sale?.customerView ?? { state: "closed" };
     if (this.shows) publish({ ...shown, company: this.company });

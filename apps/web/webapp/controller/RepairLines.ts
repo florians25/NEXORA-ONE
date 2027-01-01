@@ -19,7 +19,7 @@ const positive = (x: string) => /[1-9]/.test(x) && !x.startsWith("-");
  * Zu Teilen steht hier, wie weit ihre Beschaffung an der Reparatur ist.
  */
 export default class RepairLines extends LineEditor<Repair, Stored, RepairRow> {
-	protected productFilter = "Active eq true";
+	protected productFilter = "Active eq true and ForService eq true";
 	/** Gewählte Fassung; leer zeigt den Entwurf oder die neueste */
 	private chosen = "";
 	/** Der Nutzer hat eine neue Fassung begonnen, gesichert ist sie noch nicht */

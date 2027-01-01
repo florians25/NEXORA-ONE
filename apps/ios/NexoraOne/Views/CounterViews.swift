@@ -39,11 +39,12 @@ struct CounterView: View {
 
 /// Die Handgriffe am Tresen
 enum CounterAction: String, Identifiable, CaseIterable {
-    case register, takeIn, handOver, sell, concern
+    case register, desk, takeIn, handOver, sell, concern
     var id: Self { self }
     var symbol: String {
         switch self {
         case .register: "eurosign.square"
+        case .desk: "storefront"
         case .takeIn: "tray.and.arrow.down"
         case .handOver: "tray.and.arrow.up"
         case .sell: "cart"
@@ -53,6 +54,7 @@ enum CounterAction: String, Identifiable, CaseIterable {
     var tone: Tone {
         switch self {
         case .register: .good
+        case .desk: .primary
         case .takeIn: .primary
         case .handOver: .scan
         case .sell: .paper
@@ -61,7 +63,7 @@ enum CounterAction: String, Identifiable, CaseIterable {
     }
     var permission: String {
         switch self {
-        case .register: "cash.sell"
+        case .register, .desk: "cash.sell"
         case .takeIn, .handOver: "repair.write"
         case .sell: "invoice.write"
         case .concern: "ticket.create"
@@ -90,6 +92,7 @@ extension View {
             Group {
                 switch item {
                 case .register: EmptyView()
+                case .desk: ShopDesk()
                 case .takeIn: RepairIntakeView(customer: customer) { open(.received($0)) }
                 case .handOver: CollectView(customer: customer?.id) { open(.repair($0)) }
                 case .sell: CounterSaleView(customer: customer) { open(.sold($0)) }

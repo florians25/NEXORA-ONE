@@ -13,7 +13,7 @@ const MAX_ROWS = 2000, MAX_BYTES = 2 * 1024 * 1024;
 const COLUMNS: [header: string, field: string, ...aliases: string[]][] = [
   ["Artikelnummer", "Number", "Product number", "Number", "Nummer"], ["Bezeichnung", "Name", "Name"], ["Beschreibung", "Description", "Description"], ["Art", "Type", "Type", "Kind", "Artikelart", "Materialart"], ["Artikelgruppe", "Group", "Product group", "Gruppe", "Group"],
   ["Einheit", "Unit", "Unit"], ["Steuerklasse", "TaxClass", "Tax class"], ["Verkaufspreis", "SalesPrice", "Sales price"], ["Einkaufspreis", "PurchasePrice", "Purchase price"], ["Hersteller", "Manufacturer", "Manufacturer"],
-  ["Herstellernummer", "ManufacturerNumber", "Manufacturer number", "MPN", "Herstellerteilenummer", "Hersteller-Teilenummer", "Manufacturer part number"], ["GTIN", "Gtin", "EAN"], ["Lagerartikel", "Stocked", "Stocked"], ["Verfolgung", "Tracking", "Tracking"], ["Aktiv", "Active", "Active"],
+  ["Herstellernummer", "ManufacturerNumber", "Manufacturer number", "MPN", "Herstellerteilenummer", "Hersteller-Teilenummer", "Manufacturer part number"], ["GTIN", "Gtin", "EAN"], ["Lagerartikel", "Stocked", "Stocked"], ["Verfolgung", "Tracking", "Tracking"], ["Aktiv", "Active", "Active"], ["Verkauf an der Kasse", "ForShop", "Kassenartikel", "Kasse", "For shop"], ["Für Dienstleistung", "ForService", "Dienstleistungsartikel", "For service"],
   ["Zeitbedarf (Minuten)", "PlannedMinutes", "Planned minutes"], ["Garantie (Monate)", "WarrantyMonths", "Warranty months"], ["Bestelltext", "PurchaseText", "Purchase text"],
   ["Lieferant", "Supplier", "Supplier"], ["Lieferantenartikelnummer", "SupplierNumber", "Supplier product number"], ["Lieferantenpreis", "SupplierPrice", "Supplier price"],
 ];
@@ -27,7 +27,7 @@ const WORDS: Record<string, Record<string, string[]>> = {
   TaxClass: { standard: ["Regelsatz", "19", "19 %", "standard"], reduced: ["Ermäßigt", "7", "7 %", "reduced"], exempt: ["Steuerfrei", "0", "0 %", "exempt"] },
   Tracking: { none: ["Keine", "none"], serial: ["Seriennummer", "serial"], batch: ["Charge", "batch"] },
   Stocked: { true: ["ja", "j", "yes", "y", "true", "1", "x"], false: ["nein", "n", "no", "false", "0"] },
-  Active: { true: ["ja", "j", "yes", "y", "true", "1", "x"], false: ["nein", "n", "no", "false", "0"] },
+  Active: { true: ["ja", "j", "yes", "y", "true", "1", "x"], false: ["nein", "n", "no", "false", "0"] }, ForShop: { true: ["ja", "j", "yes", "y", "true", "1", "x"], false: ["nein", "n", "no", "false", "0"] }, ForService: { true: ["ja", "j", "yes", "y", "true", "1", "x"], false: ["nein", "n", "no", "false", "0"] },
 };
 const lookup = (field: string, value: string) => Object.entries(WORDS[field]!).find(([, words]) => words.some((w) => w.toLowerCase() === value.toLowerCase()))?.[0];
 
@@ -188,7 +188,7 @@ export async function productImportPlugin(app: FastifyInstance, { db, model }: {
     const rows = await db.asPrincipal(p, async (c) => {
       const result = await c.query<Record<string, unknown>>(
         `SELECT p.number AS "Number", p.name AS "Name", p.description AS "Description", CASE p.kind WHEN 'goods' THEN p.material_type ELSE p.kind END AS "Type", g.name AS "Group", p.unit AS "Unit", p.tax_class AS "TaxClass", p.sales_price::text AS "SalesPrice", p.purchase_price::text AS "PurchasePrice",
-                p.manufacturer AS "Manufacturer", p.manufacturer_number AS "ManufacturerNumber", p.gtin AS "Gtin", p.stocked AS "Stocked", p.tracking AS "Tracking", p.active AS "Active", p.planned_minutes AS "PlannedMinutes", p.warranty_months AS "WarrantyMonths", p.purchase_text AS "PurchaseText",
+                p.manufacturer AS "Manufacturer", p.manufacturer_number AS "ManufacturerNumber", p.gtin AS "Gtin", p.stocked AS "Stocked", p.tracking AS "Tracking", p.active AS "Active", p.for_shop AS "ForShop", p.for_service AS "ForService", p.planned_minutes AS "PlannedMinutes", p.warranty_months AS "WarrantyMonths", p.purchase_text AS "PurchaseText",
                 coalesce(nullif(b.supplier_number, ''), b.name) AS "Supplier", s.supplier_number AS "SupplierNumber", s.price::text AS "SupplierPrice"
          FROM product p LEFT JOIN product_group g ON g.id = p.group_id
          LEFT JOIN LATERAL (SELECT * FROM product_supplier x WHERE x.product_id = p.id AND NOT x.blocked ORDER BY x.preferred DESC, x.price LIMIT 1) s ON true LEFT JOIN business_partner b ON b.id = s.supplier_id ORDER BY p.number`);

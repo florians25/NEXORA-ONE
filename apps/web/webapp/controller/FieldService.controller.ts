@@ -29,7 +29,7 @@ export default class FieldService extends OrderBase {
 			const sets = ["MaintenancePlans?$expand=Partner($select=Name),ChecklistTemplate($select=Name)", "ChecklistTemplates", "Qualifications", "UserQualifications?$expand=User,Qualification", "WorkSchedules?$expand=User", "Absences?$expand=User", "ActivityTypes?$expand=Product($select=Name)", "TimeSettings"];
 			const [plans, templates, qualifications, skills, schedules, absences, activities, settings] = (await Promise.all(sets.map((s) => request<List<Row>>("GET", `${O}/${s}`)))).map((r) => r.value);
 			const people = await this.pickList("Agents", "DisplayName");
-			const services = (await request<List<Row>>("GET", `${O}/Products?$filter=Active eq true and (Kind eq 'service' or Kind eq 'flat')&$select=ID,Name&$orderby=Name&$top=500`)).value.map((x) => ({ key: x.ID, text: x.Name as string }));
+			const services = (await request<List<Row>>("GET", `${O}/Products?$filter=Active eq true and ForService eq true and (Kind eq 'service' or Kind eq 'flat')&$select=ID,Name&$orderby=Name&$top=500`)).value.map((x) => ({ key: x.ID, text: x.Name as string }));
 			const pick = (rows: Row[]) => rows.filter((r) => r.Active).map((r) => ({ key: r.ID, text: r.Name as string }));
 			this.lists = { people, services: [{ key: "", text: "–" }, ...services], qualifications: pick(qualifications), templates: [{ key: "", text: "–" }, ...pick(templates)] };
 			this.json("f").setData({

@@ -24,7 +24,7 @@ const Row = ({ l }: { l: BonLine }) => {
 };
 export const BonPaper = ({ bon }: { bon: Bon }) => <div className="pos-bon">{bon.lines.map((l, i) => <Row key={i} l={l}/>)}</div>;
 
-/** Druckt nur den Bon, 80 mm breit und so lang wie sein Inhalt. Startet der Browser mit --kiosk-printing, erscheint kein Druckfenster. */
+/** Druckt nur den Bon, 80 mm breit und so lang wie sein Inhalt. Startet der Browser mit --kiosk-printing, erscheint kein Druckfenster. Fertig ist er, wenn das Druckfenster zu ist. */
 export async function printBon(load: () => Promise<Bon>): Promise<void> {
   let bon: Bon;
   try { bon = await load(); } catch (e) { showError(e); return; }
@@ -37,9 +37,13 @@ export async function printBon(load: () => Promise<Bon>): Promise<void> {
   sheet.replaceSync(`@page { size: 80mm ${Math.ceil(paper.offsetHeight / 96 * 25.4) + 8}mm; margin: 0; }`);
   document.adoptedStyleSheets = [...before, sheet];
   document.title = bon.title;
-  window.addEventListener("afterprint", () => { document.adoptedStyleSheets = before; document.title = title; root.unmount(); paper.remove(); }, { once: true });
-  window.print();
+  await new Promise<void>((done) => {
+    window.addEventListener("afterprint", () => { document.adoptedStyleSheets = before; document.title = title; root.unmount(); paper.remove(); done(); }, { once: true });
+    window.print();
+  });
 }
+/** Mehrere Papiere eines Vorgangs nacheinander */
+export async function printAll(loads: (() => Promise<Bon>)[]): Promise<void> { for (const load of loads) await printBon(load); }
 
 /** Bon ansehen und drucken */
 export function BonView({ load, id }: { load: () => Promise<Bon>; id: string }) {

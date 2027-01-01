@@ -1,12 +1,15 @@
-import { add, divide, germanNumber, isZero, round } from "@nexora/domain";
+import { add, countedCash, divide, germanNumber, isTaxedCase, isZero, multiply, negate, round } from "@nexora/domain";
 import PDFDocument from "pdfkit";
 import { PNG } from "pngjs";
 import QRCode from "qrcode";
 import type { Client, Principal } from "../../db.ts";
 import { code128 } from "../code128.ts";
 import { FONTS } from "../form.ts";
+import { AppError } from "../../errors.ts";
 import { loadIssuer, loadStyle } from "../letterhead.ts";
 import type { ReceiptView } from "./core.ts";
+import type { ShopOrder } from "./orders.ts";
+import type { PickupView, SlipView } from "./slips.ts";
 import type { Master, ShiftView } from "./shift.ts";
 
 // Bon und Kassenabschluss: ein gemeinsamer Aufbau aus Zeilen, ausgegeben als Text für die Oberfläche, als PDF (80 mm) und als ESC/POS für Bondrucker.
@@ -28,7 +31,7 @@ const HEAD: Record<ReceiptView["kind"], string> = { sale: "", invoice_payment: "
 
 /** Nachgedruckte Belege abgeschlossener Tage zeigen den Betrieb, wie er am Tag des Abschlusses eingetragen war. */
 async function heading(c: Client, p: Principal, shiftId: string): Promise<BonLine[]> {
-  const kept = (await c.query("SELECT master -> 'company' AS company FROM cash_shift WHERE id = $1", [shiftId])).rows[0]?.company as Master["company"] | null, i = { ...await loadIssuer(c, p), ...kept };
+  const kept = (await c.query("SELECT master -> 'company' AS company FROM cash_shift WHERE id = $1", [shiftId || null])).rows[0]?.company as Master["company"] | null, i = { ...await loadIssuer(c, p), ...kept };
   const { logo, website } = await loadStyle(c), contact = [i.phone && `Tel. ${i.phone}`, website.replace(/^https?:\/\//, "")].filter(Boolean);
   return [
     ...(logo ? [{ logo }] : []), { text: i.name, bold: true, center: true, big: true }, { text: [i.street, `${i.postalCode} ${i.city}`.trim()].filter(Boolean).join(" · "), center: true }, ...contact.map((text) => ({ text, center: true })),
@@ -36,7 +39,8 @@ async function heading(c: Client, p: Principal, shiftId: string): Promise<BonLin
   ];
 }
 
-export async function receiptBon(c: Client, p: Principal, r: ReceiptView, copy = false): Promise<Bon> {
+export async function receiptBon(c: Client, p: Principal, r: ReceiptView, copy = false, gift = false): Promise<Bon> {
+  if (gift) return giftBon(c, p, r);
   const { footer, link, hint } = (await c.query("SELECT receipt_footer AS footer, receipt_link AS link, receipt_link_text AS hint FROM cash_register WHERE id = $1", [r.registerId])).rows[0] as { footer: string; link: string; hint: string };
   const goods = ["sale", "void", "return"].includes(r.kind), back = r.kind === "void" || r.kind === "return", number = `${r.registerCode}-${r.number ?? ""}`;
   const buyer = r.partnerName && r.invoiceId ? (await c.query("SELECT buyer FROM invoice WHERE id = $1", [r.invoiceId])).rows[0]?.buyer as { street: string; postalCode: string; city: string } | null : null;
@@ -44,30 +48,38 @@ export async function receiptBon(c: Client, p: Principal, r: ReceiptView, copy =
   if (r.status === "aborted") lines.push({ text: "Vorgang abgebrochen", bold: true, center: true });
   lines.push({ text: `Beleg ${number}`, right: at(r.finishedAt), bold: true });
   if (r.invoiceNumber) lines.push({ text: r.kind === "invoice_payment" ? "Rechnung" : r.kind === "void" ? "Stornorechnung" : r.kind === "return" ? "Rechnungskorrektur" : "Rechnungsnummer", right: r.invoiceNumber });
+  if (r.orderNumber) lines.push({ text: "Auftrag", right: r.orderNumber });
   if (back) lines.push({ text: r.kind === "void" ? "Storno zu Beleg" : "Rückgabe zu Beleg", right: `${r.registerCode}-${r.reversesNumber}` });
   if (r.partnerName) lines.push({ text: `Kunde: ${r.partnerName}` }, ...(buyer?.street ? [{ text: `${buyer.street}, ${buyer.postalCode} ${buyer.city}` }] : []));
   lines.push(RULE, ...(goods ? [{ text: "Artikel", right: "EUR", bold: true }] : []));
-  for (const l of r.lines) {
+  // Eingelöste Gutscheine stehen unter der Summe wie eine Zahlung
+  const redeemed = r.lines.filter((l) => l.businessCase === "MehrzweckgutscheinEinloesung"), sold = r.lines.filter((l) => !redeemed.includes(l)), voucherAt = (position: number) => r.vouchers.find((v) => v.position === position);
+  for (const l of sold) {
     // Mit Nachlass stehen erst der volle Betrag und darunter, was abgeht
     const less = !isZero(l.discount), full = add(l.gross, l.discount), sign = goods ? ` ${LETTER[l.taxKey] ?? ""}` : "";
     lines.push({ text: l.name, right: `${euro(full)}${sign}` });
     if (l.businessCase === "Umsatz") lines.push({ text: `  ${amount(l.quantity)} ${l.unit} x ${euro(less ? divide(full, l.quantity, 2) : l.unitGross)}${l.article ? `  Art. ${l.article}` : ""}` });
+    for (const n of l.serials) lines.push({ text: `  S/N ${n}` });
+    if (l.businessCase === "MehrzweckgutscheinKauf") lines.push({ text: `  Nr. ${voucherAt(l.position)?.hint ?? ""}, gültig bis ${date(voucherAt(l.position)?.expiresOn ?? null)}` });
     if (less) lines.push({ text: "  Rabatt", right: `-${euro(l.discount)}${sign}` });
   }
-  if (!isZero(r.discount)) lines.push(RULE, { text: "Zwischensumme", right: euro(add(r.gross, r.discount)) }, { text: "Rabatt gesamt", right: `-${euro(r.discount)}` });
-  lines.push(DOUBLE, { text: goods ? "Summe EUR" : "Betrag EUR", right: euro(r.gross), bold: true, big: true }, DOUBLE);
+  if (!isZero(r.discount)) lines.push(RULE, { text: "Zwischensumme", right: euro(add(r.total, r.discount)) }, { text: "Rabatt gesamt", right: `-${euro(r.discount)}` });
+  lines.push(DOUBLE, { text: goods ? "Summe EUR" : "Betrag EUR", right: euro(r.total), bold: true, big: true }, DOUBLE);
+  for (const l of redeemed) { const v = voucherAt(l.position); lines.push({ text: `Gutschein ${v?.hint ?? ""}`, right: euro(negate(l.gross)) }, ...(r.status === "finished" && v && !back ? [{ text: `  Restguthaben ${euro(v.balance)}` }] : [])); }
   for (const m of r.payments) lines.push({ text: METHOD[m.method]!, right: euro(r.tendered && m.method === "cash" ? r.tendered : m.amount) });
   if (r.change !== null && !isZero(r.change)) lines.push({ text: "Rückgeld", right: euro(r.change) });
   const taxed = new Map<number, { rate: string; net: string; tax: string; gross: string }>();
-  for (const l of r.lines) if (l.businessCase === "Umsatz") { const k = taxed.get(l.taxKey); taxed.set(l.taxKey, { rate: l.taxRate, net: add(k?.net ?? "0", l.net), tax: add(k?.tax ?? "0", l.tax), gross: add(k?.gross ?? "0", l.gross) }); }
+  for (const l of r.lines) if (isTaxedCase(l.businessCase)) { const k = taxed.get(l.taxKey); taxed.set(l.taxKey, { rate: l.taxRate, net: add(k?.net ?? "0", l.net), tax: add(k?.tax ?? "0", l.tax), gross: add(k?.gross ?? "0", l.gross) }); }
   if (taxed.size) {
     lines.push(SPACE, { cells: ["MwSt.", "Netto", "Steuer", "Brutto"], bold: true });
     for (const [key, t] of taxed) lines.push({ cells: [`${LETTER[key] ?? ""} ${key <= 2 ? percent(t.rate) : "ohne"}`, euro(t.net), euro(t.tax), euro(t.gross)] });
     if (taxed.has(6)) lines.push({ text: await exemption(c, r.invoiceId) });
   }
   if (r.note && r.kind !== "sale") lines.push(SPACE, { text: `Grund: ${r.note}` });
-  if (goods) lines.push({ text: r.lines.length === 1 ? "1 Position" : `${r.lines.length} Positionen`, right: `Bediener: ${r.operator}` });
+  if (r.slip) lines.push({ text: `Kaufzettel ${r.slip.number}`, right: `Verkauf: ${r.slip.seller}` });
+  if (goods) lines.push({ text: sold.length === 1 ? "1 Position" : `${sold.length} Positionen`, right: `Bediener: ${r.operator}` });
   else lines.push({ text: `Kasse ${r.registerCode}`, right: `Bediener: ${r.operator}` });
+  if (r.pickup) lines.push(SPACE, { text: r.pickup.status === "cancelled" ? `Abholschein ${r.pickup.number} ist ungültig` : `Ware gegen Abholschein ${r.pickup.number}`, bold: true, center: true });
   if (footer.trim() && r.kind === "sale") lines.push(SPACE, ...footer.trim().split("\n").map((text) => ({ text, center: true })));
   // Der Strichcode trägt die Belegnummer: An der Kasse gescannt, öffnet er den Beleg für Rückgabe oder Storno
   if (r.number && code128(number)) lines.push(SPACE, { barcode: number });
@@ -75,6 +87,61 @@ export async function receiptBon(c: Client, p: Principal, r: ReceiptView, copy =
   lines.push(RULE, ...tseLines(r));
   if (r.training) lines.push(SPACE, ...TRAINING.slice(0, 2));
   return { title: `Kassenbeleg_${r.registerCode}-${r.number ?? "offen"}`, lines };
+}
+const date = (day: string | null) => (day ? day.split("-").reverse().join(".") : "");
+
+/** Umtauschbeleg zum Verschenken: dieselbe Belegnummer, keine Preise */
+async function giftBon(c: Client, p: Principal, r: ReceiptView): Promise<Bon> {
+  const number = `${r.registerCode}-${r.number ?? ""}`, lines = [...await heading(c, p, r.shiftId), ...(r.training ? TRAINING : []), { text: "GESCHENKBON", bold: true, center: true, big: true }, { text: `Beleg ${number}`, right: at(r.finishedAt), bold: true }, RULE];
+  for (const l of r.lines) if (l.businessCase === "Umsatz") lines.push({ text: l.name, right: `${amount(l.quantity)} ${l.unit}` }, ...(l.article ? [{ text: `  Art. ${l.article}` }] : []), ...l.serials.map((n) => ({ text: `  S/N ${n}` })));
+  lines.push(RULE, { text: "Zum Umtausch bitte mitbringen.", center: true }, SPACE, { barcode: number });
+  return { title: `Geschenkbon_${number}`, lines };
+}
+
+/** Der Gutschein selbst. Sein Strichcode ist bares Geld wert; er steht deshalb nirgends sonst vollständig. */
+export async function voucherBon(c: Client, p: Principal, id: string): Promise<Bon> {
+  const v = (await c.query("SELECT v.code, v.amount::text, v.balance::text, v.expires_on::text AS expires, v.training, v.created_at, r.shift_id FROM cash_voucher v JOIN cash_receipt r ON r.id = v.receipt_id WHERE v.id = $1", [id])).rows[0];
+  if (!v) throw new AppError(404, "NOT_FOUND");
+  return { title: `Gutschein_${(v.code as string).slice(-4)}`, lines: [
+    ...await heading(c, p, v.shift_id), ...(v.training ? TRAINING : []), DOUBLE, { text: "GUTSCHEIN", bold: true, center: true, big: true }, { text: `${euro(v.amount)} EUR`, bold: true, center: true, big: true }, DOUBLE,
+    ...(v.balance === v.amount ? [] : [{ text: "Guthaben jetzt", right: `${euro(v.balance)} EUR`, bold: true }]), { text: "Ausgestellt am", right: at(v.created_at).slice(0, 10) }, { text: "Gültig bis", right: date(v.expires) }, SPACE,
+    { barcode: v.code }, { text: (v.code as string).replace(/(.{4})(?=.)/g, "$1 "), center: true }, SPACE, { text: "Auch in Teilbeträgen einlösbar. Keine Barauszahlung. Bitte wie Bargeld aufbewahren.", center: true },
+  ] };
+}
+
+/** Kaufzettel vom Verkäuferplatz; bezahlt wird mit dem Strichcode an der Kasse */
+export async function slipBon(c: Client, p: Principal, s: SlipView): Promise<Bon> {
+  const lines: BonLine[] = [...await heading(c, p, ""), { text: "KAUFZETTEL", bold: true, center: true, big: true }, { text: "Bitte an der Kasse bezahlen", center: true }, SPACE, { text: `Nr. ${s.number}`, right: at(s.createdAt), bold: true }, { text: "Verkauf", right: s.seller }];
+  if (s.customerName) lines.push({ text: "Kunde", right: s.customerName });
+  if (s.status !== "open") lines.push({ text: s.status === "paid" ? `BEZAHLT, Beleg ${s.receipt}` : "UNGÜLTIG", bold: true, center: true });
+  lines.push(RULE, { text: "Artikel", right: "EUR", bold: true });
+  for (const i of s.items) lines.push({ text: i.name, right: euro(i.gross) }, { text: `  ${amount(i.quantity)} ${i.unit} x ${euro(i.unitGross)}${i.number ? `  Art. ${i.number}` : ""}` }, ...i.serials.map((n) => ({ text: `  S/N ${n}` })), ...(s.pickup && i.location ? [{ text: `  Lagerplatz ${i.location}` }] : []));
+  lines.push(DOUBLE, { text: "Summe EUR", right: euro(s.gross), bold: true, big: true }, DOUBLE);
+  if (s.pickup) lines.push({ text: "Ausgabe im Lager nach Bezahlung", bold: true, center: true });
+  if (s.note) lines.push({ text: s.note });
+  return { title: `Kaufzettel_${s.number}`, lines: [...lines, SPACE, { barcode: s.number }, { text: "Kein Beleg. Preise gültig am Ausstellungstag.", center: true }] };
+}
+
+/** Abholschein für Kunde und Warenausgabe */
+export async function pickupBon(c: Client, p: Principal, a: PickupView): Promise<Bon> {
+  const lines: BonLine[] = [...await heading(c, p, ""), ...(a.training ? TRAINING : []), { text: "ABHOLSCHEIN", bold: true, center: true, big: true }, SPACE, { text: `Nr. ${a.number}`, right: at(a.createdAt), bold: true }, { text: "Bezahlt mit Beleg", right: a.receipt }];
+  if (a.customerName) lines.push({ text: "Kunde", right: a.customerName });
+  if (a.status !== "open") lines.push({ text: a.status === "done" ? `AUSGEGEBEN ${at(a.doneAt)}` : "UNGÜLTIG, VERKAUF STORNIERT", bold: true, center: true });
+  lines.push(RULE, { text: "Artikel", right: "Menge", bold: true });
+  for (const i of a.items) lines.push({ text: i.name, right: `${amount(i.quantity)} ${i.unit}`, bold: true }, { text: [i.number && `  Art. ${i.number}`, i.location && `Platz ${i.location}`].filter(Boolean).join("  ") || "  Platz nicht hinterlegt" }, ...i.serials.map((n) => ({ text: `  S/N ${n}` })));
+  if (a.note) lines.push(RULE, { text: a.note });
+  return { title: `Abholschein_${a.number}`, lines: [...lines, RULE, { barcode: a.number }, ...(a.status === "done" ? [{ text: "Abgeholt von", right: a.collectedBy }, { text: "Ausgegeben von", right: a.doneBy }] : [SPACE, SPACE, { text: "____________________________", center: true }, { text: "Ware vollständig erhalten", center: true }])] };
+}
+
+/** Bestellschein für den Kunden: Mit der Nummer bezahlt er an der Kasse an und holt ab. */
+export async function orderBon(c: Client, p: Principal, o: ShopOrder): Promise<Bon> {
+  const lines: BonLine[] = [...await heading(c, p, ""), { text: "BESTELLSCHEIN", bold: true, center: true, big: true }, SPACE, { text: `Auftrag ${o.number}`, right: date(o.date), bold: true }, { text: "Kunde", right: o.partnerName }];
+  if (o.deliveryDate) lines.push({ text: "Voraussichtlich da", right: date(o.deliveryDate) });
+  lines.push(RULE, { text: "Artikel", right: "Menge", bold: true });
+  for (const i of o.items) lines.push({ text: i.name, right: `${amount(i.quantity)} ${i.unit}` }, ...(i.number ? [{ text: `  Art. ${i.number}` }] : []));
+  const paid = add("0.00", ...o.advances.map((a) => add(a.gross, negate(a.open))));
+  lines.push(DOUBLE, { text: "Summe EUR", right: euro(o.gross), bold: true, big: true }, DOUBLE, ...(isZero(paid) ? [] : [{ text: "Angezahlt", right: euro(paid) }, { text: "Rest bei Abholung", right: euro(add(o.gross, negate(paid))), bold: true }]));
+  return { title: `Bestellschein_${o.number}`, lines: [...lines, SPACE, { barcode: o.number }, { text: "Bitte zur Abholung mitbringen.", center: true }] };
 }
 const LETTER: Record<number, string> = { 1: "A", 2: "B", 5: "C", 6: "D" };
 /** Bei Kleinunternehmern und Befreiungen gehört der Grund auf den Beleg; er steht schon in der Rechnung. */
@@ -90,7 +157,8 @@ function tseLines(r: ReceiptView): BonLine[] {
   ];
 }
 
-const CASES: Record<string, string> = { Anfangsbestand: "Anfangsbestand", Umsatz: "Umsatz", Forderungsaufloesung: "Bezahlte Rechnungen", Privateinlage: "Privateinlagen", Privatentnahme: "Privatentnahmen", Geldtransit: "Geldtransit Bank", DifferenzSollIst: "Kassendifferenz", Auszahlung: "Barausgaben" };
+const CASES: Record<string, string> = { Anfangsbestand: "Anfangsbestand", Umsatz: "Umsatz", Forderungsaufloesung: "Bezahlte Rechnungen", Privateinlage: "Privateinlagen", Privatentnahme: "Privatentnahmen", Geldtransit: "Geldtransit Bank", DifferenzSollIst: "Kassendifferenz", Auszahlung: "Barausgaben",
+  MehrzweckgutscheinKauf: "Gutscheine ausgegeben", MehrzweckgutscheinEinloesung: "Gutscheine eingelöst", Anzahlungseinstellung: "Anzahlungen", Anzahlungsaufloesung: "Verrechnete Anzahlungen" };
 export async function shiftBon(c: Client, p: Principal, s: ShiftView): Promise<Bon> {
   const closed = s.closedAt !== null, lines: BonLine[] = [
     ...await heading(c, p, s.id), ...(s.training ? TRAINING : []), { text: closed ? `Kassenabschluss Z ${s.number}` : `Zwischenstand Tag ${s.number}`, bold: true, center: true, big: true }, { text: `Kasse ${s.registerCode}`, right: s.registerName }, { text: "Geöffnet", right: at(s.openedAt) },
@@ -99,11 +167,15 @@ export async function shiftBon(c: Client, p: Principal, s: ShiftView): Promise<B
   const cases = new Map<string, string>();
   for (const x of s.summary.cases) cases.set(x.businessCase, add(cases.get(x.businessCase) ?? "0", x.gross));
   for (const [name, gross] of cases) lines.push({ text: CASES[name] ?? name, right: euro(gross), bold: name === "Umsatz" });
-  const taxed = s.summary.cases.filter((x) => x.businessCase === "Umsatz");
+  const byRate = new Map<string, { taxKey: number; taxRate: string; net: string; tax: string; gross: string }>();
+  for (const x of s.summary.cases) if (isTaxedCase(x.businessCase)) { const key = `${x.taxKey}|${x.taxRate}`, k = byRate.get(key); byRate.set(key, { ...x, net: add(k?.net ?? "0", x.net), tax: add(k?.tax ?? "0", x.tax), gross: add(k?.gross ?? "0", x.gross) }); }
+  const taxed = [...byRate.values()];
   if (taxed.length) lines.push(RULE, { text: "Umsatz nach Steuersatz", bold: true });
   for (const t of taxed) lines.push({ text: t.taxKey <= 2 ? percent(t.taxRate) : "ohne Umsatzsteuer", right: euro(t.gross), bold: true }, ...(t.taxKey <= 2 ? [{ text: `  Netto ${euro(t.net)}`, right: `MwSt. ${euro(t.tax)}` }] : []));
   lines.push(RULE, { text: "Zahlungsarten", bold: true }, { text: "Bar", right: euro(s.summary.cash) }, { text: "Karte", right: euro(s.summary.card) });
   if (closed) lines.push(RULE, { text: "Bargeld laut Kasse", right: euro(s.expected) }, { text: "Bargeld gezählt", right: euro(s.counted!), bold: true }, { text: "Differenz", right: euro(s.difference!) });
+  const counted = Object.entries(s.denominations ?? {}).filter(([, n]) => n).sort(([a], [b]) => Number(b) - Number(a));
+  if (counted.length) lines.push(RULE, { text: "Zählprotokoll", bold: true }, ...counted.map(([value, n]) => ({ cells: [`${n} x`, euro(countedCash({ [value]: 1 })), euro(multiply([countedCash({ [value]: 1 }), String(n)]))] })));
   lines.push(RULE, { text: "Verkäufe", right: String(s.counts.sales) }, { text: "Stornos und Rückgaben", right: String(s.counts.voids) }, { text: "Abgebrochene Vorgänge", right: String(s.counts.aborted) });
   if (s.counts.unsigned) lines.push({ text: "Belege ohne TSE-Signatur", right: String(s.counts.unsigned), bold: true });
   if (s.note) lines.push(SPACE, { text: s.note });

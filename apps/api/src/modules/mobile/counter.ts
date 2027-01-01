@@ -6,6 +6,7 @@ import type { Client, Database, Principal } from "../../db.ts";
 import { AppError, message, pickLang, toAppError, validationError } from "../../errors.ts";
 import type { ODataService } from "../../odata/service.ts";
 import { requirePrincipal } from "../auth.ts";
+import { shopPrices } from "../cash/price.ts";
 import { createDraft, issueInvoice, Preview, recalculate, smallBusinessOn, viewInvoice } from "../finance/invoices.ts";
 import { create, createWalkIn, CUSTOMER_BODY, type NewCustomer } from "../repair/intake.ts";
 import { uuid } from "../rest.ts";
@@ -24,13 +25,13 @@ export interface Item {
 /** Nachlass auf den ganzen Verkauf, nach den Nachlässen der Positionen: entweder Prozent oder Betrag mit Steuer */
 export interface SaleDiscount { percent?: string; gross?: string }
 export interface Sale { partnerId?: string; customer?: NewCustomer; payment?: "transfer" | "card" | "cash"; items: Item[]; discount?: SaleDiscount }
-interface Drafted { invoiceId: string; /** verkaufte Position je Rechnungszeile */ origin: number[]; /** Betrag mit Steuer je Rechnungszeile vor dem Nachlass; null = keiner gewährt */ before: (string | null)[]; orderId: string; version: number; orderNumber: string; needs: "COUNTER_CUSTOMER" | "COUNTER_CUSTOMER_LIMIT" | null }
+export interface Drafted { invoiceId: string; /** verkaufte Position je Rechnungszeile */ origin: number[]; /** Betrag mit Steuer je Rechnungszeile vor dem Nachlass; null = keiner gewährt */ before: (string | null)[]; orderId: string; version: number; orderNumber: string; needs: "COUNTER_CUSTOMER" | "COUNTER_CUSTOMER_LIMIT" | null }
 
 /** Zum Vergleich einer Wiederholung genügt die Prüfsumme; Name und Rufnummer stehen nur beim Kunden selbst. */
 const masked = <T extends { customer?: NewCustomer }>(b: T) => b.customer ? { ...b, customer: createHash("sha256").update(JSON.stringify(Object.entries(b.customer).sort(([x], [y]) => x < y ? -1 : 1))).digest("hex") } : b;
 
 /** Ein Kunde für alle Verkäufe ohne Namen; entsteht beim ersten Mal */
-async function counterCustomer(odata: ODataService, c: Client, p: Principal): Promise<string> {
+export async function counterCustomer(odata: ODataService, c: Client, p: Principal): Promise<string> {
   await c.query("SELECT pg_advisory_xact_lock(hashtextextended('counter' || $1::uuid, 0))", [p.tenantId]);
   const known = (await c.query("SELECT id FROM business_partner WHERE counter_customer AND status <> 'archived'")).rows[0];
   if (known) return known.id as string;
@@ -48,7 +49,7 @@ type Line = ReturnType<typeof complete>;
  * Nachlässe der Kasse auf die fertigen Zeilen. Prozente bleiben als Rabatt der Zeile sichtbar; Beträge gehen in den Einzelpreis,
  * je Steuersatz auf den Cent verteilt. Weil Rechnungen von netto rechnen, kann die Summe um einen Cent abweichen; Rechnung und Bon zeigen immer dieselbe. Liefert je Zeile den Betrag davor.
  */
-function reduce(lines: Line[], origin: number[], b: Sale, rateOf: (tax: TaxClass) => string): (string | null)[] {
+function reduce(lines: Line[], origin: number[], b: Pick<Sale, "items" | "discount">, rateOf: (tax: TaxClass) => string): (string | null)[] {
   const factor = (l: Line) => add("1", divide(rateOf(l.taxClass), "100", 4)), grossOf = (l: Line) => multiply([lineNet(l), factor(l)]), given = (v?: string) => v !== undefined && !isZero(v);
   const before = lines.map((l) => grossOf(l)), touched = lines.map(() => false);
   const percent = (at: number[], value: string, field: string) => { if (compare(value, "100") > 0) throw invalid(field, "CASH_DISCOUNT_HIGH"); for (const i of at) { lines[i] = { ...lines[i]!, discountPercent: combined(lines[i]!.discountPercent, value) }; touched[i] = true; } };
@@ -81,20 +82,20 @@ async function serialSources(c: Client, productId: string, serials: string[], fi
   return [...Map.groupBy(rows, (r) => r.location_id as string)].map(([locationId, list]) => ({ locationId, serials: list.map((r) => r.number as string) }));
 }
 
-export async function sell(odata: ODataService, c: Client, p: Principal, b: Sale): Promise<Drafted> {
-  if (b.partnerId && b.customer) throw invalid("partnerId");
-  const anonymous = !b.partnerId && !b.customer;
-  const partnerId = b.partnerId ?? (b.customer ? (await createWalkIn(odata, c, p, b.customer)).partnerId : await counterCustomer(odata, c, p));
-  const partner = (await c.query("SELECT payment_term_id FROM business_partner WHERE id = $1 AND is_customer AND status = 'active' AND merged_into_id IS NULL", [partnerId])).rows[0];
-  if (!partner) throw invalid("partnerId", "REFERENCE_INVALID");
-
-  const day = await today(c), lines: ReturnType<typeof complete>[] = [], stocked: boolean[] = [], origin: number[] = [];
+/** Positionen mit den Preisen des Kunden und den Nachlässen der Kasse; `origin` nennt je Zeile die verkaufte Position. */
+export async function saleLines(c: Client, b: Pick<Sale, "items" | "discount">, partnerId: string | null, day: string) {
+  const lines: ReturnType<typeof complete>[] = [], stocked: boolean[] = [], origin: number[] = [];
   const untaxed = await smallBusinessOn(c, day), rateOf = (tax: TaxClass) => (untaxed ? "0" : taxRateOn(tax, day)), known = b.items.flatMap((x) => x.productId ?? []);
   /** Eingegeben wird der Endpreis; Belege rechnen von netto */
   const netOf = (gross: string, tax: TaxClass) => divide(gross, add("1", divide(rateOf(tax), "100", 4)), 4);
+  let anonymous: string | null | undefined;
+  const counter = async () => (anonymous ??= ((await c.query("SELECT id FROM business_partner WHERE counter_customer AND status <> 'archived'")).rows[0]?.id as string | undefined) ?? null);
   if (new Set(known).size !== known.length) throw invalid("items", "DUPLICATE");
+  const fixed = await shopPrices(c, known, day), factor = (tax: TaxClass) => add("1", divide(rateOf(tax), "100", 4));
+  const closed = (await c.query("SELECT id FROM product WHERE id = ANY($1) AND NOT for_shop", [known])).rows.map((r) => r.id as string);
   for (const [index, x] of b.items.entries()) {
     const at = `items/${index}`;
+    if (x.productId && closed.includes(x.productId)) throw invalid(`${at}/productId`, "PRODUCT_NOT_SHOP");
     if (!x.productId) {
       for (const field of ["name", "gross", "taxClass"] as const) if (!x[field]?.trim()) throw invalid(`${at}/${field}`, "REQUIRED");
       if (!isQuantity(x.quantity) || compare(x.quantity, "0") <= 0) throw invalid(`${at}/quantity`);
@@ -110,9 +111,23 @@ export async function sell(odata: ODataService, c: Client, p: Principal, b: Sale
     // Ein Paket hat mehrere Zeilen mit eigenen Steuersätzen; Text und Preis gehören dann in die Bestandteile
     if (sold.lines.length > 1 && (x.name || x.gross !== undefined)) throw invalid(x.name ? `${at}/name` : `${at}/gross`, "CASH_BUNDLE_FIXED");
     const own = { ...(x.name?.trim() ? { name: x.name } : {}), ...(x.gross === undefined ? {} : { unitPrice: netOf(x.gross, product.tax_class), discountPercent: "0", priceSource: "manual" }) };
+    // Ladenpreis oder Aktion; hat der Kunde einen besseren eigenen Preis, gilt der
+    const shop = x.gross === undefined && sold.lines.length === 1 ? fixed.get(product.id) : undefined, whole = shop && multiply([shop.gross, x.quantity]), usual = complete({ ...sold.lines[0]!, kind: "item" });
+    if (shop && (partnerId === null || (await counter()) === partnerId || compare(whole!, multiply([lineNet(usual), factor(product.tax_class)])) < 0)) Object.assign(own, { unitPrice: netOf(shop.gross, product.tax_class), discountPercent: "0", priceSource: "manual" });
     for (const line of sold.lines) { lines.push(complete({ ...line, kind: "item", ...own })); stocked.push(line.stocked); origin.push(index); }
   }
   const before = reduce(lines, origin, b, rateOf);
+  return { lines, stocked, origin, before };
+}
+
+export async function sell(odata: ODataService, c: Client, p: Principal, b: Sale): Promise<Drafted> {
+  if (b.partnerId && b.customer) throw invalid("partnerId");
+  const anonymous = !b.partnerId && !b.customer;
+  const partnerId = b.partnerId ?? (b.customer ? (await createWalkIn(odata, c, p, b.customer)).partnerId : await counterCustomer(odata, c, p));
+  const partner = (await c.query("SELECT payment_term_id FROM business_partner WHERE id = $1 AND is_customer AND status = 'active' AND merged_into_id IS NULL", [partnerId])).rows[0];
+  if (!partner) throw invalid("partnerId", "REFERENCE_INVALID");
+
+  const day = await today(c), { lines, stocked, origin, before } = await saleLines(c, b, partnerId, day);
   const order = await openOrder(c, p, { partnerId, title: "Verkauf im Laden", paymentTermId: partner.payment_term_id, day }, lines);
 
   // Leistungen gehen direkt in den Fakturavorrat, Lagerware über die Lieferung

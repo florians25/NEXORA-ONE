@@ -7,19 +7,20 @@ import { dayTime, money } from "#portal/lib/format";
 import { t } from "#portal/lib/i18n";
 import { useForm } from "#portal/lib/useForm";
 import { api, type Customer, type Discount, type NewCustomer, type Product, type TaxClass } from "../lib/api";
+import { describe, nameOf, priceOf, titleOf, type Line, type Parked } from "../lib/cart";
 import { cents, pressed, text, typed } from "../lib/money";
 import { Keypad, stay } from "./Keypad";
-import { nameOf, priceOf, titleOf, type Line, type Parked } from "../pages/Sale";
 
 /** Exemplare mit Seriennummer: jedes wird einzeln übergeben */
-export function SerialDialog({ product, chosen, onTake, onClose }: { product: Product; chosen: string[]; onTake: (numbers: string[]) => void; onClose: () => void }) {
+export function SerialDialog({ product, chosen, need, onTake, onClose }: { product: Pick<Product, "id" | "name">; chosen: string[]; /** so viele verlangt der Kaufzettel oder Auftrag */ need?: number | undefined; onTake: (numbers: string[]) => void; onClose: () => void }) {
   const [all, setAll] = useState<{ number: string; location: string }[]>(), [taken, setTaken] = useState(chosen), [text, setText] = useState("");
   useEffect(() => { api.serials(product.id).then(setAll, showError); }, [product.id]);
   const shown = all?.filter((s) => s.number.toLowerCase().includes(text.trim().toLowerCase())) ?? [];
   const toggle = (n: string, on: boolean) => { setTaken(on ? [...taken, n] : taken.filter((x) => x !== n)); };
   // Gescannte Seriennummer: Eingabetaste wählt das eindeutige Exemplar
   const enter = () => { const hit = all?.find((s) => s.number.toLowerCase() === text.trim().toLowerCase()) ?? (shown.length === 1 ? shown[0] : undefined); if (hit) { if (!taken.includes(hit.number)) toggle(hit.number, true); setText(""); } };
-  return <Dialog title={t("pos.serialTitle", [product.name])} onClose={onClose} action={t("pos.take")} disabled={!taken.length} onAction={() => { onTake(taken); }}>
+  return <Dialog title={t("pos.serialTitle", [product.name])} onClose={onClose} action={t("pos.take")} disabled={!taken.length || (need !== undefined && taken.length > need)} onAction={() => { onTake(taken); }}>
+    {need !== undefined && <p>{t("pos.serialNeed", [taken.length, need])}</p>}
     <TextField label={t("pos.serial")} value={text} onValue={setText} onEnter={enter} autoComplete="off"/>
     {all?.length === 0 ? <Note tone="warning">{t("pos.noSerial")}</Note> : <div className="nx-stack pos-choices">{shown.map((s) => <Check key={s.number} label={`${s.number} (${s.location})`} checked={taken.includes(s.number)} onValue={(on) => { toggle(s.number, on); }}/>)}</div>}
   </Dialog>;
@@ -47,7 +48,7 @@ export function DiscountDialog({ name, value, max, onSave, onClose }: { /** Posi
 }
 
 /** Text, Menge, Preis und Rabatt einer Position; ohne Artikel ist es eine freie Position mit eigenem Steuersatz */
-export function LineDialog({ line, onSave, onSerials, onClose }: { line: Line; onSave: (line: Line) => void; onSerials?: () => void; onClose: () => void }) {
+export function LineDialog({ line, fixed = false, onSave, onSerials, onClose }: { line: Line; /** Menge folgt aus den Seriennummern */ fixed?: boolean; onSave: (line: Line) => void; onSerials?: () => void; onClose: () => void }) {
   const isFree = !!line.tax, isNew = isFree && !line.name, german = (v: string) => text(cents(v || "0")).replace(".", ","), before = isNew && !line.price ? "" : german(priceOf(line));
   const f = useForm({ name: titleOf(line), quantity: line.quantity.replace(".", ","), price: before, discount: (line.less ?? line.discount).replace(".", ","), as: line.less ? "gross" : "percent", unit: line.product.unit, tax: line.tax ?? "standard" });
   const save = () => {
@@ -63,7 +64,7 @@ export function LineDialog({ line, onSave, onSerials, onClose }: { line: Line; o
   return <Dialog title={t(isNew ? "pos.freeTitle" : "pos.lineTitle")} onClose={onClose} action={t("pos.apply")} onAction={save}>
     <TextField id="lineName" label={t("pos.lineText")} required maxLength={200} help={isFree ? undefined : t("pos.lineTextHint")} {...f.bind("name")} onEnter={save}/>
     <div className="pos-pair">
-      {line.product.serial ? <div className="nx-stack"><p>{line.serials.join(", ")}</p><Button kind="tertiary" size="md" onClick={onSerials}>{t("pos.serialChange")}</Button></div> : <TextField id="lineQuantity" inputMode="decimal" label={t("pos.quantity", [line.product.unit])} {...f.bind("quantity")} onEnter={save}/>}
+      {fixed ? <div className="nx-stack"><p>{line.serials.join(", ")}</p><Button kind="tertiary" size="md" onClick={onSerials}>{t("pos.serialChange")}</Button></div> : <TextField id="lineQuantity" inputMode="decimal" label={t("pos.quantity", [line.product.unit])} {...f.bind("quantity")} onEnter={save}/>}
       <TextField id="linePrice" inputMode="decimal" required label={t("pos.linePrice")} {...f.bind("price")} onEnter={save}/>
     </div>
     <div className="pos-pair"><TextField id="lineDiscount" inputMode="decimal" label={t(f.values.as === "gross" ? "pos.discountEuro" : "pos.discount")} {...f.bind("discount")} onEnter={save}/><Radios horizontal label={t("pos.discountAs")} options={[{ id: "percent", name: t("pos.inPercent") }, { id: "gross", name: t("pos.inEuro") }]} value={f.values.as} onValue={(v) => { f.set("as", v); f.set("discount", ""); }}/></div>
@@ -110,6 +111,6 @@ export function ParkedDialog({ parked, onTake, onDrop, onClose }: { parked: Park
     <p>{t("pos.parkedHint")}</p>
     <List label={t("pos.parkedTitle")} items={parked.map((p) => ({ ...p, id: p.cart.receiptId, origin: p }))} empty={t("pos.noneParked")}
       tools={(p) => <><Button size="md" kind="ghost" onClick={() => { onDrop(p.origin); }}>{t("pos.clear")}</Button><Button size="md" kind="tertiary" onClick={() => { onTake(p.origin); }}>{t("pos.resume")}</Button></>}>
-      {(p) => <><strong>{nameOf(p.cart) || t("pos.walkIn")}{p.gross && ` · ${money(p.gross)}`}</strong><Muted>{`${dayTime(p.at)} · ${p.cart.lines.map(titleOf).join(", ")}`}</Muted></>}</List>
+      {(p) => <><strong>{nameOf(p.cart) || t("pos.walkIn")}{p.gross && ` · ${money(p.gross)}`}</strong><Muted>{`${dayTime(p.at)} · ${describe(p.cart)}`}</Muted></>}</List>
   </Dialog>;
 }

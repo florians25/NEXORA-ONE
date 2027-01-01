@@ -5,7 +5,7 @@ export interface Article { ID: string; Number: string; Name: string; Kind: strin
 const O = "/odata/v4", quoted = (value: string) => `'${value.replaceAll("'", "''")}'`;
 
 /** Artikel zu einer eingetippten Nummer: eigene, frühere, GTIN oder Herstellernummer. Die eigene geht vor. */
-export async function articleByNumber(number: string, filter = "Active eq true"): Promise<Article | "many" | null> {
+export async function articleByNumber(number: string, filter = "Active eq true and ForService eq true"): Promise<Article | "many" | null> {
 	const same = ["Number", "PreviousNumber", "Gtin", "ManufacturerNumber"].map((f) => `${f} eq ${quoted(number)}`).join(" or ");
 	const { value } = await request<{ value: Article[] }>("GET", `${O}/Products?${new URLSearchParams({ $select: "ID,Number,Name,Kind", $top: "5", $filter: `${filter} and (${same})` }).toString()}`);
 	return value.find((x) => x.Number === number) ?? (value.length > 1 ? "many" : value[0] ?? null);

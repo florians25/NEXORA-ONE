@@ -11,7 +11,7 @@ interface OfferInput {
   supplierNumber?: string; supplierName?: string; price: string; minimumQuantity?: string; packSize?: string; leadDays?: number; validTo?: string | null; website?: string; note?: string; preferred?: boolean; blocked?: boolean;
   takePrice?: boolean; tiers?: { minQuantity: string; price: string }[];
 }
-interface BulkInput { items: { id: string; version: number }[]; groupId?: string | null; taxClass?: string; active?: boolean; price?: { basis: "sales" | "purchase"; percent: string; rounding: string }; dryRun?: boolean }
+interface BulkInput { items: { id: string; version: number }[]; groupId?: string | null; taxClass?: string; active?: boolean; usage?: "both" | "shop" | "service"; price?: { basis: "sales" | "purchase"; percent: string; rounding: string }; dryRun?: boolean }
 const internalOnly = (p: Principal) => { if (p.partnerId) throw new AppError(403, "FORBIDDEN"); };
 
 /** Pflege des Artikelstamms, soweit sie mehrere Tabellen oder Artikel zugleich betrifft. */
@@ -85,7 +85,7 @@ export async function productPlugin(app: FastifyInstance, { db }: { db: Database
     if (!name) throw invalid("name", "REQUIRED");
     const copy = await db.asPrincipal(p, async (c) => {
       if (!(await c.query("SELECT 1 FROM product WHERE id = $1", [idOf(req)])).rowCount) throw new AppError(404, "NOT_FOUND");
-      const number = await nextNumber(c, "product"), columns = "kind, material_type, description, internal_note, group_id, unit, unit_code, tax_class, sales_price, purchase_price, manufacturer, manufacturer_number, stocked, tracking, construction, reverse_charge_goods, planned_minutes, warranty_months, purchase_text, website, net_weight, origin_country, customs_number";
+      const number = await nextNumber(c, "product"), columns = "kind, material_type, description, internal_note, group_id, unit, unit_code, tax_class, sales_price, purchase_price, manufacturer, manufacturer_number, stocked, tracking, construction, reverse_charge_goods, planned_minutes, warranty_months, purchase_text, website, net_weight, origin_country, customs_number, for_shop, for_service";
       const id = (await c.query(`INSERT INTO product (tenant_id, number, name, ${columns}) SELECT tenant_id, $2, $3, ${columns} FROM product WHERE id = $1 RETURNING id`, [idOf(req), number, name])).rows[0].id as string;
       await c.query("INSERT INTO product_component (tenant_id, bundle_id, product_id, position, quantity) SELECT tenant_id, $2, product_id, position, quantity FROM product_component WHERE bundle_id = $1", [idOf(req), id]);
       if (p.permissions.has("purchase.write")) {
@@ -101,9 +101,9 @@ export async function productPlugin(app: FastifyInstance, { db }: { db: Database
 
   app.post("/api/v1/products/bulk", {
     config: { permission: "product.write" }, schema: {
-      tags, summary: "Mehrere Artikel ändern: Gruppe, Steuerklasse, Aktiv-Kennzeichen oder Verkaufspreis in Prozent; dryRun rechnet nur vor. Ändert alle oder keinen",
+      tags, summary: "Mehrere Artikel ändern: Gruppe, Steuerklasse, Verwendung, Aktiv-Kennzeichen oder Verkaufspreis in Prozent; dryRun rechnet nur vor. Ändert alle oder keinen",
       body: object(["items"], {
-        items: { type: "array", minItems: 1, maxItems: 500, items: object(["id", "version"], { id: uuid, version: { type: "integer", minimum: 1 } }) }, groupId: { type: ["string", "null"], format: "uuid" }, taxClass: { type: "string", enum: ["standard", "reduced", "exempt"] }, active: { type: "boolean" },
+        items: { type: "array", minItems: 1, maxItems: 500, items: object(["id", "version"], { id: uuid, version: { type: "integer", minimum: 1 } }) }, groupId: { type: ["string", "null"], format: "uuid" }, taxClass: { type: "string", enum: ["standard", "reduced", "exempt"] }, active: { type: "boolean" }, usage: { type: "string", enum: ["both", "shop", "service"], description: "Verwendung: Kasse, Dienstleistung oder beides" },
         price: object(["basis", "percent", "rounding"], { basis: { type: "string", enum: ["sales", "purchase"], description: "bisheriger Verkaufspreis oder Einkaufspreis als Grundlage" }, percent: { type: "string", pattern: "^-?\\d{1,4}(\\.\\d{1,2})?$" }, rounding: { type: "string", enum: ["0.01", "0.1", "1"] } }),
         dryRun: { type: "boolean" },
       }),
@@ -111,7 +111,7 @@ export async function productPlugin(app: FastifyInstance, { db }: { db: Database
   }, async (req) => {
     const p = requirePrincipal(req), b = req.body as BulkInput;
     internalOnly(p);
-    if (!["groupId", "taxClass", "active", "price"].some((k) => k in b)) throw invalid("items", "REQUIRED");
+    if (!["groupId", "taxClass", "active", "usage", "price"].some((k) => k in b)) throw invalid("items", "REQUIRED");
     if (b.price && Number(b.price.percent) < -100) throw invalid("percent");
     if (b.price?.basis === "purchase" && !p.permissions.has("sales.internal") && !p.permissions.has("purchase.read")) throw new AppError(403, "FORBIDDEN");
     return db.asPrincipal(p, async (c) => {
@@ -122,8 +122,8 @@ export async function productPlugin(app: FastifyInstance, { db }: { db: Database
       if (rows.length !== versions.size) throw new AppError(404, "NOT_FOUND");
       if (rows.some((r) => r.version !== versions.get(r.id))) throw new AppError(412, "CONFLICT_VERSION");
       if (!b.dryRun) await c.query(
-        `UPDATE product p SET sales_price = n.price, group_id = CASE WHEN $3 THEN $4::uuid ELSE group_id END, tax_class = coalesce($5, tax_class), active = coalesce($6, active) FROM unnest($1::uuid[], $2::numeric[]) AS n(id, price) WHERE p.id = n.id`,
-        [rows.map((r) => r.id), rows.map((r) => r.after), "groupId" in b, b.groupId ?? null, b.taxClass ?? null, b.active ?? null]);
+        `UPDATE product p SET sales_price = n.price, group_id = CASE WHEN $3 THEN $4::uuid ELSE group_id END, tax_class = coalesce($5, tax_class), active = coalesce($6, active), for_shop = CASE WHEN $7::text IS NULL THEN for_shop ELSE $7 <> 'service' END, for_service = CASE WHEN $7::text IS NULL THEN for_service ELSE $7 <> 'shop' END FROM unnest($1::uuid[], $2::numeric[]) AS n(id, price) WHERE p.id = n.id`,
+        [rows.map((r) => r.id), rows.map((r) => r.after), "groupId" in b, b.groupId ?? null, b.taxClass ?? null, b.active ?? null, b.usage ?? null]);
       return { value: rows.map(({ version: _, noBasis, ...r }) => ({ ...r, noBasis: noBasis === true })) };
     });
   });

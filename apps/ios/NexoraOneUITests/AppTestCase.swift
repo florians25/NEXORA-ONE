@@ -325,6 +325,12 @@ extension XCUIApplication {
         return try XCTUnwrap(made)
     }
     func deliveryStatus(_ id: String) async throws -> String? { try await call("GET", "/api/v1/deliveries/\(id)").json["status"] as? String }
+    /// Code des zuletzt verkauften Gutscheins; am Bildschirm steht er nie ganz, nur auf dem Ausdruck
+    func lastVoucherCode() async throws -> String {
+        let id = try await (call("GET", "/api/v1/cash/vouchers").json["value"] as? [[String: Any]])?.first?["id"] as? String
+        let lines = try await call("GET", "/api/v1/cash/vouchers/\(try XCTUnwrap(id))/print").json["lines"] as? [[String: Any]]
+        return try XCTUnwrap(lines?.compactMap { ($0["barcode"] as? [String: Any])?["text"] as? String }.first)
+    }
     func read(_ id: String) async throws -> [String: Any] { try await call("GET", "/api/v1/repairs/\(id)").json }
     func change(_ id: String, _ fields: [String: String]) async throws {
         let seen = try await call("GET", "/api/v1/repairs/\(id)").response

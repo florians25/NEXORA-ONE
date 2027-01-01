@@ -1,16 +1,17 @@
+import { spawn } from "node:child_process";
 import { mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import type { App, View } from "./app.ts";
-import { configDir } from "./config.ts";
+import { configDir, loadConfig, saveConfig } from "./config.ts";
 import type { Key } from "./keys.ts";
-import { fit, S, type Screen, type Style } from "./screen.ts";
+import { chars, fit, type Screen, type Style } from "./screen.ts";
 
 // Kasse und Kundenanzeige sind zwei Programme desselben Benutzers auf einem Rechner. Die Kasse schreibt den Stand in eine Datei, die nur dieser
 // Benutzer lesen darf; die Anzeige liest sie. So ist die Startreihenfolge egal, und es gibt keinen offenen Port und keine Frage der Firewall.
 
 export interface ShownLine { quantity: string; text: string; gross: string }
 /** closed: Kasse zu oder gesperrt, idle: bereit, sale: Verkauf läuft, paid: bezahlt */
-export type Shown = { state: "closed" | "idle" } | { state: "sale" | "paid"; lines: ShownLine[]; discount: string; gross: string; given: string; change: string };
+export type Shown = { state: "closed" | "idle" } | { state: "sale" | "paid"; lines: ShownLine[]; discount: string; gross: string; /** eingelöste Gutscheine und was danach zu zahlen bleibt */ voucher?: string; due?: string; /** Der Kunde zahlt gerade */ paying?: boolean; given: string; change: string };
 export type Stand = Shown & { company: string };
 const path = () => join(configDir(), "anzeige.json");
 /** Ohne Lebenszeichen der Kasse gilt sie als geschlossen: Nach einem Absturz soll kein alter Bon stehen bleiben */
@@ -40,15 +41,20 @@ export function read(now = Date.now()): Stand {
     if (age > STALE || !["idle", "sale", "paid"].includes(str(v.state))) return { state: "closed", company };
     if (v.state === "idle") return { state: "idle", company };
     const lines = (Array.isArray(v.lines) ? v.lines : []).slice(0, 200) as Record<string, unknown>[];
-    return { state: v.state as "sale" | "paid", company, lines: lines.map((l) => ({ quantity: text(l?.quantity, 40), text: text(l?.text), gross: text(l?.gross, 20) })), discount: text(v.discount, 20), gross: text(v.gross, 20), given: text(v.given, 20), change: text(v.change, 20) };
+    return { state: v.state as "sale" | "paid", company, lines: lines.map((l) => ({ quantity: text(l?.quantity, 40), text: text(l?.text), gross: text(l?.gross, 20) })), discount: text(v.discount, 20), gross: text(v.gross, 20), ...(v.voucher ? { voucher: text(v.voucher, 20), due: text(v.due, 20) } : {}), ...(v.paying === true ? { paying: true } : {}), given: text(v.given, 20), change: text(v.change, 20) };
   } catch { return none; }
 }
 const str = (v: unknown) => (typeof v === "string" ? v : "");
 
+const DATE = new Intl.DateTimeFormat("de-DE", { timeZone: "Europe/Berlin", dateStyle: "medium" }), TIME = new Intl.DateTimeFormat("de-DE", { timeZone: "Europe/Berlin", hour: "2-digit", minute: "2-digit" });
+
+/** Bernstein auf Schwarz wie ein einfarbiger Monitor; Balken stehen umgekehrt */
+const K = { desk: { fg: "amber", bg: "black" }, text: { fg: "amber", bg: "black" }, strong: { fg: "bright", bg: "black" }, bar: { fg: "black", bg: "amber" } } as const satisfies Record<string, Style>;
 /** Fenster für den Kunden, ohne Anmeldung und ohne Eingabe */
 export class DisplayView implements View {
   title = "Kundenanzeige"; bare = true; stand: Stand = { state: "closed", company: "" }; done?: (r: unknown) => void;
   private until = 0;
+  now: () => Date = () => new Date();
   keys() { return []; }
   key(_k: Key) { /* hier gibt es nichts zu bedienen */ }
   /** Der Dank bleibt noch kurz stehen, wenn die Kasse schon für den Nächsten bereit ist */
@@ -59,28 +65,63 @@ export class DisplayView implements View {
     this.stand = next;
     return !same;
   }
+  /** Dasselbe Programm wie an der Kasse, im breiten Textmodus mit 40 Zeichen je Zeile: auf 10 Zoll aus zwei Metern zu lesen */
   draw(s: Screen) {
-    const v = this.stand, w = s.width, h = s.height, center = (y: number, t: string, style: Style) => { const c = fit(t, Math.min([...t].length, w - 6)); s.put(Math.max(2, Math.floor((w - [...c].length) / 2)), y, c, style); };
-    s.fill(0, 0, w, h, S.desk); s.box(0, 0, w, h, S.frame);
-    s.fill(1, 1, w - 2, 1, S.bar); { const t = fit(v.company || "NEXORA ONE", Math.min([...(v.company || "NEXORA ONE")].length, w - 6)); s.put(Math.floor((w - [...t].length) / 2), 1, t, S.bar); }
-    s.put(0, 2, `╠${"═".repeat(w - 2)}╣`, S.frame);
-    if (!("lines" in v)) { center(Math.floor(h / 2), "Willkommen", S.strong); return; }
-    const foot = v.state === "paid" ? 8 : 6, room = h - 5 - foot, qty = 12, amount = 12, name = w - qty - amount - 6;
-    s.put(2, 3, fit("Menge", qty), S.head); s.put(3 + qty, 3, fit("Artikel", name), S.head); s.put(4 + qty + name, 3, fit("EUR", amount, "right"), S.head);
+    const v = this.stand, w = s.width, h = s.height, center = (y: number, t: string, style: Style) => { const c = fit(t, Math.min(chars(t).length, w - 4)); s.put(Math.max(2, Math.floor((w - chars(c).length) / 2)), y, c, style); };
+    s.fill(0, 0, w, h, K.desk);
+    s.fill(0, 0, w, 1, K.bar); center(0, v.company || "NEXORA ONE", K.bar);
+    const rule = (y: number) => { s.put(0, y, "═".repeat(w), K.text); }, line = (y: number, label: string, value: string, tone: Style = K.text) => { s.put(1, y, label, K.text); s.put(w - 13, y, fit(value, 12, "right"), tone); };
+    /** Beträge als Balken über die ganze Breite, gesperrt geschrieben, solange es passt */
+    const bar = (y: number, word: string, value: string) => { const wide = [...word].join(" "), sum = [...value].join(" "), fits = wide.length + sum.length + 4 <= w; s.fill(0, y, w, 1, K.bar); s.put(1, y, fits ? wide : word, K.bar); const t = fits ? sum : value; s.put(w - 1 - t.length, y, t, K.bar); };
+    if (!("lines" in v)) {
+      const mid = Math.floor((h - 1) / 2), now = this.now();
+      center(mid, v.state === "idle" ? "Herzlich willkommen" : "Diese Kasse ist geschlossen", K.strong);
+      rule(h - 2); s.put(1, h - 1, DATE.format(now), K.text); { const t = `${TIME.format(now)} Uhr`; s.put(w - 1 - t.length, h - 1, t, K.text); }
+      return;
+    }
+    const due = v.due === undefined ? null : v.due, sums: ((y: number) => void)[] = [];
+    if (v.discount) sums.push((y) => { line(y, "Rabatt", v.discount); });
+    if (due !== null) sums.push((y) => { line(y, "Summe EUR", v.gross); }, (y) => { line(y, "Gutschein", v.voucher ?? ""); });
+    sums.push((y) => { bar(y, due === null ? "SUMME EUR" : "ZU ZAHLEN EUR", due ?? v.gross); });
+    if (v.given) sums.push((y) => { line(y, "Gegeben", v.given, K.strong); });
+    if (v.change) sums.push((y) => { bar(y, "RÜCKGELD EUR", v.change); });
+    if (v.state === "paid") {
+      const top = 1 + Math.max(0, Math.floor((h - 3 - sums.length) / 2));
+      sums.forEach((f, i) => { f(top + i); });
+      rule(h - 2); center(h - 1, "Vielen Dank für Ihren Einkauf", K.strong);
+      return;
+    }
+    const at = h - sums.length;
+    rule(at - 1); sums.forEach((f, i) => { f(at + i); });
     // Neues steht unten; was nicht mehr passt, rollt oben heraus
-    v.lines.slice(-room).forEach((l, i, all) => { const y = 4 + i, style = i === all.length - 1 && v.state === "sale" ? S.strong : S.text; s.put(2, y, fit(l.quantity, qty), style); s.put(3 + qty, y, fit(l.text, name), style); s.put(4 + qty + name, y, fit(l.gross, amount, "right"), style); });
-    let y = h - foot;
-    const line = (label: string, value: string, tone: Style = S.text) => { s.put(2, y, label, S.label); s.put(w - 2 - 16, y, fit(value, 16, "right"), tone); y++; }, bar = (label: string, value: string) => { s.fill(1, y, w - 2, 1, S.bar); s.put(2, y, label, S.bar); s.put(w - 2 - 16, y, fit(value, 16, "right"), S.bar); y++; };
-    s.rule(0, y++, w, S.frame);
-    line("Rabatt", v.discount || "0,00"); bar("S U M M E  EUR", v.gross);
-    line("Gegeben", v.given); if (v.state === "paid" && v.change) bar("R Ü C K G E L D  EUR", v.change); else line("Rückgeld", v.change);
-    if (v.state === "paid") { y++; center(y, "Vielen Dank", S.strong); }
+    const shown = v.lines.slice(-(at - 2)).map((l) => ({ ...l, count: l.quantity.split(" ")[0]! })), count = Math.max(...shown.map((l) => l.count.length), 1), from = count + 2, gross = Math.max(...shown.map((l) => l.gross.length), 1);
+    shown.forEach((l, i) => { const style = i === shown.length - 1 ? K.strong : K.text; s.put(1, 1 + i, fit(l.count, count, "right"), style); s.put(from, 1 + i, fit(l.text, w - from - gross - 2), style); s.put(w - 1 - gross, 1 + i, fit(l.gross, gross, "right"), style); });
   }
 }
 /** Liest zehnmal je Sekunde und zeichnet nur, wenn sich etwas geändert hat */
 export function runDisplay(app: App): () => void {
-  const view = new DisplayView(), look = () => { if (view.update(read())) app.draw(); };
+  const view = new DisplayView(); let shown = "";
+  // Ohne neuen Stand zählt noch die Uhrzeit auf der Anzeige
+  const look = () => { const changed = view.update(read()), now = TIME.format(view.now()); if (changed || now !== shown) { shown = now; app.draw(); } };
   void app.open(view); look();
   const timer = setInterval(look, 100);
   return () => clearInterval(timer);
+}
+
+let opened = false;
+/** Startet die Anzeige als eigenes Programm: auf dem zweiten Bildschirm, sonst in einem Fenster. Je Sitzung der Kasse einmal von selbst. */
+export function openDisplay(again = false): void {
+  if (opened && !again) return;
+  opened = true;
+  // Das fertige Programm ist eine Datei; aus den Quellen gehört das Startskript dazu
+  const script = process.argv[1], own = script && /\.(ts|js|cjs|mjs)$/.test(script) && script !== process.execPath ? [...process.execArgv, script] : [];
+  const p = spawn(process.execPath, [...own, "--anzeige", "--fenster"], { detached: true, stdio: "ignore", windowsHide: true });
+  p.once("error", () => { opened = false; }); p.unref();
+}
+export async function chooseDisplay(app: App): Promise<void> {
+  const c = loadConfig(), to = await app.choose("Kundenanzeige", [
+    { label: "Jetzt öffnen", hint: "zweiter Bildschirm", value: "open" }, { label: c.displayAuto ? "Nicht mehr mit der Kasse öffnen" : "Immer mit der Kasse öffnen", value: "auto" },
+  ]);
+  if (to === "open") { openDisplay(true); app.say("Die Kundenanzeige wird geöffnet.", "good"); }
+  if (to === "auto") { saveConfig({ displayAuto: !c.displayAuto }); app.say(c.displayAuto ? "Die Anzeige öffnet sich nicht mehr von selbst." : "Die Anzeige öffnet sich künftig mit der Kasse.", "good"); }
 }

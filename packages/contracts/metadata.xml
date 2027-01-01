@@ -1101,6 +1101,8 @@
         <Property Name="ReverseChargeGoods" Type="Edm.Boolean" Nullable="false"/>
         <Property Name="Tracking" Type="Edm.String" Nullable="false" MaxLength="10"/>
         <Property Name="Active" Type="Edm.Boolean" Nullable="false"/>
+        <Property Name="ForShop" Type="Edm.Boolean" Nullable="false"/>
+        <Property Name="ForService" Type="Edm.Boolean" Nullable="false"/>
         <Property Name="PlannedMinutes" Type="Edm.Int32"/>
         <Property Name="WarrantyMonths" Type="Edm.Int32"/>
         <Property Name="PurchaseText" Type="Edm.String" Nullable="false" MaxLength="2000"/>
@@ -1139,6 +1141,8 @@
         <Property Name="PlannedMinutes" Type="Edm.Int32"/>
         <Property Name="Stocked" Type="Edm.Boolean" Nullable="false"/>
         <Property Name="Active" Type="Edm.Boolean" Nullable="false"/>
+        <Property Name="ForShop" Type="Edm.Boolean" Nullable="false"/>
+        <Property Name="ForService" Type="Edm.Boolean" Nullable="false"/>
         <Property Name="NoSalesPrice" Type="Edm.Boolean" Nullable="false"/>
         <Property Name="MainSupplierID" Type="Edm.Guid"/>
         <Property Name="MainSupplier" Type="Edm.String" MaxLength="200"/>
@@ -2778,6 +2782,8 @@
       <Annotations Target="nexora.ProductListItem/PlannedMinutes"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
       <Annotations Target="nexora.ProductListItem/Stocked"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
       <Annotations Target="nexora.ProductListItem/Active"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
+      <Annotations Target="nexora.ProductListItem/ForShop"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
+      <Annotations Target="nexora.ProductListItem/ForService"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
       <Annotations Target="nexora.ProductListItem/NoSalesPrice"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
       <Annotations Target="nexora.ProductListItem/MainSupplierID"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
       <Annotations Target="nexora.ProductListItem/MainSupplier"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>

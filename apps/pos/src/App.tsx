@@ -1,5 +1,5 @@
 import { Button, Header, HeaderGlobalAction, HeaderGlobalBar } from "@carbon/react";
-import { Calendar, ChartBar, Document, Locked, Logout, Receipt, Settings, ShoppingCart } from "@carbon/icons-react";
+import { Calendar, CertificateCheck, ChartBar, Document, InventoryManagement, Locked, Logout, Package, Receipt, Settings, ShoppingCart, Store, Tag, Task } from "@carbon/icons-react";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { Card, Note } from "#portal/components/base";
 import { ErrorBoundary } from "#portal/components/ErrorBoundary";
@@ -14,16 +14,21 @@ import { LockPage, PinDialog, signOut, useLock } from "./components/Lock";
 import { recall, remember } from "./lib/store";
 import { DayPage } from "./pages/Day";
 import { InvoicePage } from "./pages/Invoice";
+import { OrdersPage } from "./pages/Orders";
+import { PickupsPage } from "./pages/Pickups";
+import { PricesPage } from "./pages/Prices";
 import { ReceiptsPage } from "./pages/Receipts";
 import { ReportPage } from "./pages/Report";
-import { SalePage } from "./pages/Sale";
+import { DeskPage, SalePage } from "./pages/Sale";
 import { SetupPage } from "./pages/Setup";
+import { SlipsPage } from "./pages/Slips";
+import { VouchersPage } from "./pages/Vouchers";
 
 export const NoAccess = () => <main className="nx-entry"><div className="nx-entry-box nx-stack"><h1>{t("por.appTitle")}</h1><p>{t("pos.noAccess")}</p><Button onClick={() => void signOut()}>{t("signOut")}</Button></div></main>;
 
 export interface PageProps { register: Register; reload: () => Promise<void> }
-const PAGES = [["sale", SalePage], ["invoice", InvoicePage], ["receipts", ReceiptsPage], ["report", ReportPage], ["day", DayPage]] as const;
-const ICONS: Record<string, typeof Receipt> = { sale: ShoppingCart, invoice: Document, receipts: Receipt, report: ChartBar, day: Calendar, setup: Settings };
+const PAGES = [["sale", SalePage], ["desk", DeskPage], ["slips", SlipsPage], ["orders", OrdersPage], ["pickups", PickupsPage], ["vouchers", VouchersPage], ["prices", PricesPage], ["invoice", InvoicePage], ["receipts", ReceiptsPage], ["report", ReportPage], ["day", DayPage]] as const;
+const ICONS: Record<string, typeof Receipt> = { sale: ShoppingCart, desk: Store, slips: Task, orders: InventoryManagement, pickups: Package, vouchers: CertificateCheck, prices: Tag, invoice: Document, receipts: Receipt, report: ChartBar, day: Calendar, setup: Settings };
 const place = () => window.location.hash.replace(/^#\//, "") || "sale";
 
 /** Rahmen: schmale Kopfzeile, die ganze Fläche für die Arbeit und unten die Leiste mit den Funktionen */
@@ -47,7 +52,7 @@ export function App() {
     if (setup) content = <SetupPage registers={registers} chosen={register?.id} reload={load} onUse={choose}/>;
     else if (!active.length) content = <div className="nx-page nx-narrow"><Card title={t("pos.none")}><p>{t(may("cash.manage") ? "pos.noneManage" : "pos.noneSell")}</p>{may("cash.manage") && <Button href="#/setup">{t("pos.page.setup")}</Button>}</Card></div>;
     else if (!register) content = <div className="nx-page nx-narrow"><Card title={t("pos.which")}><p>{t("pos.whichHint")}</p><Choose label={t("pos.register")} choose={t("pos.pick")} options={active.map((r) => ({ id: r.id, name: `${r.code} ${r.name}` }))} value="" onValue={choose}/></Card></div>;
-    else if (!register.shift && !["receipts", "report", "day"].includes(page)) content = <Closed register={register} reload={load}/>;
+    else if (!register.shift && ["sale", "invoice"].includes(PAGES.find(([key]) => key === page)?.[0] ?? "sale")) content = <Closed register={register} reload={load}/>;
     else content = <Current key={register.id} register={register} reload={load}/>;
   }
   if (lock.locked) return <LockPage onOpen={() => { lock.open(); void load(); }}/>;
@@ -63,7 +68,6 @@ export function App() {
     </main>
     <div className="pos-bar">
       <nav aria-label={t("pos.nav")}>{[...PAGES.map(([key]) => key as string), ...(may("cash.manage") ? ["setup"] : [])].map((key) => { const Icon = ICONS[key]!; return <a key={key} href={`#/${key}`} aria-current={page === key ? "page" : undefined}><Icon size={20}/>{t(`pos.page.${key}`)}</a>; })}</nav>
-      <div id="saleActions"/>
     </div>
     {lock.setup && <PinDialog onClose={() => { lock.setSetup(false); }}/>}
   </>;

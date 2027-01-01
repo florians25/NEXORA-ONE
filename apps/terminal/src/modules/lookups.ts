@@ -15,7 +15,7 @@ export const products = (app: App, filter = "Active eq true") => async (q: strin
   (await app.api.list("ProductList", { search: q, filter, orderby: "Number", top: 60 })).rows.map((r) => ({ id: str(r.ID), name: str(r.Name), hint: str(r.Number) }));
 /** Artikelsuche der Positionserfassung mit freiem Bestand und Preis */
 export const articles = (app: App, buying = false) => async (q: string) => {
-  const rows = (await app.api.list("ProductList", { search: q, filter: "Active eq true", orderby: "Number", top: 60 })).rows, goods = rows.filter((r) => r.Stocked === true), stock = goods.length && app.api.may("stock.read") ? (await app.api.list("StockProducts", { filter: goods.map((r) => `ID eq ${str(r.ID)}`).join(" or "), top: 60 })).rows : [];
+  const rows = (await app.api.list("ProductList", { search: q, filter: buying ? "Active eq true" : "Active eq true and ForService eq true", orderby: "Number", top: 60 })).rows, goods = rows.filter((r) => r.Stocked === true), stock = goods.length && app.api.may("stock.read") ? (await app.api.list("StockProducts", { filter: goods.map((r) => `ID eq ${str(r.ID)}`).join(" or "), top: 60 })).rows : [];
   return rows.map((r) => { const s = stock.find((x) => x.ID === r.ID); return { id: str(r.ID), name: `${str(r.Number)}  ${str(r.Name)}`, hint: `${s ? `frei ${amount(s.Available)}` : ""} ${price(buying ? r.PurchasePrice : r.SalesPrice).padStart(10)}` }; });
 };
 /** Eine Zeile zum Artikel: freier Bestand, was unterwegs ist, Lieferant */
@@ -24,7 +24,7 @@ export const articleInfo = (app: App) => async (id: string): Promise<string> => 
   return r ? [s ? `frei ${amount(s.Available)} ${str(r.Unit)}` : "", s && Number(s.OnOrder) ? `bestellt ${amount(s.OnOrder)}` : "", str(r.MainSupplier) ? `Lieferant ${str(r.MainSupplier)}` : r.Stocked && app.api.may("purchase.read") ? "ohne Lieferant" : ""].filter(Boolean).join(", ") : "";
 };
 /** Artikel zu einer getippten oder gescannten Nummer */
-export const articleId = async (app: App, code: string): Promise<string | undefined> => { const c = quoted(code), r = await app.api.list("ProductList", { filter: `(Number eq ${c} or Gtin eq ${c}) and Active eq true`, top: 2 }); return r.rows.length === 1 ? str(r.rows[0]!.ID) : undefined; };
+export const articleId = async (app: App, code: string, buying = false): Promise<string | undefined> => { const c = quoted(code), r = await app.api.list("ProductList", { filter: `(Number eq ${c} or Gtin eq ${c}) and Active eq true${buying ? "" : " and ForService eq true"}`, top: 2 }); return r.rows.length === 1 ? str(r.rows[0]!.ID) : undefined; };
 const DEVICES = "PartnerID ne null and Status ne 'retired' and Status ne 'disposed' and Status ne 'lost'";
 /**
  * Gerät aus der Gerätedatenbank, auch ohne gewählten Kunden: sucht nach Seriennummer, Gerätenummer, Name, Modell oder Kunde.

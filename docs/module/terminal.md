@@ -27,7 +27,7 @@ nexora-dos.exe --anzeige                 Kundenanzeige für den zweiten Bildschi
 | Kunden | Partner, Verträge (ansehen), Projekte, Wissen, Änderungen |
 | Werkstatt | Geräteannahme, Diagnose, Kostenvoranschlag, Prüfungen, Abholung, Geräte, Reklamationen |
 | Verkauf | Angebote, Aufträge, Lieferungen mit Kommissionieren und Rückgabe, Auftrag noch einmal anlegen |
-| Kasse | Barverkauf, freie Positionen, Rabatt je Position und auf den Bon, Parken, Storno, Rückgabe, Kassenabschluss, Barverkauf auf A4 |
+| Kasse | Barverkauf, freie Positionen, Rabatte, Parken, Storno, Rückgabe, Gutscheine, Kaufzettel, Abholscheine, Kundenbestellungen mit Anzahlung, Artikelauskunft, Ladenpreise, Kaufnachweis, Zählprotokoll, Abschluss, Barverkauf auf A4 |
 | Lager, Einkauf | Artikel anlegen, ändern und kopieren, Konditionen der Lieferanten, Bestand, Wareneingang mit Seriennummern, Umlagern, Verlust, Inventur, Bestellungen, Bestellvorschläge, Lieferantenanfragen, Rahmenverträge |
 | Finanzen | Rechnungen, Zahlungen, offene Posten, Eingangsrechnungen, Mahnläufe (ansehen, Vorschlag) |
 
@@ -36,6 +36,8 @@ Einrichtung und Auswertungen bleiben der Weboberfläche vorbehalten. Dokumente l
 **Kürzel.** Jeder Menüpunkt hat zwei Buchstaben: `RP` öffnet die Reparaturen, `RP 7000003` den Vorgang, `?` zeigt alle. `/` öffnet in jeder Maske die Sprungzeile, danach geht es an derselben Stelle weiter. `B` zeigt in einem Vorgang den Belegfluss.
 
 **Felder.** F1 erklärt das Feld, F3 holt die letzte Eingabe. Zahlenfelder rechnen (`3*12,50`, `100+19%`), Datumsfelder verstehen `h`, `m`, `mo`, `+7` und `u`.
+
+**Kasse ohne Maske.** In der Eingabezeile: `3*412001` drei Stück, `12,50 Text` freie Position, `?Name` Auskunft, `#` Warengruppen. Für die markierte Position: `+` und `-`, `*5` Menge, `10%` Rabatt. `50` und F10 nimmt 50 EUR als gegeben. Strichcodes von Kaufzettel, Abholschein, Auftrag, Gutschein und Bon öffnen den Vorgang. Der Verkäuferplatz (Menü 43) erfasst genauso und druckt am Ende den Kaufzettel.
 
 **Artikel.** Menü 56 oder F2 in der Artikelliste. Ist eine Nummer beim Erfassen unbekannt, fragt das Programm, legt den Artikel an und übernimmt ihn in den Beleg; aus einer Bestellung heraus steht der Lieferant schon da. Seriennummern, Mindestbestand und Lieferant stehen in derselben Maske. Pakete (Stücklisten) entstehen nur in der Weboberfläche.
 
@@ -63,7 +65,9 @@ Einrichtung und Auswertungen bleiben der Weboberfläche vorbehalten. Dokumente l
 
 ## Kundenanzeige
 
-Zeigt Firma, Artikel, Rabatt, Summe, Gegeben und Rückgeld, danach „Vielen Dank“, ohne QR-Code. Sie braucht keine Anmeldung und zeigt nie Kundendaten. Kasse und Anzeige laufen am selben Rechner unter demselben Windows-Benutzer; die Reihenfolge beim Starten ist egal. Ist die Kasse gesperrt, geschlossen oder abgestürzt, steht dort nur noch Firma und „Willkommen“, nach einem Absturz spätestens nach 40 Sekunden ([ADR 0011](../adr/0011-dos-programm.md)).
+Ein Textbild in Bernstein auf Schwarz mit 40 Zeichen je Zeile, gedacht für einen kleinen zweiten Bildschirm (etwa 10 Zoll). Oben die Firma, darunter laufen die Artikel durch, unten Rabatt, Gutschein, Summe, Gegeben und Rückgeld, danach „Vielen Dank“. Ohne QR-Code.
+
+Sie braucht keine Anmeldung und zeigt nie Kundendaten. Kasse und Anzeige laufen am selben Rechner unter demselben Windows-Benutzer; die Reihenfolge beim Starten ist egal. Ist die Kasse gesperrt, geschlossen oder abgestürzt, steht dort nur noch die Firma und „Diese Kasse ist geschlossen“, nach einem Absturz spätestens nach 40 Sekunden ([ADR 0011](../adr/0011-dos-programm.md)).
 
 ## Drucken
 

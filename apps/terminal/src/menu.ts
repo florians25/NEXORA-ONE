@@ -6,7 +6,8 @@ import { SEARCH, str, word } from "./format.ts";
 import { newArticle } from "./modules/article.ts";
 import { canOpen, open } from "./modules/open.ts";
 import { calculator } from "./modules/calc.ts";
-import { openCash } from "./modules/cash.ts";
+import { openCash, openReceipt, openSeller, slipList } from "./modules/cash.ts";
+import { articleInfo, pickups, purchases, shopOrders, shopPrices, vouchers } from "./modules/shop.ts";
 import { demandList } from "./modules/demand.ts";
 import { documentList, dunningList } from "./modules/archive.ts";
 import { dispatch } from "./modules/dispatch.ts";
@@ -51,7 +52,11 @@ export const MENU: Group[] = [
   { title: "VERKAUF", items: [
     { no: "31", code: "AG", label: "Angebote", need: "sales.read", run: (a, q) => quoteList(a, q) }, { no: "32", code: "NA", label: "Angebot erfassen", need: "sales.write", run: (a) => newQuote(a) }, { no: "33", code: "AU", label: "Kundenaufträge", need: "sales.read", run: (a, q) => orderList(a, q) }, { no: "34", code: "KN", label: "Auftrag erfassen", need: "sales.write", run: (a) => newOrder(a) }, { no: "35", code: "LF", label: "Lieferungen", need: "stock.read", run: (a, q) => deliveryList(a, q) },
   ] },
-  { title: "KASSE", items: [{ no: "41", code: "KA", label: "Barverkauf", need: "cash.sell", run: cash }, { no: "42", code: "KB", label: "Kassenbericht", need: "cash.sell", run: cashReport }] },
+  { title: "KASSE", items: [
+    { no: "41", code: "KA", label: "Barverkauf", need: "cash.sell", run: cash }, { no: "42", code: "KB", label: "Kassenbericht", need: "cash.sell", run: cashReport }, { no: "43", code: "VK", label: "Verkäuferplatz", need: "cash.sell", run: (a) => openSeller(a) }, { no: "44", code: "AK", label: "Artikelauskunft", need: "cash.sell", run: (a, q) => articleInfo(a, q) },
+    { no: "45", code: "KZ", label: "Kaufzettel", need: "cash.sell", run: (a, q) => slipList(a, q) }, { no: "46", code: "KD", label: "Kundenbestellungen", need: "cash.sell", run: (a, q) => shopOrders(a, q) }, { no: "47", code: "WA", label: "Warenausgabe", need: "cash.sell", run: (a, q) => pickups(a, q) }, { no: "48", code: "GU", label: "Gutscheine", need: "cash.sell", run: (a, q) => vouchers(a, q) },
+    { no: "49", code: "LP", label: "Ladenpreise", need: "cash.sell", run: (a, q) => shopPrices(a, q) }, { no: "40", code: "NW", label: "Kaufnachweis suchen", need: "cash.sell", run: (a, q) => purchases(a, openReceipt, q) },
+  ] },
   { title: "LAGER", items: [
     { no: "51", code: "AR", label: "Artikel & Bestand", need: "stock.read", run: (a, q) => productList(a, q) }, { no: "52", code: "WE", label: "Wareneingang", need: "stock.write", run: receivable }, { no: "53", code: "UM", label: "Umlagern", need: "stock.write", run: (a) => posting(a, "transfer") }, { no: "54", code: "SR", label: "Seriennummern", need: "stock.read", run: (a, q) => serialList(a, q) }, { no: "55", code: "IV", label: "Inventur", need: "stock.read", run: countList }, { no: "56", code: "AA", label: "Artikel anlegen", need: "product.write", run: async (a) => { const id = await newArticle(a); if (id) await open(a, "product", id); } },
   ] },

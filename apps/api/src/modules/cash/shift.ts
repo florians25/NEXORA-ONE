@@ -1,8 +1,8 @@
 import { randomUUID } from "node:crypto";
-import { add, cashSummary, compare, isZero, negate, subtract } from "@nexora/domain";
+import { add, cashSummary, compare, countedCash, isZero, negate, subtract } from "@nexora/domain";
 import type { Config } from "../../config.ts";
 import type { Client, Database, Principal } from "../../db.ts";
-import { AppError } from "../../errors.ts";
+import { AppError, validationError } from "../../errors.ts";
 import { buildInfo } from "../../version.ts";
 import { actorName } from "../finance/base.ts";
 import { loadIssuer } from "../letterhead.ts";
@@ -28,7 +28,8 @@ export async function openRegister(db: Database, config: Config, p: Principal, r
 
 const pending = async (c: Client, shiftId: string) => (await c.query("SELECT id FROM cash_receipt WHERE shift_id = $1 AND tse_state = 'pending' AND status <> 'open' ORDER BY number", [shiftId])).rows.map((r) => r.id as string);
 
-export async function closeRegister(db: Database, config: Config, p: Principal, registerId: string, b: { counted: string; note: string }) {
+export async function closeRegister(db: Database, config: Config, p: Principal, registerId: string, b: { counted: string; note: string; denominations?: Record<string, number> }) {
+  if (b.denominations && compare(countedCash(b.denominations), b.counted) !== 0) throw validationError([{ field: "denominations", code: "CASH_COUNT_SUM" }]);
   const counted = add(b.counted, "0.00");
   const first = await db.asPrincipal(p, async (c) => {
     const r = await lockRegister(c, registerId, false), s = await requireShift(c, r.id);
@@ -48,8 +49,8 @@ export async function closeRegister(db: Database, config: Config, p: Principal, 
     if (s?.id !== first.shiftId) throw new AppError(409, "CASH_SHIFT_CLOSED");
     if (compare(await cashIn(c, s.id), counted) !== 0) throw new AppError(409, "CASH_SHIFT_CHANGED");
     const differences = (await c.query("SELECT coalesce(sum(gross), 0)::text AS amount FROM cash_receipt WHERE shift_id = $1 AND kind = 'difference'", [s.id])).rows[0].amount;
-    await c.query("UPDATE cash_shift SET closed_at = now(), closed_by_name = $2, counted_amount = $3, expected_amount = $4, note = $5, master = $6 WHERE id = $1",
-      [s.id, await actorName(c, p), counted, subtract(counted, differences), b.note.trim(), JSON.stringify(await master(c, p, r))]);
+    await c.query("UPDATE cash_shift SET closed_at = now(), closed_by_name = $2, counted_amount = $3, expected_amount = $4, note = $5, master = $6, denominations = $7 WHERE id = $1",
+      [s.id, await actorName(c, p), counted, subtract(counted, differences), b.note.trim(), JSON.stringify(await master(c, p, r)), b.denominations ? JSON.stringify(b.denominations) : null]);
   });
   return first.shiftId;
 }
@@ -69,7 +70,7 @@ async function master(c: Client, p: Principal, r: Register): Promise<Master> {
 
 export async function viewShift(c: Client, id: string) {
   const s = (await c.query(
-    `SELECT s.id, s.register_id AS "registerId", s.number, s.training, s.opened_at AS "openedAt", s.opened_by_name AS "openedBy", s.opening_amount::text AS opening, s.closed_at AS "closedAt", s.closed_by_name AS "closedBy", s.expected_amount::text AS expected, s.counted_amount::text AS counted, s.note,
+    `SELECT s.id, s.register_id AS "registerId", s.number, s.training, s.opened_at AS "openedAt", s.opened_by_name AS "openedBy", s.opening_amount::text AS opening, s.closed_at AS "closedAt", s.closed_by_name AS "closedBy", s.expected_amount::text AS expected, s.counted_amount::text AS counted, s.note, s.denominations,
        r.code AS "registerCode", r.name AS "registerName", r.serial_number AS "registerSerial" FROM cash_shift s JOIN cash_register r ON r.id = s.register_id WHERE s.id = $1`, [id])).rows[0];
   if (!s) throw new AppError(404, "NOT_FOUND");
   const data = await shiftData(c, id), sums = cashSummary(data.lines, data.payments);
@@ -77,6 +78,6 @@ export async function viewShift(c: Client, id: string) {
   return { ...s, counts: n, summary: sums, expected: s.expected ?? sums.cash, difference: s.counted === null ? null : subtract(s.counted, s.expected) } as ShiftView;
 }
 export interface ShiftView {
-  id: string; registerId: string; registerCode: string; registerName: string; registerSerial: string; number: number; training: boolean; openedAt: Date; openedBy: string; opening: string; closedAt: Date | null; closedBy: string; expected: string; counted: string | null; difference: string | null; note: string;
+  id: string; registerId: string; registerCode: string; registerName: string; registerSerial: string; number: number; training: boolean; openedAt: Date; openedBy: string; opening: string; closedAt: Date | null; closedBy: string; expected: string; counted: string | null; difference: string | null; note: string; /** Stück je Centwert */ denominations: Record<string, number> | null;
   counts: { sales: number; voids: number; aborted: number; unsigned: number; first: number | null; last: number | null }; summary: ReturnType<typeof cashSummary>;
 }

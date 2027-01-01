@@ -13,8 +13,8 @@ async function main() {
   const app = new App(new Api("https://nexora.invalid")), display = flags.includes("--anzeige");
   let detach: () => unknown = () => undefined, end: () => void = () => undefined;
   // Unter Windows immer im eigenen Fenster, sonst im Terminal oder auf Wunsch
-  const start = async (title: string) => { try { detach = process.platform === "win32" || flags.includes("--fenster") ? await attachWindow(app, title) : attach(app, title); } catch (e) { console.error((e as Error).message); process.exit(1); } };
-  if (display) { app.onQuit = () => { end(); void Promise.resolve(detach()).finally(() => process.exit(0)); }; await start("Nexora One - Kundenanzeige"); end = runDisplay(app); return; }
+  const start = async (title: string, customer = false) => { try { detach = process.platform === "win32" || flags.includes("--fenster") ? await attachWindow(app, title, customer) : attach(app, title); } catch (e) { console.error((e as Error).message); process.exit(1); } };
+  if (display) { app.onQuit = () => { end(); void Promise.resolve(detach()).finally(() => process.exit(0)); }; await start("Nexora One - Kundenanzeige", true); end = runDisplay(app); return; }
   const desk = new Desk(app);
   desk.direct = flags.includes("--kasse");
   app.onQuit = () => { desk.stop(); void Promise.allSettled([...new Set([app.api, ...desk.seats.map((s) => s.api)])].filter((a) => a.session).map((a) => a.logout())).then(() => detach()).finally(() => process.exit(0)); };

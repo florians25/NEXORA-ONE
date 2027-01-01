@@ -1,7 +1,7 @@
 // Textbildschirm wie unter DOS: ein Feld aus Zeichen mit Vorder- und Hintergrundfarbe. Ausgegeben wird es an einem Terminal (tty.ts) oder als Bild (Tests).
 
 /** Die 16 Farben der Textkarten */
-export const COLORS = ["black", "blue", "green", "cyan", "red", "magenta", "brown", "light", "gray", "lightblue", "lightgreen", "lightcyan", "lightred", "pink", "yellow", "white"] as const;
+export const COLORS = ["black", "blue", "green", "cyan", "red", "magenta", "brown", "light", "gray", "lightblue", "lightgreen", "lightcyan", "lightred", "pink", "yellow", "white", "amber", "bright"] as const;
 export type Color = (typeof COLORS)[number];
 export interface Style { fg: Color; bg: Color }
 export interface Cell extends Style { ch: string }

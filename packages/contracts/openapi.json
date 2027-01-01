@@ -21119,6 +21119,88 @@
                   "note": {
                     "type": "string",
                     "maxLength": 500
+                  },
+                  "denominations": {
+                    "type": "object",
+                    "description": "Zählprotokoll: Stück je Münze und Schein, Schlüssel ist der Wert in Cent",
+                    "additionalProperties": false,
+                    "properties": {
+                      "1": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 100000
+                      },
+                      "2": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 100000
+                      },
+                      "5": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 100000
+                      },
+                      "10": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 100000
+                      },
+                      "20": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 100000
+                      },
+                      "50": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 100000
+                      },
+                      "100": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 100000
+                      },
+                      "200": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 100000
+                      },
+                      "500": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 100000
+                      },
+                      "1000": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 100000
+                      },
+                      "2000": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 100000
+                      },
+                      "5000": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 100000
+                      },
+                      "10000": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 100000
+                      },
+                      "20000": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 100000
+                      },
+                      "50000": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 100000
+                      }
+                    }
                   }
                 }
               }
@@ -21378,9 +21460,6 @@
               "schema": {
                 "type": "object",
                 "additionalProperties": false,
-                "required": [
-                  "items"
-                ],
                 "properties": {
                   "partnerId": {
                     "type": "string",
@@ -21537,6 +21616,107 @@
                       }
                     },
                     "description": "Nachlass auf den ganzen Verkauf nach den Nachlässen der Positionen: entweder percent oder gross (Betrag mit Steuer)"
+                  },
+                  "vouchers": {
+                    "type": "array",
+                    "maxItems": 10,
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 40
+                    },
+                    "description": "einzulösende Gutscheine; ihr Guthaben geht vom Betrag ab"
+                  },
+                  "voucherSales": {
+                    "type": "array",
+                    "maxItems": 20,
+                    "items": {
+                      "type": "string",
+                      "pattern": "^\\d{1,10}(\\.\\d{1,2})?$"
+                    },
+                    "description": "neue Gutscheine mit diesen Beträgen; Mehrzweckgutscheine, beim Verkauf ohne Umsatzsteuer"
+                  },
+                  "order": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "orderId"
+                    ],
+                    "description": "Ware eines Kundenauftrags herausgeben und abrechnen; ohne items alles, was da ist",
+                    "properties": {
+                      "orderId": {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      "items": {
+                        "type": "array",
+                        "maxItems": 100,
+                        "items": {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "required": [
+                            "salesItemId",
+                            "quantity"
+                          ],
+                          "properties": {
+                            "salesItemId": {
+                              "type": "string",
+                              "format": "uuid"
+                            },
+                            "quantity": {
+                              "type": "string",
+                              "pattern": "^\\d{1,11}(\\.\\d{1,3})?$",
+                              "description": "Menge als Zeichenkette, bis zu drei Nachkommastellen"
+                            },
+                            "serials": {
+                              "type": "array",
+                              "maxItems": 500,
+                              "items": {
+                                "type": "string",
+                                "maxLength": 100
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  },
+                  "deposit": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "orderId",
+                      "gross"
+                    ],
+                    "properties": {
+                      "orderId": {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      "gross": {
+                        "type": "string",
+                        "pattern": "^\\d{1,10}(\\.\\d{1,2})?$"
+                      }
+                    },
+                    "description": "Anzahlung auf einen Kundenauftrag"
+                  },
+                  "slipId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "Kaufzettel, der damit bezahlt ist"
+                  },
+                  "pickup": {
+                    "type": "boolean",
+                    "description": "Abholschein ausstellen; ohne Angabe wie auf dem Kaufzettel"
+                  },
+                  "pickupNote": {
+                    "type": "string",
+                    "maxLength": 500
+                  },
+                  "registerId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "bestimmt, ob Übungsgutscheine gelten"
                   }
                 }
               }
@@ -21565,7 +21745,6 @@
                 "type": "object",
                 "additionalProperties": false,
                 "required": [
-                  "items",
                   "payment"
                 ],
                 "properties": {
@@ -21724,6 +21903,102 @@
                       }
                     },
                     "description": "Nachlass auf den ganzen Verkauf nach den Nachlässen der Positionen: entweder percent oder gross (Betrag mit Steuer)"
+                  },
+                  "vouchers": {
+                    "type": "array",
+                    "maxItems": 10,
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 40
+                    },
+                    "description": "einzulösende Gutscheine; ihr Guthaben geht vom Betrag ab"
+                  },
+                  "voucherSales": {
+                    "type": "array",
+                    "maxItems": 20,
+                    "items": {
+                      "type": "string",
+                      "pattern": "^\\d{1,10}(\\.\\d{1,2})?$"
+                    },
+                    "description": "neue Gutscheine mit diesen Beträgen; Mehrzweckgutscheine, beim Verkauf ohne Umsatzsteuer"
+                  },
+                  "order": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "orderId"
+                    ],
+                    "description": "Ware eines Kundenauftrags herausgeben und abrechnen; ohne items alles, was da ist",
+                    "properties": {
+                      "orderId": {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      "items": {
+                        "type": "array",
+                        "maxItems": 100,
+                        "items": {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "required": [
+                            "salesItemId",
+                            "quantity"
+                          ],
+                          "properties": {
+                            "salesItemId": {
+                              "type": "string",
+                              "format": "uuid"
+                            },
+                            "quantity": {
+                              "type": "string",
+                              "pattern": "^\\d{1,11}(\\.\\d{1,3})?$",
+                              "description": "Menge als Zeichenkette, bis zu drei Nachkommastellen"
+                            },
+                            "serials": {
+                              "type": "array",
+                              "maxItems": 500,
+                              "items": {
+                                "type": "string",
+                                "maxLength": 100
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  },
+                  "deposit": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "orderId",
+                      "gross"
+                    ],
+                    "properties": {
+                      "orderId": {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      "gross": {
+                        "type": "string",
+                        "pattern": "^\\d{1,10}(\\.\\d{1,2})?$"
+                      }
+                    },
+                    "description": "Anzahlung auf einen Kundenauftrag"
+                  },
+                  "slipId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "Kaufzettel, der damit bezahlt ist"
+                  },
+                  "pickup": {
+                    "type": "boolean",
+                    "description": "Abholschein ausstellen; ohne Angabe wie auf dem Kaufzettel"
+                  },
+                  "pickupNote": {
+                    "type": "string",
+                    "maxLength": 500
                   }
                 }
               }
@@ -21798,6 +22073,16 @@
                   "card": {
                     "type": "string",
                     "pattern": "^\\d{1,10}(\\.\\d{1,2})?$"
+                  },
+                  "vouchers": {
+                    "type": "array",
+                    "maxItems": 10,
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 40
+                    },
+                    "description": "einzulösende Gutscheine; ihr Guthaben geht vom Betrag ab"
                   }
                 }
               }
@@ -22006,9 +22291,10 @@
                     "type": "string",
                     "enum": [
                       "cash",
-                      "card"
+                      "card",
+                      "voucher"
                     ],
-                    "description": "wie das Geld zurückgeht"
+                    "description": "wie das Geld zurückgeht; voucher = als Gutschein"
                   },
                   "items": {
                     "type": "array",
@@ -22426,6 +22712,19 @@
           {
             "schema": {
               "type": "string",
+              "enum": [
+                "0",
+                "1"
+              ]
+            },
+            "in": "query",
+            "name": "gift",
+            "required": false,
+            "description": "Geschenkbon ohne Preise"
+          },
+          {
+            "schema": {
+              "type": "string",
               "format": "uuid"
             },
             "in": "path",
@@ -22497,6 +22796,1536 @@
             "in": "query",
             "name": "copy",
             "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "0",
+                "1"
+              ]
+            },
+            "in": "query",
+            "name": "gift",
+            "required": false,
+            "description": "Geschenkbon ohne Preise"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/cash/products/{id}": {
+      "get": {
+        "summary": "Artikelauskunft: Preis, Bestand je Lagerplatz und erwarteter Zulauf",
+        "tags": [
+          "cash"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/cash/scan": {
+      "get": {
+        "summary": "Gescannten Code zuordnen: Kaufzettel, Abholschein, Gutschein, Kassenbeleg, Kundenauftrag oder Artikel",
+        "tags": [
+          "cash"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 60
+            },
+            "in": "query",
+            "name": "code",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/cash/quote": {
+      "post": {
+        "summary": "Preise eines Warenkorbs samt Bestand, auch für Ware, die nicht da ist",
+        "tags": [
+          "cash"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "items"
+                ],
+                "properties": {
+                  "partnerId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "items": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 50,
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "quantity"
+                      ],
+                      "properties": {
+                        "productId": {
+                          "type": "string",
+                          "format": "uuid",
+                          "description": "fehlt bei einer freien Position; dann sind name, gross und taxClass nötig"
+                        },
+                        "quantity": {
+                          "type": "string",
+                          "pattern": "^\\d{1,11}(\\.\\d{1,3})?$",
+                          "description": "Menge als Zeichenkette, bis zu drei Nachkommastellen"
+                        },
+                        "serials": {
+                          "type": "array",
+                          "maxItems": 500,
+                          "items": {
+                            "type": "string",
+                            "maxLength": 100
+                          }
+                        },
+                        "discountPercent": {
+                          "type": "string",
+                          "pattern": "^\\d{1,3}(\\.\\d{1,2})?$"
+                        },
+                        "discountGross": {
+                          "type": "string",
+                          "pattern": "^\\d{1,10}(\\.\\d{1,2})?$",
+                          "description": "Nachlass als Betrag mit Steuer auf die ganze Position; nicht zusammen mit discountPercent"
+                        },
+                        "name": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200,
+                          "description": "Text auf Bon und Rechnung, bei Artikeln statt der Bezeichnung"
+                        },
+                        "gross": {
+                          "type": "string",
+                          "pattern": "^\\d{1,10}(\\.\\d{1,2})?$",
+                          "description": "Preis je Einheit mit Steuer, bei Artikeln statt des Artikelpreises. Belege rechnen von netto; die Vorschau nennt den genauen Betrag."
+                        },
+                        "taxClass": {
+                          "type": "string",
+                          "enum": [
+                            "standard",
+                            "reduced"
+                          ]
+                        },
+                        "unit": {
+                          "type": "string",
+                          "maxLength": 20
+                        }
+                      }
+                    }
+                  },
+                  "discount": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "percent": {
+                        "type": "string",
+                        "pattern": "^\\d{1,3}(\\.\\d{1,2})?$"
+                      },
+                      "gross": {
+                        "type": "string",
+                        "pattern": "^\\d{1,10}(\\.\\d{1,2})?$"
+                      }
+                    },
+                    "description": "Nachlass auf den ganzen Verkauf nach den Nachlässen der Positionen: entweder percent oder gross (Betrag mit Steuer)"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/cash/slips": {
+      "get": {
+        "summary": "Kaufzettel, neueste zuerst",
+        "tags": [
+          "cash"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{1,6}$"
+            },
+            "in": "query",
+            "name": "skip",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 100
+            },
+            "in": "query",
+            "name": "q",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "open",
+                "paid",
+                "cancelled"
+              ]
+            },
+            "in": "query",
+            "name": "status",
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      },
+      "post": {
+        "summary": "Kaufzettel am Verkäuferplatz schreiben; bezahlt wird er an der Kasse",
+        "tags": [
+          "cash"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "items"
+                ],
+                "properties": {
+                  "partnerId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "items": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 50,
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "quantity"
+                      ],
+                      "properties": {
+                        "productId": {
+                          "type": "string",
+                          "format": "uuid",
+                          "description": "fehlt bei einer freien Position; dann sind name, gross und taxClass nötig"
+                        },
+                        "quantity": {
+                          "type": "string",
+                          "pattern": "^\\d{1,11}(\\.\\d{1,3})?$",
+                          "description": "Menge als Zeichenkette, bis zu drei Nachkommastellen"
+                        },
+                        "serials": {
+                          "type": "array",
+                          "maxItems": 500,
+                          "items": {
+                            "type": "string",
+                            "maxLength": 100
+                          }
+                        },
+                        "discountPercent": {
+                          "type": "string",
+                          "pattern": "^\\d{1,3}(\\.\\d{1,2})?$"
+                        },
+                        "discountGross": {
+                          "type": "string",
+                          "pattern": "^\\d{1,10}(\\.\\d{1,2})?$",
+                          "description": "Nachlass als Betrag mit Steuer auf die ganze Position; nicht zusammen mit discountPercent"
+                        },
+                        "name": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200,
+                          "description": "Text auf Bon und Rechnung, bei Artikeln statt der Bezeichnung"
+                        },
+                        "gross": {
+                          "type": "string",
+                          "pattern": "^\\d{1,10}(\\.\\d{1,2})?$",
+                          "description": "Preis je Einheit mit Steuer, bei Artikeln statt des Artikelpreises. Belege rechnen von netto; die Vorschau nennt den genauen Betrag."
+                        },
+                        "taxClass": {
+                          "type": "string",
+                          "enum": [
+                            "standard",
+                            "reduced"
+                          ]
+                        },
+                        "unit": {
+                          "type": "string",
+                          "maxLength": 20
+                        }
+                      }
+                    }
+                  },
+                  "discount": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "percent": {
+                        "type": "string",
+                        "pattern": "^\\d{1,3}(\\.\\d{1,2})?$"
+                      },
+                      "gross": {
+                        "type": "string",
+                        "pattern": "^\\d{1,10}(\\.\\d{1,2})?$"
+                      }
+                    },
+                    "description": "Nachlass auf den ganzen Verkauf nach den Nachlässen der Positionen: entweder percent oder gross (Betrag mit Steuer)"
+                  },
+                  "customerName": {
+                    "type": "string",
+                    "maxLength": 200
+                  },
+                  "pickup": {
+                    "type": "boolean",
+                    "description": "Ausgabe im Lager gegen Abholschein"
+                  },
+                  "note": {
+                    "type": "string",
+                    "maxLength": 500
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/cash/slips/{id}": {
+      "get": {
+        "summary": "Ein Kaufzettel",
+        "tags": [
+          "cash"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      },
+      "put": {
+        "summary": "Offenen Kaufzettel ändern. Verlangt If-Match",
+        "tags": [
+          "cash"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "items"
+                ],
+                "properties": {
+                  "partnerId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "items": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 50,
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "quantity"
+                      ],
+                      "properties": {
+                        "productId": {
+                          "type": "string",
+                          "format": "uuid",
+                          "description": "fehlt bei einer freien Position; dann sind name, gross und taxClass nötig"
+                        },
+                        "quantity": {
+                          "type": "string",
+                          "pattern": "^\\d{1,11}(\\.\\d{1,3})?$",
+                          "description": "Menge als Zeichenkette, bis zu drei Nachkommastellen"
+                        },
+                        "serials": {
+                          "type": "array",
+                          "maxItems": 500,
+                          "items": {
+                            "type": "string",
+                            "maxLength": 100
+                          }
+                        },
+                        "discountPercent": {
+                          "type": "string",
+                          "pattern": "^\\d{1,3}(\\.\\d{1,2})?$"
+                        },
+                        "discountGross": {
+                          "type": "string",
+                          "pattern": "^\\d{1,10}(\\.\\d{1,2})?$",
+                          "description": "Nachlass als Betrag mit Steuer auf die ganze Position; nicht zusammen mit discountPercent"
+                        },
+                        "name": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200,
+                          "description": "Text auf Bon und Rechnung, bei Artikeln statt der Bezeichnung"
+                        },
+                        "gross": {
+                          "type": "string",
+                          "pattern": "^\\d{1,10}(\\.\\d{1,2})?$",
+                          "description": "Preis je Einheit mit Steuer, bei Artikeln statt des Artikelpreises. Belege rechnen von netto; die Vorschau nennt den genauen Betrag."
+                        },
+                        "taxClass": {
+                          "type": "string",
+                          "enum": [
+                            "standard",
+                            "reduced"
+                          ]
+                        },
+                        "unit": {
+                          "type": "string",
+                          "maxLength": 20
+                        }
+                      }
+                    }
+                  },
+                  "discount": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "percent": {
+                        "type": "string",
+                        "pattern": "^\\d{1,3}(\\.\\d{1,2})?$"
+                      },
+                      "gross": {
+                        "type": "string",
+                        "pattern": "^\\d{1,10}(\\.\\d{1,2})?$"
+                      }
+                    },
+                    "description": "Nachlass auf den ganzen Verkauf nach den Nachlässen der Positionen: entweder percent oder gross (Betrag mit Steuer)"
+                  },
+                  "customerName": {
+                    "type": "string",
+                    "maxLength": 200
+                  },
+                  "pickup": {
+                    "type": "boolean",
+                    "description": "Ausgabe im Lager gegen Abholschein"
+                  },
+                  "note": {
+                    "type": "string",
+                    "maxLength": 500
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/cash/slips/{id}/cancel": {
+      "post": {
+        "summary": "Offenen Kaufzettel verwerfen. Verlangt If-Match",
+        "tags": [
+          "cash"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/cash/slips/{id}/print": {
+      "get": {
+        "summary": "Kaufzettel drucken",
+        "tags": [
+          "cash"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "json",
+                "pdf",
+                "escpos"
+              ]
+            },
+            "in": "query",
+            "name": "format",
+            "required": false,
+            "description": "json = Zeilen für die Anzeige, pdf = 80 mm breit, escpos = Rohdaten für Bondrucker"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "80",
+                "58"
+              ]
+            },
+            "in": "query",
+            "name": "width",
+            "required": false,
+            "description": "Papierbreite in mm für escpos"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "0",
+                "1"
+              ]
+            },
+            "in": "query",
+            "name": "drawer",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "0",
+                "1"
+              ]
+            },
+            "in": "query",
+            "name": "copy",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "0",
+                "1"
+              ]
+            },
+            "in": "query",
+            "name": "gift",
+            "required": false,
+            "description": "Geschenkbon ohne Preise"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/cash/pickups": {
+      "get": {
+        "summary": "Abholscheine, neueste zuerst",
+        "tags": [
+          "cash"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{1,6}$"
+            },
+            "in": "query",
+            "name": "skip",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 100
+            },
+            "in": "query",
+            "name": "q",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "open",
+                "done",
+                "cancelled"
+              ]
+            },
+            "in": "query",
+            "name": "status",
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/cash/pickups/{id}": {
+      "get": {
+        "summary": "Ein Abholschein mit Ware und Lagerplatz",
+        "tags": [
+          "cash"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/cash/pickups/{id}/hand-out": {
+      "post": {
+        "summary": "Ware herausgeben. Verlangt If-Match",
+        "tags": [
+          "cash"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "collectedBy"
+                ],
+                "properties": {
+                  "collectedBy": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  "note": {
+                    "type": "string",
+                    "maxLength": 500
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/cash/pickups/{id}/print": {
+      "get": {
+        "summary": "Abholschein drucken",
+        "tags": [
+          "cash"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "json",
+                "pdf",
+                "escpos"
+              ]
+            },
+            "in": "query",
+            "name": "format",
+            "required": false,
+            "description": "json = Zeilen für die Anzeige, pdf = 80 mm breit, escpos = Rohdaten für Bondrucker"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "80",
+                "58"
+              ]
+            },
+            "in": "query",
+            "name": "width",
+            "required": false,
+            "description": "Papierbreite in mm für escpos"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "0",
+                "1"
+              ]
+            },
+            "in": "query",
+            "name": "drawer",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "0",
+                "1"
+              ]
+            },
+            "in": "query",
+            "name": "copy",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "0",
+                "1"
+              ]
+            },
+            "in": "query",
+            "name": "gift",
+            "required": false,
+            "description": "Geschenkbon ohne Preise"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/cash/orders": {
+      "get": {
+        "summary": "Offene Kundenaufträge, abholbereite zuerst",
+        "tags": [
+          "cash"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{1,6}$"
+            },
+            "in": "query",
+            "name": "skip",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 100
+            },
+            "in": "query",
+            "name": "q",
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      },
+      "post": {
+        "summary": "Ware für einen Kunden bestellen: Auftrag, Reservierung und Bestellvorschlag in einem Schritt",
+        "tags": [
+          "cash"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "items"
+                ],
+                "properties": {
+                  "partnerId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "customer": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "kind"
+                    ],
+                    "description": "Laufkundschaft: legt Kunde, Ansprechpartner und bei Angaben die Anschrift an. `separate` bestätigt, dass ein ähnlicher Kunde nicht gemeint ist",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "enum": [
+                          "person",
+                          "company"
+                        ]
+                      },
+                      "name": {
+                        "type": "string",
+                        "maxLength": 200
+                      },
+                      "firstName": {
+                        "type": "string",
+                        "maxLength": 100
+                      },
+                      "lastName": {
+                        "type": "string",
+                        "maxLength": 100
+                      },
+                      "email": {
+                        "type": "string",
+                        "maxLength": 254
+                      },
+                      "phone": {
+                        "type": "string",
+                        "maxLength": 50
+                      },
+                      "street": {
+                        "type": "string",
+                        "maxLength": 200
+                      },
+                      "postalCode": {
+                        "type": "string",
+                        "maxLength": 20
+                      },
+                      "city": {
+                        "type": "string",
+                        "maxLength": 100
+                      },
+                      "country": {
+                        "type": "string",
+                        "pattern": "^[A-Za-z]{2}$"
+                      },
+                      "separate": {
+                        "type": "boolean"
+                      }
+                    }
+                  },
+                  "items": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 50,
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "quantity"
+                      ],
+                      "properties": {
+                        "productId": {
+                          "type": "string",
+                          "format": "uuid",
+                          "description": "fehlt bei einer freien Position; dann sind name, gross und taxClass nötig"
+                        },
+                        "quantity": {
+                          "type": "string",
+                          "pattern": "^\\d{1,11}(\\.\\d{1,3})?$",
+                          "description": "Menge als Zeichenkette, bis zu drei Nachkommastellen"
+                        },
+                        "serials": {
+                          "type": "array",
+                          "maxItems": 500,
+                          "items": {
+                            "type": "string",
+                            "maxLength": 100
+                          }
+                        },
+                        "discountPercent": {
+                          "type": "string",
+                          "pattern": "^\\d{1,3}(\\.\\d{1,2})?$"
+                        },
+                        "discountGross": {
+                          "type": "string",
+                          "pattern": "^\\d{1,10}(\\.\\d{1,2})?$",
+                          "description": "Nachlass als Betrag mit Steuer auf die ganze Position; nicht zusammen mit discountPercent"
+                        },
+                        "name": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200,
+                          "description": "Text auf Bon und Rechnung, bei Artikeln statt der Bezeichnung"
+                        },
+                        "gross": {
+                          "type": "string",
+                          "pattern": "^\\d{1,10}(\\.\\d{1,2})?$",
+                          "description": "Preis je Einheit mit Steuer, bei Artikeln statt des Artikelpreises. Belege rechnen von netto; die Vorschau nennt den genauen Betrag."
+                        },
+                        "taxClass": {
+                          "type": "string",
+                          "enum": [
+                            "standard",
+                            "reduced"
+                          ]
+                        },
+                        "unit": {
+                          "type": "string",
+                          "maxLength": 20
+                        }
+                      }
+                    }
+                  },
+                  "discount": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "percent": {
+                        "type": "string",
+                        "pattern": "^\\d{1,3}(\\.\\d{1,2})?$"
+                      },
+                      "gross": {
+                        "type": "string",
+                        "pattern": "^\\d{1,10}(\\.\\d{1,2})?$"
+                      }
+                    },
+                    "description": "Nachlass auf den ganzen Verkauf nach den Nachlässen der Positionen: entweder percent oder gross (Betrag mit Steuer)"
+                  },
+                  "deliveryDate": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "date",
+                    "description": "dem Kunden genannter Termin"
+                  },
+                  "note": {
+                    "type": "string",
+                    "maxLength": 500
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/cash/orders/{id}": {
+      "get": {
+        "summary": "Kundenauftrag mit Anzahlungen und dem, was jetzt ausgegeben werden kann",
+        "tags": [
+          "cash"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/cash/orders/{id}/print": {
+      "get": {
+        "summary": "Bestellschein für den Kunden drucken",
+        "tags": [
+          "cash"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "json",
+                "pdf",
+                "escpos"
+              ]
+            },
+            "in": "query",
+            "name": "format",
+            "required": false,
+            "description": "json = Zeilen für die Anzeige, pdf = 80 mm breit, escpos = Rohdaten für Bondrucker"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "80",
+                "58"
+              ]
+            },
+            "in": "query",
+            "name": "width",
+            "required": false,
+            "description": "Papierbreite in mm für escpos"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "0",
+                "1"
+              ]
+            },
+            "in": "query",
+            "name": "drawer",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "0",
+                "1"
+              ]
+            },
+            "in": "query",
+            "name": "copy",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "0",
+                "1"
+              ]
+            },
+            "in": "query",
+            "name": "gift",
+            "required": false,
+            "description": "Geschenkbon ohne Preise"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/cash/purchases": {
+      "get": {
+        "summary": "Kaufnachweis suchen: Seriennummer, Artikel, Kunde, Beleg, Datum oder Betrag; jedes Wort muss passen",
+        "tags": [
+          "cash"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{1,6}$"
+            },
+            "in": "query",
+            "name": "skip",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 2,
+              "maxLength": 100
+            },
+            "in": "query",
+            "name": "q",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/cash/prices": {
+      "get": {
+        "summary": "Ladenpreise und Aktionen",
+        "tags": [
+          "cash"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{1,6}$"
+            },
+            "in": "query",
+            "name": "skip",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 100
+            },
+            "in": "query",
+            "name": "q",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "active",
+                "planned",
+                "ended"
+              ]
+            },
+            "in": "query",
+            "name": "status",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "query",
+            "name": "productId",
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      },
+      "post": {
+        "summary": "Ladenpreis mit Steuer setzen; mit Enddatum ist es eine Aktion",
+        "tags": [
+          "cash"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "productId",
+                  "gross",
+                  "validFrom"
+                ],
+                "properties": {
+                  "productId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "gross": {
+                    "type": "string",
+                    "pattern": "^\\d{1,8}(\\.\\d{1,2})?$"
+                  },
+                  "validFrom": {
+                    "type": "string",
+                    "format": "date"
+                  },
+                  "validTo": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "format": "date"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "note": {
+                    "type": "string",
+                    "maxLength": 200
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/cash/prices/{id}/end": {
+      "post": {
+        "summary": "Ladenpreis beenden: ein laufender gilt noch heute, ein geplanter entfällt. Verlangt If-Match",
+        "tags": [
+          "cash"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/cash/vouchers": {
+      "get": {
+        "summary": "Ausgegebene Gutscheine, neueste zuerst",
+        "tags": [
+          "cash"
+        ],
+        "description": "Der Code ist bis auf die letzten vier Ziffern verdeckt. Gesucht wird nach diesen vier Ziffern, dem ganzen Code, dem Kassenbeleg oder der Notiz.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{1,6}$"
+            },
+            "in": "query",
+            "name": "skip",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 100
+            },
+            "in": "query",
+            "name": "q",
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/cash/vouchers/{id}": {
+      "get": {
+        "summary": "Ein Gutschein mit Guthaben und Verlauf",
+        "tags": [
+          "cash"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      },
+      "patch": {
+        "summary": "Gutschein sperren oder freigeben, etwa nach Verlust. Verlangt If-Match",
+        "tags": [
+          "cash"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [],
+                "properties": {
+                  "blocked": {
+                    "type": "boolean"
+                  },
+                  "note": {
+                    "type": "string",
+                    "maxLength": 500
+                  }
+                },
+                "minProperties": 1
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/cash/vouchers/lookup": {
+      "post": {
+        "summary": "Guthaben zu einem Code",
+        "tags": [
+          "cash"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "code"
+                ],
+                "properties": {
+                  "code": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 40
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/cash/vouchers/{id}/print": {
+      "get": {
+        "summary": "Gutschein drucken; jeder Druck steht im Protokoll",
+        "tags": [
+          "cash"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "json",
+                "pdf",
+                "escpos"
+              ]
+            },
+            "in": "query",
+            "name": "format",
+            "required": false,
+            "description": "json = Zeilen für die Anzeige, pdf = 80 mm breit, escpos = Rohdaten für Bondrucker"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "80",
+                "58"
+              ]
+            },
+            "in": "query",
+            "name": "width",
+            "required": false,
+            "description": "Papierbreite in mm für escpos"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "0",
+                "1"
+              ]
+            },
+            "in": "query",
+            "name": "drawer",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "0",
+                "1"
+              ]
+            },
+            "in": "query",
+            "name": "copy",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "0",
+                "1"
+              ]
+            },
+            "in": "query",
+            "name": "gift",
+            "required": false,
+            "description": "Geschenkbon ohne Preise"
           },
           {
             "schema": {
@@ -47258,7 +49087,7 @@
     },
     "/api/v1/products/bulk": {
       "post": {
-        "summary": "Mehrere Artikel ändern: Gruppe, Steuerklasse, Aktiv-Kennzeichen oder Verkaufspreis in Prozent; dryRun rechnet nur vor. Ändert alle oder keinen",
+        "summary": "Mehrere Artikel ändern: Gruppe, Steuerklasse, Verwendung, Aktiv-Kennzeichen oder Verkaufspreis in Prozent; dryRun rechnet nur vor. Ändert alle oder keinen",
         "tags": [
           "products"
         ],
@@ -47313,6 +49142,15 @@
                   },
                   "active": {
                     "type": "boolean"
+                  },
+                  "usage": {
+                    "type": "string",
+                    "enum": [
+                      "both",
+                      "shop",
+                      "service"
+                    ],
+                    "description": "Verwendung: Kasse, Dienstleistung oder beides"
                   },
                   "price": {
                     "type": "object",

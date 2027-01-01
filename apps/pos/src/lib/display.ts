@@ -1,19 +1,19 @@
-import { add } from "./money";
+import { add, cents, text } from "./money";
 import type { Qr, Receipt } from "./api";
 
 /** Was der zweite Bildschirm zeigt. Er läuft im selben Browser und bekommt nur Artikel, Preise und Summe, nie Kundendaten. */
 export interface Shown {
   /** Betrag vor dem Nachlass; der Nachlass steht daneben */
-  lines: { name: string; quantity: string; gross: string; discount: string }[]; total: string | null; discount: string; change: string | null; paid: boolean; /** Bon aufs Handy */ qr: Qr | null;
+  lines: { name: string; quantity: string; gross: string; discount: string }[]; /** eingelöste Gutscheine, nur die letzten vier Ziffern */ vouchers: { hint: string; amount: string }[]; /** vor Gutscheinen */ total: string | null; /** nach Gutscheinen */ due: string | null; discount: string; change: string | null; paid: boolean; /** Bon aufs Handy */ qr: Qr | null;
 }
-const NAME = "nexora.pos.display", channel = "BroadcastChannel" in window ? new BroadcastChannel(NAME) : null, blank: Shown = { lines: [], total: null, discount: "0.00", change: null, paid: false, qr: null };
+const NAME = "nexora.pos.display", channel = "BroadcastChannel" in window ? new BroadcastChannel(NAME) : null, blank: Shown = { lines: [], vouchers: [], total: null, due: null, discount: "0.00", change: null, paid: false, qr: null };
 let last = blank, paidId = "", timer: ReturnType<typeof setTimeout> | undefined;
 const send = (next: Shown) => { clearTimeout(timer); last = next; channel?.postMessage(next); };
 /** Der bezahlte Beleg bleibt stehen, bis der nächste Verkauf beginnt */
-export const showCart = (lines: Shown["lines"], total: string | null, discount: string) => { if (!last.paid || lines.length) send({ ...blank, lines, total, discount }); };
+export const showCart = (cart: Pick<Shown, "lines" | "vouchers" | "total" | "due" | "discount">) => { if (!last.paid || cart.lines.length) send({ ...blank, ...cart }); };
 export function showChange(r: Receipt) {
   paidId = r.id;
-  send({ lines: r.lines.map((l) => ({ name: l.name, quantity: l.quantity, gross: add(l.gross, l.discount), discount: l.discount })), total: r.gross, discount: r.discount, change: r.change, paid: true, qr: null });
+  send({ lines: r.lines.filter((l) => l.businessCase !== "MehrzweckgutscheinEinloesung").map((l) => ({ name: l.name, quantity: l.quantity, gross: add(l.gross, l.discount), discount: l.discount })), vouchers: r.vouchers.filter((v) => !v.sold).map((v) => ({ hint: v.hint, amount: text(-cents(v.amount)) })), total: r.total, due: r.gross, discount: r.discount, change: r.change, paid: true, qr: null });
 }
 export const showQr = (id: string, qr: Qr) => { if (last.paid && paidId === id) send({ ...last, qr }); };
 /** Zeit genug, den Code noch zu scannen, dann wieder die Begrüßung */

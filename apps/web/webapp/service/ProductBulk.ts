@@ -36,18 +36,19 @@ export async function bulkEdit(owner: SalesBase, items: { id: string; version: n
 	const box = new VBox({ renderType: "Bare", items: [title, table], visible: "{= ${r>/what} === 'price' && ${r>/preview/length} > 0 }" });
 	box.addStyleClass("nxStack sapUiSmallMarginBeginEnd purEditor");
 	return openRecord(owner, {
-		title: owner.text("sal.bulk.title", [String(items.length)]), data: { what: "price", basis: "sales", percent: "", rounding: "0.01", GroupID: "", TaxClass: "standard", state: "active", preview: [] },
+		title: owner.text("sal.bulk.title", [String(items.length)]), data: { what: "price", basis: "sales", percent: "", rounding: "0.01", GroupID: "", TaxClass: "standard", state: "active", usage: "both", preview: [] },
 		fields: [
-			{ name: "what", label: "sal.bulk.what", type: "select", options: choices("sal.bulk.what.", ["price", "group", "tax", "state"]) },
+			{ name: "what", label: "sal.bulk.what", type: "select", options: choices("sal.bulk.what.", ["price", "group", "tax", "usage", "state"]) },
 			{ name: "basis", label: "sal.bulk.basis", type: "select", options: choices("sal.bulk.basis.", ["sales", ...(costs ? ["purchase"] : [])]), visible: "${r>/what} === 'price'" }, { name: "percent", label: "sal.bulk.percent", type: "number", required: true, hint: "sal.bulk.percentHint", visible: "${r>/what} === 'price'" },
 			{ name: "rounding", label: "sal.bulk.rounding", type: "select", options: ["0.01", "0.1", "1"].map((key) => ({ key, text: salesFormatter.price(key) })), visible: "${r>/what} === 'price'" },
 			{ name: "GroupID", label: "sal.group", type: "select", options: groups, visible: "${r>/what} === 'group'" }, { name: "TaxClass", label: "sal.taxClass", type: "select", options: taxClasses(owner), visible: "${r>/what} === 'tax'" },
+			{ name: "usage", label: "sal.usageFlags", type: "select", options: choices("sal.usage.", ["both", "shop", "service"]), visible: "${r>/what} === 'usage'" },
 			{ name: "state", label: "status", type: "select", options: choices("sal.", ["active", "inactive"]), visible: "${r>/what} === 'state'" }
 		],
 		extra: [box], changed: (_name, model) => preview(model),
 		save: async (v) => {
 			if (v.what === "price") { if (!owner.decimals(v, ["percent"]).percent) owner.needed(v, "percent"); await send(price(v)); }
-			else await send(v.what === "group" ? { groupId: v.GroupID || null } : v.what === "tax" ? { taxClass: v.TaxClass } : { active: v.state === "active" });
+			else await send(v.what === "group" ? { groupId: v.GroupID || null } : v.what === "tax" ? { taxClass: v.TaxClass } : v.what === "usage" ? { usage: v.usage } : { active: v.state === "active" });
 		}
 	});
 }

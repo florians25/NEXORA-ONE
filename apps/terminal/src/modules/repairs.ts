@@ -39,10 +39,10 @@ interface Repair {
   billables?: { name: string; quantity: string; unit: string; net: string; status: string; invoiceId?: string | null; invoiceNumber?: string | null }[]; movements: { kind: string; productName: string; quantity: string; unit: string; location: string; serial: string | null; createdBy: string; createdAt: string }[]; handover: { way: string; name: string; handedOverAt: string; accessories: string; note: string } | null;
 }
 
-export async function repairList(app: App, search = "") {
+export async function repairList(app: App, search = "", filter?: string) {
   const live = "Status ne 'closed' and Status ne 'cancelled' and Status ne 'handed_over'";
   await openList<Row>(app, {
-    title: "Reparaturen", search,
+    title: "Reparaturen", search, ...(filter ? { filter } : {}),
     filters: [{ id: live, name: "In der Werkstatt" }, { id: "Status eq 'waiting_approval'", name: "Wartet auf Freigabe" }, { id: "Status eq 'parts'", name: "Wartet auf Teile" }, { id: "Status eq 'ready'", name: "Abholbereit" }, { id: `${live} and Overdue eq true`, name: "Zusage überschritten" }, { id: "", name: "Alle" }],
     load: (q, skip, filter) => app.api.list("Repairs", { search: q, filter, orderby: "CreatedAt desc", top: 100, skip, count: true }),
     columns: [{ title: "Nummer", width: 8, get: (r) => str(r.Number) }, { title: "Gerät", width: 3, grow: true, get: (r) => str(r.DeviceName) }, { title: "Seriennummer", width: 15, minor: true, get: (r) => str(r.SerialNumber) }, { title: "Kunde", width: 3, grow: true, get: (r) => str(r.PartnerName) }, { title: "Status", width: 17, get: (r) => word(REPAIR, r.Status), tone: (r) => (r.Status === "ready" ? S.good : r.Status === "waiting_approval" ? S.strong : undefined) }, { title: "Zusage", width: 10, get: (r) => day(r.PromisedOn), tone: (r) => (r.Overdue ? S.bad : undefined) }],
@@ -248,9 +248,9 @@ const sheet = (r: Repair, receipt: boolean): Paper => ({
   blocks: [{ facts: [["Gerät", r.deviceName], ["Hersteller, Modell", [r.manufacturer, r.model].filter(Boolean).join(" ")], ["Seriennummer", r.serialNumber || r.serialMissingReason], ["Zubehör", r.accessories], ["Zustand", r.condition], ["Datensicherung", word(BACKUP, r.backupDuty)], ["Zugang", word(ACCESS, r.accessDuty)], ["Abrechnung", word(BILLING, r.billing)], ...(r.approval.limit ? [["Kostengrenze", `${money(r.approval.limit)} EUR`] as [string, string]] : [])] },
     { head: "Gemeldeter Fehler" }, { text: r.symptom },
     ...(receipt ? [{ signatures: ["Datum, Unterschrift Kunde", "Angenommen durch"] }] : [
-      { head: "Diagnose" }, { text: r.diagnosis || "\n\n" }, { head: "Teile" }, { table: [{ title: "Art.-Nr.", width: 9 }, { title: "Bezeichnung", width: 1, grow: true }, { title: "Menge", width: 8, right: true }, { title: "Entnommen", width: 9, right: true }], rows: r.parts.map((p) => ({ cells: [p.productNumber, p.name, amount(p.quantity), amount(p.issued)] })) },
-      { head: "Arbeit" }, { table: [{ title: "Tag", width: 10 }, { title: "Tätigkeit", width: 1, grow: true }, { title: "Dauer", width: 6, right: true }, { title: "Von", width: 15 }], rows: r.labor.map((l) => ({ cells: [day(l.workOn), l.description, minutes(l.minutes), l.userName] })) },
+      { head: "Diagnose" }, r.diagnosis ? { text: r.diagnosis } : { write: 2 }, ...(r.parts.length ? [{ head: "Teile" }, { table: [{ title: "Art.-Nr.", width: 9 }, { title: "Bezeichnung", width: 1, grow: true }, { title: "Menge", width: 8, right: true }, { title: "Entnommen", width: 9, right: true }], rows: r.parts.map((p) => ({ cells: [p.productNumber, p.name, amount(p.quantity), amount(p.issued)] })) }] : [{ head: "Verbaute Teile: Artikel, Menge" }, { write: 3 }]),
+      ...(r.labor.length ? [{ head: "Arbeit" }, { table: [{ title: "Tag", width: 10 }, { title: "Tätigkeit", width: 1, grow: true }, { title: "Dauer", width: 6, right: true }, { title: "Von", width: 15 }], rows: r.labor.map((l) => ({ cells: [day(l.workOn), l.description, minutes(l.minutes), l.userName] })) }] : [{ head: "Arbeitszeit: Tag, von, bis, Name" }, { write: 2 }]),
       ...(r.checks.length ? [{ head: "Prüfungen" }, { table: [{ title: "Prüfung", width: 1, grow: true }, { title: "Ergebnis", width: 16 }, { title: "Messwert", width: 12 }], rows: r.checks.map((c) => ({ cells: [c.title, word(RESULT, c.result), c.measured ? `${c.measured} ${c.unit}` : ""] })) }] : []),
-      { head: "Ausgeführte Arbeiten" }, { text: r.workSummary || "\n\n" }, { signatures: ["Datum, Techniker", "Endprüfung durch"] },
+      { head: "Ausgeführte Arbeiten" }, r.workSummary ? { text: r.workSummary } : { write: 3 }, { signatures: ["Datum, Techniker", "Endprüfung durch"] },
     ])],
 });

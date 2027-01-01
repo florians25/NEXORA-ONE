@@ -1,4 +1,4 @@
-/* global document, window, fetch, navigator, EventSource, setTimeout, setInterval */
+/* global location, document, window, fetch, navigator, EventSource, setTimeout, setInterval */
 // Anzeige und Tastatur des DOS-Fensters. Gerechnet wird im Programm; hier werden nur Zeichen gemalt und Tasten weitergereicht.
 const canvas = document.getElementById("screen"), ink = canvas.getContext("2d", { alpha: false }), note = document.getElementById("note");
 const WIDE = 0.602, TALL = 1.164; // Maße der Schrift je Punkt Schriftgröße
@@ -6,6 +6,9 @@ let cell = { w: 10, h: 20, size: 16 }, step = 0, colors = [], width = 0, height 
 
 // ── Senden, der Reihe nach: Wer schnell tippt oder scannt, darf kein Zeichen verlieren ──
 let waiting = [], busy = false;
+/** Die Kundenanzeige zeigt wenige, dafür große Zeichen */
+const customer = location.search.includes("anzeige"), FIT = customer ? { w: 40, h: 11 } : { w: 112, h: 34 };
+if (customer) document.body.classList.add("customer");
 async function send(item) {
   waiting.push(item);
   if (busy) return;
@@ -58,13 +61,13 @@ function repaint() { for (let y = 0; y < height; y++) for (let x = 0; x < width;
 function measure() {
   const dpr = window.devicePixelRatio || 1, W = Math.floor(window.innerWidth * dpr), H = Math.floor(window.innerHeight * dpr);
   if (W < 50 || H < 50) return;
-  const most = Math.min(W / 80 / WIDE, H / 25 / TALL), size = Math.max(6, Math.min(most, Math.min(W / 112 / WIDE, H / 34 / TALL) * 1.1 ** step));
+  const most = customer ? Infinity : Math.min(W / 80 / WIDE, H / 25 / TALL), size = Math.max(6, Math.min(most, Math.min(W / FIT.w / WIDE, H / FIT.h / TALL) * (customer ? 1 : 1.1 ** step)));
   const w = Math.max(4, Math.floor(size * WIDE)), h = Math.max(8, Math.floor(size * TALL));
   cell = { w, h, size: w / WIDE, base: Math.round((h - (w / WIDE) * TALL) / 2 + (w / WIDE) * 0.928) };
   canvas.width = W; canvas.height = H; canvas.style.width = `${W / dpr}px`; canvas.style.height = `${H / dpr}px`;
   ink.font = `${cell.size}px Nexora, Consolas, monospace`; ink.textBaseline = "alphabetic";
-  ink.fillStyle = "#000080"; ink.fillRect(0, 0, W, H);
-  const now = [Math.min(220, Math.max(80, Math.floor(W / w))), Math.min(80, Math.max(24, Math.floor(H / h)))];
+  ink.fillStyle = customer ? "#000" : "#000080"; ink.fillRect(0, 0, W, H);
+  const now = [Math.min(220, Math.max(customer ? FIT.w : 80, Math.floor(W / w))), Math.min(80, Math.max(customer ? FIT.h : 24, Math.floor(H / h)))];
   // Der Rest am Rand verteilt sich, das Bild steht mittig
   ink.setTransform(1, 0, 0, 1, Math.max(0, Math.floor((W - now[0] * w) / 2)), Math.max(0, Math.floor((H - now[1] * h) / 2)));
   // Passt eine andere Zahl von Zeichen hinein, schickt das Programm ein neues Bild; das alte liefe über den Rand
@@ -113,7 +116,8 @@ window.addEventListener("pagehide", () => navigator.sendBeacon("bye"));
 void document.fonts.load("16px Nexora").finally(() => {
   // Eigenes Fenster: rund neun Zehntel des Bildschirms, mittig. In einem gewöhnlichen Browserfenster wirkt das nicht.
   const w = Math.round(window.screen.availWidth * 0.88), h = Math.round(window.screen.availHeight * 0.9), at = window.screen;
-  if (window.matchMedia("(display-mode: standalone)").matches || !window.toolbar.visible) { window.resizeTo(w, h); window.moveTo((at.availLeft ?? 0) + Math.round((at.availWidth - w) / 2), (at.availTop ?? 0) + Math.round((at.availHeight - h) / 2)); }
+  // Die Kundenanzeige hat ihren Platz vom Programm: der zweite Bildschirm
+  if (!customer && (window.matchMedia("(display-mode: standalone)").matches || !window.toolbar.visible)) { window.resizeTo(w, h); window.moveTo((at.availLeft ?? 0) + Math.round((at.availWidth - w) / 2), (at.availTop ?? 0) + Math.round((at.availHeight - h) / 2)); }
   measure(); focus();
   const source = new EventSource("out");
   source.onmessage = (e) => { note.hidden = true; show(JSON.parse(e.data)); };

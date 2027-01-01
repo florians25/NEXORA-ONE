@@ -169,8 +169,8 @@ export interface PostedAllocation { side: "receivable" | "payable"; partnerId: s
 /** Steuer im übernommenen Rest aus dem Satz des Altsystems; ohne Satz bleibt sie unbekannt. */
 export const IMPORTED = (o: string) => `CASE WHEN ${o}.import_id IS NOT NULL AND ${o}.tax_rate IS NOT NULL THEN json_build_object('rate', ${o}.tax_rate::text, 'tax', round(${o}.amount * ${o}.tax_rate / (100 + ${o}.tax_rate), 2)::text, 'cash', ${o}.tax_on_payment) END`;
 /** Wo das Geld liegt: Bankkonto, Kasse oder unterwegs vom Kartenanbieter */
-export type Money = "bank" | "cash" | "card";
-const MONEY_ACCOUNT: Record<Money, string> = { bank: "bank", cash: "cash", card: "transit" };
+export type Money = "bank" | "cash" | "card" | "voucher";
+const MONEY_ACCOUNT: Record<Money, string> = { bank: "bank", cash: "cash", card: "transit", voucher: "voucher" };
 /** Zahlung oder spätere Zuordnung. Noch nicht zugeordnetes Geld steht auf "Zahlungen unterwegs". */
 export async function postPaymentEntry(c: Client, p: Principal, x: { id: string; key: string; day: string; reference: string; text: string; bank: string; fee: string; allocations: PostedAllocation[]; money?: Money }) {
   if (!(await ledgerStart(c))) return;
