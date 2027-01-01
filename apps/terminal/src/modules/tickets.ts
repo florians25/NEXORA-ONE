@@ -1,4 +1,4 @@
-import { quiet, type App } from "../app.ts";
+import { quiet, type App, type Filled } from "../app.ts";
 import { ServerError, type Row } from "../api.ts";
 import { expiry, CI, day, LEVEL, minutes, PRIORITY, priorityTone, SOURCE, span, stamp, str, sub, subs, TICKET, TICKET_TYPE, TIME_STATE, WAIT, word, ORDER } from "../format.ts";
 import { each, openList, together } from "../list.ts";
@@ -10,7 +10,7 @@ import { flowTable, type Flow } from "./flow.ts";
 import { newServiceOrder } from "./orders.ts";
 import { newClaim } from "./supply.ts";
 import { newFollowUp, startTimer } from "./time.ts";
-import { agents, contacts, map, options, partnerField, sites } from "./lookups.ts";
+import { agents, contacts, deviceFields, map, options, partnerField, sites } from "./lookups.ts";
 import { createMaterial, materialActions, materialBlocks, materialMore, newMaterial, partsOf } from "./materials.ts";
 import { open, register } from "./open.ts";
 
@@ -46,8 +46,9 @@ export async function newTicket(app: App, partner?: { id: string; name: string }
   if (from?.Type === "material") return newMaterial(app, partner, from);
   const categories = await app.run(() => options(app, "TicketCategories"));
   if (!categories) return;
+  const who = deviceFields(app, partnerField(app, partner), {}, (d): Filled => (d.SiteID ? { siteId: { id: str(d.SiteID), name: str(sub(d, "Site").Name) } } : {}));
   const made = await app.form("Ticket erfassen", [
-    partnerField(app, partner),
+    who.partner, ...who.device,
     { key: "contactId", label: "Ansprechpartner", kind: "lookup", find: contacts(app), help: "Enter ohne Eingabe überspringt, F4 zeigt alle Ansprechpartner des Kunden.", ...(from?.ContactID ? { value: from.ContactID, shown: `${str(sub(from, "Contact").FirstName)} ${str(sub(from, "Contact").LastName)}`.trim() } : {}) },
     { key: "siteId", label: "Standort", kind: "lookup", find: sites(app), ...(from?.SiteID ? { value: from.SiteID, shown: str(sub(from, "Site").Name) } : {}) },
     { key: "type", label: "Art", kind: "select", required: true, options: map(TICKET_TYPE), value: from?.Type ?? "incident" },
@@ -57,7 +58,7 @@ export async function newTicket(app: App, partner?: { id: string; name: string }
     { key: "urgency", label: "Dringlichkeit", kind: "select", required: true, value: str(from?.Urgency) || "2", options: [{ id: "1", name: "Hoch – nichts geht" }, { id: "2", name: "Mittel – eingeschränkt" }, { id: "3", name: "Niedrig – kann warten" }] },
     { key: "categoryId", label: "Kategorie", kind: "select", options: categories, value: from?.CategoryID },
   ], async (v): Promise<Row> => {
-    const body = { PartnerID: v.partnerId, ContactID: v.contactId, SiteID: v.siteId, Type: v.type, Title: v.title, Description: v.description, Impact: Number(v.impact), Urgency: Number(v.urgency), CategoryID: v.categoryId || null };
+    const body = { PartnerID: v.partnerId, ContactID: v.contactId, SiteID: v.siteId, Type: v.type, Title: v.title, Description: v.description, Impact: Number(v.impact), Urgency: Number(v.urgency), CategoryID: v.categoryId || null, ...(v.ciId ? { Items: [{ CiID: v.ciId }] } : {}) };
     return v.type === "material" ? body : app.api.create("Tickets", body);
   }, "Anlegen");
   if (made && !made.ID) return createMaterial(app, made);

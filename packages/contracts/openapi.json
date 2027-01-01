@@ -39062,6 +39062,13 @@
                         "deviceName"
                       ],
                       "properties": {
+                        "ciId": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "format": "uuid"
+                        },
                         "deviceName": {
                           "type": "string",
                           "minLength": 1,

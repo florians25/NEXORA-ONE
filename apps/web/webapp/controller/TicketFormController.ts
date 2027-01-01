@@ -12,6 +12,7 @@ import { toDecimal } from "../model/supplyFormatter";
 import type { Ticket } from "../model/types";
 import { invalid, request, upload } from "../service/Api";
 import CustomerPanel, { type CustomerContext } from "../service/CustomerPanel";
+import { searchDevices, takeCustomer } from "../service/DeviceSearch";
 import { choices, hours, minutesOf } from "../service/itsmTools";
 import linesEditor from "../service/LinesEditor";
 import { createCustomer, mayCreateCustomer } from "../service/newCustomer";
@@ -168,7 +169,8 @@ export default abstract class TicketFormController extends BaseController {
 		}, 250);
 	}
 	onPartnerChange(_event?: InputBase$ChangeEvent) {
-		this.json("form").setData({ SiteID: "", ContactID: "", ciIds: [] }, true);
+		const model = this.json("form");
+		for (const [k, v] of Object.entries({ SiteID: "", ContactID: "", ciIds: [] })) model.setProperty(`/${k}`, v);
 		void this.customerPanel?.show(this.json("form").getProperty("/PartnerID") as string);
 		void this.run(() => this.loadPartnerLists(), this.byId("ticketForm") as FormPage);
 		this.onTitleInput();
@@ -178,6 +180,26 @@ export default abstract class TicketFormController extends BaseController {
 		if (!made) return;
 		this.json("form").setData({ PartnerID: made.id, partnerName: made.name, partners: [{ ID: made.id, Name: made.name }] }, true);
 		this.onPartnerChange();
+	}
+	/** Gerät über alle Kunden suchen: der Kunde kommt mit */
+	async onFindDevices() {
+		const model = this.json("form"), had = model.getProperty("/PartnerID") as string;
+		const found = await searchDevices(this, { partnerId: had, partnerName: model.getProperty("/partnerName") as string, multiple: true }), [first] = found;
+		if (!first) return;
+		const own = found.filter((d) => d.PartnerID === first.PartnerID);
+		if (own.length < found.length) MessageToast.show(this.text("dvs.oneCustomer", [first.Partner.Name]), { duration: 6000 });
+		if (takeCustomer(model, "PartnerID", first)) {
+			for (const [k, v] of Object.entries({ SiteID: "", ContactID: "", ciIds: [] })) model.setProperty(`/${k}`, v);
+			void this.customerPanel?.show(first.PartnerID);
+			if (!(await this.run(() => this.loadPartnerLists(), this.byId("ticketForm") as FormPage))) return;
+			this.onTitleInput();
+		}
+		const known = model.getProperty("/devices") as { key: string }[];
+		model.setProperty("/devices", [...known, ...own.filter((d) => !known.some((x) => x.key === d.ID)).map((d) => ({ key: d.ID, text: d.Name, number: d.Number }))]);
+		model.setProperty("/ciIds", [...new Set([...(model.getProperty("/ciIds") as string[]), ...own.map((d) => d.ID)])]);
+		// Standort und Ansprechpartner des Geräts sind ein guter Vorschlag, überschreiben aber nichts
+		if (!model.getProperty("/SiteID") && first.SiteID) model.setProperty("/SiteID", first.SiteID);
+		if (!model.getProperty("/ContactID") && first.ContactID) model.setProperty("/ContactID", first.ContactID);
 	}
 	onFormMine() { this.json("form").setProperty("/AssigneeID", this.session().id); }
 

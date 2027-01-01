@@ -153,7 +153,7 @@ export default class Partner extends BaseController {
 					...tile("open", "tickets", {}), ...tile("overdue", "tickets", { view: "overdue" }, "Error"), ...tile("unanswered", "tickets", { view: "unanswered" }, "Warning"),
 					...tile("devices", "assets", {}), ...tile("expiring", "assets", { expiring: "1" }, "Warning")
 				],
-				activity: data.lastActivity === undefined ? "" : this.text("pt.lastActivity", [this.formatter.dateTime(data.lastActivity)])
+				activity: data.lastActivity ? this.formatter.dateTime(data.lastActivity) : ""
 			});
 		} catch (e) { if ((e as { status?: number }).status !== 404) this.showError(e); }
 	}

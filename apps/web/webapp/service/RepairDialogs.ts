@@ -1,9 +1,12 @@
+import Button from "sap/m/Button";
+import MessageToast from "sap/m/MessageToast";
 import type JSONModel from "sap/ui/model/json/JSONModel";
 import type BaseController from "../controller/BaseController";
 import { openRecord, type Field, type Option, type Values } from "../controller/RecordDialog";
 import { toDecimal, toInput } from "../model/supplyFormatter";
 import type { Repair } from "../model/repairTypes";
 import { request } from "./Api";
+import DeviceSearch, { searchDevices, takeCustomer, type Device } from "./DeviceSearch";
 import { block } from "./formBlocks";
 import linesEditor, { type LineField } from "./LinesEditor";
 import { etag, NONE } from "./SupplyDialogs";
@@ -42,12 +45,12 @@ export default class RepairDialogs {
 	people() { return this.pick("Agents?$select=ID,DisplayName&$filter=Active%20eq%20true", (r) => r.DisplayName!); }
 	faults() { return this.pick("RepairFaultCodes?$filter=Active%20eq%20true", (r) => `${r.Code} · ${r.Name}`); }
 
-	private intakeFields(isNew: boolean): Field[] {
+	private intakeFields(isNew: boolean, find?: (model: JSONModel) => Promise<void>): Field[] {
 		const billing = (kind: string) => "${r>/billing} === '" + kind + "'";
 		return [
 			{ name: "hint", label: "rep.note", type: "strip" },
 			...block("mb.customerDevice", [
-				{ name: "partnerId", label: "customer", type: "partner", required: true, visible: "!!${r>/free}" }, { name: "ciId", label: "rep.device", type: "select", visible: "!!${r>/deviceFree}" },
+				{ name: "partnerId", label: "customer", type: "partner", required: true, visible: "!!${r>/free}" }, { name: "ciId", label: "rep.device", type: "select", visible: "!!${r>/deviceFree}", ...(find && DeviceSearch.possible(this.owner) ? { button: { text: "dvs.open", icon: "sap-icon://search", press: find } } : {}) },
 				{ name: "deviceName", label: "rep.deviceName", required: true }, { name: "manufacturer", label: "manufacturer", maxLength: 100 }, { name: "model", label: "assetModel", maxLength: 100 }, { name: "serialNumber", label: "serialNumber", maxLength: 100 },
 				{ name: "serialMissingReason", label: "rep.serialMissing", maxLength: 300, visible: "!${r>/serialNumber}" }, { name: "contactId", label: "contact", type: "select" }, { name: "siteId", label: "site", type: "select" }, { name: "ownerName", label: "rep.ownerName", hint: "rep.ownerHint" }
 			]),
@@ -82,6 +85,15 @@ export default class RepairDialogs {
 			const ci = await request<Record<string, string | null>>("GET", `${O}/ConfigurationItems(${ciId})?$select=Name,Manufacturer,Model,SerialNumber,SiteID,ContactID,PartnerID`);
 			return { deviceName: ci.Name, manufacturer: ci.Manufacturer, model: ci.Model, serialNumber: ci.SerialNumber, siteId: ci.SiteID ?? "", contactId: ci.ContactID ?? "", partnerId: ci.PartnerID! };
 		};
+		const fill = (model: JSONModel, values: Values) => { for (const [k, v] of Object.entries(values)) if (k !== "partnerId") model.setProperty(`/${k}`, v ?? ""); };
+		const loadPartner = async (model: JSONModel) => { for (const [k, list] of Object.entries(await this.partner(model.getProperty("/partnerId") as string))) { model.setProperty(`/${k}`, ""); model.setProperty(`/options/${k}`, list); } };
+		const find = async (model: JSONModel) => {
+			const [d] = await searchDevices(this.owner, { partnerId: model.getProperty("/partnerId") as string, partnerName: model.getProperty("/partnerName") as string, fixed: !model.getProperty("/free") });
+			if (!d) return;
+			if (takeCustomer(model, "partnerId", d)) await loadPartner(model);
+			model.setProperty("/ciId", d.ID);
+			fill(model, await takeDevice(d.ID));
+		};
 		const loaded = await this.owner.run(async () => {
 			let found: Values = {}, partnerId = preset.partnerId ?? "";
 			if (preset.ciId) { found = await takeDevice(preset.ciId); partnerId = found.partnerId as string; }
@@ -95,11 +107,10 @@ export default class RepairDialogs {
 		});
 		if (!loaded) return undefined;
 		const saved = await openRecord(this.owner, {
-			title: this.text("rep.create"), saveText: this.text("create"), wide: true, fields: this.intakeFields(true), data: { ...data, options },
+			title: this.text("rep.create"), saveText: this.text("create"), wide: true, fields: this.intakeFields(true, find), data: { ...data, options },
 			changed: async (name, model: JSONModel) => {
-				if (name === "partnerId") {
-					for (const [k, list] of Object.entries(await this.partner(model.getProperty("/partnerId") as string))) { model.setProperty(`/${k}`, ""); model.setProperty(`/options/${k}`, list); }
-				} else if (name === "ciId" && model.getProperty("/ciId")) for (const [k, v] of Object.entries(await takeDevice(model.getProperty("/ciId") as string))) if (k !== "partnerId") model.setProperty(`/${k}`, v ?? "");
+				if (name === "partnerId") await loadPartner(model);
+				else if (name === "ciId" && model.getProperty("/ciId")) fill(model, await takeDevice(model.getProperty("/ciId") as string));
 			},
 			save: async (v) => { id = (await request<{ id: string }>("POST", `${R}/repairs`, { partnerId: v.partnerId, ciId: orNull(v.ciId), ...(preset.taskId ? { taskId: preset.taskId } : { openTicket: openTicket(v.openTicket) }), ...this.body(v), receive: v.receive })).id; }
 		});
@@ -107,12 +118,22 @@ export default class RepairDialogs {
 	}
 	/** Nimmt mehrere Geräte eines Kunden auf einmal an und liefert die Kennungen */
 	async createMany(): Promise<string[]> {
-		const blank = { deviceName: "", manufacturer: "", model: "", serialNumber: "", serialMissingReason: "", symptom: "", accessories: "", condition: "" };
+		const blank = { ciId: "", deviceName: "", manufacturer: "", model: "", serialNumber: "", serialMissingReason: "", symptom: "", accessories: "", condition: "" };
 		let last: Values = blank, ids: string[] = [];
 		const fields: LineField[] = [
 			{ name: "deviceName", label: "rep.deviceName", required: true }, { name: "manufacturer", label: "manufacturer", maxLength: 100 }, { name: "model", label: "assetModel", maxLength: 100 }, { name: "serialNumber", label: "serialNumber", maxLength: 100 },
 			{ name: "serialMissingReason", label: "rep.serialMissing", maxLength: 300, visible: "!${r>serialNumber}" }, { name: "symptom", label: "rep.symptom", required: true, wide: true, maxLength: 5000 }, { name: "accessories", label: "rep.accessories", maxLength: 2000 }, { name: "condition", label: "rep.condition", maxLength: 5000 }
 		];
+		const addDevices = async (model: JSONModel) => {
+			const partnerId = model.getProperty("/partnerId") as string, found = await searchDevices(this.owner, { partnerId, partnerName: model.getProperty("/partnerName") as string, multiple: true }), [first] = found;
+			if (!first) return;
+			const rows = (model.getProperty("/items") as Values[]).filter((x) => x.deviceName || x.symptom), known = new Set(rows.map((x) => x.ciId)), own = found.filter((d) => d.PartnerID === first.PartnerID);
+			// Alle Geräte einer Annahme gehören einem Kunden
+			if (takeCustomer(model, "partnerId", first)) for (const x of rows) x.ciId = "";
+			if (own.length < found.length) MessageToast.show(this.owner.text("dvs.oneCustomer", [first.Partner.Name]), { duration: 6000 });
+			const line = (d: Device): Values => ({ ...blank, ciId: d.ID, deviceName: d.Name, manufacturer: d.Manufacturer, model: d.Model, serialNumber: d.SerialNumber });
+			model.setProperty("/items", [...rows, ...own.filter((d) => !known.has(d.ID)).map(line)]);
+		};
 		await openRecord(this.owner, {
 			title: this.text("rep.batch"), saveText: this.text("rep.batch.save"), wide: true,
 			data: { partnerId: "", partnerName: "", deviceType: "workstation", managed: false, backupDuty: "", accessDuty: "", storagePlace: "", promisedOn: "", openTicket: "auto", receive: true, items: [{ ...blank }], hint: this.text("rep.batch.hint") },
@@ -123,11 +144,13 @@ export default class RepairDialogs {
 				...block("mb.then", [...(this.may("ticket.create") ? [{ name: "openTicket", label: "order.ticket", type: "select", hint: "rep.batch.ticket", options: TICKET.map((key) => ({ key, text: this.text(`rep.openTicket.${key}`) })) } satisfies Field] : []), { name: "receive", label: "rep.receiveNow", type: "check", hint: "rep.receiveHint" }])
 			],
 			// Gleiche Geräte stehen oft nebeneinander: die nächste Zeile übernimmt alles bis auf Seriennummer und Fehler
-			extra: [linesEditor(this.owner, { path: "items", title: "rep.batch.devices", heading: "{r>deviceName}", fields, removable: true, changed: (_name, line) => { last = line; }, add: { text: this.text("rep.batch.add"), line: () => ({ ...last, serialNumber: "", symptom: "" }) } })],
+			extra: [...(DeviceSearch.possible(this.owner) ? [new Button({ text: this.text("dvs.openMany"), icon: "sap-icon://search", ariaHasPopup: "Dialog", press: (event) => void addDevices((event.getSource() as Button).getModel("r") as JSONModel) }).addStyleClass("sapUiSmallMarginBeginEnd")] : []), linesEditor(this.owner, { path: "items", title: "rep.batch.devices", heading: "{r>deviceName}", fields, removable: true, changed: (_name, line) => { last = line; }, add: { text: this.text("rep.batch.add"), line: () => ({ ...last, ciId: "", serialNumber: "", symptom: "" }) } })],
+			// Gehört die Annahme einem anderen Kunden, stimmen die Akten der Geräte nicht mehr
+			changed: (name, model) => { if (name === "partnerId") model.setProperty("/items", (model.getProperty("/items") as Values[]).map((x) => ({ ...x, ciId: "" }))); },
 			save: async (v) => {
 				const { value } = await request<{ value: { id: string }[] }>("POST", `${R}/repairs/batch`, {
 					partnerId: v.partnerId, deviceType: v.deviceType, storagePlace: v.storagePlace, openTicket: openTicket(v.openTicket), receive: v.receive, ...Object.fromEntries(["backupDuty", "accessDuty", "promisedOn"].map((k) => [k, orNull(v[k])])),
-					items: (v.items as Values[]).map((x) => Object.fromEntries(Object.keys(blank).map((k) => [k, x[k] ?? ""])))
+					items: (v.items as Values[]).map((x) => ({ ...Object.fromEntries(Object.keys(blank).map((k) => [k, x[k] ?? ""])), ciId: orNull(x.ciId) }))
 				});
 				ids = value.map((x) => x.id);
 			}

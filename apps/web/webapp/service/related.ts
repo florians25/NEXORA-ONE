@@ -38,10 +38,14 @@ export const relatedRow = (model: string, press: (event: ListItemBase$PressEvent
 export function addRelated(owner: BaseController, at: number, steps: NextStep[] = []) {
 	const rail = owner.byId("rail") as VBox | undefined, step = steps.map((s) => `!!\${${s.model}>${s.path}}`);
 	const card = new VBox(owner.createId("relatedCard"), { renderType: "Bare", visible: `{= ${["${flow>/related/length} > 0", ...step].join(" || ")} }` }).addStyleClass("nxCard");
-	const list = new List(owner.createId("related"), { showSeparators: "None", growing: true, growingThreshold: 5, visible: "{= ${flow>/related/length} > 0 }", ariaLabelledBy: [owner.createId("relatedTitle")!] });
-	list.bindItems({ path: "flow>/related", templateShareable: false, template: relatedRow("flow", (event) => { const route = event.getSource().getBindingContext("flow")!.getProperty("route") as string | null; if (route) HashChanger.getInstance().setHash(route); }) });
+	const list = new List(owner.createId("related"), { showSeparators: "None", visible: "{= ${flow>/related/length} > 0 }", ariaLabelledBy: [owner.createId("relatedTitle")!] });
+	list.bindItems({ path: "flow>/shown", templateShareable: false, template: relatedRow("flow", (event) => { const route = event.getSource().getBindingContext("flow")!.getProperty("route") as string | null; if (route) HashChanger.getInstance().setHash(route); }) });
 	card.addItem(new Title(owner.createId("relatedTitle"), { text: owner.text("rel.title"), level: "H2" }));
 	card.addItem(list);
+	card.addItem(new Button(owner.createId("relatedAll"), {
+		text: owner.text("rel.all", ["{flow>/related/length}"]), icon: "sap-icon://slim-arrow-down", type: "Transparent", visible: "{= ${flow>/related/length} > ${flow>/shown/length} }",
+		press: () => { const model = owner.json("flow"); model.setProperty("/shown", model.getProperty("/related")); }
+	}).addStyleClass("nxRelAll"));
 	card.addItem(new Text({ text: "{i18n>flow.truncated}", visible: "{= !!${flow>/truncated} }" }).addStyleClass("nxMuted"));
 	const [only] = steps;
 	if (steps.length === 1) card.addItem(new Button(owner.createId(only.id), { text: only.text, press: only.press, visible: `{= ${step[0]} }` }).addStyleClass("nxRelStep"));

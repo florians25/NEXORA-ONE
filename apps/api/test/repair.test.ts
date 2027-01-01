@@ -1004,6 +1004,12 @@ describe("Vorlage, Nachbesserung, Abholung, Sammelannahme", () => {
     expect(made.value).toHaveLength(3);
     const orders = await Promise.all(made.value.map((x: Json) => load(x.id)));
     expect(orders.map((o) => [o.deviceName, o.status, o.storagePlace, o.taskId])).toEqual([1, 2, 3].map((n) => [`Kasse ${n}`, "received", "Regal 4", made.taskId]));
+    // Aus der Gerätedatenbank gewählt: dieselbe Akte statt einer zweiten; fremde und schon angenommene Geräte lehnt der Server ab
+    const known = (await one("INSERT INTO configuration_item (tenant_id, partner_id, number, name, type, status, serial_number) SELECT tenant_id, id, '5099901', 'Kasse 7', 'other', 'active', 'BATCH-7' FROM business_partner WHERE id = $1 RETURNING id", [bakery])).id;
+    const again = await ok(batch([item(7, { ciId: known })]));
+    expect((await load(again.value[0].id)).ciId).toBe(known);
+    expect((await one("SELECT count(*)::int AS n FROM configuration_item WHERE serial_number = 'BATCH-7'")).n).toBe(1);
+    expect((await batch([item(7, { ciId: known })])).body.error.code).toBe("REPAIR_ACTIVE");
     expect((await batch([item(9)], {}, mara)).status).toBe(403);
     expect((await batch([item(9)], {}, sued)).status).toBeGreaterThanOrEqual(404);
     expect((await batch([item(9, { symptom: "Passwort: Geheim123" })])).status).toBe(422);

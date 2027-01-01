@@ -7,6 +7,7 @@ import type { Order, TimeEntry, TimeSegment } from "../model/orderTypes";
 import { ApiError, request } from "../service/Api";
 import { bookingTargets, targetOf, type BookingTarget } from "../service/bookingTargets";
 import { stopWork } from "../service/stopWork";
+import DeviceSearch, { searchDevices, takeCustomer } from "../service/DeviceSearch";
 import Timer, { newId, type TimerTarget } from "../service/Timer";
 import BaseController from "./BaseController";
 import { openRecord, toInstant, toLocal, type Option, type Values } from "./RecordDialog";
@@ -49,16 +50,34 @@ export default abstract class OrderBase extends BaseController {
 	async editOrder(order?: Order, preset: { PartnerID?: string; TicketID?: string } = {}): Promise<string | undefined> {
 		let id = order?.ID;
 		let data: Values = {};
-		let lists = { SiteID: [NONE], ContactID: [NONE], LeadID: [NONE], qualifications: [] as Option[], template: [NONE] };
+		let lists = { SiteID: [NONE], ContactID: [NONE], LeadID: [NONE], ciIds: [] as Option[], qualifications: [] as Option[], template: [NONE] };
 		const partnerLists = async (partner: string) => {
-			if (!partner) return { SiteID: [NONE], ContactID: [NONE] };
-			const [sites, contacts] = await Promise.all([
-				request<List>("GET", `${O}/BusinessPartners(${partner})/Sites?$select=ID,Name,City`), request<List>("GET", `${O}/BusinessPartners(${partner})/Contacts?$select=ID,FirstName,LastName`)
+			if (!partner) return { SiteID: [NONE], ContactID: [NONE], ciIds: [] };
+			const [sites, contacts, devices] = await Promise.all([
+				request<List>("GET", `${O}/BusinessPartners(${partner})/Sites?$select=ID,Name,City`), request<List>("GET", `${O}/BusinessPartners(${partner})/Contacts?$select=ID,FirstName,LastName`),
+				!order && DeviceSearch.possible(this) ? this.pickList("ConfigurationItems", "Name", `PartnerID eq ${partner} and Present eq true`) : []
 			]);
 			return {
 				SiteID: [NONE, ...sites.value.map((s) => ({ key: s.ID as string, text: [s.Name, s.City].filter(Boolean).join(", ") }))],
-				ContactID: [NONE, ...contacts.value.map((c) => ({ key: c.ID as string, text: [c.FirstName, c.LastName].filter(Boolean).join(" ") }))]
+				ContactID: [NONE, ...contacts.value.map((c) => ({ key: c.ID as string, text: [c.FirstName, c.LastName].filter(Boolean).join(" ") }))], ciIds: devices
 			};
+		};
+		const loadPartner = async (model: JSONModel) => {
+			const own = await partnerLists(model.getProperty("/PartnerID") as string);
+			for (const k of ["SiteID", "ContactID"] as const) { model.setProperty(`/${k}`, ""); model.setProperty(`/options/${k}`, own[k]); }
+			model.setProperty("/ciIds", []);
+			model.setProperty("/options/ciIds", own.ciIds);
+		};
+		const find = async (model: JSONModel) => {
+			const found = await searchDevices(this, { partnerId: model.getProperty("/PartnerID") as string, partnerName: model.getProperty("/partnerName") as string, multiple: true }), [first] = found;
+			if (!first) return;
+			const own = found.filter((d) => d.PartnerID === first.PartnerID);
+			if (own.length < found.length) MessageToast.show(this.text("dvs.oneCustomer", [first.Partner.Name]), { duration: 6000 });
+			if (takeCustomer(model, "PartnerID", first)) await loadPartner(model);
+			const known = model.getProperty("/options/ciIds") as Option[];
+			model.setProperty("/options/ciIds", [...known, ...own.filter((d) => !known.some((x) => x.key === d.ID)).map((d) => ({ key: d.ID, text: d.Name }))]);
+			model.setProperty("/ciIds", [...new Set([...(model.getProperty("/ciIds") as string[]), ...own.map((d) => d.ID)])]);
+			if (!model.getProperty("/SiteID") && first.SiteID) model.setProperty("/SiteID", first.SiteID);
 		};
 		const loaded = await this.run(async () => {
 			let partnerId = order?.PartnerID ?? preset.PartnerID ?? "", partnerName = order?.Partner?.Name ?? "", title = order?.Title ?? "", site = order?.SiteID ?? "", contact = order?.ContactID ?? "";
@@ -70,7 +89,7 @@ export default abstract class OrderBase extends BaseController {
 			lists = { ...own, LeadID: [NONE, ...agents], qualifications: skills, template: [NONE, ...templates] };
 			data = {
 				hint: this.text("order.whatIs"), PartnerID: partnerId, partnerName, Title: title, Type: order?.Type ?? "onsite", Description: order?.Description ?? "", SiteID: site, ContactID: contact, Priority: String(order?.Priority ?? 3), LeadID: order?.LeadID ?? "",
-				PlannedMinutes: String(order?.PlannedMinutes ?? 60), DueOn: order?.DueOn ?? "", InternalNote: order?.InternalNote ?? "", CustomerOrderNo: order?.CustomerOrderNo ?? "", CustomerUser: order?.CustomerUser ?? "", CustomerCostCenter: order?.CustomerCostCenter ?? "", qualifications: order?.Qualifications?.map((q) => q.QualificationID) ?? [], template: "", isNew: !order, free: !order && !preset.TicketID
+				PlannedMinutes: String(order?.PlannedMinutes ?? 60), DueOn: order?.DueOn ?? "", InternalNote: order?.InternalNote ?? "", CustomerOrderNo: order?.CustomerOrderNo ?? "", CustomerUser: order?.CustomerUser ?? "", CustomerCostCenter: order?.CustomerCostCenter ?? "", qualifications: order?.Qualifications?.map((q) => q.QualificationID) ?? [], template: "", ciIds: [], isNew: !order, free: !order && !preset.TicketID
 			};
 		});
 		if (!loaded) return undefined;
@@ -80,6 +99,7 @@ export default abstract class OrderBase extends BaseController {
 				{ name: "hint", label: "rep.note", type: "strip", hint: "info", visible: "!!${r>/isNew}" },
 				{ name: "Title", label: "order.title", required: true, group: "ma.g.what" },
 				{ name: "PartnerID", label: "customer", type: "partner", required: true, visible: "!!${r>/free}" },
+				...(!order && !preset.TicketID && DeviceSearch.possible(this) ? [{ name: "ciIds", label: "rep.batch.devices", type: "multi" as const, options: lists.ciIds, button: { text: "dvs.openMany", icon: "sap-icon://search", press: find } }] : []),
 				{ name: "Type", label: "order.type", type: "select", options: this.options("order.type.", TYPES) },
 				{ name: "Description", label: "order.description", type: "area", maxLength: 10000, hint: "order.descriptionHint" },
 				{ name: "template", label: "order.template", type: "select", options: lists.template, visible: "!!${r>/isNew}" },
@@ -94,12 +114,7 @@ export default abstract class OrderBase extends BaseController {
 				{ name: "InternalNote", label: "order.internalNote", type: "area", maxLength: 5000, hint: "order.internalNoteHint" }
 			],
 			changed: async (name: string, model: JSONModel) => {
-				if (name !== "PartnerID") return;
-				model.setProperty("/SiteID", "");
-				model.setProperty("/ContactID", "");
-				const own = await partnerLists(model.getProperty("/PartnerID") as string);
-				model.setProperty("/options/SiteID", own.SiteID);
-				model.setProperty("/options/ContactID", own.ContactID);
+				if (name === "PartnerID") await loadPartner(model);
 			},
 			save: async (v) => {
 				const wanted = v.qualifications as string[];
@@ -114,7 +129,7 @@ export default abstract class OrderBase extends BaseController {
 					for (const q of wanted.filter((x) => !had.some((h) => h.QualificationID === x))) await request("POST", `${O}/ServiceOrderQualifications`, { OrderID: order.ID, QualificationID: q });
 				} else {
 					id = (await request<{ ID: string }>("POST", `${O}/ServiceOrders`, {
-						...body, ...(v.PartnerID ? { PartnerID: v.PartnerID } : {}), ...(preset.TicketID ? { TicketID: preset.TicketID } : {}), Qualifications: wanted.map((QualificationID) => ({ QualificationID }))
+						...body, ...(v.PartnerID ? { PartnerID: v.PartnerID } : {}), ...(preset.TicketID ? { TicketID: preset.TicketID } : {}), Qualifications: wanted.map((QualificationID) => ({ QualificationID })), ...((v.ciIds as string[]).length ? { Assets: (v.ciIds as string[]).map((CiID) => ({ CiID })) } : {})
 					})).ID;
 					if (v.template) await request("POST", `${R}/service-orders/${id}/checklist`, { templateId: v.template });
 				}

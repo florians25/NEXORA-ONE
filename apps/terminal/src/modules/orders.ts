@@ -7,7 +7,7 @@ import { notes, openRecord, upNext, type RecordView } from "../record.ts";
 import { S } from "../screen.ts";
 import { ask, etagOf, locations, partnerAddress, reason, serials, serialsAt, step, stockProducts } from "./common.ts";
 import { related } from "./flow.ts";
-import { agents, contacts, map, options, partnerField, sites } from "./lookups.ts";
+import { agents, contacts, deviceFields, map, options, partnerField, sites } from "./lookups.ts";
 import { reportNeed, requestBlocks, type Request } from "./materials.ts";
 import { open, register } from "./open.ts";
 import { bookTime } from "./tickets.ts";
@@ -30,12 +30,13 @@ export async function serviceOrders(app: App, search = "") {
 }
 /** Vorlage kann ein Auftrag oder ein Ticket sein */
 export async function newServiceOrder(app: App, from?: Row, partner?: { id: string; name: string }) {
-  const internal = app.api.may("order.internal"), known = from ? { id: str(from.PartnerID), name: str(sub(from, "Partner").Name) } : partner, made = await app.form(from ? "Serviceauftrag nach Vorlage" : "Serviceauftrag erfassen", [
-    partnerField(app, known), { key: "ContactID", label: "Ansprechpartner", kind: "lookup", find: contacts(app), help: "Enter ohne Eingabe überspringt, F4 zeigt alle Ansprechpartner des Kunden.", ...(from && sub(from, "Contact").LastName ? { value: from.ContactID, shown: `${str(sub(from, "Contact").FirstName)} ${str(sub(from, "Contact").LastName)}`.trim() } : {}) }, { key: "SiteID", label: "Standort", kind: "lookup", find: sites(app), ...(from && sub(from, "Site").Name ? { value: from.SiteID, shown: str(sub(from, "Site").Name) } : {}) },
+  const internal = app.api.may("order.internal"), known = from ? { id: str(from.PartnerID), name: str(sub(from, "Partner").Name) } : partner, who = deviceFields(app, partnerField(app, known)), made = await app.form(from ? "Serviceauftrag nach Vorlage" : "Serviceauftrag erfassen", [
+    // Geräte eines Tickets kommen ohnehin mit
+    who.partner, ...(from?.TicketID ? [] : who.device), { key: "ContactID", label: "Ansprechpartner", kind: "lookup", find: contacts(app), help: "Enter ohne Eingabe überspringt, F4 zeigt alle Ansprechpartner des Kunden.", ...(from && sub(from, "Contact").LastName ? { value: from.ContactID, shown: `${str(sub(from, "Contact").FirstName)} ${str(sub(from, "Contact").LastName)}`.trim() } : {}) }, { key: "SiteID", label: "Standort", kind: "lookup", find: sites(app), ...(from && sub(from, "Site").Name ? { value: from.SiteID, shown: str(sub(from, "Site").Name) } : {}) },
     { key: "Type", label: "Art", kind: "select", required: true, options: map(ORDER_TYPE), value: from && str(from.Type) in ORDER_TYPE ? from.Type : "onsite" }, { key: "Title", label: "Titel", required: true, max: 200, value: from?.Title }, { key: "Description", label: "Arbeitsauftrag", kind: "long", value: from?.Description },
     ...(internal ? [{ key: "Priority", label: "Priorität", kind: "select" as const, required: true, options: PRIORITIES, value: str(from?.Priority) || "3" }, { key: "PlannedMinutes", label: "Geplante Minuten", kind: "number" as const, value: str(from?.PlannedMinutes) || "60" }, { key: "LeadID", label: "Leitung", kind: "lookup" as const, find: agents(app) }] : []),
     { key: "DueOn", label: "Fällig am", kind: "date" }, ...(internal ? [{ key: "InternalNote", label: "Interne Notiz", kind: "long" as const }] : []),
-  ], (v) => { const { partnerId, Priority, PlannedMinutes, ...rest } = v; return app.api.create("ServiceOrders", { PartnerID: partnerId, ...rest, ...(internal ? { Priority: Number(Priority), PlannedMinutes: Number(PlannedMinutes ?? 0) } : {}), ...(from?.TicketID ? { TicketID: from.TicketID } : {}) }); }, "Anlegen");
+  ], (v) => { const { partnerId, ciId, Priority, PlannedMinutes, ...rest } = v; return app.api.create("ServiceOrders", { PartnerID: partnerId, ...rest, ...(internal ? { Priority: Number(Priority), PlannedMinutes: Number(PlannedMinutes ?? 0) } : {}), ...(from?.TicketID ? { TicketID: from.TicketID } : {}), ...(ciId ? { Assets: [{ CiID: ciId }] } : {}) }); }, "Anlegen");
   if (made) { app.say(`Serviceauftrag ${str(made.Number)} angelegt.`, "good"); await order(app, str(made.ID)); }
 }
 

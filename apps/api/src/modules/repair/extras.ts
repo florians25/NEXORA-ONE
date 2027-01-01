@@ -76,7 +76,7 @@ export async function reworkState(c: Client, o: RepairRow) {
   return { reworkOf: null, reworkCandidate: candidate };
 }
 
-interface BatchItem { deviceName: string; manufacturer?: string; model?: string; serialNumber?: string; serialMissingReason?: string; symptom?: string; accessories?: string; condition?: string }
+interface BatchItem { ciId?: string | null; deviceName: string; manufacturer?: string; model?: string; serialNumber?: string; serialMissingReason?: string; symptom?: string; accessories?: string; condition?: string }
 interface Batch { partnerId: string; contactId?: string | null; siteId?: string | null; deviceType: (typeof FOREIGN_TYPES)[number]; managed?: boolean; backupDuty?: string | null; accessDuty?: string | null; storagePlace?: string; promisedOn?: string | null; receive?: boolean; openTicket?: OpenTicket; items: BatchItem[] }
 
 export async function repairExtraRoutes(app: FastifyInstance, { db, odata, config }: { db: Database; odata: ODataService; config: Config }) {
@@ -145,7 +145,7 @@ export async function repairExtraRoutes(app: FastifyInstance, { db, odata, confi
       body: object({
         partnerId: uuid, contactId: nullableUuid, siteId: nullableUuid, deviceType: { type: "string", enum: FOREIGN_TYPES }, managed: { type: "boolean" }, backupDuty: { enum: [...BACKUP_DUTIES, null] }, accessDuty: { enum: [...ACCESS_DUTIES, null] },
         storagePlace: line(100), promisedOn: nullableDay, receive: { type: "boolean" }, openTicket: OPEN_TICKET,
-        items: { type: "array", minItems: 1, maxItems: 50, items: object({ deviceName: { type: "string", minLength: 1, maxLength: 200 }, manufacturer: line(100), model: line(100), serialNumber: line(100), serialMissingReason: line(300), symptom: line(5000), accessories: line(2000), condition: line(5000) }, ["deviceName"]) },
+        items: { type: "array", minItems: 1, maxItems: 50, items: object({ ciId: nullableUuid, deviceName: { type: "string", minLength: 1, maxLength: 200 }, manufacturer: line(100), model: line(100), serialNumber: line(100), serialMissingReason: line(300), symptom: line(5000), accessories: line(2000), condition: line(5000) }, ["deviceName"]) },
       }, ["partnerId", "deviceType", "items"]),
     }),
   }, async (req, reply) => {

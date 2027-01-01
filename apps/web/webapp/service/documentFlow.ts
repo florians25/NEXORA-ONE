@@ -24,6 +24,8 @@ export function flowTexts(owner: BaseController, n: { type: string; variant: str
 	// Bei Zahlungen heißt der Stand wie die Art: einmal genügt
 	return { typeText, statusText: statusText === typeText ? "" : statusText };
 }
+/** So viele Vorgänge zeigt „Zusammenhang“ zuerst; für einen einzigen weiteren lohnt kein Knopf */
+const SHOWN = 6;
 export function registerFlowType(type: string, statusPrefix: string) { STATUS[type] = statusPrefix; }
 
 /**
@@ -52,7 +54,8 @@ export async function loadDocumentFlow(owner: BaseController, type: string, id: 
 	});
 	const mapEdges: MapEdge[] = flow.edges.map((e) => ({ source: e.from, target: e.to, directed: true, label: e.items.length ? owner.text("flow.items", [String(e.items.length)]) : "" }));
 	const heads = ["flow.document", "flow.about", "status", "flow.date", "sal.net"].map((k) => owner.text(k));
-	owner.setJson("flow", { related: rows.filter((r) => r.depth !== 0).map((r) => ({ ...r, icon: `sap-icon://${FLOW_ICONS[r.type] ?? "document"}`, heading: r.readable ? [r.number, r.title].filter(Boolean).join(" · ") : owner.text("flow.hidden") })), tree, heads, nodes, edges: mapEdges, truncated: flow.truncated, empty: flow.nodes.length < 2 });
+	const related = rows.filter((r) => r.depth !== 0).map((r) => ({ ...r, icon: `sap-icon://${FLOW_ICONS[r.type] ?? "document"}`, heading: r.readable ? [r.number, r.title].filter(Boolean).join(" · ") : owner.text("flow.hidden") }));
+	owner.setJson("flow", { related, shown: related.length > SHOWN + 1 ? related.slice(0, SHOWN) : related, tree, heads, nodes, edges: mapEdges, truncated: flow.truncated, empty: flow.nodes.length < 2 });
 }
 /** Stellt den Belegfluss in den Platz `filesHost`; geladen wird er danach mit `loadDocumentFlow`. */
 export async function addFlowSection(owner: BaseController) {

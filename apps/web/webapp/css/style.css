@@ -265,6 +265,8 @@ button.nxKpi:focus-visible { outline: 2px solid var(--sapContent_FocusColor); ou
 .salLines .salNo.sapMText { color: var(--sapContent_LabelColor); font-variant-numeric: tabular-nums; }
 .salLines .sapMListTblCell { padding-top: 0.125rem; padding-bottom: 0.125rem; vertical-align: middle; }
 .salLines .sapMInputBase { margin: 0; }
+/* Nur lesbar: Werte stehen bündig unter der Spaltenüberschrift */
+.salLines .sapMInputBaseReadonlyWrapper .sapMInputBaseInner { padding-inline: 0; }
 .salRowActions { display: flex; flex-wrap: nowrap; }
 .salLinePage > * { flex: 1 1 auto; min-height: 0; }
 .salEditBar { display: flex; flex-wrap: wrap; gap: 0.25rem 0.5rem; align-items: center; }
@@ -551,6 +553,10 @@ button.nxKpi:focus-visible { outline: 2px solid var(--sapContent_FocusColor); ou
 .nxMask .sapUiFormCLContainer > .sapUiFormTitle, .nxMask .sapUiFormCLContainer > .sapUiFormContainerToolbar { margin: 0 0 0.5rem; padding: 0 0 0.375rem; height: auto; line-height: 1.5; font-weight: 700; font-size: 1rem; border-bottom: 1px solid var(--sapGroup_ContentBorderColor); }
 .nxMask .sapUiFormCLContainerCont { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr)); gap: 0.5rem 1rem; align-items: start; }
 .nxMask .sapUiFormCLContainerCont > .sapUiFormCLElement { margin: 0; padding: 0; min-width: 0; width: auto; }
+/* Feld mit Schaltfläche daneben: Das Feld nimmt den Platz, die Schaltfläche nur, was sie braucht */
+.sapUiForm .sapUiFormCLElement.sapUiFormCLElement > div:has(> .nxFieldAction) { flex: none; width: auto; }
+.sapUiForm .sapUiFormCLElement.sapUiFormCLElement > div:has(+ div > .nxFieldAction) { flex: 1 1 calc(100% - 2.75rem); width: auto; max-width: none; min-width: 0; }
+.nxFieldAction.sapMBtn { width: auto !important; }
 .nxMask .sapUiFormCLElement:has(.sapMTextArea, .nxWideField) { grid-column: 1 / -1; }
 .nxMask :is(.sapUiFormCLContent, .sapUiFormCLContainerCont, .sapUiFormCLElement)::before, .nxMask :is(.sapUiFormCLContent, .sapUiFormCLContainerCont, .sapUiFormCLElement)::after { display: none; }
 /* Eine einzelne Karte am Ende füllt die Zeile, statt daneben eine Lücke zu lassen */
@@ -814,6 +820,11 @@ button.nxKpi:focus-visible { outline: 2px solid var(--sapContent_FocusColor); ou
 .nxWork .nxRail .sapMCLI > .sapMLIBContent > .sapMVBox { gap: 0.25rem; }
 .nxReported > .sapMText { font-size: 0.9375rem; line-height: 1.375rem; }
 .nxRelStep { align-self: flex-start; margin-top: 0.25rem; }
+.nxRelAll { align-self: stretch; border-top: 1px solid var(--sapGroup_ContentBorderColor); padding-top: 0.25rem; }
+/* „Weitere“ am Ende einer Liste: eine Zeile statt zweier, mit Abstand zum Folgenden */
+.sapMGrowingListTrigger.sapMGrowingListTrigger { min-height: 2.25rem; height: auto; }
+.sapMGrowingListTrigger > .sapMGrowingListTriggerText, .sapMGrowingListTriggerText + .sapMGrowingListDescription { display: inline-block; vertical-align: middle; margin: 0; padding: 0; line-height: 2.25rem; }
+.sapMGrowingListTriggerText + .sapMGrowingListDescription { margin-inline-start: 0.5rem; color: var(--sapContent_LabelColor); font-weight: 400; }
 
 /* Zugeklappt liegt das Menü am Telefon nur außerhalb des Bildes; Vorleser und Tastatur sollen es dann auch nicht finden */
 .sapTntToolPage-LayoutS .sapTntToolPageAsideCollapsed > .sapTntToolPageAside { visibility: hidden; }
@@ -978,8 +989,9 @@ li[data-total]:has(> .sapTntNLITwoClickAreas > a[aria-expanded])::after { top: 0
 /* Belege: Kopfdaten in Spalten, Positionen als Raster */
 .rcPage .erpHead.erpHead { padding: 0 !important; overflow: hidden; }
 .erpHeadBar.sapMTitle { display: block; padding: 0.375rem 1rem; background: var(--sapList_HeaderBackground); border-bottom: 1px solid var(--sapList_HeaderBorderColor); font-size: 0.9375rem; font-weight: 700; }
-.erpPage .nxWork .nxData.nxStack.nxStack { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(21rem, 100%), 1fr)); columns: auto; gap: 0; padding: 0.75rem 0; }
-.erpPage .nxWork .nxData .nxCard.nxCard { padding: 0 1rem 0.75rem; border-inline-end: 1px solid var(--sapGroup_ContentBorderColor); }
+/* Textspalten statt Raster: Ungleich hohe Gruppen hinterlassen keine Löcher, und die Trennlinie geht durch */
+.erpPage .nxWork .nxData.nxStack.nxStack { display: block; columns: 21rem; column-gap: 0; column-rule: 1px solid var(--sapGroup_ContentBorderColor); padding: 0.75rem 0 0; }
+.erpPage .nxWork .nxData .nxCard.nxCard { padding: 0 1rem 0.75rem; margin: 0; break-inside: avoid; }
 .erpPage .nxWork .nxData .nxCard > .sapMTitle:first-child, .erpPage .nxWork .nxData .nxCard > .sapMHBox:first-child { border: 0; margin: 0 0 0.375rem; padding: 0; min-height: 1.75rem; line-height: 1.75rem; display: flex; align-items: center; border-bottom: 1px solid var(--sapGroup_ContentBorderColor); }
 .erpPage .nxWork .nxData .nxFold > .sapMPanel > .sapMPanelContent { padding: 0.375rem 0 0; border-top: 1px solid var(--sapGroup_ContentBorderColor); }
 .erpPage .nxWork .nxData .nxFold > .sapMPanel .sapMTB { height: 1.75rem; min-height: 0; }
@@ -990,10 +1002,27 @@ li[data-total]:has(> .sapTntNLITwoClickAreas > a[aria-expanded])::after { top: 0
 .erpPage .nxData .sapUiFormElementLbl:not(.nxEmpty) { display: flex; align-items: center; min-height: 1.5rem; }
 .erpPage .nxData .sapUiFormElementLbl > .sapMLabel.sapMLabel { font-size: 0.8125rem; line-height: 1rem; padding-inline-end: 0.5rem; }
 .erpPage .nxData .sapUiRespGrid > div:not(.sapUiFormElementLbl) > :is(.sapMText, .sapMLnk, .sapMObjStatus) { display: block; box-sizing: border-box; width: 100%; min-height: 1.5rem; padding: 0.125rem 0.5rem; line-height: 1.125rem; font-size: 0.875rem; border: 1px solid var(--sapField_ReadOnly_BorderColor, var(--sapGroup_ContentBorderColor)); border-radius: 0.125rem; background: var(--sapField_ReadOnly_Background, var(--sapNeutralBackground)); overflow-wrap: anywhere; }
-.erpPage .nxData .erpValues .sapUiRespGrid > div:not(.sapUiFormElementLbl) > :is(.sapMText, .sapMObjStatus) { text-align: end; font-variant-numeric: tabular-nums; font-weight: 700; }
+.erpPage .nxData .erpValues .sapUiRespGrid > div:not(.sapUiFormElementLbl) > :is(.sapMText, .sapMObjStatus) { text-align: end !important; font-variant-numeric: tabular-nums; font-weight: 700; }
 .erpPage .sapMListTbl > thead > tr > th { background: var(--sapList_HeaderBackground); border-bottom: 1px solid var(--sapList_HeaderBorderColor); font-weight: 700; }
 .erpPage .sapMListTbl > :is(thead, tbody) > tr > :is(th, td):not(:last-child, .sapMListTblHighlightCell, .sapMListTblNoData) { border-inline-end: 1px solid var(--sapList_BorderColor); }
 .erpPage .sapMListTbl > tbody > tr.sapMLIB:nth-child(even) > td { background: color-mix(in srgb, var(--sapList_HeaderBackground) 45%, transparent); }
+/* Felder mit Zustand „None“ sind gewöhnliche Werte */
+.erpPage .nxData .sapUiRespGrid > div > .sapMObjStatusNone .sapMObjStatusText { color: var(--sapTextColor); }
+/* Der Brotkrumenpfad endet beim letzten Link, nicht mit einem losen Schrägstrich */
+.sapMBreadcrumbsItem:last-child > .sapMBreadcrumbsSeparator { display: none; }
+/* Überschriften in Karten beginnen alle an derselben Kante */
+.rcPage .nxWork .sapMList > .sapMTB.sapMTB { padding-inline-start: 0; }
+.rcPage .nxWork .nxForm .sapUiRespGrid.sapUiFormResGridMain { padding: 0.25rem 0 0; }
+.rcPage .nxWork .nxForm .sapUiRGLContainer { padding-inline: 0; }
+/* Links sind 24 Pixel hoch, Texte 16: gleicht den Versatz zur Beschriftung aus */
+.rcPage:not(.erpPage) .nxWork .sapUiRespGrid > div > .sapMLnk, .rcPage:not(.erpPage) .nxWork .sapUiRespGrid > div > .sapMVBox > .sapMLnk { margin-block: -0.25rem; }
+.rcPage .nxFacts .sapMObjectAttributeDiv .sapMLnk { line-height: 1.25rem; }
+/* Liste in „Zusammenhang“ auf der Ticketseite: gleicher Abstand wie überall */
+.tkPage .nxCard .sapMCLI:has(> .sapMLIBContent > .nxRel) { padding-block: 0.4375rem; }
+@media (min-width: 1024px) {
+	:is(.rcPage, .tkPage) .sapFDynamicPageTitleMainNavigationArea { position: relative; top: 0.875rem; }
+	.rcPage .sapFDynamicPageTitleMainContent { position: relative; top: -0.5625rem; }
+}
 /* Listen: Tabelle als weiße Karte auf grauem Grund */
 .liPage .sapFDynamicPageContent .sapMList:not(.sapMList .sapMList) { background: var(--sapTile_Background); border-radius: 0.5rem; box-shadow: var(--sapContent_Shadow0); }
 @media (max-width: 700px) { .rcPage .nxFacts > .sapMFlexItem:has(> .rcBig) { margin-inline-start: 0; } .rcPage .nxFacts.sapMFlexBox { gap: 0.5rem 1.5rem; } }
@@ -1019,7 +1048,7 @@ li[data-total]:has(> .sapTntNLITwoClickAreas > a[aria-expanded])::after { top: 0
 .sapMListTblRow > .sapMListTblCell > .sapMLnk { vertical-align: baseline; }
 .sapMListTblRow > .sapMListTblCell .sapMPIValueMin { position: relative; top: 0.25rem; }
 /* Bild, Symbol und Umbruch stehen auf der ersten Zeile, nicht in der Mitte oder unten */
-.sapMListTblRow > .sapMListTblCell .sapMVBox .sapMText:not(.sapMObjectIdentifier *) { display: block; }
+.sapMListTblRow > .sapMListTblCell .sapMVBox .sapMText:not(.sapMObjectIdentifier *, .salLineSum, .salLineTop > *) { display: block; }
 .sapMListTblRow > .sapMListTblCell .sapMVBox .sapMLnkWrapping { display: block; }
 .sapMListTblRow > .sapMListTblCell .sapMObjectIdentifierText > .sapMText { display: block; }
 /* Symbol neben Text: gemeinsame Grundlinie statt Mitte */

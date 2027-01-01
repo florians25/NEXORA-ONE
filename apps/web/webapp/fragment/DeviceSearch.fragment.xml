@@ -1,0 +1,30 @@
+<core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core">
+	<Dialog id="dialog" title="{i18n>dvs.title}" contentWidth="72rem" contentHeight="34rem" initialFocus="search" afterClose=".onClosed">
+		<subHeader><Toolbar>
+			<SearchField id="search" value="{path: 'd>/term', mode: 'OneWay'}" placeholder="{i18n>dvs.placeholder}" liveChange=".onLive" search=".onSearch" ariaLabelledBy="searchLabel"/>
+			<CheckBox id="own" text="{d>/ownText}" selected="{d>/own}" select=".onOwn" visible="{= !!${d>/partnerId} &amp;&amp; !${d>/fixed} }"/>
+		</Toolbar></subHeader>
+		<core:InvisibleText id="searchLabel" text="{i18n>dvs.title}"/>
+		<Table id="hits" busy="{d>/busy}" busyIndicatorDelay="300" sticky="ColumnHeaders" mode="{= ${d>/multiple} ? 'MultiSelect' : 'None' }" selectionChange=".onSelection" noDataText="{i18n>dvs.none}" ariaLabelledBy="searchLabel" items="{path: 'd>/hits', templateShareable: false}">
+			<columns>
+				<Column width="6.5rem" minScreenWidth="Tablet"><Text text="{i18n>number}"/></Column>
+				<Column><Text text="{i18n>rep.device}"/></Column>
+				<Column width="11rem"><Text text="{i18n>serialNumber}"/></Column>
+				<Column width="16rem" minScreenWidth="Tablet"><Text text="{i18n>customer}"/></Column>
+				<Column width="9rem" minScreenWidth="Desktop"><Text text="{i18n>status}"/></Column>
+			</columns>
+			<items><ColumnListItem type="Active" press=".onPick" vAlign="Middle">
+				<Text text="{d>Number}" wrapping="false" class="nxNumber"/>
+				<VBox renderType="Bare"><Text class="salStrong" text="{d>Name}"/><Text class="nxMuted" text="{d>details}" visible="{= !!${d>details} }"/></VBox>
+				<Text text="{d>SerialNumber}"/>
+				<Text text="{d>partner}"/>
+				<Text text="{d>state}" wrapping="false"/>
+			</ColumnListItem></items>
+		</Table>
+		<Text class="nxMuted sapUiSmallMargin" text="{d>/more}" visible="{= !!${d>/more} }"/>
+		<buttons>
+			<Button text="{i18n>art.take} ({d>/chosen})" type="Emphasized" press=".onTake" enabled="{= ${d>/chosen} > 0 }" visible="{d>/multiple}"/>
+			<Button text="{i18n>cancel}" press=".onCancel"/>
+		</buttons>
+	</Dialog>
+</core:FragmentDefinition>

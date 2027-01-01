@@ -11,6 +11,7 @@ IT-Inventar der Kunden: was sie haben, wo es steht, wer es benutzt und was damit
 - **Inventur beim Kunden** je Standort oder für alle: eingefrorene Sollliste, Handscanner oder Handarbeit, mehrere Personen zugleich, Abschluss mit PDF-Protokoll.
 - **Übersicht je Kunde**: Bestand, Wert, Lücken, Garantie, Ersatz und Vertragsende im wählbaren Zeitraum, Art und Alter; Filter nach Standort, Raum und Person; Sammeländerungen; Bericht als PDF und CSV.
 - **Verlauf je Gerät**: Tickets, Reparaturen, Serviceaufträge, Lieferung, Übergaben und Statuswechsel in einer Liste, jede Art nur mit dem eigenen Leserecht; Hinweis, wenn dieselbe Seriennummer an anderer Stelle vorkommt.
+- **Gerätesuche beim Anlegen** (`service/DeviceSearch.ts`): Lupe neben dem Gerätefeld in Reparatur, Ticket, Serviceauftrag und Wartungsplan, in der Sammelannahme auch für mehrere Geräte. Sucht über alle Kunden nach Serien-, Geräte- und Inventarnummer, Name, Hersteller, Modell oder Kunde und trägt Kunde und Gerät ein; braucht `ci.read`. Im DOS-Programm mit `F5` ([Terminal](terminal.md)).
 - **Fremdgeräte**: Akte ohne Bestand, siehe [Werkstatt](werkstatt-und-wartung.md). Die Geräteliste zeigt sie über den Filter „Betreuung“.
 - **Eigene Geräte** des Betriebs ohne Kunde: beim Anlegen „Eigenes Gerät“ ankreuzen, Filter „Betreuung: Eigene Geräte“. Mit Raum, Wert, Garantie, „Benutzt von“ (eigene Person), Lebenszyklus, Etikett, Erinnerungen und Suche.
 - **Kundenportal**: eigenes Inventar mit freigegebenen Angaben, Protokolle, Änderung melden (wird ein Ticket).

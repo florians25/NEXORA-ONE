@@ -26,7 +26,7 @@ export default class SalesLines extends LineEditor<SalesDocument, Line, EditLine
 		for (const x of rows) {
 			const item = x.kind === "item";
 			x.no = item ? String(++no) : "";
-			x.info = [x.supplierName, x.sourcing === "order" ? this.host.text("sal.sourcing.order") : "", x.neededOn && this.host.of.day(x.neededOn), x.bundleName, x.priceSource && this.host.sf.priceSource.call(this.host, x.priceSource), x.description.split("\n")[0]].filter(Boolean).join(" · ");
+			x.info = [x.supplierName, x.sourcing === "order" ? this.host.text("sal.sourcing.order") : "", x.neededOn && this.host.of.day(x.neededOn), x.bundleName, x.priceSource && x.priceSource !== "base" && this.host.sf.priceSource.call(this.host, x.priceSource), x.description.split("\n")[0]].filter(Boolean).join(" · ");
 			x.summary = item ? `${x.qty} ${x.unit} × ${x.price} €${x.discount ? ` − ${x.discount} %` : ""}` : "";
 			// Auf dem Telefon fehlen die Eingabespalten, dort nennt die Zeile auch deren Fehler
 			x.problem = [x.errors.number, x.errors.supplierId, x.errors.name, x.errors.description, x.errors.unitCost, x.errors.taxClass, ...(window.innerWidth < 600 ? [x.errors.quantity, x.errors.unitPrice, x.errors.discountPercent] : [])].filter(Boolean).join(" ");

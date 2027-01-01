@@ -9,7 +9,7 @@ import { mayCreate, newArticle } from "./article.ts";
 import { ask, etagOf, serials, step, stockProducts, todayField } from "./common.ts";
 import { buy, secure } from "./demand.ts";
 import { editLines, type GridLine } from "./grid.ts";
-import { articleId, articleInfo, articles, contacts, map, partnerField, sites } from "./lookups.ts";
+import { articleId, articleInfo, articles, contacts, deviceFields, map, partnerField, sites } from "./lookups.ts";
 import { open } from "./open.ts";
 import { receive, SHIPPING } from "./supply.ts";
 
@@ -50,13 +50,12 @@ async function wish(app: App, title: string, action: string, save: (lines: GridL
   });
 }
 const position = (l: GridLine) => ({ Name: l.name, Quantity: l.quantity, ...(l.rest.productId ? { ProductID: l.rest.productId } : { Unit: l.unit }) });
-const devices = (app: App) => async (q: string, v: Record<string, unknown>) =>
-  (await app.api.list("ConfigurationItems", { search: q, filter: `PartnerID eq ${str(v.partnerId)} and Status ne 'retired' and Status ne 'disposed'`, orderby: "Name", top: 60 })).rows.map((r) => ({ id: str(r.ID), name: str(r.Name), hint: str(r.SerialNumber) || str(r.Number) }));
 
 /** Erst Kunde und Gerät, dann die Positionen; gespeichert wird beides in einem Zug */
 export async function newMaterial(app: App, partner?: { id: string; name: string }, from?: Row) {
+  const who = deviceFields(app, partnerField(app, partner), { help: "Wofür das Material ist: Seriennummer, Name, Modell oder Kunde. Enter ohne Eingabe überspringt, F4 zeigt alle." });
   const v = await app.form("Materialanforderung", [
-    partnerField(app, partner), { key: "ciId", label: "Gerät", kind: "lookup", find: devices(app), help: "Wofür das Material ist. Enter ohne Eingabe überspringt, F4 zeigt die Geräte des Kunden." },
+    who.partner, ...who.device,
     { key: "contactId", label: "Ansprechpartner", kind: "lookup", find: contacts(app) }, { key: "siteId", label: "Standort", kind: "lookup", find: sites(app) },
     { key: "description", label: "Hinweis", kind: "long", value: from?.Description }, { key: "urgency", label: "Dringlichkeit", kind: "select", required: true, value: str(from?.Urgency) || "2", options: [{ id: "1", name: "Hoch – nichts geht" }, { id: "2", name: "Mittel – eingeschränkt" }, { id: "3", name: "Niedrig – kann warten" }] },
   ], async (x) => x, "Weiter zu den Positionen");

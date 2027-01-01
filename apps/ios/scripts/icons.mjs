@@ -2,7 +2,7 @@
 // Aufruf im Hauptordner nach `npm ci`: node apps/ios/scripts/icons.mjs
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, URL } from "node:url";
 
 const require = createRequire(import.meta.url);
 const icons = require("@carbon/icons-react"), { createElement } = require("react"), { renderToStaticMarkup } = require("react-dom/server");

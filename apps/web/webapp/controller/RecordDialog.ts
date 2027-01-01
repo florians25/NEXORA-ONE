@@ -13,9 +13,11 @@ import TextArea from "sap/m/TextArea";
 import TimePicker from "sap/m/TimePicker";
 import type Control from "sap/ui/core/Control";
 import CustomData from "sap/ui/core/CustomData";
+import InvisibleText from "sap/ui/core/InvisibleText";
 import Item from "sap/ui/core/Item";
 import ListItem from "sap/ui/core/ListItem";
 import SimpleForm from "sap/ui/layout/form/SimpleForm";
+import GridData from "sap/ui/layout/GridData";
 import JSONModel from "sap/ui/model/json/JSONModel";
 import CoreTitle from "sap/ui/core/Title";
 import FormPage from "../control/FormPage";
@@ -44,6 +46,8 @@ export interface Field {
 	group?: string;
 	/** Beschriftung aus Daten statt aus den Texten */
 	caption?: string;
+	/** Schaltfläche neben dem Feld, z. B. eine Suche, die mehrere Felder füllt */
+	button?: { text: string; icon: string; press: (model: JSONModel) => Promise<void> };
 	/** Artikelfeld: Eigenschaft mit dem Namen des Artikels, wenn ein Dialog mehrere davon hat */
 	nameIn?: string;
 }
@@ -146,8 +150,17 @@ export function openRecord(owner: BaseController, options: RecordOptions): Promi
 	const strips = columns ? options.fields.filter((f) => f.type === "strip").map((f) => control(f).addStyleClass("nxMaskStrip")) : [];
 	const content = options.fields.filter((f) => !columns || f.type !== "strip").flatMap((f) => {
 		const field = control(f);
+		let action: Button | undefined;
+		if (f.button) {
+			field.setLayoutData(new GridData({ span: "XL10 L10 M10 S10" }));
+			// Das Formular gäbe der Schaltfläche sonst den Namen des Feldes davor
+			const name = new InvisibleText({ text: text(f.button.text) });
+			action = new Button({ tooltip: text(f.button.text), icon: f.button.icon, layoutData: new GridData({ span: "XL2 L2 M2 S2" }), ariaHasPopup: "Dialog", press: () => void f.button!.press(model).catch((e: unknown) => owner.showError(e)), dependents: name, ...(f.visible ? { visible: `{= ${f.visible} }` as const } : {}) });
+			action.addStyleClass("nxFieldAction").addAriaLabelledBy(name.toStatic());
+		}
 		return [...(f.group && columns ? [new CoreTitle({ text: text(f.group) })] : []), new Label({ text: f.caption ?? text(f.label), wrapping: true, required: f.required ?? false, labelFor: field, ...(f.visible ? { visible: `{= ${f.visible} }` as const } : {}) }), field,
-			...(f.scan ? [new ScanButton({ text: text("scan.open"), press: () => void scanInto(owner, () => (model.getProperty(`/${f.name}`) as string) ?? "", (value) => model.setProperty(`/${f.name}`, value)) })] : [])];
+			...(f.scan ? [new ScanButton({ text: text("scan.open"), press: () => void scanInto(owner, () => (model.getProperty(`/${f.name}`) as string) ?? "", (value) => model.setProperty(`/${f.name}`, value)) })] : []),
+			...(action ? [action] : [])];
 	});
 
 	// Auswahllisten und Vorschläge gehören der Maske, nicht dem Datensatz: der Server lehnt unbekannte Angaben ab

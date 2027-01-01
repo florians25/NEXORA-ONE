@@ -1,7 +1,9 @@
+import type JSONModel from "sap/ui/model/json/JSONModel";
 import type BaseController from "../controller/BaseController";
 import { openRecord, type Field, type Option, type Values } from "../controller/RecordDialog";
 import { toDecimal, toInput } from "../model/supplyFormatter";
 import { ApiError, request } from "./Api";
+import DeviceSearch, { searchDevices, takeCustomer } from "./DeviceSearch";
 import { block } from "./formBlocks";
 import linesEditor, { type LineField } from "./LinesEditor";
 import { etag, NONE } from "./SupplyDialogs";
@@ -43,10 +45,17 @@ export default class MaintenanceDialogs {
 			parts = (detail?.parts ?? []).map((x) => ({ product: x.name, productId: x.productId, quantity: toInput(x.quantity) }));
 		}))) return false;
 		const meter = "${r>/Trigger} === 'meter'", calendar = "${r>/Trigger} === 'calendar'", limit = "${r>/Trigger} === 'limit'", measured = "${r>/Trigger} !== 'calendar'";
+		const loadPartner = async (model: JSONModel) => { for (const [k, list] of Object.entries(await this.lists(model.getProperty("/PartnerID") as string))) { model.setProperty(`/${k}`, ""); model.setProperty(`/options/${k}`, list); } };
+		const find = async (model: JSONModel) => {
+			const [d] = await searchDevices(this.owner, { partnerId: model.getProperty("/PartnerID") as string, partnerName: model.getProperty("/partnerName") as string, fixed: !!plan });
+			if (!d) return;
+			if (takeCustomer(model, "PartnerID", d)) await loadPartner(model);
+			model.setProperty("/CiID", d.ID);
+		};
 		const fields: Field[] = [
 			...block("mb.what", [
 				{ name: "PartnerID", label: "customer", type: "partner", required: true, visible: "!!${r>/isNew}" }, { name: "Title", label: "order.title", required: true }, { name: "Description", label: "order.description", type: "area" },
-				{ name: "CiID", label: "rep.device", type: "select" }, { name: "SiteID", label: "site", type: "select" }, { name: "ContractID", label: "rep.contract", type: "select" }
+				{ name: "CiID", label: "rep.device", type: "select", ...(DeviceSearch.possible(this.owner) ? { button: { text: "dvs.open", icon: "sap-icon://search", press: find } } : {}) }, { name: "SiteID", label: "site", type: "select" }, { name: "ContractID", label: "rep.contract", type: "select" }
 			]),
 			...block("mb.rhythm", [
 				{ name: "Trigger", label: "rep.triggerLabel", type: "select", options: this.options("rep.trigger.", ["calendar", "meter", "limit"]) },
@@ -65,7 +74,7 @@ export default class MaintenanceDialogs {
 		let id = plan?.ID ?? "", match = plan?.["@odata.etag"];
 		return openRecord(this.owner, {
 			title: this.text(plan ? "rep.planEdit" : "rep.planCreate"), wide: true, fields, data: { ...data, ...Object.fromEntries([...NUMBERS, "Priority"].map((k) => [k, String(data[k])])), MeterInterval: toInput(data.MeterInterval as string), LimitValue: toInput((data.LimitValue ?? "") as string), side: data.LimitBelow === false ? "above" : "below", isNew: !plan, options, parts, qualificationIds },
-			changed: async (name, model) => { if (name === "PartnerID") for (const [k, list] of Object.entries(await this.lists(model.getProperty("/PartnerID") as string))) { model.setProperty(`/${k}`, ""); model.setProperty(`/options/${k}`, list); } },
+			changed: async (name, model) => { if (name === "PartnerID") await loadPartner(model); },
 			extra: [linesEditor(this.owner, { path: "parts", title: "rep.planParts", heading: "{r>product}", fields: line, removable: true, add: { text: this.text("rep.addPart"), line: () => ({ product: "", productId: "", quantity: "1" }) } })],
 			save: async (v) => {
 				const measuredPlan = v.Trigger !== "calendar", wanted = (v.parts as Record<string, string>[]).map((x) => ({ productId: x.productId, quantity: toDecimal(x.quantity) }));

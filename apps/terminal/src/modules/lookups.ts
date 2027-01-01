@@ -1,6 +1,6 @@
-import type { App, Field, Values } from "../app.ts";
-import { quoted } from "../api.ts";
-import { amount, price, str } from "../format.ts";
+import type { App, Field, Filled, Values } from "../app.ts";
+import { quoted, type Row } from "../api.ts";
+import { amount, price, str, sub } from "../format.ts";
 
 export const partners = (app: App, filter = "Status ne 'archived'") => async (q: string) =>
   (await app.api.list("BusinessPartners", { search: q, filter, orderby: "Name", top: 60, select: "ID,Number,Name,CustomerNumber" })).rows.map((r) => ({ id: str(r.ID), name: str(r.Name), hint: str(r.CustomerNumber) || str(r.Number) }));
@@ -25,6 +25,27 @@ export const articleInfo = (app: App) => async (id: string): Promise<string> => 
 };
 /** Artikel zu einer getippten oder gescannten Nummer */
 export const articleId = async (app: App, code: string): Promise<string | undefined> => { const c = quoted(code), r = await app.api.list("ProductList", { filter: `(Number eq ${c} or Gtin eq ${c}) and Active eq true`, top: 2 }); return r.rows.length === 1 ? str(r.rows[0]!.ID) : undefined; };
+const DEVICES = "PartnerID ne null and Status ne 'retired' and Status ne 'disposed' and Status ne 'lost'";
+/**
+ * Gerät aus der Gerätedatenbank, auch ohne gewählten Kunden: sucht nach Seriennummer, Gerätenummer, Name, Modell oder Kunde.
+ * Der Kunde des Geräts kommt mit; wechselt er danach, entfällt das Gerät. `fill` nennt weitere Felder der Maske.
+ */
+export function deviceFields(app: App, partner: Field, more: Partial<Field> = {}, fill: (device: Row) => Filled = () => ({})): { partner: Field; device: Field[] } {
+  if (!app.api.may("ci.read")) return { partner, device: [] };
+  const seen = new Map<string, Row>();
+  const load = (filter: string, search = "") => app.api.list("ConfigurationItems", { search, filter, orderby: "Name", top: 60, expand: "Partner($select=Name)" }).then((x) => x.rows);
+  const find = async (q: string, v: Values) => {
+    // Ein Name im Kundenfeld grenzt nur ein, wenn er auch gewählt ist
+    const own = v.partnerId ? `${DEVICES} and PartnerID eq ${str(v.partnerId)}` : DEVICES, who = q.length > 1 && !v.partnerId ? (await app.api.list("BusinessPartners", { search: q, top: 20, select: "ID" })).rows : [];
+    const rows = (await Promise.all([load(own, q), who.length ? load(`${DEVICES} and PartnerID in (${who.map((x) => str(x.ID)).join(",")})`) : []])).flat();
+    for (const r of rows) seen.set(str(r.ID), r);
+    return [...new Map(rows.map((r) => [str(r.ID), r])).values()].map((r) => ({ id: str(r.ID), name: [str(r.Name), str(r.SerialNumber)].filter(Boolean).join("  "), hint: v.partnerId ? [str(r.Manufacturer), str(r.Model)].filter(Boolean).join(" ") || str(r.Number) : str(sub(r, "Partner").Name) }));
+  };
+  return {
+    partner: { ...partner, filled: (id, v): Filled => (v.ciId && seen.has(str(v.ciId)) && str(seen.get(str(v.ciId))!.PartnerID) !== id ? { ciId: null } : {}) },
+    device: [{ key: "ciId", label: "Gerät suchen", kind: "lookup", hot: true, find, help: "Seriennummer, Gerätenummer, Name, Modell oder Kunde. Enter ohne Eingabe überspringt, F4 zeigt alle.", ...more, filled: (id) => { const r = seen.get(id)!; return { partnerId: { id: str(r.PartnerID), name: str(sub(r, "Partner").Name) }, ...fill(r) }; } }],
+  };
+}
 /** Auswahlliste aus einer kleinen Tabelle */
 export const options = async (app: App, set: string, name = "Name", filter = "Active eq true") =>
   (await app.api.list(set, { filter, orderby: name, top: 200 })).rows.map((r) => ({ id: str(r.ID), name: str(r[name]) }));

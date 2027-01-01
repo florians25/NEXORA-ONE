@@ -12,7 +12,7 @@ import { buyFor, outcome } from "./demand.ts";
 import { flowOf, flowTable } from "./flow.ts";
 import { editLines, type GridLine } from "./grid.ts";
 import { ServerError } from "../api.ts";
-import { articleId, articleInfo, articles, customers, map, options } from "./lookups.ts";
+import { articleId, articleInfo, articles, customers, deviceFields, map, options } from "./lookups.ts";
 import { open, register } from "./open.ts";
 import { newClaim } from "./supply.ts";
 
@@ -51,19 +51,22 @@ export async function repairList(app: App, search = "") {
     actions: app.api.may("repair.write") ? [{ key: "f2", label: "Annahme", free: true, run: async (_r, view) => { await intake(app); await view.load(app, true); } }, { key: "f6", label: "Etikett", run: (r) => openFile(app, `Etikett ${str(r.Number)}`, `/api/v1/labels/repairs?ids=${str(r.ID)}`) }] : [],
   });
 }
+const KINDS: Record<string, string> = { workstation: "Arbeitsplatz, Notebook", server: "Server", printer: "Drucker", network: "Netzwerkgerät", mobile: "Mobilgerät", other: "Sonstiges" };
 export async function intake(app: App, partner?: { id: string; name: string }) {
-  const walk = (v: Record<string, unknown>) => v.who !== "known", firm = (v: Record<string, unknown>) => v.who === "company", known = (v: Record<string, unknown>) => v.who === "known", types = map({ workstation: "Arbeitsplatz, Notebook", server: "Server", printer: "Drucker", network: "Netzwerkgerät", mobile: "Mobilgerät", other: "Sonstiges" });
+  const walk = (v: Record<string, unknown>) => v.who !== "known", firm = (v: Record<string, unknown>) => v.who === "company", known = (v: Record<string, unknown>) => v.who === "known", types = map(KINDS);
+  const whose = deviceFields(app, { key: "partnerId", label: "Name oder Nummer", kind: "lookup", required: true, find: customers(app), when: known, ...(partner ? { value: partner.id, shown: partner.name } : {}) }, {},
+    (d) => ({ who: "known", deviceName: str(d.Name), manufacturer: str(d.Manufacturer), model: str(d.Model), serialNumber: str(d.SerialNumber), ...(str(d.Type) in KINDS ? { type: str(d.Type) } : {}) }));
   const made = await app.form("Geräteannahme", [
     { key: "who", label: "Kunde", kind: "select", required: true, options: [{ id: "known", name: "Vorhandener Kunde" }, { id: "person", name: "Neu: Privatperson" }, { id: "company", name: "Neu: Firma" }] },
-    { key: "partnerId", label: "Name oder Nummer", kind: "lookup", required: true, find: customers(app), when: known, ...(partner ? { value: partner.id, shown: partner.name } : {}) },
+    whose.partner,
     { key: "company", label: "Firma", required: true, max: 200, when: firm }, { key: "firstName", label: "Vorname", max: 100, when: walk }, { key: "lastName", label: "Nachname", required: true, max: 100, when: (v) => v.who === "person" }, { key: "contact", label: "Ansprechpartner", max: 100, when: firm }, { key: "phone", label: "Telefon", max: 50, when: walk }, { key: "email", label: "E-Mail", max: 254, when: walk }, { key: "street", label: "Straße, Nr.", max: 200, when: walk }, { key: "postalCode", label: "PLZ", max: 20, when: walk }, { key: "city", label: "Ort", max: 100, when: walk },
-    { key: "h1", label: "Gerät", kind: "head" }, { key: "deviceName", label: "Gerät", required: true, max: 200 }, { key: "type", label: "Art", kind: "select", required: true, options: types }, { key: "manufacturer", label: "Hersteller", max: 100 }, { key: "model", label: "Modell", max: 100 }, { key: "serialNumber", label: "Seriennummer", max: 100 }, { key: "serialMissingReason", label: "Warum keine Nummer?", required: true, max: 200, when: (v) => !v.serialNumber },
+    { key: "h1", label: "Gerät", kind: "head" }, ...whose.device, { key: "deviceName", label: "Gerät", required: true, max: 200 }, { key: "type", label: "Art", kind: "select", required: true, options: types }, { key: "manufacturer", label: "Hersteller", max: 100 }, { key: "model", label: "Modell", max: 100 }, { key: "serialNumber", label: "Seriennummer", max: 100 }, { key: "serialMissingReason", label: "Warum keine Nummer?", required: true, max: 200, when: (v) => !v.serialNumber },
     { key: "h2", label: "Annahme", kind: "head" }, { key: "symptom", label: "Fehler", kind: "long", required: true }, { key: "condition", label: "Zustand", max: 2000, help: "Kratzer, Risse, Feuchtigkeit" }, { key: "accessories", label: "Zubehör", max: 2000 },
     { key: "backupDuty", label: "Datensicherung", kind: "select", required: true, options: map(BACKUP) }, { key: "accessDuty", label: "Zugang", kind: "select", required: true, options: map(ACCESS), help: "Passwörter gehören nicht in die Notiz." }, { key: "budgetLimit", label: "Freigabe bis EUR netto", kind: "number", help: "Voranschläge bis zu diesem Betrag gelten sofort als angenommen. Leer: kein Limit." }, { key: "promisedOn", label: "Zugesagt bis", kind: "date" }, { key: "storagePlace", label: "Lagerplatz", max: 100 },
     ...(app.api.may("ticket.create") ? [{ key: "ticket", label: "Ticket dazu", kind: "select" as const, required: true, value: "auto", options: [{ id: "auto", name: "Automatisch (nach Einstellung)" }, { id: "yes", name: "Anlegen" }, { id: "no", name: "Nicht anlegen" }] }] : []),
   ], (v) => {
-    const { who, partnerId, company, contact, ticket, firstName, lastName, phone, email, street, postalCode, city, type, ...rest } = v;
-    return app.api.call<{ id: string; number: string }>("POST", R, { ...Object.fromEntries(Object.entries(rest).filter(([, x]) => x !== null && x !== "")), ...(who === "known" ? { partnerId } : { customer: { kind: who, ...(who === "company" ? { name: company, lastName: contact ?? "" } : { lastName }), firstName, phone, email, street, postalCode, city } }), device: { type }, receive: true, openTicket: !ticket || ticket === "auto" ? "auto" : ticket === "yes" });
+    const { who, partnerId, company, contact, ticket, firstName, lastName, phone, email, street, postalCode, city, type, ciId, ...rest } = v;
+    return app.api.call<{ id: string; number: string }>("POST", R, { ...Object.fromEntries(Object.entries(rest).filter(([, x]) => x !== null && x !== "")), ...(who === "known" ? { partnerId, ...(ciId ? { ciId } : {}) } : { customer: { kind: who, ...(who === "company" ? { name: company, lastName: contact ?? "" } : { lastName }), firstName, phone, email, street, postalCode, city } }), device: { type }, receive: true, openTicket: !ticket || ticket === "auto" ? "auto" : ticket === "yes" });
   }, "Annehmen");
   if (!made) return;
   app.say(`Reparatur ${str(made.number)} angenommen. F12 druckt den Annahmeschein.`, "good");

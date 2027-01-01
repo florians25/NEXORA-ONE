@@ -260,12 +260,18 @@ class ChooseView<T> implements View<T> {
 
 // ── Eingabemaske ──
 export type Values = Record<string, unknown>;
+/** Text, Auswahl mit Anzeige oder leer */
+export type Filled = Record<string, string | { id: string; name: string } | null>;
 export interface Field {
   key: string; label: string; kind?: "text" | "secret" | "number" | "date" | "long" | "check" | "select" | "lookup" | "head";
   value?: unknown; required?: boolean; help?: string; max?: number;
   options?: { id: string; name: string }[];
   /** Nachschlagen: sucht mit dem getippten Text; das Feld merkt sich Kennung und Anzeige */
   find?: (q: string, values: Values) => Promise<{ id: string; name: string; hint?: string }[]>;
+  /** Nach der Wahl: Werte für andere Felder der Maske */
+  filled?: (id: string, values: Values) => Filled;
+  /** F5 springt aus jedem Feld hierher, ein zweites Mal öffnet es die Auswahl */
+  hot?: boolean;
   /** Anzeige zu einem vorbelegten `lookup` */
   shown?: string;
   /** Prüfung gleich beim Verlassen; der Text erscheint am Feld */
@@ -357,7 +363,7 @@ export class FormView<T> implements View<T> {
   }
   keys() {
     const f = this.field;
-    return [{ key: "enter", label: "Weiter" }, { key: "f10", label: this.action }, ...(f?.kind === "select" || f?.kind === "lookup" ? [{ key: "f4", label: "Auswahl" }] : []), ...(f?.kind === "long" ? [{ key: "f2", label: "Neue Zeile" }] : []), ...(f?.kind === "secret" ? [] : [{ key: "f3", label: "Wie zuletzt" }]), { key: "f1", label: "Hilfe zum Feld" }, { key: "esc", label: "Abbrechen" }];
+    return [{ key: "enter", label: "Weiter" }, { key: "f10", label: this.action }, ...(f?.kind === "select" || f?.kind === "lookup" ? [{ key: "f4", label: "Auswahl" }] : []), ...(f?.kind === "long" ? [{ key: "f2", label: "Neue Zeile" }] : []), ...(f?.kind === "secret" ? [] : [{ key: "f3", label: "Wie zuletzt" }]), ...(this.shown.some((x) => x.hot) ? [{ key: "f5", label: this.shown.find((x) => x.hot)!.label }] : []), { key: "f1", label: "Hilfe zum Feld" }, { key: "esc", label: "Abbrechen" }];
   }
   draw(s: Screen, app: App) {
     if (this.head) return this.signOn(s, app.now(), this.head);
@@ -409,7 +415,13 @@ export class FormView<T> implements View<T> {
     const hit = hits.find((h) => h.id === id);
     if (!hit) return false;
     this.ids.set(f.key, hit.id); this.lines.get(f.key)!.set(hit.name);
-    // Was vom geänderten Feld abhängt, stimmt nicht mehr
+    for (const [key, v] of Object.entries(f.filled?.(hit.id, this.values) ?? {})) {
+      const other = this.lines.get(key);
+      if (!other) continue;
+      this.errors.delete(key); this.ids.delete(key);
+      other.set(v === null ? "" : typeof v === "string" ? v : v.name);
+      if (v && typeof v === "object") this.ids.set(key, v.id);
+    }
     this.touched = true;
     return true;
   }
@@ -417,6 +429,13 @@ export class FormView<T> implements View<T> {
     const f = this.field, line = this.lines.get(f.key)!;
     if (k.name === "esc") { if (!this.touched || (await app.confirm("Die Eingaben verwerfen?", "Verwerfen"))) app.close(this); return; }
     if (k.name === "f10" || (k.name === "s" && k.ctrl)) return this.save(app);
+    const hot = k.name === "f5" ? this.shown.findIndex((x) => x.hot) : -1;
+    if (hot >= 0) {
+      // Erst nur hinspringen: In der geöffneten Liste wählte jede Ziffer eines Scanners einen Eintrag
+      if (hot !== this.at) { if (await this.leave(app)) this.move(hot, 1); return; }
+      const typed = this.lines.get(this.field.key)!, q = this.ids.has(this.field.key) ? "" : typed.value.trim();
+      await this.find(app, this.field, q); return;
+    }
     if (k.name === "f4" || (f.kind === "select" && k.name === " ")) {
       if (f.kind === "select") { const id = await app.choose(f.label, [...(f.required ? [] : [{ label: "– keine Angabe –", value: "" }]), ...(f.options ?? []).map((o) => ({ label: o.name, value: o.id }))]); if (id !== undefined) { line.set(id); this.touched = true; } }
       if (f.kind === "lookup") await this.find(app, f, "");

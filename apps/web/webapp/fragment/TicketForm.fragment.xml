@@ -1,6 +1,7 @@
 <core:FragmentDefinition xmlns="sap.m" xmlns:nx="nexora.web.control" xmlns:core="sap.ui.core" xmlns:form="sap.ui.layout.form" xmlns:u="sap.ui.unified" xmlns:app="http://schemas.sap.com/sapui5/extension/sap.ui.core.CustomData/1">
 	<nx:FormPage id="ticketForm" title="{= ${form>/ID} ? ${i18n>editTicket} : ${i18n>createTicket} }">
 		<nx:content>
+			<core:InvisibleText id="ticketFindDeviceName" text="{i18n>dvs.openMany}"/>
 			<form:SimpleForm editable="true" layout="ColumnLayout" columnsXL="2" columnsL="2" columnsM="2" visible="{= !${form>/ID} }">
 				<core:Title text="{i18n>tn.kind}"/>
 				<Label text="{i18n>ticketType}"/>
@@ -16,7 +17,7 @@
 				</Input>
 				<Label text="{i18n>contact}" visible="{form>/internal}"/><Select visible="{form>/internal}" width="100%" selectedKey="{form>/ContactID}" items="{path: 'form>/contacts', templateShareable: false}"><core:Item key="{form>ID}" text="{form>Name}"/></Select>
 				<Label text="{i18n>site}"/><Select width="100%" selectedKey="{form>/SiteID}" app:field="SiteID" items="{path: 'form>/sites', templateShareable: false}"><core:Item key="{form>ID}" text="{form>Name}"/></Select>
-				<Label text="{i18n>tn.devices}" visible="{form>/mayDevices}"/><MultiComboBox visible="{form>/mayDevices}" width="100%" selectedKeys="{form>/ciIds}" showSecondaryValues="true" placeholder="{i18n>tn.devicesHint}" items="{path: 'form>/devices', length: 500, templateShareable: false}"><core:ListItem key="{form>key}" text="{form>text}" additionalText="{form>number}"/></MultiComboBox>
+				<Label text="{i18n>tn.devices}" visible="{form>/mayDevices}"/><MultiComboBox visible="{form>/mayDevices}" width="100%" selectedKeys="{form>/ciIds}" showSecondaryValues="true" placeholder="{i18n>tn.devicesHint}" items="{path: 'form>/devices', length: 500, templateShareable: false}"><core:ListItem key="{form>key}" text="{form>text}" additionalText="{form>number}"/></MultiComboBox><Button id="ticketFindDevice" class="nxFieldAction" tooltip="{i18n>dvs.openMany}" ariaLabelledBy="ticketFindDeviceName" icon="sap-icon://search" press=".onFindDevices" ariaHasPopup="Dialog" visible="{form>/mayDevices}"/>
 				<Label text="" visible="{form>/mayCustomer}"/><Button text="{i18n>tn.newCustomer}" icon="sap-icon://add-employee" type="Transparent" press=".onNewCustomer" ariaHasPopup="Dialog" visible="{form>/mayCustomer}"/>
 			</form:SimpleForm>
 			<form:SimpleForm editable="true" layout="ColumnLayout" columnsXL="1" columnsL="1" columnsM="1">

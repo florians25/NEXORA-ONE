@@ -19,7 +19,7 @@
 					<ObjectStatus title="{i18n>role}" text="{parts: [{path: 'IsCustomer', targetType: 'any'}, {path: 'IsSupplier', targetType: 'any'}, {path: 'IsProspect', targetType: 'any'}], formatter: '.formatter.roles'}"/>
 					<ObjectStatus title="{i18n>customerNumber}" text="{CustomerNumber}" visible="{= !!${path: 'CustomerNumber', targetType: 'any'} }"/>
 					<ObjectStatus title="{i18n>supplierNumber}" text="{SupplierNumber}" visible="{= !!${path: 'SupplierNumber', targetType: 'any'} }"/>
-					<Text text="{summary>/activity}" visible="{= !!${summary>/activity} }"/>
+					<ObjectStatus title="{i18n>pt.lastActivity}" text="{summary>/activity}" visible="{= !!${summary>/activity} }"/>
 					<ObjectStatus class="rcBig" title="{i18n>status}" id="status" text="{path: 'Status', formatter: '.formatter.status'}" state="{path: 'Status', formatter: '.formatter.statusState'}"/>
 				</FlexBox>
 				<FlexBox id="summary" renderType="Bare" class="nxKpis" visible="{= ${summary>/tiles}.length > 0 }" items="{path: 'summary>/tiles', templateShareable: false}"><nx:Kpi label="{summary>label}" value="{summary>value}" state="{summary>state}" press=".onSummary"/></FlexBox>
