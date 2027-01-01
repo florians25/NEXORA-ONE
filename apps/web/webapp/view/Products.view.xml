@@ -24,7 +24,7 @@
 					<Column importance="Low" app:key="mpn" visible="false"><Text text="{i18n>sal.manufacturerNumber}"/></Column>
 					<Column importance="Low" app:key="gtin" visible="false"><Text text="{i18n>sal.gtin}"/></Column>
 					<Column importance="Low" app:key="stocked" width="7rem" visible="false"><Text text="{i18n>sal.stocked}"/></Column>
-					<Column importance="Medium" app:key="usage" width="10rem"><Text text="{i18n>sal.usageFlags}"/></Column>
+					<Column importance="Low" app:key="usage" width="8.5rem"><Text text="{i18n>sal.usageFlags}"/></Column>
 				</columns>
 				<items><ColumnListItem type="Navigation" press=".onOpen">
 					<ObjectIdentifier title="{Name}" text="{Number}"/>
