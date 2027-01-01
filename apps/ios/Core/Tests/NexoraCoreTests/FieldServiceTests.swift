@@ -72,6 +72,9 @@ import Testing
         #expect(w.visitsAhead(at: now).map(\.id) == ["a", "b"])
         #expect(w.stops(at: now) == ["Weg 1, 10115 Berlin", "Allee 2, 10115 Berlin"])
         #expect(w.stops(at: now.addingTimeInterval(3 * 3600)) == ["Allee 2, 10115 Berlin"])
+        #expect(w.dayPlan(at: now).map(\.id) == ["a", "b"])
+        // Am Abend stehen die versäumten Termine noch da, der erledigte nicht
+        #expect(w.dayPlan(at: now.addingTimeInterval(8 * 3600)).map(\.id) == ["d", "a", "b"])
         let url = try #require(Links.route(w.stops(at: now)))
         #expect(url.absoluteString == "https://maps.apple.com/directions?waypoint=Weg%201,%2010115%20Berlin&destination=Allee%202,%2010115%20Berlin&mode=driving")
         #expect(Links.route([]) == nil)
@@ -80,6 +83,12 @@ import Testing
     @Test func fahrzeugbestand() throws {
         let w = try workspace()
         #expect(w.vanStock(search: "kab k-1").count == 1 && w.vanStock().count == 1 && w.vanStock(search: "switch").isEmpty)
+    }
+
+    @Test func preisUndGarantie() async throws {
+        let fake = FakeServer { _ in ok(["SalesPrice": "189.0000", "WarrantyMonths": 24]) }
+        #expect(try await client(fake).productTerms("p") == ProductTerms(salesPrice: "189.0000", warrantyMonths: 24))
+        #expect(await fake.requests[0].url.path == "/odata/v4/Products(p)")
     }
 
     @Test func kundenakte() async throws {

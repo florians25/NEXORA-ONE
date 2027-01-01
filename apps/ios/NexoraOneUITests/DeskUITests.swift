@@ -6,22 +6,22 @@ import XCTest
         let app = try launch()
         signIn(app)
         // Beispieldaten oder ein früherer Lauf können eine offene Schicht hinterlassen haben
-        if app.buttons["Gehen"].waitForExistence(timeout: 20) { app.buttons["Gehen"].tap() }
+        if app.buttons["Gehen"].waitForExistence(timeout: 20) { press("Gehen", in: app) }
         XCTAssertTrue(app.buttons["Kommen"].waitForExistence(timeout: 60))
-        app.buttons["Kommen"].tap()
+        press("Kommen", in: app)
         XCTAssertTrue(app.buttons["Pause"].waitForExistence(timeout: 20))
         shoot("70-eingestempelt")
-        app.buttons["Pause"].tap()
+        press("Pause", in: app)
         XCTAssertTrue(app.buttons["Weiter"].waitForExistence(timeout: 20))
         XCTAssertTrue(text("Pause seit", in: app).exists)
-        app.buttons["Gehen"].tap()
+        press("Gehen", in: app)
         XCTAssertTrue(app.buttons["Kommen"].waitForExistence(timeout: 60))
     }
 
     func testEstimateReturnAndLoan() throws {
         let app = try launch()
         signIn(app)
-        open(tab: "Scannen", in: app)
+        open(tab: "Teile", in: app)
         scan("KT3-88120", in: app)
         XCTAssertTrue(app.staticTexts["Kassenterminal K3"].firstMatch.waitForExistence(timeout: 20))
         open(section: "Belege", in: app)
@@ -94,7 +94,7 @@ import XCTest
         try signOut()
         let app = try launch()
         signIn(app, as: "inhaber")
-        open(tab: "Scannen", in: app)
+        open(tab: "Teile", in: app)
         press("Laden", in: app)
         press("Kasse", in: app)
         if app.buttons["Kasse öffnen"].waitForExistence(timeout: 15) { app.buttons["Kasse öffnen"].firstMatch.tap() }

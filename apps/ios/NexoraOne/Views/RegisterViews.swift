@@ -67,6 +67,7 @@ struct RegisterView: View {
                     }
                 }
         }
+        .environment(\.tabSpace, 0)
         .background(UseWatcher(lock: lock))
         .background(CustomerSceneRequest().accessibilityHidden(true))
         .onAppear { CustomerDisplay.shared.open() }
@@ -771,6 +772,7 @@ extension View {
         NavigationStack {
             screen(title, leading: .none) { Button(button, action: action).buttonStyle(HeaderButtonStyle(tone: .good)) }
         }
+        .environment(\.tabSpace, 0)
     }
 }
 

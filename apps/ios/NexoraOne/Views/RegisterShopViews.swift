@@ -44,6 +44,7 @@ struct ShopDesk: View {
             ShopPage(place: .home, actions: actions)
                 .navigationDestination(for: ShopPlace.self) { ShopPage(place: $0, actions: actions) }
         }
+        .environment(\.tabSpace, 0)
     }
     private func scan(_ text: String) async { _ = await model.attempt { path.append(ShopPlace(try await model.api.cashScan(text))) } }
 }
@@ -1006,6 +1007,39 @@ private struct ShopCoupons: View {
     }
 }
 
+/// Coupons am Bon oder als einzelner Zettel; gilt je Kasse
+private struct CouponPlacing: View {
+    @Environment(AppModel.self) private var model
+    @State private var registers: [CashRegister] = []
+    var body: some View {
+        // Ein leerer Stapel statt einer Gruppe, sonst liefe der Abruf nie an
+        VStack(spacing: 0) {
+            if !registers.isEmpty {
+                Card {
+                    ForEach(registers) { register in
+                        Choice(L("shop.coupon.placing", register.code), selection: Binding(get: { register.couponCut == true }, set: { place($0, at: register) })) {
+                            Text(L("shop.coupon.onReceipt")).tag(false)
+                            Text(L("shop.coupon.apart")).tag(true)
+                        }
+                    }
+                }
+            }
+        }
+        .task {
+            guard model.workspace?.snapshot.may("cash.manage") == true else { return }
+            do { registers = try await model.api.cashRegisters() } catch { if !Task.isCancelled { model.notice = Notice(error) } }
+        }
+    }
+    private func place(_ apart: Bool, at register: CashRegister) {
+        Task {
+            _ = await model.attempt {
+                _ = try await model.api.printCoupons(apart: apart, at: register)
+                registers = try await model.api.cashRegisters()
+            }
+        }
+    }
+}
+
 private struct CouponList: View {
     @Environment(AppModel.self) private var model
     @State private var search = ""
@@ -1024,6 +1058,7 @@ private struct CouponList: View {
                     }
                     if found.isEmpty { Text(L("shop.coupon.none")).foregroundStyle(Theme.muted) }
                 }
+                CouponPlacing()
             } else { ProgressView().accessibilityLabel(L("state.loading")) }
         }
         .search($search, prompt: L("shop.coupon.find"))

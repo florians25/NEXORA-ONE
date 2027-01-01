@@ -1,7 +1,7 @@
 import SwiftUI
 
 extension EnvironmentValues {
-    /// Karten mit Abstand zum Rand; auf dem iPhone reichen sie über die ganze Breite.
+    /// Breite Seite (iPad)
     @Entry var isInset = false
 }
 
@@ -16,17 +16,16 @@ struct Page<Content: View>: View {
             Group {
                 if isWide, width >= 820 {
                     Group(subviews: content) { cards in
-                        HStack(alignment: .top, spacing: 12) {
+                        HStack(alignment: .top, spacing: 14) {
                             ForEach(0..<2, id: \.self) { column in
-                                VStack(spacing: 12) { ForEach(Array(cards.enumerated()).filter { $0.offset % 2 == column }, id: \.element.id) { $0.element } }.frame(maxWidth: .infinity)
+                                VStack(spacing: 14) { ForEach(Array(cards.enumerated()).filter { $0.offset % 2 == column }, id: \.element.id) { $0.element } }.frame(maxWidth: .infinity)
                             }
                         }
                     }
-                } else { VStack(spacing: 8) { content }.frame(maxWidth: 900) }
+                } else { VStack(spacing: 14) { content }.frame(maxWidth: 900) }
             }
-            // Auf dem iPhone reichen die Blöcke bis an den Rand, der Platz gehört den Daten
             .environment(\.isInset, width >= 600)
-            .padding(.horizontal, width >= 600 ? 12 : 0).padding(.vertical, width >= 600 ? 12 : 8)
+            .padding(.horizontal, Theme.gap).padding(.top, 6).padding(.bottom, 16)
             .frame(maxWidth: .infinity)
         }
         .kitStyles()
@@ -44,9 +43,19 @@ extension View {
     }
 }
 
-/// Karte mit Titelleiste: Zeilen durch Linien getrennt, aufeinanderfolgende Knöpfe nebeneinander
+/// Überschrift über einer weißen Karte
+struct SectionTitle<Content: View>: View {
+    @ViewBuilder let content: Content
+    var body: some View {
+        HStack { content }.font(.nx(.headline, .bold)).foregroundStyle(Theme.ink)
+            .frame(maxWidth: .infinity, minHeight: 22, alignment: .leading)
+            .padding(.horizontal, 4).padding(.top, 6)
+            .accessibilityAddTraits(.isHeader)
+    }
+}
+
+/// Weiße Karte mit Überschrift darüber: Zeilen durch Linien getrennt, aufeinanderfolgende Knöpfe nebeneinander
 struct Card<Content: View, Header: View, Footer: View>: View {
-    @Environment(\.isInset) private var isInset
     @ViewBuilder let content: Content
     @ViewBuilder let header: Header
     @ViewBuilder let footer: Footer
@@ -54,23 +63,14 @@ struct Card<Content: View, Header: View, Footer: View>: View {
     var body: some View {
         Group(subviews: content) { rows in
             if !rows.isEmpty {
-                VStack(alignment: .leading, spacing: 6) {
-                    VStack(spacing: 0) {
-                        Group(subviews: header) { titles in
-                            if !titles.isEmpty {
-                                HStack { titles }
-                                    .font(.nx(.headline, .semibold)).foregroundStyle(Theme.ink)
-                                    .frame(maxWidth: .infinity, minHeight: 20, alignment: .leading)
-                                    .padding(.horizontal, 12).padding(.top, 12).padding(.bottom, 4)
-                                    .accessibilityAddTraits(.isHeader)
-                            }
-                        }
-                        CardRows(rows: rows)
+                VStack(alignment: .leading, spacing: 8) {
+                    Group(subviews: header) { titles in if !titles.isEmpty { SectionTitle { titles } } }
+                    CardRows(rows: rows)
+                        .background(Theme.panel)
+                        .clipShape(.rect(cornerRadius: Theme.corner, style: .continuous))
+                    Group(subviews: footer) { notes in
+                        if !notes.isEmpty { VStack(alignment: .leading, spacing: 4) { notes }.font(.nx(.footnote)).foregroundStyle(Theme.muted).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 4) }
                     }
-                    .background(Theme.panel)
-                    .clipShape(.rect(cornerRadius: isInset ? Theme.corner : 0))
-                    .overlay { RoundedRectangle(cornerRadius: isInset ? Theme.corner : 0).strokeBorder(Theme.line, lineWidth: 1).padding(.horizontal, isInset ? 0 : -1).allowsHitTesting(false) }
-                    footer.font(.nx(.caption)).foregroundStyle(Theme.muted).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 12)
                 }
             }
         }
@@ -102,14 +102,14 @@ private struct CardRows: View {
     private var runs: some View {
         let runs = grouped
         return ForEach(runs) { run in
-            if run.id > 0 { Theme.line.frame(height: 1) }
+            if run.id > 0 { HairLine() }
             if run.isActions {
                 VStack(spacing: 8) {
                     ForEach(pairs(run.rows), id: \.first!.id) { pair in HStack(spacing: 8) { ForEach(pair) { $0 } }.fixedSize(horizontal: false, vertical: true) }
                         .environment(\.fillsRow, true)
                 }
-                .padding(.horizontal, 12).padding(.vertical, 8)
-            } else { ForEach(run.rows) { $0.frame(maxWidth: .infinity, minHeight: 28, alignment: .leading).padding(.horizontal, 12).padding(.vertical, 7) } }
+                .padding(.horizontal, 12).padding(.vertical, 12)
+            } else { ForEach(run.rows) { $0.frame(maxWidth: .infinity, minHeight: 22, alignment: .leading).padding(.horizontal, 16).padding(.vertical, 11) } }
         }
     }
     private var grouped: [Run] {
@@ -126,13 +126,16 @@ private struct CardRows: View {
     }
 }
 
-/// Bezeichnung links, Wert rechts, wie im Belegkopf eines ERP
+/// Feine Trennlinie
+struct HairLine: View { var body: some View { Theme.line.frame(height: 1).accessibilityHidden(true) } }
+
+/// Bezeichnung links, Wert rechts
 struct FactStyle: LabeledContentStyle {
     func makeBody(configuration: Configuration) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 12) {
             configuration.label.font(.nx(.subheadline)).foregroundStyle(Theme.muted)
             Spacer(minLength: 0)
-            configuration.content.font(.nx(.subheadline, .medium)).foregroundStyle(Theme.ink).multilineTextAlignment(.trailing).layoutPriority(1)
+            configuration.content.font(.nx(.subheadline)).monospacedDigit().foregroundStyle(Theme.ink).multilineTextAlignment(.trailing).layoutPriority(1)
         }
     }
 }
@@ -188,30 +191,33 @@ struct SectionTabs<Value: Hashable>: View {
     var body: some View {
         ScrollViewReader { proxy in
             ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 0) {
+                HStack(spacing: 4) {
                     ForEach(tabs, id: \.value) { tab in
                         let isOn = tab.value == selection
                         Button { selection = tab.value } label: {
                             HStack(spacing: 6) {
-                                Text(tab.title).font(.nx(.subheadline, isOn ? .semibold : .medium)).foregroundStyle(isOn ? Theme.accent : Theme.muted).lineLimit(1)
+                                Text(tab.title).font(.nx(.subheadline, .semibold)).foregroundStyle(isOn ? Theme.accent : Theme.ink).lineLimit(1)
                                 if let count = counts[tab.value], count > 0 { CountBadge(count: count) }
                             }
-                                .padding(.horizontal, 12).frame(minHeight: 44)
-                                .overlay(alignment: .bottom) { if isOn { Theme.accent.frame(height: 2).padding(.horizontal, 12) } }
+                                .padding(.horizontal, 14).frame(minHeight: 44)
+                                .background(isOn ? Theme.chosen : Color.clear, in: .rect(cornerRadius: Theme.corner, style: .continuous))
                                 .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain).accessibilityAddTraits(isOn ? .isSelected : []).accessibilityIdentifier("section.\(tab.title)").id(tab.value)
                     }
                 }
+                .padding(4)
             }
             .onChange(of: selection) { _, new in withAnimation { proxy.scrollTo(new, anchor: .center) } }
         }
-        .background { Theme.panel.overlay(alignment: .bottom) { Theme.line.frame(height: 1) } }
+        .background(Theme.panel, in: .rect(cornerRadius: Theme.barCorner, style: .continuous))
+        .clipShape(.rect(cornerRadius: Theme.barCorner, style: .continuous))
+        .padding(.horizontal, Theme.gap).padding(.vertical, 6)
     }
 }
 
 /// Funktionsleiste unter der Kopfzeile: die häufigsten Handgriffe einer Seite, aus jedem Bereich erreichbar.
-/// Eine durchgehende Leiste mit Trennlinien, keine einzelnen Kacheln.
+/// Eine durchgehende weiße Karte mit Trennlinien, keine einzelnen Kacheln.
 struct FunctionBar<Content: View>: View {
     @ViewBuilder let content: Content
     var body: some View {
@@ -226,8 +232,8 @@ struct FunctionBar<Content: View>: View {
         .fixedSize(horizontal: false, vertical: true)
         .frame(maxWidth: .infinity)
         .background(Theme.panel)
-        .overlay(alignment: .top) { Theme.line.frame(height: 1) }
-        .overlay(alignment: .bottom) { Theme.line.frame(height: 1) }
+        .clipShape(.rect(cornerRadius: Theme.corner, style: .continuous))
+        .padding(.horizontal, Theme.gap).padding(.vertical, 6)
     }
 }
 /// Taste der Funktionsleiste: Symbol in Blau, Text darunter
@@ -247,7 +253,7 @@ private struct FunctionLabelStyle: LabelStyle {
     func makeBody(configuration: Configuration) -> some View {
         VStack(spacing: 3) {
             configuration.icon.foregroundStyle(icon).accessibilityHidden(true)
-            configuration.title.font(.nx(.caption, .medium)).lineLimit(1).minimumScaleFactor(0.7)
+            configuration.title.font(.nx(.footnote, .medium)).lineLimit(1).minimumScaleFactor(0.7)
         }
         .environment(\.symbolSize, 21)
         .dynamicTypeSize(...DynamicTypeSize.xxxLarge)

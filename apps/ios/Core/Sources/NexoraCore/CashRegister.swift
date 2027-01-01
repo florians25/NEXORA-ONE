@@ -9,6 +9,9 @@ public struct CashRegister: Decodable, Sendable, Equatable, Identifiable {
     public var shift: Shift?
     /// Kunden laden ihren Bon über einen QR-Code
     public var receiptDownload: Bool?
+    /// Coupons als eigener Zettel nach dem Schnitt statt unter dem Bon
+    public var couponCut: Bool?
+    public var version: Int?
     public var isTraining: Bool { mode != "live" }
     public var title: String { "\(code) \(name)" }
 }
@@ -404,6 +407,7 @@ private struct List<T: Decodable>: Decodable { var value: [T] }
 extension APIClient {
     public func cashRegisters() async throws -> [CashRegister] { try await get(List<CashRegister>.self, "\(C)/registers").value.filter(\.active) }
     public func cashRegister(_ id: ObjectID) async throws -> CashRegister { try await get(CashRegister.self, "\(C)/registers/\(id)") }
+    public func printCoupons(apart: Bool, at register: CashRegister) async throws -> CashRegister { try await command(CashRegister.self, "PATCH", "\(C)/registers/\(register.id)", version: register.version, .object(["couponCut": .bool(apart)])) }
     public func openCashRegister(_ id: ObjectID) async throws -> CashRegister { try await command(CashRegister.self, "POST", "\(C)/registers/\(id)/open") }
     /// `pieces` ist das Zählprotokoll, Stück je Centwert; seine Summe muss `counted` ergeben.
     public func closeCashRegister(_ id: ObjectID, counted: String, note: String, pieces: [Int: Int]? = nil) async throws -> CashShift {

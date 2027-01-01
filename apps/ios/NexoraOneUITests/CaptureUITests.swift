@@ -39,10 +39,10 @@ import XCTest
         // Alles ist auf dem Server angekommen und von dort wieder zu sehen
         XCTAssertTrue(text("Alles übertragen", in: app).waitForExistence(timeout: 30))
         reach(text("Beamer vor Ort prüfen", in: app), in: app)
-        open(tab: "Tickets", in: app)
+        openTickets(in: app)
         reach(text("Beamer zeigt kein Bild", in: app), in: app)
         shoot("94-tickets")
-        open(tab: "Scannen", in: app)
+        open(tab: "Teile", in: app)
         scan("LW-7001", in: app)
         XCTAssertTrue(app.staticTexts["Beamer Seminarraum"].firstMatch.waitForExistence(timeout: 20))
         XCTAssertTrue(text("Lernwerkstatt Ufer", in: app).waitForExistence(timeout: 20))
@@ -59,7 +59,7 @@ import XCTest
         shoot("89a-beleg")
         confirm("Einreichen", in: app)
         XCTAssertTrue(text("Alles übertragen", in: app).waitForExistence(timeout: 30))
-        open(tab: "Mehr", in: app)
+        open(tab: "Profil", in: app)
         press("Meine Belege", in: app)
         XCTAssertTrue(text("Parken beim Kunden", in: app).waitForExistence(timeout: 20))
         XCTAssertTrue(text("330", in: app).waitForExistence(timeout: 20))
@@ -71,7 +71,7 @@ import XCTest
     func testRepairPhoto() throws {
         let app = try launch()
         signIn(app)
-        open(tab: "Scannen", in: app)
+        open(tab: "Teile", in: app)
         scan("KT3-88120", in: app)
         open(section: "Belege", in: app)
         press("Foto hinzufügen", in: app)
@@ -103,7 +103,7 @@ import XCTest
     func testIssueDeviceToPerson() throws {
         let app = try launch()
         signIn(app)
-        open(tab: "Scannen", in: app)
+        open(tab: "Teile", in: app)
         scan("NVPL-40113", in: app)
         XCTAssertTrue(app.staticTexts["Notebook Reserve"].firstMatch.waitForExistence(timeout: 20))
         press("An Person ausgeben", in: app)
@@ -126,15 +126,15 @@ import XCTest
     func testConflictWithTheOffice() async throws {
         var app = try launch()
         signIn(app)
-        open(tab: "Scannen", in: app)
+        open(tab: "Teile", in: app)
         scan("SF20-55102", in: app)
         XCTAssertTrue(app.staticTexts["Belegscanner DS-20"].firstMatch.waitForExistence(timeout: 20))
         pause(2) // Arbeitsstand sichern lassen
         app.terminate()
 
         app = try launch(["-unplugged", "YES"])
-        XCTAssertTrue(app.header("Mein Tag").waitForExistence(timeout: 45))
-        open(tab: "Scannen", in: app)
+        XCTAssertTrue(app.header("Heute").waitForExistence(timeout: 45))
+        open(tab: "Teile", in: app)
         scan("SF20-55102", in: app)
         press("Annahme bearbeiten", in: app)
         write("Wagen, Kiste 2", into: "Lagerplatz", in: app)
@@ -149,8 +149,8 @@ import XCTest
         try await office.change(id, ["storagePlace": "Regal C1", "internalNote": "Hersteller ruft Montag an"])
 
         app = try launch()
-        XCTAssertTrue(app.header("Mein Tag").waitForExistence(timeout: 45))
-        open(tab: "Mehr", in: app)
+        XCTAssertTrue(app.header("Heute").waitForExistence(timeout: 45))
+        open(tab: "Profil", in: app)
         try decide("Meine Eingabe übernehmen", theirs: "Regal C1", mine: "Wagen, Kiste 2", shot: "9a-konflikt-lagerplatz", in: app)
         try decide("Stand des Servers behalten", theirs: "Hersteller ruft Montag an", mine: "Rolle liegt bei", shot: "9b-konflikt-notiz", in: app)
         XCTAssertTrue(text("Alles übertragen", in: app).waitForExistence(timeout: 30))
@@ -160,7 +160,7 @@ import XCTest
     }
 
     private func decide(_ choice: String, theirs: String, mine: String, shot: String, in app: XCUIApplication) throws {
-        // Der Reiter „Mehr“ nennt dieselbe Zahl
+        // Der Bereich „Profil“ nennt dieselbe Zahl
         let waiting = app.buttons.matching(NSPredicate(format: "label CONTAINS 'braucht Ihre Entscheidung' AND NOT identifier BEGINSWITH 'tab.'")).firstMatch
         XCTAssertTrue(waiting.waitForExistence(timeout: 60))
         waiting.tap()
@@ -172,8 +172,8 @@ import XCTest
         shoot(shot)
         press(choice, in: app)
         XCTAssertTrue(text("Erledigt", in: app).waitForExistence(timeout: 20))
-        for _ in 0..<3 where !app.header("Mehr").exists { app.buttons["back"].firstMatch.tap(); _ = app.header("Mehr").waitForExistence(timeout: 3) }
-        XCTAssertTrue(app.header("Mehr").exists)
+        for _ in 0..<3 where !app.header("Profil").exists { app.buttons["back"].firstMatch.tap(); _ = app.header("Profil").waitForExistence(timeout: 3) }
+        XCTAssertTrue(app.header("Profil").exists)
     }
 
     /// Die Abläufe melden sich mit verschiedenen Personen an.
@@ -184,8 +184,9 @@ import XCTest
 
     private func capture(_ kind: String, titled title: String? = nil, in app: XCUIApplication) {
         let plus = app.buttons["Schnell erfassen"].firstMatch, item = app.buttons[kind].firstMatch
-        XCTAssertTrue(plus.waitForExistence(timeout: 10))
-        // Menüs in der Leiste lassen sich gleich nach einem Blatt nicht immer über das Element antippen
+        XCTAssertTrue(app.header("Heute").waitForExistence(timeout: 20))
+        reach(plus, in: app)
+        // Gleich nach einem Blatt trifft der Tipper auf das Element nicht immer
         for _ in 0..<3 where !item.exists {
             pause(1)
             plus.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()

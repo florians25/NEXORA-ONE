@@ -35,7 +35,7 @@ struct RegisterLockView: View {
                         }
                         .prominent(.primary).controlSize(.large)
                     }
-                    Button(L("signOut.action")) { asksForSignOut = true }.buttonStyle(HeaderButtonStyle()).padding(.top, 8)
+                    Button(L("signOut.action")) { asksForSignOut = true }.buttonStyle(HeaderButtonStyle()).environment(\.glassTone, .dark).padding(.top, 8)
                 }
                 .tint(Color.white).foregroundStyle(Color.white)
                 .frame(maxWidth: 420).padding(24).frame(maxWidth: .infinity)

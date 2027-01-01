@@ -8,34 +8,34 @@ import XCTest
         signIn(app, showing: true)
 
         let row = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Bondrucker in der Filiale'")).firstMatch
-        XCTAssertTrue(app.header("Mein Tag").waitForExistence(timeout: 30))
+        XCTAssertTrue(app.header("Heute").waitForExistence(timeout: 30))
         XCTAssertTrue(row.waitForExistence(timeout: 30))
         shoot("04-mein-tag")
-        open(tab: "Einsätze", in: app)
-        XCTAssertTrue(app.header("Einsätze").waitForExistence(timeout: 45))
+        open(tab: "Auftrag", in: app)
+        XCTAssertTrue(app.header("Auftrag").waitForExistence(timeout: 45))
         shoot("05-einsaetze")
-        open(tab: "Tickets", in: app)
+        openTickets(in: app)
         XCTAssertTrue(app.header("Tickets").waitForExistence(timeout: 45))
         shoot("06-tickets")
-        open(tab: "Mein Tag", in: app)
+        open(tab: "Heute", in: app)
 
         row.tap()
-        XCTAssertTrue(app.buttons["section.Daten"].waitForExistence(timeout: 30))
-        shoot("06b-auftrag-daten")
-        open(section: "Arbeit", in: app)
-        reach(app.buttons["Timer starten"], in: app)
+        XCTAssertTrue(app.buttons["Timer starten"].waitForExistence(timeout: 30))
         shoot("07-auftrag")
         app.buttons["Timer starten"].tap()
         XCTAssertTrue(app.header("Timer starten").waitForExistence(timeout: 45))
         shoot("08-timer-starten")
         app.headerButtons["Timer starten"].tap()
-        reach(app.buttons["Beenden"], in: app)
+        XCTAssertTrue(app.buttons["Abschließen"].waitForExistence(timeout: 20))
+        pause(1)
         shoot("09-timer-laeuft")
         // In den anderen Bereichen läuft der Timer in einer eigenen Leiste mit
-        open(tab: "Tickets", in: app)
+        openTickets(in: app)
         XCTAssertTrue(app.buttons["Beenden"].waitForExistence(timeout: 10))
         shoot("09b-timer-leiste")
-        open(tab: "Mein Tag", in: app)
+        // Ein Tipper auf die Zeit führt zurück zum Auftrag
+        app.otherElements["dock"].buttons.matching(NSPredicate(format: "label CONTAINS 'Bondrucker'")).firstMatch.tap()
+        XCTAssertTrue(app.buttons["Abschließen"].waitForExistence(timeout: 20))
         reach(app.buttons["Beenden"], in: app)
         app.buttons["Beenden"].tap()
         write("Bondrucker geprüft, Kabel getauscht.", into: "Beschreibung", in: app)
@@ -54,7 +54,6 @@ import XCTest
         }
         shoot("11-checkliste")
 
-        open(section: "Material", in: app)
         reach(app.buttons["Material entnehmen"], in: app)
         app.buttons["Material entnehmen"].tap()
         XCTAssertTrue(app.header("Material entnehmen").waitForExistence(timeout: 45))
@@ -64,7 +63,6 @@ import XCTest
         reach(text("Patchkabel", in: app), in: app)
 
         shoot("12a-auftrag-material")
-        open(section: "Fotos", in: app)
         reach(app.buttons["Foto hinzufügen"], in: app)
         app.buttons["Foto hinzufügen"].tap()
         pickPhoto(in: app)
@@ -72,16 +70,15 @@ import XCTest
         confirm("Sichern", in: app)
 
         // Der erste Timer hat den Auftrag bereits in Arbeit genommen
-        open(section: "Abschluss", in: app)
-        shoot("12c-auftrag-abschluss")
-        reach(app.buttons["Arbeiten abschließen"], in: app)
-        app.buttons["Arbeiten abschließen"].tap()
+        // Ohne Unterschrift schließt das Blatt nur den Auftrag ab
+        app.buttons["Abschließen"].firstMatch.tap()
+        XCTAssertTrue(app.header("Leistung bestätigen").waitForExistence(timeout: 20))
         write("Bondrucker geprüft, Netzwerkkabel getauscht, Testbon in Ordnung.", into: "Ausgeführte Arbeiten", in: app)
         shoot("13-abschluss")
-        app.headerButtons["Sichern"].tap()
+        finish(in: app)
 
-        reach(app.buttons["Leistungsnachweis"], in: app)
-        app.buttons["Leistungsnachweis"].tap()
+        XCTAssertTrue(app.buttons["Leistungsnachweis"].firstMatch.waitForExistence(timeout: 30))
+        press("Leistungsnachweis", in: app)
         XCTAssertTrue(app.buttons["Festschreiben"].waitForExistence(timeout: 30))
         app.buttons["Festschreiben"].tap()
         // Während die Vorschau zeichnet, geht auf langsamen Rechnern ein Tipper verloren
@@ -106,8 +103,8 @@ import XCTest
         XCTAssertTrue(text("nur aufgezeichnet", in: app).waitForExistence(timeout: 30))
         shoot("16c-gesendet")
 
-        open(tab: "Mehr", in: app)
-        XCTAssertTrue(app.header("Mehr").waitForExistence(timeout: 45))
+        open(tab: "Profil", in: app)
+        XCTAssertTrue(app.header("Profil").waitForExistence(timeout: 45))
         shoot("17-mehr")
         press("Abmelden", thenConfirm: "Abmelden", in: app)
         XCTAssertTrue(app.buttons["signIn"].waitForExistence(timeout: 20))

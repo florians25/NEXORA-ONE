@@ -4,34 +4,49 @@ import UIKit
 
 /// Farben der App. Hell und dunkel sind einzeln gewählt; Schrift erreicht überall mindestens 4,5:1.
 enum Theme {
-    /// Rundung von Karten, Feldern und Knöpfen
-    static let corner: CGFloat = 4
-    /// Kopfzeile und Navigation: dunkles Blau mit weißer Schrift, hell wie dunkel
-    static let head = color(0x0C3474, dark: 0x0B2348)
+    /// Rundung von Knöpfen, Feldern und weißen Karten
+    static let corner: CGFloat = 12
+    /// Große Glasflächen, Leisten und kleine Marken
+    static let panelCorner: CGFloat = 18, barCorner: CGFloat = 16, chipCorner: CGFloat = 7
+    /// Abstand schwebender Teile zum Rand und Größe der Knöpfe im Kopf
+    static let gap: CGFloat = 16, button: CGFloat = 46
+
+    /// Köpfe von Belegen und Summenfelder: dunkles Blau mit weißer Schrift, hell wie dunkel
+    static let head = color(0x0C3474, dark: 0x0B2A5C)
     static let title = Color.white
-    static let titleMuted = color(0xC5D3EA, dark: 0xB4C4DF)
-    /// Gewählter Bereich der Navigation
-    static let headMarked = color(0x1F529F, dark: 0x1D447F)
+    static let titleMuted = color(0xD3E4FA, dark: 0xC3D6F2)
+    /// Ringe im dunkelblauen Kopf und ihr Mittelpunkt, der einzige Ort für Cyan
+    static let ring = color(0x1F529F, dark: 0x1B4A8F)
+    static let spark = color(0x38BDF8, dark: 0x38BDF8)
     /// Markierte Zeile
-    static let marked = color(0xDFE9F8, dark: 0x1D3354)
+    static let marked = color(0xDCE7F8, dark: 0x1D3354)
+    /// Gewählter Bereich in einer Glasleiste
+    static let chosen = Color(uiColor: UIColor { $0.userInterfaceStyle == .dark ? UIColor(red: 133 / 255, green: 178 / 255, blue: 1, alpha: 0.2) : UIColor(red: 19 / 255, green: 82 / 255, blue: 196 / 255, alpha: 0.14) })
     /// Summenfeld der Kasse, Ziffern weiß
     static let board = color(0x0C3474, dark: 0x133A78)
     static let boardMuted = color(0xC5D3EA, dark: 0xC5D3EA)
     static let boardBad = color(0xFFB4AE, dark: 0xFFC4BF)
-    /// Sachliches Grau für Flächen, Weiß für Inhalte: Blau bleibt den Dingen vorbehalten, die man antippt
-    static let page = color(0xEEF0F3, dark: 0x0E1116)
-    static let panel = color(0xFFFFFF, dark: 0x171B21)
-    /// Leisten und stille Flächen
-    static let strip = color(0xF4F6F8, dark: 0x20252D)
-    static let field = color(0xFFFFFF, dark: 0x11151A)
-    static let line = color(0xD5DAE1, dark: 0x303742)
+    static let page = color(0xEEF2F6, dark: 0x0B121C)
+    /// Liste unter der Karte auf „Heute“
+    static let bright = color(0xF4F7FA, dark: 0x0B121C)
+    static let panel = color(0xFFFFFF, dark: 0x17212E)
+    /// Stille Flächen und der zweite Knopf einer Leiste
+    static let strip = color(0xF4F7FA, dark: 0x1D2938)
+    static let quiet = color(0xE2E6EB, dark: 0x2A3646)
+    static let field = color(0xFFFFFF, dark: 0x111A25)
+    static let line = color(0xDCE3EA, dark: 0x2A3646)
     /// Rand von Eingaben: deutlicher als die Trennlinien
-    static let edge = color(0x7D8796, dark: 0x6B7686)
+    static let edge = color(0x8293A6, dark: 0x7D8DA1)
     static let alarm = color(0xFCEBEA, dark: 0x3A1A1C)
-    static let ink = color(0x17202C, dark: 0xF0F2F5)
-    static let muted = color(0x535E6D, dark: 0xA9B2BF)
+    static let ink = color(0x0B1B30, dark: 0xF0F4F9)
+    /// Zweite Schrift auf Glas
+    static let soft = color(0x22364F, dark: 0xD2DCE8)
+    static let muted = color(0x4A5D73, dark: 0xA9B7C7)
+    /// Fläche hinter der Kamera
+    static let camera = color(0x16202C, dark: 0x0B1119)
 
     static let accent = color(0x1352C4, dark: 0x85B2FF)
+    static let pin = color(0x1352C4, dark: 0x1F5FD0)
     static let fill = Tone.primary.fill
     static let good = color(0x0F7A43, dark: 0x4FCF8A)
     static let bad = color(0xB3261E, dark: 0xF28B85)

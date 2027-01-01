@@ -26,61 +26,51 @@ extension ScanHit {
     }
 }
 
-/// Ausgangspunkt für alles mit einem Code: scannen, das Objekt öffnen, dort weiterarbeiten.
-struct ScanHubView: View {
+/// Teile, Lager, Werkstatt und Laden; dazu die Eingabe einer Nummer von Hand oder mit dem Handscanner
+struct PartsView: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.horizontalSizeClass) private var width
     @State private var manual = ""
-    @State private var isScanning = false
     @State private var isWorking = false
     @State private var isTakingIn = false
-    @Environment(\.horizontalSizeClass) private var width
     @State private var hits: [ScanHit] = []
     @State private var recent: [ScanHit] = []
     @Binding var opened: Route?
 
     var body: some View {
         let may = { (p: String) in model.workspace?.snapshot.may(p) == true }
-        Page {
+        Page(isWide: true) {
             Card {
-                Button(L("scan.action"), icon: "qrcode.viewfinder") { isScanning = true }.prominent().controlSize(.large)
                 CodeField(text: $manual) { text in if let code = ScannedCode(text) { Task { await open(code) } } }
                 if isWorking { ProgressView().accessibilityLabel(L("state.loading")) }
             } footer: { Text(L("scan.hint")) }
-            if hits.count > 1 { Card(L("scan.hits")) { rows(hits) } }
-            if may("repair.read") {
-                // In voller Breite hat der Laden einen eigenen Reiter
-                if width != .regular { Card { RouteLink(.counter) { Label(L("counter.title"), icon: "storefront") } } footer: { Text(L("counter.hint")) } }
-                Card(L("shop.title")) {
-                    RouteLink(.repairs) { Label(L("shop.repairs"), icon: "stethoscope") }
-                    if may("repair.write") {
-                        Button(L("shop.takeIn"), icon: "tray.and.arrow.down") { isTakingIn = true }.act(.primary, .solid)
-                        RouteLink(.batch) { Label(L("shop.batch"), icon: "barcode.viewfinder") }
-                    }
-                }
-            }
-            if may("ci.internal") { Card(L("inventory.title")) { RouteLink(.counts) { Label(L("inventory.counts"), icon: "checklist") } } }
+            if hits.count > 1 { Card(L("scan.hits")) { HitRows(hits: hits) } }
             if may("stock.read") {
                 Card(L("stock.title")) {
+                    RouteLink(.vanStock) { Label(L("van.title"), icon: "box.truck") }
                     RouteLink(.stock) { Label(L("stock.search"), icon: "shippingbox") }
                     if may("stock.write") { RouteLink(.pickings) { Label(L("pick.title"), icon: "cart") } }
                     RouteLink(.stockCounts(nil)) { Label(L("stock.counts"), icon: "list.number") }
                 }
             }
-            if !recent.isEmpty { Card(L("scan.recent")) { rows(recent) } }
+            if may("repair.read") {
+                Card(L("shop.title")) {
+                    RouteLink(.repairs) { Label(L("shop.repairs"), icon: "stethoscope") }
+                    if may("repair.write") {
+                        RouteLink(.batch) { Label(L("shop.batch"), icon: "barcode.viewfinder") }
+                        Button(L("shop.takeIn"), icon: "tray.and.arrow.down") { isTakingIn = true }.act(.primary, .solid).controlSize(.large)
+                    }
+                }
+                // In voller Breite hat der Laden einen eigenen Bereich
+                if width != .regular { Card { RouteLink(.counter) { Label(L("counter.title"), icon: "storefront") } } footer: { Text(L("counter.hint")) } }
+            }
+            if may("ci.internal") { Card(L("inventory.title")) { RouteLink(.counts) { Label(L("inventory.counts"), icon: "checklist") } } }
+            if !recent.isEmpty { Card(L("scan.recent")) { HitRows(hits: recent) } }
         }
-        .screen(L("tab.scan"))
-        .navigationDestination(item: $opened) { RouteView(route: $0) }
-        .sheet(isPresented: $isScanning) { ScannerView { code in Task { await open(code) } } }
+        .screen(L("tab.parts"))
         .sheet(isPresented: $isTakingIn) { RepairIntakeView { opened = .repair($0) } }
     }
 
-    private func rows(_ hits: [ScanHit]) -> some View {
-        ForEach(hits) { hit in
-            RouteLink(hit.route) {
-                Label { VStack(alignment: .leading) { Text(hit.name.isEmpty ? L("hit.\(hit.kind.rawValue)") : hit.name); Text([L("hit.\(hit.kind.rawValue)"), hit.number].filter { !$0.isEmpty }.joined(separator: " · ")).font(.nx(.caption)).foregroundStyle(Theme.muted) } } icon: { Symbol(hit.symbol) }
-            }
-        }
-    }
     private func open(_ code: ScannedCode) async {
         isWorking = true
         defer { isWorking = false }
@@ -90,6 +80,20 @@ struct ScanHubView: View {
             opened = hits[0].route
             if !hits[0].number.isEmpty { recent = Array((hits + recent.filter { $0.id != hits[0].id }).prefix(8)) }
         } else if found?.isEmpty == true { model.notice = .key("scan.nothing") }
+    }
+}
+
+/// Treffer zu einem Code; ohne `open` führt jede Zeile selbst weiter
+struct HitRows: View {
+    let hits: [ScanHit]
+    var open: (@MainActor (Route) -> Void)?
+    var body: some View {
+        ForEach(hits) { hit in
+            if let open { Button { open(hit.route) } label: { label(hit) }.buttonStyle(RowStyle()) } else { RouteLink(hit.route) { label(hit) } }
+        }
+    }
+    private func label(_ hit: ScanHit) -> some View {
+        Label { VStack(alignment: .leading) { Text(hit.name.isEmpty ? L("hit.\(hit.kind.rawValue)") : hit.name); Text([L("hit.\(hit.kind.rawValue)"), hit.number].filter { !$0.isEmpty }.joined(separator: " · ")).font(.nx(.footnote)).foregroundStyle(Theme.muted) } } icon: { Symbol(hit.symbol) }
     }
 }
 

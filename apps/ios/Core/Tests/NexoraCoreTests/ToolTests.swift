@@ -98,6 +98,7 @@ import Testing
         #expect(copy.pausedSeconds == 900)
         // Zurückgestellte Uhr: keine negative Zeit
         #expect(copy.worked(at: start) == 3000)
+        #expect(copy.startedAt == copy.segmentStartedAt.addingTimeInterval(-TimeInterval(copy.workedSeconds + copy.pausedSeconds)))
         #expect(!copy.looksForgotten(at: start.addingTimeInterval(9 * 3600)))
         #expect(copy.looksForgotten(at: start.addingTimeInterval(12 * 3600)))
         #expect(RunningTimer.applying(command(.stop, 80), createdID: "x", to: timer) == nil)

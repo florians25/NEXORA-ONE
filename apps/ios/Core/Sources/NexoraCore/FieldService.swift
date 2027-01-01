@@ -49,6 +49,12 @@ extension Workspace {
         let today = day(of: now)
         return snapshot.appointments.filter { $0.status == "planned" && day(of: $0.startsAt) == today && $0.endsAt > now && order($0.orderId).map { !$0.status.isSettled } == true }.sorted { ($0.startsAt, $0.id) < ($1.startsAt, $1.id) }
     }
+    /// Einsätze für die Startseite: was heute noch bevorsteht. Ist jeder Termin schon vorbei, bleiben die von heute stehen, deren Auftrag noch offen ist.
+    public func dayPlan(at now: Date) -> [Appointment] {
+        let ahead = visitsAhead(at: now), today = day(of: now)
+        guard ahead.isEmpty else { return ahead }
+        return snapshot.appointments.filter { $0.status == "planned" && day(of: $0.startsAt) == today && order($0.orderId).map { !$0.status.isSettled } == true }.sorted { ($0.startsAt, $0.id) < ($1.startsAt, $1.id) }
+    }
     /// Anschriften der noch ausstehenden Einsätze; zwei Termine am selben Ort sind ein Halt
     public func stops(at now: Date) -> [String] {
         visitsAhead(at: now).compactMap { order($0.orderId)?.site?.address }.filter { !$0.isEmpty }.reduce(into: []) { if $0.last != $1 { $0.append($1) } }

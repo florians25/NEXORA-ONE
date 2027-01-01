@@ -231,6 +231,7 @@ private struct PickingScanView: View {
             .screen(L("pick.progress", picking.complete, picking.delivery?.items.count ?? 0), leading: .none) { DoneButton() }
             .scanFeedback(picking.lines)
         }
+        .environment(\.tabSpace, 0)
     }
 }
 

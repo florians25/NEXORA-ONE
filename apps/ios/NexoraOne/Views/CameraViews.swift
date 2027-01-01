@@ -18,6 +18,7 @@ struct ScannerView: View {
             }
             .screen(L("scan.action"), leading: .cancel)
         }
+        .environment(\.tabSpace, 0)
     }
 }
 
@@ -57,13 +58,15 @@ struct CodeField: View {
     }
 }
 
-private struct CodeScanner: UIViewControllerRepresentable {
+struct CodeScanner: UIViewControllerRepresentable {
     let isContinuous: Bool
+    /// Rahmen und Hinweise des Systems
+    var showsGuides = true
     let onText: @MainActor (String) -> Void
 
     func makeCoordinator() -> Coordinator { Coordinator(isContinuous, onText) }
     func makeUIViewController(context: Context) -> DataScannerViewController {
-        let scanner = DataScannerViewController(recognizedDataTypes: [.barcode()], qualityLevel: .balanced, recognizesMultipleItems: false, isHighlightingEnabled: true)
+        let scanner = DataScannerViewController(recognizedDataTypes: [.barcode()], qualityLevel: .balanced, recognizesMultipleItems: false, isGuidanceEnabled: showsGuides, isHighlightingEnabled: showsGuides)
         scanner.delegate = context.coordinator
         return scanner
     }

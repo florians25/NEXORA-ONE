@@ -17,7 +17,7 @@ struct StageTrack: View {
             ForEach(names.indices, id: \.self) { index in
                 let isNow = index == current
                 VStack(alignment: .leading, spacing: 4) {
-                    Rectangle().fill(index < current ? Tone.neutral.fill : isNow ? (isWaiting ? Theme.wait : Theme.accent) : Theme.line).frame(height: 3)
+                    Capsule().fill(index < current ? Tone.neutral.fill : isNow ? (isWaiting ? Theme.wait : Theme.accent) : Theme.line).frame(height: 4)
                     if !typeSize.isAccessibilitySize {
                         Text(names[index]).font(.nx(fixed: 11, isNow ? .semibold : .regular)).foregroundStyle(isNow ? Theme.ink : Theme.muted).lineLimit(1).minimumScaleFactor(0.75)
                     }
@@ -25,8 +25,7 @@ struct StageTrack: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
-        .padding(.horizontal, 12).padding(.top, 10).padding(.bottom, 6)
-        .background(Theme.panel)
+        .padding(.horizontal, 20).padding(.top, 12).padding(.bottom, 6)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(L("stage.of", min(current + 1, names.count), names.count, status))
     }
@@ -54,10 +53,8 @@ struct DocumentPage<Value: Hashable, Track: View, Keys: View, Head: View, Dock: 
             track
             Group(subviews: keys) { list in if !list.isEmpty { FunctionBar { ForEach(list) { $0 } } } }
             if isSplit {
-                Theme.line.frame(height: 1)
                 HStack(spacing: 0) {
-                    VStack(spacing: 0) { Page { head }; actions }.frame(width: 350)
-                    Theme.line.frame(width: 1)
+                    VStack(spacing: 0) { Page { head }; actions }.frame(width: 366)
                     VStack(spacing: 0) { sections; Page { content }.id(selection) }
                 }
             } else {
@@ -70,7 +67,7 @@ struct DocumentPage<Value: Hashable, Track: View, Keys: View, Head: View, Dock: 
                 actions
             }
         }
-        .background(Theme.panel)
+        .background(Theme.page)
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
         // Beim Schreiben gehört der Platz dem Text
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in isTyping = true }
@@ -83,10 +80,10 @@ struct DocumentPage<Value: Hashable, Track: View, Keys: View, Head: View, Dock: 
                 if !rows.isEmpty {
                     VStack(spacing: 8) { ForEach(rows) { $0 } }
                         .kitStyles()
-                        .padding(.horizontal, 12).padding(.vertical, 8)
+                        .padding(8)
                         .frame(maxWidth: .infinity)
-                        .background(Theme.panel)
-                        .overlay(alignment: .top) { Theme.line.frame(height: 1) }
+                        .glass(Theme.panelCorner)
+                        .padding(.horizontal, Theme.gap).padding(.top, 4).padding(.bottom, 8)
                 }
             }
         }

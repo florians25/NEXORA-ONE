@@ -81,6 +81,7 @@ private struct EstimateProductView: View {
                 .screen(L("material.search"), leading: .cancel)
 
         }
+        .environment(\.tabSpace, 0)
     }
 }
 

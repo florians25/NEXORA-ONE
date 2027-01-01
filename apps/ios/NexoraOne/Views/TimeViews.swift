@@ -40,7 +40,30 @@ struct TimerCard: View {
     private func act(_ action: TimerCommand.Action) { Task { await model.perform { w, now in try w.timer(action, at: now) } } }
 }
 
-/// Laufender Timer als Leiste, auf allen Bereichen außer „Mein Tag“
+/// Gelaufene Zeit mit einer kleinen Zeile darüber
+struct RunningClock: View {
+    let timer: RunningTimer
+    let caption: String
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(caption).font(.nx(.footnote)).foregroundStyle(Theme.soft).lineLimit(1)
+            TimelineView(.periodic(from: .now, by: 1)) { context in Text(TimeText.clock(timer.worked(at: context.date), showsSeconds: true)).font(.nx(.title2, .bold)).tracking(-0.44).monospacedDigit().foregroundStyle(timer.paused ? Theme.wait : Theme.ink) }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+/// Pause und Weiter auf einer schwebenden Leiste
+struct PauseKey: View {
+    @Environment(AppModel.self) private var model
+    let timer: RunningTimer
+    var body: some View {
+        Button { Task { await model.perform { w, now in try w.timer(timer.paused ? .resume : .pause, at: now) } } } label: { Symbol(timer.paused ? "play.fill" : "pause.fill", size: 22) }
+            .dockAct(.raised).accessibilityLabel(L(timer.paused ? "timer.resume" : "timer.doPause"))
+    }
+}
+
+/// Laufender Timer als schwebende Leiste, überall außer auf der Seite des Auftrags selbst
 struct TimerBar: View {
     @Environment(AppModel.self) private var model
     let timer: RunningTimer
@@ -48,26 +71,16 @@ struct TimerBar: View {
     let onStop: @MainActor () -> Void
 
     var body: some View {
-        HStack(spacing: 8) {
+        Dock {
             Button(action: onOpen) {
-                HStack(spacing: 10) {
-                    Symbol(timer.paused ? "pause.circle" : timer.kind == .travel ? "car" : "wrench.adjustable").foregroundStyle(timer.paused ? Theme.wait : Theme.good)
-                    TimelineView(.periodic(from: .now, by: 1)) { context in Text(TimeText.clock(timer.worked(at: context.date), showsSeconds: true)).font(.nx(.headline)).monospacedDigit() }
-                    if let title { Text(title).font(.nx(.caption)).foregroundStyle(Theme.muted).lineLimit(1) }
-                    Spacer(minLength: 0)
-                }
-                .foregroundStyle(Theme.ink).frame(minHeight: 44).contentShape(Rectangle())
+                RunningClock(timer: timer, caption: [timer.paused ? L("timer.paused") : timer.kind == .travel ? L("timer.travel") : nil, title].compactMap { $0 }.joined(separator: ", ")).frame(minHeight: 44).contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .accessibilityElement(children: .combine)
-            .accessibilityHint(L("tab.today"))
-            Button { Task { await model.perform { w, now in try w.timer(timer.paused ? .resume : .pause, at: now) } } } label: { Symbol(timer.paused ? "play.fill" : "pause.fill") }
-                .actInline(timer.paused ? .good : .wait, .solid).accessibilityLabel(L(timer.paused ? "timer.resume" : "timer.doPause"))
-            Button(action: onStop) { Symbol("stop.fill") }.actInline(.bad, .solid).accessibilityLabel(L("timer.stop"))
+            .accessibilityHint(L("visit.open"))
+            PauseKey(timer: timer)
+            Button(L("timer.stop"), action: onStop).dockAct(.solid(.bad))
         }
-        .padding(.horizontal, 12).padding(.vertical, 5)
-        .background(Theme.panel).overlay(alignment: .top) { Theme.line.frame(height: 1) }
-        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
     }
     private var title: String? { model.workspace?.order(timer.orderId)?.title ?? model.workspace?.ticket(timer.taskId)?.title }
 }

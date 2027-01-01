@@ -6,7 +6,7 @@ import XCTest
         var app = try launch()
         signIn(app)
         // Die Zählung beginnt mit Verbindung, danach liegt ihre Liste auf dem Gerät
-        open(tab: "Scannen", in: app)
+        open(tab: "Teile", in: app)
         scan("FZG-01", in: app)
         press("Neue Zählung", in: app)
         confirm("Beginnen", in: app)
@@ -15,8 +15,8 @@ import XCTest
         app.terminate()
 
         app = try launch(["-unplugged", "YES"])
-        XCTAssertTrue(app.header("Mein Tag").waitForExistence(timeout: 45))
-        open(tab: "Scannen", in: app)
+        XCTAssertTrue(app.header("Heute").waitForExistence(timeout: 45))
+        open(tab: "Teile", in: app)
         scan("NT10-20931", in: app)
         XCTAssertTrue(app.staticTexts["Tablet Backstube"].firstMatch.waitForExistence(timeout: 20))
         press("Diagnose beginnen", in: app)
@@ -72,11 +72,11 @@ import XCTest
 
         // Neustart mit Verbindung: Alles geht an den Server, auch die Zählung
         app = try launch()
-        XCTAssertTrue(app.header("Mein Tag").waitForExistence(timeout: 45))
-        open(tab: "Mehr", in: app)
+        XCTAssertTrue(app.header("Heute").waitForExistence(timeout: 45))
+        open(tab: "Profil", in: app)
         XCTAssertTrue(text("Alles übertragen", in: app).waitForExistence(timeout: 90))
         shoot("84-uebertragen")
-        open(tab: "Scannen", in: app)
+        open(tab: "Teile", in: app)
         scan("OFF-4711", in: app)
         // Die Annahme hat auch eine Geräteakte angelegt: Der Code trifft beides
         let hit = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Barcodescanner Theke' AND label CONTAINS 'Reparatur'")).firstMatch

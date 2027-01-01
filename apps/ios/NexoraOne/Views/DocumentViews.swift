@@ -133,22 +133,22 @@ struct SignatureSection: View {
     let hint: String
     var body: some View {
         Card {
-            SignaturePad(strokes: $signature.strokes, size: $signature.size).frame(height: 180)
+            SignaturePad(strokes: $signature.strokes, size: $signature.size).frame(height: 172)
             if !signature.strokes.isEmpty { Button(L("report.clear")) { signature.strokes = [] }.act(.bad) }
         } header: { Text(L("report.signature")) } footer: { Text(hint) }
     }
 }
 
-private struct SignaturePad: View {
+struct SignaturePad: View {
     @Binding var strokes: [[CGPoint]]
     @Binding var size: CGSize
     @State private var isDrawing = false
 
     var body: some View {
         GeometryReader { geometry in
-            Canvas { context, _ in context.stroke(SignatureImage.path(strokes), with: .color(.black), style: StrokeStyle(lineWidth: 2.5, lineCap: .round, lineJoin: .round)) }
+            Canvas { context, _ in context.stroke(SignatureImage.path(strokes), with: .color(Color(uiColor: SignatureImage.ink)), style: StrokeStyle(lineWidth: 3, lineCap: .round, lineJoin: .round)) }
                 .background(Color.white)
-                .overlay(alignment: .bottom) { Rectangle().fill(Color.gray.opacity(0.5)).frame(height: 1).padding(24).allowsHitTesting(false) }
+                .overlay(alignment: .bottom) { Rectangle().fill(Color(red: 130 / 255, green: 147 / 255, blue: 166 / 255)).frame(height: 1).padding(.horizontal, 24).padding(.bottom, 44).allowsHitTesting(false) }
                 .contentShape(Rectangle())
                 .highPriorityGesture(drawing)
                 .onAppear { size = geometry.size }
@@ -173,6 +173,8 @@ private struct SignaturePad: View {
 }
 
 enum SignatureImage {
+    /// Tinte, auf dem Bildschirm wie im Nachweis
+    static let ink = UIColor(red: 11 / 255, green: 45 / 255, blue: 94 / 255, alpha: 1)
     static func path(_ strokes: [[CGPoint]]) -> Path {
         var path = Path()
         for stroke in strokes {
@@ -191,9 +193,9 @@ enum SignatureImage {
         return UIGraphicsImageRenderer(size: size, format: format).pngData { context in
             UIColor.white.setFill()
             context.fill(CGRect(origin: .zero, size: size))
-            UIColor.black.setStroke()
+            ink.setStroke()
             let line = UIBezierPath(cgPath: path(strokes).cgPath)
-            line.lineWidth = 2.5
+            line.lineWidth = 3
             line.lineCapStyle = .round
             line.lineJoinStyle = .round
             line.stroke()

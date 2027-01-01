@@ -25,29 +25,41 @@ enum Tone: Hashable, Sendable {
     }
 }
 
-/// Knopf der App: gefüllt für den nächsten Schritt, umrandet für alles daneben
+/// Knopf der App: gefüllt für den nächsten Schritt, still für alles daneben
 struct ActionStyle: ButtonStyle {
     enum Look { case solid, soft }
     @Environment(\.isEnabled) private var isEnabled
     @Environment(\.controlSize) private var size
+    @Environment(\.colorSchemeContrast) private var contrast
     var tone = Tone.primary
     @Environment(\.fillsRow) private var fillsRow
     var look = Look.soft
     var isWide = true
 
     func makeBody(configuration: Configuration) -> some View {
-        let tone = configuration.role == .destructive ? .bad : tone, isLarge = size == .large
+        let tone = configuration.role == .destructive ? .bad : tone, isLarge = size == .large, isSolid = look == .solid && isEnabled
+        let shape = RoundedRectangle(cornerRadius: Theme.corner, style: .continuous)
         configuration.label
             .labelStyle(.compact)
             .font(.nx(isLarge ? .headline : .subheadline, .semibold))
             .multilineTextAlignment(.center)
             .foregroundStyle(!isEnabled ? Theme.muted : look == .solid ? Color.white : tone.ink)
             .padding(.horizontal, 12).padding(.vertical, isLarge ? 12 : 9)
-            .frame(maxWidth: isWide ? .infinity : nil, minHeight: isLarge ? 52 : 44, maxHeight: fillsRow ? .infinity : nil)
-            .background(!isEnabled ? Theme.strip : look == .solid ? tone.fill : Theme.panel, in: .rect(cornerRadius: Theme.corner))
-            .overlay { RoundedRectangle(cornerRadius: Theme.corner).strokeBorder(isEnabled ? Theme.edge : Theme.line, lineWidth: look == .solid && isEnabled ? 0 : 1) }
-            .overlay { if configuration.isPressed { RoundedRectangle(cornerRadius: Theme.corner).fill(Color.black.opacity(0.18)) } }
+            .frame(maxWidth: isWide ? .infinity : nil, minHeight: isLarge ? 50 : 44, maxHeight: fillsRow ? .infinity : nil)
+            .background(isSolid ? tone.fill : Theme.quiet.opacity(isEnabled ? 1 : 0.6), in: shape)
+            // Lichtkante oben wie auf Glas
+            .overlay { if isSolid { TopLight(corner: Theme.corner) } }
+            .overlay { if contrast == .increased { shape.strokeBorder(isSolid ? Theme.ink : Theme.edge, lineWidth: 1) } }
+            .overlay { if configuration.isPressed { shape.fill(Color.black.opacity(0.18)) } }
             .contentShape(Rectangle())
+    }
+}
+/// Heller Strich an der Oberkante eines gefüllten Knopfs
+struct TopLight: View {
+    let corner: CGFloat
+    var body: some View {
+        RoundedRectangle(cornerRadius: corner, style: .continuous).strokeBorder(Color.white.opacity(0.45), lineWidth: 1)
+            .mask(alignment: .top) { Rectangle().frame(height: corner / 2) }.allowsHitTesting(false).accessibilityHidden(true)
     }
 }
 
@@ -57,30 +69,30 @@ struct RowStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         HStack(spacing: 10) {
             configuration.label.frame(maxWidth: .infinity, alignment: .leading)
-            if showsArrow { Symbol("chevron.right", size: 16).foregroundStyle(Theme.muted) }
+            if showsArrow { Symbol("chevron.right", size: 15).foregroundStyle(Theme.muted) }
         }
         .foregroundStyle(Theme.ink)
         .frame(minHeight: 28)
         .contentShape(Rectangle())
-        .background { if configuration.isPressed { Theme.accent.opacity(0.14).padding(.horizontal, -12).padding(.vertical, -9) } }
+        .background { if configuration.isPressed { Theme.accent.opacity(0.1).padding(.horizontal, -16).padding(.vertical, -11) } }
     }
 }
 
-/// Knopf in der Kopfzeile: weiß ausgefüllt, was abschließt, sonst nur Schrift oder Symbol
+/// Knopf im Kopf einer Seite: Glas, oder blau gefüllt, was abschließt
 struct HeaderButtonStyle: ButtonStyle {
     @Environment(\.isEnabled) private var isEnabled
     var tone: Tone?
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .font(.nx(.subheadline, .semibold))
-            .lineLimit(1).minimumScaleFactor(0.8)
-            .foregroundStyle(tone == nil || tone == .bad ? Color.white : Theme.color(0x0C3474, dark: 0x0C3474))
-            .padding(.horizontal, tone == nil ? 8 : 14)
-            .frame(minWidth: 44, minHeight: 40)
-            .background(tone == nil ? Color.clear : tone == .bad ? Tone.bad.fill : Color.white, in: .rect(cornerRadius: Theme.corner))
-            .opacity(isEnabled ? 1 : 0.55)
-            .opacity(configuration.isPressed ? 0.7 : 1)
-            .contentShape(Rectangle())
+        if let tone {
+            configuration.label
+                .font(.nx(.subheadline, .semibold)).lineLimit(1).minimumScaleFactor(0.8)
+                .foregroundStyle(Color.white.opacity(isEnabled ? 1 : 0.75))
+                .padding(.horizontal, 16).frame(minWidth: Theme.button, minHeight: Theme.button)
+                .background(isEnabled ? tone.fill : Theme.edge, in: .rect(cornerRadius: Theme.corner, style: .continuous))
+                .overlay { if isEnabled { TopLight(corner: Theme.corner) } }
+                .opacity(configuration.isPressed ? 0.7 : 1)
+                .contentShape(Rectangle())
+        } else { GlassFace(label: configuration.label, isPressed: configuration.isPressed, ink: Theme.accent) }
     }
 }
 
@@ -143,9 +155,9 @@ private struct Ask<Actions: View, Message: View>: ViewModifier {
                 .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
             }
             .scrollBounceBehavior(.basedOnSize)
-            .background(Theme.panel)
+            .background(Theme.page)
             .presentationDetents([.height(height + 8)])
-            .presentationCornerRadius(10)
+            .presentationCornerRadius(Theme.panelCorner)
         }
     }
 }
@@ -176,12 +188,18 @@ struct IconStyle: ButtonStyle {
         configuration.label
             .foregroundStyle(isEnabled ? tone.ink : Theme.muted.opacity(0.6))
             .frame(minWidth: 44, minHeight: 44)
-            .background(configuration.isPressed ? Theme.marked : Theme.panel, in: .rect(cornerRadius: Theme.corner))
-            .overlay { RoundedRectangle(cornerRadius: Theme.corner).strokeBorder(isEnabled ? Theme.edge : Theme.line, lineWidth: 1) }
+            .background(configuration.isPressed ? Theme.marked : Theme.quiet.opacity(isEnabled ? 1 : 0.5), in: .rect(cornerRadius: Theme.corner, style: .continuous))
             .contentShape(Rectangle())
     }
 }
 extension View { func iconAct(_ tone: Tone = .primary) -> some View { buttonStyle(IconStyle(tone: tone)) } }
+
+/// Quadratischer weißer Knopf mit blauem Symbol auf einer Glasplatte
+struct RaisedIconStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label.foregroundStyle(Theme.accent).frame(width: 50, height: 50).raised().opacity(configuration.isPressed ? 0.7 : 1).contentShape(Rectangle())
+    }
+}
 
 /// Verweis in einer Liste
 struct PushLink<Destination: View, Label: View>: View {

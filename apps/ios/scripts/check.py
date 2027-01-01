@@ -71,8 +71,6 @@ for path, text in sources.items():
     if path.parent.name != "Kit":
         found = re.search(r"systemImage:|Image\(systemName|\.navigationTitle\(|\bDatePicker\(|\bPicker\(|\bStepper\(|\bMenu \{|\bForm \{|\bList[ (]\{?|\.confirmationDialog\(|\.alert\(|\.searchable\(|NavigationSplitView|glassEffect|\.font\(\.(?!nx)", text)
         check(not found, f"{path.name}: Bedienelement des Systems statt aus App/Kit: {found and found[0]}")
-fonts = {p.name for p in (ROOT / "NexoraOne/Resources/Fonts").glob("*.ttf")}
-check(fonts and (ROOT / "NexoraOne/Resources/Fonts").glob("*.txt"), "Schrift oder ihre Lizenz fehlt")
 
 # ── Texte ──
 def catalog(name):

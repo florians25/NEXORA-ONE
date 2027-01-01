@@ -22,9 +22,9 @@ jobs:
           - { id: werkstatt, device: iPhone 17 Pro, os: macos-26, appearance: light, tests: "-only-testing:NexoraOneUITests/ShopUITests -only-testing:NexoraOneUITests/PickingUITests" }
           - { id: erfassung, device: iPhone 17 Pro, os: macos-26, appearance: light, tests: "-only-testing:NexoraOneUITests/CaptureUITests" }
           - { id: annahme, device: iPhone 17 Pro, os: macos-26, appearance: light, tests: "-only-testing:NexoraOneUITests/DeskUITests" }
-          - { id: ipad-dunkel, device: iPad Pro 11-inch (M5), os: macos-26, appearance: dark, tests: "-only-testing:NexoraOneUITests/TourUITests" }
+          - { id: ipad-dunkel, device: iPad Pro 11-inch (M5), os: macos-26, appearance: dark, tests: "-only-testing:NexoraOneUITests/TourUITests -only-testing:NexoraOneUITests/DayUITests" }
           # Ohne Liquid Glass: gleicher Bau auf dem Vorgängersystem
-          - { id: ios18, device: iPhone 16 Pro, os: macos-15, xcode: /Applications/Xcode_26.3.app, system: iOS-18-, appearance: light, tests: "-only-testing:NexoraOneUITests/TourUITests -only-testing:NexoraOneUITests/PickingUITests" }
+          - { id: ios18, device: iPhone 16 Pro, os: macos-15, xcode: /Applications/Xcode_26.3.app, system: iOS-18-, appearance: light, tests: "-only-testing:NexoraOneUITests/TourUITests -only-testing:NexoraOneUITests/PickingUITests -only-testing:NexoraOneUITests/DayUITests" }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 100
     env:

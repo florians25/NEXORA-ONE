@@ -4,6 +4,7 @@ import SwiftUI
 struct MoreView: View {
     @Environment(AppModel.self) private var model
     @Environment(AppLock.self) private var lock
+    @AppStorage("map.today") private var showsMap = true
     @State private var asksForSignOut = false
     private let push = PushCenter.shared
 
@@ -26,6 +27,7 @@ struct MoreView: View {
             Card {
                 Toggle(L("settings.push"), isOn: Binding(get: { push.state == .on }, set: { value in Task { if value { await push.enable() } else { await push.disable() } } }))
             } footer: { Text(L(push.state == .denied ? "push.denied" : push.state == .unavailable ? "push.unavailable" : "settings.pushHint")) }
+            Card { Toggle(L("settings.map"), isOn: $showsMap) } footer: { Text(L("settings.mapHint")) }
             Card {
                 LabeledContent(L("settings.version"), value: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "")
                 Button(L("signOut.action"), role: .destructive) { asksForSignOut = true }.act(.bad)

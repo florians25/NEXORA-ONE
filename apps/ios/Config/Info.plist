@@ -40,6 +40,8 @@
 	<string>Face ID entsperrt die App, wenn Sie die App-Sperre eingeschaltet haben.</string>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>Damit druckt die App Bons auf einem Bondrucker in Ihrem Netz.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>Der Standort dient auf der Startseite als Beginn der Route zu Ihren Einsätzen. Er geht dafür an den Kartendienst von Apple, nicht an Nexora One.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>
@@ -57,10 +59,6 @@
 			</array>
 		</dict>
 	</dict>
-	<key>UIStatusBarStyle</key>
-	<string>UIStatusBarStyleLightContent</string>
-	<key>UIViewControllerBasedStatusBarAppearance</key>
-	<false/>
 	<key>UILaunchScreen</key>
 	<dict/>
 	<key>UISupportedInterfaceOrientations</key>

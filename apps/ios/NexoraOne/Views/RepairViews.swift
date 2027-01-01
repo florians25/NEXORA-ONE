@@ -126,7 +126,7 @@ struct RepairView: View {
                 case .history: history(r)
                 }
             }
-            .screen(r.number.isEmpty ? L("hit.repair") : r.number, detail: [L("hit.repair"), r.partnerName].filter { !$0.isEmpty }.joined(separator: " · ")) { if open { Button(L("scan.action"), icon: "qrcode.viewfinder") { isScanning = true } } }
+            .screen(r.number.isEmpty ? L("hit.repair") : r.number, detail: [L("hit.repair"), r.partnerName].filter { !$0.isEmpty }.joined(separator: " · "), look: .document) { if open { Button(L("scan.action"), icon: "qrcode.viewfinder") { isScanning = true } } }
             .sheet(isPresented: $isScanning) { ScannerView { code in Task { await scanned(code, r) } } }
             .sheet(item: $sheet) { sheet in
                 switch sheet {

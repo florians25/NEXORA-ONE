@@ -5,7 +5,7 @@ import XCTest
     func testPickAndHandOver() throws {
         let app = try launch()
         signIn(app)
-        open(tab: "Scannen", in: app)
+        open(tab: "Teile", in: app)
         press("Kommissionierung", in: app)
         let order = app.buttons.matching(NSPredicate(format: "label CONTAINS 'SSD-Aufrüstung'")).firstMatch
         reach(order, in: app)
@@ -55,7 +55,7 @@ import XCTest
         app.terminate()
 
         app = try launch(["-unplugged", "YES"])
-        XCTAssertTrue(app.header("Mein Tag").waitForExistence(timeout: 45))
+        XCTAssertTrue(app.header("Heute").waitForExistence(timeout: 45))
         openDelivery(in: app)
         openScan("Ware scannen", in: app)
         scan("NVPL-40023", in: app)
@@ -67,14 +67,14 @@ import XCTest
         app.terminate()
 
         app = try launch()
-        XCTAssertTrue(app.header("Mein Tag").waitForExistence(timeout: 45))
+        XCTAssertTrue(app.header("Heute").waitForExistence(timeout: 45))
         for _ in 0..<20 where try await office.deliveryStatus(id) != "picked" { pause(2) }
         let status = try await office.deliveryStatus(id)
         XCTAssertEqual(status, "picked")
     }
 
     private func openDelivery(in app: XCUIApplication) {
-        open(tab: "Scannen", in: app)
+        open(tab: "Teile", in: app)
         press("Kommissionierung", in: app)
         let row = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Bäckerei' AND label CONTAINS '350'")).firstMatch
         reach(row, in: app)

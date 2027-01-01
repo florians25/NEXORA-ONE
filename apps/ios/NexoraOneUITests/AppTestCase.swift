@@ -17,7 +17,7 @@ import XCTest
 
     func signIn(_ app: XCUIApplication, as person: String = "technik", showing: Bool = false) {
         // Ein früherer Ablauf kann die Anmeldung hinterlassen haben
-        if !app.buttons["signIn"].waitForExistence(timeout: 20), app.header("Mein Tag").exists { return }
+        if !app.buttons["signIn"].waitForExistence(timeout: 20), app.header("Heute").exists { return }
         if showing { shoot("01-anmeldung") }
         // Auf langsamen Rechnern öffnet sich das Anmeldefenster manchmal nicht oder die Seite bleibt stehen: dann ein zweiter Anlauf
         if !enterCredentials(app, person, showing: showing) {
@@ -28,7 +28,7 @@ import XCTest
             XCTAssertTrue(app.buttons["signIn"].waitForExistence(timeout: 20))
             XCTAssertTrue(enterCredentials(app, person, showing: showing), "Anmeldung kam auch im zweiten Anlauf nicht zustande")
         }
-        XCTAssertTrue(app.header("Mein Tag").waitForExistence(timeout: 120))
+        XCTAssertTrue(app.header("Heute").waitForExistence(timeout: 120))
     }
     /// Füllt die Anmeldeseite des Servers aus; false, wenn sie nicht erscheint oder nicht weiterführt.
     private func enterCredentials(_ app: XCUIApplication, _ person: String, showing: Bool) -> Bool {
@@ -64,7 +64,7 @@ import XCTest
         guard environment["NEXORA_SERVER"] != nil else { return }
         let app = try launch()
         if app.buttons["signIn"].waitForExistence(timeout: 10) { return }
-        open(tab: "Mehr", in: app)
+        open(tab: "Profil", in: app)
         press("Abmelden", thenConfirm: "Abmelden", in: app)
         XCTAssertTrue(app.buttons["signIn"].waitForExistence(timeout: 20))
     }
@@ -74,6 +74,17 @@ import XCTest
         let button = app.buttons["tab.\(name)"].firstMatch
         XCTAssertTrue(button.waitForExistence(timeout: 10), name)
         button.tap()
+    }
+    /// Tickets haben nur auf dem iPad einen eigenen Bereich; auf dem iPhone führt „Heute“ zu ihnen.
+    func openTickets(in app: XCUIApplication) {
+        if app.buttons["tab.Tickets"].exists { return open(tab: "Tickets", in: app) }
+        open(tab: "Heute", in: app)
+        let all = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Alle Tickets'")).firstMatch
+        // Lag über der Startseite noch eine andere, führt der zweite Tipper zu ihr zurück
+        if !app.header("Heute").waitForExistence(timeout: 3) { open(tab: "Heute", in: app) }
+        reach(all, in: app)
+        all.tap()
+        XCTAssertTrue(app.header("Tickets").waitForExistence(timeout: 20))
     }
     /// Bereich eines Belegs
     func open(section name: String, in app: XCUIApplication) {
@@ -190,13 +201,22 @@ import XCTest
     /// Die Kamera gibt es im Simulator nicht: Der Code wird wie von einem Handscanner eingetippt.
     func scan(_ code: String, in app: XCUIApplication) { write(code + "\n", into: "Nummer eingeben", in: app) }
 
-    func sign(in app: XCUIApplication) {
+    func sign(in app: XCUIApplication, clearing clear: String = "Unterschrift löschen") {
         let pad = app.descendants(matching: .any)["signature"].firstMatch
         if app.keyboards.firstMatch.exists { app.swipeUp(velocity: .slow) }
         reach(pad, in: app)
         let path = [(0.15, 0.6), (0.3, 0.25), (0.4, 0.7), (0.55, 0.3), (0.65, 0.65), (0.85, 0.4)].map { pad.coordinate(withNormalizedOffset: CGVector(dx: $0.0, dy: $0.1)) }
         for (from, to) in zip(path, path.dropFirst()) { from.press(forDuration: 0.05, thenDragTo: to) }
-        XCTAssertTrue(app.buttons["Unterschrift löschen"].waitForExistence(timeout: 5), "Es wurde nichts gezeichnet")
+        XCTAssertTrue(app.buttons[clear].waitForExistence(timeout: 5) && app.buttons[clear].isEnabled, "Es wurde nichts gezeichnet")
+    }
+
+    /// Schließt den Auftrag auf dem Blatt „Leistung bestätigen“ ab und wartet, bis es zu ist
+    func finish(in app: XCUIApplication) {
+        let button = app.otherElements["dock"].buttons["Abschließen"].firstMatch
+        XCTAssertTrue(button.waitForExistence(timeout: 10) && button.isEnabled, "Abschließen ist gesperrt")
+        button.tap()
+        XCTAssertTrue(app.header("Leistung bestätigen").waitForNonExistence(timeout: 60), "Abschluss blieb offen")
+        pause(1)
     }
 
     /// Bei einem Fehlschlag zeigen Bild und Elementbaum, woran es lag.
@@ -220,14 +240,15 @@ import XCTest
     /// Blättert, bis das Element antippbar ist: erst nach unten, dann nach oben.
     func reach(_ element: XCUIElement, in app: XCUIApplication) {
         _ = element.waitForExistence(timeout: 5)
-        for step in 0..<16 where !(element.exists && element.isHittable && !isBehindTabs(element, in: app) && !isBehindFloatingAction(element, in: app) && !isBehindKeyboard(element, in: app)) {
-            step < 8 ? app.swipeUp(velocity: .slow) : app.swipeDown(velocity: .slow)
+        for step in 0..<16 where !(element.exists && element.isHittable && !isBehindTabs(element, in: app) && !isBehindFloatingAction(element, in: app) && !isBehindHeader(element, in: app) && !isBehindKeyboard(element, in: app)) {
+            let isAbove = element.exists && element.isHittable && isBehindHeader(element, in: app)
+            step < 8 && !isAbove ? app.swipeUp(velocity: .slow) : app.swipeDown(velocity: .slow)
             pause(0.6) // Ein Tipper in die auslaufende Bewegung hält sie nur an
         }
         // Die Reiterleiste klappt beim Blättern ein und wieder aus: erst danach steht fest, was unter ihr liegt
         pause(0.4)
         if element.exists, isBehindTabs(element, in: app) { app.swipeUp(velocity: .slow); pause(0.6) }
-        let isFree = element.exists && element.isHittable && !isBehindFloatingAction(element, in: app)
+        let isFree = element.exists && element.isHittable && !isBehindTabs(element, in: app) && !isBehindFloatingAction(element, in: app)
         // Asynchrone Tests laufen nach einem Fehlschlag weiter; das Bild vom Ende zeigt dann schon etwas anderes
         if !isFree { shoot("98-nicht-erreichbar-" + name.filter { $0.isLetter || $0.isNumber }) }
         XCTAssertTrue(isFree, "Nicht erreichbar: \(element)")
@@ -246,8 +267,17 @@ import XCTest
 
     /// Blättert ein Element gerade hinter die Leiste der Bereiche, trifft der Tipper sie statt das Element.
     private func isBehindTabs(_ element: XCUIElement, in app: XCUIApplication) -> Bool {
-        let bar = app.otherElements["tabs"].firstMatch
-        return !element.identifier.hasPrefix("tab.") && bar.exists && bar.frame.contains(CGPoint(x: element.frame.midX, y: element.frame.midY))
+        // Die Leiste mit der Zeit schwebt ebenso über dem Inhalt
+        !element.identifier.hasPrefix("tab.") && ["tabs", "dock"].contains { covers(app.otherElements[$0].firstMatch, element) }
+    }
+    /// Auch der Kopf schwebt über dem Inhalt und verschluckt dort den Tipper.
+    private func isBehindHeader(_ element: XCUIElement, in app: XCUIApplication) -> Bool {
+        app.otherElements.matching(NSPredicate(format: "identifier BEGINSWITH 'header.'")).allElementsBoundByIndex.contains { covers($0, element) }
+    }
+    /// Liegt die Mitte des Elements unter der Leiste, ohne selbst zu ihr zu gehören?
+    private func covers(_ bar: XCUIElement, _ element: XCUIElement) -> Bool {
+        guard bar.exists, bar.frame.insetBy(dx: 0, dy: -4).contains(CGPoint(x: element.frame.midX, y: element.frame.midY)) else { return false }
+        return !bar.descendants(matching: element.elementType).matching(NSPredicate(format: "label == %@", element.label)).firstMatch.exists
     }
 
     func write(_ text: String, into label: String, in app: XCUIApplication) {
@@ -330,6 +360,23 @@ extension XCUIApplication {
         let id = try await (call("GET", "/api/v1/cash/vouchers").json["value"] as? [[String: Any]])?.first?["id"] as? String
         let lines = try await call("GET", "/api/v1/cash/vouchers/\(try XCTUnwrap(id))/print").json["lines"] as? [[String: Any]]
         return try XCTUnwrap(lines?.compactMap { ($0["barcode"] as? [String: Any])?["text"] as? String }.first)
+    }
+    /// Aufträge mit Terminen ab dem nächsten halben Stundentakt für die Technik. Die Anschriften sind bekannte Plätze, damit der Kartendienst sie findet.
+    func planDay(_ visits: [(title: String, type: String, street: String, postalCode: String, place: String)]) async throws {
+        let people = try await call("GET", "/api/v1/users").json["value"] as? [[String: Any]]
+        let technician = try XCTUnwrap(people?.first { ($0["email"] as? String)?.hasPrefix("technik@") == true }?["id"] as? String)
+        let iso = ISO8601DateFormatter()
+        // Gegen Mitternacht rücken die Termine zusammen, damit alle noch in den Tag passen
+        let now = Date(), end = Calendar.current.startOfDay(for: now).addingTimeInterval(86_400), step = min(7200, end.timeIntervalSince(now) / Double(visits.count + 1))
+        for (index, visit) in visits.enumerated() {
+            let partner = try await call("POST", "/odata/v4/BusinessPartners", ["Name": visit.place, "IsCustomer": true, "Phone": "+49 30 5550\(190 + index)", "Kind": "company"]).json["ID"] as? String
+            let site = try await call("POST", "/odata/v4/Sites", ["PartnerID": try XCTUnwrap(partner), "Name": "2. Obergeschoss", "Street": visit.street, "PostalCode": visit.postalCode, "City": "Berlin", "Country": "DE"]).json["ID"] as? String
+            let order = try await call("POST", "/odata/v4/ServiceOrders", ["PartnerID": try XCTUnwrap(partner), "SiteID": try XCTUnwrap(site), "Type": visit.type, "Title": visit.title, "PlannedMinutes": 90]).json["ID"] as? String
+            let id = try XCTUnwrap(order)
+            if index == 0 { for task in ["Ausleuchtung messen", "Access Point montieren", "In die Verwaltung einbinden", "Abnahme mit dem Kunden"] { _ = try await call("POST", "/odata/v4/ServiceOrderItems", ["OrderID": id, "Title": task, "Required": false]) } }
+            let start = now.addingTimeInterval(step * (Double(index) + 0.25))
+            _ = try await call("POST", "/api/v1/service-orders/\(id)/appointments", ["startsAt": iso.string(from: start), "endsAt": iso.string(from: start.addingTimeInterval(min(5400, step * 0.6))), "technicianIds": [technician], "overrideReason": "Testlauf"])
+        }
     }
     func read(_ id: String) async throws -> [String: Any] { try await call("GET", "/api/v1/repairs/\(id)").json }
     func change(_ id: String, _ fields: [String: String]) async throws {

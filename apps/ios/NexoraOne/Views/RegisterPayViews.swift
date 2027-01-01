@@ -70,6 +70,7 @@ struct CashPayWindow: View {
             .screen(L(invoice == nil ? "cash.pay" : "cash.payInvoice"), leading: .close { if !isBooking { cancel() } })
 
         }
+        .environment(\.tabSpace, 0)
         .interactiveDismissDisabled()
         // Eigenes Blatt: Was der Scanner tippt, darf nie als „Gegeben“ ankommen
         .sheet(isPresented: $isRedeeming) { VoucherRedeemView { await redeem($0) } }
@@ -374,6 +375,7 @@ struct CashDoneWindow: View {
             .kitStyles()
             .screen(L("cash.receipt", String(receipt.number)), leading: .none)
         }
+        .environment(\.tabSpace, 0)
         .interactiveDismissDisabled()
         .sheet(isPresented: $isMailing) { CashMailView(receipt: receipt) { mailed = $0 } }
         .fullScreenCover(isPresented: $isShowing) {

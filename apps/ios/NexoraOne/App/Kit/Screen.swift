@@ -12,49 +12,94 @@ enum Leading {
     case close(@MainActor () -> Void)
 }
 
+/// Aussehen des Seitenkopfs
+enum ScreenLook {
+    /// Glas über dem Inhalt
+    case glass
+    /// Dunkelblau mit Ringen, für Belege
+    case document
+}
+
 private struct Screen<Actions: View>: ViewModifier {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.isPresented) private var isPresented
     @Environment(\.verticalSizeClass) private var height
+    @Environment(\.tabSpace) private var tabSpace
     @Environment(AppModel.self) private var model: AppModel?
     let title: String
     let detail: String
     let leading: Leading
+    let look: ScreenLook
     let actions: Actions
 
     func body(content: Content) -> some View {
-        VStack(spacing: 0) {
-            header
-            Theme.line.frame(height: 1)
-            if let notice = model?.notice { NoticeStrip(notice: notice) }
-            content.frame(maxWidth: .infinity, maxHeight: .infinity)
-        }
-        .background(Theme.page)
-        .background(SwipeBack())
-        .toolbar(.hidden, for: .navigationBar, .tabBar)
+        content.frame(maxWidth: .infinity, maxHeight: .infinity)
+            // Platz für die schwebende Leiste der Bereiche
+            .safeAreaInset(edge: .bottom, spacing: 0) { Color.clear.frame(height: tabSpace).accessibilityHidden(true) }
+            .safeAreaInset(edge: .top, spacing: 0) {
+                VStack(spacing: 0) {
+                    header
+                    if let notice = model?.notice { NoticeStrip(notice: notice) }
+                }
+            }
+            .background(Theme.page)
+            .background(SwipeBack())
+            .toolbar(.hidden, for: .navigationBar, .tabBar)
+            .statusBar(isLight: look == .document)
     }
 
     private var header: some View {
         HStack(spacing: 10) {
-            switch leading {
-            case .back: if isPresented { Button { dismiss() } label: { Symbol("chevron.left") }.buttonStyle(HeaderButtonStyle()).accessibilityLabel(L("action.back")).accessibilityIdentifier("back") }
-            case .none: EmptyView()
-            case .cancel: Button(L("action.cancel")) { model?.notice = nil; dismiss() }.buttonStyle(HeaderButtonStyle())
-            case .close(let close): Button(L("action.cancel")) { close() }.buttonStyle(HeaderButtonStyle())
+            Group {
+                switch leading {
+                case .back: if isPresented { BackButton { dismiss() } }
+                case .none: EmptyView()
+                case .cancel: Button(L("action.cancel")) { model?.notice = nil; dismiss() }.buttonStyle(HeaderButtonStyle())
+                case .close(let close): Button(L("action.cancel")) { close() }.buttonStyle(HeaderButtonStyle())
+                }
             }
-            VStack(alignment: .leading, spacing: 0) {
-                Text(title).font(.nx(.title3, .semibold)).monospacedDigit().lineLimit(2).minimumScaleFactor(0.8).accessibilityAddTraits(.isHeader)
-                if !detail.isEmpty { Text(detail).font(.nx(.caption)).foregroundStyle(Theme.titleMuted).lineLimit(1) }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            HStack(spacing: 8) { actions }.labelStyle(HeaderLabelStyle()).buttonStyle(HeaderButtonStyle()).dynamicTypeSize(...DynamicTypeSize.xxxLarge).layoutPriority(1)
+            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+            HeaderTitle(title: title, detail: detail, isPlain: look == .document)
+            HStack(spacing: 10) { actions }.labelStyle(HeaderLabelStyle()).buttonStyle(GlassButtonStyle()).dynamicTypeSize(...DynamicTypeSize.xxxLarge).layoutPriority(1)
         }
-        .foregroundStyle(Theme.title)
-        .padding(.horizontal, 12).padding(.vertical, height == .compact ? 3 : 5)
-        .frame(minHeight: 48)
-        .background { Theme.head.ignoresSafeArea(edges: [.top, .horizontal]) }
+        .environment(\.glassTone, look == .document ? .dark : .light)
+        .padding(.horizontal, Theme.gap).padding(.top, height == .compact ? 4 : 2).padding(.bottom, look == .document ? 12 : 8)
+        .background {
+            if look == .document { Rings(right: 60, top: 64).ignoresSafeArea(edges: [.top, .horizontal]) }
+            else { StatusBarShade() }
+        }
         .accessibilityElement(children: .contain).accessibilityIdentifier("header.\(title)")
     }
+}
+
+/// Zurück, als Glasknopf
+struct BackButton: View {
+    let action: @MainActor () -> Void
+    var body: some View { Button(action: action) { Symbol("chevron.left") }.buttonStyle(GlassButtonStyle()).accessibilityLabel(L("action.back")).accessibilityIdentifier("back") }
+}
+
+/// Titel mit Zusatz auf einer Glasplatte; im dunkelblauen Kopf steht er frei.
+private struct HeaderTitle: View {
+    let title: String, detail: String
+    var isPlain = false
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(title).font(.nx(.title3, .bold)).tracking(-0.4).monospacedDigit().lineLimit(2).minimumScaleFactor(0.75).foregroundStyle(isPlain ? Theme.title : Theme.ink).accessibilityAddTraits(.isHeader)
+            if !detail.isEmpty { Text(detail).font(.nx(.footnote)).foregroundStyle(isPlain ? Theme.titleMuted : Theme.soft).lineLimit(1) }
+        }
+        .padding(.horizontal, isPlain ? 4 : 16).padding(.vertical, 5).frame(minHeight: Theme.button)
+        .modifier(OptionalGlass(isOn: !isPlain))
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+    private struct OptionalGlass: ViewModifier {
+        let isOn: Bool
+        func body(content: Content) -> some View { if isOn { content.glass(14) } else { content } }
+    }
+}
+
+/// Hält Uhrzeit und Empfang lesbar, wenn Inhalte darunter durchlaufen
+struct StatusBarShade: View {
+    var body: some View { VStack(spacing: 0) { Color.clear.frame(height: 0).background(Theme.page.opacity(0.88), ignoresSafeAreaEdges: .top); Spacer(minLength: 0) } }
 }
 
 /// Meldung unter der Kopfzeile, auch in geöffneten Blättern
@@ -68,19 +113,21 @@ struct NoticeStrip: View {
             Button { model.notice = nil } label: { Symbol("xmark", size: 18).foregroundStyle(Theme.ink).padding(8).contentShape(Rectangle()) }.buttonStyle(.plain).accessibilityLabel(L("action.dismiss"))
         }
         .padding(.leading, 14).padding(.trailing, 6).padding(.vertical, 6)
-        .background(Theme.alarm).overlay(alignment: .bottom) { Theme.bad.frame(height: 1) }
+        .background(Theme.alarm, in: .rect(cornerRadius: Theme.corner, style: .continuous))
+        .overlay { RoundedRectangle(cornerRadius: Theme.corner, style: .continuous).strokeBorder(Theme.bad, lineWidth: 1).allowsHitTesting(false) }
+        .padding(.horizontal, Theme.gap).padding(.vertical, 6)
         .onAppear { UIAccessibility.post(notification: .announcement, argument: notice.text) }
     }
 }
 
 extension View {
     /// Eigene Kopfzeile der App. Knöpfe in `actions` erscheinen als Symbol mit vorgelesener Bezeichnung.
-    func screen(_ title: String, detail: String = "", leading: Leading = .back, @ViewBuilder actions: () -> some View = { EmptyView() }) -> some View { modifier(Screen(title: title, detail: detail, leading: leading, actions: actions())) }
+    func screen(_ title: String, detail: String = "", leading: Leading = .back, look: ScreenLook = .glass, @ViewBuilder actions: () -> some View = { EmptyView() }) -> some View { modifier(Screen(title: title, detail: detail, leading: leading, look: look, actions: actions())) }
 
     /// Suchfeld über einer Liste
     func search(_ text: Binding<String>, prompt: String) -> some View {
         VStack(spacing: 0) {
-            SearchField(text: text, prompt: prompt).padding(.horizontal, 12).padding(.vertical, 8).background(Theme.panel).overlay(alignment: .bottom) { Theme.line.frame(height: 1) }
+            SearchField(text: text, prompt: prompt).padding(.horizontal, Theme.gap).padding(.vertical, 6)
             self
         }
     }
@@ -93,7 +140,8 @@ extension View {
         bottomBar {
             if isShown {
                 Button(title, icon: icon, action: action).buttonStyle(ActionStyle(tone: .good, look: .solid)).controlSize(.large).accessibilityIdentifier("floatingAction")
-                    .padding(.horizontal, 12).padding(.vertical, 8).background(Theme.panel).overlay(alignment: .top) { Theme.line.frame(height: 1) }
+                    .shadow(color: .black.opacity(0.18), radius: 12, y: 6)
+                    .padding(.horizontal, Theme.gap).padding(.vertical, 8)
             }
         }
     }
@@ -130,36 +178,38 @@ private struct SheetActions: ViewModifier {
 
     func body(content: Content) -> some View {
         NavigationStack {
-            VStack(spacing: 0) {
-                HStack(spacing: 12) {
-                    Text(title).font(.nx(.headline, .semibold)).lineLimit(2).minimumScaleFactor(0.8).frame(maxWidth: .infinity, alignment: .leading).accessibilityAddTraits(.isHeader)
-                    Button(L("action.cancel")) { model.notice = nil; dismiss() }.buttonStyle(HeaderButtonStyle()).layoutPriority(1).dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-                    Button(confirm) {
-                        isRunning = true
-                        Task { await action(); isRunning = false }
+            // Lange Formulare: Blättern gibt den Platz der Tastatur frei
+            content.scrollDismissesKeyboard(.immediately).frame(maxWidth: .infinity, maxHeight: .infinity)
+                .safeAreaInset(edge: .top, spacing: 0) {
+                    VStack(spacing: 0) {
+                        HStack(spacing: 10) {
+                            Text(title).font(.nx(.title3, .bold)).tracking(-0.4).lineLimit(2).minimumScaleFactor(0.7).frame(maxWidth: .infinity, alignment: .leading).accessibilityAddTraits(.isHeader)
+                            Button(L("action.cancel")) { model.notice = nil; dismiss() }.buttonStyle(HeaderButtonStyle()).layoutPriority(1).dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                            Button(confirm) {
+                                isRunning = true
+                                Task { await action(); isRunning = false }
+                            }
+                            .buttonStyle(HeaderButtonStyle(tone: tone)).disabled(isRunning || isBusy || !isValid).layoutPriority(1).dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                        }
+                        .foregroundStyle(Theme.ink)
+                        .padding(.horizontal, Theme.gap).padding(.top, 14).padding(.bottom, 8)
+                        .background { Theme.page.opacity(0.94).ignoresSafeArea(edges: [.top, .horizontal]) }
+                        .dynamicTypeSize(...DynamicTypeSize.accessibility2)
+                        .accessibilityElement(children: .contain).accessibilityIdentifier("header.\(title)")
+                        if let notice = model.notice { NoticeStrip(notice: notice) }
                     }
-                    .buttonStyle(HeaderButtonStyle(tone: tone)).disabled(isRunning || isBusy || !isValid).layoutPriority(1).dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                 }
-                .foregroundStyle(Theme.title)
-                .padding(.horizontal, 12).padding(.vertical, 8)
-                .background { Theme.head.ignoresSafeArea(edges: [.top, .horizontal]) }
-                .dynamicTypeSize(...DynamicTypeSize.accessibility2)
-                .accessibilityElement(children: .contain).accessibilityIdentifier("header.\(title)")
-                Theme.line.frame(height: 1)
-                if let notice = model.notice { NoticeStrip(notice: notice) }
-                // Lange Formulare: Blättern gibt den Platz der Tastatur frei
-                content.scrollDismissesKeyboard(.immediately).frame(maxWidth: .infinity, maxHeight: .infinity)
-            }
-            .background(Theme.page)
-            .toolbar(.hidden, for: .navigationBar)
+                .background(Theme.page)
+                .toolbar(.hidden, for: .navigationBar)
         }
+        .environment(\.tabSpace, 0)
         .interactiveDismissDisabled(isRunning)
-        .presentationCornerRadius(10)
+        .presentationCornerRadius(Theme.panelCorner)
     }
 }
 
 /// Ohne Kopfzeile des Systems schaltet iOS auch das Wischen vom Rand ab. Hier kommt es zurück.
-private struct SwipeBack: UIViewControllerRepresentable {
+struct SwipeBack: UIViewControllerRepresentable {
     func makeUIViewController(context: Context) -> UIViewController { Holder() }
     func updateUIViewController(_ controller: UIViewController, context: Context) {}
 

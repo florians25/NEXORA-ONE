@@ -346,6 +346,7 @@ private struct CollectView: View {
                 .screen(L("counter.action.handOver"), leading: .cancel)
 
             }
+            .environment(\.tabSpace, 0)
         }
     }
     /// Fehlt noch etwas, etwa die Rückgabe eines Leihgeräts, führt der Weg zur Reparatur, die es nennt.

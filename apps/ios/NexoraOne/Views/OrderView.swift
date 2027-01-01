@@ -1,93 +1,282 @@
 import NexoraCore
 import SwiftUI
 
+/// Ein Auftrag auf einer Seite: dunkelblauer Kopf, darunter Aufgaben, Material und alles Weitere. Zeit und Abschluss schweben unten.
 struct OrderView: View {
     private enum Sheet: Identifiable, Hashable {
-        case startTimer, manualTime, material, position, photo, receipt, asset, notify, followUp, status(OrderStatus), item(ObjectID)
+        case startTimer, stopTimer(ObjectID), manualTime, material, giveBack(ObjectID), position, photo, receipt, asset, notify, followUp, status(OrderStatus), item(ObjectID)
         var id: Self { self }
     }
     @Environment(AppModel.self) private var model
+    @Environment(Shell.self) private var shell: Shell?
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.isPresented) private var isPresented
+    @Environment(\.tabSpace) private var tabSpace
     @State private var sheet: Sheet?
+    @State private var isFinishing = false
+    @State private var showsReport = false
     @State private var newItem = ""
-    @State private var returning: MaterialMovement?
-    @State private var section = Section.data
-    private enum Section: Hashable { case data, work, material, photos, finish }
+    @State private var width: CGFloat = 0
+    @State private var isScrolled = false
+    @State private var isTyping = false
     let id: ObjectID
 
     var body: some View {
-        if let order = model.workspace?.order(id) {
-            DocumentPage(selection: $section, first: .data, tabs: [(.data, L("section.data")), (.work, L("section.work")), (.material, L("order.material")), (.photos, L("order.photos")), (.finish, L("order.finish"))]) {
-                if let stage = order.status.stage {
-                    StageTrack(names: [OrderStatus.new, .scheduled, .inProgress, .completed, .closed].map { L("order.status.\($0.rawValue)") }, current: stage, status: L("order.status.\(order.status.rawValue)"), isWaiting: order.status == .onHold)
+        if let order = model.workspace?.order(id) { page(order) }
+        else { EmptyNote(L("order.unknown"), icon: "wrench.adjustable", text: L("order.unknownText")).screen(L("device.kind.order")) }
+    }
+
+    private func page(_ order: Order) -> some View {
+        ZStack(alignment: .top) {
+            ScrollView {
+                VStack(spacing: 0) {
+                    title(order)
+                    content(order)
+                        .frame(maxWidth: .infinity).padding(.horizontal, Theme.gap).padding(.top, 16).padding(.bottom, 20)
+                        .background(Theme.page, in: .rect(topLeadingRadius: Theme.barCorner, topTrailingRadius: Theme.barCorner, style: .continuous))
+                        .padding(.top, -34)
                 }
-            } keys: { if isOpen(order) { keys(order) } } head: { header(order); place(order) } dock: { dock(order) } content: {
-                switch section {
-                case .data: road(order); pending(order); links(order); assets(order); OrderNotes(order: order)
-                case .work: time(order); checklist(order)
-                case .material: material(order); positions(order)
-                case .photos: photos(order)
-                case .finish: finish(order)
-                }
+                .background(Theme.page)
+                .kitStyles()
             }
+            // Beim Ziehen nach unten setzt sich der Kopf fort
+            .background { VStack(spacing: 0) { Theme.head; Theme.page }.ignoresSafeArea() }
+            .ignoresSafeArea(edges: .top)
+            .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y + $0.contentInsets.top > 190 } action: { _, new in withAnimation(.easeOut(duration: 0.15)) { isScrolled = new } }
+            .scrollDismissesKeyboard(.interactively)
+            .safeAreaInset(edge: .bottom, spacing: 0) { Color.clear.frame(height: isTyping ? 0 : tabSpace + 78).accessibilityHidden(true) }
             .refreshable { await model.sync() }
-            .screen(order.number.isEmpty ? L("order.new") : order.number, detail: [L("device.kind.order"), model.workspace?.partner(order.partnerId)?.name ?? ""].filter { !$0.isEmpty }.joined(separator: " · "))
-            .sheet(item: $sheet) { sheet in
-                switch sheet {
-                case .startTimer: StartTimerView(order: order.id)
-                case .manualTime: ManualTimeView(order: order.id)
-                case .material: MaterialView(order: order)
-                case .position: PositionView(order: order.id)
-                case .photo: PhotoCaptureView(asksForPhase: model.workspace?.snapshot.may("order.write") == true) { title, jpeg, _, phase in await model.addPhoto(.order, id: order.id, title: title, jpeg: jpeg, phase: phase) }
-                case .receipt: ReceiptCaptureView(order: order.id)
-                case .asset: LinkAssetView(order: order)
-                case .notify: NotifyView(order: order)
-                case .followUp: FollowUpView(order: order)
-                case .status(let status): OrderStatusView(order: order, status: status)
-                case .item(let itemID): if let item = order.items.first(where: { $0.id == model.workspace?.resolve(itemID) }) { ItemView(order: order.id, item: item) }
-                }
+            VStack(spacing: 6) {
+                keys(order)
+                if let notice = model.notice { NoticeStrip(notice: notice) }
             }
-            .sheet(item: $returning) { ReturnView(order: order.id, movement: $0) }
-        } else {
-            EmptyNote(L("order.unknown"), icon: "wrench.adjustable", text: L("order.unknownText")).screen(L("device.kind.order"))
+            .background { if isScrolled { StatusBarShade() } }
+            if !isTyping {
+                dock(order).frame(maxWidth: 560).padding(.horizontal, Theme.gap).padding(.bottom, tabSpace + 2).frame(maxHeight: .infinity, alignment: .bottom)
+            }
+        }
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+        .toolbar(.hidden, for: .navigationBar, .tabBar)
+        .background(SwipeBack())
+        .statusBar(isLight: !isScrolled)
+        .onAppear { shell?.order = order.id }
+        .onChange(of: order.id) { _, new in shell?.order = new }
+        .onDisappear { if shell?.order == order.id { shell?.order = nil } }
+        // Beim Schreiben gehört der Platz dem Text
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in isTyping = true }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in isTyping = false }
+        .navigationDestination(isPresented: $showsReport) { ReportView(orderID: order.id) }
+        .fullScreenCover(isPresented: $isFinishing) { FinishView(order: order).environment(\.tabSpace, 0) }
+        .sheet(item: $sheet) { sheet in
+            switch sheet {
+            case .startTimer: StartTimerView(order: order.id)
+            case .stopTimer(let id): StopTimerView(timerID: id)
+            case .manualTime: ManualTimeView(order: order.id)
+            case .material: MaterialView(order: order)
+            case .giveBack(let id): if let movement = order.material.first(where: { $0.id == id }) { ReturnView(order: order.id, movement: movement) }
+            case .position: PositionView(order: order.id)
+            case .photo: PhotoCaptureView(asksForPhase: may("order.write")) { title, jpeg, _, phase in await model.addPhoto(.order, id: order.id, title: title, jpeg: jpeg, phase: phase) }
+            case .receipt: ReceiptCaptureView(order: order.id)
+            case .asset: LinkAssetView(order: order)
+            case .notify: NotifyView(order: order)
+            case .followUp: FollowUpView(order: order)
+            case .status(let status): OrderStatusView(order: order, status: status)
+            case .item(let itemID): if let item = order.items.first(where: { $0.id == model.workspace?.resolve(itemID) }) { ItemView(order: order.id, item: item) }
+            }
         }
     }
 
     private func isOpen(_ order: Order) -> Bool { !order.status.isSettled }
+    private func may(_ permission: String) -> Bool { model.workspace?.snapshot.may(permission) == true }
+    private func timer(_ order: Order) -> RunningTimer? { model.workspace?.snapshot.timer.flatMap { $0.orderId == order.id ? $0 : nil } }
 
-    /// Häufigste Handgriffe, aus jedem Bereich erreichbar
-    @ViewBuilder private func keys(_ order: Order) -> some View {
-        if model.workspace?.snapshot.may("stock.write") == true { Button(L("order.material"), icon: "shippingbox") { sheet = .material }.function() }
-        Button(L("do.photo"), icon: "camera") { sheet = .photo }.function(.scan)
-        if model.workspace?.snapshot.may("receipt.submit") == true { Button(L("do.receipt"), icon: "doc.text.viewfinder") { sheet = .receipt }.function(.paper) }
-        Button(L("do.time"), icon: "calendar.badge.clock") { sheet = .manualTime }.function(.neutral)
+    // Kopf
+    private func title(_ order: Order) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text([order.number.isEmpty ? L("order.new") : L("order.numbered", order.number), L("order.type.\(order.type)"), [.onHold, .completed, .closed, .cancelled].contains(order.status) ? L("order.status.\(order.status.rawValue)") : nil].compactMap { $0 }.joined(separator: ", "))
+                .font(.nx(.subheadline)).foregroundStyle(Theme.titleMuted)
+            Text(order.title).bigTitle(25).foregroundStyle(.white).accessibilityAddTraits(.isHeader).padding(.top, 3).padding(.bottom, 4)
+            Text([model.workspace?.partner(order.partnerId)?.name, order.site?.name].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: ", ")).font(.nx(.subheadline)).foregroundStyle(Theme.color(0xE6F0FC, dark: 0xDCE8F8))
+        }
+        .fixedSize(horizontal: false, vertical: true)
+        .padding(.horizontal, 20).padding(.top, 118).padding(.bottom, 52)
+        .frame(maxWidth: .infinity, minHeight: 286, alignment: .topLeading)
+        .background { Rings(right: 60, top: 70) }
+        .accessibilityElement(children: .contain)
+    }
+    private func keys(_ order: Order) -> some View {
+        HStack(spacing: 10) {
+            if isPresented { BackButton { dismiss() } }
+            Spacer(minLength: 0)
+            if let url = Links.phone(model.workspace?.phone(for: order) ?? "") { Link(destination: url) { Symbol("phone") }.buttonStyle(GlassButtonStyle()).accessibilityLabel(L("visit.callCustomer")) }
+            ActionMenu(title: L("order.more")) { more(order) } label: { Symbol("ellipsis.circle") }.buttonStyle(GlassButtonStyle()).accessibilityLabel(L("order.more"))
+        }
+        .environment(\.glassTone, isScrolled ? .light : .dark)
+        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+        .padding(.horizontal, Theme.gap).padding(.top, 2).padding(.bottom, 6)
+        .accessibilityElement(children: .contain).accessibilityIdentifier("header.\(order.number.isEmpty ? L("order.new") : order.number)")
+    }
+    /// Seltenere Handgriffe und die übrigen Status
+    @ViewBuilder private func more(_ order: Order) -> some View {
+        Button(L("photo.camera"), icon: "camera") { sheet = .photo }
+        if may("receipt.submit") { Button(L("capture.receipt"), icon: "doc.text.viewfinder") { sheet = .receipt } }
+        if isOpen(order), may("order.write") { Button(L("visit.notify"), icon: "paperplane") { sheet = .notify } }
+        if may("order.write"), !Reference.isPending(order.id) { Button(L("followUp.action"), icon: "plus.square.on.square") { sheet = .followUp } }
+        ForEach(order.transitions.filter { $0 != .completed }, id: \.self) { status in
+            Button(L("order.action.\(status.rawValue)"), icon: status.symbol, role: status == .cancelled ? .destructive : nil) { sheet = .status(status) }
+        }
     }
 
-    /// Zeit und nächster Status. Solange niemand arbeitet, ist der Timer das Naheliegende, danach der Abschluss.
+    /// Zeit und Abschluss. Läuft keine Zeit, steht der Timer an ihrer Stelle.
     @ViewBuilder private func dock(_ order: Order) -> some View {
-        let timer = model.workspace?.snapshot.timer.flatMap { $0.orderId == order.id ? $0 : nil }
-        let next = [OrderStatus.completed, .inProgress, .scheduled, .closed].first { order.transitions.contains($0) }
-        let others = order.transitions.filter { $0 != next }, isStart = timer == nil && order.status != .inProgress
-        if isOpen(order) || !order.transitions.isEmpty {
-            HStack(spacing: 8) {
-                if isOpen(order) { TimerKey(timer: timer, isNext: isStart) { sheet = .startTimer } }
-                if let next { Button(L("order.action.\(next.rawValue)"), icon: next.symbol) { sheet = .status(next) }.buttonStyle(ActionStyle(tone: next.tone, look: isOpen(order) && isStart ? .soft : .solid)) } else { Spacer(minLength: 0) }
-                if !others.isEmpty { MoreSteps(title: L("repair.otherStep")) { ForEach(others, id: \.self) { status in Button(L("order.action.\(status.rawValue)"), icon: status.symbol, role: status == .cancelled ? .destructive : nil) { sheet = .status(status) } } } }
+        if isOpen(order) {
+            let timer = timer(order), canFinish = order.transitions.contains(.completed)
+            if let timer {
+                Dock {
+                    RunningClock(timer: timer, caption: timer.paused ? L("timer.paused") : L(timer.kind == .travel ? "timer.travelSince" : "timer.since", Format.time(timer.startedAt))).accessibilityElement(children: .combine)
+                    PauseKey(timer: timer)
+                    if timer.kind == .travel { Button(L("timer.arrived")) { switchKind(order.id, timer) }.dockAct(.solid(.primary)) }
+                    else if canFinish { Button(L("finish.action")) { isFinishing = true }.dockAct(.solid(.primary)) }
+                    else { Button(L("timer.stop")) { sheet = .stopTimer(timer.id) }.dockAct(.solid(.bad)) }
+                }
+            } else if may("time.track") || canFinish {
+                Dock(leading: 8) {
+                    if may("time.track") { Button(L("timer.start"), icon: "play.fill") { sheet = .startTimer }.dockAct(order.status == .inProgress && canFinish ? .quiet : .solid(.primary), isWide: true) }
+                    if canFinish { Button(L("finish.action")) { isFinishing = true }.dockAct(order.status == .inProgress || !may("time.track") ? .solid(.primary) : .quiet, isWide: true) }
+                }
+            }
+        } else if order.status != .cancelled {
+            Dock(leading: 8) { Button(L("report.title"), icon: "doc.text") { showsReport = true }.dockAct(.solid(.primary), isWide: true) }
+        }
+    }
+
+    // Inhalt
+    @ViewBuilder private func content(_ order: Order) -> some View {
+        if width >= 840 {
+            HStack(alignment: .top, spacing: 18) {
+                VStack(spacing: 14) { tasks(order); material(order); positions(order); photos(order); OrderNotes(order: order) }.frame(maxWidth: .infinity)
+                VStack(spacing: 14) { pending(order); facts(order); place(order); time(order); road(order); assets(order); links(order); finish(order) }.frame(width: 366)
+            }
+        } else {
+            VStack(spacing: 14) {
+                tasks(order); material(order); pending(order); facts(order); place(order); time(order)
+                photos(order); positions(order); road(order); assets(order); links(order); OrderNotes(order: order); finish(order)
+            }
+            .frame(maxWidth: 900)
+        }
+    }
+
+    @ViewBuilder private func tasks(_ order: Order) -> some View {
+        Card {
+            ForEach(order.items) { item in
+                HStack(spacing: 13) {
+                    Button { toggle(order.id, item) } label: { TaskBox(state: item.state).contentShape(Rectangle().inset(by: -9)) }
+                        .buttonStyle(PressStyle(dims: false)).disabled(!isOpen(order))
+                        .accessibilityLabel(item.title).accessibilityValue(L("item.\(item.state.rawValue)")).accessibilityHint(L("item.toggle"))
+                    Button { sheet = .item(item.id) } label: {
+                        VStack(alignment: .leading, spacing: 0) {
+                            Text(item.title).font(.nx(.subheadline, .medium)).strikethrough(item.state == .notApplicable).foregroundStyle(item.state == .open ? Theme.ink : Theme.muted)
+                            if item.required, item.state == .open { Text(L("item.required")).font(.nx(.footnote)).foregroundStyle(Theme.wait) }
+                            if !item.result.isEmpty { Text(item.result).font(.nx(.footnote)).foregroundStyle(Theme.muted) }
+                        }
+                        .frame(maxWidth: .infinity, minHeight: 26, alignment: .leading).contentShape(Rectangle().inset(by: -9))
+                    }
+                    .buttonStyle(.plain).disabled(!isOpen(order)).accessibilityHint(L("item.edit"))
+                }
+            }
+            if isOpen(order) { TextField(L("item.new"), text: $newItem).submitLabel(.done).onSubmit { add(order.id) } }
+            else if order.items.isEmpty { Text(L("order.noTasks")).foregroundStyle(Theme.muted) }
+        } header: { Text(order.items.isEmpty ? L("order.checklist") : L("order.checklistProgress", order.doneItems, order.items.count)) }
+    }
+    private func toggle(_ order: ObjectID, _ item: ChecklistItem) {
+        let id = item.id, state: ItemState = item.state == .done ? .open : .done, result = item.result
+        Task { await model.perform { w, now in try w.setItem(order: order, item: id, state: state, result: result, at: now) } }
+    }
+    private func add(_ order: ObjectID) {
+        let title = newItem
+        guard !title.isEmpty else { return }
+        Task { if await model.perform({ w, now in try w.addItem(order: order, title: title, at: now) }) != nil { newItem = "" } }
+    }
+
+
+    @ViewBuilder private func material(_ order: Order) -> some View {
+        if may("stock.read") {
+            let canBook = isOpen(order) && may("stock.write"), back = order.material.filter { $0.returnable > 0 && UUID(uuidString: $0.id) != nil }
+            Card(L("order.material")) {
+                ForEach(order.reservations) { r in MaterialRow(name: r.productName, detail: [r.productNumber, L("material.reserved"), r.location, r.serial], quantity: "\(Quantity.display(r.quantity)) \(r.unit)") }
+                ForEach(order.material) { m in
+                    MaterialRow(name: m.productName, detail: [m.productNumber, m.kind == "issue_service" ? nil : L("material.kind.\(m.kind)"), m.serial, isOwn(m.locationId) ? L("material.fromVan") : m.location], quantity: "\(Quantity.display(m.quantity)) \(m.unit)")
+                }
+                if order.reservations.isEmpty, order.material.isEmpty { Text(L("order.noMaterial")).foregroundStyle(Theme.muted) }
+                if canBook { Button(L("material.take"), icon: "shippingbox") { sheet = .material }.act() }
+                if isOpen(order), !back.isEmpty {
+                    ActionMenu(title: L("material.return")) {
+                        ForEach(back) { m in Button([m.productName, m.serial].compactMap { $0 }.joined(separator: ", ")) { sheet = .giveBack(m.id) } }
+                    } label: { Label(L("material.return"), icon: "shippingbox.and.arrow.backward") }.act()
+                }
             }
         }
     }
+    private func isOwn(_ location: ObjectID?) -> Bool { model.workspace?.snapshot.locations.contains { $0.id == location && $0.own && $0.kind == "vehicle" } == true }
 
-    @ViewBuilder private func header(_ order: Order) -> some View {
+    /// Stand, Termin und Beschreibung
+    @ViewBuilder private func facts(_ order: Order) -> some View {
         let next = model.workspace?.snapshot.appointments.filter { $0.orderId == order.id && $0.endsAt > Date() }.min { $0.startsAt < $1.startsAt }
-        let worked = order.times.reduce(0) { $0 + $1.workSeconds + $1.travelSeconds }
-        DocumentHead(title: order.title) { StatusLabel(order: order.status); PriorityLabel(priority: order.priority) } facts: {
-            LabeledContent(L("order.type"), value: L("order.type.\(order.type)"))
+        Card(L("order.facts")) {
+            LabeledContent(L("order.status")) { StatusLabel(order: order.status) }
+            if order.priority <= 2 { LabeledContent(L("order.priority")) { PriorityLabel(priority: order.priority) } }
             if let next { LabeledContent(L("order.appointment"), value: Format.dateTime(next.startsAt)) }
             if let due = order.dueOn { LabeledContent(L("ticket.due"), value: Format.day(iso: due)) }
             if order.plannedMinutes > 0 { LabeledContent(L("order.planned"), value: TimeText.clock(TimeInterval(order.plannedMinutes * 60))) }
-            LabeledContent(L("order.booked"), value: TimeText.clock(TimeInterval(worked)))
-            if !order.items.isEmpty { LabeledContent(L("order.checklist"), value: "\(order.doneItems) / \(order.items.count)") }
+            if !order.description.isEmpty { Text(order.description).font(.nx(.subheadline)).textSelection(.enabled) }
         }
-        if !order.description.isEmpty { Card(L("capture.description")) { Text(order.description).font(.nx(.subheadline)).textSelection(.enabled) } }
+    }
+
+    @ViewBuilder private func time(_ order: Order) -> some View {
+        Card(L("order.times")) {
+            if let timer = model.workspace?.snapshot.timer, timer.orderId == order.id {
+                Button(L("timer.stop"), icon: "stop.fill") { sheet = .stopTimer(timer.id) }.act(.bad)
+                if !timer.paused {
+                    Button(L(timer.kind == .travel ? "timer.arrive" : "timer.leave"), icon: timer.kind == .travel ? "mappin.and.ellipse" : "car") { switchKind(order.id, timer) }.act(timer.kind == .travel ? .good : .scan)
+                }
+            }
+            if isOpen(order) { Button(L("time.manual"), icon: "calendar.badge.clock") { sheet = .manualTime }.act() }
+            if !order.times.isEmpty { LabeledContent(L("order.booked"), value: TimeText.clock(TimeInterval(order.times.reduce(0) { $0 + $1.workSeconds + $1.travelSeconds }))) }
+            ForEach(order.times) { entry in
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(L("time.summary", TimeText.clock(TimeInterval(entry.workSeconds)), TimeText.clock(TimeInterval(entry.travelSeconds)))).monospacedDigit()
+                    Text([Format.day(iso: entry.day), entry.userName, entry.activity].joined(separator: " · ")).font(.nx(.caption)).foregroundStyle(Theme.muted)
+                    if !entry.description.isEmpty { Text(entry.description).font(.nx(.subheadline)) }
+                }
+                .accessibilityElement(children: .combine)
+            }
+        }
+    }
+    private func switchKind(_ order: ObjectID, _ timer: RunningTimer) {
+        let activity = timer.activityTypeId, kind: TimeKind = timer.kind == .travel ? .work : .travel
+        Task { await model.perform { w, now in try w.startTimer(order: order, activity: activity, kind: kind, at: now) } }
+    }
+
+    @ViewBuilder private func photos(_ order: Order) -> some View {
+        Card(L("order.photos")) {
+            let waiting = (model.workspace?.operations(for: order.id) ?? []).filter(\.isPhoto)
+            if !waiting.isEmpty { Label(L("photo.waiting", waiting.count), icon: "clock.arrow.circlepath").foregroundStyle(Theme.muted) }
+            if !Reference.isPending(order.id), ["order.internal", "document.read"].allSatisfy({ model.workspace?.snapshot.may($0) == true }) {
+                PushLink { OrderPhotosView(orderID: order.id) } label: { Label(L("photo.show"), icon: "photo.on.rectangle") }
+            }
+            Button(L("photo.add"), icon: "camera") { sheet = .photo }.act(.scan, .solid)
+            if model.workspace?.snapshot.may("receipt.submit") == true { Button(L("capture.receipt"), icon: "doc.text.viewfinder") { sheet = .receipt }.act(.paper) }
+        }
+    }
+
+    @ViewBuilder private func positions(_ order: Order) -> some View {
+        Card(L("order.positions")) {
+            if !order.positions.isEmpty { LineHead() }
+            ForEach(Array(order.positions.enumerated()), id: \.element.id) { index, p in
+                Line(index + 1, p.description, detail: "\(L("position.\(p.kind.rawValue)")) · \(Format.day(iso: p.incurredOn))", quantity: "\(Quantity.display(p.quantity)) \(p.unit)")
+            }
+            if isOpen(order) { Button(L("position.add"), icon: "plus") { sheet = .position }.act() }
+        }
     }
 
     /// Kunde, Ansprechpartner und Einsatzort
@@ -140,100 +329,6 @@ struct OrderView: View {
         }
     }
 
-    @ViewBuilder private func time(_ order: Order) -> some View {
-        Card(L("order.times")) {
-            if let timer = model.workspace?.snapshot.timer, timer.orderId == order.id {
-                TimerCard(timer: timer)
-                if !timer.paused {
-                    Button(L(timer.kind == .travel ? "timer.arrive" : "timer.leave"), icon: timer.kind == .travel ? "mappin.and.ellipse" : "car") { switchKind(order.id, timer) }.act(timer.kind == .travel ? .good : .scan)
-                }
-            } else if isOpen(order) { Button(L("timer.start"), icon: "play.fill") { sheet = .startTimer }.act(.good, .solid) }
-            if isOpen(order) { Button(L("time.manual"), icon: "calendar.badge.clock") { sheet = .manualTime }.act() }
-            ForEach(order.times) { entry in
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(L("time.summary", TimeText.clock(TimeInterval(entry.workSeconds)), TimeText.clock(TimeInterval(entry.travelSeconds)))).monospacedDigit()
-                    Text([Format.day(iso: entry.day), entry.userName, entry.activity].joined(separator: " · ")).font(.nx(.caption)).foregroundStyle(Theme.muted)
-                    if !entry.description.isEmpty { Text(entry.description).font(.nx(.subheadline)) }
-                }
-                .accessibilityElement(children: .combine)
-            }
-        }
-    }
-    private func switchKind(_ order: ObjectID, _ timer: RunningTimer) {
-        let activity = timer.activityTypeId, kind: TimeKind = timer.kind == .travel ? .work : .travel
-        Task { await model.perform { w, now in try w.startTimer(order: order, activity: activity, kind: kind, at: now) } }
-    }
-
-    @ViewBuilder private func checklist(_ order: Order) -> some View {
-        Card {
-            ForEach(order.items) { item in
-                HStack(spacing: 12) {
-                    Button { toggle(order.id, item) } label: { Symbol(item.state == .done ? "checkmark.square.fill" : item.state == .notApplicable ? "minus.square" : "square", size: 26).foregroundStyle(item.state == .done ? Theme.accent : Theme.edge).frame(width: 32, height: 44, alignment: .leading).contentShape(Rectangle()) }
-                        .buttonStyle(PressStyle()).disabled(!isOpen(order))
-                        .accessibilityLabel(item.title).accessibilityValue(L("item.\(item.state.rawValue)")).accessibilityHint(L("item.toggle"))
-                    Button { sheet = .item(item.id) } label: {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(item.title).strikethrough(item.state == .notApplicable)
-                            if item.required, item.state == .open { Text(L("item.required")).font(.nx(.caption)).foregroundStyle(Theme.wait) }
-                            if !item.result.isEmpty { Text(item.result).font(.nx(.caption)).foregroundStyle(Theme.muted) }
-                        }
-                        .frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain).disabled(!isOpen(order)).accessibilityHint(L("item.edit"))
-                }
-            }
-            if isOpen(order) { TextField(L("item.new"), text: $newItem).submitLabel(.done).onSubmit { add(order.id) } }
-        } header: { Text(order.items.isEmpty ? L("order.checklist") : L("order.checklistProgress", order.doneItems, order.items.count)) }
-    }
-    private func toggle(_ order: ObjectID, _ item: ChecklistItem) {
-        let id = item.id, state: ItemState = item.state == .done ? .open : .done, result = item.result
-        Task { await model.perform { w, now in try w.setItem(order: order, item: id, state: state, result: result, at: now) } }
-    }
-    private func add(_ order: ObjectID) {
-        let title = newItem
-        guard !title.isEmpty else { return }
-        Task { if await model.perform({ w, now in try w.addItem(order: order, title: title, at: now) }) != nil { newItem = "" } }
-    }
-
-    @ViewBuilder private func material(_ order: Order) -> some View {
-        if model.workspace?.snapshot.may("stock.read") == true {
-            Card(L("order.material")) {
-                if !order.reservations.isEmpty || !order.material.isEmpty { LineHead() }
-                ForEach(Array(order.reservations.enumerated()), id: \.element.id) { index, r in
-                    Line(index + 1, r.productName, detail: [L("material.reserved"), r.location, r.serial].compactMap { $0 }.joined(separator: " · "), quantity: "\(Quantity.display(r.quantity)) \(r.unit)")
-                }
-                ForEach(Array(order.material.enumerated()), id: \.element.id) { index, m in
-                    Line(order.reservations.count + index + 1, m.productName, detail: [L("material.kind.\(m.kind)"), m.serial, m.location].compactMap { $0 }.joined(separator: " · "), quantity: "\(Quantity.display(m.quantity)) \(m.unit)") {
-                        if isOpen(order), m.returnable > 0, UUID(uuidString: m.id) != nil { Button(L("material.return")) { returning = m }.actInline(.neutral) }
-                    }
-                }
-                if isOpen(order), model.workspace?.snapshot.may("stock.write") == true { Button(L("material.take"), icon: "shippingbox") { sheet = .material }.act(.primary, .solid) }
-            }
-        }
-    }
-
-    @ViewBuilder private func photos(_ order: Order) -> some View {
-        Card(L("order.photos")) {
-            let waiting = (model.workspace?.operations(for: order.id) ?? []).filter(\.isPhoto)
-            if !waiting.isEmpty { Label(L("photo.waiting", waiting.count), icon: "clock.arrow.circlepath").foregroundStyle(Theme.muted) }
-            if !Reference.isPending(order.id), ["order.internal", "document.read"].allSatisfy({ model.workspace?.snapshot.may($0) == true }) {
-                PushLink { OrderPhotosView(orderID: order.id) } label: { Label(L("photo.show"), icon: "photo.on.rectangle") }
-            }
-            Button(L("photo.add"), icon: "camera") { sheet = .photo }.act(.scan, .solid)
-            if model.workspace?.snapshot.may("receipt.submit") == true { Button(L("capture.receipt"), icon: "doc.text.viewfinder") { sheet = .receipt }.act(.paper) }
-        }
-    }
-
-    @ViewBuilder private func positions(_ order: Order) -> some View {
-        Card(L("order.positions")) {
-            if !order.positions.isEmpty { LineHead() }
-            ForEach(Array(order.positions.enumerated()), id: \.element.id) { index, p in
-                Line(index + 1, p.description, detail: "\(L("position.\(p.kind.rawValue)")) · \(Format.day(iso: p.incurredOn))", quantity: "\(Quantity.display(p.quantity)) \(p.unit)")
-            }
-            if isOpen(order) { Button(L("position.add"), icon: "plus") { sheet = .position }.act() }
-        }
-    }
-
     @ViewBuilder private func assets(_ order: Order) -> some View {
         let canLink = isOpen(order) && model.workspace?.snapshot.may("order.write") == true
         if canLink || !order.assets.isEmpty {
@@ -247,27 +342,43 @@ struct OrderView: View {
     @ViewBuilder private func finish(_ order: Order) -> some View {
         Card(L("order.finish")) {
             if !order.workSummary.isEmpty { VStack(alignment: .leading, spacing: 3) { FieldTitle(L("order.workSummary")).accessibilityHidden(false); Text(order.workSummary).font(.nx(.subheadline)) } }
-            else { Text(L("order.workSummaryHint")).font(.nx(.subheadline)).foregroundStyle(Theme.muted) }
-        }
-        Card(L("repair.papers")) {
             PushLink { ReportView(orderID: order.id) } label: { Label(L("report.title"), icon: "doc.text") }
-            if model.workspace?.snapshot.may("order.write") == true, !Reference.isPending(order.id) { Button(L("followUp.action"), icon: "plus.square.on.square") { sheet = .followUp }.act() }
         }
     }
 }
 
-extension OrderStatus {
-    /// Abschnitt im Ablauf; storniert hat keinen
-    var stage: Int? {
-        switch self {
-        case .new: 0
-        case .scheduled: 1
-        case .inProgress, .onHold: 2
-        case .completed: 3
-        case .closed: 5
-        case .cancelled: nil
+/// Kästchen einer Aufgabe
+private struct TaskBox: View {
+    let state: ItemState
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: Theme.chipCorner, style: .continuous)
+        ZStack {
+            if state == .open { shape.strokeBorder(Theme.edge, lineWidth: 2) }
+            else { shape.fill(state == .done ? Theme.fill : Theme.edge); Symbol(state == .done ? "checkmark" : "minus", size: 17).foregroundStyle(.white) }
         }
+        .frame(width: 26, height: 26)
     }
+}
+
+/// Artikel mit Nummer und Herkunft, rechts die Menge
+private struct MaterialRow: View {
+    let name: String
+    let detail: [String?]
+    let quantity: String
+    var body: some View {
+        HStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 0) {
+                Text(name).font(.nx(.subheadline, .medium))
+                Text(detail.compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: ", ")).font(.nx(.footnote)).foregroundStyle(Theme.muted)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            Text(quantity).font(.nx(.subheadline, .semibold)).monospacedDigit()
+        }
+        .accessibilityElement(children: .combine)
+    }
+}
+
+extension OrderStatus {
     var tone: Tone {
         switch self {
         case .completed, .closed: .good
@@ -372,23 +483,11 @@ private struct OrderStatusView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     @State private var note = ""
-    @State private var summary: String
-    private let order: Order
-    private let status: OrderStatus
-
-    init(order: Order, status: OrderStatus) {
-        self.order = order
-        self.status = status
-        _summary = State(initialValue: order.workSummary)
-    }
+    let order: Order
+    let status: OrderStatus
 
     var body: some View {
         Page {
-            if status == .completed {
-                Card { Field(L("order.workSummary"), text: $summary, axis: .vertical).lineLimit(4...12) } footer: { Text(L("order.workSummaryHint")) }
-                if order.openRequiredItems > 0 { Card { Label(L("error.checklistOpen", order.openRequiredItems), icon: "exclamationmark.triangle").foregroundStyle(Theme.wait) } }
-                if model.workspace?.snapshot.timer?.orderId == order.id { Card { Label(L("order.timerRunning"), icon: "timer").foregroundStyle(Theme.wait) } }
-            }
             if status == .onHold {
                 Card(L("hold.title")) {
                     ForEach(["absent", "material", "access", "postponed", "clarify"], id: \.self) { reason in
@@ -403,8 +502,8 @@ private struct OrderStatusView: View {
             Card { Field(L("order.statusNote"), text: $note, axis: .vertical).lineLimit(2...6) } footer: { Text(L("order.statusNoteHint")) }
         }
         .sheetActions(L("order.action.\(status.rawValue)")) {
-            let (id, status, note, summary) = (order.id, status, note, summary)
-            if await model.perform({ w, now in try w.setStatus(order: id, to: status, note: note, workSummary: summary, at: now) }) != nil { dismiss() }
+            let (id, status, note) = (order.id, status, note)
+            if await model.perform({ w, now in try w.setStatus(order: id, to: status, note: note, at: now) }) != nil { dismiss() }
         }
     }
 }

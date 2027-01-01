@@ -68,6 +68,23 @@
           }
         }
       }
+    },
+    "NSLocationWhenInUseUsageDescription" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Standort dient auf der Startseite als Beginn der Route zu Ihren Einsätzen. Er geht dafür an den Kartendienst von Apple, nicht an Nexora One."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your location is the start of the route to your jobs on the home page. For this it goes to Apple’s map service, not to Nexora One."
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

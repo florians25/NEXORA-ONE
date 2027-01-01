@@ -17,13 +17,23 @@ struct MaterialView: View {
     @State private var found: [Product] = []
     @State private var isSearching = false
     @State private var isScanning = false
-    let order: Order
+    private let order: Order
+
+    /// `hit`: eben gescannter Artikel, zu dem noch Angaben fehlen
+    init(order: Order, hit: MaterialHit? = nil) {
+        self.order = order
+        guard let hit else { return }
+        _choice = State(initialValue: Picked(productId: hit.product.id, name: hit.product.name, unit: hit.product.unit, tracking: hit.product.tracking))
+        _location = State(initialValue: hit.locationId ?? "")
+        if let serial = hit.serial { _serials = State(initialValue: [serial]) }
+    }
 
     var body: some View {
         Page {
             if let choice { details(choice) } else { selection }
         }
         .sheet(isPresented: $isScanning) { ScannerView { code in Task { await scanned(code) } } }
+        .onAppear { if choice != nil, location.isEmpty { location = model.workspace?.snapshot.locations.first?.id ?? "" } }
         .sheetActions(L("material.take"), isValid: choice != nil && !location.isEmpty) { await save() }
     }
 

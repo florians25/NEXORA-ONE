@@ -5,8 +5,8 @@ import XCTest
     func testRepairFromScanToHandover() throws {
         let app = try launch()
         signIn(app)
-        open(tab: "Scannen", in: app)
-        XCTAssertTrue(app.header("Scannen").waitForExistence(timeout: 45))
+        open(tab: "Teile", in: app)
+        XCTAssertTrue(app.header("Teile").waitForExistence(timeout: 45))
         shoot("20-scannen")
         scan("NT10-20931", in: app)
         XCTAssertTrue(app.staticTexts["Tablet Backstube"].firstMatch.waitForExistence(timeout: 20))
@@ -77,7 +77,7 @@ import XCTest
     func testEstimateSignedOnSite() throws {
         let app = try launch()
         signIn(app)
-        open(tab: "Scannen", in: app)
+        open(tab: "Teile", in: app)
         scan("KT3-88120", in: app)
         XCTAssertTrue(app.staticTexts["Kassenterminal K3"].firstMatch.waitForExistence(timeout: 20))
         open(section: "Belege", in: app)
@@ -100,7 +100,7 @@ import XCTest
     func testIntakeAndBoard() throws {
         let app = try launch()
         signIn(app)
-        open(tab: "Scannen", in: app)
+        open(tab: "Teile", in: app)
         press("Reparaturen", in: app)
         XCTAssertTrue(text("Kassenterminal K3", in: app).waitForExistence(timeout: 20))
         shoot("30-werkstatt")
@@ -120,7 +120,7 @@ import XCTest
     func testCustomerInventory() throws {
         let app = try launch()
         signIn(app)
-        open(tab: "Scannen", in: app)
+        open(tab: "Teile", in: app)
         press("Inventur beim Kunden", in: app)
         // Dicht über der Reiterleiste geht der erste Tipper gelegentlich verloren
         if !app.buttons["Neue Inventur"].waitForExistence(timeout: 20) { press("Inventur beim Kunden", in: app) }
@@ -156,7 +156,7 @@ import XCTest
     func testDeviceAndStock() throws {
         let app = try launch()
         signIn(app)
-        open(tab: "Scannen", in: app)
+        open(tab: "Teile", in: app)
         scan("KV-882190", in: app)
         XCTAssertTrue(app.staticTexts["Diensthandy Empfang"].firstMatch.waitForExistence(timeout: 20))
         shoot("50-geraet")
@@ -184,8 +184,8 @@ import XCTest
         shoot("53-lagerinventur")
         press("Inventur buchen", thenConfirm: "Inventur buchen", in: app)
         XCTAssertTrue(text("Gebucht", in: app).waitForExistence(timeout: 20))
-        for _ in 0..<5 where !app.header("Scannen").exists { app.buttons["back"].firstMatch.tap(); _ = app.header("Scannen").waitForExistence(timeout: 3) }
-        XCTAssertTrue(app.header("Scannen").exists)
+        for _ in 0..<5 where !app.header("Teile").exists { app.buttons["back"].firstMatch.tap(); _ = app.header("Teile").waitForExistence(timeout: 3) }
+        XCTAssertTrue(app.header("Teile").exists)
 
         scan("AX3-70012", in: app)
         XCTAssertTrue(text("AX3-70012", in: app).waitForExistence(timeout: 20))
@@ -206,9 +206,9 @@ import XCTest
     func testLargeText() throws {
         signIn(try launch())
         let app = try launch(["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL"])
-        XCTAssertTrue(app.header("Mein Tag").waitForExistence(timeout: 45))
+        XCTAssertTrue(app.header("Heute").waitForExistence(timeout: 45))
         shoot("70-gross-mein-tag")
-        open(tab: "Scannen", in: app)
+        open(tab: "Teile", in: app)
         shoot("71-gross-scannen")
         press("Reparaturen", in: app)
         let terminal = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Kassenterminal K3'")).firstMatch

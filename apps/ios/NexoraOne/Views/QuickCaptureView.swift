@@ -30,8 +30,8 @@ struct CaptureMenu: View {
     var body: some View {
         ActionMenu(title: L("capture.title")) {
             ForEach(QuickCapture.allCases.filter { model.workspace?.snapshot.may($0.permission) == true }) { kind in Button(L("capture.\(kind.rawValue)"), icon: kind.symbol) { selection = kind } }
-        } label: { Symbol("plus") }
-        .accessibilityLabel(L("capture.title"))
+        } label: { Label(L("capture.title"), icon: "plus") }
+        .buttonStyle(RowStyle())
         .disabled(model.workspace == nil)
     }
 }

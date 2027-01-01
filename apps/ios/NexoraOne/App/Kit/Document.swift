@@ -8,7 +8,7 @@ struct DocumentHead<Chips: View, Facts: View>: View {
     var body: some View {
         Card {
             VStack(alignment: .leading, spacing: 4) {
-                Text(title).font(.nx(.headline, .semibold)).fixedSize(horizontal: false, vertical: true)
+                Text(title).font(.nx(.title3, .bold)).fixedSize(horizontal: false, vertical: true)
                 HStack(alignment: .firstTextBaseline, spacing: 16) { chips }
             }
             FactGrid { facts }
@@ -69,12 +69,12 @@ struct Line<Extra: View>: View {
         HStack(alignment: .firstTextBaseline, spacing: 10) {
             Text("\(number)").font(.nx(.subheadline)).monospacedDigit().foregroundStyle(Theme.muted).frame(minWidth: 28, alignment: .leading).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
-                Text(name).font(.nx(.subheadline, .medium))
+                Text(name).font(.nx(.subheadline))
                 if !detail.isEmpty { Text(detail).font(.nx(.caption)).foregroundStyle(Theme.muted) }
             }
             .accessibilityElement(children: .combine)
             .frame(maxWidth: .infinity, alignment: .leading)
-            Text(quantity).font(.nx(.subheadline, .medium)).monospacedDigit().multilineTextAlignment(.trailing).frame(minWidth: 70, alignment: .trailing)
+            Text(quantity).font(.nx(.subheadline, .semibold)).monospacedDigit().multilineTextAlignment(.trailing).frame(minWidth: 70, alignment: .trailing)
         }
     }
 }

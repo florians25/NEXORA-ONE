@@ -77,6 +77,7 @@ struct CashDiscountView: View {
             }
             .screen(L(target.line == nil ? "cash.discountAll" : "cash.discountLine"), leading: .cancel)
         }
+        .environment(\.tabSpace, 0)
         .roomySheet()
     }
     private var figure: some View {

@@ -103,6 +103,9 @@ public struct APIClient: Sendable {
         try await list(Product.self, "Products", ["$search": text, "$filter": services ? "Active eq true" : "Active eq true and Stocked eq true", "$select": "ID,Number,Name,Unit,Tracking", "$top": "25"])
     }
 
+    /// Verkaufspreis ohne Steuer und Garantie laut Artikelstamm; verlangt `product.read`
+    public func productTerms(_ id: ObjectID) async throws -> ProductTerms { try await entity(ProductTerms.self, "Products", id, ["$select": "SalesPrice,WarrantyMonths"]) }
+
     /// Entwurf des Leistungsnachweises, solange nichts festgeschrieben ist
     public func reportPreview(order: ObjectID) async throws -> Data { try await pdf("/api/v1/service-orders/\(order)/report-preview") }
     public func report(_ id: ObjectID) async throws -> Data { try await pdf("/api/v1/service-reports/\(id)/pdf") }
@@ -125,6 +128,8 @@ public struct APIClient: Sendable {
 }
 
 private struct ODataList<T: Decodable>: Decodable { var value: [T] }
+
+public struct ProductTerms: Decodable, Sendable, Equatable { public var salesPrice: String?; public var warrantyMonths: Int? }
 
 public struct Product: Decodable, Sendable, Equatable, Hashable, Identifiable {
     public var id: ObjectID; public var number: String; public var name: String; public var unit: String; public var tracking: Tracking

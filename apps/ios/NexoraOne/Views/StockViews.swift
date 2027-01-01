@@ -305,6 +305,7 @@ private struct StockScanView: View {
             .screen(counting.count.map { L("count.progress", $0.counted, $0.items.count) } ?? L("stock.scan"), leading: .none) { DoneButton() }
             .scanFeedback(counting.lines)
         }
+        .environment(\.tabSpace, 0)
     }
 }
 

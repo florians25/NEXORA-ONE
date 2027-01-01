@@ -29,7 +29,6 @@ final class Services {
     let model: AppModel?
 
     init() {
-        Typeface.register()
         let folder = URL.applicationSupportDirectory.appending(path: "Nexora", directoryHint: .isDirectory)
         let store = LocalStore(root: folder, options: [.atomic, .completeFileProtection], prepare: { url in
             try FileManager.default.setAttributes([.protectionKey: FileProtectionType.complete], ofItemAtPath: url.path)
@@ -153,7 +152,7 @@ private final class CoverWindow {
             cover.windowLevel = UIWindow.Level(rawValue: UIWindow.Level.alert.rawValue + 2)
             window = cover
         }
-        let host = UIHostingController(rootView: CoverView(showsUnlock: showsUnlock).kitStyles().environment(lock).tint(Theme.accent))
+        let host = LightHost(rootView: CoverView(showsUnlock: showsUnlock).kitStyles().environment(lock).tint(Theme.accent))
         host.view.backgroundColor = .clear
         host.view.accessibilityViewIsModal = true
         window?.rootViewController = host
@@ -165,6 +164,11 @@ private final class CoverWindow {
             window.makeKey()
         }
     }
+}
+
+/// Weiße Uhrzeit über dem dunkelblauen Fenster
+private final class LightHost<Content: View>: UIHostingController<Content> {
+    override var preferredStatusBarStyle: UIStatusBarStyle { .lightContent }
 }
 
 private struct CoverView: View {

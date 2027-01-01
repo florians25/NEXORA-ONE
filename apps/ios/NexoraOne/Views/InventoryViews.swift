@@ -234,6 +234,7 @@ private struct CountScanView: View {
             .scanFeedback(counting.lines)
             .sheet(item: $adding) { NewCountItemView(counting: counting, entry: $0) }
         }
+        .environment(\.tabSpace, 0)
         .sheet(isPresented: $isAdding) { NewCountItemView(counting: counting, entry: nil) }
     }
 }

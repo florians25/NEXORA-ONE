@@ -24,8 +24,8 @@ private struct FieldFrame: ViewModifier {
     nonisolated init() {}
     func body(content: Content) -> some View {
         content.padding(.horizontal, 11).padding(.vertical, 9).frame(minHeight: 44)
-            .background(Theme.field, in: .rect(cornerRadius: Theme.corner))
-            .overlay { RoundedRectangle(cornerRadius: Theme.corner).strokeBorder(Theme.edge, lineWidth: 1) }
+            .background(Theme.field, in: .rect(cornerRadius: Theme.corner, style: .continuous))
+            .overlay { RoundedRectangle(cornerRadius: Theme.corner, style: .continuous).strokeBorder(Theme.edge, lineWidth: 1) }
             .contentShape(Rectangle())
     }
 }
@@ -100,22 +100,22 @@ struct Choice<Value: Hashable, Content: View>: View {
     }
 
     private var tabs: some View {
-        HStack(spacing: 0) {
+        HStack(spacing: 4) {
             Group(subviews: content) { options in
                 ForEach(options) { option in
                     let isOn = isChosen(option)
                     Button { choose(option) } label: {
-                        option.font(.nx(.subheadline, isOn ? .semibold : .medium)).foregroundStyle(isOn ? Color.white : Theme.ink).multilineTextAlignment(.center)
-                            .padding(.horizontal, 6).padding(.vertical, 6).frame(maxWidth: .infinity, minHeight: 42)
-                            .background(isOn ? Tone.primary.fill : Color.clear).contentShape(Rectangle())
+                        option.font(.nx(.subheadline, isOn ? .semibold : .medium)).foregroundStyle(isOn ? Theme.accent : Theme.ink).multilineTextAlignment(.center)
+                            .padding(.horizontal, 6).padding(.vertical, 6).frame(maxWidth: .infinity, minHeight: 44)
+                            .background(isOn ? Theme.panel : Color.clear, in: .rect(cornerRadius: Theme.corner - 2, style: .continuous)).contentShape(Rectangle())
                     }
                     .buttonStyle(.plain).accessibilityAddTraits(isOn ? .isSelected : [])
                 }
             }
         }
         .fixedSize(horizontal: false, vertical: true)
-        .background(Theme.field).clipShape(.rect(cornerRadius: Theme.corner))
-        .overlay { RoundedRectangle(cornerRadius: Theme.corner).strokeBorder(Theme.edge, lineWidth: 1).allowsHitTesting(false) }
+        .padding(3)
+        .background(Theme.quiet, in: .rect(cornerRadius: Theme.corner, style: .continuous))
         .accessibilityElement(children: .contain).accessibilityLabel(title)
     }
 
@@ -150,15 +150,15 @@ private struct ChoiceSheet<Content: View>: View {
     var body: some View {
         VStack(spacing: 0) {
             HStack {
-                Text(title).font(.nx(.headline)).frame(maxWidth: .infinity, alignment: .leading).accessibilityAddTraits(.isHeader)
+                Text(title).font(.nx(.title3, .bold)).frame(maxWidth: .infinity, alignment: .leading).accessibilityAddTraits(.isHeader)
                 Button { dismiss() } label: { Symbol("xmark") }.buttonStyle(HeaderButtonStyle()).accessibilityLabel(L("action.cancel"))
             }
-            .foregroundStyle(Theme.title).padding(12).background(Theme.head).overlay(alignment: .bottom) { Theme.line.frame(height: 1) }
-            ScrollView { content.padding(.horizontal, 16).padding(.vertical, 8) }
+            .foregroundStyle(Theme.ink).padding(.horizontal, Theme.gap).padding(.top, 14).padding(.bottom, 8)
+            ScrollView { content.padding(.horizontal, 16).padding(.vertical, 4).background(Theme.panel, in: .rect(cornerRadius: Theme.corner, style: .continuous)).padding(.horizontal, Theme.gap).padding(.bottom, 16) }
         }
-        .kitStyles().background(Theme.panel)
+        .kitStyles().background(Theme.page)
         .presentationDetents([.medium, .large])
-        .presentationCornerRadius(10)
+        .presentationCornerRadius(Theme.panelCorner)
     }
 }
 
@@ -207,10 +207,10 @@ private struct CalendarSheet: View {
     var body: some View {
         VStack(spacing: 0) {
             HStack {
-                Text(title).font(.nx(.headline)).frame(maxWidth: .infinity, alignment: .leading).accessibilityAddTraits(.isHeader)
+                Text(title).font(.nx(.title3, .bold)).frame(maxWidth: .infinity, alignment: .leading).accessibilityAddTraits(.isHeader)
                 Button(L("action.apply")) { dismiss() }.buttonStyle(HeaderButtonStyle(tone: .good))
             }
-            .foregroundStyle(Theme.title).padding(12).background(Theme.head).overlay(alignment: .bottom) { Theme.line.frame(height: 1) }
+            .foregroundStyle(Theme.ink).padding(.horizontal, Theme.gap).padding(.top, 14).padding(.bottom, 8)
             ScrollView {
                 VStack(spacing: 14) {
                     HStack {
@@ -229,9 +229,9 @@ private struct CalendarSheet: View {
                 .padding(16)
             }
         }
-        .kitStyles().background(Theme.panel)
+        .kitStyles().background(Theme.page)
         .presentationDetents(showsTime ? [.large] : [.height(480), .large])
-        .presentationCornerRadius(10)
+        .presentationCornerRadius(Theme.panelCorner)
     }
 
     private func arrow(_ icon: String, _ name: String, _ step: Int) -> some View {
@@ -256,7 +256,7 @@ private struct CalendarSheet: View {
         return Button { pick(day) } label: {
             Text(day.formatted(.dateTime.day())).monospacedDigit().font(.nx(.body, isOn || calendar.isDateInToday(day) ? .semibold : .regular))
                 .foregroundStyle(isOn ? Color.white : isOff ? Theme.muted.opacity(0.6) : calendar.isDateInToday(day) ? Theme.accent : Theme.ink)
-                .frame(maxWidth: .infinity, minHeight: 44).background(isOn ? Tone.primary.fill : Theme.field, in: .rect(cornerRadius: Theme.corner)).contentShape(Rectangle())
+                .frame(maxWidth: .infinity, minHeight: 44).background(isOn ? Tone.primary.fill : Theme.field, in: .rect(cornerRadius: Theme.corner, style: .continuous)).contentShape(Rectangle())
         }
         .buttonStyle(.plain).disabled(isOff).accessibilityLabel(day.formatted(date: .complete, time: .omitted)).accessibilityAddTraits(isOn ? .isSelected : [])
     }

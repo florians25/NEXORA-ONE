@@ -21,6 +21,8 @@ public struct RunningTimer: Codable, Sendable, Equatable {
     /// Arbeits- und Fahrtzeit bis `now`; nie negativ, auch wenn die Uhr zurückgestellt wurde.
     public func worked(at now: Date) -> TimeInterval { TimeInterval(workedSeconds) + (paused ? 0 : open(at: now)) }
     public func pause(at now: Date) -> TimeInterval { TimeInterval(pausedSeconds) + (paused ? open(at: now) : 0) }
+    /// Beginn der ganzen Buchung, vor allen Wechseln und Pausen
+    public var startedAt: Date { segmentStartedAt.addingTimeInterval(-TimeInterval(workedSeconds + pausedSeconds)) }
     private func open(at now: Date) -> TimeInterval { max(0, now.timeIntervalSince(segmentStartedAt)) }
 
     /// Nach zehn Stunden im selben Abschnitt fragt die App nach dem tatsächlichen Ende.
