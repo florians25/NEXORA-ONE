@@ -1,6 +1,6 @@
 # Projektstatus
 
-Stand: 31.12.2026 · Fundament, ITSM, Kundenportal, Vertrieb, Einkauf und Lager, Verträge, Finanzen, Projekte, Sicherheit, Werkstatt, Dokumente, Controlling, Abläufe und Kundeninventar umgesetzt · iOS-App läuft im Simulator, noch nicht auf einem Gerät · noch kein Produktiveinsatz
+Stand: 01.01.2027 · Fundament, ITSM, Kundenportal, Vertrieb, Einkauf und Lager, Verträge, Finanzen, Projekte, Sicherheit, Werkstatt, Dokumente, Controlling, Abläufe und Kundeninventar umgesetzt · iOS-App läuft im Simulator, noch nicht auf einem Gerät · noch kein Produktiveinsatz
 
 ## Fertig und geprüft
 
@@ -72,7 +72,7 @@ Stand: 31.12.2026 · Fundament, ITSM, Kundenportal, Vertrieb, Einkauf und Lager,
 | `npm test` (Fachlogik und API gegen PostgreSQL 16) | auf GitHub 1616 bestanden, 21 übersprungen am 31.12. ([Lauf](https://github.com/florians25/NEXORA-ONE/actions/runs/52878692527)); lokal mit dem E-Rechnungsprüfer 1475 bestanden, 3 übersprungen. Übersprungen wird, was den E-Rechnungsprüfer der KoSIT oder einen S3-Speicher braucht; mit dem Prüfer bestanden lokal alle E-Rechnungsfälle in CII und UBL |
 | `npm run test:e2e` (Chromium, inkl. axe WCAG 2.2 AA hell und dunkel) | 342 Abläufe auf GitHub bestanden am 31.12. ([Lauf](https://github.com/florians25/NEXORA-ONE/actions/runs/52878692527)) |
 | CI auf GitHub | Prüfung, Tests, Installation, Einrichtung auf Debian 12/13 und Ubuntu 22.04/24.04 und Browserabläufe grün am 31.12. ([Lauf](https://github.com/florians25/NEXORA-ONE/actions/runs/52878692527)) |
-| iOS-Oberfläche im Simulator | neue eigene Oberfläche ab iOS 18 ([ADR 0012](docs/adr/0012-eigene-oberflaeche-ios.md)): Einsatz, Werkstatt, iPad dunkel und iOS 18 bestanden am 31.12.2026 ([Lauf](https://github.com/florians25/NEXORA-ONE/actions/runs/53015481106)). Annahme bestand im Lauf davor und brach hier mit einem Simulatorfehler ab; im Laden ist der Kassenablauf offen, die Erfassung ist noch nicht durchgelaufen |
+| iOS-Oberfläche im Simulator | neue eigene Oberfläche ab iOS 18 ([ADR 0012](docs/adr/0012-eigene-oberflaeche-ios.md)): Einsatz, Werkstatt, Laden mit Kasse, Erfassung, Annahme mit Kasse am iPhone, iPad dunkel und iOS 18 bestanden am 01.01.2027 ([Lauf](https://github.com/florians25/NEXORA-ONE/actions/runs/53072490233)). Auf keinem Gerät geprüft |
 | Belegformulare | 15 Beispiele aus 13 Belegarten, dazu 5 mit Unterschrift oder als RMA-Schein, mit veraPDF 1.28.2 als PDF/A-3b angenommen; ein mehrseitiger Härtefall gesichtet. Nicht auf Papier gedruckt |
 | `lint`, `lint:ui5`, `typecheck` | ohne Befund |
 | `infra/test/e2e-install.sh` (Docker, PostgreSQL 17) | auf GitHub mit allen Migrationen bestanden ([Lauf](https://github.com/florians25/NEXORA-ONE/actions/runs/52711284147)): Installation, Update, fehlgeschlagenes Update, Rückkehr, Sicherung mit S3-Anhängen, zweiter Sicherungsort, Störungsmeldung, Personenlöschung, Umzug, E-Rechnungsprüfung im Container, Aufräumen alter Abbilder |
