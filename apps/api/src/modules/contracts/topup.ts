@@ -24,6 +24,9 @@ const credited = (account: string, item: string, more = "") => `SELECT coalesce(
  * Teilzahlung: anteilig, als Differenz gerundeter Summen. Skonto zählt als bezahlt, eine Ausbuchung nicht. Eine stornierte Rechnung trägt kein Guthaben mehr.
  */
 export async function syncTopUps(c: Client, p: Principal, invoiceIds: string[], x: { day: string; document: DocumentRef }) {
+  // Fast keine Rechnung lädt ein Vertragskonto auf: erst über den Index nachsehen, dann die Herkunft verfolgen
+  const any = await c.query("SELECT 1 FROM invoice_item x JOIN billable_item b ON b.id = x.billable_item_id WHERE x.invoice_id IN (SELECT coalesce(corrects_id, id) FROM invoice WHERE id = ANY($1)) AND b.source_type IN ('contract_credit', 'invoice_cancellation') LIMIT 1", [invoiceIds]);
+  if (!any.rowCount) return;
   const { rows } = await c.query(
     `${ORIGIN("b.id IN (SELECT billable_item_id FROM invoice_item WHERE invoice_id IN (SELECT coalesce(corrects_id, id) FROM invoice WHERE id = ANY($1)))")}
      SELECT a.id AS account, a.unit, x.id AS item, i.id AS invoice, i.number, i.discount_percent,

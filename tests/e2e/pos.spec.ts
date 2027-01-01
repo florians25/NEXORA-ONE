@@ -506,14 +506,33 @@ test("Verkäuferplatz, Kaufzettel, Kasse und Warenausgabe", async ({ page }) => 
   await expect(page.locator("#handOut")).toHaveCount(0);
   await expect(page.locator(".pos-side")).toContainText("ausgegeben");
 
-  // Der Übungsbetrieb verbraucht den Zettel nicht; verworfen lässt er sich nicht mehr kassieren
+  // Einmal kassiert ist er abgegolten: kein zweites Mal auf den Bon
+  await toSale(page);
+  await scan(page, number);
+  await expect(page.locator(".pos-goods")).toContainText("schon abgegolten mit Beleg");
+  await expect(page.locator(".pos-lines")).toContainText("Noch nichts auf dem Bon");
   await page.getByRole("link", { name: "Kaufzettel", exact: true }).click();
-  await page.getByRole("row", { name: new RegExp(number) }).getByRole("button").click();
+  await expect(page.getByRole("heading", { name: "Kaufzettel" }).first()).toBeVisible();
+  await expect(page.getByRole("row", { name: new RegExp(number) })).toHaveCount(0);
+
+  // Verworfen lässt er sich auch nicht mehr kassieren
+  await page.getByRole("link", { name: "Verkäuferplatz" }).click();
+  await expect(page.locator("#makeSlip")).toBeVisible();
+  await scan(page, "412003");
+  await dialog.getByRole("button", { name: "Auf den Kaufzettel" }).click();
+  await expect(page.locator("#makeSlip")).toBeEnabled();
+  await page.keyboard.press("F8");
+  await dialog.locator("#slipName").fill("Herr Winter");
+  await dialog.getByRole("button", { name: "Kaufzettel drucken" }).click();
+  await paper(page, /9,40/);
+  await page.getByRole("link", { name: "Kaufzettel", exact: true }).click();
+  const second = page.getByRole("row", { name: /Herr Winter/ }).first().getByRole("button"), discarded = (await second.textContent())!.trim();
+  await second.click();
   await page.locator("#slipCancel").click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Verwerfen" }).click();
   await expect(page.locator(".pos-side")).toContainText("verworfen");
   await toSale(page);
-  await scan(page, number);
+  await scan(page, discarded);
   await expect(page.locator(".pos-goods")).toContainText("wurde verworfen");
   await expect(page.locator(".pos-lines")).toContainText("Noch nichts auf dem Bon");
   await page.getByRole("link", { name: "Auswertung" }).click();

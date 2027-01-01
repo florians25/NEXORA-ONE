@@ -104,6 +104,19 @@ describe("Übungsbetrieb", () => {
     for (const order of [items, [...items].reverse(), [items[1]!, items[2]!, items[0]!]]) expect((await till.call("POST", `${C}/preview`, { items: order, partnerId })).body.lines.map((l: any) => [l.item, l.productId])).toEqual(order.map((x, i) => [i, x.productId]));
   });
 
+  test("Kaufzettel: Übt der ganze Laden, gilt er einmal kassiert als abgegolten", async () => {
+    const items = [{ productId: cable, quantity: "1" }], slip = (await till.call("POST", `${C}/slips`, { items })).body, id = randomUUID(), stock = await available(cable);
+    const [a, again] = [await cash(training, { items, slipId: slip.id }, till, id), await cash(training, { items, slipId: slip.id }, till, id)];
+    expect([a.status, again.body.number]).toEqual([200, a.body.number]);
+    expect((await till.get(`${C}/slips/${slip.id}`)).body).toMatchObject({ status: "paid", receiptId: id });
+    expect(code(await cash(training, { items, slipId: slip.id }))).toBe("CASH_SLIP_SETTLED");
+    expect(JSON.stringify((await till.get(`${C}/slips/${slip.id}/print`)).body)).toMatch(/ABGEGOLTEN, Beleg K1-\d+/);
+    // Eine Übung bewegt keine Ware; der Verkauf danach wird zurückgenommen, damit die Kasse wieder stimmt
+    expect(await available(cable)).toBe(stock);
+    expect((await put(training, "void", { receiptId: id, reason: "Übung" })).status).toBe(200);
+    expect(code(await cash(training, { items, slipId: slip.id }))).toBe("CASH_SLIP_SETTLED");
+  });
+
   test("Storno, Einlage, Entnahme: Bestand stimmt und wird nie negativ", async () => {
     const sale = await cash(training, { items: [{ productId: cable, quantity: "1" }] });
     expect((await put(training, "void", { receiptId: sale.body.id, reason: "Vertippt" })).body).toMatchObject({ kind: "void", gross: "-11.90", reversesNumber: sale.body.number });
@@ -118,7 +131,7 @@ describe("Übungsbetrieb", () => {
     const open = randomUUID();
     expect((await till.call("POST", `${C}/registers/${training}/receipts/${open}/start`)).status).toBe(204);
     const z = await till.call("POST", `${C}/registers/${training}/close`, { counted: "130.00", note: "Münze fehlt" });
-    expect(z, JSON.stringify(z.body)).toMatchObject({ status: 200, body: { number: 1, expected: "132.07", counted: "130.00", difference: "-2.07", counts: { sales: 2, voids: 1, aborted: 1 } } });
+    expect(z, JSON.stringify(z.body)).toMatchObject({ status: 200, body: { number: 1, expected: "132.07", counted: "130.00", difference: "-2.07", counts: { sales: 3, voids: 2, aborted: 1 } } });
     expect((await one("SELECT status FROM cash_receipt WHERE id = $1", open)).status).toBe("aborted");
     await expect(sys.owner.query("UPDATE cash_shift SET note = 'x' WHERE id = $1", [z.body.id])).rejects.toMatchObject({ code: "NX153" });
     await expect(sys.owner.query("UPDATE cash_receipt SET gross = 1 WHERE id = $1", [open])).rejects.toMatchObject({ code: "NX153" });
@@ -218,6 +231,34 @@ describe("Echtbetrieb mit TSE", () => {
     expect(r, JSON.stringify(r.body)).toMatchObject({ status: 200, body: { gross: "273.70", partnerName: "Bäckerei Lindental GmbH", payments: [{ method: "card", amount: "273.70" }] } });
     expect((await one("SELECT status FROM stock_serial WHERE number = 'KR-1'")).status).toBe("delivered");
     expect((await one("SELECT a.role FROM payment p JOIN journal_entry e ON e.source_id = p.id JOIN journal_line l ON l.entry_id = e.id JOIN ledger_account a ON a.id = l.account_id WHERE p.cash_receipt_id = $1 AND l.debit > 0", r.body.id)).role).toBe("transit");
+  });
+
+  test("Warenwirtschaft: Jeder Verkauf bucht genau die verkaufte Menge ab; das letzte Stück geht nur einmal", async () => {
+    const moved = async (id: string) => (await one("SELECT coalesce(sum(quantity) FILTER (WHERE to_location_id IS NULL), 0)::text AS n FROM stock_movement WHERE product_id = $1", id)).n as string;
+    const stock = Number(await available(cable)), out = Number(await moved(cable));
+    // Rabatt, freier Preis und eine freie Position ändern die Menge nicht
+    expect((await cash(live, { items: [{ productId: cable, quantity: "2", discountPercent: "50" }, { name: "Verpackung", gross: "1.00", taxClass: "standard", quantity: "4" }] })).status).toBe(200);
+    expect([Number(await available(cable)), Number(await moved(cable))]).toEqual([stock - 2, out + 2]);
+    const { tenant_id: tenant } = await one("SELECT tenant_id FROM product WHERE id = $1", cable);
+    // Ein Paket bucht seine Bestandteile ab, drei Kabel je Paket
+    const bundle = (await one("INSERT INTO product (tenant_id, number, name, kind, unit, unit_code, sales_price, tax_class, stocked) VALUES ($1, '498001', 'Kabelpaket', 'bundle', 'Stück', 'C62', '20.00', 'standard', false) RETURNING id", tenant)).id;
+    await one("INSERT INTO product_component (tenant_id, bundle_id, product_id, quantity) VALUES ($1, $2, $3, 3) RETURNING id", tenant, bundle, cable);
+    const sold = await cash(live, { items: [{ productId: bundle, quantity: "2" }] });
+    expect(sold.status, JSON.stringify(sold.body)).toBe(200);
+    expect(Number(await available(cable))).toBe(stock - 8);
+    expect((await put(live, "void", { receiptId: sold.body.id, reason: "Doch nicht" })).status).toBe(200);
+    expect(Number(await available(cable))).toBe(stock - 2);
+    // Mehr als da ist, wird nicht verkauft
+    const left = await available(cable);
+    expect(code(await cash(live, { partnerId: bakery, items: [{ productId: cable, quantity: String(stock) }] }))).toBe("STOCK_INSUFFICIENT");
+    expect(await available(cable)).toBe(left);
+    // Ladenkasse und Verkauf auf Rechnung greifen gleichzeitig nach dem ganzen Rest
+    const all = { partnerId: bakery, items: [{ productId: cable, quantity: String(Number(left)) }] };
+    const both = await Promise.all([put(live, "sale", { payment: "card", ...all }), owner.call("POST", "/api/v1/mobile/counter-sales", { operationId: randomUUID(), payment: "card", ...all })]);
+    expect(both.map((r) => r.status < 300).sort(), JSON.stringify(both.map((r) => r.body.error))).toEqual([false, true]);
+    expect([await available(cable), Number(await moved(cable))]).toEqual(["0", out + stock + 6].map((v, i) => (i ? v : expect.stringMatching(/^0(\.000)?$/))));
+    const toLocationId = (await one("SELECT id FROM stock_location WHERE tenant_id = $1 AND kind = 'warehouse' AND active ORDER BY code LIMIT 1", tenant)).id;
+    expect((await owner.call("POST", "/api/v1/stock/postings", { operationId: randomUUID(), kind: "opening", productId: cable, toLocationId, quantity: String(stock), unitCost: "4.00", reason: "Nachschub" })).status).toBeLessThan(300);
   });
 
   test("Storno nimmt Rechnung, Geld und Ware zurück und lässt nichts zum Berechnen übrig", async () => {
@@ -417,9 +458,9 @@ describe("Echtbetrieb mit TSE", () => {
     expect(sum(rows("lines_vat.csv"), "POS_BRUTTO")).toBe(sum(receipts, "UMS_BRUTTO"));
     expect(sum(rows("transactions_vat.csv"), "BON_BRUTTO")).toBe(sum(rows("businesscases.csv"), "Z_UMS_BRUTTO"));
     expect(sum(rows("datapayment.csv"), "BASISWAEH_BETRAG")).toBe(cents(closing.Z_SE_ZAHLUNGEN!));
-    expect(receipts.filter((r) => r.BON_STORNO === "1")).toHaveLength(3);
+    expect(receipts.filter((r) => r.BON_STORNO === "1")).toHaveLength(4);
     expect(receipts.every((r, i) => !i || Number(r.BON_NR) === Number(receipts[i - 1]!.BON_NR) + 1)).toBe(true);
-    expect(rows("references.csv").filter((r) => r.REF_TYP === "Transaktion"), "drei Stornos und drei Rückgaben").toHaveLength(6);
+    expect(rows("references.csv").filter((r) => r.REF_TYP === "Transaktion"), "vier Stornos und drei Rückgaben").toHaveLength(7);
     expect(rows("transactions_tse.csv").filter((r) => r.TSE_TA_FEHLER)).toHaveLength(1);
     expect(rows("tse.csv")[0]).toMatchObject({ TSE_ID: "1", TSE_SERIAL: "ab".repeat(32), TSE_ZERTIFIKAT_II: "C".repeat(500) });
     const asked = await accounting.call("POST", `${C}/registers/${live}/tse-exports`, { from: today, to: today });

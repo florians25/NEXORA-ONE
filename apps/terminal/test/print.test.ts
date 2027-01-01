@@ -7,7 +7,7 @@ import { subset } from "../src/font.ts";
 import { calm, FRAMES } from "../src/frame.ts";
 import { intakeForm, serviceForm } from "../src/modules/blanks.ts";
 import { positions } from "../src/modules/common.ts";
-import { BIGGER, barcode, layout, LINES, parse, plain, WIDTH, type House, type Paper } from "../src/forms.ts";
+import { BIGGER, barcode, layout, LINES, parse, plain, TITLED, WIDTH, type House, type Paper } from "../src/forms.ts";
 import { encode850, fileName, printerData } from "../src/output.ts";
 import { pdf } from "../src/pdf.ts";
 import { printerAddress, sendToPrinter } from "../src/print.ts";
@@ -25,7 +25,7 @@ describe("Formulare", () => {
   it.each(kinds)("bleibt in Fassung %s auf 79 Zeichen und 62 Zeilen und trägt den Betrag über", (kind) => {
     const pages = layout(paper(40), house, "30.12.2026 18:00", kind);
     expect(pages.length).toBeGreaterThan(2);
-    for (const p of pages) { expect(p).toHaveLength(LINES); for (const l of p.map(parse)) expect([...l.text].length * (l.wide ? 2 : 1) + (l.big ? l.text.trim().length : 0)).toBeLessThanOrEqual(WIDTH); }
+    for (const p of pages) { expect(p).toHaveLength(LINES); for (const l of p.map(parse)) expect([...l.text].length * (l.wide ? 2 : 1) + (l.big ? (l.big - 1) * l.text.trim().length : 0)).toBeLessThanOrEqual(WIDTH); }
     const all = pages.map((p) => text(p).join("\n")), sums = all.map((x) => [...x.matchAll(/Übertrag.*?([\d,.]+)[ |]*$/gim)].map((m) => m[1]));
     expect(sums[0]).toHaveLength(1); expect(sums[1]![0]).toBe(sums[0]![0]);
     expect(Number(sums[0]![0]!.replace(",", ".")) / 2.5 % 1).toBe(0);
@@ -56,9 +56,9 @@ describe("Formulare", () => {
   it("setzt in der Vorgabe Titel und Kopfdaten neben das Fenster, den Rest in eine Leiste und führt nichts mit Punkten", () => {
     const refs: [string, string][] = [["Rechnung", "4100001"], ["Datum", "30.12.2026"], ["Kunden-Nr.", "10001"], ["Leistung", "29.12.2026"], ["Ihre Bestellung", "B-77"], ["Bearbeiter", "Kim Petersen"], ["Ihre USt-Id", "DE999999999"], ["Anwender", "Eine Abteilung mit wirklich langem Namen und Kostenstelle 4711"]];
     const page = layout({ ...paper(2), number: "4100001", refs, blocks: [paper(2).blocks[0]!, { sums: [{ label: "Netto", value: "84,03" }, { label: "GESAMT", value: "100,00", strong: true }] }, { head: "Zahlung" }, { facts: [["Bank", "Musterbank"], ["Verwendung", "4100001"]] }, { due: [["Zahlbar bis 06.01.2027 mit 2 % Skonto", "98,00"], ["Zahlbar bis 13.01.2027 ohne Abzug", "100,00"]] }, { tear: "ZAHLUNGSABSCHNITT", facts: [["IBAN", "DE02"], ["Betrag EUR", "100,00"]] }] }, house)[0]!.map(parse), rows = page.map((l) => l.text), find = (x: RegExp) => rows.findIndex((l) => x.test(l));
-    const title = find(/^ {40}RECHNUNG$/); expect(page[title]!.big).toBe(true);
+    const title = find(/^ {40}RECHNUNG$/); expect(page[title]!.big).toBe(TITLED); expect(TITLED).toBeLessThan(BIGGER);
     // Die Nummer steht groß unter dem Titel, alle Angaben darunter rechts in einem Block
-    expect(page[title + 2]).toMatchObject({ big: true }); expect(rows[title + 2]!.trim()).toBe("4100001"); const line = "-".repeat(39), block = rows.slice(title + 3).map((l) => l.slice(40)), end = block.indexOf(line, 1); expect(block[0]).toBe(line);
+    expect(page[title + 2]).toMatchObject({ big: TITLED }); expect(rows[title + 2]!.trim()).toBe("4100001"); const line = "-".repeat(39), block = rows.slice(title + 3).map((l) => l.slice(40)), end = block.indexOf(line, 1); expect(block[0]).toBe(line);
     expect(block.slice(1, end)).toEqual(["Datum ..........: 30.12.2026", "Kunden-Nr. .....: 10001", "Leistung .......: 29.12.2026", "Ihre Bestellung : B-77", "Bearbeiter .....: Kim Petersen", "Ihre USt-Id ....: DE999999999", "Anwender .......: Eine Abteilung mit", "                  wirklich langem Namen", "                  und Kostenstelle 4711"]);
     expect(page.find((l) => /Nummer 1/.test(l.text))!.bold).toBe(true); expect(page.find((l) => /Zweite Zeile/.test(l.text))!.bold).toBe(false);
     const total = find(/GESAMT/); expect([rows[total - 1], rows[total + 1]]).toEqual(["=".repeat(WIDTH), "=".repeat(WIDTH)]);
@@ -130,7 +130,7 @@ const inked = (data: Uint8Array) => {
   const s = Buffer.from(data).toString("latin1"), page = /stream\nBT\n([\s\S]*?)\nendstream/.exec(s)![1]!, mm = (v: number) => v * 25.4 / 72, [, x0, y0] = /TL ([\d.]+) ([\d.]+) Td/.exec(page)!.map(Number), out: { text: string; left: number; right: number; top: number; bottom: number }[] = [], pitch = 6.3;
   const add = (text: string, x: number, y: number, w: number) => { const t = text.replace(/\\([\\()])/g, "$1"), from = t.search(/\S/); if (from >= 0) for (const m of t.matchAll(/\S+(?: \S+)*/g)) out.push({ text: m[0], left: mm(x + m.index * w), right: mm(x + (m.index + m[0].length) * w), top: mm(841.89 - y - 8.5), bottom: mm(841.89 - y + 2.5) }); };
   page.split("\nET\n")[0]!.split("\n").filter((l) => l.endsWith("T*")).forEach((l, i) => { const m = /\((.*)\) Tj/.exec(l); if (m) add(m[1]!, x0!, y0! - i * 12.6, pitch); });
-  for (const m of page.matchAll(/BT \/F3 [\d.]+ Tf ([\d.]+) ([\d.]+) Td \((.*)\) Tj ET/g)) add(m[3]!, Number(m[1]), Number(m[2]), pitch * BIGGER);
+  for (const m of page.matchAll(/BT \/F3 ([\d.]+) Tf ([\d.]+) ([\d.]+) Td \((.*)\) Tj ET/g)) add(m[4]!, Number(m[2]), Number(m[3]), Number(m[1]) * 0.602);
   for (const m of page.matchAll(/BT \/F1 [\d.]+ Tf ([\d.]+) ([\d.]+) Td \((.*)\) Tj ET/g)) add(m[3]!, Number(m[1]), Number(m[2]), pitch * 0.6);
   for (const m of page.matchAll(/([\d.]+) ([\d.]+) ([\d.]+) ([\d.]+) re/g)) { const [x, y, w, h] = m.slice(1).map(Number) as [number, number, number, number]; out.push({ text: "|", left: mm(x), right: mm(x + w), top: mm(841.89 - y - h), bottom: mm(841.89 - y) }); }
   return { ink: out, marks: [...page.matchAll(/([\d.]+) ([\d.]+) m ([\d.]+) [\d.]+ l S/g)].map((m) => ({ y: mm(841.89 - Number(m[2])), left: mm(Number(m[1])), right: mm(Number(m[3])) })) };

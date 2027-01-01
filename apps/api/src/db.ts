@@ -43,7 +43,8 @@ export class Database {
       if (trace) { trace.queries++; trace.queryMs += ms; }
       if (this.slowQueryMs && ms >= this.slowQueryMs) this.onSlowQuery(sql, ms, trace);
     });
-    this.pool = new pg.Pool({ Client, connectionString: url, max: 10, statement_timeout: 15_000, idle_in_transaction_session_timeout: 30_000 });
+    // JIT übersetzt teuer geschätzte Abfragen bei jedem Lauf neu. Bei kurzen Buchungen kostet das ein Vielfaches der Abfrage selbst.
+    this.pool = new pg.Pool({ options: "-c jit=off", Client, connectionString: url, max: 10, statement_timeout: 15_000, idle_in_transaction_session_timeout: 30_000 });
     this.pool.on("error", () => {}); // Leerlaufverbindung verloren; der Pool ersetzt sie
   }
 

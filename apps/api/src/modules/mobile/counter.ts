@@ -132,7 +132,8 @@ export async function saleLines(c: Client, b: Pick<Sale, "items" | "discount" | 
   return { lines, stocked, origin, before, coupon };
 }
 
-export async function sell(odata: ODataService, c: Client, p: Principal, b: Sale): Promise<Drafted> {
+/** `rehearsal`: nur durchrechnen, der Aufrufer nimmt alles wieder zurück */
+export async function sell(odata: ODataService, c: Client, p: Principal, b: Sale, rehearsal = false): Promise<Drafted> {
   if (b.partnerId && b.customer) throw invalid("partnerId");
   const anonymous = !b.partnerId && !b.customer;
   const partnerId = b.partnerId ?? (b.customer ? (await createWalkIn(odata, c, p, b.customer)).partnerId : await counterCustomer(odata, c, p));
@@ -160,7 +161,7 @@ export async function sell(odata: ODataService, c: Client, p: Principal, b: Sale
       if (e instanceof AppError && e.issues.length) throw validationError(e.issues.map((x) => ({ ...x, field: x.field.replace(/^items\/(\d+)/, (_, n) => `items/${from[Number(n)]}`) })));
       throw e;
     });
-    await completeDelivery(c, p, { partnerId, siteId: null, salesDocumentId: order.id, deliveredOn: day, shipping: "pickup", items: picked });
+    await completeDelivery(c, p, { partnerId, siteId: null, salesDocumentId: order.id, deliveredOn: day, shipping: "pickup", items: picked, rehearsal });
   } else await settleOrder(c, order.id);
 
   const billableItemIds = (await c.query("SELECT id FROM billable_item WHERE reference_type = 'order' AND reference_id = $1 AND status = 'open'", [order.id])).rows.map((r) => r.id as string);
@@ -208,7 +209,7 @@ export function counterRoutes(app: FastifyInstance, { db, config, odata }: { db:
     check(p, b);
     try {
       return await db.asPrincipal(p, async (c): Promise<object> => {
-        const { invoiceId, needs } = await sell(odata, c, p, b);
+        const { invoiceId, needs } = await sell(odata, c, p, b, true);
         throw new Preview({ ...summary(await viewInvoice(c, p, invoiceId)), needsCustomer: needs !== null });
       });
     } catch (e) { if (e instanceof Preview) return e.view as object; throw e; }

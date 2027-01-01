@@ -26,7 +26,7 @@ interface Info { plu?: string | null; regular: string | null; until: string | nu
 /** Die offene Kasse: nimmt Vorgänge aus den Listen zum Kassieren an */
 export interface Till { slip(app: App, s: Slip): Promise<unknown>; collect(app: App, o: Order): Promise<unknown>; deposit(app: App, o: Order): Promise<unknown>; /** Nimmt die Kasse gerade etwas Neues an? */ free(app: App): boolean }
 
-const SLIP: Record<string, string> = { open: "Offen", paid: "Bezahlt", cancelled: "Verworfen" }, PICKUP: Record<string, string> = { open: "Offen", done: "Ausgegeben", cancelled: "Storniert" }, VOUCHER: Record<string, string> = { active: "Gültig", empty: "Eingelöst", expired: "Abgelaufen", blocked: "Gesperrt" };
+const SLIP: Record<string, string> = { open: "Offen", paid: "Abgegolten", cancelled: "Verworfen" }, PICKUP: Record<string, string> = { open: "Offen", done: "Ausgegeben", cancelled: "Storniert" }, VOUCHER: Record<string, string> = { active: "Gültig", empty: "Eingelöst", expired: "Abgelaufen", blocked: "Gesperrt" };
 const rest = (o: Order) => add(o.gross, ...o.advances.map((a) => negate(add(a.gross, negate(a.open)))));
 const paged = async <T>(app: App, path: string, q: string, skip: number, status = "") => { const r = await app.api.get<{ value: T[]; more: boolean }>(`${C}/${path}?q=${encodeURIComponent(q)}&skip=${skip}${status ? `&status=${status}` : ""}`); return { rows: r.value, count: skip + r.value.length + (r.more ? 1 : 0) }; };
 /** Bondrucker, wenn einer da ist; sonst dasselbe Blatt auf A4 */
@@ -146,8 +146,8 @@ export async function purchases(app: App, open: (app: App, receiptId: string) =>
 
 // ── Kaufzettel ──
 const slipPaper = (s: Slip): Paper => ({
-  title: "Kaufzettel", number: s.number, ...(s.status === "open" ? {} : { mark: s.status === "paid" ? `BEZAHLT MIT BELEG ${s.receipt ?? ""}` : "UNGÜLTIG" }), refs: [["Datum", stamp(s.createdAt)], ["Verkauf", s.seller], ["Kunde", s.customerName], ["Ausgabe", s.pickup ? "im Lager nach Bezahlung" : "am Verkaufsplatz"]],
-  blocks: [positions(s.items.map((i) => ({ position: i.position, productNumber: i.number, name: i.name, quantity: i.quantity, unit: i.unit, unitPrice: i.unitGross, netAmount: i.gross, serials: i.serials, ...(s.pickup && i.location ? { description: `Lagerplatz ${i.location}` } : {}) }))), { sums: [{ label: "GESAMT EUR", value: money(s.gross), strong: true }] }, { text: "Preise einschließlich MwSt. Bitte mit diesem Zettel an der Kasse bezahlen." }, ...(s.note ? [{ text: s.note }] : []), { text: "Kein Kassenbeleg. Die Preise gelten am Ausstellungstag." }],
+  title: "Kaufzettel", number: s.number, ...(s.status === "open" ? {} : { mark: s.status === "paid" ? `ABGEGOLTEN MIT BELEG ${s.receipt ?? ""}` : "VERWORFEN" }), refs: [["Datum", stamp(s.createdAt)], ["Verkauf", s.seller], ["Kunde", s.customerName], ["Ausgabe", s.pickup ? "im Lager nach Bezahlung" : "am Verkaufsplatz"]],
+  blocks: [positions(s.items.map((i) => ({ position: i.position, productNumber: i.number, name: i.name, quantity: i.quantity, unit: i.unit, unitPrice: i.unitGross, netAmount: i.gross, serials: i.serials, ...(s.pickup && i.location ? { description: `Lagerplatz ${i.location}` } : {}) }))), { sums: [{ label: "GESAMT EUR", value: money(s.gross), strong: true }] }, { text: `Preise einschließlich MwSt.${s.status === "open" ? " Bitte mit diesem Zettel an der Kasse bezahlen." : ""}` }, ...(s.note ? [{ text: s.note }] : []), { text: "Kein Kassenbeleg. Die Preise gelten am Ausstellungstag." }],
 });
 export const printSlip = (app: App, id: string) => output(app, "slips", id, "Kaufzettel", async () => slipPaper(await app.api.get<Slip>(`${C}/slips/${id}`)));
 export async function slipCard(app: App, id: string, till?: Till, edit?: (app: App, s: Slip) => Promise<unknown>): Promise<void> {
@@ -159,7 +159,7 @@ export async function slipCard(app: App, id: string, till?: Till, edit?: (app: A
     return {
       title: `Kaufzettel ${s.number}`, status: { text: word(SLIP, s.status), ...(open ? {} : { tone: s.status === "paid" ? S.good : S.bad }) }, forms: [{ name: "Kaufzettel", paper: () => slipPaper(s) }], actions,
       tabs: [{ name: "Zettel", blocks: [{ panels: [
-        { title: "Verkauf", facts: [["Verkäufer", s.seller], ["Erfasst", stamp(s.createdAt)], ["Ausgabe", s.pickup ? "Im Lager gegen Abholschein" : "Am Verkaufsplatz"], ["Bezahlt mit", s.receipt ? `Beleg ${s.receipt}` : ""]] }, { title: "Kunde", facts: [["Name", s.customerName], ["Kundennummer", s.customerNumber ?? ""]] },
+        { title: "Verkauf", facts: [["Verkäufer", s.seller], ["Erfasst", stamp(s.createdAt)], ["Ausgabe", s.pickup ? "Im Lager gegen Abholschein" : "Am Verkaufsplatz"], ["Abgegolten mit", s.receipt ? `Beleg ${s.receipt}` : ""]] }, { title: "Kunde", facts: [["Name", s.customerName], ["Kundennummer", s.customerNumber ?? ""]] },
       ] }, ...upNext(open && "An der Kasse scannen und kassieren."), ...notes(["Bemerkung", s.note])] },
       { name: "Positionen", blocks: [{ table: [{ title: "Pos", width: 3 }, { title: "Artikel", width: 9 }, { title: "Bezeichnung", width: 3, grow: true }, { title: "Platz", width: 9 }, { title: "Menge", width: 10, right: true }, { title: "EUR", width: 11, right: true }], rows: s.items.map((i) => [String(i.position), i.number, i.name, i.location, `${amount(i.quantity)} ${i.unit}`, money(i.gross)]) }, { sum: [["Gesamt EUR", money(s.gross), S.strong]] }] }],
     };
@@ -167,7 +167,7 @@ export async function slipCard(app: App, id: string, till?: Till, edit?: (app: A
 }
 export async function slips(app: App, q = "", till?: Till, edit?: (app: App, s?: Slip) => Promise<unknown>): Promise<void> {
   await openList<Slip>(app, {
-    title: "Kaufzettel", search: q, filters: [{ id: "open", name: "Offen" }, { id: "", name: "Alle" }, { id: "paid", name: "Bezahlt" }], filter: "open", load: (text, skip, status) => paged<Slip>(app, "slips", text, skip, status),
+    title: "Kaufzettel", search: q, filters: [{ id: "open", name: "Offen" }, { id: "", name: "Alle" }, { id: "paid", name: "Abgegolten" }, { id: "cancelled", name: "Verworfen" }], filter: "open", load: (text, skip, status) => paged<Slip>(app, "slips", text, skip, status),
     columns: [{ title: "Zettel", width: 8, get: (r) => r.number }, { title: "Erfasst", width: 13, get: (r) => stamp(r.createdAt) }, { title: "Kunde", width: 3, grow: true, get: (r) => r.customerName }, { title: "Verkäufer", width: 16, get: (r) => r.seller, minor: true }, { title: "Pos", width: 3, right: true, get: (r) => String(r.positions) }, { title: "Status", width: 10, get: (r) => word(SLIP, r.status) }, { title: "Betrag", width: 11, right: true, get: (r) => money(r.gross) }],
     open: (r) => slipCard(app, r.id, till, edit), ...(edit ? { actions: [{ key: "f2", label: "Neuer Zettel", free: true, run: async (_r, v) => { await edit(app); await v.load(app, true); } }] } : {}), empty: "Keine Kaufzettel.",
   });

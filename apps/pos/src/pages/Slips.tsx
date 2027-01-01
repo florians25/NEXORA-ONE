@@ -18,7 +18,7 @@ const State = ({ of }: { of: SlipRow["status"] }) => <Status text={t(STATES[of])
 export function SlipsPage(_: PageProps) {
   const [open] = useState(() => arrived("slips")?.id);
   return <Browse title={t("pos.page.slips")} find={t("pos.slipFind")} empty={t("pos.noSlips")} hint={<Muted>{t("pos.slipPick")}</Muted>} action={<Button href="#/desk">{t("pos.slipNew")}</Button>} load={api.slips} open={open}
-    states={[{ id: "open", name: t("pos.slipState.open") }, { id: "paid", name: t("pos.slipState.paid") }, { id: "", name: t("pos.all") }]}
+    states={[{ id: "open", name: t("pos.slipState.open") }, { id: "paid", name: t("pos.slipState.paid") }, { id: "cancelled", name: t("pos.slipState.cancelled") }, { id: "", name: t("pos.all") }]}
     first={t("pos.dayNumber")} name={(s) => s.number} columns={[
       { title: t("pos.date"), cell: (s) => dayTime(s.createdAt) }, { title: t("pos.customer"), cell: (s) => s.customerName }, { title: t("pos.seller"), cell: (s) => s.seller }, { title: t("pos.state"), cell: (s) => <State of={s.status}/> }, { title: t("pos.amount"), end: true, cell: (s) => <strong>{money(s.gross)}</strong> },
     ]} detail={(id, changed) => <SlipView key={id} id={id} changed={changed}/>}/>;

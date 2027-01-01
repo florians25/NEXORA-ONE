@@ -161,7 +161,7 @@ const ADDRESS = `SELECT concat_ws(E'\\n', b.name, nullif(b.name_addition, ''), n
   FROM business_partner b LEFT JOIN contact k ON k.id = $3 LEFT JOIN LATERAL (SELECT * FROM site s WHERE s.partner_id = b.id AND ($2::uuid IS NULL OR s.id = $2) ORDER BY s.is_primary DESC, s.created_at LIMIT 1) s ON true WHERE b.id = $1`;
 
 /** Bucht eine Lieferung: Bestand, Fakturavorrat, Belegfluss und festgeschriebener Lieferschein in einer Transaktion. */
-async function post(c: Client, p: Principal, deliveryId: string, deliveredOn: string) {
+async function post(c: Client, p: Principal, deliveryId: string, deliveredOn: string, rehearsal = false) {
   const d = (await c.query("SELECT * FROM delivery WHERE id = $1", [deliveryId])).rows[0];
   const orders = await lockOrders(c, await ordersOf(c, deliveryId));
   const items = (await c.query("SELECT id, sales_item_id, (SELECT document_id FROM sales_item o WHERE o.id = i.sales_item_id) AS order_id, product_id, quantity::text, location_id, batch_id, ARRAY(SELECT serial_id FROM delivery_item_serial s WHERE s.item_id = i.id) AS serials FROM delivery_item i WHERE delivery_id = $1 ORDER BY position", [deliveryId])).rows;
@@ -190,7 +190,7 @@ async function post(c: Client, p: Principal, deliveryId: string, deliveredOn: st
   const address = (await c.query(ADDRESS, [d.partner_id, d.site_id, d.contact_id])).rows[0].address;
   await c.query("UPDATE delivery SET status = 'posted', posted_at = now(), posted_by_name = $2, delivered_on = $3, address = $4 WHERE id = $1", [d.id, await actorName(c, p), deliveredOn, address]);
   for (const id of new Set(items.map((i) => i.sales_item_id as string))) await trimReservations(c, p, id);
-  await storePaper(c, p, "delivery", d.id, 1, await paper(c, p, d.id, false));
+  if (!rehearsal) await storePaper(c, p, "delivery", d.id, 1, await paper(c, p, d.id, false));
   for (const order of orders) await settleOrder(c, order.id);
 }
 
@@ -275,11 +275,11 @@ async function directDelivery(c: Client, p: Principal, b: DirectInput): Promise<
 }
 
 /** Lieferung in einem Schritt, z. B. bei Direktlieferung durch den Lieferanten */
-export async function completeDelivery(c: Client, p: Principal, d: { partnerId: string; siteId: string | null; salesDocumentId: string; receiptId?: string | null; deliveredOn: string; shipping: string; items: Line[] }): Promise<{ id: string; number: string }> {
+export async function completeDelivery(c: Client, p: Principal, d: { partnerId: string; siteId: string | null; salesDocumentId: string; receiptId?: string | null; deliveredOn: string; shipping: string; items: Line[]; /** Wird gleich zurückgenommen: ohne Lieferschein als PDF */ rehearsal?: boolean }): Promise<{ id: string; number: string }> {
   const number = await nextNumber(c, "delivery");
   const id = (await c.query("INSERT INTO delivery (tenant_id, number, partner_id, site_id, sales_document_id, receipt_id, shipping) VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING id", [p.tenantId, number, d.partnerId, d.siteId, d.salesDocumentId, d.receiptId ?? null, d.shipping])).rows[0].id as string;
   await writeLines(c, p, { id, partner_id: d.partnerId }, d.items);
-  await post(c, p, id, d.deliveredOn);
+  await post(c, p, id, d.deliveredOn, d.rehearsal);
   if (d.receiptId) await linkDocuments(c, p, { type: "goods_receipt", id: d.receiptId }, { type: "delivery", id });
   return { id, number };
 }

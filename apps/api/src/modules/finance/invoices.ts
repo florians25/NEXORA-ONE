@@ -97,6 +97,8 @@ export async function recalculate(c: Client, p: Principal, id: string) {
       vatId: partner.vatId, vatIdStatus: partner.vatStatus, evidence: partner.evidence, goods13bTotal,
     });
     const next = d.status === "decided" ? [d.treatment, d.category, d.rate, d.note, d.ruleId, "", d.version] : [null, null, null, "", "", d.reason, d.version];
+    const now = [i.treatment, i.tax_category, i.tax_rate, i.tax_note, i.tax_rule, i.tax_reason, i.tax_rules_version];
+    if (next.every((v, n) => (n === 2 && v !== null && now[n] !== null ? compare(v, now[n]!) === 0 : v === now[n]))) continue;
     await c.query("UPDATE invoice_item SET treatment = $2, tax_category = $3, tax_rate = $4, tax_note = $5, tax_rule = $6, tax_reason = $7, tax_rules_version = $8 WHERE id = $1", [i.id, ...next]);
     Object.assign(i, { treatment: next[0], tax_category: next[1], tax_rate: next[2] });
   }

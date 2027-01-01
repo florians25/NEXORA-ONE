@@ -3,7 +3,7 @@ import { deflateSync } from "node:zlib";
 import { facturX } from "../../api/src/modules/finance/factur-x.ts";
 import { asset } from "./assets.ts";
 import { subset, type Font } from "./font.ts";
-import { barcode, BIGGER, MODULES, parse } from "./forms.ts";
+import { barcode, MODULES, parse } from "./forms.ts";
 
 // PDF/A-3b ohne Bibliothek: eine Festbreitenschrift und Balken. Ergibt das Druckbild eines Nadeldruckers auf A4, 5 % größer als dessen 12 Zeichen und 6 Zeilen je Zoll.
 export const COLUMN = 6.3;
@@ -17,12 +17,12 @@ const n = (v: number) => v.toFixed(2), escape = (t: string) => t.replace(/&/g, "
 export interface PdfOptions { /** Brief für das Fensterkuvert: mit Falz- und Lochmarken */ letter?: boolean | /** Blätter, mit denen ein Brief beginnt */ number[]; /** festgeschriebene ZUGFeRD-Datei, unverändert eingebettet */ xml?: Uint8Array | undefined; now?: Date }
 
 /** Was auf einem Blatt steht, in Punkten von oben links; y ist die Grundlinie. PDF und direkter Druck zeichnen dasselbe. */
-export interface Drawing { rows: { x: number; y: number; text: string; bold: boolean; wide: boolean; big: boolean }[]; small: { x: number; y: number; text: string }[]; bars: { x: number; y: number; width: number; height: number }[]; marks: { x: number; y: number; width: number }[] }
+export interface Drawing { rows: { x: number; y: number; text: string; bold: boolean; wide: boolean; big: number }[]; small: { x: number; y: number; text: string }[]; bars: { x: number; y: number; width: number; height: number }[]; marks: { x: number; y: number; width: number }[] }
 export const startsLetter = (letter: PdfOptions["letter"], page: number) => (Array.isArray(letter) ? letter.includes(page) : Boolean(letter) && !page);
 export function drawing(page: string[], letter: boolean): Drawing {
   const rows = page.map(parse), top = HEIGHT - TOP, codes = rows.flatMap((line, y) => line.codes.map((c) => ({ ...c, y, x: LEFT + c.col * PITCH })));
   return {
-    rows: rows.map((r, y) => { const at = r.big ? r.text.search(/\S|$/) : 0; return { x: LEFT + at * PITCH, y: top + y * LEADING, text: r.text.slice(at), bold: r.bold || r.big, wide: r.wide, big: r.big }; }).filter((r) => r.text.trim()),
+    rows: rows.map((r, y) => { const at = r.big ? r.text.search(/\S|$/) : 0; return { x: LEFT + at * PITCH, y: top + y * LEADING, text: r.text.slice(at), bold: r.bold || r.big > 0, wide: r.wide, big: r.big }; }).filter((r) => r.text.trim()),
     small: codes.filter((c) => !c.rows).map((c) => ({ x: c.x, y: top + c.y * LEADING, text: c.value })),
     // Striche als gefüllte Rechtecke, oben und unten mit etwas Abstand zu den Textzeilen
     bars: codes.filter((c) => c.rows).flatMap((c) => { let { x } = c; return barcode(c.value)!.flatMap((w, k) => { const at = x; x += w * MODULE; return k % 2 ? [] : [{ x: at, y: top + c.y * LEADING - 6, width: w * MODULE, height: c.rows * LEADING - 3 }]; }); }),
@@ -64,7 +64,7 @@ ${o.xml ? facturX("EN 16931") : ""}
     let bold = false;
     const rows = page.map(parse), text = rows.map((line) => { if (line.big) return "T*"; const font = line.bold === bold ? "" : `/F${line.bold ? 2 : 1} ${size.toFixed(4)} Tf `; bold = line.bold; return `${font}${line.wide ? `200 Tz ${literal(line.text)} Tj 100 Tz` : `${literal(line.text)} Tj`} T*`; }).join("\n");
     const { rows: lines, small, bars, marks } = drawing(page, startsLetter(o.letter, i));
-    const under = (y: number) => n(HEIGHT - y), notes = lines.filter((r) => r.big).map((r) => `BT /F3 ${(size * BIGGER).toFixed(4)} Tf ${n(r.x)} ${under(r.y)} Td ${literal(r.text)} Tj ET\n`).join("") + small.map((c) => `BT /F1 ${(size * 0.6).toFixed(4)} Tf ${n(c.x)} ${under(c.y)} Td ${literal(c.text)} Tj ET\n`).join("");
+    const under = (y: number) => n(HEIGHT - y), notes = lines.filter((r) => r.big).map((r) => `BT /F3 ${(size * r.big).toFixed(4)} Tf ${n(r.x)} ${under(r.y)} Td ${literal(r.text)} Tj ET\n`).join("") + small.map((c) => `BT /F1 ${(size * 0.6).toFixed(4)} Tf ${n(c.x)} ${under(c.y)} Td ${literal(c.text)} Tj ET\n`).join("");
     const boxes = bars.map((b) => `${n(b.x)} ${under(b.y + b.height)} ${n(b.width)} ${n(b.height)} re`), folds = marks.map((m) => `${n(m.x)} ${under(m.y)} m ${n(m.x + m.width)} ${under(m.y)} l S`);
     put(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${WIDTH} ${HEIGHT}] /Resources << /Font << /F1 4 0 R /F2 7 0 R /F3 10 0 R >> >> /Contents ${first + i * 2 + 1} 0 R >>`);
     stream("", Buffer.from(`BT\n/F1 ${size.toFixed(4)} Tf ${LEADING} TL ${n(LEFT)} ${n(TOP)} Td\n${text}\nET\n${notes}${boxes.length ? `0 g\n${boxes.join("\n")}\nf\n` : ""}${folds.length ? `0.4 w\n${folds.join("\n")}\n` : ""}`, "latin1"), false);

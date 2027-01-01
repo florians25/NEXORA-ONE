@@ -67,6 +67,8 @@ export async function lockSlip(c: Client, id: string): Promise<{ pickup: boolean
   if (s.status !== "open") throw new AppError(409, "CASH_SLIP_SETTLED");
   return s;
 }
+/** Solange der ganze Laden übt, gilt ein kassierter Zettel auch dort als abgegolten. Neben einer echten Kasse verbraucht eine Übung keinen Zettel: Der Kunde muss ihn noch bezahlen können. */
+export const sellsLive = async (c: Client) => (await c.query("SELECT 1 FROM cash_register WHERE active AND mode = 'live' LIMIT 1")).rowCount! > 0;
 export const settleSlip = (c: Client, id: string, receiptId: string) => c.query("UPDATE cash_slip SET status = 'paid', receipt_id = $2 WHERE id = $1", [id, receiptId]);
 
 // ── Abholung ──

@@ -45,7 +45,7 @@ Einrichtung und Auswertungen bleiben der Weboberfläche vorbehalten. Dokumente l
 
 **Nachbestellen.** `N` im Artikel, in der Bestellung, im Auftrag und in der Reklamation, F8 in der Artikelliste und bei erledigten Bestellvorschlägen. Vorgeschlagen ist, was bis zum Zielbestand fehlt. Nimmt ein Kunde einen Voranschlag an oder ist ein Auftrag erfasst, meldet das Programm fehlende Teile und bestellt sie auf Wunsch gleich.
 
-**Suchen und scannen.** Im Hauptmenü führt eine Menünummer zur Liste. Eine gescannte Beleg-, Serien- oder Artikelnummer öffnet den Vorgang sofort, ebenso in jeder Liste (siebenstellige Nummern) und über Umschalt+F3. Alles andere wird gesucht. Hat ein Beleg hier keine Maske, nennt das Programm ihn und verweist auf die Weboberfläche.
+**Suchen und scannen.** Das Hauptmenü steht ab 112 × 34 Zeichen ganz auf einer Seite; nur mit sehr großer Schrift blättert F8. Eine Menünummer führt zur Liste. Eine gescannte Beleg-, Serien- oder Artikelnummer öffnet den Vorgang sofort, ebenso in jeder Liste (siebenstellige Nummern) und über Umschalt+F3. Alles andere wird gesucht. Hat ein Beleg hier keine Maske, nennt das Programm ihn und verweist auf die Weboberfläche.
 
 **Tasten.** Die unterste Zeile zeigt, was im Fenster geht; F1 im Hauptmenü erklärt den Rest. Die wichtigsten: Enter weiter, F4 Auswahl, F10 speichern, F12 drucken, Esc zurück, Strg+K springen.
 

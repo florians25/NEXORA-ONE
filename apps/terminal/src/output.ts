@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { ServerError } from "./api.ts";
 import type { App, Choice, View } from "./app.ts";
 import { loadConfig, saveConfig } from "./config.ts";
-import { barcode, layout, parse, type Barcode, type House, type PageLine, type Paper } from "./forms.ts";
+import { barcode, layout, parse, TITLED, type Barcode, type House, type PageLine, type Paper } from "./forms.ts";
 import { str } from "./format.ts";
 import type { Key } from "./keys.ts";
 import { pdf } from "./pdf.ts";
@@ -34,7 +34,7 @@ export function printerData(pages: string[][], mode: PrinterMode = "escp", form 
     const rows = page.map(parse), last = rows.findLastIndex((l) => l.text.trim() || l.codes.length);
     rows.slice(0, last + 1).forEach((line, y) => {
       const text = encode850(line.text.trimEnd());
-      out.push(...(line.bold && mode !== "text" ? [E, 0x45, ...text, E, 0x46] : line.big && mode !== "text" ? [...text.slice(0, line.text.search(/\S|$/)), E, 0x45, E, 0x57, 1, ...text.slice(line.text.search(/\S|$/)), E, 0x57, 0, E, 0x46] : line.wide && mode !== "text" ? [E, 0x57, 1, ...text, E, 0x57, 0] : text));
+      out.push(...((line.bold || line.big === TITLED) && mode !== "text" ? [E, 0x45, ...text, E, 0x46] : line.big && mode !== "text" ? [...text.slice(0, line.text.search(/\S|$/)), E, 0x45, E, 0x57, 1, ...text.slice(line.text.search(/\S|$/)), E, 0x57, 0, E, 0x46] : line.wide && mode !== "text" ? [E, 0x57, 1, ...text, E, 0x57, 0] : text));
       for (const c of line.codes) if (!c.rows) { if (mode !== "text") out.push(13, E, 0x24, (c.col * 5) & 255, (c.col * 5) >> 8, 0x0f, ...encode850(c.value), 0x12); else if (!text.length) out.push(...encode850(c.value)); }
       const codes = mode === "text" ? [] : rows.flatMap((l, from) => (from <= y ? l.codes.filter((c) => y < from + c.rows) : []));
       if (mode === "text" || !codes.length) { out.push(13, 10); return; }

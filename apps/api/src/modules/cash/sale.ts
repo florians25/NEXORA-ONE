@@ -14,7 +14,7 @@ import { returnDelivery } from "../supply/deliveries.ts";
 import { abortReceipt, assertCash, beginReceipt, finishReceipt, journal, lockRegister, requireShift, sign, viewReceipt, type LineInput, type Method, type ReceiptRow, type Register, type Shift } from "./core.ts";
 import { printCoupons, takeCoupon, useCoupon, type Redeemable } from "./coupons.ts";
 import { depositInvoice, orderInvoice, type OrderSale } from "./orders.ts";
-import { createPickup, cancelPickup, lockSlip, settleSlip } from "./slips.ts";
+import { createPickup, cancelPickup, lockSlip, sellsLive, settleSlip } from "./slips.ts";
 import { bookVoucher, issueVoucher, planRedemption, postVoucherSale, redeemedLine, soldLine, type Redeemed } from "./vouchers.ts";
 
 // Verkaufen, Rechnung kassieren, stornieren, Geld einlegen und entnehmen
@@ -51,9 +51,9 @@ function linesOf(v: Awaited<ReturnType<typeof viewInvoice>>, before: (string | n
 
 interface Goods { coupon: CouponResult | null; invoiceId: string | null; /** erfasste Position je Rechnungszeile */ origin: (number | null)[]; before: (string | null)[]; needs: string | null }
 /** Was verkauft wird: Ware aus dem Laden, ein Kundenauftrag, eine Anzahlung oder allein Gutscheine */
-async function goodsOf(odata: ODataService, c: Client, own: Principal, b: SaleInput, coupon: Redeemable | null): Promise<Goods> {
+async function goodsOf(odata: ODataService, c: Client, own: Principal, b: SaleInput, coupon: Redeemable | null, rehearsal = false): Promise<Goods> {
   if ([b.items?.length, b.order, b.deposit].filter(Boolean).length > 1) throw validationError([{ field: b.order ? "order" : "deposit", code: "CASH_ONE_KIND" }]);
-  if (b.items?.length) return sell(odata, c, own, { ...b, items: b.items, coupon: coupon?.terms });
+  if (b.items?.length) return sell(odata, c, own, { ...b, items: b.items, coupon: coupon?.terms }, rehearsal);
   if (b.order || b.deposit) return { ...(b.order ? await orderInvoice(c, own, b.order, b.payment) : await depositInvoice(c, own, b.deposit!, b.payment)), origin: [], before: [], needs: null, coupon: null };
   if (!b.voucherSales?.length) throw validationError([{ field: "items", code: "REQUIRED" }]);
   return { invoiceId: null, origin: [], before: [], needs: null, coupon: null };
@@ -74,7 +74,7 @@ const soldTotal = (b: SaleInput) => {
 /** Rechnet einen Verkauf vollständig durch und nimmt alles wieder zurück: für Vorschau und Übung */
 async function rehearse(odata: ODataService, c: Client, p: Principal, b: SaleInput, coupon: Redeemable | null) {
   await c.query("SAVEPOINT rehearsal");
-  const g = await goodsOf(odata, c, elevated(p), b, coupon), v = g.invoiceId ? await viewInvoice(c, p, g.invoiceId) : null, lines = v ? linesOf(v, g.before) : [];
+  const g = await goodsOf(odata, c, elevated(p), b, coupon, true), v = g.invoiceId ? await viewInvoice(c, p, g.invoiceId) : null, lines = v ? linesOf(v, g.before) : [];
   await c.query("ROLLBACK TO SAVEPOINT rehearsal");
   return { needs: g.needs, coupon: g.coupon, lines, origin: g.origin, gross: v?.totals.gross ?? "0.00", net: v?.totals.net ?? "0.00", tax: v?.totals.tax ?? "0.00", partnerName: v?.partnerName ?? "" };
 }
@@ -171,7 +171,7 @@ export async function finishSale(x: Context, p: Principal, registerId: string, i
     if (coupon) await useCoupon(c, p, coupon, id, couponAmount(goods.coupon, discountOf(goods.lines)));
     await printCoupons(c, p, id, goods.gross, training);
     // Eine Übung verbraucht keinen echten Zettel
-    if (slip && !training) await settleSlip(c, b.slipId!, id);
+    if (slip && (!training || !(await sellsLive(c)))) await settleSlip(c, b.slipId!, id);
     if ((b.pickup ?? slip?.pickup) && !b.deposit && goods.lines.length) await createPickup(c, p, id, named || slip?.customer_name || "", b.pickupNote ?? "");
   });
   return done(x, p, id);

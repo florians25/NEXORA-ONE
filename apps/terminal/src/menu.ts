@@ -129,6 +129,8 @@ class JumpView implements View<() => unknown> {
   }
 }
 
+/** Ab dieser Spaltenbreite stehen die Kürzel mit im Menü */
+const CODED = 33;
 /** Hauptmenü mit einer Eingabezeile: Menünummer, Belegnummer oder Suchwort */
 export class MenuView implements View<"logout"> {
   title = "Hauptmenü"; line = new Line(); counts = new Map<string, number>(); at = -1; page = 0; done?: (r: "logout" | undefined) => void; groups: Group[] = [];
@@ -148,10 +150,13 @@ export class MenuView implements View<"logout"> {
   idle() { return !this.line.value; }
   keys() { return [{ key: "enter", label: "Ausführen" }, { key: "/", label: "Springen" }, { key: "f1", label: "Hilfe" }, { key: "f2", label: "Favorit" }, { key: "f3", label: "Suchen" }, { key: "f5", label: "Zahlen neu", minor: true }, ...(this.pages > 1 ? [{ key: "f8", label: "Seite" }] : []), { key: "f11", label: "Sperren" }, { key: "f12", label: "Abmelden" }]; }
   draw(s: Screen) {
-    const height = s.height - 3, cols = 3, w = Math.floor((s.width - 3) / cols);
+    const height = s.height - 3, full = height - 4, wide = (n: number) => Math.floor((s.width - 3) / n);
+    const used = (max: number, space: number) => { let col = 0, y = 0; for (const g of this.groups) { if (y && y + g.items.length + 1 > max) { col++; y = 0; } y += g.items.length + 1 + space; } return col + 1; };
+    // Alles auf eine Seite: am liebsten mit Kürzeln und Leerzeilen, sonst dichter, dann mit mehr Spalten. Nur kleine Fenster blättern.
+    const ways = [3, 4, 5].flatMap((cols) => [1, 0].map((space) => ({ cols, space }))).filter((x) => wide(x.cols) >= 26 && used(full, x.space) <= x.cols);
+    const { cols, space } = ways.find((x) => wide(x.cols) >= CODED) ?? ways[0] ?? { cols: 3, space: 1 }, w = wide(cols);
     // Auf hohen Fenstern gleichmäßig auf die Spalten verteilt statt links gestapelt
-    const used = (max: number) => { let col = 0, y = 0; for (const g of this.groups) { if (y && y + g.items.length + 1 > max) { col++; y = 0; } y += g.items.length + 2; } return col + 1; };
-    let room = height - 4; while (room > 12 && used(room - 1) <= cols) room--;
+    let room = full; while (room > 12 && used(room - 1, space) <= cols) room--;
     s.box(0, 1, s.width, height, S.frame, "Hauptmenü");
     let col = 0, y = 0; this.places.clear();
     const cells: { page: number; x: number; y: number; g?: Group; i?: Item }[] = [];
@@ -159,7 +164,7 @@ export class MenuView implements View<"logout"> {
       if (y && y + g.items.length + 1 > room) { col++; y = 0; }
       cells.push({ page: Math.floor(col / cols), x: 2 + (col % cols) * w, y: y++, g });
       for (const i of g.items) { const page = Math.floor(col / cols); this.places.set(i, page); cells.push({ page, x: 2 + (col % cols) * w, y: y++, i }); }
-      y++;
+      y += space;
     }
     this.pages = Math.floor(col / cols) + 1; this.page = Math.min(this.page, this.pages - 1);
     for (const c of cells.filter((x) => x.page === this.page)) {
@@ -167,7 +172,7 @@ export class MenuView implements View<"logout"> {
       if (c.g) { s.put(c.x, at, `── ${c.g.title} `.padEnd(w - 2, "─"), S.label); continue; }
       const i = c.i!, focus = this.flat[this.at] === i, n = this.counts.get(i.no), t = n ? String(n) : "";
       if (focus) s.fill(c.x, at, w - 2, 1, S.select);
-      const coded = w >= 34 ? 3 : 0;
+      const coded = w >= CODED ? 3 : 0;
       s.put(c.x, at, i.no.padStart(2), focus ? S.select : S.strong); if (coded) s.put(c.x + 3, at, i.code, focus ? S.select : S.dim); s.put(c.x + 3 + coded, at, fit(i.label, w - 6 - coded - t.length), focus ? S.select : S.text);
       if (t) s.put(c.x + w - 2 - t.length, at, t, focus ? S.select : S.good);
     }

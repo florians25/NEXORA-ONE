@@ -25409,13 +25409,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Bezahlt"
+            "value" : "Abgegolten"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Paid"
+            "value" : "Settled"
           }
         }
       }

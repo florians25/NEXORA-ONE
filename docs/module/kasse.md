@@ -24,7 +24,7 @@ Registrierkasse für den Laden: am PC im Browser und auf dem iPad. **Noch nie mi
 
 Kasse, Verkäuferplatz und Warenausgabe arbeiten mit denselben Vorgängen, egal ob im DOS-Programm, in der Web-Kasse oder in der App.
 
-- **Verkäuferplatz**: Preis, Bestand je Lagerplatz, erwartete Lieferung, Garantie und Alternativen aus derselben Warengruppe nachsehen; größere Einkäufe als **Kaufzettel** drucken. Der Kunde bezahlt damit an der Kasse. Gerechnet wird beim Bezahlen neu; weicht die Summe ab, sagt es die Kasse.
+- **Verkäuferplatz**: Preis, Bestand je Lagerplatz, erwartete Lieferung, Garantie und Alternativen aus derselben Warengruppe nachsehen; größere Einkäufe als **Kaufzettel** drucken. Der Kunde bezahlt damit an der Kasse. Gerechnet wird beim Bezahlen neu; weicht die Summe ab, sagt es die Kasse. Einmal kassiert ist der Zettel **abgegolten** und lässt sich wie ein verworfener nicht noch einmal buchen, auch nicht gleichzeitig an einer zweiten Kasse und auch nicht nach einem Storno; dann schreibt man einen neuen. Das gilt ebenso, solange alle Kassen üben. Gibt es schon eine Kasse im Echtbetrieb, verbraucht ein Übungsverkauf den Zettel nicht.
 - **Abholschein**: bezahlte Ware gibt das Lager gegen den Schein heraus. Das Lager ist schon mit dem Verkauf abgebucht, der Schein hält nur die Übergabe fest.
 - **Kundenbestellung** mit Anzahlung: wird ein Kundenauftrag mit Reservierung und Bestellvorschlag; bei Abholung rechnet die Kasse die Anzahlung an. Eine Anzahlung geht nur, wenn der Auftrag einen einzigen Steuersatz hat.
 - **Gutscheine** verkaufen, auch in Teilbeträgen einlösen, Guthaben prüfen, sperren; eine Rückgabe kann als Gutschein ausgezahlt werden. Es gibt nur Mehrzweckgutscheine. Der ganze Code steht nur auf dem Ausdruck; jeder Druck wird protokolliert.
@@ -60,7 +60,11 @@ Kasse, Verkäuferplatz und Warenausgabe arbeiten mit denselben Vorgängen, egal 
 4. Kasse und TSE innerhalb eines Monats ans Finanzamt melden (§ 146a Abs. 4 AO, über ELSTER). Nexora One übermittelt nichts, zeigt aber die nötigen Nummern und hält das Meldedatum fest.
 5. „Echtbetrieb aufnehmen“. Das lässt sich nicht zurücknehmen.
 
-Bis dahin läuft der Übungsbetrieb: Er bucht nichts, und jeder Bon trägt „ÜBUNG“.
+Bis dahin läuft der Übungsbetrieb: Er bucht nichts, **auch keinen Lagerbestand**, und jeder Bon trägt „ÜBUNG“.
+
+## Bestand
+
+Im Echtbetrieb entstehen Lagerabgang, Lieferschein, Rechnung, Zahlung und Bon zusammen in einem Vorgang: entweder alles oder nichts. Dieselbe Übertragung bucht nur einmal, auch wenn das Netz abreißt. Pakete buchen ihre Bestandteile ab, Seriennummern gehen auf „ausgeliefert“. Was nicht da ist, lässt sich nicht verkaufen; greifen zwei Plätze gleichzeitig nach dem letzten Stück, bekommt es einer. Storno und Rückgabe buchen die Ware zurück, auf Wunsch als defekt. Dienstleistungen, freie Positionen und Artikel ohne Bestandsführung ändern den Bestand nicht.
 
 ## Regeln
 

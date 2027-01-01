@@ -280,7 +280,7 @@ export class SaleView implements View, Till {
     else if (hit.type === "coupon") { if (this.seller || !this.filled()) await couponInfo(app, code); else await this.redeem(app, code); }
     else if (hit.type === "voucher") { if (this.seller || !this.filled()) await voucherCard(app, hit.id); else await this.redeem(app, code); }
     else if (this.seller) await slipCard(app, hit.id, undefined, (a, s) => this.revise(a, s));
-    else { const s = await app.run(() => app.api.get<Slip>(`${C}/slips/${hit.id}`)); if (s?.status === "open") { if (this.free(app)) await this.slip(app, s); } else if (s) { await slipCard(app, hit.id); } }
+    else { const s = await app.run(() => app.api.get<Slip>(`${C}/slips/${hit.id}`)); if (s?.status === "open") { if (this.free(app)) await this.slip(app, s); } else if (s) { await app.message(`Kaufzettel ${s.number}`, s.status === "paid" ? `Schon abgegolten${s.receipt ? ` mit Beleg ${s.receipt}` : ""}. Er lässt sich nicht noch einmal kassieren.` : "Verworfen. Er lässt sich nicht mehr kassieren."); } }
     return true;
   }
   /** Seriennummern am Lager wählen; `undefined` heißt abgebrochen */

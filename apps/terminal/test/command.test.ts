@@ -16,6 +16,12 @@ const post = <T>(path: string, body: object, version?: number) => p.app.api.call
 
 describe("Kürzel und Sprung", () => {
   it("vergibt jedes Kürzel und jede Nummer nur einmal", () => { const items = MENU.flatMap((g) => g.items); for (const key of ["code", "no"] as const) expect(new Set(items.map((i) => i[key])).size).toBe(items.length); });
+  it("zeigt das ganze Hauptmenü auf einer Seite", async () => {
+    await p.home(); const all = MENU.flatMap((g) => g.items);
+    for (const [w, h] of [[112, 34], [116, 34], [140, 40], [200, 60]] as const) { p.app.resize(w, h); for (const i of all) expect(p.text, `${w}×${h}`).toContain(`${i.code} ${i.label}`); expect(p.text).not.toContain("Seite 1"); }
+    // Zu klein für alles: blättern statt abschneiden
+    p.app.resize(80, 25); p.see("Seite 1 von"); p.app.resize(116, 40);
+  });
   it("öffnet Liste, Vorgang und Suche über das Kürzel", async () => {
     await go("ti"); expect(p.app.top).toBeInstanceOf(ListView); p.see("Tickets");
     await go("rp 7000003"); p.see("Reparatur 7000003"); await go("rp7000003"); p.see("Reparatur 7000003");

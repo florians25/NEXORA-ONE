@@ -133,9 +133,9 @@ export async function voucherBon(c: Client, p: Principal, id: string): Promise<B
 
 /** Kaufzettel vom Verkäuferplatz; bezahlt wird mit dem Strichcode an der Kasse */
 export async function slipBon(c: Client, p: Principal, s: SlipView): Promise<Bon> {
-  const lines: BonLine[] = [...await heading(c, p, ""), { text: "KAUFZETTEL", bold: true, center: true, big: true }, { text: "Bitte an der Kasse bezahlen", center: true }, SPACE, { text: `Nr. ${s.number}`, right: at(s.createdAt), bold: true }, { text: "Verkauf", right: s.seller }];
+  const lines: BonLine[] = [...await heading(c, p, ""), { text: "KAUFZETTEL", bold: true, center: true, big: true }, ...(s.status === "open" ? [{ text: "Bitte an der Kasse bezahlen", center: true }] : []), SPACE, { text: `Nr. ${s.number}`, right: at(s.createdAt), bold: true }, { text: "Verkauf", right: s.seller }];
   if (s.customerName) lines.push({ text: "Kunde", right: s.customerName });
-  if (s.status !== "open") lines.push({ text: s.status === "paid" ? `BEZAHLT, Beleg ${s.receipt}` : "UNGÜLTIG", bold: true, center: true });
+  if (s.status !== "open") lines.push({ text: s.status === "paid" ? `ABGEGOLTEN, Beleg ${s.receipt}` : "VERWORFEN", bold: true, center: true });
   lines.push(RULE, { text: "Artikel", right: "EUR", bold: true });
   for (const i of s.items) lines.push({ text: i.name, right: euro(i.gross) }, { text: `  ${amount(i.quantity)} ${i.unit} x ${euro(i.unitGross)}${i.number ? `  Art. ${i.number}` : ""}` }, ...i.serials.map((n) => ({ text: `  S/N ${n}` })), ...(s.pickup && i.location ? [{ text: `  Lagerplatz ${i.location}` }] : []));
   lines.push(DOUBLE, { text: "Summe EUR", right: euro(s.gross), bold: true, big: true }, DOUBLE);

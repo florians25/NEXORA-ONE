@@ -14,12 +14,14 @@ export const BOLD = "\x02";
 export const WIDE = "\x04";
 /** Fast doppelt so große Titelschrift, fett und unverzerrt; führende Leerzeichen zählen einfach. Der Nadeldrucker setzt sie in Breitschrift. */
 export const BIG = "\x05", BIGGER = 1.8;
+/** Titel und Nummer des Belegs: dieselbe Schrift eine Stufe kleiner, auf dem Nadeldrucker fett in normaler Breite */
+export const TITLE = "\x06", TITLED = 1.4;
 
 /** Strichcode in einer Zeile: hinter dem Text stehen Spalte, Höhe in Zeilen und Inhalt. Höhe 0 ist klein gedruckter Text. So bleibt eine Seite eine Liste von Zeilen. */
 const CODE = "\x03";
 export interface Barcode { col: number; rows: number; value: string }
-export interface PageLine { text: string; bold: boolean; wide: boolean; big: boolean; codes: Barcode[] }
-export const parse = (line: string): PageLine => { const [text = "", ...codes] = line.split(CODE), bold = text.startsWith(BOLD), wide = text.startsWith(WIDE), big = text.startsWith(BIG); return { text: bold || wide || big ? text.slice(1) : text, bold, wide, big, codes: codes.map((c) => { const [col, rows, ...value] = c.split(":"); return { col: Number(col), rows: Number(rows), value: value.join(":") }; }) }; };
+export interface PageLine { text: string; bold: boolean; wide: boolean; /** Vergrößerung der Titelschrift, 0 = gewöhnliche Zeile */ big: number; codes: Barcode[] }
+export const parse = (line: string): PageLine => { const [text = "", ...codes] = line.split(CODE), bold = text.startsWith(BOLD), wide = text.startsWith(WIDE), big = text.startsWith(BIG) ? BIGGER : text.startsWith(TITLE) ? TITLED : 0; return { text: bold || wide || big ? text.slice(1) : text, bold, wide, big, codes: codes.map((c) => { const [col, rows, ...value] = c.split(":"); return { col: Number(col), rows: Number(rows), value: value.join(":") }; }) }; };
 const withCode = (line: string, c: Barcode) => `${line}${CODE}${c.col}:${c.rows}:${c.value}`;
 /** Modulbreite 1/60 Zoll = 0,42 mm: auf 24 und auf 9 Nadeln eine ganze Zahl von Punkten, fünf Module je Zeichenspalte */
 export const MODULES = 5;
@@ -87,10 +89,10 @@ function letterHead(to: string[], refs: [string, string][], sender: string, rule
   return Array.from({ length: Math.max(right.length, WINDOW.to - WINDOW.from + 3) }, (_, i) => { const line = `${cut(left[i] ?? "", WINDOW.beside)}${right[i] ?? ""}`.trimEnd(); return i === 1 ? withCode(line, { col: 0, rows: 0, value: plain(sender).slice(0, Math.floor(WINDOW.columns * 5 / 3)) }) : line; });
 }
 
-/** Titel in großer Schrift; zu lange Titel stehen fett und notfalls in zwei Zeilen */
+/** Titel in Titelschrift; zu lange Titel stehen fett und notfalls in zwei Zeilen */
 function titleLines(title: string, width: number, col: number): string[] {
   const t = plain(title).toUpperCase();
-  return 2 * t.length <= width ? [BIG + " ".repeat(col) + t] : lines(t, width).map((l) => BOLD + " ".repeat(col) + l);
+  return TITLED * t.length <= width ? [TITLE + " ".repeat(col) + t] : lines(t, width).map((l) => BOLD + " ".repeat(col) + l);
 }
 /** Angaben untereinander, dicht gepunktet bis zum Doppelpunkt; die Doppelpunkte stehen in einer Spalte */
 function colons(refs: [string, string][], width: number): string[] {

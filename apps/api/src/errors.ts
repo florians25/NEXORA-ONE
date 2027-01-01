@@ -460,7 +460,7 @@ const MESSAGES: Record<string, [de: string, en: string]> = {
   CASH_VOUCHER_EMPTY: ["Dieser Gutschein ist aufgebraucht.", "This voucher has no balance left."],
   CASH_VOUCHER_UNUSED: ["Der Betrag ist schon gedeckt. Gutscheine bezahlen Ware, keine neuen Gutscheine.", "The amount is already covered. Vouchers pay for goods, not for new vouchers."],
   CASH_VOUCHER_USED: ["Mit dem verkauften Gutschein wurde schon bezahlt. Der Beleg lässt sich nicht mehr stornieren.", "The voucher sold has already been used. The receipt can no longer be voided."],
-  CASH_SLIP_SETTLED: ["Dieser Kaufzettel ist schon bezahlt oder verworfen.", "This sales slip has already been paid or discarded."],
+  CASH_SLIP_SETTLED: ["Dieser Kaufzettel ist schon abgegolten oder verworfen und lässt sich nicht noch einmal kassieren.", "This sales slip has already been settled or discarded and cannot be charged again."],
   CASH_PICKUP_DONE: ["Dieser Abholschein ist schon erledigt oder ungültig.", "This pickup slip has already been settled or is void."],
   CASH_ONE_KIND: ["Ware, Kundenauftrag und Anzahlung bitte getrennt kassieren.", "Please take goods, customer orders and deposits separately."],
   CASH_ORDER_EMPTY: ["Zu diesem Auftrag kann im Moment nichts ausgegeben oder abgerechnet werden.", "Nothing on this order can be handed out or invoiced right now."],

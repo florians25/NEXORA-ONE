@@ -109,8 +109,9 @@ describe("Ladenalltag", () => {
   it("kassiert den Kaufzettel über seine Nummer und zeigt das Rückgeld in Scheinen und Münzen", async () => {
     await till(); await p.press(slip, "ENTER"); p.see(`KAUFZETTEL ${slip}`);
     await p.press("F10"); p.see("BARZAHLUNG", "Z U   Z A H L E N", "Vorschlag"); await p.press("500"); p.see("R Ü C K G E L D"); await p.press("ENTER"); p.see("RÜCKGELD", /\d x \d+ (EUR|Ct)/, "BON DRUCKEN (J/N) ?"); await p.press("n");
-    // Der Übungsbetrieb verbraucht keinen Zettel
-    await p.press("F12"); await p.choose("Kaufzettel kassieren"); p.see(slip, "Offen"); await p.press("ESC");
+    // Einmal kassiert ist er abgegolten, auch solange der ganze Laden übt
+    await p.press("F12"); await p.choose("Kaufzettel kassieren"); expect(p.text).not.toContain(slip); await p.press("ESC");
+    await p.press(slip, "ENTER"); p.see("Schon abgegolten mit Beleg", "nicht noch einmal"); await p.press("ESC"); p.see("BARVERKAUF");
   });
   it("verkauft einen Gutschein und löst ihn beim nächsten Einkauf ein", async () => {
     await till(); await p.press("F12"); await p.choose("Gutschein verkaufen"); await p.press("50", "F10"); p.see("Gutschein", "50,00");

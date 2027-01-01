@@ -2,7 +2,6 @@ import { spawn } from "node:child_process";
 import { asset } from "./assets.ts";
 import { BON_COLUMN, type BonDrawing } from "./bon.ts";
 import { outlines } from "./font.ts";
-import { BIGGER } from "./forms.ts";
 import { COLUMN, drawing, pdf, startsLetter, type PdfOptions } from "./pdf.ts";
 
 // Direkter Druck auf jedem Drucker, der am Rechner eingerichtet ist (USB, Netz oder WLAN): dasselbe Blatt wie im PDF, aber ohne Datei und ohne Anzeigeprogramm.
@@ -115,7 +114,7 @@ export function job(pages: string[][], title: string, o: To & { letter?: PdfOpti
   pages.forEach((page, i) => {
     const d = drawing(page, startsLetter(o.letter, i));
     out.push("P");
-    for (const r of d.rows) write(r, r.big ? 2 : r.bold ? 1 : 0, r.big ? size * BIGGER : size, r.wide ? 2 : 1, COLUMN * (r.wide ? 2 : r.big ? BIGGER : 1));
+    for (const r of d.rows) write(r, r.big ? 2 : r.bold ? 1 : 0, size * (r.big || 1), r.wide ? 2 : 1, COLUMN * (r.wide ? 2 : r.big || 1));
     for (const r of d.small) write(r, 0, size * 0.6, 1, COLUMN * 0.6);
     for (const b of d.bars) out.push(rect(b));
     for (const m of d.marks) out.push(`L ${n(m.x)} ${n(m.y)} ${n(m.width)}`);
