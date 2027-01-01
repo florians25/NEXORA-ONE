@@ -45,7 +45,7 @@ import XCTest
         open(tab: "Scannen", in: app)
         scan("LW-7001", in: app)
         XCTAssertTrue(app.staticTexts["Beamer Seminarraum"].firstMatch.waitForExistence(timeout: 20))
-        XCTAssertTrue(text("Lernwerkstatt Ufer", in: app).exists)
+        XCTAssertTrue(text("Lernwerkstatt Ufer", in: app).waitForExistence(timeout: 20))
         shoot("95-neues-geraet")
     }
 

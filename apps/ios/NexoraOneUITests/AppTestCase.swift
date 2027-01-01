@@ -178,6 +178,15 @@ import XCTest
         }
         XCTAssertTrue(app.images[preview].firstMatch.waitForExistence(timeout: 30))
     }
+    /// Öffnet ein Scan-Blatt. Erst „Fertig“ zeigt, dass es offen ist; verschluckte Tipper werden wiederholt.
+    func openScan(_ label: String, in app: XCUIApplication) {
+        let done = app.headerButtons["Fertig"].firstMatch
+        for _ in 0..<3 where !done.exists {
+            press(label, in: app)
+            _ = done.waitForExistence(timeout: 10)
+        }
+        XCTAssertTrue(done.exists, "Scan-Blatt blieb zu: \(label)")
+    }
     /// Die Kamera gibt es im Simulator nicht: Der Code wird wie von einem Handscanner eingetippt.
     func scan(_ code: String, in app: XCUIApplication) { write(code + "\n", into: "Nummer eingeben", in: app) }
 

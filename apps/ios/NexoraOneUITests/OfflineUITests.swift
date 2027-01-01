@@ -62,7 +62,7 @@ import XCTest
 
         press("Lagerinventur", in: app)
         app.buttons.matching(NSPredicate(format: "label CONTAINS 'FZG-01'")).firstMatch.tap()
-        press("Artikel scannen", in: app)
+        openScan("Artikel scannen", in: app)
         scan("AX3-70012", in: app)
         XCTAssertTrue(text("Übernommen", in: app).waitForExistence(timeout: 20))
         finishScan(in: app)

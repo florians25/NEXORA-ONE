@@ -134,7 +134,7 @@ import XCTest
         }
         partner.tap()
         confirm("Beginnen", in: app)
-        press("Geräte scannen", in: app)
+        openScan("Geräte scannen", in: app)
         write("Empfang", into: "Raum", in: app)
         for code in ["NVPL-40112", "KV-882190", "NEU-4711"] { scan(code, in: app) }
         XCTAssertTrue(text("Zu klären", in: app).waitForExistence(timeout: 20))
@@ -170,7 +170,7 @@ import XCTest
         scan("FZG-01", in: app)
         press("Neue Zählung", in: app)
         confirm("Beginnen", in: app)
-        press("Artikel scannen", in: app)
+        openScan("Artikel scannen", in: app)
         scan("AX3-70012", in: app)
         XCTAssertTrue(text("Übernommen", in: app).waitForExistence(timeout: 20))
         finishScan(in: app)
