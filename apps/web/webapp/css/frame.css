@@ -124,3 +124,9 @@ button.nxKpi:hover .nxKpiLabel { color: var(--sapLinkColor); text-decoration: no
 	/* Telefonannahme: Anliegen und Ergebnis nebeneinander */
 	.nxFlat.nxFlat { max-width: none; }
 }
+@media (min-width: 2400px) {
+	/* Reihen statt Spaltensatz: Der füllt ungleich hohe Karten von links auf und lässt rechts Spalten leer */
+	.nxHome.nxHome { columns: auto; display: flex; flex-flow: row wrap; gap: 1rem; align-items: stretch; }
+	.nxHome.nxHome > .nxCard.nxCard { flex: 1 1 calc(25% - 1rem); min-width: 0; margin: 0; }
+	.nxHome.nxHome > :is(.nxWide, .salWide).nxCard { flex-basis: 100%; margin: 0; }
+}

@@ -31,7 +31,7 @@
 
 `css/frame.css` gestaltet den Rahmen aller Seiten über die Variablen `--fr-*`, je ein Satz für Hell und Dunkel: dunkle Seitennavigation, graue Arbeitsfläche, Karten mit Kopfzeile, Kennzahlen als durchgehendes Band. Eine neue Seite braucht dafür nur `nxStack` für die Seite, `nxCard` mit `nxCardHead` für einen Abschnitt und `nxKpis` für Kennzahlen.
 
-Ab 1900 Pixel stehen auf der Startseite mehr Spalten nebeneinander und Masken nutzen die ganze Breite. Ab 2200 Pixel zeigen Listen drei weitere Spalten, ab 2800 alle; wer eigene Spalten gewählt hat, behält sie. Ab 2400 und 3400 Pixel wächst die Schrift.
+Ab 1900 Pixel stehen auf der Startseite mehr Spalten nebeneinander und Masken nutzen die ganze Breite; ab 2400 Pixel liegen die Karten dort in gleich hohen Reihen zu je vier. Ab 2200 Pixel zeigen Listen drei weitere Spalten, ab 2800 alle; wer eigene Spalten gewählt hat, behält sie. Ab 2400 und 3400 Pixel wächst die Schrift.
 
 ## Gestaltung von Kennzahlen und Positionen
 

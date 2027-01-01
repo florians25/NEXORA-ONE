@@ -3,7 +3,7 @@ import type RenderManager from "sap/ui/core/RenderManager";
 import Control from "sap/ui/core/Control";
 
 export interface BarSegment { value: number; css: string; label: string }
-export interface BarRow { key?: string; label: string; end?: string; segments: BarSegment[] }
+export interface BarRow { key?: string; label: string; end?: string; segments: BarSegment[]; /** Wert auch bei nur einem Segment in den Balken schreiben, weil am Zeilenende etwas anderes steht */ inside?: boolean }
 
 /**
  * Waagerechte, gestapelte Balken als echte Tabelle: Vorleseprogramme lesen die Werte je Spalte, Sehende die Balken.
@@ -57,7 +57,7 @@ export default class BarList extends Control {
 					const width = (100 * s.value) / ((bars.getProperty("share") as boolean) ? total : max);
 					rm.openStart("span").class(s.css).style("width", `${width}%`).attr("title", `${row.label} · ${s.label}: ${s.value}`).openEnd();
 					// Bei nur einem Segment steht der Wert schon am Zeilenende
-					if (width >= 8 && (legend.length > 1 || row.end !== undefined)) rm.text(String(s.value));
+					if (width >= 8 && (legend.length > 1 || row.inside)) rm.text(String(s.value));
 					rm.close("span");
 				}
 				rm.close("div").close("td");

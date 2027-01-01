@@ -20,6 +20,6 @@ export function salesCards(host: BaseController, o: Overview | null) {
 			tile("activityOverdue", a.overdue, "salesActivities", { state: "overdue" }, "Error"), tile("waiting", q.waiting, "quotes", { status: "sent" }), tile("followUp", q.followUp, "quotes", { status: "due" }, "Warning"), tile("newLeads", o.leads.new, "leads", { status: "new" }, "Warning")
 		],
 		salesDue: o.due.slice(0, 6), salesWaiting: o.waiting.slice(0, 6),
-		salesPipeline: p.stages.filter((s) => s.kind === "open").map((s): BarRow => ({ key: s.id, label: s.name, end: s.value === null ? String(s.count) : whole(s.value), segments: [{ css: "nxFill1", label: host.text("sal.opportunities"), value: s.count }] }))
+		salesPipeline: p.stages.filter((s) => s.kind === "open").map((s): BarRow => ({ key: s.id, label: s.name, end: s.value === null ? String(s.count) : whole(s.value), inside: s.value !== null, segments: [{ css: "nxFill1", label: host.text("sal.opportunities"), value: s.count }] }))
 	};
 }
