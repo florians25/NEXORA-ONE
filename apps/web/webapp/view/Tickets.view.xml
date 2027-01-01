@@ -34,7 +34,7 @@
 						<Column importance="High" width="6.5rem" app:key="priority"><Text text="{i18n>priority}"/></Column>
 						<Column importance="High" width="9rem" app:key="status"><Text text="{i18n>status}"/></Column>
 						<Column importance="Low" width="8.5rem" app:key="created"><Text text="{i18n>reportedAt}"/></Column>
-						<Column importance="Low" width="7rem" app:key="type" visible="false"><Text text="{i18n>ticketType}"/></Column>
+						<Column importance="Low" width="9.5rem" app:key="type" visible="false"><Text text="{i18n>ticketType}"/></Column>
 						<Column importance="Low" width="10rem" app:key="site" visible="false"><Text text="{i18n>site}"/></Column>
 						<Column importance="Low" width="10rem" app:key="reporter" visible="false"><Text text="{i18n>tk.reporter}"/></Column>
 						<Column importance="Low" width="9rem" app:key="updated" visible="false"><Text text="{i18n>sort.UpdatedAt}"/></Column>

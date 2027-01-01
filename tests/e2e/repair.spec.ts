@@ -327,6 +327,37 @@ test("Teile und Voranschlag gehören zusammen; Kundenreferenz lässt sich nachtr
   expectClean(page);
 });
 
+test("Garantiereparatur: freie Position ohne Artikel, Preis immer 0", async ({ page }) => {
+  await login(page, "inhaber@nordlicht.example");
+  const token = (await page.request.get("/api/v1/me", { headers: { "x-csrf-token": "Fetch" } })).headers()["x-csrf-token"]!;
+  const send = async (method: string, path: string, data: object = {}) => {
+    const r = await page.request.fetch(`/api/v1/${path}`, { method, data, headers: { "x-csrf-token": token, "if-match": "*" } });
+    expect(r.ok(), await r.text()).toBe(true);
+    return await r.json() as { id: string };
+  };
+  const { ID: partner } = await first(page, "BusinessPartners", "startswith(Name,'Kanzlei')");
+  const { id } = await send("POST", "repairs", { partnerId: partner, deviceName: unique("Garantiefall"), serialNumber: unique("GA"), symptom: "Netzteil ohne Funktion", billing: "warranty", backupDuty: "not_needed", accessDuty: "not_needed", receive: true });
+  await send("POST", `repairs/${id}/status`, { status: "diagnosis" });
+  await send("PATCH", `repairs/${id}`, { diagnosis: "Netzteil defekt" });
+
+  await page.goto(`/#/workshop/repairs/${id}`);
+  await openSection(page, "Voranschläge");
+  await page.getByRole("button", { name: "Freie Position" }).click();
+  await page.getByPlaceholder("Bezeichnung eingeben").filter({ visible: true }).last().fill("Kleinteile und Reinigung");
+  await page.keyboard.press("Tab");
+  await accessible(page);
+  if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}/frei.png` });
+  await page.getByRole("button", { name: "Voranschlag bereitstellen" }).filter({ visible: true }).click();
+  const issue = dialog(page, "Voranschlag bereitstellen");
+  await issue.getByRole("button", { name: "Voranschlag bereitstellen" }).click();
+  await expect(issue).toBeHidden();
+  await expect(page.getByText("Kleinteile und Reinigung").filter({ visible: true }).first()).toBeVisible();
+  const { estimates } = await (await page.request.get(`/api/v1/repairs/${id}`)).json() as { estimates: { net: string; items: { productId: string | null; name: string }[] }[] };
+  expect(estimates[0]).toMatchObject({ net: "0.00" });
+  expect(estimates[0]!.items).toContainEqual(expect.objectContaining({ productId: null, name: "Kleinteile und Reinigung" }));
+  expectClean(page);
+});
+
 test("Reparatur vor Ort: Voranschlag bis zur Freigabe gilt sofort, der Termin entsteht aus der Reparatur", async ({ page }) => {
   test.setTimeout(75_000);
   await login(page, "inhaber@nordlicht.example");

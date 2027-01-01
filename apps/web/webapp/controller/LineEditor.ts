@@ -260,6 +260,10 @@ export default abstract class LineEditor<Host extends OrderBase, Stored, Row ext
 	}
 	/** Eingabetaste in der Menge: weiter zur nächsten Artikelnummer */
 	onNext = () => { this.focus(this.rows().length, 0); };
+	/** Bezeichnung einer freien Position: Sie steht neben der Nummer in der Hülle der Zeile */
+	protected focusName(at: number) {
+		setTimeout(() => { ((this.host.byId("lines") as Table).getItems()[at]?.getDomRef()?.querySelector(".nxFreeName input") as HTMLInputElement | null)?.focus(); }, 60);
+	}
 	/** Setzt den Fokus nach dem Zeichnen: 0 Artikelnummer, 1 Menge */
 	private focus(at: number, field: number) {
 		// Wer in der Zwischenzeit schon in eine andere Zeile gegangen ist, behält seinen Platz; sonst landet die Eingabe im falschen Feld

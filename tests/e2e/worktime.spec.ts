@@ -265,7 +265,7 @@ test("Obergrenze und Verfall: ab Werk aus, in Worten eingestellt, mit Vorwarnung
   await opening.fill("+900:00");
   await button(page, "Sichern").click();
   const warning = page.locator('[id$="--outlook"]');
-  await expect(warning).toContainText(/werden sie gekappt, wenn sie bis dahin nicht abgebaut sind/);
+  await expect(warning).toContainText(/(werden sie gekappt|verfallen .* Stunden), wenn sie bis dahin nicht abgebaut sind/);
   await expect(warning).toContainText("Die Regel ist rechtlich ungeprüft.");
   await shot(page, "vorwarnung");
   await axe(page);

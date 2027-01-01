@@ -221,17 +221,17 @@ async function issue(app: App, view: RecordView, p: Part) {
 async function estimate(app: App, r: Repair, view: RecordView) {
   if (!["diagnosis", "waiting_approval", "parts", "in_repair"].includes(r.status)) return app.say("Voranschläge gibt es ab dem Status In Diagnose bis zur Fertigmeldung. F2 ändert den Status.", "bad");
   interface Draft { productId: string | null; number: string; name: string; label: string; description: string; quantity: string; unit: string; unitPrice: string; taxClass: string }
-  const url = `${R}/${r.id}`, line = (x: Draft): GridLine => ({ kind: "item", number: x.number, name: x.productId ? x.name : `(Artikel fehlt) ${x.label}`, description: x.description, quantity: x.quantity, unit: x.unit, unitPrice: x.unitPrice, discountPercent: "0", taxClass: x.taxClass, rest: { productId: x.productId } });
+  const url = `${R}/${r.id}`, line = (x: Draft): GridLine => ({ kind: "item", number: x.number, name: x.productId ? x.name : draft?.free ? x.label : `(Artikel fehlt) ${x.label}`, description: x.description, quantity: x.quantity, unit: x.unit, unitPrice: x.unitPrice, discountPercent: "0", taxClass: x.taxClass, rest: { productId: x.productId } });
   let issueWith: object[] = [], version = r.version, accepted = false;
-  const draft = await app.run(() => app.api.get<{ items: Draft[] }>(`${url}/estimate-draft`)), pick = async (id: string, quantity: string) => [line(await app.api.get<Draft>(`${url}/estimate-products/${id}?quantity=${quantity}`))], items = (rows: GridLine[]) => rows.map((x) => ({ productId: x.rest.productId, quantity: x.quantity, unitPrice: x.unitPrice }));
+  const draft = await app.run(() => app.api.get<{ free: boolean; items: Draft[] }>(`${url}/estimate-draft`)), pick = async (id: string, quantity: string) => [line(await app.api.get<Draft>(`${url}/estimate-products/${id}?quantity=${quantity}`))], items = (rows: GridLine[]) => rows.map((x) => ({ productId: x.rest.productId, quantity: x.quantity, unitPrice: x.unitPrice }));
   if (!draft) return;
   const done = await editLines(app, {
-    title: `Kostenvoranschlag ${r.number}`, lines: draft.items.map(line), texts: false, info: articleInfo(app), articles: true, ...(mayCreate(app) ? { create: (text: string) => newArticle(app, { text }) } : {}), action: "Ausstellen", search: articles(app), pick,
+    title: `Kostenvoranschlag ${r.number}`, lines: draft.items.map(line), texts: false, info: articleInfo(app), articles: true, free: draft.free, ...(mayCreate(app) ? { create: (text: string) => newArticle(app, { text }) } : {}), action: "Ausstellen", search: articles(app), pick,
     article: async (text, quantity) => { const id = await articleId(app, text); return id ? pick(id, quantity) : undefined; },
     calculate: async (rows) => { const c = await app.api.call<{ nets: string[]; totals: { net: string; tax: string; gross: string } }>("POST", `${url}/estimate-calculate`, { items: items(rows) }); return { nets: c.nets, ...c.totals }; },
     save: async (rows) => {
-      if (rows.some((x) => !x.rest.productId)) throw new ServerError(0, "PRODUCT", "Zu einer Zeile fehlt der Artikel. F3 nimmt sie heraus, F4 sucht einen Artikel.");
-      const list = items(rows); issueWith = rows.map((x, i) => ({ ...list[i]!, ...(x.description ? { description: x.description } : {}) }));
+      if (!draft.free && rows.some((x) => !x.rest.productId)) throw new ServerError(0, "PRODUCT", "Zu einer Zeile fehlt der Artikel. F3 nimmt sie heraus, F4 sucht einen Artikel.");
+      const list = items(rows); issueWith = rows.map((x, i) => ({ ...list[i]!, ...(x.rest.productId ? {} : { label: x.name, unit: x.unit }), ...(x.description ? { description: x.description } : {}) }));
     },
   });
   if (done) await ask(app, view, `Kostenvoranschlag ${r.number} ausstellen`, [...(r.diagnosis.trim() ? [] : [{ key: "diagnosis", label: "Diagnose", kind: "long" as const, required: true, help: "Ohne Diagnose gibt es keinen Voranschlag. Sie steht danach auch in der Reparatur." }]), { key: "note", label: "Hinweis für den Kunden", kind: "long" }, { key: "validUntil", label: "Gültig bis", kind: "date", value: today(14) }], "Voranschlag ausgestellt. Enter im Reiter Voranschläge öffnet das PDF.", async (v) => {

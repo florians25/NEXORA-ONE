@@ -16,7 +16,7 @@
     },
     "handleValidation": true,
     "contentDensities": { "compact": true, "cozy": true },
-    "resources": { "css": [{ "uri": "css/style.css" }] },
+    "resources": { "css": [{ "uri": "css/style.css" }, { "uri": "css/frame.css" }] },
     "models": {
       "i18n": {
         "type": "sap.ui.model.resource.ResourceModel",

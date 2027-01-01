@@ -570,6 +570,7 @@ const MESSAGES: Record<string, [de: string, en: string]> = {
   EXTERNAL_IS_CUSTOMER: ["Diese Adresse gehört zum Kunden. Bitte antworten Sie ihm im Ticket.", "This address belongs to the customer. Please reply to them in the ticket."],
   CONTACT_NO_EMAIL: ["Zu dieser Person ist keine E-Mail-Adresse hinterlegt.", "This person has no email address."],
   ESTIMATE_PART_TWICE: ["Dieses Teil steht schon in einer anderen Position. Bitte dort die Menge erhöhen.", "This part is already in another line. Please increase the quantity there."],
+  ESTIMATE_FREE_PRICE: ["Freie Positionen stehen bei Garantie, Vertrag und Kulanz immer mit Preis 0.", "Free lines under warranty, contract and goodwill always carry a price of 0."],
   ESTIMATE_PRODUCT_REQUIRED: ["Bitte wählen Sie einen angelegten Artikel aus der Liste. Freier Text ist hier nicht möglich.", "Please choose an existing item from the list. Free text is not possible here."],
   ESTIMATE_PRODUCT_INACTIVE: ["Dieser Artikel ist nicht mehr aktiv. Bitte wählen Sie einen anderen.", "This item is no longer active. Please choose another one."],
   REPAIR_LABOR_PRODUCT: ["Bitte wählen Sie eine aktive Dienstleistung, die nach Stunden abgerechnet wird.", "Please choose an active service that is billed by the hour."],

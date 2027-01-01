@@ -15,8 +15,8 @@
 			<VBox renderType="Bare" class="nxStack" busy="{m>/loading}">
 				<IllustratedMessage visible="{= !${m>/loading} &amp;&amp; ${m>/groups}.length === 0 }" illustrationType="sapIllus-NoSearchResults" title="{= ${m>/all}.length ? ${i18n>kb.noResults} : ${i18n>kb.faqEmpty} }" description="{= ${m>/all}.length ? ${i18n>kb.faqNoResultsHint} : ${i18n>kb.faqEmptyHint} }"/>
 				<VBox id="faqGroups" renderType="Bare" class="nxStack" items="{path: 'm>/groups', templateShareable: false}">
-					<VBox renderType="Bare">
-						<Title text="{m>name}" level="H2" titleStyle="H3" class="sapUiSmallMarginBottom"/>
+					<VBox renderType="Bare" class="nxCard nxFaq">
+						<HBox renderType="Bare" class="nxCardHead"><Title text="{m>name}" level="H2"/></HBox>
 						<VBox renderType="Bare" items="{path: 'm>items', templateShareable: false}">
 							<Panel expandable="true" expanded="{m>open}" headerText="{m>title}" expand=".onExpand" accessibleRole="Region" busy="{m>busy}">
 								<VBox renderType="Bare" class="nxStack">

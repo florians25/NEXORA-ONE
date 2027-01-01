@@ -50,7 +50,7 @@ test("Dokument beim Kunden ablegen, ansehen, neue Fassung, im Volltext finden", 
   await expect(heading(page, title)).toBeVisible();
 
   await attach(page, () => headerAction(page, "Neue Fassung"), "Notfallplan.pdf", pdf(word));
-  await fill(dialog(page, "Neue Fassung"), "Was ist neu", "Rufnummern ergänzt");
+  await fill(dialog(page, "Neue Fassung"), "Änderungen gegenüber der Vorversion", "Rufnummern ergänzt");
   await press(dialog(page, "Neue Fassung"), "Ablegen");
   await expect(page.getByRole("heading", { name: "Fassungen (2)" })).toBeVisible();
   const [answer] = await Promise.all([page.waitForResponse((r) => r.url().includes("inline=true")), press(page, "Vorschau")]);

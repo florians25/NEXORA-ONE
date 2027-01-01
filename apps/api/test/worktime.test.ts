@@ -85,15 +85,15 @@ test("vergessenes Gehen: nach 24 Stunden nur noch nachtragen", async () => {
   const c = await sys.owner.connect(), start = at(addDays(today, -2), "08:00");
   try {
     await c.query("BEGIN");
-    await c.query("SELECT set_config('app.tenant_id', (SELECT tenant_id FROM membership WHERE user_id = $1)::text, true), set_config('app.user_id', $1::text, true)", [users.buchhaltung]);
+    await c.query("SELECT set_config('app.tenant_id', (SELECT tenant_id FROM membership WHERE user_id = $1)::text, true), set_config('app.user_id', $1::text, true)", [users["inhaber@nordlicht.example"]]);
     await c.query("INSERT INTO worktime_stamp (tenant_id, kind, at) VALUES (current_tenant(), 'in', $1)", [start]);
     await c.query("COMMIT");
   } finally { c.release(); }
-  const { now } = await load(accounting, today.slice(0, 7));
+  const { now } = await load(owner, today.slice(0, 7));
   expect(now).toMatchObject({ state: "in", forgotten: true, since: start });
-  expect(code(await accounting.call("POST", `${W}/stamps`, { kind: "out" }))).toBe("WORKTIME_FORGOTTEN");
-  expect((await accounting.call("PUT", `${W}/shifts/${now.shiftId}`, { startedAt: start, endedAt: at(addDays(today, -2), "15:00"), breaks: [], reason: "Gehen vergessen" }, { "if-match": 'W/"1"' })).status).toBe(200);
-  const r = (await accounting.get(`${W}/shifts/${now.shiftId}`)).body;
+  expect(code(await owner.call("POST", `${W}/stamps`, { kind: "out" }))).toBe("WORKTIME_FORGOTTEN");
+  expect((await owner.call("PUT", `${W}/shifts/${now.shiftId}`, { startedAt: start, endedAt: at(addDays(today, -2), "15:00"), breaks: [], reason: "Gehen vergessen" }, { "if-match": 'W/"1"' })).status).toBe(200);
+  const r = (await owner.get(`${W}/shifts/${now.shiftId}`)).body;
   expect([r.stamps.length, r.stamps[0].at, r.corrections.length]).toEqual([1, start, 1]);
 });
 

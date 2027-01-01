@@ -50,6 +50,18 @@ describe("Vom Voranschlag bis zum reservierten Teil", () => {
     await p.press("F9"); await p.choose("Vor-Ort-Termin"); p.see("Serviceauftrag für den Termin angelegt", "Reparatur vor Ort: Prüfdrucker");
     expect((await detail()).visits).toHaveLength(1);
   });
+  it("nimmt bei Garantie freie Positionen ohne Artikel auf, immer mit Preis 0", async () => {
+    const partner = (await p.app.api.list("BusinessPartners", { filter: "IsCustomer eq true", top: 1 })).rows[0]!.ID;
+    await p.app.api.call("POST", "/api/v1/repairs", { partnerId: partner, deviceName: "Garantiegerät", symptom: "aus", serialMissingReason: "unleserlich", billing: "warranty", backupDuty: "not_needed", accessDuty: "not_needed", receive: true });
+    const row = (await p.app.api.list("Repairs", { search: "Garantiegerät", top: 1 })).rows[0]!, url = `/api/v1/repairs/${row.ID!}`;
+    await p.app.api.call("POST", `${url}/status`, { status: "diagnosis" }, { "if-match": "*" });
+    await go(String(row.Number)); await p.press("F9"); await p.choose("Kostenvoranschlag erstellen"); p.see("F5 Frei");
+    await p.press("F5"); p.see("Freie Position"); expect(p.text).not.toContain("Einzelpreis"); await p.press("Kleinteile und Reinigung", "F10"); p.see("Kleinteile und Reinigung", "0,00");
+    await p.press("F10"); await p.press("Netzteil defekt", "F10"); p.see("Voranschlag ausgestellt");
+    const { estimates } = await p.app.api.get<{ estimates: { net: string; items: { productId: string | null; name: string }[] }[] }>(url);
+    expect(estimates[0]!.net).toBe("0.00"); expect(estimates[0]!.items.find((x) => !x.productId)?.name).toBe("Kleinteile und Reinigung");
+    await p.home();
+  });
   it("reserviert die gelieferte Ware für die Reparatur", async () => {
     await go(order); await p.press("F3"); p.see(`Wareneingang ${order}`);
     if (/Lagerort \* +▼|Lagerort \*\s+$/m.test(p.text)) { for (let i = 0; i < 4 && !p.focus.includes("Lagerort"); i++) await p.press("ENTER"); await p.press("Haupt", "ENTER"); }

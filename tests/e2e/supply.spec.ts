@@ -215,7 +215,7 @@ test("Kundenauftrag beliefern, Übergabe bestätigen, Ware zurücknehmen", async
   await split.getByRole("button", { name: "Teilen", exact: true }).click();
   await expect(split).toBeHidden();
   await expect(page.getByText("Geteilt aus")).toBeVisible();
-  await expect(page.getByText("11.01.2027").first()).toBeVisible();
+  await expect(page.getByText("11.01.2027").filter({ visible: true }).first()).toBeVisible();
   await accessible(page);
   await page.getByRole("link", { name: /^Geteilt aus/ }).click();
   await expect(page.getByText("Geteilt aus")).toBeHidden();

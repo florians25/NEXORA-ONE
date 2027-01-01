@@ -38,6 +38,8 @@ test("Buchführung einschalten, Umsatz mit einem Klick buchen, Regel anlegen, Re
   await expect(page.getByText("Ohne Buchführung lassen sich hier nur")).toBeVisible();
   await page.goto("/#/finance/ledger");
   await press(page, "Buchführung einschalten");
+  // Der Beispielbon ist vom Dezember 2026, also muss die Buchführung davor beginnen
+  await mask(page).getByRole("textbox", { name: /^Beginn/ }).fill("01.01.2026");
   await press(mask(page), "Buchführung einschalten");
   await expect(page.getByRole("button", { name: "Buchen", exact: true })).toBeVisible();
 
@@ -53,7 +55,7 @@ test("Buchführung einschalten, Umsatz mit einem Klick buchen, Regel anlegen, Re
   await expect(may).toHaveCount(0);
 
   const june = row(page, "Mobilfunk Juni");
-  await expect(june.getByText("Wie zuletzt")).toBeVisible();
+  await expect(june.getByText("Letzte Buchung")).toBeVisible();
   await press(june, /^Aktionen/);
   await page.getByRole("menuitem", { name: "Regel daraus anlegen" }).click();
   const form = mask(page, "Regel anlegen");

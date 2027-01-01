@@ -22,6 +22,7 @@
 		</HBox></HBox>
 		<FlexBox renderType="Bare" visible="{= !!${l>/editable} }" class="salEditBar">
 			<Button id="articleSearch" type="Transparent" icon="sap-icon://search" text="{i18n>art.title}" press=".onLineSearch"/>
+			<Button id="freeLine" type="Transparent" icon="sap-icon://add" text="{i18n>rep.lines.free}" tooltip="{i18n>rep.lines.freeHint}" press=".onEstimateFree" visible="{= !!${l>/free} }"/>
 			<Button id="suggestLines" class="salEnd" type="Transparent" icon="sap-icon://refresh" text="{i18n>rep.lines.suggest}" tooltip="{i18n>rep.lines.suggestHint}" press=".onEstimateSuggest"/>
 		</FlexBox>
 		<Table id="lines" class="nxForm salLines" noDataText="{i18n>sal.noItems}" ariaLabelledBy="linesTitle" items="{path: 'l>/shown', templateShareable: false}">
@@ -41,19 +42,19 @@
 				<Text class="salNo" text="{l>no}"/>
 				<Input value="{l>number}" editable="{= !!${l>/editable} }" change=".onLineNumber" showValueHelp="true" valueHelpRequest=".onLineSearch" ariaLabelledBy="labelNumber" valueState="{= ${l>errors/number} ? 'Error' : 'None' }" valueStateText="{l>errors/number}"/>
 				<VBox renderType="Bare" class="salLine">
-					<HBox renderType="Bare" class="salLineTop"><Text class="nxMuted" text="{i18n>art.entry}" wrapping="false" visible="{= !!${l>entry} }"/><Text class="salStrong" text="{l>name}" wrapping="false" visible="{= !${l>entry} }"/><Text class="nxMuted" text="{l>info}" wrapping="false" visible="{= !!${l>info} }"/></HBox>
+					<HBox renderType="Bare" class="salLineTop"><Text class="nxMuted" text="{i18n>art.entry}" wrapping="false" visible="{= !!${l>entry} }"/><Text class="salStrong" text="{l>name}" wrapping="false" visible="{= !${l>entry} &amp;&amp; !(${l>free} &amp;&amp; ${l>/editable}) }"/><Input class="nxFreeName" width="100%" value="{l>label}" maxLength="200" placeholder="{i18n>rep.lines.freeName}" change=".onLineChange" ariaLabelledBy="linesItemLabel" visible="{= !!${l>free} &amp;&amp; !!${l>/editable} }" valueState="{= ${l>label} ? 'None' : 'Error' }"/><Text class="nxMuted" text="{l>info}" wrapping="false" visible="{= !!${l>info} }"/></HBox>
 					<Text class="nxMuted salLineSum" text="{l>summary}" visible="{= !${l>entry} }"/>
 					<ObjectStatus state="Error" text="{l>problem}" visible="{= !!${l>problem} }"/>
 				</VBox>
 				<ObjectStatus text="{l>standing}" state="{l>standingState}"/>
 				<Input value="{l>qty}" textAlign="End" submit=".onLineNext" editable="{= !!${l>/editable} }" change=".onLineChange" ariaLabelledBy="labelQty" visible="{= !${l>entry} }" valueState="{= ${l>errors/quantity} ? 'Error' : 'None' }" valueStateText="{l>errors/quantity}"/>
-				<Text text="{l>unit}" wrapping="false"/>
-				<Input value="{l>price}" textAlign="End" editable="{= !!${l>/editable} }" change=".onLineChange" ariaLabelledBy="labelPrice" visible="{= !${l>entry} }" valueState="{= ${l>errors/unitPrice} ? 'Error' : 'None' }" valueStateText="{l>errors/unitPrice}"/>
+				<VBox renderType="Bare"><Text text="{l>unit}" wrapping="false" visible="{= !(${l>free} &amp;&amp; ${l>/editable}) }"/><Input value="{l>unit}" maxLength="20" change=".onLineChange" ariaLabelledBy="labelUnit" visible="{= !!${l>free} &amp;&amp; !!${l>/editable} }"/></VBox>
+				<Input value="{l>price}" textAlign="End" editable="{= !!${l>/editable} &amp;&amp; !${l>free} }" change=".onLineChange" ariaLabelledBy="labelPrice" visible="{= !${l>entry} }" valueState="{= ${l>errors/unitPrice} ? 'Error' : 'None' }" valueStateText="{l>errors/unitPrice}"/>
 				<Text text="{path: 'l>net', formatter: '.of.money'}" visible="{= !${l>entry} }" wrapping="false" class="salStrong"/>
 				<Button icon="sap-icon://overflow" type="Transparent" tooltip="{i18n>sal.moreActions}: {l>name}" ariaHasPopup="Menu" press=".onLineMenu" visible="{= !${l>entry} }"/>
 			</ColumnListItem></items>
 		</Table>
-		<core:InvisibleText id="labelNumber" text="{i18n>art.number}"/><core:InvisibleText id="labelQty" text="{i18n>sal.quantity}"/><core:InvisibleText id="labelPrice" text="{i18n>sal.unitPrice}"/>
+		<core:InvisibleText id="linesItemLabel" text="{i18n>sal.item}"/><core:InvisibleText id="labelUnit" text="{i18n>sal.unit}"/><core:InvisibleText id="labelNumber" text="{i18n>art.number}"/><core:InvisibleText id="labelQty" text="{i18n>sal.quantity}"/><core:InvisibleText id="labelPrice" text="{i18n>sal.unitPrice}"/>
 		<FlexBox renderType="Bare" class="salSummary">
 			<VBox renderType="Bare" class="salTotals" visible="{= !!${l>/editable} &amp;&amp; ${l>/totals/cost} !== undefined }">
 				<Title text="{i18n>sal.calculation}" level="H3" titleStyle="H6"/>

@@ -2,7 +2,7 @@
 	<f:DynamicPage id="page">
 		<f:title><f:DynamicPageTitle><f:heading><Title text="{i18n>profile}" level="H1"/></f:heading></f:DynamicPageTitle></f:title>
 		<f:content>
-			<VBox renderType="Bare" class="nxStack nxNarrow">
+			<VBox renderType="Bare" class="nxStack nxNarrow nxProfile">
 			<form:SimpleForm editable="true" layout="ResponsiveGridLayout" labelSpanL="12" labelSpanM="12" labelSpanS="12" columnsXL="1" columnsL="1" columnsM="1" singleContainerFullSize="false">
 				<core:Title text="{session>/displayName}"/>
 				<Label text="{i18n>email}"/><Text text="{session>/email}"/>

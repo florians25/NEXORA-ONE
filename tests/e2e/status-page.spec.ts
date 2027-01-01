@@ -37,7 +37,9 @@ for (const scheme of ["light", "dark"] as const) test(`Kunde: Gruppen, Dienst im
   await expect(page.getByText(/1 Std\. und 35 Min\.|1 Std\., 35 Min\.|1 Std\. 35 Min\./).first()).toBeVisible();
   // Archiv: Der ältere Monat lädt beim Aufklappen, die freigegebene Nachbetrachtung steht dabei
   await expect(page.getByRole("heading", { name: "Vergangene Störungen und Wartungen" })).toBeVisible();
-  for (const m of await page.locator("section").filter({ has: page.getByRole("heading", { name: "Vergangene Störungen und Wartungen" }) }).getByRole("button", { expanded: false }).all()) await m.click();
+  // Jeder geöffnete Monat fällt aus der Auswahl, deshalb immer den ersten geschlossenen
+  const closed = page.locator("section").filter({ has: page.getByRole("heading", { name: "Vergangene Störungen und Wartungen" }) }).getByRole("button", { expanded: false });
+  for (let left = await closed.count(); left > 0; left--) { await closed.first().click(); await expect(closed).toHaveCount(left - 1); }
   await expect(page.getByText("Ein Protokoll war unbemerkt gewachsen", { exact: false }).last()).toBeVisible();
   const download = page.waitForEvent("download");
   await page.getByRole("link", { name: /In den Kalender übernehmen ?: Wartung des E-Mail-Dienstes/ }).first().click();

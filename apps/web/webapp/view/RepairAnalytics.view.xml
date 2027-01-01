@@ -9,10 +9,10 @@
 			</HBox>
 			<Text class="nxMuted" text="{i18n>rep.firstTimeHint}"/>
 			<HBox renderType="Bare" class="nxCockpit">
-				<VBox renderType="Bare" class="mbBlock"><Title text="{i18n>rep.frequentFaults}" level="H2"/><nx:BarList rows="{a>/faults}" caption="{i18n>rep.frequentFaults}" rowHeader="{i18n>rep.faultCode}" endHeader="{i18n>rep.repairs}" visible="{= ${a>/faults/length} > 0 }"/><Text text="{i18n>rep.nothingFinished}" visible="{= !${a>/faults/length} }"/></VBox>
-				<VBox renderType="Bare" class="mbBlock"><Title text="{i18n>rep.repeatDevices}" level="H2"/>
+				<VBox renderType="Bare" class="nxCard"><HBox renderType="Bare" class="nxCardHead"><Title text="{i18n>rep.frequentFaults}" level="H2"/></HBox><nx:BarList rows="{a>/faults}" caption="{i18n>rep.frequentFaults}" rowHeader="{i18n>rep.faultCode}" endHeader="{i18n>rep.repairs}" visible="{= ${a>/faults/length} > 0 }"/><Text text="{i18n>rep.nothingFinished}" visible="{= !${a>/faults/length} }"/></VBox>
+				<VBox renderType="Bare" class="nxCard"><HBox renderType="Bare" class="nxCardHead"><Title text="{i18n>rep.repeatDevices}" level="H2"/></HBox>
 					<List noDataText="{i18n>rep.noRepeat}" items="{path: 'a>/devices', templateShareable: false}"><StandardListItem type="Navigation" press=".onOpenDevice" title="{a>name}" description="{a>partnerName}" info="{a>count} ×"/></List></VBox>
-				<VBox renderType="Bare" class="mbBlock"><Title text="{i18n>rep.partsDemand}" level="H2"/>
+				<VBox renderType="Bare" class="nxCard"><HBox renderType="Bare" class="nxCardHead"><Title text="{i18n>rep.partsDemand}" level="H2"/></HBox>
 					<List noDataText="{i18n>rep.nothingFinished}" items="{path: 'a>/parts', templateShareable: false}"><StandardListItem type="Navigation" press=".onOpenProduct" title="{a>name}" description="{a>number}" info="{path: 'a>quantity', formatter: '.sf.quantity'}"/></List></VBox>
 			</HBox>
 			<VBox id="rows" renderType="Bare"/>

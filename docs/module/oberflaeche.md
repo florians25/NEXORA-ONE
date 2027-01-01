@@ -27,6 +27,12 @@
 - **Listenbaustein** für Filterleiste, gespeicherte Ansichten, Spalten, Sortierung und Gruppierung; genutzt von allen großen Listen. Eigene Felder des Mandanten erscheinen dort als Filter, sobald es welche gibt (`customFields(this, "partner")`).
 - **Favoriten und Verlauf:** Der Stern steht im Kopf jeder Detailseite, deren Art die globale Suche kennt. `service/Favorites.ts` setzt ihn an einer Stelle für alle Seiten und vermerkt das Öffnen; die Startseite zeigt Favoriten (bis 100) und die zehn zuletzt geöffneten Datensätze.
 
+## Rahmen und große Bildschirme
+
+`css/frame.css` gestaltet den Rahmen aller Seiten über die Variablen `--fr-*`, je ein Satz für Hell und Dunkel: dunkle Seitennavigation, graue Arbeitsfläche, Karten mit Kopfzeile, Kennzahlen als durchgehendes Band. Eine neue Seite braucht dafür nur `nxStack` für die Seite, `nxCard` mit `nxCardHead` für einen Abschnitt und `nxKpis` für Kennzahlen.
+
+Ab 1900 Pixel stehen auf der Startseite mehr Spalten nebeneinander und Masken nutzen die ganze Breite. Ab 2200 Pixel zeigen Listen drei weitere Spalten, ab 2800 alle; wer eigene Spalten gewählt hat, behält sie. Ab 2400 und 3400 Pixel wächst die Schrift.
+
 ## Gestaltung von Kennzahlen und Positionen
 
 - **Kennzahlen** (`nx:Kpi` in einem Behälter mit `nxKpis`) stehen flach nebeneinander, getrennt durch feine Linien: ohne Kasten, farbigen Rand oder Schatten. Den Zustand zeigt nur die Farbe des Werts. Führt eine Kennzahl weiter, hat ihre Beschriftung die Linkfarbe.

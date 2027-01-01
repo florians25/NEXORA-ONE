@@ -164,7 +164,7 @@ test("Inventar eines Kunden: Kennzahlen, Filter, Sammelaktion, Bericht", async (
   await page.getByRole("columnheader").getByRole("checkbox").first().click();
   await page.getByRole("button", { name: "Auswahl ändern" }).click();
   const dialog = mask(page);
-  await choose(page, dialog, "Was ändern", "Person");
+  await choose(page, dialog, "Zu ändernde Angabe", "Person");
   await choose(page, dialog, "Person", "Pia Prüfung");
   await dialog.getByRole("button", { name: "Weiter" }).click();
   await expect(page.getByText("2 von 2 geändert")).toBeVisible();

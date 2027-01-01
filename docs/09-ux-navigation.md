@@ -1,6 +1,6 @@
 # UX- und Navigationskonzept
 
-**Marke.** Dunkle Kopfleiste (`#111827`) mit hellblauem N, darunter das Quartz-Theme von OpenUI5 in Hell (`sap_fiori_3`) oder Dunkel (`sap_fiori_3_dark`). Technik- und Produktbegriffe bleiben im Hintergrund, Beschriftungen nennen die Aufgabe.
+**Marke.** Dunkle Kopfleiste (`#111827`) mit hellblauem N, darunter das Quartz-Theme von OpenUI5 in Hell (`sap_fiori_3`) oder Dunkel (`sap_fiori_3_dark`). Navigationsleiste, Arbeitsfläche, Karten und Kennzahlenbänder gestaltet `css/frame.css`, für Hell und Dunkel über dieselben Variablen. Technik- und Produktbegriffe bleiben im Hintergrund, Beschriftungen nennen die Aufgabe.
 
 **Aufbau.** Kopfleiste mit globaler Suche, Benachrichtigungen und Benutzermenü. Links das Menü in Gruppen, die sich ein- und ausklappen lassen; sichtbar ist nur, was die eigenen Rechte erlauben. Auf schmalen Bildschirmen klappt das Menü über den Inhalt. Einzelheiten und Bausteine: [Oberfläche](module/oberflaeche.md).
 

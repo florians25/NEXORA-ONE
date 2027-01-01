@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { add, percentOf, TAX_NOTES, taxRateOn, type TaxClass } from "@nexora/domain";
+import { add, FREE_BILLING, percentOf, TAX_NOTES, taxRateOn, type TaxClass } from "@nexora/domain";
 import type { FastifyReply } from "fastify";
 import type { Client, Principal } from "../../db.ts";
 import { isConsumer } from "../consumer.ts";
@@ -140,6 +140,10 @@ export async function reportPaper(c: Client, p: Principal, id: string): Promise<
   const o = await loadRepair(c, id), paper = await base(c, p, o, "Reparaturbericht", o.number, "repair_report");
   const checks = (await c.query("SELECT title, result, unit, measured::text, note FROM repair_check WHERE order_id = $1 AND result <> 'open' ORDER BY phase, position, created_at", [id])).rows;
   const parts = (await c.query("SELECT name, unit, issued::text FROM repair_part_state WHERE order_id = $1 AND issued > 0 ORDER BY name", [id])).rows;
+  // Freie Positionen gibt es nur, wenn der Kunde nichts zahlt; sie stehen sonst auf keinem Beleg
+  const free = (await c.query(
+    `SELECT i.name, i.unit, i.quantity::text, i.description FROM repair_estimate_item i WHERE i.product_id IS NULL AND i.unit_price = 0 AND i.estimate_id = (SELECT id FROM repair_estimate WHERE order_id = $1 AND status IN ('sent', 'accepted') ORDER BY revision DESC LIMIT 1)
+     UNION ALL SELECT i.label, i.unit, i.quantity::text, i.description FROM repair_estimate_draft_item i JOIN repair_estimate_draft d ON d.id = i.draft_id WHERE d.order_id = $1 AND i.product_id IS NULL AND $2`, [id, FREE_BILLING.includes(o.billing)])).rows;
   const old = (await c.query("SELECT name, disposition FROM repair_old_part WHERE order_id = $1 ORDER BY created_at", [id])).rows;
   const exchange = (await c.query("SELECT old_serial, new_serial FROM repair_exchange WHERE order_id = $1", [id])).rows[0];
   const erased = (await c.query("SELECT subject, executed_at, executed_by_name, method FROM repair_erasure WHERE order_id = $1 AND status = 'done' ORDER BY executed_at", [id])).rows;
@@ -150,6 +154,7 @@ export async function reportPaper(c: Client, p: Principal, id: string): Promise<
     ...paper, codes: [["Reparatur Nr:", o.number]], facts: [...paper.facts, ["Angenommen", o.received_at ? local(o.received_at, tz) : ""], ["Fertiggestellt", o.finished_at ? local(o.finished_at, tz) : ""], ["Ergebnis", OUTCOMES[o.outcome ?? ""] ?? ""], ["Freigegeben von", o.released_by_name]],
     columns: detail, layout: "fields",
     rows: [...device(o), ["Fehlerbeschreibung", o.symptom], ["Befund", o.diagnosis], ["Ausgeführte Arbeiten", o.outcome === "repaired" ? o.work_summary : ""], ["Verbaute Teile", parts.map((x) => `${germanNumber(x.issued)} ${x.unit} ${x.name}`).join("\n")],
+      ["Weitere Positionen", free.map((x) => [`${germanNumber(x.quantity)} ${x.unit || "Stk"} ${x.name}`, x.description].filter(Boolean).join(": ")).join("\n")],
       ["Altteile", old.map((x) => `${x.name}: ${OLD[x.disposition]}`).join("\n")], ["Gerätetausch", exchange ? `Seriennummer ${exchange.old_serial || "unbekannt"} ersetzt durch ${exchange.new_serial}` : ""],
       ["Prüfungen", checks.map((x) => [`${x.title}: ${RESULT[x.result]}`, measured(x), x.note].filter(Boolean).join(", ")).join("\n")],
       ["Datenlöschung", erased.map((x) => `${x.subject}: ${x.method}, ${local(x.executed_at, tz)}, ${x.executed_by_name}`).join("\n")], ["Zubehör zurück", h?.accessories ?? ""], ["Sendungsnummer", h?.tracking_number ?? ""]].filter((r) => r[1]),

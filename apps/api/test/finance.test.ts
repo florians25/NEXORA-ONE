@@ -451,8 +451,10 @@ test("Mahnwesen: Vorschlag, Zinsen nach Partnerart, Sperre, Freigabe je Stufe, V
   const run = (await accounting.call("POST", `${F}/dunning-runs`)).body;
   const by = (name: string) => run.notices.find((x: { partnerName: string }) => x.partnerName === name);
   // Demodaten: Kanzlei seit 44 Tagen, Privatperson seit 26 Tagen überfällig
-  expect(by("Kanzlei Voss & Partner")).toMatchObject({ consumer: false, level: 1, items: [{ open: "1008.80", interestFrom: ago(13), periods: [{ rate: "10.52", days: 14 }] }] });
-  expect(by("Kanzlei Voss & Partner").interestTotal).toBe("4.07"); // 1008,80 × 10,52 % × 14 / 365
+  expect(by("Kanzlei Voss & Partner")).toMatchObject({ consumer: false, level: 1, items: [{ open: "1008.80", interestFrom: ago(13) }] });
+  // Zum 1. Januar und 1. Juli beginnt ein neuer Abschnitt, weil sich der Basiszins ändern kann
+  expect(by("Kanzlei Voss & Partner").items[0].periods.reduce((n: number, x: { days: number }) => n + x.days, 0)).toBe(14);
+  expect(by("Kanzlei Voss & Partner").interestTotal).toMatch(/^4\.0[78]$/); // 1008,80 × 10,52 % × 14 / 365; je Abschnitt gerundet
   expect(by("Tarek Yilmaz")).toMatchObject({ consumer: true, interestTotal: "0.00" });
   expect((await accounting.call("POST", `${F}/dunning-runs`)).status).toBe(409);
   // Die Mahnung steht im Belegfluss der gemahnten Rechnung
@@ -568,9 +570,11 @@ test.skipIf(!tools)("Offizielle Prüfung: KoSIT-Validator und veraPDF nehmen Bel
 }, 300_000);
 
 describe("Buchführung", () => {
-  const balances = async () => Object.fromEntries((await accounting.get(`${F}/ledger/balances?from=${today.slice(0, 4)}-01-01&to=${today}`)).body.value.map((b: { number: string; closing: string }) => [b.number, b.closing]));
+  // Vorjahr eingeschlossen: Anfang Januar liegen die Belege des Testlaufs noch im alten Jahr
+  const ledgerFrom = `${Number(today.slice(0, 4)) - 1}-01-01`;
+  const balances = async () => Object.fromEntries((await accounting.get(`${F}/ledger/balances?from=${ledgerFrom}&to=${today}`)).body.value.map((b: { number: string; closing: string }) => [b.number, b.closing]));
   test("Einschalten bucht nach; Salden stimmen mit den offenen Posten überein; Export und Abschluss", async () => {
-    const s = (await accounting.get(`${F}/settings`)).body.settings, from = `${today.slice(0, 4)}-01-01`;
+    const s = (await accounting.get(`${F}/settings`)).body.settings, from = ledgerFrom;
     expect((await accounting.call("POST", `${F}/ledger/journal`, { postedOn: today, text: "x", lines: [] })).status).toBe(400);
     const on = await accounting.call("POST", `${F}/ledger/activate`, { chart: "SKR03", from }, etag(s));
     expect(on.status, JSON.stringify(on.body)).toBe(204);
@@ -606,7 +610,8 @@ describe("Buchführung", () => {
     expect((await accounting.call("PUT", `${F}/ledger/periods/${month.id}`, { status: "closed" }, etag(month))).status).toBe(204);
     expect((await manual("1.00", "1.00", month.month)).body.error.code).toBe("PERIOD_CLOSED");
 
-    const query = `from=${from}&to=${today}`;
+    // DATEV nimmt je Stapel nur ein Wirtschaftsjahr; im Januar stehen die Belege des Testlaufs noch im alten
+    const query = today.slice(5, 7) === "01" ? `from=${from}&to=${from.slice(0, 4)}-12-31` : `from=${today.slice(0, 4)}-01-01&to=${today}`;
     expect((await accounting.get(`${F}/exports/datev?${query}`)).body.error.code).toBe("DATEV_NUMBERS");
     await accounting.call("PATCH", `${F}/settings`, { consultantNumber: "1001", clientNumber: "1" }, etag(settings.settings));
     const extf = await accounting.raw("GET", `${F}/exports/datev?${query}`);

@@ -145,8 +145,8 @@ export default class RepairDialogs {
 			],
 			// Gleiche Geräte stehen oft nebeneinander: die nächste Zeile übernimmt alles bis auf Seriennummer und Fehler
 			extra: [...(DeviceSearch.possible(this.owner) ? [new Button({ text: this.text("dvs.openMany"), icon: "sap-icon://search", ariaHasPopup: "Dialog", press: (event) => void addDevices((event.getSource() as Button).getModel("r") as JSONModel) }).addStyleClass("sapUiSmallMarginBeginEnd")] : []), linesEditor(this.owner, { path: "items", title: "rep.batch.devices", heading: "{r>deviceName}", fields, removable: true, changed: (_name, line) => { last = line; }, add: { text: this.text("rep.batch.add"), line: () => ({ ...last, ciId: "", serialNumber: "", symptom: "" }) } })],
-			// Gehört die Annahme einem anderen Kunden, stimmen die Akten der Geräte nicht mehr
-			changed: (name, model) => { if (name === "partnerId") model.setProperty("/items", (model.getProperty("/items") as Values[]).map((x) => ({ ...x, ciId: "" }))); },
+			// Gehört die Annahme einem anderen Kunden, stimmen die Akten der Geräte nicht mehr. Gleiche Zeilen ändern statt ersetzen: Sonst baut die nächste Eingabe die Zeilen neu auf und verschluckt, was gerade getippt wird
+			changed: (name, model) => { if (name === "partnerId") for (const x of model.getProperty("/items") as Values[]) x.ciId = ""; },
 			save: async (v) => {
 				const { value } = await request<{ value: { id: string }[] }>("POST", `${R}/repairs/batch`, {
 					partnerId: v.partnerId, deviceType: v.deviceType, storagePlace: v.storagePlace, openTicket: openTicket(v.openTicket), receive: v.receive, ...Object.fromEntries(["backupDuty", "accessDuty", "promisedOn"].map((k) => [k, orNull(v[k])])),

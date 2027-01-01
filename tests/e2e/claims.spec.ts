@@ -50,7 +50,7 @@ test("Defekte Ware: vom Lieferschein bis zum gelieferten Ersatz, immer mit einem
   const create = mask(page, "Reklamation eines Kunden");
   await expect(create.getByText(x.name)).toBeVisible();
   await expect(create.getByRole("textbox", { name: "Reklamiert" })).toHaveValue("1"); // nur ein Exemplar: schon ausgewählt
-  await create.getByRole("textbox", { name: "Was ist das Problem?" }).fill("Bild flackert nach zehn Minuten");
+  await create.getByRole("textbox", { name: "Beschreibung des Mangels" }).fill("Bild flackert nach zehn Minuten");
   await shot(page, "create");
   await create.getByRole("button", { name: "Reklamation anlegen" }).click();
 
@@ -79,7 +79,7 @@ test("Defekte Ware: vom Lieferschein bis zum gelieferten Ersatz, immer mit einem
   await headerAction(page, "An Lieferanten reklamieren");
   const pass = mask(page, "Reklamation beim Lieferanten");
   await expect(pass.getByRole("textbox", { name: "Reklamiert" })).toHaveValue("1");
-  await expect(pass.getByRole("textbox", { name: "Was ist das Problem?" })).toHaveValue("Bild flackert nach zehn Minuten");
+  await expect(pass.getByRole("textbox", { name: "Beschreibung des Mangels" })).toHaveValue("Bild flackert nach zehn Minuten");
   await pass.getByRole("button", { name: "Reklamation anlegen" }).click();
   await expect(page.locator("[id$=next]").filter({ hasText: "Ware zurücksenden" })).toBeVisible();
   await headerAction(page, "Ware zurücksenden");

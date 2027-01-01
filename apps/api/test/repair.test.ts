@@ -198,6 +198,26 @@ describe("Reparatur mit Voranschlag, Freigabe, Teilen, Qualitätsprüfung und Ab
     expect(await load(id)).not.toHaveProperty("costs"); // Technik sieht keine Kosten
   });
 
+  test("Garantie: freie Positionen ohne Artikel, immer mit Preis 0; sonst bleibt der Artikel Pflicht", async () => {
+    const id = await diagnosed({ billing: "warranty" }), url = `${R}/repairs/${id}`, free = { label: "Kleinteile und Reinigung", unit: "Satz", quantity: "2", unitPrice: "0" };
+    expect((await ok(tech.get(`${url}/estimate-draft`), 200)).free).toBe(true);
+    expect((await ok(tech.get(`${url}/estimate-products/${flatRate}`), 200)).unitPrice).toBe("0");
+    const save = (items: object[], version: number) => tech.call("PUT", `${url}/estimate-draft`, { items }, { "if-match": `W/"${version}"` });
+    expect((await save([{ ...free, unitPrice: "5" }], 0)).body.error).toMatchObject({ details: [{ target: "items/0/unitPrice", code: "ESTIMATE_FREE_PRICE" }] });
+    expect((await save([{ quantity: "1", unitPrice: "0" }], 0)).status).toBe(422);
+    await ok(save([free], 0), 200);
+    expect((await ok(tech.get(`${url}/estimate-draft`), 200)).items).toMatchObject([{ productId: null, label: "Kleinteile und Reinigung", unit: "Satz", quantity: "2.000" }]);
+    expect((await tech.call("POST", `${url}/estimates`, { items: [{ ...free, unitPrice: "1" }] }, any)).status).toBe(422);
+    expect((await tech.call("POST", `${url}/estimates`, { items: [{ ...free, label: " " }] }, any)).status).toBe(422);
+    await estimate(id, [free, { productId: flatRate, quantity: "1", unitPrice: "0" }]);
+    const o = await load(id);
+    expect(o.estimates[0]).toMatchObject({ net: "0.00", items: [{ productId: null, name: "Kleinteile und Reinigung", unit: "Satz" }, { productId: flatRate }] });
+    expect(o.costLines).toEqual([]);
+    await expect(sys.owner.query("INSERT INTO repair_estimate_item (tenant_id, estimate_id, position, kind, name, quantity, unit, unit_price, net_amount) SELECT tenant_id, id, 9, 'charge', 'x', 1, 'Stk', 1, 1 FROM repair_estimate WHERE id = $1", [o.estimates[0].id])).rejects.toMatchObject({ code: "23514" });
+    // Zahlt der Kunde, bleibt der Artikel Pflicht
+    const paid = await diagnosed();
+    expect((await tech.call("POST", `${R}/repairs/${paid}/estimates`, { items: [free] }, any)).body.error).toMatchObject({ details: [{ target: "items/0/name", code: "ESTIMATE_PRODUCT_REQUIRED" }] });
+  });
   test("Mehrkosten verlangen eine neue Freigabe; Fassungen sind unveränderlich", async () => {
     const id = await diagnosed({ budgetLimit: "100" });
     await ok(status(id, "in_repair"), 200); // das Limit aus der Annahme genügt

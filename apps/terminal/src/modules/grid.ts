@@ -19,6 +19,8 @@ export interface GridOptions {
   calculate: (lines: GridLine[]) => Promise<Totals>; save: (lines: GridLine[]) => Promise<unknown>; texts: boolean;
   /** Nur Artikel: Bezeichnung, Einheit und Steuer kommen aus ihnen */
   articles?: boolean; action?: string;
+  /** Trotz `articles` freie Positionen ohne Artikel, immer mit Preis 0: Garantie, Vertrag, Kulanz */
+  free?: boolean;
   /** Nur Menge und Text, ohne Preis: Bedarf und Materialanforderung */
   wish?: boolean;
   /** Zusatz zum Artikel für die Infozeile: Bestand, Lieferant */
@@ -54,7 +56,7 @@ class GridView implements View<boolean> {
   accept(value: string) { if (!this.work) return false; this.work.entry.set(value.replace(".", ",")); this.work.entry.fresh = true; return true; }
   keys() {
     if (this.work) return [{ key: "enter", label: "Weiter" }, { key: "tab", label: "Nächste Spalte" }, { key: "esc", label: "Zurück" }];
-    return [{ key: "f10", label: this.o.action ?? "Speichern" }, { key: "f2", label: "Ändern" }, { key: "f3", label: "Raus" }, { key: "f4", label: "Artikel" }, ...(this.o.articles ? [] : [{ key: "f5", label: "Frei" }]), ...(this.o.texts ? [{ key: "f6", label: "Text" }] : []), { key: "f7", label: "Hoch" }, { key: "f8", label: "Runter" }, { key: "f9", label: "Kopie" }, ...(this.o.source ? [{ key: "f12", label: this.o.source.label }] : []), { key: "+/-", label: "Menge", minor: true }, { key: "einfg", label: "Davor", minor: true }, { key: "esc", label: "Zurück" }];
+    return [{ key: "f10", label: this.o.action ?? "Speichern" }, { key: "f2", label: "Ändern" }, { key: "f3", label: "Raus" }, { key: "f4", label: "Artikel" }, ...(this.o.articles && !this.o.free ? [] : [{ key: "f5", label: "Frei" }]), ...(this.o.texts ? [{ key: "f6", label: "Text" }] : []), { key: "f7", label: "Hoch" }, { key: "f8", label: "Runter" }, { key: "f9", label: "Kopie" }, ...(this.o.source ? [{ key: "f12", label: this.o.source.label }] : []), { key: "+/-", label: "Menge", minor: true }, { key: "einfg", label: "Davor", minor: true }, { key: "esc", label: "Zurück" }];
   }
   draw(s: Screen, app: App) {
     const h = s.height - 3, slim = s.width < 90, wide = s.width >= 120, cols = [{ t: "Pos", w: 3 }, { t: "Artikel", w: wide ? 12 : 8 }, { t: "Bezeichnung", w: 0 }, { t: "Menge", w: slim ? 7 : 9 }, { t: "Einh.", w: slim ? 6 : wide ? 10 : 8 }, { t: "Preis", w: slim ? 9 : 11 }, { t: "Rab.%", w: 5 }, { t: "Betrag", w: slim ? 10 : 12 }].slice(0, this.o.wish ? 5 : 8), right = (i: number) => [0, 3, 5, 6, 7].includes(i), bottom = 7;
@@ -96,15 +98,15 @@ class GridView implements View<boolean> {
   /** Neue Positionen: vorher kann das Modul noch etwas dazu fragen */
   private async bring(app: App, lines: GridLine[]) { const out: GridLine[] = []; for (const l of lines) out.push(...(this.o.added ? await this.o.added(l, [...this.lines, ...out]) : [l])); return this.insert(app, out); }
   private async change(app: App, line: GridLine | undefined, kind: "item" | "text") {
-    const l = line ?? blank(kind), fields: Field[] = kind === "text" ? [{ key: "name", label: "Überschrift", required: true, max: 200, value: l.name }, { key: "description", label: "Text", kind: "long", value: l.description }] : [
-      ...(this.o.articles ? [] : [{ key: "name", label: "Bezeichnung", required: true, max: 200, value: l.name }]), { key: "description", label: "Beschreibung", kind: "long", value: l.description },
-      { key: "quantity", label: "Menge", kind: "number", required: true, value: typed(l.quantity) }, ...(this.o.articles ? [] : [{ key: "unit", label: "Einheit", required: true, max: 20, value: l.unit }]),
-      ...(this.o.wish ? [] : [{ key: "unitPrice", label: "Einzelpreis netto", kind: "number" as const, required: true, value: typed(l.unitPrice) }]), ...(this.o.articles || this.o.wish ? [] : [{ key: "discountPercent", label: "Rabatt in %", kind: "number" as const, value: isZero(l.discountPercent) ? "" : typed(l.discountPercent) }]),
+    const l = line ?? blank(kind), own = Boolean(this.o.free) && !l.number && kind === "item", fields: Field[] = kind === "text" ? [{ key: "name", label: "Überschrift", required: true, max: 200, value: l.name }, { key: "description", label: "Text", kind: "long", value: l.description }] : [
+      ...(this.o.articles && !own ? [] : [{ key: "name", label: "Bezeichnung", required: true, max: 200, value: l.name }]), { key: "description", label: "Beschreibung", kind: "long", value: l.description },
+      { key: "quantity", label: "Menge", kind: "number", required: true, value: typed(l.quantity) }, ...(this.o.articles && !own ? [] : [{ key: "unit", label: "Einheit", required: true, max: 20, value: l.unit }]),
+      ...(this.o.wish || own ? [] : [{ key: "unitPrice", label: "Einzelpreis netto", kind: "number" as const, required: true, value: typed(l.unitPrice) }]), ...(this.o.articles || this.o.wish ? [] : [{ key: "discountPercent", label: "Rabatt in %", kind: "number" as const, value: isZero(l.discountPercent) ? "" : typed(l.discountPercent) }]),
       ...(l.number || this.o.articles || this.o.wish ? [] : [{ key: "taxClass", label: "Steuersatz", kind: "select" as const, required: true, value: l.taxClass, options: [{ id: "standard", name: "Voller Steuersatz" }, { id: "reduced", name: "Ermäßigter Steuersatz" }, { id: "exempt", name: "Steuerfrei" }] }]),
     ];
-    const v = await app.form(line ? "Position ändern" : kind === "text" ? "Textzeile" : "Freie Position", fields, async (x) => ({ ...x, ...(kind === "item" ? { unitPrice: this.o.wish ? "0" : checked(x.unitPrice) } : {}) }) as Record<string, unknown>, "Übernehmen");
+    const v = await app.form(line ? "Position ändern" : kind === "text" ? "Textzeile" : "Freie Position", fields, async (x) => ({ ...x, ...(kind === "item" ? { unitPrice: this.o.wish || own ? "0" : checked(x.unitPrice) } : {}) }) as Record<string, unknown>, "Übernehmen");
     if (!v) return;
-    const next: GridLine = { ...l, name: this.o.articles ? l.name : str(v.name), description: str(v.description), ...(kind === "item" ? { quantity: str(v.quantity), unit: str(v.unit) || l.unit, unitPrice: str(v.unitPrice), discountPercent: str(v.discountPercent) || "0", taxClass: str(v.taxClass) || l.taxClass, rest: compare(str(v.unitPrice), l.unitPrice) === 0 || !("priceSource" in l.rest) ? l.rest : { ...l.rest, priceSource: "manual" } } : {}) };
+    const next: GridLine = { ...l, name: this.o.articles && !own ? l.name : str(v.name), description: str(v.description), ...(kind === "item" ? { quantity: str(v.quantity), unit: str(v.unit) || l.unit, unitPrice: str(v.unitPrice), discountPercent: str(v.discountPercent) || "0", taxClass: str(v.taxClass) || l.taxClass, rest: compare(str(v.unitPrice), l.unitPrice) === 0 || !("priceSource" in l.rest) ? l.rest : { ...l.rest, priceSource: "manual" } } : {}) };
     if (!line) return this.insert(app, [next]);
     return this.replace(app, line, next);
   }
@@ -128,7 +130,7 @@ class GridView implements View<boolean> {
       case "delete": if (this.line.value) break; // sonst wie F3
       // falls through
       case "f3": if (l) { const before = this.lines; this.lines = before.filter((x) => x !== l); this.at = Math.min(this.at, this.lines.length - 1); this.dirty = true; await this.calculate(app, before); } return;
-      case "f5": return this.o.articles ? undefined : this.change(app, undefined, "item");
+      case "f5": return this.o.articles && !this.o.free ? undefined : this.change(app, undefined, "item");
       case "f6": return this.o.texts ? this.change(app, undefined, "text") : undefined;
       case "f7": case "f8": { const to = this.at + (k.name === "f7" ? -1 : 1); if (l && this.lines[to]) { const next = [...this.lines]; next[this.at] = next[to]!; next[to] = l; this.lines = next; this.at = to; this.dirty = true; await this.calculate(app); } return; }
       case "home": case "end": if (this.line.value) break; this.at = k.name === "home" ? Math.min(0, this.lines.length - 1) : this.lines.length - 1; return;
@@ -150,7 +152,7 @@ class GridView implements View<boolean> {
       if (made) await this.take(app, made, Boolean(quantity));
       return;
     }
-    if (!hits.length && !(make && q && (await app.confirm(`Zu „${q}“ gibt es keinen Artikel.\n\nJetzt anlegen und gleich in den Beleg übernehmen?${this.o.articles ? "" : "\nEine Position ohne Artikel erfasst F5."}`, "Artikel anlegen")))) return app.say(`Kein Artikel zu „${q}“.${this.o.articles ? "" : " F5 erfasst eine freie Position."}`, "bad");
+    if (!hits.length && !(make && q && (await app.confirm(`Zu „${q}“ gibt es keinen Artikel.\n\nJetzt anlegen und gleich in den Beleg übernehmen?${this.o.articles && !this.o.free ? "" : "\nEine Position ohne Artikel erfasst F5."}`, "Artikel anlegen")))) return app.say(`Kein Artikel zu „${q}“.${this.o.articles && !this.o.free ? "" : " F5 erfasst eine freie Position."}`, "bad");
     const pick = !hits.length ? "" : hits.length === 1 ? hits[0]!.id : await app.choose("Artikel", [...hits.map((h) => ({ label: h.name, hint: h.hint ?? "", value: h.id })), ...(make ? [{ label: "Neuer Artikel ...", hint: "", value: "" }] : [])]), id = pick === "" ? await make!(q) : pick, made = id && (await app.run(() => this.o.pick(id, quantity || "1")));
     if (made) await this.take(app, made, Boolean(quantity));
   }

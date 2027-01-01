@@ -120,7 +120,7 @@ for (const scheme of ["light", "dark"] as const)
     const { value: [busy] } = await (await page.request.get(`${O}/BusinessPartners?$filter=startswith(Name,'Bäckerei Lindental')`)).json() as { value: { ID: string }[] };
     const findings: Record<string, string[]> = {}, shots = process.env.E2E_SHOTS;
     const open: [name: string, hash: string, ready: string][] = [
-      ["suche", "search?q=Lindental", "Treffer"], ["dubletten", "partner-duplicates", "Paare"], ["vergleich", `partner-merge/${drop.ID}/${keep.ID}`, "Was geschieht"], ["gesperrt", `partner-merge/${busy.ID}/${keep.ID}`, "Hinderungsgründe"],
+      ["suche", "search?q=Lindental", "Treffer"], ["dubletten", "partner-duplicates", "Paare"], ["vergleich", `partner-merge/${drop.ID}/${keep.ID}`, "Umfang"], ["gesperrt", `partner-merge/${busy.ID}/${keep.ID}`, "Hinderungsgründe"],
     ];
     for (const [name, hash, ready] of open) {
       await page.goto(`/#/${hash}`);

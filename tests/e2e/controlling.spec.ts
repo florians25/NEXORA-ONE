@@ -40,12 +40,16 @@ test("Cockpit: Kennzahl bis zum Originalbeleg, Summe der Belege stimmt überein"
   await page.getByRole("treeitem", { name: "Cockpit" }).click();
   await expect(heading(page, "Controlling")).toBeVisible();
   // Vier Fragen, jede mit Betrag
-  for (const question of ["Was haben wir verdient?", "Was ist noch nicht berechnet?", "Was ist noch nicht bezahlt?", "Was kommt?"]) await expect(page.getByRole("row", { name: new RegExp(question.replace("?", "\\?")) }).getByText(/€$/).first()).toBeVisible();
+  for (const question of ["Deckungsbeitrag", "Noch nicht berechnet", "Offene Forderungen", "Erwartete Eingänge"]) await expect(page.getByRole("row", { name: new RegExp(question.replace("?", "\\?")) }).getByText(/€$/).first()).toBeVisible();
   const row = page.getByRole("row").filter({ has: page.getByRole("link", { name: "Umsatz", exact: true }) });
   await expect(row).toBeVisible();
   await choose(page, page, "Zeitraum", "Laufendes Jahr");
   await expect(page).toHaveURL(/preset=year/);
   await expect(page.getByText(/^Verglichen mit 01\.01\.\d{4} – 31\.12\.\d{4}$/)).toBeVisible();
+  // Anfang Januar hat das laufende Jahr noch keine Belege
+  await choose(page, page, "Zeitraum", "Letzte 12 Monate");
+  await expect(page).toHaveURL(/preset=last_12/);
+  await expect(row.locator(".sapMObjectNumber").first()).not.toHaveText(/^\s*0,00/);
   const shown = (await row.locator(".sapMObjectNumber").first().innerText()).split("\n")[0].trim();
   await row.getByRole("link").click();
   await expect(heading(page, "Belege: Umsatz")).toBeVisible();

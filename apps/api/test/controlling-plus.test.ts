@@ -226,6 +226,15 @@ describe("Umlagen", () => {
 });
 
 describe("Umlage im Plan", () => {
+  // Der Plan des Testlaufs gilt für das laufende Jahr; im Januar liegt der umgelegte Monat noch im alten
+  const shift = async (from: string, to: string) => { 
+    if (from === to) return;
+    await sys.owner.query("ALTER TABLE ctl_plan DISABLE TRIGGER USER");
+    await sys.owner.query("UPDATE ctl_plan SET year = $3 WHERE tenant_id = $1 AND year = $2", [p.tenantId, from, to]);
+    await sys.owner.query("ALTER TABLE ctl_plan ENABLE TRIGGER USER");
+  };
+  beforeAll(() => shift(today.slice(0, 4), month(-1).slice(0, 4)));
+  afterAll(() => shift(month(-1).slice(0, 4), today.slice(0, 4)));
   test("Planwerte je Kostenstelle nach Umlage: Summe null, Hilfskostenstellen entlastet, Istläufe unverändert", async () => {
     const runs = await get("allocations/runs"), x = await get(`allocations/plan?year=${month(-1).slice(0, 4)}`);
     expect(x.plan).toMatchObject({ revision: expect.any(Number) });

@@ -362,7 +362,7 @@ describe("Statusseite und Zufriedenheit", () => {
     const csv = await owner.get(`${I}/quality.csv?from=${year}&to=${today}&group=category`);
     expect(csv.status).toBe(200);
     expect(csv.body).toContain("Gesamt");
-    expect((await owner.get(`${I}/quality?from=${today}&to=${year}`)).status).toBe(422);
+    expect((await owner.get(`${I}/quality?from=${today}&to=${Number(today.slice(0, 4)) - 1}-12-31`)).status).toBe(422);
     expect((await mara.get(`${I}/quality?from=${year}&to=${today}`)).status).toBe(403);
   });
 });

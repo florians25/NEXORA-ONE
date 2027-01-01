@@ -152,7 +152,7 @@ describe("Mit Buchführung", () => {
     expect(revenue.slice(0, -1).reduce((a, v) => a + Math.round(Number(v) * 100), 0)).toBe(Math.round(Number(revenue.at(-1)) * 100));
     const b = (await accounting.get(`${L}/reports/balance?day=${today}`)).body;
     expect(b.assetTotal).toEqual(b.liabilityTotal);
-    expect(b.liabilities.at(-1)).toMatchObject({ key: "current_result", values: [r.rows.at(-1).values.at(-1), "0.00"] });
+    expect(b.liabilities.at(-1)).toMatchObject({ key: "current_result", values: [r.rows.at(-1).values.at(-1), from.slice(0, 4) === today.slice(0, 4) ? "0.00" : expect.any(String)] });
     for (const compare of ["none", "previous", "year"]) expect((await accounting.get(`${L}/reports/result?${all}&compare=${compare}`)).status).toBe(200);
     expect((await accounting.raw("GET", `${L}/reports/result?${all}&format=csv`)).rawPayload.toString("utf8")).toContain("Vorläufiges Ergebnis");
     expect((await accounting.raw("GET", `${L}/reports/balance?day=${today}&format=xlsx`)).rawPayload.subarray(0, 2).toString()).toBe("PK");
@@ -210,6 +210,8 @@ describe("Mit Buchführung", () => {
   });
 
   test("Abschluss: Prüfliste nennt offene Punkte, Fehler verlangen eine Begründung", async () => {
+    // In den ersten Tagen eines Monats liegen die Kontoumsätze des Testlaufs noch im alten
+    await sys.owner.query("UPDATE bank_transaction SET booked_on = $2 WHERE tenant_id = $1 AND status = 'open'", [p.tenantId, today]);
     const period = (await accounting.get(`${L}/periods`)).body.value.find((x: { month: string }) => x.month === month), x = (await accounting.get(`${L}/periods/${period.id}`)).body;
     const by = Object.fromEntries(x.checks.map((k: { key: string; count: number }) => [k.key, k.count]));
     expect(by).toMatchObject({ unposted: 0, receivables: 0, payables: 0, recurring: 0 });

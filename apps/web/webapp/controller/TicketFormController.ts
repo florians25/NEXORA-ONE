@@ -123,7 +123,7 @@ export default abstract class TicketFormController extends BaseController {
 	}
 	private offerDevices() {
 		const lines = this.lines?.getProperty(`/${MATERIALS}`) as (Line & { CiIDOptions?: object[] })[] | undefined;
-		if (lines) this.lines!.setProperty(`/${MATERIALS}`, lines.map((x) => ({ ...x, CiID: "", CiIDOptions: this.deviceOptions() })));
+		lines?.forEach((_, i) => { this.lines!.setProperty(`/${MATERIALS}/${i}/CiID`, ""); this.lines!.setProperty(`/${MATERIALS}/${i}/CiIDOptions`, this.deviceOptions()); });
 	}
 
 	/** Vorlage füllt Betreff, Leitfragen und Einordnung; eine schon geschriebene Beschreibung bleibt stehen */

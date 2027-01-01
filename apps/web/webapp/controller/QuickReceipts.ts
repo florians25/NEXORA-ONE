@@ -122,7 +122,7 @@ export default abstract class QuickReceipts extends AccountingBase {
 		const m = this.json("r");
 		m.setProperty("/out", event.getParameter("selectedItem")?.getKey() !== "in");
 		const d = this.receiptDraft();
-		m.setProperty("/lines", d.lines.map((l) => ({ ...l, taxKey: this.swap(l.taxKey, d.out) })));
+		d.lines.forEach((l, i) => { m.setProperty(`/lines/${i}/taxKey`, this.swap(l.taxKey, d.out)); });
 		// Kontoumsätze passen nur in der gelesenen Richtung
 		const same = d.receipt?.direction === (d.out ? "out" : "in"), options = d.paidOptions.filter((o) => same || o.key.startsWith("account:"));
 		if (!options.some((o) => o.key === d.paid)) m.setProperty("/paid", options[0]?.key ?? "");

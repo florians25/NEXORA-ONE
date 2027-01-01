@@ -44,7 +44,7 @@ test("Freigabe: im Ticket erbeten, im Portal entschieden; Kolleg:innen sehen, we
   await owner.reload();
   await headerAction(owner, "Um Freigabe bitten");
   const form = mask(owner, "Um Freigabe bitten");
-  await form.getByRole("textbox", { name: /freigeben/ }).fill("Dürfen wir heute um 18 Uhr neu starten?");
+  await form.getByRole("textbox", { name: /^Gegenstand der Freigabe/ }).fill("Dürfen wir heute um 18 Uhr neu starten?");
   await form.getByRole("button", { name: "An Kunden senden" }).click();
   await expect(owner.getByText("Wartet auf Entscheidung").first()).toBeVisible();
   await accessible(owner);

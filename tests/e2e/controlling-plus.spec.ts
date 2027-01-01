@@ -31,6 +31,8 @@ test("Ergebnisrechnung: Stufen gehen auf, Zelle führt zu Belegen mit derselben 
   await page.getByRole("treeitem", { name: "Controlling" }).click();
   await page.getByRole("treeitem", { name: "Ergebnisrechnung" }).click();
   await expect(heading(page, "Ergebnisrechnung")).toBeVisible();
+  // Anfang Januar hat das laufende Jahr noch keine Belege
+  await choose(page, page, "Zeitraum", "Letzte 12 Monate");
   await choose(page, page, "Spalten", "Kunde");
   const matrix = page.getByRole("region", { name: "Deckungsbeitragsrechnung" }), row = (name: string) => matrix.getByRole("row").filter({ has: page.getByRole("rowheader", { name, exact: true }) });
   await expect(matrix.getByRole("button", { name: "Kanzlei Voss & Partner", exact: true })).toBeVisible();
@@ -261,7 +263,7 @@ test("Prognose: Kosten und Ergebnis gehen auf, wiederkehrende Kosten zählen nac
 
 test("Umlage im Plan: Summe über alle Kostenstellen null; Leistungsart nennt ihren Artikel", async ({ page }) => {
   await login(page, OWNER);
-  await page.goto(`/#/controlling/allocations?month=${monthAgo(1)}&tab=plan`);
+  await page.goto(`/#/controlling/allocations?month=${monthAgo(0)}&tab=plan`);
   const region = page.getByRole("region", { name: /^Geplante Umlage/ });
   await expect(region).toBeVisible();
   await expect(region.getByRole("row", { name: /^Summe/ })).toBeVisible();

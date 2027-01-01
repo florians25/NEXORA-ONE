@@ -10,8 +10,8 @@ import type Repair from "./Repair.controller";
 import RepairLinePage from "./RepairLinePage";
 
 interface Stored { productId: string | null; number: string; name: string; label?: string; description: string; quantity: string; unit: string; unitPrice: string; taxClass: string; stocked: boolean; net?: string }
-export interface RepairRow extends EditorRow { productId: string | null; productNumber: string; label: string; description: string; unit: string; taxClass: string; stocked: boolean; cost: string | null; standing?: string; standingState?: string }
-interface DraftView { version: number; stored: boolean; items: Stored[]; nets: string[]; costs?: (string | null)[]; totals: object }
+export interface RepairRow extends EditorRow { productId: string | null; productNumber: string; label: string; description: string; unit: string; taxClass: string; stocked: boolean; cost: string | null; free?: boolean; standing?: string; standingState?: string }
+interface DraftView { version: number; stored: boolean; /** Der Kunde zahlt nichts: freie Positionen ohne Artikel sind möglich */ free: boolean; items: Stored[]; nets: string[]; costs?: (string | null)[]; totals: object }
 const positive = (x: string) => /[1-9]/.test(x) && !x.startsWith("-");
 
 /**
@@ -35,12 +35,23 @@ export default class RepairLines extends LineEditor<Repair, Stored, RepairRow> {
 		let draft: DraftView | undefined;
 		if (editable) await this.host.run(async () => { draft = await request<DraftView>("GET", `${R}/repairs/${o.id}/estimate-draft`); });
 		if (this.order !== o) return;
+		// Ohne Fassung bleibt der gesicherte Stand auch nach dem Abschluss lesbar
+		if (!editable && !latest && this.host.session().permissions.includes("repair.write")) await this.host.run(async () => { const x = await request<DraftView>("GET", `${R}/repairs/${o.id}/estimate-draft`); if (x.stored) draft = x; });
+		if (this.order !== o) return;
+		this.flags({ free: !!draft?.free });
 		const own = draft && (draft.stored || !latest || this.started || this.pending(o.id));
 		if (open || !own) { this.paper(open ?? latest, !!draft, !!own); return; }
 		const { version, items, nets, costs, totals } = draft!;
 		this.flags({ title: this.host.text("rep.lines.draft"), paper: false, mayStart: false, mayReturn: false });
-		this.show({ id: o.id, version, items: items.map((x, i) => ({ ...x, net: nets[i] })), totals }, true);
+		this.show({ id: o.id, version, items: items.map((x, i) => ({ ...x, net: nets[i] })), totals }, editable);
+		if (!editable) this.flags({ paper: true });
 		if (costs && !this.isDirty()) this.rows().forEach((x, i) => { x.cost = costs[i] ?? null; });
+	}
+	private isFree() { return this.model.getProperty("/free") as boolean; }
+	/** Neue Position ohne Artikel */
+	addFree() {
+		this.setRows([...this.rows(), this.edit({ productId: null, number: "", name: "", label: "", description: "", quantity: "1", unit: "Stk", unitPrice: "0", taxClass: "standard", stocked: false })]);
+		this.focusName(this.rows().length - 1);
 	}
 	private flags(flags: object) { for (const [key, value] of Object.entries(flags)) this.model.setProperty(`/${key}`, value); }
 	private paper(e: Estimate | undefined, mayStart: boolean, mayReturn: boolean) {
@@ -82,8 +93,8 @@ export default class RepairLines extends LineEditor<Repair, Stored, RepairRow> {
 	issue(): object[] | null {
 		const rows = this.rows();
 		this.describe(rows);
-		if (!rows.length || rows.some((x) => x.problem || !x.productId || Object.keys(x.errors).length)) return null;
-		return rows.map((x) => ({ productId: x.productId, description: x.description, quantity: parseDecimal(x.qty) || "0", unitPrice: parseDecimal(x.price) || "0" }));
+		if (!rows.length || rows.some((x) => x.problem || (!x.productId && !this.isFree()) || Object.keys(x.errors).length)) return null;
+		return rows.map((x) => ({ productId: x.productId, ...(x.productId ? {} : { label: x.label.trim(), unit: x.unit.trim() }), description: x.description, quantity: parseDecimal(x.qty) || "0", unitPrice: parseDecimal(x.price) || "0" }));
 	}
 	issued() { this.chosen = ""; this.started = false; this.forget(); }
 
@@ -105,13 +116,15 @@ export default class RepairLines extends LineEditor<Repair, Stored, RepairRow> {
 		const seen = new Set<string>();
 		rows.forEach((x, i) => {
 			x.no = String(i + 1);
+			x.free = this.isFree() && !x.productId;
+			if (x.free) x.name = x.label;
 			x.standing = this.standing(x);
 			x.standingState = !x.standing ? "None" : x.standing === this.host.text("rep.lines.unplanned") ? "Warning" : this.short(x) ? "Error" : "Success";
 			x.info = [window.innerWidth < 1400 ? x.standing : "", x.description].filter(Boolean).join(" · ");
 			x.summary = `${x.qty} ${x.unit} × ${x.price} €`;
 			const twice = x.stocked && !!x.productId && seen.has(x.productId);
 			if (x.productId) seen.add(x.productId);
-			x.problem = [x.errors.number, x.errors.name, !this.isEditable() || x.errors.name ? "" : !x.productId ? this.host.text("rep.lineMissing", [x.label]) : twice ? this.host.text("rep.lines.twice") : "", x.errors.description, ...(window.innerWidth < 600 ? [x.errors.quantity, x.errors.unitPrice] : [])].filter(Boolean).join(" ");
+			x.problem = [x.errors.number, x.errors.name, !this.isEditable() || x.errors.name ? "" : x.free ? (x.label.trim() ? "" : this.host.text("rep.lines.freeName")) : !x.productId ? this.host.text("rep.lineMissing", [x.label]) : twice ? this.host.text("rep.lines.twice") : "", x.errors.description, ...(window.innerWidth < 600 ? [x.errors.quantity, x.errors.unitPrice] : [])].filter(Boolean).join(" ");
 		});
 		const absent = this.isEditable() ? this.absent(rows) : [];
 		this.model.setProperty("/absent", absent.length ? this.host.text(absent.length === 1 ? "rep.lines.absentOne" : "rep.lines.absent", [String(absent.length), absent.map((x) => x.name).join(", ")]) : "");
@@ -119,7 +132,7 @@ export default class RepairLines extends LineEditor<Repair, Stored, RepairRow> {
 	protected edit(x: Stored): RepairRow {
 		return { productId: x.productId, productNumber: x.number, number: x.number, label: x.label ?? x.name, name: x.name || x.label || "", description: x.description, unit: x.unit, taxClass: x.taxClass, stocked: x.stocked, cost: null, qty: showDecimal(x.quantity), price: showDecimal(x.unitPrice, 2), discount: "", net: x.net ?? "0", errors: {} };
 	}
-	body(x: RepairRow) { return { productId: x.productId, label: x.label.slice(0, 200), description: x.description, quantity: parseDecimal(x.qty) || "0", unitPrice: parseDecimal(x.price) || "0" }; }
+	body(x: RepairRow) { return { productId: x.productId, label: x.label.trim().slice(0, 200), ...(x.productId ? {} : { unit: x.unit.trim() }), description: x.description, quantity: parseDecimal(x.qty) || "0", unitPrice: parseDecimal(x.price) || "0" }; }
 	protected numbers(x: RepairRow): NumberField[] { return [["quantity", x.qty, 3], ["unitPrice", x.price, 4]]; }
 	/** Beträge zu Positionen in beliebigem Stand */
 	calculated(rows: RepairRow[]) {

@@ -143,7 +143,9 @@ export default class ListSupport {
 		this.defaults = defaultsOf(config.fields, config.sorts, config.extra);
 		this.state = { ...this.defaults };
 		owner.setJson("filter", { ...this.defaults, count: 0 });
-		this.columnDefaults = this.columns().filter((c) => c.column.getVisible()).map((c) => c.key);
+		// Auf breiten Bildschirmen zeigt die Liste ab Werk auch die sonst ausgeblendeten Spalten, auf sehr breiten alle
+		let spare = window.innerWidth >= 2800 ? Infinity : window.innerWidth >= 2200 ? 3 : 0;
+		this.columnDefaults = this.columns().filter((c) => c.column.getVisible() || spare-- > 0).map((c) => c.key);
 		this.buildBar();
 		this.buildToolbar();
 		this.showBar(true);

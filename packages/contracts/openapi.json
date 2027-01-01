@@ -40010,7 +40010,7 @@
     },
     "/api/v1/repairs/{id}/estimate-draft": {
       "get": {
-        "summary": "Positionen für den nächsten Voranschlag: der gesicherte Arbeitsstand, sonst ein Vorschlag aus erfasster Zeit, geplanten Teilen und Kosten. Zeilen ohne passenden Artikel haben productId null; label nennt, wofür er fehlt. Der ETag gehört zum Arbeitsstand, 0 ohne einen",
+        "summary": "Positionen für den nächsten Voranschlag: der gesicherte Arbeitsstand, sonst ein Vorschlag aus erfasster Zeit, geplanten Teilen und Kosten. Zeilen ohne passenden Artikel haben productId null; label nennt, wofür er fehlt. Mit free: true zahlt der Kunde nichts, dann sind Zeilen ohne Artikel freie Positionen mit Preis 0. Der ETag gehört zum Arbeitsstand, 0 ohne einen",
         "tags": [
           "repair"
         ],
@@ -40090,6 +40090,10 @@
                         "label": {
                           "type": "string",
                           "maxLength": 200
+                        },
+                        "unit": {
+                          "type": "string",
+                          "maxLength": 20
                         },
                         "description": {
                           "type": "string",
@@ -40304,7 +40308,7 @@
     },
     "/api/v1/repairs/{id}/estimates": {
       "post": {
-        "summary": "Kostenvoranschlag als unveränderliche Fassung ausstellen. Bis zum Betrag, den der Kunde bei der Annahme freigegeben hat (budgetLimit, netto), gilt sie sofort als angenommen (accepted: true); darüber wartet der Auftrag auf die Freigabe. Eine offene Fassung wird ersetzt. Jede Position nennt einen aktiven Artikel (sonst 422 an items/N/name); Bezeichnung, Einheit und Steuerklasse kommen aus ihm. Verlangt If-Match",
+        "summary": "Kostenvoranschlag als unveränderliche Fassung ausstellen. Bis zum Betrag, den der Kunde bei der Annahme freigegeben hat (budgetLimit, netto), gilt sie sofort als angenommen (accepted: true); darüber wartet der Auftrag auf die Freigabe. Eine offene Fassung wird ersetzt. Jede Position nennt einen aktiven Artikel (sonst 422 an items/N/name); bei Garantie, Vertrag und Kulanz geht statt des Artikels auch label mit unit und Preis 0; Bezeichnung, Einheit und Steuerklasse kommen aus ihm. Verlangt If-Match",
         "tags": [
           "repair"
         ],
@@ -40347,6 +40351,14 @@
                             "null"
                           ],
                           "format": "uuid"
+                        },
+                        "label": {
+                          "type": "string",
+                          "maxLength": 200
+                        },
+                        "unit": {
+                          "type": "string",
+                          "maxLength": 20
                         },
                         "description": {
                           "type": "string",

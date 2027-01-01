@@ -462,11 +462,11 @@ describe("Kontingent und Leistung", () => {
     await timeEntry({ orderId: free }, 60, remote);
     ok(await decide(await entryOf(free), "release"), 204);
     expect(await billables(other)).toMatchObject([{ net_amount: "98.00", quantity: "1.000" }]);
-    await sys.owner.query("UPDATE hourly_rate SET valid_to = '2025-12-31' WHERE partner_id IS NULL");
+    await sys.owner.query("UPDATE hourly_rate SET valid_from = valid_from + 3650 WHERE partner_id IS NULL");
     const late = await customer(), unpriced = await order(late);
     await timeEntry({ orderId: unpriced }, 60, remote);
     ok(await decide(await entryOf(unpriced), "release"), 204);
-    await sys.owner.query("UPDATE hourly_rate SET valid_to = NULL WHERE partner_id IS NULL");
+    await sys.owner.query("UPDATE hourly_rate SET valid_from = valid_from - 3650 WHERE partner_id IS NULL");
     expect(await billables(late)).toMatchObject([{ status: "blocked", block_reason: "Kein Stundensatz hinterlegt", net_amount: "0.00" }]);
     const [open] = ok(await nord.get(`${R}/service-settlements/open`), 200).value.filter((s: any) => s.orderId === unpriced);
     expect((await post(`service-settlements/${open.id}/resolve`, { action: "bill", reason: "x" })).body.error.code).toBe("PRICE_MISSING");

@@ -248,6 +248,7 @@ export default class Repair extends RepairService {
 	onEstimateShow(event: { getSource(): unknown }) { void this.lines.choose(this.row<Estimate>(event.getSource() as Control)); }
 	onEstimateStart() { void this.lines.start(); }
 	onEstimateResume() { void this.lines.resume(); }
+	onEstimateFree() { this.lines.addFree(); }
 	onEstimateSuggest() { void this.lines.suggest(); }
 	onEstimateTakeParts() { void this.lines.takeParts(); }
 	/** Teile des Voranschlags vor der Zusage einplanen: reservieren oder als Bedarf melden */
