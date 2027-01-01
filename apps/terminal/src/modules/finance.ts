@@ -42,7 +42,7 @@ function due(i: Invoice, rest: string): PaperBlock {
 const paper = (i: Invoice): Paper => {
   const issued = i.status === "issued" || i.status === "cancelled", days = i.items.flatMap((x) => [x.serviceFrom, x.serviceTo]).filter((x): x is string => Boolean(x)).sort(), span = (a?: string | null, b?: string | null) => (!a ? "" : a === b || !b ? day(a) : `${day(a)} - ${day(b)}`), all = span(days[0], days.at(-1)), origin = i.related.find((r) => r.id === i.correctsId)?.number ?? "", transfer = i.paymentMethod === "transfer" && Number(i.totals.gross) > 0, received = add("0.00", ...i.payments.map((x) => str(x.amount))), plus = i.status === "issued" && Number(i.totals.gross) > 0 && !isZero(received), paid = plus && compare(received, i.totals.gross) >= 0,
     // Nur wenn Zahlungen allein den offenen Rest erklären, nicht bei Verrechnung oder Skonto
-    rest = plus && !paid && i.openItem && compare(subtract(i.totals.gross, received), i.openItem.open) === 0 ? i.openItem.open : "", small = i.items.length > 0 && i.items.every((x) => x.treatment === "small_business"), foreign = i.buyer.country && i.buyer.country !== "DE" ? `${i.buyer.country}-` : "";
+    rest = plus && !paid && i.openItem && compare(subtract(i.totals.gross, received), i.openItem.open) === 0 ? i.openItem.open : "", small = i.items.length > 0 && i.items.every((x) => x.treatment === "small_business"), iban = str(i.seller.iban).replace(/(.{4})(?=.)/g, "$1 "), foreign = i.buyer.country && i.buyer.country !== "DE" ? `${i.buyer.country}-` : "";
   return {
     title: word(INVOICE_KIND, i.kind), ...(i.number ? { number: i.number } : {}), mark: issued ? COPY : DRAFT_INVOICE, address: address(i.buyer.name, i.buyer.addition, i.buyer.street, `${foreign}${i.buyer.postalCode} ${i.buyer.city}`.trim()),
     ...(issued && i.format === "zugferd" && i.hasXml ? { xml: `${I}/${i.id}/xml` } : {}),
@@ -54,7 +54,8 @@ const paper = (i: Invoice): Paper => {
       ...i.advances.map((a) => ({ text: `Abgezogene Abschlagsrechnung ${str(a.number)} vom ${day(a.date)}: Entgelt ${money(a.net)}, MwSt. ${money(a.tax)} EUR` })), ...i.notes.map((n) => ({ text: typeof n === "string" ? n : n.text })),
       ...(issued ? [{ blank: 1 }, due(i, rest)] : []),
       ...(i.closing ? [{ blank: 1 }, { text: i.closing }] : []),
-      ...(transfer && !paid ? [{ tear: "ZAHLUNGSABSCHNITT", facts: [["Empfänger", i.seller.holder || i.seller.name], ["IBAN", str(i.seller.iban).replace(/(.{4})(?=.)/g, "$1 ")], ["BIC", str(i.seller.bic)], ["Bank", str(i.seller.bankName)], ["Betrag EUR", money(rest || i.totals.gross)], ["Zahlbar bis", day(i.dueOn)], ["Verwendung", i.number]] as [string, string][] }] : [])],
+      ...(transfer && !paid ? [{ tear: "ZAHLUNGSABSCHNITT", facts: [["Empfänger", i.seller.holder || i.seller.name], ["IBAN", iban], ["BIC", str(i.seller.bic)], ["Bank", str(i.seller.bankName)], ["Betrag EUR", money(rest || i.totals.gross)], ["Zahlbar bis", day(i.dueOn)], ["Verwendung", i.number]] as [string, string][] }] : [])],
+    imprint: { columns: [[i.seller.name, i.seller.street, `${i.seller.postalCode} ${i.seller.city}`.trim()], [str(i.seller.bankName), str(i.seller.iban) && iban, str(i.seller.bic) && `BIC ${i.seller.bic}`], [i.seller.taxNumber && `St.-Nr. ${i.seller.taxNumber}`, i.seller.vatId && `USt-IdNr. ${i.seller.vatId}`]], legal: str(i.seller.legalFooter) },
     footer: [i.seller.taxNumber && `Steuernummer ${i.seller.taxNumber}`, i.seller.vatId && `USt-IdNr. ${i.seller.vatId}`, i.seller.legalFooter].filter(Boolean).join(" - "),
   };
 };

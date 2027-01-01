@@ -18,6 +18,8 @@ export interface Property {
   immutable?: boolean;
   /** nur mit diesem Recht sichtbar und änderbar; bei mehreren genügt eines */
   permission?: string | readonly string[];
+  /** Spalte mit demselben Wert nur aus a–z und 0–9: die Suche trifft auch ohne Trennzeichen */
+  bareColumn?: string;
 }
 
 export interface Navigation {

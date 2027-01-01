@@ -23,9 +23,11 @@ public struct CashProduct: Codable, Sendable, Equatable, Identifiable {
     public var regular: String?; public var until: String?
     /// Kurznummer zum Eintippen
     public var plu: String?
+    public var manufacturerNumber: String?
     /// Genau dieser Artikel oder der einzige Treffer
+    private static func key(_ text: String) -> String { text.lowercased().filter { $0.isASCII && ($0.isLetter || $0.isNumber) } }
     public static func only(_ text: String, in hits: [CashProduct]) -> CashProduct? {
-        hits.first { $0.plu == text } ?? hits.first { $0.gtin == text || $0.number.caseInsensitiveCompare(text) == .orderedSame } ?? (hits.count == 1 ? hits[0] : nil)
+        hits.first { $0.plu == text } ?? hits.first { $0.gtin == text || $0.number.caseInsensitiveCompare(text) == .orderedSame } ?? (hits.count == 1 ? hits[0] : hits.first { !key(text).isEmpty && key($0.manufacturerNumber ?? "") == key(text) })
     }
 }
 
@@ -33,6 +35,10 @@ public struct CashGroup: Decodable, Sendable, Equatable, Identifiable {
     /// Artikel ohne Warengruppe
     public static let none: ObjectID = "none"
     public var id: ObjectID; public var name: String
+    /// Untergruppen; die Warengruppe selbst umfasst sie
+    public var children: [CashGroup]?
+    public init(id: ObjectID, name: String, children: [CashGroup]? = nil) { self.id = id; self.name = name; self.children = children }
+    public func contains(_ group: ObjectID?) -> Bool { id == group || (children ?? []).contains { $0.id == group } }
 }
 
 /// Eingabe am Ziffernblock: erst die Zahl, dann die Taste, die etwas damit macht

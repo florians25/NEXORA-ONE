@@ -21793,7 +21793,7 @@
         "tags": [
           "cash"
         ],
-        "description": "ungrouped: Es gibt aktive Artikel ohne Warengruppe.",
+        "description": "children: Untergruppen; die Warengruppe selbst umfasst sie. ungrouped: Es gibt aktive Artikel ohne Warengruppe.",
         "responses": {
           "200": {
             "description": "Default Response"
@@ -30764,7 +30764,7 @@
     },
     "/api/v1/finance/ledger/defaults": {
       "get": {
-        "summary": "Vorgabekonten je Artikelgruppe und Lieferant",
+        "summary": "Vorgabekonten je Warengruppe und Lieferant",
         "tags": [
           "finance"
         ],
@@ -49929,10 +49929,11 @@
     },
     "/api/v1/imports/products": {
       "post": {
-        "summary": "Artikel aus CSV (text/csv) anlegen oder über die Artikelnummer aktualisieren; standardmäßig nur Probelauf",
+        "summary": "Artikel aus CSV (text/csv) anlegen oder aktualisieren; standardmäßig nur Probelauf",
         "tags": [
           "import"
         ],
+        "description": "Ohne Artikelnummer erkennt der Import vorhandene Artikel an GTIN, Hersteller mit Herstellernummer, Lieferantennummer oder Bezeichnung; neue erhalten die nächste freie Nummer. Warengruppen und Untergruppen entstehen von selbst.",
         "parameters": [
           {
             "schema": {
@@ -49954,6 +49955,42 @@
             "in": "query",
             "name": "fileName",
             "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ]
+            },
+            "in": "query",
+            "name": "skipErrors",
+            "required": false,
+            "description": "fehlerhafte Zeilen auslassen; sonst lehnt ein Fehler die ganze Datei ab"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ]
+            },
+            "in": "query",
+            "name": "createSuppliers",
+            "required": false,
+            "description": "unbekannte Lieferanten anlegen"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "query",
+            "name": "locationId",
+            "required": false,
+            "description": "Anfangsbestände neuer Artikel auf diesen Lagerort buchen"
           }
         ],
         "responses": {

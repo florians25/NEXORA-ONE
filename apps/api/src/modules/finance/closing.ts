@@ -78,8 +78,8 @@ export function closingRoutes(app: FastifyInstance, { db }: { db: Database }) {
     return db.asPrincipal(requirePrincipal(req), async (c) => ({
       value: (await c.query(
         `SELECT v.id, v.number, v.supplier_number AS "supplierNumber", b.name AS supplier, v.invoice_date::text AS "invoiceDate", v.status, v.net_total::text AS "netTotal", count(*)::int AS open, min(i.name) AS "firstItem" FROM supplier_invoice v JOIN supplier_invoice_item i ON i.invoice_id = v.id JOIN business_partner b ON b.id = v.supplier_id
-         LEFT JOIN supplier_invoice_account x ON x.invoice_item_id = i.id LEFT JOIN product a ON a.id = i.product_id LEFT JOIN product_group g ON g.id = a.group_id LEFT JOIN partner_finance f ON f.partner_id = v.supplier_id
-         LEFT JOIN ledger_account z ON z.id = coalesce(x.account_id, g.expense_account_id, f.expense_account_id)
+         LEFT JOIN supplier_invoice_account x ON x.invoice_item_id = i.id LEFT JOIN product a ON a.id = i.product_id LEFT JOIN product_group g ON g.id = a.group_id LEFT JOIN product_group h ON h.id = g.parent_id LEFT JOIN partner_finance f ON f.partner_id = v.supplier_id
+         LEFT JOIN ledger_account z ON z.id = coalesce(x.account_id, g.expense_account_id, h.expense_account_id, f.expense_account_id)
          WHERE v.status IN ('received', 'review', 'approved') AND (z.id IS NULL OR z.role = 'purchase') AND v.invoice_date BETWEEN coalesce($1::date, '0001-01-01') AND coalesce($2::date, '9999-12-31') GROUP BY v.id, b.name ORDER BY v.invoice_date DESC, v.number LIMIT 500`, [q.from ?? null, q.to ?? null])).rows,
     }));
   });

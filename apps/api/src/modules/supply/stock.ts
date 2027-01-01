@@ -50,7 +50,7 @@ export const stockModel: Model = {
     },
   },
   StockProducts: listSet("StockProducts", "StockProduct", "stock_product_list", "stock.read", ["Number", "Name", "Manufacturer", "ManufacturerNumber", "Gtin"], "Name", {
-    Number: str("number", 20), Name: str("name"), Unit: str("unit", 20), Tracking: str("tracking", 10), Manufacturer: str("manufacturer"), ManufacturerNumber: str("manufacturer_number"), Gtin: str("gtin", 14), Active: flag("active"),
+    Number: str("number", 20), Name: str("name"), Unit: str("unit", 20), Tracking: str("tracking", 10), Manufacturer: str("manufacturer"), ManufacturerNumber: { ...str("manufacturer_number"), bareColumn: "manufacturer_key" }, ManufacturerKey: str("manufacturer_key"), Gtin: str("gtin", 14), Active: flag("active"),
     Available: qty("available"), Reserved: qty("reserved"), Blocked: qty("blocked"), Defective: qty("defective"), OnOrder: qty("on_order"), MinimumStock: qty("minimum_stock"), TargetStock: qty("target_stock"), Shortage: flag("shortage"),
   }),
   StockMovements: listSet("StockMovements", "StockMovement", "stock_movement_list", "stock.read", ["ProductNumber", "ProductName", "SerialNumber", "BatchNumber", "DocumentNumber", "Reason"], "Seq desc", {

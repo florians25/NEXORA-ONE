@@ -1,7 +1,8 @@
 import { spawn } from "node:child_process";
 import { asset } from "./assets.ts";
-import { BIG, BON_COLUMN, type BonDrawing } from "./bon.ts";
+import { BON_COLUMN, type BonDrawing } from "./bon.ts";
 import { outlines } from "./font.ts";
+import { BIGGER } from "./forms.ts";
 import { COLUMN, drawing, pdf, startsLetter, type PdfOptions } from "./pdf.ts";
 
 // Direkter Druck auf jedem Drucker, der am Rechner eingerichtet ist (USB, Netz oder WLAN): dasselbe Blatt wie im PDF, aber ohne Datei und ohne Anzeigeprogramm.
@@ -38,7 +39,6 @@ public class NexoraPrint {
     using (var ink = new SolidBrush(Color.Black)) using (var pen = new Pen(Color.Black, 0.4f)) foreach (string[] p in pages[page]) {
       float x = N(p[1]), y = N(p[2]);
       if (p[0] == "R") g.FillRectangle(ink, x, y, N(p[3]), N(p[4]));
-      else if (p[0] == "I") using (var picture = Image.FromStream(new MemoryStream(Convert.FromBase64String(p[5])))) { float f = Math.Min(N(p[3]) / picture.Width, N(p[4]) / picture.Height), w = picture.Width * f, h = picture.Height * f; g.DrawImage(picture, x + (N(p[3]) - w) / 2, y + (N(p[4]) - h) / 2, w, h); }
       else if (p[0] == "L") g.DrawLine(pen, x, y, x + N(p[3]), y);
       else if (p[0] == "T") {
         float scale = N(p[3]), wide = N(p[4]), step = N(p[5]);
@@ -97,7 +97,7 @@ exit [NexoraRaw]::Send($n,[Convert]::FromBase64String([Console]::In.ReadLine()))
 const base64 = (text: string) => Buffer.from(text, "utf8").toString("base64"), n = (v: number) => v.toFixed(3);
 /** Schreibt Text als Umrisse: Zeichen für Zeichen an seine Spalte, jeder Buchstabe einmal beschrieben */
 function pen(out: string[]) {
-  const faces = [outlines(asset("mono.ttf")), outlines(asset("mono-bold.ttf"))], known = new Set<string>(), shapes: string[] = [];
+  const faces = [outlines(asset("mono.ttf")), outlines(asset("mono-bold.ttf")), outlines(asset("title.ttf"))], known = new Set<string>(), shapes: string[] = [];
   const write = (r: { x: number; y: number; text: string }, face: number, em: number, wide: number, step: number) => {
     for (const m of r.text.matchAll(/\S+/g)) {
       const keys = [...m[0]].map((ch) => { const key = `${face}:${ch.codePointAt(0)!}`; if (!known.has(key)) { known.add(key); shapes.push(["G", key, ...faces[face]!.glyph(ch.codePointAt(0)!).map((c) => c.map((v) => String(Math.round(v * 100) / 100)).join(","))].join(" ")); } return key; });
@@ -115,7 +115,7 @@ export function job(pages: string[][], title: string, o: To & { letter?: PdfOpti
   pages.forEach((page, i) => {
     const d = drawing(page, startsLetter(o.letter, i));
     out.push("P");
-    for (const r of d.rows) write(r, r.bold ? 1 : 0, size, r.wide ? 2 : 1, COLUMN * (r.wide ? 2 : 1));
+    for (const r of d.rows) write(r, r.big ? 2 : r.bold ? 1 : 0, r.big ? size * BIGGER : size, r.wide ? 2 : 1, COLUMN * (r.wide ? 2 : r.big ? BIGGER : 1));
     for (const r of d.small) write(r, 0, size * 0.6, 1, COLUMN * 0.6);
     for (const b of d.bars) out.push(rect(b));
     for (const m of d.marks) out.push(`L ${n(m.x)} ${n(m.y)} ${n(m.width)}`);
@@ -125,8 +125,7 @@ export function job(pages: string[][], title: string, o: To & { letter?: PdfOpti
 /** Dasselbe für einen Bon: ein Blatt, so breit und lang wie sein Inhalt */
 export function bonJob(d: BonDrawing, title: string, o: To = {}): string {
   const out = [...start(title, o), `S ${n(d.width)} ${n(d.height)}`, `K ${d.breaks.map(n).join(",")}`, "P"], { write, done } = pen(out);
-  for (const i of d.images) out.push(`I ${n(i.x)} ${n(i.y)} ${n(i.width)} ${n(i.height)} ${i.data}`);
-  for (const r of d.rows) { const f = r.big ? BIG : 1; write(r, r.bold ? 1 : 0, (BON_COLUMN * f) / 0.602, 1, BON_COLUMN * f); }
+  for (const r of d.rows) write(r, r.size > 1 ? 2 : r.bold ? 1 : 0, (BON_COLUMN * r.size) / 0.602, 1, BON_COLUMN * r.size);
   for (const b of d.bars) out.push(rect(b));
   return done();
 }

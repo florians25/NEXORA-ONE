@@ -70,7 +70,7 @@ export async function articleCard(app: App, id: string): Promise<void> {
     return {
       title: `Artikel ${a.number}`, status: { text: a.active ? (a.forShop ? "Verkauf an der Kasse" : "Nur Dienstleistung") : "Nicht mehr im Verkauf", ...(a.active && a.forShop ? {} : { tone: S.bad }) },
       tabs: [{ name: "Artikel", blocks: [{ text: a.name, tone: S.strong }, { text: "" }, { panels: [
-        { title: "Verkauf", facts: [[a.until ? "Aktionspreis EUR" : "Preis EUR", money(a.gross), S.strong], ...(a.until ? [["Aktion bis", day(a.until)], ["Sonst EUR", money(a.regular ?? "")]] as Fact[] : []), ["Einheit", a.unit], ["Artikelgruppe", a.group], ["PLU", a.plu ?? ""], ["Seriennummer", a.serial ? "Wird beim Verkauf erfasst" : "Nein"]] },
+        { title: "Verkauf", facts: [[a.until ? "Aktionspreis EUR" : "Preis EUR", money(a.gross), S.strong], ...(a.until ? [["Aktion bis", day(a.until)], ["Sonst EUR", money(a.regular ?? "")]] as Fact[] : []), ["Einheit", a.unit], ["Warengruppe", a.group], ["PLU", a.plu ?? ""], ["Seriennummer", a.serial ? "Wird beim Verkauf erfasst" : "Nein"]] },
         { title: "Verfügbarkeit", facts: a.stocked ? [["Frei", n(a.available), compare(a.available ?? "0", "0") > 0 ? S.good : S.bad], ["Reserviert", n(a.reserved)], ["Bestellt", n(a.onOrder)], ["Erwartet am", a.incoming[0]?.expectedOn ? day(a.incoming[0].expectedOn) : ""]] : [["Lager", "Ohne Bestandsführung"]] },
         { title: "Hersteller", facts: [["Hersteller", a.manufacturer], ["Teilenummer", a.manufacturerNumber], ["GTIN", a.gtin], ["Garantie", a.warrantyMonths ? `${a.warrantyMonths} Monate` : ""]] },
       ] }, ...notes(["Beschreibung", a.description]), ...(a.components.length ? [{ head: "Bestandteile", tab: "Bestandteile" }, { table: [{ title: "Artikel", width: 9 }, { title: "Bezeichnung", width: 3, grow: true }, { title: "Menge", width: 12, right: true }], rows: a.components.map((x) => [x.number, x.name, `${amount(x.quantity)} ${x.unit}`]) }] as Block[] : []), ...places, ...incoming, ...(a.alternatives.length ? [{ head: "Alternativen am Lager", tab: "Alternativen" }, { table: [{ title: "Artikel", width: 9 }, { title: "Bezeichnung", width: 3, grow: true }, { title: "Frei", width: 12, right: true }, { title: "EUR", width: 11, right: true }], rows: a.alternatives.map((x) => [x.number, x.name, `${amount(x.available)} ${x.unit}`, money(x.gross)]), open: (i: number, own: App) => articleCard(own, a.alternatives[i]!.id) }] as Block[] : [])] }],
@@ -118,14 +118,17 @@ export async function shopPrices(app: App, q = ""): Promise<void> {
 }
 
 // ── Warengruppen ──
+interface Group { id: string; name: string; children?: Group[] }
 /** Artikel über die Warengruppe wählen, wenn Nummer und Name fehlen */
 export async function byGroup(app: App): Promise<Found | undefined> {
-  const g = await app.run(() => app.api.get<{ value: { id: string; name: string }[]; ungrouped: boolean }>(`${C}/product-groups`));
+  const g = await app.run(() => app.api.get<{ value: Group[]; ungrouped: boolean }>(`${C}/product-groups`));
   if (!g) return undefined;
-  const groups = [...g.value.map((x) => ({ label: x.name, value: x.id })), ...(g.ungrouped ? [{ label: "Ohne Warengruppe", value: "none" }] : [])], id = groups.length === 1 ? groups[0]!.value : await app.choose("Warengruppe", groups);
+  const groups = [...g.value.map((x) => ({ label: x.name, value: x.id })), ...(g.ungrouped ? [{ label: "Ohne Warengruppe", value: "none" }] : [])], top = groups.length === 1 ? groups[0]!.value : await app.choose("Warengruppe", groups);
+  if (!top) return undefined;
+  const main = g.value.find((x) => x.id === top), under = main?.children ?? [], id = under.length > 1 ? await app.choose(main!.name, [{ label: "Alle", value: top }, ...under.map((x) => ({ label: x.name, value: x.id }))]) : top;
   if (!id) return undefined;
   const list = await app.run(() => app.api.get<{ value: Found[] }>(`${C}/products?groupId=${id}`));
-  return list && app.choose(groups.find((x) => x.value === id)!.label, list.value.map((p) => ({ label: `${p.number}  ${p.name}`, hint: `${p.available === null ? "" : `frei ${amount(p.available)}`}  ${money(p.gross).padStart(9)}`, value: p })));
+  return list && app.choose(under.find((x) => x.id === id)?.name ?? groups.find((x) => x.value === top)!.label, list.value.map((p) => ({ label: `${p.number}  ${p.name}`, hint: `${p.available === null ? "" : `frei ${amount(p.available)}`}  ${money(p.gross).padStart(9)}`, value: p })));
 }
 
 // ── Kaufnachweis ──

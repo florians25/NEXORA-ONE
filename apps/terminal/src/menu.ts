@@ -1,4 +1,5 @@
 import { dialog, Line, type App, type View } from "./app.ts";
+import { blanks } from "./modules/blanks.ts";
 import type { Key } from "./keys.ts";
 import { chars, fit, S, type Screen } from "./screen.ts";
 import { scan } from "./modules/scan.ts";
@@ -44,7 +45,7 @@ export const MENU: Group[] = [
   ] },
   { title: "KUNDEN", items: [
     { no: "11", code: "GP", label: "Geschäftspartner", need: "partner.read", run: (a, q) => partnerList(a, q) }, { no: "12", code: "GN", label: "Partner anlegen", need: "partner.write", run: newPartner }, { no: "13", code: "VT", label: "Verträge", need: "contract.internal", run: (a, q) => contractList(a, q) },
-    { no: "14", code: "PJ", label: "Projekte", need: "project.internal", run: (a, q) => projectList(a, q) }, { no: "15", code: "WI", label: "Wissen", need: "knowledge.read", run: (a, q) => knowledge(a, q) }, { no: "16", code: "AE", label: "Änderungen", need: "change.read", run: (a) => changeList(a) }, { no: "17", code: "DO", label: "Dokumente", need: "document.read", run: (a, q) => documentList(a, q) },
+    { no: "14", code: "PJ", label: "Projekte", need: "project.internal", run: (a, q) => projectList(a, q) }, { no: "15", code: "WI", label: "Wissen", need: "knowledge.read", run: (a, q) => knowledge(a, q) }, { no: "16", code: "AE", label: "Änderungen", need: "change.read", run: (a) => changeList(a) }, { no: "17", code: "DO", label: "Dokumente", need: "document.read", run: (a, q) => documentList(a, q) }, { no: "18", code: "VD", label: "Vordrucke", need: "", run: blanks },
   ] },
   { title: "WERKSTATT", items: [
     { no: "21", code: "RP", label: "Reparaturen", need: "repair.read", run: (a, q) => repairList(a, q), count: { set: "Repairs", filter: "Status ne 'closed' and Status ne 'cancelled' and Status ne 'handed_over'" } }, { no: "22", code: "GA", label: "Geräteannahme", need: "repair.write", run: (a) => intake(a) },

@@ -79,10 +79,10 @@ export async function postInvoiceEntry(c: Client, p: Principal, inv: InvoicePost
 async function supplierLines(c: Client, invoiceId: string) {
   const s = (await c.query("SELECT *, invoice_date::text AS day FROM supplier_invoice WHERE id = $1", [invoiceId])).rows[0];
   const sign = s.kind === "credit_note" ? (v: string) => negate(v.replace("-", "")) : (v: string) => v;
-  // Konto: eigene Angabe der Position, sonst Artikelgruppe, sonst Lieferant; ohne alles das Sammelkonto
+  // Konto: eigene Angabe der Position, sonst Warengruppe, sonst Lieferant; ohne alles das Sammelkonto
   const items = (await c.query(
-    `SELECT i.net_amount, i.tax_rate, i.cost_center_id, coalesce(x.account_id, g.expense_account_id, f.expense_account_id) AS account_id FROM supplier_invoice_item i LEFT JOIN supplier_invoice_account x ON x.invoice_item_id = i.id
-     LEFT JOIN product a ON a.id = i.product_id LEFT JOIN product_group g ON g.id = a.group_id LEFT JOIN partner_finance f ON f.partner_id = $2 WHERE i.invoice_id = $1 ORDER BY i.position`, [invoiceId, s.supplier_id])).rows;
+    `SELECT i.net_amount, i.tax_rate, i.cost_center_id, coalesce(x.account_id, g.expense_account_id, h.expense_account_id, f.expense_account_id) AS account_id FROM supplier_invoice_item i LEFT JOIN supplier_invoice_account x ON x.invoice_item_id = i.id
+     LEFT JOIN product a ON a.id = i.product_id LEFT JOIN product_group g ON g.id = a.group_id LEFT JOIN product_group h ON h.id = g.parent_id LEFT JOIN partner_finance f ON f.partner_id = $2 WHERE i.invoice_id = $1 ORDER BY i.position`, [invoiceId, s.supplier_id])).rows;
   const deductible = (await taxPeriodOn(c, s.day))?.scheme !== "small_business";
   const taxShares = share(s.tax_total, items.map((i) => multiply([i.net_amount, i.tax_rate])));
   const taxes = new Map<string, string>();

@@ -25,7 +25,7 @@
 						<Text id="description" text="{o>/Description}" renderWhitespace="true" visible="{= !!${o>/Description} }"/>
 						<form:SimpleForm layout="ResponsiveGridLayout" labelSpanXL="6" labelSpanL="6" labelSpanM="6" labelSpanS="6" columnsXL="1" columnsL="1" columnsM="1" backgroundDesign="Transparent" ariaLabelledBy="title">
 							<Label text="{i18n>number}"/><Text text="{o>/Number}"/>
-							<Label text="{i18n>sal.group}"/><Text text="{= ${o>/Group/Name} || '–' }"/>
+							<Label text="{i18n>sal.group}"/><Text text="{= ${o>/Group/Parent/Name} ? ${o>/Group/Parent/Name} + ' / ' + ${o>/Group/Name} : ${o>/Group/Name} || '–' }"/>
 							<Label text="{i18n>sal.unit}"/><Text text="{o>/Unit}"/>
 							<Label text="{i18n>sal.taxClass}"/><Text text="{path: 'o>/TaxClass', formatter: '.sf.tax'}"/>
 							<Label text="{i18n>sal.usageFlags}"/><Text text="{= ${o>/ForShop} ? ( ${o>/ForService} ? ${i18n>sal.usage.both} : ${i18n>sal.usage.shop} ) : ${i18n>sal.usage.service} }"/>

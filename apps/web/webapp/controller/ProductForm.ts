@@ -6,21 +6,20 @@ import { O } from "./OrderBase";
 import { openRecord, type Field, type Option } from "./RecordDialog";
 import type SalesBase from "./SalesBase";
 import { UNITS, type Row } from "./SalesBase";
+import { groupOptions, loadGroups } from "../service/productGroups";
 
 /** Artikelart in der Oberfläche: Ware steht mit ihrer Materialart, alles andere mit der Art */
 const MATERIALS = ["trade", "spare", "consumable", "accessory"];
 export const PRODUCT_TYPES = ["service", "flat", ...MATERIALS, "license", "bundle"];
 export const typeOf = (product: Row) => (product.Kind === "goods" ? product.MaterialType : product.Kind) as string;
 const NONE: Option = { key: "", text: "–" };
-const EXACT = { Accept: "application/json;IEEE754Compatible=true" };
 /** Übliche Einheit je Artikelart, nur beim Anlegen vorgeschlagen */
 const USUAL_UNIT: Record<string, string> = { service: "HUR", flat: "LS", license: "MON" };
 const shape = (type: string) => ({ goods: MATERIALS.includes(type), labor: type === "service" || type === "flat", made: MATERIALS.includes(type) || type === "license" });
 const whole = (value: unknown) => (/^\d+$/.test(String(value).trim()) ? Number(value) : null);
 
 export async function productGroups(): Promise<Option[]> {
-	const { value } = await request<{ value: Row[] }>("GET", `${O}/ProductGroups?$filter=${encodeURIComponent("Active eq true")}`, undefined, EXACT);
-	return [NONE, ...value.map((g) => ({ key: g.ID, text: g.Name as string }))];
+	return [NONE, ...groupOptions(await loadGroups())];
 }
 export const taxClasses = (owner: SalesBase): Option[] => ["standard", "reduced", "exempt"].map((key) => ({ key, text: owner.text(`sal.tax.${key}`) }));
 

@@ -4,7 +4,7 @@ import { expectClean, heading, login, mask, popinRules, unique, watch } from "./
 
 watch();
 
-test("Aktion anlegen, Artikel per PLU und Artikelgruppe aufnehmen, freigeben, Bericht und Scanliste", async ({ page }) => {
+test("Aktion anlegen, Artikel per PLU und Warengruppe aufnehmen, freigeben, Bericht und Scanliste", async ({ page }) => {
   test.setTimeout(120_000);
   await login(page, "inhaber@nordlicht.example");
   await page.goto("/#/promotions");

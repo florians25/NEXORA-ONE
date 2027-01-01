@@ -9,7 +9,7 @@ import SalesBase, { type Row, type Stage } from "./SalesBase";
 import { editMaster, editPriceList } from "./SalesSettingsForms";
 
 /**
- * Preislisten, Pipeline-Phasen, Segmente und Artikelgruppen.
+ * Preislisten, Pipeline-Phasen, Segmente und Warengruppen.
  * @namespace nexora.web.controller
  */
 export default class SalesSettings extends SalesBase {
@@ -23,11 +23,18 @@ export default class SalesSettings extends SalesBase {
 	private async load() {
 		await this.run(async () => {
 			const [lists, stages, segments, groups] = await Promise.all([
-				this.may("sales.internal") ? this.rows("PriceLists?$expand=Customers($select=ID),Prices($select=ID)&$orderby=Name") : [], this.stages(), this.rows("Segments?$expand=Members($select=ID)&$orderby=Name"), this.rows("ProductGroups?$expand=Products($select=ID)&$orderby=Name")
+				this.may("sales.internal") ? this.rows("PriceLists?$expand=Customers($select=ID),Prices($select=ID)&$orderby=Name") : [], this.stages(), this.rows("Segments?$expand=Members($select=ID)&$orderby=Name"), this.groupTree()
 			]);
 			this.patchModel("s", { lists, stages, segments, groups });
 		});
 		this.json("s").setProperty("/loading", false);
+	}
+	/** Untergruppen stehen unter ihrer Warengruppe */
+	private async groupTree() {
+		const all: Row[] = [];
+		for (let skip = 0; ; skip += 200) { const part = await this.rows(`ProductGroups?$expand=Products($select=ID)&$orderby=Name&$top=200&$skip=${skip}`); all.push(...part); if (part.length < 200) break; }
+		const below = (id: string) => all.filter((g) => g.ParentID === id).map((g) => ({ ...g, Title: `\u2003\u2003${g.Name as string}`, Count: (g.Products as Row[]).length }));
+		return all.filter((g) => !g.ParentID).flatMap((g) => { const own = below(g.ID); return [{ ...g, Title: g.Name, Count: (g.Products as Row[]).length + own.reduce((n, x) => n + x.Count, 0) }, ...own]; });
 	}
 	private changed(change: Promise<unknown>) { void change.then((ok) => { if (ok) void this.load(); }); }
 	onTab(event: IconTabBar$SelectEvent) { this.router().navTo("salesSettings", { tab: event.getParameter("key") }, true); }
@@ -64,6 +71,13 @@ export default class SalesSettings extends SalesBase {
 	}
 	onAddSegment() { this.changed(this.simple("Segments", "segment")); }
 	onEditSegment(event: ListItemBase$PressEvent) { if (this.may("sales.write")) this.changed(this.simple("Segments", "segment", this.rowOf<Row>(event, "s"))); }
-	onAddGroup() { this.changed(this.simple("ProductGroups", "group")); }
-	onEditGroup(event: ListItemBase$PressEvent) { if (this.may("product.write")) this.changed(this.simple("ProductGroups", "group", this.rowOf<Row>(event, "s"))); }
+	/** Warengruppe oder Untergruppe; eine Gruppe mit Untergruppen bleibt oben */
+	private group(existing?: Row) {
+		const all = this.json("s").getProperty("/groups") as Row[], parents = all.filter((g) => !g.ParentID && g.ID !== existing?.ID && g.Active), top = existing && all.some((g) => g.ParentID === existing.ID);
+		return editMaster(this, "ProductGroups", { create: "sal.group.create", edit: "sal.group.edit" }, [
+			{ name: "Name", label: "name", required: true, maxLength: 100 }, ...(top ? [] : [{ name: "ParentID", label: "sal.group.parent", type: "select" as const, options: [{ key: "", text: this.text("sal.group.top") }, ...parents.map((g) => ({ key: g.ID, text: g.Name as string }))] }]), { name: "Active", label: "sal.active", type: "check" }
+		], { Name: existing?.Name ?? "", ParentID: existing?.ParentID ?? "", Active: existing?.Active ?? true }, (v) => ({ Name: v.Name, Active: v.Active, ...(top ? {} : { ParentID: v.ParentID || null }) }), existing);
+	}
+	onAddGroup() { this.changed(this.group()); }
+	onEditGroup(event: ListItemBase$PressEvent) { if (this.may("product.write")) this.changed(this.group(this.rowOf<Row>(event, "s"))); }
 }

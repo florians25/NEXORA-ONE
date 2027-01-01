@@ -1073,10 +1073,13 @@
         <Key><PropertyRef Name="ID"/></Key>
         <Property Name="ID" Type="Edm.Guid" Nullable="false"/>
         <Property Name="Name" Type="Edm.String" Nullable="false" MaxLength="100"/>
+        <Property Name="ParentID" Type="Edm.Guid"/>
         <Property Name="Active" Type="Edm.Boolean" Nullable="false"/>
         <Property Name="CreatedAt" Type="Edm.DateTimeOffset" Nullable="false" Precision="3"/>
         <Property Name="UpdatedAt" Type="Edm.DateTimeOffset" Nullable="false" Precision="3"/>
         <NavigationProperty Name="Products" Type="Collection(nexora.Product)"/>
+        <NavigationProperty Name="Parent" Type="nexora.ProductGroup"/>
+        <NavigationProperty Name="Children" Type="Collection(nexora.ProductGroup)"/>
       </EntityType>
       <EntityType Name="Product">
         <Key><PropertyRef Name="ID"/></Key>
@@ -1096,6 +1099,7 @@
         <Property Name="PurchasePrice" Type="Edm.Decimal" Precision="15" Scale="4"/>
         <Property Name="Manufacturer" Type="Edm.String" Nullable="false" MaxLength="100"/>
         <Property Name="ManufacturerNumber" Type="Edm.String" Nullable="false" MaxLength="100"/>
+        <Property Name="ManufacturerKey" Type="Edm.String" Nullable="false" MaxLength="100"/>
         <Property Name="Gtin" Type="Edm.String" MaxLength="14"/>
         <Property Name="Plu" Type="Edm.String" MaxLength="5"/>
         <Property Name="Stocked" Type="Edm.Boolean" Nullable="false"/>
@@ -1131,10 +1135,12 @@
         <Property Name="Name" Type="Edm.String" Nullable="false" MaxLength="200"/>
         <Property Name="Manufacturer" Type="Edm.String" Nullable="false" MaxLength="100"/>
         <Property Name="ManufacturerNumber" Type="Edm.String" Nullable="false" MaxLength="100"/>
+        <Property Name="ManufacturerKey" Type="Edm.String" Nullable="false" MaxLength="100"/>
         <Property Name="Gtin" Type="Edm.String" MaxLength="14"/>
         <Property Name="Plu" Type="Edm.String" MaxLength="5"/>
         <Property Name="GroupID" Type="Edm.Guid"/>
-        <Property Name="GroupName" Type="Edm.String" MaxLength="100"/>
+        <Property Name="GroupParentID" Type="Edm.Guid"/>
+        <Property Name="GroupName" Type="Edm.String" MaxLength="203"/>
         <Property Name="Unit" Type="Edm.String" Nullable="false" MaxLength="20"/>
         <Property Name="TaxClass" Type="Edm.String" Nullable="false" MaxLength="10"/>
         <Property Name="SalesPrice" Type="Edm.Decimal" Nullable="false" Precision="15" Scale="4"/>
@@ -1830,6 +1836,7 @@
         <Property Name="Tracking" Type="Edm.String" MaxLength="10"/>
         <Property Name="Manufacturer" Type="Edm.String" MaxLength="200"/>
         <Property Name="ManufacturerNumber" Type="Edm.String" MaxLength="200"/>
+        <Property Name="ManufacturerKey" Type="Edm.String" MaxLength="200"/>
         <Property Name="Gtin" Type="Edm.String" MaxLength="14"/>
         <Property Name="Active" Type="Edm.Boolean" Nullable="false"/>
         <Property Name="Available" Type="Edm.Decimal" Nullable="false" Precision="15" Scale="3"/>
@@ -2297,7 +2304,7 @@
         <EntitySet Name="DeviceSources" EntityType="nexora.DeviceSource"><NavigationPropertyBinding Path="Partner" Target="BusinessPartners"/></EntitySet>
         <EntitySet Name="EventAlerts" EntityType="nexora.EventAlert"><NavigationPropertyBinding Path="Source" Target="EventSources"/><NavigationPropertyBinding Path="Partner" Target="BusinessPartners"/><NavigationPropertyBinding Path="Ci" Target="ConfigurationItems"/><NavigationPropertyBinding Path="Ticket" Target="Tickets"/></EntitySet>
         <EntitySet Name="EventDeliveries" EntityType="nexora.EventDelivery"><NavigationPropertyBinding Path="Source" Target="EventSources"/><NavigationPropertyBinding Path="Alert" Target="EventAlerts"/></EntitySet>
-        <EntitySet Name="ProductGroups" EntityType="nexora.ProductGroup"><NavigationPropertyBinding Path="Products" Target="Products"/></EntitySet>
+        <EntitySet Name="ProductGroups" EntityType="nexora.ProductGroup"><NavigationPropertyBinding Path="Products" Target="Products"/><NavigationPropertyBinding Path="Parent" Target="ProductGroups"/><NavigationPropertyBinding Path="Children" Target="ProductGroups"/></EntitySet>
         <EntitySet Name="Products" EntityType="nexora.Product"><NavigationPropertyBinding Path="Successor" Target="Products"/><NavigationPropertyBinding Path="Group" Target="ProductGroups"/><NavigationPropertyBinding Path="Components" Target="ProductComponents"/><NavigationPropertyBinding Path="Bundles" Target="ProductComponents"/><NavigationPropertyBinding Path="Prices" Target="ProductPrices"/><NavigationPropertyBinding Path="SalesItems" Target="SalesItems"/></EntitySet>
         <EntitySet Name="ProductList" EntityType="nexora.ProductListItem"></EntitySet>
         <EntitySet Name="ProductComponents" EntityType="nexora.ProductComponent"><NavigationPropertyBinding Path="Bundle" Target="Products"/><NavigationPropertyBinding Path="Product" Target="Products"/></EntitySet>
@@ -2764,6 +2771,7 @@
       <Annotations Target="nexora.Product/ID"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
       <Annotations Target="nexora.Product/Number"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
       <Annotations Target="nexora.Product/PreviousNumber"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
+      <Annotations Target="nexora.Product/ManufacturerKey"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
       <Annotations Target="nexora.Product/CreatedAt"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
       <Annotations Target="nexora.Product/UpdatedAt"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
       <Annotations Target="nexora.ProductListItem/ID"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
@@ -2773,9 +2781,11 @@
       <Annotations Target="nexora.ProductListItem/Name"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
       <Annotations Target="nexora.ProductListItem/Manufacturer"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
       <Annotations Target="nexora.ProductListItem/ManufacturerNumber"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
+      <Annotations Target="nexora.ProductListItem/ManufacturerKey"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
       <Annotations Target="nexora.ProductListItem/Gtin"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
       <Annotations Target="nexora.ProductListItem/Plu"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
       <Annotations Target="nexora.ProductListItem/GroupID"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
+      <Annotations Target="nexora.ProductListItem/GroupParentID"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
       <Annotations Target="nexora.ProductListItem/GroupName"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
       <Annotations Target="nexora.ProductListItem/Unit"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
       <Annotations Target="nexora.ProductListItem/TaxClass"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>

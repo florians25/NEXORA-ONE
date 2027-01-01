@@ -47,6 +47,9 @@ $bar: 4rem;
   button { flex: none; min-block-size: 3.25rem; padding: $spacing-03 $spacing-04; border: 0; background: $background; color: $text-primary; text-align: start; overflow-wrap: anywhere; hyphens: auto; cursor: pointer; @include type-style("body-compact-01"); &:hover { background: $background-hover; } &[aria-pressed="true"] { background: $background-inverse; color: $text-inverse; font-weight: 600; } &:focus-visible { outline: 2px solid $focus; outline-offset: -2px; } }
   @include breakpoint-down(md) { flex-direction: row; overflow-x: auto; button { max-inline-size: 11rem; min-inline-size: 7rem; } } }
 
+/* Untergruppen der gewählten Warengruppe: eine Zeile zum Blättern */
+.pos-subs { display: flex; flex: none; gap: $spacing-02; padding: 0 $spacing-05 $spacing-03; overflow-x: auto;
+  button { flex: none; min-block-size: 2.5rem; padding: 0 $spacing-04; border: 1px solid $border-strong-01; background: $background; color: $text-primary; cursor: pointer; @include type-style("body-compact-01"); &:hover { background: $background-hover; } &[aria-pressed="true"] { background: $background-inverse; color: $text-inverse; } &:focus-visible { outline: 2px solid $focus; outline-offset: -2px; } } }
 .pos-goods > h2 { padding: $spacing-02 $spacing-05 $spacing-03; text-align: center; @include type-style("heading-03"); }
 .pos-goods > :is(.nx-note, .cds--inline-notification, .cds--actionable-notification) { inline-size: auto; max-inline-size: none; margin-inline: $spacing-05; }
 .pos-search { position: relative; padding: $spacing-03 $spacing-05; > svg { position: absolute; inset-inline-start: $spacing-07; inset-block-end: $spacing-05; z-index: 1; fill: $icon-secondary; pointer-events: none; } .cds--label { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); } input { block-size: 2.75rem; padding-inline-start: 2.75rem; @include type-style("body-compact-02"); } }

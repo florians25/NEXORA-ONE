@@ -410,6 +410,15 @@ private struct DeskGoods: View {
             .padding(12)
             // Alle Gruppen auf einen Blick; erst sehr viele lassen sich blättern
             if groups.count > 14 { ScrollView { groupKeys }.frame(height: 156) } else { groupKeys }
+            if text.isEmpty, let chosen = groups.first(where: { $0.contains(group) }), let under = chosen.children, under.count > 1 {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 6) {
+                        groupKey(chosen.id, name: L("cash.subgroup.all")).frame(width: 120)
+                        ForEach(under) { groupKey($0.id, name: $0.name).frame(width: 170) }
+                    }
+                    .padding(.horizontal, 12).padding(.bottom, 12)
+                }
+            }
             Theme.line.frame(height: 1)
             tiles
         }
@@ -426,15 +435,15 @@ private struct DeskGoods: View {
     private var groupKeys: some View {
         LazyVGrid(columns: [GridItem(.adaptive(minimum: 160), spacing: 6)], spacing: 6) {
             groupKey(nil, name: L("cash.often"))
-            ForEach(groups) { groupKey($0.id, name: title($0)) }
+            ForEach(groups) { groupKey($0.id, name: title($0), isOpen: $0.contains(group)) }
         }
         .padding(.horizontal, 12).padding(.bottom, 12)
     }
     private func title(_ group: CashGroup) -> String { group.id == CashGroup.none ? L("cash.ungrouped") : group.name }
     private var heading: String {
         guard text.isEmpty else { return L("scan.hits") }
-        guard let chosen = groups.first(where: { $0.id == group }) else { return L("cash.often") }
-        return title(chosen)
+        guard let chosen = groups.first(where: { $0.contains(group) }) else { return L("cash.often") }
+        return chosen.children?.first { $0.id == group }?.name ?? title(chosen)
     }
     private var tiles: some View {
         ScrollView {
@@ -446,8 +455,8 @@ private struct DeskGoods: View {
         }
         .frame(maxHeight: .infinity).background(Theme.page)
     }
-    private func groupKey(_ id: ObjectID?, name: String) -> some View {
-        let isChosen = text.isEmpty && group == id
+    private func groupKey(_ id: ObjectID?, name: String, isOpen: Bool = false) -> some View {
+        let isChosen = text.isEmpty && (group == id || isOpen)
         return Button { search = ""; group = id } label: {
             Text(name).font(.nx(.subheadline, .semibold)).lineLimit(2).multilineTextAlignment(.center).minimumScaleFactor(0.8)
             .foregroundStyle(isChosen ? Color.white : Theme.ink)

@@ -120,11 +120,11 @@ async function coding(c: Client, id: string) {
   const v = (await c.query("SELECT id, version, number, status, supplier_id FROM supplier_invoice WHERE id = $1", [id])).rows[0];
   if (!v) throw new AppError(404, "NOT_FOUND");
   const items = (await c.query(
-    `SELECT i.id, i.position, i.name, i.net_amount::text AS "netAmount", i.tax_rate::text AS "taxRate", k.code AS "costCenter", x.account_id AS "ownAccountId", coalesce(x.account_id, g.expense_account_id, f.expense_account_id, d.id) AS "accountId",
-            CASE WHEN x.account_id IS NOT NULL THEN 'item' WHEN g.expense_account_id IS NOT NULL THEN 'group' WHEN f.expense_account_id IS NOT NULL THEN 'supplier' ELSE 'collective' END AS origin, z.number AS account, z.name AS "accountName", fa.id AS "assetId", fa.number AS "assetNumber",
+    `SELECT i.id, i.position, i.name, i.net_amount::text AS "netAmount", i.tax_rate::text AS "taxRate", k.code AS "costCenter", x.account_id AS "ownAccountId", coalesce(x.account_id, g.expense_account_id, h.expense_account_id, f.expense_account_id, d.id) AS "accountId",
+            CASE WHEN x.account_id IS NOT NULL THEN 'item' WHEN coalesce(g.expense_account_id, h.expense_account_id) IS NOT NULL THEN 'group' WHEN f.expense_account_id IS NOT NULL THEN 'supplier' ELSE 'collective' END AS origin, z.number AS account, z.name AS "accountName", fa.id AS "assetId", fa.number AS "assetNumber",
             z.report_group = 'fixed_assets' AS "fixedAsset"
-     FROM supplier_invoice_item i LEFT JOIN supplier_invoice_account x ON x.invoice_item_id = i.id LEFT JOIN product a ON a.id = i.product_id LEFT JOIN product_group g ON g.id = a.group_id LEFT JOIN partner_finance f ON f.partner_id = $2
-     LEFT JOIN ledger_account d ON d.role = 'purchase' LEFT JOIN ledger_account z ON z.id = coalesce(x.account_id, g.expense_account_id, f.expense_account_id, d.id) LEFT JOIN cost_center k ON k.id = i.cost_center_id LEFT JOIN fixed_asset fa ON fa.invoice_item_id = i.id
+     FROM supplier_invoice_item i LEFT JOIN supplier_invoice_account x ON x.invoice_item_id = i.id LEFT JOIN product a ON a.id = i.product_id LEFT JOIN product_group g ON g.id = a.group_id LEFT JOIN product_group h ON h.id = g.parent_id LEFT JOIN partner_finance f ON f.partner_id = $2
+     LEFT JOIN ledger_account d ON d.role = 'purchase' LEFT JOIN ledger_account z ON z.id = coalesce(x.account_id, g.expense_account_id, h.expense_account_id, f.expense_account_id, d.id) LEFT JOIN cost_center k ON k.id = i.cost_center_id LEFT JOIN fixed_asset fa ON fa.invoice_item_id = i.id
      WHERE i.invoice_id = $1 ORDER BY i.position`, [id, v.supplier_id])).rows;
   const entries = (await c.query("SELECT e.id, e.entry_no AS no, e.posted_on::text AS day, EXISTS (SELECT 1 FROM journal_entry r WHERE r.reverses_id = e.id) AS reversed FROM journal_entry e WHERE e.source_type = 'supplier_invoice' AND e.source_id = $1 ORDER BY e.entry_no", [id])).rows;
   // Stand der Kontierung: ändert sich mit jeder Zuordnung, unabhängig vom Beleg
@@ -305,8 +305,8 @@ export function accountingRoutes(app: FastifyInstance, { db }: { db: Database })
       return coding(c, idOf(req));
     });
   });
-  app.get("/api/v1/finance/ledger/defaults", { config: read, schema: { tags, summary: "Vorgabekonten je Artikelgruppe und Lieferant" } }, async (req) => db.asPrincipal(requirePrincipal(req), async (c) => ({
-    groups: (await c.query(`SELECT id, version, name, expense_account_id AS "accountId" FROM product_group WHERE active OR expense_account_id IS NOT NULL ORDER BY name`)).rows,
+  app.get("/api/v1/finance/ledger/defaults", { config: read, schema: { tags, summary: "Vorgabekonten je Warengruppe und Lieferant" } }, async (req) => db.asPrincipal(requirePrincipal(req), async (c) => ({
+    groups: (await c.query(`SELECT g.id, g.version, CASE WHEN h.id IS NULL THEN g.name ELSE h.name || ' / ' || g.name END AS name, g.expense_account_id AS "accountId" FROM product_group g LEFT JOIN product_group h ON h.id = g.parent_id WHERE g.active OR g.expense_account_id IS NOT NULL ORDER BY 3`)).rows,
     suppliers: (await c.query(`SELECT b.id, coalesce(f.version, 0) AS version, b.name, f.expense_account_id AS "accountId" FROM business_partner b LEFT JOIN partner_finance f ON f.partner_id = b.id WHERE b.is_supplier AND b.status <> 'archived' ORDER BY b.name LIMIT 2000`)).rows,
   })));
   app.put("/api/v1/finance/ledger/defaults/:kind/:id", {

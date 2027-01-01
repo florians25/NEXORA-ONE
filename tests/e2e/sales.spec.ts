@@ -314,12 +314,37 @@ test("Artikel-Import prüft zuerst und übernimmt erst nach Bestätigung", async
   await press(page, "Importieren");
   const form = dialog(page, "Artikel importieren");
   await form.locator("input[type=file]").setInputFiles({ name: "artikel.csv", mimeType: "text/csv", buffer: Buffer.from(`Name;Verkaufspreis\n${name};19,90\n`) });
-  await expect(form.getByText("1 Zeilen: 1 neu, 0 geändert, 0 unverändert, 0 fehlerhaft")).toBeVisible();
+  await expect(form.getByText("1 Zeilen: 1 neu, 0 geändert, 0 unverändert, 0 zusammengeführt, 0 fehlerhaft")).toBeVisible();
   await form.getByRole("button", { name: /1/ }).click();
   await expect(form).toBeHidden();
   await page.getByRole("searchbox").filter({ visible: true }).last().fill(name);
   await page.keyboard.press("Enter");
   await expect(page.getByRole("row").filter({ hasText: name })).toBeVisible();
+  expectClean(page);
+});
+
+test("Preisliste einlesen: Warengruppen, Lieferant und Anfangsbestand; der Artikel ist über die Herstellernummer da", async ({ page }) => {
+  await login(page, "inhaber@nordlicht.example");
+  const key = unique("x").replace(/[^a-z0-9]/gi, "").slice(-8), name = `Listentoner ${key}`, head = "Warengruppe;Untergruppe;Artikelbezeichnung;Hersteller / Marke;Herstellerteilenummer (MPN);Einheit;Anfangsbestand (VE);Onlineshop;EK netto;VK netto";
+  await page.goto("/#/products");
+  await press(page, "Importieren");
+  const form = dialog(page, "Artikel importieren");
+  await form.locator("input[type=file]").setInputFiles({ name: "liste.csv", mimeType: "text/csv", buffer: Buffer.from(`${head}\nGruppe ${key};Toner;${name};Musterwerk;MW-${key}/A;Stk;4;Shop ${key};10,00;15,00\nGruppe ${key};Papier;Ohne Preis ${key};;;Stk;;;;falsch\n`) });
+  await expect(form.getByText("2 Zeilen: 1 neu, 0 geändert, 0 unverändert, 0 zusammengeführt, 1 fehlerhaft")).toBeVisible();
+  await expect(form.getByText(`Neue Lieferanten: Shop ${key}`)).toBeVisible(); await expect(form.getByText(`Gruppe ${key} / Toner`)).toBeVisible();
+  const run = form.getByRole("button", { name: /Artikel übernehmen|importieren/i }).last();
+  await expect(run).toBeDisabled();
+  await form.getByRole("checkbox", { name: "Fehlerhafte Zeilen auslassen" }).click();
+  await form.getByRole("combobox", { name: "Anfangsbestand buchen auf" }).focus(); await page.keyboard.press("F4"); await page.getByRole("option").nth(1).click();
+  await expect(run).toBeEnabled(); await run.click();
+  await expect(form).toBeHidden();
+  // Ohne Trennzeichen getippt
+  await page.getByRole("searchbox").filter({ visible: true }).last().fill(`mw${key}a`);
+  await page.keyboard.press("Enter");
+  await page.getByRole("row").filter({ hasText: name }).click();
+  await expect(page.getByText(`Gruppe ${key} / Toner`).filter({ visible: true }).first()).toBeVisible();
+  await page.goto("/#/sales-settings/groups");
+  await expect(page.getByRole("row").filter({ hasText: `Gruppe ${key}` })).toBeVisible();
   expectClean(page);
 });
 

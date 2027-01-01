@@ -6,8 +6,8 @@ export interface Register {
   id: string; code: string; name: string; serialNumber: string; mode: "training" | "live"; active: boolean; receiptFooter: string; /** Adresse als QR-Code unten auf dem Bon */ receiptLink: string; receiptLinkText: string; /** Kunden laden den Bon über einen QR-Code */ receiptDownload: boolean; liveSince: string | null; reportedOn: string | null; version: number;
   tse: { provider: string | null; environment: string | null; ready: boolean; serial: string; started: boolean }; shift: { id: string; number: number; training: boolean; openedAt: string; openedBy: string } | null;
 }
-export interface Product { id: string; number: string; /** Kurznummer zum Eintippen */ plu?: string | null; name: string; unit: string; gtin: string | null; serial: boolean; available: string | null; gross: string; groupId: string | null; /** Normalpreis während einer Aktion */ regular?: string | null; /** letzter Tag der Aktion */ until?: string | null }
-export interface Group { id: string; name: string }
+export interface Product { id: string; number: string; /** Kurznummer zum Eintippen */ plu?: string | null; manufacturerNumber?: string; name: string; unit: string; gtin: string | null; serial: boolean; available: string | null; gross: string; groupId: string | null; /** Normalpreis während einer Aktion */ regular?: string | null; /** letzter Tag der Aktion */ until?: string | null }
+export interface Group { id: string; name: string; /** Untergruppen */ children?: Group[] }
 export interface Customer { id: string; number: string; name: string; street: string; postalCode: string; city: string }
 export interface NewCustomer { kind: "person" | "company"; name?: string; firstName?: string; lastName?: string; phone?: string; email?: string; street?: string; postalCode?: string; city?: string; separate?: boolean }
 export interface OpenInvoice { id: string; number: string; partnerName: string; date: string; dueOn: string | null; open: string }
@@ -176,3 +176,12 @@ async function download(url: string) {
 }
 export const downloadCash = (id: string, from: string, to: string) => download(`${C}/registers/${id}/export?from=${from}&to=${to}`);
 export const downloadTse = (id: string, file: string) => download(`${C}/registers/${id}/tse-exports/${file}/file`);
+
+const bare = (text: string) => text.toLowerCase().replace(/[^a-z0-9]/g, "");
+/** Der Artikel zu einer ganzen Nummer: PLU, GTIN, Artikelnummer, sonst eindeutig die Herstellernummer */
+export function exactProduct(hits: Product[], q: string): Product | undefined {
+  const maker = bare(q).length > 2 ? hits.filter((p) => bare(p.manufacturerNumber ?? "") === bare(q)) : [];
+  return hits.find((p) => p.plu === q) ?? hits.find((p) => p.gtin === q || p.number.toLowerCase() === q.toLowerCase()) ?? (maker.length === 1 ? maker[0] : undefined);
+}
+/** Auswahlliste mit „Warengruppe / Untergruppe“ */
+export const flatGroups = (groups: Group[]): Group[] => groups.flatMap((g) => [g, ...(g.children ?? []).map((u) => ({ id: u.id, name: `${g.name} / ${u.name}` }))]);

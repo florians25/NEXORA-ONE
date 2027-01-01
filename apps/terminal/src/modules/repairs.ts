@@ -2,6 +2,7 @@ import { quiet, today, type App, type Field } from "../app.ts";
 import type { Row } from "../api.ts";
 import { COPY, type Paper } from "../forms.ts";
 import { amount, BILLING, day, minutes, money, PRIORITY, price, priorityTone, REPAIR, REPAIR_OUTCOME, stamp, str, typed, until, word } from "../format.ts";
+import { serviceForm } from "./blanks.ts";
 import { openList } from "../list.ts";
 import { openFile } from "../output.ts";
 import { openRecord, type Block, type Fact, type RecordView } from "../record.ts";
@@ -162,7 +163,7 @@ async function repair(app: App, id: string) {
         ...(r.taskId ? [{ label: "Ticket öffnen", hint: str(r.taskNumber), run: () => open(app, "ticket", r.taskId) }] : []), ...(r.ciId ? [{ label: "Gerät öffnen", run: () => open(app, "asset", r.ciId) }] : []),
         ...(app.api.may("repair.write") ? [{ label: "Etikett als PDF", run: () => openFile(app, `Etikett ${r.number}`, `/api/v1/labels/repairs?ids=${id}`) }] : []),
       ],
-      forms: [{ name: "Annahmeschein", paper: () => sheet(r, true) }, { name: "Reparaturzettel", paper: () => sheet(r, false) }, ...r.estimates.map((e) => ({ name: `Kostenvoranschlag, Fassung ${e.revision}`, paper: () => quoteSheet(app, r, e) }))],
+      forms: [{ name: "Annahmeschein", paper: () => receipt(r) }, { name: "Reparaturzettel", paper: () => sheet(r) }, { name: "Serviceschein zum Ausfüllen", paper: () => serviceForm({ number: r.number, address: homeOf(r), contact: str(r.contactName), phone: r.contactPhone, device: r.deviceName, serial: r.serialNumber, technician: str(r.assigneeName), customerOrder: r.customerOrderNo, billing: r.billing, task: r.symptom }) }, ...r.estimates.map((e) => ({ name: `Kostenvoranschlag, Fassung ${e.revision}`, paper: () => quoteSheet(app, r, e) }))],
       originals: [...(r.papers.some((p) => p.kind === "intake") ? [{ name: "Annahmeschein, festgeschrieben", path: `${url}/intake.pdf` }] : []), ...(r.handover ? [{ name: "Reparaturbericht, festgeschrieben", path: `${url}/report.pdf` }] : [])],
     };
   });
@@ -241,16 +242,34 @@ async function estimate(app: App, r: Repair, view: RecordView) {
   if (accepted) app.say(`Voranschlag automatisch angenommen: Er liegt in der Freigabe bis ${money(r.budgetLimit)} EUR. Teile sind eingeplant.`, "good");
 }
 const quoteSheet = async (app: App, r: Repair, e: Estimate): Promise<Paper> => ({ title: "Kostenvoranschlag", number: `${r.number}/${e.revision}`, code: r.number, mark: COPY, address: await partnerAddress(app, r.partnerId), refs: [["Reparatur", r.number], ["Fassung", String(e.revision)], ["Gültig bis", day(e.validUntil)], ["Stand", word(ESTIMATE, e.status)]], blocks: [positions(e.items.map((i, n) => ({ position: n + 1, name: i.name, quantity: i.quantity, unit: i.unit, unitPrice: i.unitPrice, netAmount: i.net }))), { sums: [{ label: "Netto", value: money(e.net) }, { label: "MwSt.", value: money(e.tax) }, { label: "GESAMT EUR", value: money(e.gross), strong: true }] }, { signatures: ["Datum", "Auftrag erteilt"] }] });
-/** Annahmeschein für den Kunden oder Zettel am Gerät */
-const sheet = (r: Repair, receipt: boolean): Paper => ({
-  title: receipt ? "Annahmeschein" : "Reparaturzettel", number: r.number, address: [r.partnerName, ...r.siteAddress.split(", ")].filter(Boolean),
-  refs: [["Reparatur", r.number], ["Angenommen", stamp(r.receivedAt)], ["Kunden-Nr.", r.partnerNumber], ["Telefon", r.contactPhone], ["Zugesagt bis", day(r.promisedOn)], ["Freigabe bis", r.budgetLimit === null ? "" : `${money(r.budgetLimit)} EUR netto`], ["Ihre Nummer", r.customerOrderNo], ...(receipt ? [] : [["Techniker", str(r.assigneeName)], ["Lagerplatz", r.storagePlace]] as [string, string][])],
+const choices = (names: Record<string, string>, on: string): [string, boolean][] => Object.entries(names).map(([id, name]) => [name, id === on]);
+const homeOf = (r: Repair) => [r.partnerName, ...r.siteAddress.split(", ")].filter(Boolean);
+/** Annahmeschein für den Kunden: was übergeben wurde, in welchem Zustand und was vereinbart ist. Der Abschnitt unten ist sein Abholschein. */
+const receipt = (r: Repair): Paper => ({
+  title: "Annahmeschein", number: r.number, address: homeOf(r),
+  refs: [["Reparatur", r.number], ["Angenommen", stamp(r.receivedAt)], ["Kunden-Nr.", r.partnerNumber], ["Kontakt", str(r.contactName)], ["Telefon", r.contactPhone], ["Ihre Nummer", r.customerOrderNo], ["Anwender", r.customerUser], ["Kostenstelle", r.customerCostCenter]],
+  blocks: [
+    { text: "Wir haben folgendes Gerät zur Prüfung und Reparatur angenommen." },
+    { head: "Gerät" }, { pairs: [["Gerät", r.deviceName], ["Hersteller", r.manufacturer], ["Modell", r.model], ["Serien-Nr.", r.serialNumber || r.serialMissingReason]] },
+    { head: "Gemeldeter Fehler" }, { text: r.symptom },
+    { head: "Übergabe" }, { facts: [["Zubehör", r.accessories || "keines"], ["Zustand", r.condition || "ohne Angabe"]] }, { blank: 1 }, { checks: "Datensicherung", options: choices(BACKUP, r.backupDuty) }, { checks: "Zugang", options: choices(ACCESS, r.accessDuty) },
+    { head: "Vereinbarung" }, { checks: "Abrechnung", options: choices(BILLING, r.billing) },
+    { facts: [["Pauschalpreis", r.billing === "flat" && r.flatPrice ? `${money(r.flatPrice)} EUR netto` : ""], ["Freigabe", r.budgetLimit !== null ? `bis ${money(r.budgetLimit)} EUR netto` : r.billing === "effort" ? "Vor der Reparatur erhalten Sie einen Kostenvoranschlag." : ""], ["Zugesagt bis", day(r.promisedOn)]] },
+    { blank: 1 }, { text: `Kennwörter und PINs nehmen wir nicht in den Unterlagen auf.${r.backupDuty === "customer" ? " Bitte sichern Sie Ihre Daten vor der Abgabe. Bei der Reparatur können Daten verloren gehen." : ""}` },
+    { text: "Angaben geprüft, Gerät übergeben." },
+    { signatures: ["Datum, Unterschrift Kunde", "Angenommen durch"] },
+    { tear: "ABHOLSCHEIN - bitte zur Abholung mitbringen", facts: [["Reparatur", r.number], ["Gerät", r.deviceName], ["Kunde", r.partnerName], ["Serien-Nr.", r.serialNumber], ["Angenommen", stamp(r.receivedAt)], ["Zugesagt bis", day(r.promisedOn)]] },
+  ],
+});
+/** Zettel am Gerät */
+const sheet = (r: Repair): Paper => ({
+  title: "Reparaturzettel", number: r.number, address: [r.partnerName, ...r.siteAddress.split(", ")].filter(Boolean),
+  refs: [["Reparatur", r.number], ["Angenommen", stamp(r.receivedAt)], ["Kunden-Nr.", r.partnerNumber], ["Telefon", r.contactPhone], ["Zugesagt bis", day(r.promisedOn)], ["Freigabe bis", r.budgetLimit === null ? "" : `${money(r.budgetLimit)} EUR netto`], ["Ihre Nummer", r.customerOrderNo], ["Techniker", str(r.assigneeName)], ["Lagerplatz", r.storagePlace]],
   blocks: [{ facts: [["Gerät", r.deviceName], ["Hersteller, Modell", [r.manufacturer, r.model].filter(Boolean).join(" ")], ["Seriennummer", r.serialNumber || r.serialMissingReason], ["Zubehör", r.accessories], ["Zustand", r.condition], ["Datensicherung", word(BACKUP, r.backupDuty)], ["Zugang", word(ACCESS, r.accessDuty)], ["Abrechnung", word(BILLING, r.billing)], ...(r.approval.limit ? [["Kostengrenze", `${money(r.approval.limit)} EUR`] as [string, string]] : [])] },
     { head: "Gemeldeter Fehler" }, { text: r.symptom },
-    ...(receipt ? [{ signatures: ["Datum, Unterschrift Kunde", "Angenommen durch"] }] : [
-      { head: "Diagnose" }, r.diagnosis ? { text: r.diagnosis } : { write: 2 }, ...(r.parts.length ? [{ head: "Teile" }, { table: [{ title: "Art.-Nr.", width: 9 }, { title: "Bezeichnung", width: 1, grow: true }, { title: "Menge", width: 8, right: true }, { title: "Entnommen", width: 9, right: true }], rows: r.parts.map((p) => ({ cells: [p.productNumber, p.name, amount(p.quantity), amount(p.issued)] })) }] : [{ head: "Verbaute Teile: Artikel, Menge" }, { write: 3 }]),
+      { head: "Diagnose" }, r.diagnosis ? { text: r.diagnosis } : { write: 2 }, ...(r.parts.length ? [{ head: "Teile" }, { table: [{ title: "Art.-Nr.", width: 9 }, { title: "Bezeichnung", width: 1, grow: true }, { title: "Menge", width: 8, right: true }, { title: "Entnommen", width: 9, right: true }], rows: r.parts.map((p) => ({ cells: [p.productNumber, p.name, amount(p.quantity), amount(p.issued)] })) }] : [{ head: "Verbaute Teile: Artikel, Menge" }, { write: 2 }]),
       ...(r.labor.length ? [{ head: "Arbeit" }, { table: [{ title: "Tag", width: 10 }, { title: "Tätigkeit", width: 1, grow: true }, { title: "Dauer", width: 6, right: true }, { title: "Von", width: 15 }], rows: r.labor.map((l) => ({ cells: [day(l.workOn), l.description, minutes(l.minutes), l.userName] })) }] : [{ head: "Arbeitszeit: Tag, von, bis, Name" }, { write: 2 }]),
       ...(r.checks.length ? [{ head: "Prüfungen" }, { table: [{ title: "Prüfung", width: 1, grow: true }, { title: "Ergebnis", width: 16 }, { title: "Messwert", width: 12 }], rows: r.checks.map((c) => ({ cells: [c.title, word(RESULT, c.result), c.measured ? `${c.measured} ${c.unit}` : ""] })) }] : []),
-      { head: "Ausgeführte Arbeiten" }, r.workSummary ? { text: r.workSummary } : { write: 3 }, { signatures: ["Datum, Techniker", "Endprüfung durch"] },
-    ])],
+      { head: "Ausgeführte Arbeiten" }, r.workSummary ? { text: r.workSummary } : { write: 2 }, { signatures: ["Datum, Techniker", "Endprüfung durch"] },
+    ],
 });

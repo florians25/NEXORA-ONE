@@ -46,7 +46,7 @@ describe("Kasse mit Kundenanzeige", () => {
     // Derselbe Verkauf auf A4, Steuernummer aus dem Bon
     const depth = p.app.stack.length; await p.press("F7"); p.see("Belege");
     await p.press("ENTER", "F12"); p.see("Barverkauf DEMO-"); await p.choose("Am Bildschirm ansehen"); let sheet = p.text; for (let n = 0; n < 4; n++) sheet += await p.press("\x1b[6~");
-    for (const x of ["**** Barverkauf ****", "Kabel konfektioniert", "KEIN GÜLTIGER BELEG", "Rückgeld", "Steuernummer 48/000/00000"]) expect(sheet).toContain(x);
+    for (const x of ["BARVERKAUF", "Kabel konfektioniert", "KEIN GÜLTIGER BELEG", "Rückgeld", "Steuernummer 48/000/00000"]) expect(sheet).toContain(x);
     // Drucken geht ohne Einrichtung an den Standarddrucker; hier nimmt ein Ersatzprogramm das Blatt an
     if (process.platform !== "win32") {
       const bin = join(configDir(), "druck"), path = process.env.PATH; mkdirSync(bin, { recursive: true });
@@ -138,10 +138,10 @@ describe("Ladenalltag", () => {
     await p.press("F2", "77", "F10"); expect(p.status).toContain("aufgenommen"); await p.press("ESC"); p.see("SSD 1 TB", "77");
     await p.press("ENTER"); await p.choose("Preis und Menge ändern"); await p.press("99,01", "ENTER", "5", "F10"); p.see("99,01");
     await p.press("F10", "j"); p.see("Läuft"); await p.press("2"); p.see("VERGLEICH", "Rohertrag EUR", "SSD 1 TB");
-    await p.press("F12"); await p.choose("Am Bildschirm ansehen"); p.see("**** Angebotsbericht ****", "geplant 5"); await p.press("ESC");
+    await p.press("F12"); await p.choose("Am Bildschirm ansehen"); p.see("ANGEBOTSBERICHT", "geplant 5"); await p.press("ESC");
     await till(); await p.press("77", "ENTER"); p.see("SSD 1 TB", "99,01"); await p.press("ESC", "j");
     await search("49"); await p.press("DOWN", "F8"); expect(p.status, p.text).toContain("gehört zu einer Aktion");
-    await search("/sl"); await p.press("F10"); await p.choose("Am Bildschirm ansehen"); let sheet = p.text; for (let n = 0; n < 8; n++) sheet += await p.press("\x1b[6~"); for (const x of ["**** Scanliste ****", "PLU", "77", "Angebot bis"]) expect(sheet).toContain(x);
+    await search("/sl"); await p.press("F10"); await p.choose("Am Bildschirm ansehen"); let sheet = p.text; for (let n = 0; n < 8; n++) sheet += await p.press("\x1b[6~"); for (const x of ["SCANLISTE", "PLU", "77", "Angebot bis"]) expect(sheet).toContain(x);
     await search("an messe"); await p.press("ENTER", "F8", "j"); expect(p.status).toContain("endet heute");
   });
   it("findet einen Kauf ohne Bon", async () => {

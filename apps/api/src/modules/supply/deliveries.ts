@@ -339,7 +339,7 @@ async function pickList(c: Client, p: Principal, deliveryId: string): Promise<Pa
     facts: slip.facts.filter(([label]) => !["Datum", "Lieferdatum", "Packstücke", "Sendung"].includes(label)),
     columns: [{ title: "Platz", width: 0.17 }, { title: "Artikel", width: 0.13 }, { title: "Bezeichnung", width: 0.46, stack: true }, { title: "Menge", width: 0.14, align: "right" }, { title: "Geholt", width: 0.1, align: "right" }],
     rows: items.map((i) => [i.code, i.number, [i.name, i.place, i.batch && `Charge ${i.batch}`, i.serials.length && `Seriennummern: ${i.serials.join(", ")}`, i.gtin && `GTIN ${i.gtin}`].filter(Boolean).join("\n"), `${germanNumber(i.quantity)} ${i.unit}`, "____"]),
-    closing: ["Nur für den internen Gebrauch, kein Lieferschein."], sign: { intro: "Ware vollständig entnommen und geprüft.", labels: ["Datum", "Kommissioniert von", "Geprüft von"] },
+    closing: ["Kein Lieferschein."], sign: { intro: "Ware vollständig entnommen und geprüft.", labels: ["Datum", "Kommissioniert von", "Geprüft von"] },
   };
 }
 

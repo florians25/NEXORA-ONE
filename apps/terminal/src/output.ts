@@ -34,7 +34,7 @@ export function printerData(pages: string[][], mode: PrinterMode = "escp", form 
     const rows = page.map(parse), last = rows.findLastIndex((l) => l.text.trim() || l.codes.length);
     rows.slice(0, last + 1).forEach((line, y) => {
       const text = encode850(line.text.trimEnd());
-      out.push(...(line.bold && mode !== "text" ? [E, 0x45, ...text, E, 0x46] : line.wide && mode !== "text" ? [E, 0x57, 1, ...text, E, 0x57, 0] : text));
+      out.push(...(line.bold && mode !== "text" ? [E, 0x45, ...text, E, 0x46] : line.big && mode !== "text" ? [...text.slice(0, line.text.search(/\S|$/)), E, 0x45, E, 0x57, 1, ...text.slice(line.text.search(/\S|$/)), E, 0x57, 0, E, 0x46] : line.wide && mode !== "text" ? [E, 0x57, 1, ...text, E, 0x57, 0] : text));
       for (const c of line.codes) if (!c.rows) { if (mode !== "text") out.push(13, E, 0x24, (c.col * 5) & 255, (c.col * 5) >> 8, 0x0f, ...encode850(c.value), 0x12); else if (!text.length) out.push(...encode850(c.value)); }
       const codes = mode === "text" ? [] : rows.flatMap((l, from) => (from <= y ? l.codes.filter((c) => y < from + c.rows) : []));
       if (mode === "text" || !codes.length) { out.push(13, 10); return; }
@@ -111,7 +111,7 @@ export interface Printable { name: string; paper: () => Paper | Promise<Paper> }
 export interface Original { name: string; path: string }
 
 interface Sheets { pages: string[][]; /** Seiten, auf denen ein Brief beginnt */ starts?: number[] }
-const frame = (): FrameKind => { const f = loadConfig().frame; return FRAMES.some((x) => x.id === f) ? f! : "d"; };
+const frame = (): FrameKind => { const f = loadConfig().form; return FRAMES.some((x) => x.id === f) ? f! : "e"; };
 /** Druckauswahl: gleich drucken, ansehen, als PDF; dazu das festgeschriebene Original */
 export async function printOut(app: App, forms: Printable[], originals: Original[] = []): Promise<void> {
   const form = forms.length > 1 ? await app.choose("Was drucken?", forms.map((f) => ({ label: f.name, value: f }))) : forms[0];
@@ -157,18 +157,18 @@ class PaperView implements View {
   private pages: string[][] = []; private paper: Paper; private starts: number[] | undefined; private make: () => Sheets; private room = 20; private rows: (PageLine & { page: number })[] = [];
   constructor(title: string, make: () => Sheets, paper: Paper) { this.title = title; this.make = make; this.paper = paper; this.lay(); }
   private lay() { const { pages, starts } = this.make(); this.pages = pages; this.starts = starts; this.rows = pages.flatMap((p, page) => p.map((line) => ({ ...parse(line), page }))); }
-  keys() { return [{ key: "f2", label: "Drucken" }, { key: "f3", label: "PDF" }, { key: "f6", label: "Rahmen" }, { key: "enter", label: "Blättern" }, { key: "esc", label: "Zurück" }]; }
+  keys() { return [{ key: "f2", label: "Drucken" }, { key: "f3", label: "PDF" }, { key: "f6", label: "Gestaltung" }, { key: "enter", label: "Blättern" }, { key: "esc", label: "Zurück" }]; }
   draw(s: Screen) {
     this.room = s.height - 3; this.at = Math.max(0, Math.min(this.at, this.rows.length - this.room));
     const x = Math.floor((s.width - 80) / 2), page = this.rows[Math.min(this.at + this.room, this.rows.length) - 1]?.page ?? 0;
-    this.rows.slice(this.at, this.at + this.room).forEach((r, i) => { s.put(x, 1 + i, fit(r.wide ? [...r.text].join(" ") : r.text, 80), r.bold ? S.strong : S.text); for (const c of r.codes) s.put(x + c.col, 1 + i, c.rows ? "[ Strichcode ]" : fit(c.value, 40), S.dim); });
+    this.rows.slice(this.at, this.at + this.room).forEach((r, i) => { s.put(x, 1 + i, fit(r.wide ? [...r.text].join(" ") : r.text, 80), r.bold || r.big ? S.strong : S.text); for (const c of r.codes) s.put(x + c.col, 1 + i, c.rows ? "[ Strichcode ]" : fit(c.value, 40), S.dim); });
     s.put(0, s.height - 2, fit(` Blatt ${page + 1} von ${this.pages.length}`, s.width), S.strong);
   }
   key(k: Key, app: App) {
     if (k.name === "esc") return app.close(this);
     if (k.name === "f2") return send(app, this.title, this.pages, this.paper, "print", this.starts);
     if (k.name === "f3") return send(app, this.title, this.pages, this.paper, "pdf", this.starts);
-    if (k.name === "f6") { const next = FRAMES[(FRAMES.findIndex((x) => x.id === frame()) + 1) % FRAMES.length]!; saveConfig({ frame: next.id }); this.lay(); return app.say(`Rahmen: ${next.name}. Gilt für alle Ausdrucke.`); }
+    if (k.name === "f6") { const next = FRAMES[(FRAMES.findIndex((x) => x.id === frame()) + 1) % FRAMES.length]!; saveConfig({ form: next.id }); this.lay(); return app.say(`Gestaltung: ${next.name}. Gilt für alle Ausdrucke.`); }
     this.at += ({ down: 1, up: -1, pagedown: this.room, pageup: -this.room, enter: this.room, home: -this.rows.length, end: this.rows.length } as Record<string, number>)[k.name] ?? 0;
   }
 }

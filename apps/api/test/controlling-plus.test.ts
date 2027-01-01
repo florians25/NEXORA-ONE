@@ -48,7 +48,7 @@ describe("Ergebnisrechnung", () => {
     expect(withRevenue.every((x) => Number(x.cells.overhead.value) > 0)).toBe(true);
     expect((await by("hours")).map((x) => x.cells.overhead.value)).not.toEqual(a.map((x) => x.cells.overhead.value));
   });
-  test("Zellen führen zu Belegen mit derselben Summe, auch je Artikelgruppe", async () => {
+  test("Zellen führen zu Belegen mit derselben Summe, auch je Warengruppe", async () => {
     for (const [column, filter] of [["product_group", "productGroupId"], ["cost_center", "costCenterId"], ["partner", "partnerId"]] as const)
       for (const x of (await get(`result?${quarter}&column=${column}`)).columns)
         for (const metric of ["revenue", "material", "labour", "contribution"]) expect([column, x.label, metric, (await get(`lines?${quarter}&metric=${metric}&${filter}=${x.key ?? "none"}`)).total]).toEqual([column, x.label, metric, x.cells[metric].value]);

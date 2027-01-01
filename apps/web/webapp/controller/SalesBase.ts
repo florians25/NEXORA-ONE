@@ -14,7 +14,7 @@ export interface Stage { ID: string; Name: string; Kind: "open" | "won" | "lost"
 export const LOST = ["price", "competitor", "no_budget", "no_need", "timing", "no_answer", "other"];
 export const SOURCES = LEAD_SOURCES;
 export const ACTIVITIES = ["call", "meeting", "task", "note", "email"];
-export const UNITS = [["C62", "Stück"], ["HUR", "Stunde"], ["DAY", "Tag"], ["MON", "Monat"], ["ANN", "Jahr"], ["LS", "pauschal"], ["MTR", "Meter"], ["KMT", "Kilometer"], ["KGM", "Kilogramm"], ["SET", "Set"]];
+export const UNITS = [["C62", "Stück"], ["HUR", "Stunde"], ["DAY", "Tag"], ["MON", "Monat"], ["ANN", "Jahr"], ["LS", "pauschal"], ["MTR", "Meter"], ["KMT", "Kilometer"], ["KGM", "Kilogramm"], ["SET", "Set"], ["XPK", "Packung"], ["XRO", "Rolle"]];
 const NONE: Option = { key: "", text: "–" };
 const EXACT = { Accept: "application/json;IEEE754Compatible=true" };
 export const isId = (id: string | undefined) => /^[0-9a-f-]{36}$/i.test(id ?? "");

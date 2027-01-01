@@ -1,7 +1,7 @@
 import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { BIG, BON_COLUMN, bonDrawing, drawerOf, pulse, type Bon } from "../src/bon.ts";
+import { HUGE, BON_COLUMN, bonDrawing, drawerOf, pulse, type Bon } from "../src/bon.ts";
 import { loadConfig, saveConfig } from "../src/config.ts";
 import { bonJob } from "../src/direct.ts";
 import { Person, startSystem } from "./driver.ts";
@@ -13,19 +13,24 @@ const bon: Bon = { title: "Kassenbeleg", lines: [
 
 describe("Bon über den Druckertreiber", () => {
   it.each([[80, 48], [58, 32]] as const)("bleibt auf %i mm Papier im Druckbereich und verliert nichts", (paper, columns) => {
-    const d = bonDrawing(bon, paper), size = (r: (typeof d.rows)[number]) => [...r.text].length * BON_COLUMN * (r.big ? BIG : 1), all = d.rows.map((r) => r.text.trim()).join("").replace(/ /g, "");
+    const d = bonDrawing(bon, paper), size = (r: (typeof d.rows)[number]) => [...r.text].length * BON_COLUMN * r.size, all = d.rows.map((r) => r.text.trim()).join("").replace(/ /g, "");
     expect(d.width).toBe(columns * BON_COLUMN);
     for (const r of d.rows) { expect(r.x).toBeGreaterThanOrEqual(-0.01); expect(r.x + size(r)).toBeLessThanOrEqual(d.width + 0.01); expect(r.y).toBeLessThan(d.height); }
     for (const b of d.bars) { expect(b.x).toBeGreaterThanOrEqual(-0.01); expect(b.x + b.width).toBeLessThanOrEqual(d.width + 0.01); expect(b.y + b.height).toBeLessThan(d.height); }
     for (const cut of d.breaks) for (const b of d.bars) expect(b.y + 0.01 >= cut || b.y + b.height <= cut + 0.01).toBe(true);
     // Zeilen überdecken sich nicht
     for (const a of d.rows) for (const b of d.rows) if (a !== b && Math.abs(a.y - b.y) < 6) expect(a.x + size(a) <= b.x + 0.01 || b.x + size(b) <= a.x + 0.01).toBe(true);
-    for (const word of ["1.234,56A", "Umbruch", "Ab3+".repeat(30), "1234567890", "Brutto", "TSE-Prüfcode"]) expect(all.includes(word) || d.rows.some((r) => r.text.replace(/ /g, "").includes(word))).toBe(true);
+    for (const word of ["1.234,56A", "Umbruch", "Ab3+".repeat(30), "1234567890", "BRUTTO", "TSE-Prüfcode"]) expect(all.includes(word) || d.rows.some((r) => r.text.replace(/ /g, "").includes(word))).toBe(true);
+  });
+  it("druckt nur Zeichen und Strichcode, das Logo entfällt, der Endbetrag ist groß", () => {
+    const d = bonDrawing({ title: "x", lines: [{ logo: "data:image/png;base64,QUJD" }, { text: "Muster GmbH", bold: true, big: true, center: true }, { text: "Hafenweg 1", center: true }, { rule: true }, { text: "Artikel", right: "EUR", bold: true }, { text: "Kabel", right: "1,00 A" }, { rule: true, double: true }, { text: "Summe EUR", right: "1,00", bold: true, big: true }, { barcode: { text: "K1-12", widths: [2, 1, 2] } }] }, 80);
+    expect(d.bars).toHaveLength(2); expect(d.rows.map((r) => r.text.replace(/^([*=-])\1{47}$/, "$1"))).toEqual(["*", "Muster GmbH", "Hafenweg 1", "*", "=", "ARTIKEL", "EUR", "-", "Kabel", "1,00 A", "=", "SUMME EUR", "1,00", "K1-12", "*"]);
+    expect(d.rows.find((r) => r.text === "SUMME EUR")!.size).toBe(HUGE);
   });
   it("fasst Felder des QR-Codes zu Balken zusammen", () => { const d = bonDrawing({ title: "x", lines: [bon.lines.at(-1)!] }, 80); expect(d.bars).toHaveLength(2); expect(d.bars[0]!.width).toBeCloseTo(2 * d.bars[1]!.width, 5); });
   it("gibt dem Drucker Maße, Text und Balken nur in ASCII", () => {
     const text = bonJob(bonDrawing({ title: "x", lines: [{ logo: "data:image/png;base64,QUJD" }, ...bon.lines] }, 80), "Bon", { printer: "Star TSP143" }), lines = text.trimEnd().split("\n");
-    expect(/^[\x20-\x7e\n]+$/.test(text)).toBe(true); expect(lines.filter((l) => l.startsWith("S 204.000 "))).toHaveLength(1); expect(lines.filter((l) => l === "P")).toHaveLength(1); expect(lines.find((l) => l.startsWith("I "))).toMatch(/ QUJD$/);
+    expect(/^[\x20-\x7e\n]+$/.test(text)).toBe(true); expect(lines.filter((l) => l.startsWith("S 204.000 "))).toHaveLength(1); expect(lines.filter((l) => l === "P")).toHaveLength(1);
     const known = new Set(lines.filter((l) => l.startsWith("G ")).map((l) => l.split(" ")[1])); for (const l of lines.filter((x) => x.startsWith("T "))) for (const key of l.split(" ").slice(6)) expect(known.has(key)).toBe(true);
   });
   it("kennt die Schublade von Epson und Star", () => {

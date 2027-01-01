@@ -9,7 +9,7 @@ import { customValues, defaults, flag, id, nextNumber, prop, stamps, text } from
 import { quoteRange, updateTotal } from "./documents.ts";
 import { today } from "./pricing.ts";
 
-const computed = { computed: true }, immutable = { immutable: true }, nullable = { nullable: true };
+const computed = { computed: true }, immutable = { immutable: true }, nullable = { nullable: true }, bare = { bareColumn: "manufacturer_key" };
 const internal = { permission: "sales.internal" };
 /** Einkaufspreise und Lieferantenangaben sehen Vertrieb und Einkauf. */
 const cost = { permission: ["sales.internal", "purchase.read"] as const };
@@ -38,9 +38,15 @@ const contactFields = (v: Row): Issue[] => [
 export const salesModel: Model = {
   ProductGroups: {
     name: "ProductGroups", type: "ProductGroup", table: "product_group", versioned: true, permissions: products, search: ["Name"], defaultOrder: "Name",
-    properties: { ...id, Name: text("name", 100), Active: flag("active"), ...stamps },
-    navigations: { Products: many("Products", "GroupID") },
-    prepare(_c, _p, next) { defaults(next, { Active: true }); return required(next, "Name"); },
+    properties: { ...id, Name: text("name", 100), ParentID: guid("parent_id", nullable), Active: flag("active"), ...stamps },
+    navigations: { Products: many("Products", "GroupID"), Parent: one("ProductGroups", "ParentID"), Children: many("ProductGroups", "ParentID") },
+    async prepare(c, _p, next, before) {
+      defaults(next, { Active: true });
+      const issues = required(next, "Name");
+      // Zwei Ebenen: eine Untergruppe hat keine eigenen Untergruppen
+      if (next.ParentID && (next.ParentID === before?.ID || (await c.query("SELECT 1 FROM product_group WHERE (id = $1 AND parent_id IS NOT NULL) OR parent_id = $2", [next.ParentID, before?.ID ?? null])).rowCount)) issues.push({ field: "ParentID", code: "GROUP_LEVELS" });
+      return issues;
+    },
   },
   Products: {
     name: "Products", type: "Product", table: "product", versioned: true, permissions: products,
@@ -49,7 +55,7 @@ export const salesModel: Model = {
       ...id, Number: text("number", 20, computed), PreviousNumber: text("previous_number", 50, computed), Kind: text("kind", 10), MaterialType: text("material_type", 10), Name: text("name", 200), Description: text("description", 5000), InternalNote: text("internal_note", 5000, cost),
       GroupID: guid("group_id", nullable), Unit: text("unit", 20), UnitCode: text("unit_code", 3), TaxClass: text("tax_class", 10),
       SalesPrice: decimal("sales_price", 4), PurchasePrice: decimal("purchase_price", 4, { ...nullable, ...cost }),
-      Manufacturer: text("manufacturer", 100), ManufacturerNumber: text("manufacturer_number", 100), Gtin: text("gtin", 14, nullable), Plu: text("plu", 5, nullable),
+      Manufacturer: text("manufacturer", 100), ManufacturerNumber: text("manufacturer_number", 100, bare), ManufacturerKey: text("manufacturer_key", 100, computed), Gtin: text("gtin", 14, nullable), Plu: text("plu", 5, nullable),
       Stocked: flag("stocked"), Construction: flag("construction"), ReverseChargeGoods: flag("reverse_charge_goods"), Tracking: text("tracking", 10), Active: flag("active"), ForShop: flag("for_shop"), ForService: flag("for_service"),
       PlannedMinutes: int("planned_minutes", nullable), WarrantyMonths: int("warranty_months", nullable), PurchaseText: text("purchase_text", 2000, cost), Website: text("website", 500), NetWeight: decimal("net_weight", 3, nullable),
       OriginCountry: text("origin_country", 2, nullable), CustomsNumber: text("customs_number", 11, nullable), SuccessorID: guid("successor_id", nullable), ...stamps,
@@ -79,8 +85,8 @@ export const salesModel: Model = {
   ProductList: {
     name: "ProductList", type: "ProductListItem", table: "product_list", versioned: true, permissions: { read: "product.read" }, search: ["Number", "Name", "Manufacturer", "ManufacturerNumber", "Gtin", "Plu", "MainSupplier"], defaultOrder: "Name",
     properties: {
-      ...id, Number: text("number", 20, computed), Kind: text("kind", 10, computed), Type: text("type", 10, computed), Name: text("name", 200, computed), Manufacturer: text("manufacturer", 100, computed), ManufacturerNumber: text("manufacturer_number", 100, computed),
-      Gtin: text("gtin", 14, { ...nullable, ...computed }), Plu: text("plu", 5, { ...nullable, ...computed }), GroupID: guid("group_id", { ...nullable, ...computed }), GroupName: text("group_name", 100, { ...nullable, ...computed }), Unit: text("unit", 20, computed), TaxClass: text("tax_class", 10, computed),
+      ...id, Number: text("number", 20, computed), Kind: text("kind", 10, computed), Type: text("type", 10, computed), Name: text("name", 200, computed), Manufacturer: text("manufacturer", 100, computed), ManufacturerNumber: text("manufacturer_number", 100, { ...computed, ...bare }), ManufacturerKey: text("manufacturer_key", 100, computed),
+      Gtin: text("gtin", 14, { ...nullable, ...computed }), Plu: text("plu", 5, { ...nullable, ...computed }), GroupID: guid("group_id", { ...nullable, ...computed }), GroupParentID: guid("group_parent_id", { ...nullable, ...computed }), GroupName: text("group_name", 203, { ...nullable, ...computed }), Unit: text("unit", 20, computed), TaxClass: text("tax_class", 10, computed),
       SalesPrice: decimal("sales_price", 4, computed), PurchasePrice: decimal("purchase_price", 4, { ...nullable, ...computed, ...cost }), MarginPercent: decimal("margin_percent", 1, { ...nullable, ...computed, ...cost }),
       HourlyPrice: decimal("hourly_price", 2, { ...nullable, ...computed }), PlannedMinutes: int("planned_minutes", { ...nullable, ...computed }), Stocked: prop("stocked", "Edm.Boolean", computed), Active: prop("active", "Edm.Boolean", computed), ForShop: prop("for_shop", "Edm.Boolean", computed), ForService: prop("for_service", "Edm.Boolean", computed), NoSalesPrice: prop("no_sales_price", "Edm.Boolean", computed),
       MainSupplierID: guid("main_supplier_id", { ...nullable, ...computed, permission: "purchase.read" }), MainSupplier: text("main_supplier", 200, { ...nullable, ...computed, permission: "purchase.read" }), Suppliers: int("suppliers", { ...computed, permission: "purchase.read" }),

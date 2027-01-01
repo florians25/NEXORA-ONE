@@ -49,7 +49,7 @@ export default class Product extends SalesObject {
 		await this.parts;
 		const internal = this.may("sales.internal");
 		const [product, prices, usage, history, spare, figures] = await Promise.all([
-			this.read(`Products(${id})?$expand=Group($select=Name),Successor($select=ID,Name,Number),Components($expand=Product($select=ID,Number,Name,Unit,SalesPrice,Stocked)),Bundles($expand=Bundle($select=ID,Number,Name))`),
+			this.read(`Products(${id})?$expand=Group($select=Name;$expand=Parent($select=Name)),Successor($select=ID,Name,Number),Components($expand=Product($select=ID,Number,Name,Unit,SalesPrice,Stocked)),Bundles($expand=Bundle($select=ID,Number,Name))`),
 			internal ? this.rows(`ProductPrices?$filter=ProductID eq ${id}&$expand=PriceList($select=ID,Name),Partner($select=ID,Name)`) : [],
 			this.may("sales.read") ? this.rows(`SalesItems?$filter=ProductID eq ${id}&$expand=Document($expand=Partner($select=Name))&$orderby=CreatedAt desc&$top=50`) : [], this.history(id), this.may("repair.read") ? this.spareOf(id) : null, this.read(`ProductList(${id})`)
 		]);

@@ -3,13 +3,13 @@ import type { App, Field, Values } from "../app.ts";
 import type { Row } from "../api.ts";
 import { price, str, typed } from "../format.ts";
 import { ifMatch } from "./common.ts";
-import { map, options, partners } from "./lookups.ts";
+import { map, partners, productGroups } from "./lookups.ts";
 
 // Artikel anlegen und ändern. Stamm, Lieferant und Mindestbestand liegen am Server getrennt; hier ist es eine Maske.
 
 const TYPES: Record<string, string> = { trade: "Handelsware", spare: "Ersatzteil", accessory: "Zubehör", consumable: "Verbrauchsmaterial", service: "Leistung nach Zeit", flat: "Pauschale", license: "Lizenz oder Abo" };
 const TAX = { standard: "Voller Steuersatz", reduced: "Ermäßigter Steuersatz", exempt: "Steuerfrei" }, TRACK = { none: "Nur Menge", serial: "Mit Seriennummer", batch: "Mit Charge" };
-const UNIT: Record<string, string> = { C62: "Stück", HUR: "Stunde", DAY: "Tag", MON: "Monat", ANN: "Jahr", LS: "pauschal", MTR: "Meter", KMT: "Kilometer", KGM: "Kilogramm", SET: "Set" }, USUAL: Record<string, string> = { service: "HUR", flat: "LS", license: "MON" };
+const UNIT: Record<string, string> = { C62: "Stück", HUR: "Stunde", DAY: "Tag", MON: "Monat", ANN: "Jahr", LS: "pauschal", MTR: "Meter", KMT: "Kilometer", KGM: "Kilogramm", SET: "Set", XPK: "Packung", XRO: "Rolle" }, USUAL: Record<string, string> = { service: "HUR", flat: "LS", license: "MON" };
 export interface Preset { text?: string; supplier?: { id: string; name: string } }
 interface Offer { version: number; supplierId: string; supplier: string; supplierNumber: string; supplierName: string; price: string; minimumQuantity: string; packSize: string; leadDays: number; validTo: string | null; website: string; note: string; preferred: boolean; blocked: boolean; tiers: { minQuantity: string; price: string }[] }
 interface Level { available: string; onOrder: string; minimumStock: string; targetStock: string; locationId: string | null; planningVersion: number }
@@ -20,13 +20,13 @@ const at = (v: unknown) => (v === null || v === undefined ? "" : typed(v)), whol
 const terms = (o?: Offer) => (o ? { supplierName: o.supplierName, minimumQuantity: o.minimumQuantity, packSize: o.packSize, validTo: o.validTo, website: o.website, note: o.note, blocked: o.blocked, tiers: o.tiers } : {});
 
 async function mask(app: App, title: string, action: string, preset: Preset, row?: Row, offer?: Offer, plan?: Level, id?: string): Promise<string | undefined> {
-  const seller = app.api.may("purchase.write"), cost = app.api.may("sales.internal") || app.api.may("purchase.read"), stock = app.api.may("stock.write", "stock.read"), known = guess(preset.text), groups = await app.run(() => options(app, "ProductGroups")), unit = str(row?.UnitCode);
+  const seller = app.api.may("purchase.write"), cost = app.api.may("sales.internal") || app.api.may("purchase.read"), stock = app.api.may("stock.write", "stock.read"), known = guess(preset.text), groups = await app.run(() => productGroups(app)), unit = str(row?.UnitCode);
   if (!groups) return undefined;
   const supplier = offer ? { id: offer.supplierId, name: offer.supplier } : preset.supplier, bundle = row?.Kind === "bundle", is = (v: Values) => str(v.type) in TYPES && !["service", "flat", "license"].includes(str(v.type)), made = (v: Values) => is(v) || v.type === "license", stocked = (v: Values) => is(v) && v.Stocked === true, chosen = (v: Values) => Boolean(v.supplierId);
   let saved = id, now = id ? row : undefined;
   const fields: Field[] = [
     { key: "Name", label: "Bezeichnung", required: true, max: 200, value: row?.Name ?? known.name, retype: Boolean(row) && !id }, { key: "type", label: "Art", kind: "select", required: true, value: row ? (row.Kind === "goods" ? row.MaterialType : row.Kind) : "trade", options: bundle ? [{ id: "bundle", name: "Paket" }] : map(TYPES) },
-    { key: "UnitCode", label: "Einheit", kind: "select", required: Boolean(row), value: unit, options: [...(unit && !UNIT[unit] ? [{ id: unit, name: str(row?.Unit) }] : []), ...map(UNIT)], help: row ? "" : "Leer lassen: Stück, bei Leistungen Stunde, bei Lizenzen Monat." }, { key: "GroupID", label: "Artikelgruppe", kind: "select", value: row?.GroupID, options: groups },
+    { key: "UnitCode", label: "Einheit", kind: "select", required: Boolean(row), value: unit, options: [...(unit && !UNIT[unit] ? [{ id: unit, name: str(row?.Unit) }] : []), ...map(UNIT)], help: row ? "" : "Leer lassen: Stück, bei Leistungen Stunde, bei Lizenzen Monat." }, { key: "GroupID", label: "Warengruppe", kind: "select", value: row?.GroupID, options: groups },
     { key: "h1", label: "Preise netto", kind: "head" }, { key: "SalesPrice", label: "Verkaufspreis", kind: "number", required: true, value: at(row?.SalesPrice) }, ...(cost ? [{ key: "PurchasePrice", label: "Einkaufspreis", kind: "number" as const, value: at(row?.PurchasePrice) }] : []), { key: "TaxClass", label: "Steuerklasse", kind: "select", required: true, value: row?.TaxClass, options: map(TAX) },
     { key: "h2", label: "Hersteller", kind: "head", when: made }, { key: "Manufacturer", label: "Hersteller", max: 100, value: row?.Manufacturer, when: made }, { key: "ManufacturerNumber", label: "Herstellernummer", max: 100, value: row?.ManufacturerNumber ?? known.code, when: made }, { key: "Gtin", label: "GTIN (EAN)", max: 14, value: row?.Gtin ?? known.gtin, when: is, help: "Strichcode auf der Packung. Lässt sich hier einscannen." },
     { key: "h3", label: "Lager", kind: "head", when: is }, { key: "Stocked", label: "Lagergeführt", kind: "check", value: row ? row.Stocked : true, when: is }, { key: "Tracking", label: "Verfolgung", kind: "select", required: true, value: row?.Tracking, options: map(TRACK), when: stocked },

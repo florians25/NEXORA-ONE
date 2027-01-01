@@ -17,6 +17,7 @@ export const ACTIVITY_KINDS = ["call", "meeting", "task", "note", "email"] as co
 export const UNITS: readonly { code: string; name: string }[] = [
   { code: "C62", name: "Stück" }, { code: "HUR", name: "Stunde" }, { code: "DAY", name: "Tag" }, { code: "MON", name: "Monat" }, { code: "ANN", name: "Jahr" },
   { code: "LS", name: "pauschal" }, { code: "MTR", name: "Meter" }, { code: "KMT", name: "Kilometer" }, { code: "KGM", name: "Kilogramm" }, { code: "SET", name: "Set" },
+  { code: "XPK", name: "Packung" }, { code: "XRO", name: "Rolle" },
 ];
 
 /** Deutsche Schreibweise ohne Umweg über Gleitkommazahlen. */

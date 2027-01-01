@@ -11,6 +11,7 @@ import Filter from "sap/ui/model/Filter";
 import FilterOperator from "sap/ui/model/FilterOperator";
 import type FileUploader from "sap/ui/unified/FileUploader";
 import type { FileUploader$ChangeEvent } from "sap/ui/unified/FileUploader";
+import { groupOptions, loadGroups } from "../service/productGroups";
 import { customFields } from "../service/customFilter";
 import { ApiError, request } from "../service/Api";
 import { preview } from "../service/documents";
@@ -22,10 +23,11 @@ import SalesList from "./SalesList";
 import { ensureConfirmed } from "nexora/ui/service/stepUp";
 import { URLHelper } from "sap/m/library";
 
-interface ImportRow { line: number; status: string; number: string; name: string; messages: { column: string; message: string }[] }
-interface Report { created: number; updated: number; unchanged: number; errors: number; total: number; unknownColumns: string[]; rows: ImportRow[] }
-const MAX_BYTES = 2 * 1024 * 1024;
-const empty = () => ({ report: null as Report | null, rows: [] as (ImportRow & { detail: string })[], onlyProblems: false, count: 0, summary: "", unknown: "" });
+interface Note { column: string; message: string }
+interface ImportRow { line: number; status: string; number: string; name: string; messages: Note[]; notes: Note[] }
+interface Report { created: number; updated: number; unchanged: number; merged: number; errors: number; total: number; unknownColumns: string[]; groups: string[]; suppliers: string[]; unknownSuppliers: string[]; openings: number; hasOpening: boolean; rows: ImportRow[] }
+const MAX_BYTES = 8 * 1024 * 1024;
+const empty = () => ({ report: null as Report | null, rows: [] as (ImportRow & { detail: string })[], onlyProblems: false, count: 0, summary: "", unknown: "", groups: "", suppliers: "", errors: 0, hasSuppliers: false, hasOpening: false, skipErrors: false, createSuppliers: true, locationId: "", locations: [] as { key: string; text: string }[] });
 
 /**
  * @namespace nexora.web.controller
@@ -46,7 +48,7 @@ export default class Products extends SalesList {
 			list: "products", route: "products",
 			fields: [
 				{ key: "q", label: "search", kind: "search" }, { key: "kind", label: "sal.productKind", kind: "multi", path: "Type", options: this.codes("sal.kind.", PRODUCT_TYPES) },
-				{ key: "group", label: "sal.group", kind: "multi", path: "GroupID", options: () => this.pickList("ProductGroups") },
+				{ key: "group", label: "sal.group", kind: "multi", options: async () => groupOptions(await loadGroups()), filter: (v) => (v.length ? new Filter({ and: false, filters: v.flatMap((id) => [new Filter("GroupID", FilterOperator.EQ, id), new Filter("GroupParentID", FilterOperator.EQ, id)]) }) : undefined) },
 				...(buying ? [{ key: "supplier", label: "sal.mainSupplier", kind: "multi" as const, path: "MainSupplierID", options: async () => (await this.rows("BusinessPartners?$select=ID,Name&$filter=IsSupplier eq true&$orderby=Name&$top=500")).map((b) => ({ key: b.ID, text: b.Name as string })) }] : []),
 				{ key: "missing", label: "sal.missing", kind: "select", options: this.all(missing.map((key) => ({ key, text: this.text(`sal.missing.${key}`) }))), initial: "all", filter: ([v]) => (missing.includes(v) ? new Filter(v, FilterOperator.EQ, true) : undefined) },
 				{ key: "usage", label: "sal.usageFlags", kind: "select", initial: "all", options: this.all(["shop", "service"].map((key) => ({ key, text: this.text(`sal.usage.in.${key}`) }))), filter: ([v]) => (v === "shop" || v === "service" ? new Filter(v === "shop" ? "ForShop" : "ForService", FilterOperator.EQ, true) : undefined) },
@@ -68,7 +70,7 @@ export default class Products extends SalesList {
 	onPriceLabels() { void printPrices(this, this.picker.rows().map((r) => r.ID)); }
 	onScanList() {
 		const rows = this.picker.rows(), ids = rows.map((r) => r.ID).join(","), title = this.text("promo.scanList");
-		if (rows.length > 200) MessageToast.show(this.text("promo.scanList.limit")); // mehr passt nicht in die Adresse; dafür gibt es die Liste je Artikelgruppe
+		if (rows.length > 200) MessageToast.show(this.text("promo.scanList.limit")); // mehr passt nicht in die Adresse; dafür gibt es die Liste je Warengruppe
 		else if (ids) preview(this, { title, fileName: title, mimeType: "application/pdf" }, `/api/v1/cash/scan-list?${new URLSearchParams({ ids, format: "pdf" }).toString()}`);
 	}
 	/** Vergibt den gewählten Artikeln ohne PLU die nächsten freien Nummern */
@@ -98,7 +100,10 @@ export default class Products extends SalesList {
 		(this.byId("importFile") as FileUploader).clear();
 	}
 	private send(file: File, dryRun: boolean) {
-		return request<Report>("POST", `/api/v1/imports/products?${new URLSearchParams({ dryRun: String(dryRun), fileName: file.name.slice(0, 200) }).toString()}`, file, { "Content-Type": "text/csv" });
+		const o = this.json("import").getData() as ReturnType<typeof empty>;
+		return request<Report>("POST", `/api/v1/imports/products?${new URLSearchParams({
+			dryRun: String(dryRun), fileName: file.name.slice(0, 200), skipErrors: String(o.skipErrors), createSuppliers: String(o.createSuppliers), ...(o.locationId ? { locationId: o.locationId } : {})
+		}).toString()}`, file, { "Content-Type": "text/csv" });
 	}
 	/** Nach der Dateiwahl läuft sofort der Probelauf; geändert wird dabei nichts. */
 	async onImportFile(event: FileUploader$ChangeEvent) {
@@ -106,16 +111,31 @@ export default class Products extends SalesList {
 		this.file = file;
 		this.json("import").setData(empty());
 		if (!file) return;
-		if (file.size > MAX_BYTES) { this.showError(new ApiError(413, "", this.text("import.tooLarge"))); return; }
-		if (!(await this.run(async () => this.showReport(await this.send(file, true)), this.byId("productImport") as Dialog))) this.file = undefined;
+		if (file.size > MAX_BYTES) { this.showError(new ApiError(413, "", this.text("sal.import.tooLarge"))); return; }
+		if (!(await this.check())) this.file = undefined;
 	}
-	private showReport(report: Report) {
-		this.json("import").setData({
-			...empty(), report, rows: report.rows.map((r) => ({ ...r, detail: r.messages.map((m) => (m.column ? `${m.column}: ${m.message}` : m.message)).join("\n") })), count: report.errors ? 0 : report.created + report.updated,
-			summary: this.text("sal.import.summary", [report.total, report.created, report.updated, report.unchanged, report.errors].map(String)), unknown: report.unknownColumns.length ? this.text("import.unknownColumns", [report.unknownColumns.join(", ")]) : ""
+	private check() { return this.run(async () => { await this.showReport(await this.send(this.file!, true)); }, this.byId("productImport") as Dialog); }
+	private async showReport(report: Report) {
+		const model = this.json("import"), before = model.getData() as ReturnType<typeof empty>, usable = report.created + report.updated + report.merged;
+		const few = (names: string[]) => names.slice(0, 12).join(", ") + (names.length > 12 ? ` … (+${names.length - 12})` : "");
+		const locations = report.hasOpening && this.may("stock.write") && !before.locations.length ? [{ key: "", text: this.text("sal.import.noStock") }, ...(await this.rows("StockLocations?$select=ID,Code,Name&$filter=Active eq true&$orderby=Code")).map((l) => ({ key: l.ID, text: `${l.Code as string} ${l.Name as string}` }))] : before.locations;
+		model.setData({
+			...before, report, locations, rows: report.rows.map((r) => ({ ...r, detail: [...r.messages, ...r.notes].map((m) => (m.column ? `${m.column}: ${m.message}` : m.message)).join("\n") })), errors: report.errors, count: report.errors && !before.skipErrors ? 0 : usable,
+			hasSuppliers: before.hasSuppliers || report.suppliers.length + report.unknownSuppliers.length > 0, hasOpening: locations.length > 1,
+			summary: this.text("sal.import.summary", [report.total, report.created, report.updated, report.unchanged, report.merged, report.errors].map(String)), unknown: report.unknownColumns.length ? this.text("import.unknownColumns", [report.unknownColumns.join(", ")]) : "",
+			groups: report.groups.length ? this.text("sal.import.groups", [String(report.groups.length), few(report.groups)]) : "", suppliers: report.suppliers.length ? this.text("sal.import.suppliers", [few(report.suppliers)]) : ""
 		});
 	}
-	onImportOptions() { ((this.byId("importRows") as Table).getBinding("items") as ListBinding).filter(this.json("import").getProperty("/onlyProblems") ? [new Filter("status", FilterOperator.EQ, "error")] : []); }
+	/** Andere Lieferantenregel: neu prüfen. Fehler auslassen ändert nur, was übernommen wird. */
+	onImportCheck() { if (this.file) void this.check(); }
+	onImportSkip() {
+		const model = this.json("import"), o = model.getData() as ReturnType<typeof empty>;
+		if (o.report) model.setProperty("/count", o.errors && !o.skipErrors ? 0 : o.report.created + o.report.updated + o.report.merged);
+	}
+	onImportOptions() {
+		const only = this.json("import").getProperty("/onlyProblems") as boolean;
+		((this.byId("importRows") as Table).getBinding("items") as ListBinding).filter(only ? [new Filter("detail", FilterOperator.NE, "")] : []);
+	}
 	async onImportRun() {
 		const { file } = this, dialog = this.byId("productImport") as Dialog;
 		if (!file) return;

@@ -10,7 +10,7 @@ Migrationen `0021_controlling.sql`, `0037_controlling_plus.sql`, `0059_controlli
 - **Belege:** Jede Kennzahl führt zu den Einzelzeilen und weiter zum Originalbeleg. Die Summe der Zeilen ist genau die Kennzahl.
 - **Details** je Kunde, Vertrag, Projekt und Person.
 - **Wiederkehrender Umsatz** (MRR, ARR) mit Bewegungen, **nicht fakturierte Leistungen** mit Sprung zur Abrechnung, **Cashflow-Vorschau** mit änderbaren Annahmen.
-- **Ergebnisrechnung** als Matrix mit Deckungsbeitrag I bis III; Spalten nach Monat, Kunde, Vertrag, Projekt, Kostenstelle, Artikelgruppe oder Artikel, mit Summe, Anteil am Umsatz, Vergleich und Plan. Zahlen mit Belegen führen zu ihnen. Export als CSV und XLSX.
+- **Ergebnisrechnung** als Matrix mit Deckungsbeitrag I bis III; Spalten nach Monat, Kunde, Vertrag, Projekt, Kostenstelle, Warengruppe oder Artikel, mit Summe, Anteil am Umsatz, Vergleich und Plan. Zahlen mit Belegen führen zu ihnen. Export als CSV und XLSX.
 - **Kostenstellen** mit Hierarchie, Art, verantwortlicher Person und Gültigkeit; Kostenstellenblatt mit Ist, Plan und Abweichung für Monat und Jahr.
 - **Umlagen** nach festen Prozenten, Umsatz, Stunden oder statistischer Kennzahl; Vorschau, festgeschriebener Lauf je Monat, Storno; Betriebsabrechnungsbogen mit Export. Der Reiter „Plan“ rechnet dieselben Zyklen auf den freigegebenen Jahresplan.
 - **Prognose** von Umsatz, Kosten und Ergebnis je Monat gegen Plan mit drei Szenarien, dazu laufende Projekte bis Projektende. Jede Zeile nennt Quelle, Beleg und ob sie gebucht, vereinbart oder angenommen ist.

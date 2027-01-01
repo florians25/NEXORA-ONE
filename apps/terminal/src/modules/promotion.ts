@@ -31,7 +31,7 @@ const reportPaper = (r: Report, many = false): Paper => {
     blocks: [{ table: [{ title: "PLU", width: 5 }, { title: "Bezeichnung", width: 1, grow: true }, { title: "Preis", width: 9, right: true }, { title: "Menge", width: 7, right: true }, { title: "Davor", width: 7, right: true }, { title: "Umsatz", width: 10, right: true }, ...(inside ? [{ title: "Ertrag", width: 9, right: true }] : [])], empty: "Keine Artikel aus Aktionen",
       rows: r.rows.map((x) => ({ cells: [x.plu, x.name, money(x.gross), amount(x.quantity), amount(x.before), money(x.revenue), ...(inside ? [x.margin ? money(x.margin) : "-"] : [])], more: [`Art. ${x.number}, statt ${money(x.regular)}`, many ? x.promotion : "", x.planned ? `geplant ${amount(x.planned)} ${short(x.unit)}` : "", x.change === null ? "" : `Veränderung ${rise(x.change)}`].filter(Boolean).join("\n") })) },
     { sums: [{ label: "Umsatz mit MwSt.", value: money(r.totals.revenue), strong: true }, { label: "Nachlass zum Normalpreis", value: money(r.totals.saved) }, ...(inside ? [{ label: "Rohertrag ohne MwSt.", value: money(r.totals.margin) }] : [])] },
-    { text: "Rückgaben und Stornos sind abgezogen, Übungen zählen nicht. Nur für den internen Gebrauch." }],
+    { text: "Rückgaben und Stornos sind abgezogen, Übungen zählen nicht." }],
   };
 };
 const listPaper = (l: ScanList): Paper => {
@@ -43,7 +43,9 @@ const listPaper = (l: ScanList): Paper => {
 };
 const report = (app: App, scope: string) => app.api.get<Report>(`${P}/${scope}`);
 const list = (app: App, filter: Record<string, string>) => app.api.get<ScanList>(`${C}/scan-list?${new URLSearchParams(filter).toString()}`);
-const groupsOf = async (app: App) => (await app.api.get<{ value: { id: string; name: string }[]; ungrouped: boolean }>(`${C}/product-groups`));
+interface Group { id: string; name: string; children?: Group[] }
+/** Untergruppen stehen als „Warengruppe / Untergruppe“ in der Auswahl */
+const groupsOf = async (app: App) => { const g = await app.api.get<{ value: Group[]; ungrouped: boolean }>(`${C}/product-groups`); return { ...g, value: g.value.flatMap((x) => [{ id: x.id, name: x.name }, ...(x.children ?? []).map((u) => ({ id: u.id, name: `${x.name} / ${u.name}` }))]) }; };
 
 /** Scanliste: alle Ladenartikel, eine Warengruppe oder nur Ware ohne Strichcode */
 export async function scanList(app: App): Promise<void> {
@@ -78,7 +80,7 @@ async function periodReport(app: App): Promise<void> {
 }
 
 // ── Pflege ──
-const head = (a?: Partial<Promotion>, fixed = false): Field[] => [{ key: "title", label: "Bezeichnung", required: true, max: 100, value: a?.title }, ...(fixed ? [] : [{ key: "validFrom", label: "Gültig von", kind: "date" as const, required: true, value: a?.validFrom ?? today() }, { key: "validTo", label: "Gültig bis", kind: "date" as const, required: true, value: a?.validTo ?? addDays(today(), 6) }]), { key: "note", label: "Notiz", kind: "long", max: 1000, value: a?.note, help: "Nur für das Personal" }];
+const head = (a?: Partial<Promotion>, fixed = false): Field[] => [{ key: "title", label: "Bezeichnung", required: true, max: 100, value: a?.title }, ...(fixed ? [] : [{ key: "validFrom", label: "Gültig von", kind: "date" as const, required: true, value: a?.validFrom ?? today() }, { key: "validTo", label: "Gültig bis", kind: "date" as const, required: true, value: a?.validTo ?? addDays(today(), 6) }]), { key: "note", label: "Notiz", kind: "long", max: 1000, value: a?.note }];
 const pricing: Field[] = [{ key: "kind", label: "Angebot als", kind: "select", required: true, value: "percent", options: [{ id: "percent", name: "Nachlass in Prozent" }, { id: "gross", name: "Angebotspreis" }] }, { key: "percent", label: "Nachlass %", kind: "number", required: true, value: "10", when: (v) => v.kind === "percent" }, { key: "ending", label: "Preisendung", kind: "select", value: "99", options: map(ENDING), when: (v) => v.kind === "percent" }, { key: "gross", label: "Angebotspreis", kind: "number", required: true, when: (v) => v.kind === "gross" }];
 const priced = (v: Record<string, unknown>) => (v.kind === "gross" ? { gross: dot(v.gross) } : { percent: dot(v.percent), ...(v.ending ? { ending: str(v.ending) } : {}) });
 /** Artikel nacheinander scannen; Nachlass und Endung bleiben stehen, bis Esc die Maske schließt */
@@ -87,7 +89,7 @@ async function addItems(app: App, v: RecordView, id: string) {
   for (;;) {
     const done = await app.form("Artikel in die Aktion", [{ key: "code", label: "Artikel", required: true, max: 60, help: "PLU, Nummer, Strichcode oder eindeutiger Name" }, ...pricing.map((f) => (f.key in last ? { ...f, value: last[f.key] } : f))], async (x) => {
       const now = await app.api.get<Promotion>(`${P}/${id}`);
-      const code = str(x.code).trim(), hits = (await app.api.get<{ value: { id: string; number: string; name: string; plu?: string; gtin?: string }[] }>(`${C}/products?q=${encodeURIComponent(code)}`)).value, hit = hits.find((p) => [p.plu, p.gtin, p.number].includes(code)) ?? (hits.length === 1 ? hits[0] : undefined);
+      const code = str(x.code).trim(), hits = (await app.api.get<{ value: { id: string; number: string; name: string; plu?: string; gtin?: string; manufacturerNumber?: string }[] }>(`${C}/products?q=${encodeURIComponent(code)}`)).value, hit = hits.find((p) => [p.plu, p.gtin, p.number].includes(code)) ?? hits.find((p) => p.manufacturerNumber === code) ?? (hits.length === 1 ? hits[0] : undefined);
       await app.api.call("POST", `${P}/${id}/items`, { ...(hit ? { productIds: [hit.id] } : { code }), ...priced(x) }, ifMatch(now.version));
       return { x, name: hit?.name ?? code };
     }, "Aufnehmen");

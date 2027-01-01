@@ -5,6 +5,7 @@ import { download, preview } from "../service/documents";
 import { R } from "./OrderBase";
 import { openRecord, type Option } from "./RecordDialog";
 import SupplyBase from "./SupplyBase";
+import { groupOptions, loadGroups } from "../service/productGroups";
 
 export const P = `${R}/cash/promotions`;
 export interface Promotion { id: string; title: string; validFrom: string; validTo: string; note: string; status: "draft" | "planned" | "active" | "ended"; count: number; releasedAt: string | null; releasedBy: string; createdBy: string; version: number }
@@ -42,7 +43,7 @@ export default abstract class PromotionBase extends SupplyBase {
 		});
 		return ok ? id : undefined;
 	}
-	protected async groups(): Promise<Option[]> { return this.pickList("ProductGroups"); }
+	protected async groups(): Promise<Option[]> { return groupOptions(await loadGroups()); }
 
 	// ── Angebotsbericht ──
 	protected async loadReport(url: string) {

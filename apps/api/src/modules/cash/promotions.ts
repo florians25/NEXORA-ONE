@@ -109,7 +109,7 @@ export async function addItems(c: Client, p: Principal, id: string, match: strin
   if ((b.gross === undefined) === (b.percent === undefined)) throw validationError([{ field: "gross", code: "PRICE_OR_DISCOUNT" }]);
   if (b.gross !== undefined && compare(b.gross, "0") <= 0) throw validationError([{ field: "gross", code: "INVALID_VALUE" }]);
   if (b.percent !== undefined && (compare(b.percent, "0") <= 0 || compare(b.percent, "100") >= 0)) throw validationError([{ field: "percent", code: "INVALID_VALUE" }]);
-  const where = b.productIds ? "p.id = ANY($1::uuid[])" : b.code !== undefined ? "p.id = (SELECT x.id FROM product x WHERE x.active AND (x.gtin = $1 OR x.plu = $1 OR upper(x.number) = upper($1)) ORDER BY x.plu = $1 DESC NULLS LAST LIMIT 1)" : "p.group_id = $1";
+  const where = b.productIds ? "p.id = ANY($1::uuid[])" : b.code !== undefined ? "p.id = (SELECT x.id FROM product x WHERE x.active AND (x.gtin = $1 OR x.plu = $1 OR upper(x.number) = upper($1) OR x.manufacturer_key = nullif(regexp_replace(lower($1), '[^a-z0-9]', '', 'g'), '')) ORDER BY x.plu = $1 DESC NULLS LAST, x.gtin = $1 DESC NULLS LAST, upper(x.number) = upper($1) DESC LIMIT 1)" : "(p.group_id = $1 OR p.group_id IN (SELECT id FROM product_group WHERE parent_id = $1))";
   const found = (await c.query(`SELECT p.id, p.sales_price::text, p.tax_class, p.kind, ${SHOP} AS ok FROM product p WHERE ${where} LIMIT ${MAX_ITEMS + 1}`, [b.productIds ?? b.code?.trim() ?? b.groupId])).rows as (Priced & { kind: string; ok: boolean })[];
   const field = b.code !== undefined ? "code" : b.groupId ? "groupId" : "productIds", rows = found.filter((x) => x.ok);
   if (!rows.length) throw validationError([{ field, code: !found.length ? (b.groupId ? "PROMOTION_GROUP_EMPTY" : "PRODUCT_UNKNOWN") : found[0]!.kind === "bundle" ? "CASH_BUNDLE_FIXED" : "PRODUCT_NOT_SHOP" }]);
@@ -245,7 +245,7 @@ export async function scanList(c: Client, b: ScanListInput): Promise<{ title: st
   const rows = (await c.query(
     `SELECT p.id, p.number, coalesce(p.plu, '') AS plu, coalesce(p.gtin, '') AS gtin, p.name, p.unit, coalesce(g.name, '') AS "group", p.sales_price::text, p.tax_class, i.gross::text AS offer, i.regular_gross::text AS was
      FROM product p LEFT JOIN product_group g ON g.id = p.group_id LEFT JOIN shop_promotion_item i ON i.product_id = p.id AND i.promotion_id = $1
-     WHERE p.active AND p.for_shop AND ($1::uuid IS NULL OR i.id IS NOT NULL) AND ($2::text IS NULL OR coalesce(p.group_id::text, 'none') = $2) AND ($3::uuid[] IS NULL OR p.id = ANY($3)) AND (NOT $4 OR p.gtin IS NULL)
+     WHERE p.active AND p.for_shop AND ($1::uuid IS NULL OR i.id IS NOT NULL) AND ($2::text IS NULL OR coalesce(p.group_id::text, 'none') = $2 OR p.group_id IN (SELECT id FROM product_group WHERE parent_id::text = $2)) AND ($3::uuid[] IS NULL OR p.id = ANY($3)) AND (NOT $4 OR p.gtin IS NULL)
      ORDER BY g.name IS NULL, lower(g.name), lower(p.name), p.id LIMIT 2001`, [b.promotionId ?? null, b.groupId ?? null, b.ids?.split(",") ?? null, b.withoutGtin === "true"])).rows;
   if (rows.length > 2000) throw new AppError(422, "SCAN_LIST_LONG");
   const out: ScanRow[] = [];

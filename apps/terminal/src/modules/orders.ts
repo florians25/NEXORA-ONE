@@ -1,4 +1,5 @@
 import { today, type App, type Field } from "../app.ts";
+import { serviceForm } from "./blanks.ts";
 import { ServerError, type Row } from "../api.ts";
 import { COPY, type Paper } from "../forms.ts";
 import { amount, day, minutes, moment, money, ORDER, ORDER_TYPE, PRIORITY, priorityTone, stamp, str, sub, subs, time, typed, until, word } from "../format.ts";
@@ -121,7 +122,10 @@ async function order(app: App, id: string) {
         ...(write && o.Status === "completed" ? [{ label: "Leistungsnachweis festschreiben", run: async (v: RecordView) => { if (await app.confirm("Den Leistungsnachweis mit dem jetzigen Stand festschreiben?", "Festschreiben")) await step(app, v, "Leistungsnachweis festgeschrieben. F12 druckt ihn.", () => app.api.call("POST", `${O}/${id}/reports`, {}, etagOf(o))); } }] : []),
         ...(write ? [{ label: "Kopieren", run: () => newServiceOrder(app, { ...o, TicketID: undefined }) }] : []),
       ],
-      forms: [{ name: "Arbeitszettel", paper: () => sheet(app, o, stock) }], originals: reports.slice(0, 1).map((r) => ({ name: `Leistungsnachweis ${str(r.Number)}`, path: `/api/v1/service-reports/${str(r.ID)}/pdf` })),
+      forms: [{ name: "Arbeitszettel", paper: () => sheet(app, o, stock) }, { name: "Serviceschein zum Ausfüllen", paper: async () => {
+        const at = visit?.StartsAt ? `${day(visit.StartsAt)} ${time(visit.StartsAt)}` : "", device = devices[0];
+        return serviceForm({ number: str(o.Number), ticket: str(ticket.Number), address: await partnerAddress(app, str(o.PartnerID), o.SiteID as string | null), contact: `${str(contact.FirstName)} ${str(contact.LastName)}`.trim(), phone: str(contact.Phone) || str(contact.Mobile) || str(partner.Phone), device: str(device?.Name), serial: str(device?.SerialNumber), technician: visit ? crew(visit) : "", appointment: at, task: [str(o.Title), str(o.Description)].filter(Boolean).join("\n"), points: items.slice(0, 6).map((i) => str(i.Title)) });
+      } }], originals: reports.slice(0, 1).map((r) => ({ name: `Leistungsnachweis ${str(r.Number)}`, path: `/api/v1/service-reports/${str(r.ID)}/pdf` })),
     };
   });
 }

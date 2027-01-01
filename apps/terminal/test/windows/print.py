@@ -56,20 +56,25 @@ plan = json.load(open(f"{folder}/bon.json", encoding="utf-8"))
 print("Bon:", len(bon), [tuple(round(v) for v in p.rect) for p in bon], "soll", round(plan["width"]), round(plan["height"]))
 sheets = []
 for p in bon:
-    m = p.get_pixmap(dpi=144, colorspace=pymupdf.csGRAY)
+    m = p.get_pixmap(dpi=288, colorspace=pymupdf.csGRAY)
     print("BON", base64.b64encode(p.get_pixmap(dpi=72, colorspace=pymupdf.csGRAY).tobytes("png")).decode(), "ENDE")
     sheets.append(np.frombuffer(m.samples, np.uint8).reshape(m.h, m.stride)[:, : m.w])
-# Lage und Maßstab aus der ersten doppelten Linie, sie reicht über die ganze Breite
-first, rule = sheets[0], plan["bars"][0]
-rows = [y for y in range(len(first)) if (first[y] < 140).sum() > 0 and (first[y] < 140).sum() == max((r < 140).sum() for r in first)]
-line = np.flatnonzero(first[rows[0]] < 140)
-left, scale = line[0], (line[-1] - line[0] + 1) / rule["width"]
-top = rows[0] - rule["y"] * scale
-print("Maßstab", scale / 2, "links", left / 2, "oben", top / 2)
-assert 0.95 < scale / 2 <= 1.01
+# Lage und Maßstab aus dem Strichcode: Nur dort sehen viele Zeilen untereinander gleich aus und tragen Schwarz
+first, code = sheets[0] < 140, [b for b in plan["bars"] if b["height"] > 30]
+same = np.append((first[1:] == first[:-1]).all(1) & first[1:].any(1), False)
+top = run = best = 0
+for y, equal in enumerate(same):
+    run = run + 1 if equal else 0
+    if run > best:
+        best, top = run, y - run + 1
+line, last = np.flatnonzero(first[top + best // 2]), code[-1]
+scale = (line[-1] - line[0] + 1) / (last["x"] + last["width"] - code[0]["x"])
+left, top = line[0] - code[0]["x"] * scale, top - code[0]["y"] * scale
+print("Maßstab", scale / 4, "links", left / 4, "oben", top / 4)
+assert 0.95 < scale / 4 <= 1.01
 # Getrennt wird nur zwischen zwei Zeilen; jedes Stück beginnt an einer erlaubten Höhe
 start = found = pieces = 0
-marks = plan["bars"] + [{**i, "x": i["x"] + (i["width"] - i["height"]) / 2, "width": i["height"]} for i in plan["images"]]
+marks = plan["bars"]
 for sheet in sheets:
     room = len(sheet) / scale
     end = max([b for b in plan["breaks"] if start + 1 < b <= start + room]) if start + room < plan["height"] else plan["height"]

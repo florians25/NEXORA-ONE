@@ -7,7 +7,7 @@ import type { PromotionReport, scanList } from "./promotions.ts";
 // Angebotsbericht und Scanliste im Satz der übrigen Belege
 
 const MM = 72 / 25.4, euro = (v: string) => `${germanNumber(v, 2)} €`;
-const made = (tenant: PaperTenant, by: string, at: Date) => `Erstellt am ${new Intl.DateTimeFormat("de-DE", { dateStyle: "medium", timeStyle: "short", timeZone: tenant.timeZone }).format(at)} von ${by}. Nur für den internen Gebrauch.`;
+const made = (tenant: PaperTenant, by: string, at: Date) => `Erstellt am ${new Intl.DateTimeFormat("de-DE", { dateStyle: "medium", timeStyle: "short", timeZone: tenant.timeZone }).format(at)} von ${by}.`;
 
 export function reportPdf(r: PromotionReport, tenant: PaperTenant, by: string): Promise<Buffer> {
   const created = new Date(), form = createForm({ title: "Angebotsbericht", issuer: tenant.issuer, style: tenant.style, created }), internal = r.withoutCost !== undefined, t = r.totals;

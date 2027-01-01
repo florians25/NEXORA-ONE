@@ -12,6 +12,7 @@ import { request } from "../service/Api";
 import type { Article } from "../service/articles";
 import type OrderBase from "./OrderBase";
 import { O } from "./OrderBase";
+import { groupOptions, loadGroups, type ProductGroup } from "../service/productGroups";
 
 interface Hit extends Article { Manufacturer: string; ManufacturerNumber: string; Unit: string; SalesPrice: string; Stocked: boolean; details: string; price: string; stock: string }
 const LIMIT = 100, SELECT = "ID,Number,Name,Kind,Manufacturer,ManufacturerNumber,Unit,SalesPrice,Stocked";
@@ -43,18 +44,19 @@ export default class ArticleSearch {
 		void this.search();
 		return new Promise((resolve) => { this.done = resolve; });
 	}
+	private tree: ProductGroup[] = [];
 	private async loadGroups() {
 		this.model.setProperty("/groups", [{ key: "", text: this.host.text("art.allGroups") }]);
 		try {
-			const { value } = await request<{ value: { ID: string; Name: string }[] }>("GET", `${O}/ProductGroups?$select=ID,Name&$filter=Active eq true&$orderby=Name&$top=200`);
-			this.model.setProperty("/groups", [{ key: "", text: this.host.text("art.allGroups") }, ...value.map((g) => ({ key: g.ID, text: g.Name }))]);
+			this.tree = await loadGroups();
+			this.model.setProperty("/groups", [{ key: "", text: this.host.text("art.allGroups") }, ...groupOptions(this.tree)]);
 		} catch (e) { this.host.showError(e); }
 	}
 	private async search() {
 		const turn = ++this.turn, { term, group } = this.model.getData() as { term: string; group: string };
 		this.model.setProperty("/busy", true);
 		try {
-			const query = new URLSearchParams({ $select: SELECT, $top: String(LIMIT), $count: "true", $orderby: "Name", $filter: `${this.filter}${group ? ` and GroupID eq ${group}` : ""}`, ...(term.trim() ? { $search: term.trim() } : {}) });
+			const query = new URLSearchParams({ $select: SELECT, $top: String(LIMIT), $count: "true", $orderby: "Name", $filter: `${this.filter}${group ? ` and GroupID in (${[group, ...this.tree.filter((g) => g.ParentID === group).map((g) => g.ID)].join(",")})` : ""}`, ...(term.trim() ? { $search: term.trim() } : {}) });
 			const { value, "@odata.count": count } = await request<{ value: Hit[]; "@odata.count": number }>("GET", `${O}/Products?${query.toString()}`);
 			const goods = value.filter((x) => x.Stocked).map((x) => x.ID), stock = new Map<string, string>();
 			if (goods.length && this.model.getProperty("/stock")) {

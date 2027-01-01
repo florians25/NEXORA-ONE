@@ -6,7 +6,7 @@ import { printBon } from "../components/Bon";
 import { DoneDialog, PayButtons, PayDialog, printPapers, RedeemedRows } from "../components/Pay";
 import { CustomerDialog, DiscountDialog, LineDialog, ParkedDialog, SerialDialog } from "../components/SaleDialogs";
 import { InfoDialog, OrderDialog, PickupChoice, RedeemDialog, SlipDialog, VoucherSaleDialog } from "../components/ShopDialogs";
-import { api, type Discount, type Group, type Method, type Order, type Preview, type Product, type Receipt, type SaleBody, type Slip } from "../lib/api";
+import { api, exactProduct, type Discount, type Group, type Method, type Order, type Preview, type Product, type Receipt, type SaleBody, type Slip } from "../lib/api";
 import { arrived, bodyOf, cartOf, docOf, emptyCart, fullOf, goTo, hintOf, isFilled, nameOf, offOf, priceOf, quoteOf, serialsMissing, shortOf, titleOf, type Cart, type Line, type Parked } from "../lib/cart";
 import { openDisplay, showCart } from "../lib/display";
 import { add as plus, cents, pressed, text } from "../lib/money";
@@ -44,6 +44,7 @@ export function SalePage({ register, reload, desk = false }: PageProps & { desk?
   const [total, setTotal] = useState<Preview>(), [problem, setProblem] = useState(""), [rated, setRated] = useState("");
   const [paying, setPaying] = useState<Method>(), [done, setDone] = useState<Receipt>(), [serial, setSerial] = useState<{ product: Product; at?: number }>(), [edit, setEdit] = useState<number>(), [customer, setCustomer] = useState<"choose" | "order">(), [free, setFree] = useState<Line>(), [off, setOff] = useState<number | "all">();
   const [asking, setAsking] = useState(false), [info, setInfo] = useState<string>(), [dialog, setDialog] = useState<"sell" | "redeem" | "pickup" | "slip" | "order">();
+  const top = groups.find((g) => g.id === group || g.children?.some((u) => u.id === group)), subs = top?.children ?? [];
   const box = useRef<HTMLDivElement>(null), focus = () => { box.current?.querySelector("input")?.focus(); };
   const body = JSON.stringify(desk ? quoteOf(cart) : bodyOf(cart)), filled = isFilled(cart), goods = cart.lines.length > 0, doc = docOf(cart), /** Gilt die letzte Rechnung noch für diesen Stand? */ fresh = rated === body, sold = cart.sold ?? [], vouchers = cart.vouchers ?? [], waits = !desk && serialsMissing(cart.lines) >= 0;
   const begin = (receiptId: string) => { if (!desk) void api.start(register.id, receiptId).catch(() => undefined); };
@@ -163,7 +164,7 @@ export function SalePage({ register, reload, desk = false }: PageProps & { desk?
     const own = q.toUpperCase().startsWith(`${register.code}-`) && /^\d+$/.test(q.slice(register.code.length + 1));
     try {
       if (own && await scan(q)) return;
-      const hits = own ? [] : await api.products(q), exact = hits.find((p) => p.plu === q) ?? hits.find((p) => p.gtin === q || p.number.toLowerCase() === q.toLowerCase());
+      const hits = own ? [] : await api.products(q), exact = exactProduct(hits, q);
       if (!exact && isCode(q) && await scan(q)) return;
       // Strichcode einer Rechnung: gleich zum Bezahlen
       if (!hits.length && /^\d{7}$/.test(q) && (await api.invoices(q)).some((i) => i.number === q)) { setQuery(""); setEntry(""); remember("findInvoice", q); window.location.hash = "#/invoice"; return; }
@@ -280,13 +281,14 @@ export function SalePage({ register, reload, desk = false }: PageProps & { desk?
         { id: "keyLess", label: "−1", name: t("pos.less", [current ? titleOf(current) : ""]), disabled: !loose || Number(current!.quantity) <= 1, press: () => { alter({ quantity: String(Number(current!.quantity) - 1) }); } },
       ]}/>
     </section>
-    <nav className="pos-groups" aria-label={t("pos.groups")}>{[{ id: "", name: t("pos.often") }, ...groups].map((g) => <button key={g.id} type="button" aria-pressed={!query.trim() && group === g.id} onMouseDown={stay} onClick={() => { setQuery(""); setMissing(""); setGroup(g.id); }}>{g.name}</button>)}</nav>
+    <nav className="pos-groups" aria-label={t("pos.groups")}>{[{ id: "", name: t("pos.often") }, ...groups].map((g) => <button key={g.id} type="button" aria-pressed={!query.trim() && (group === g.id || !!g.children?.some((u) => u.id === group))} onMouseDown={stay} onClick={() => { setQuery(""); setMissing(""); setGroup(g.id); }}>{g.name}</button>)}</nav>
     <section className="pos-goods" aria-label={t("pos.goods")}>
       <div ref={box} className="pos-search"><SearchIcon size={20}/><TextField id="find" label={t("pos.find")} placeholder={t("pos.findHint")} autoComplete="off" value={query} onValue={search} onEnter={() => void enter()}/></div>
       {missing && <Note tone="warning">{missing}</Note>}
       {saved && !missing && <Note tone="success">{saved}</Note>}
       {(asking || desk) && !missing && !saved && <Note tone="info">{t(desk ? "pos.deskHint" : "pos.infoHint")}</Note>}
-      <h2>{query.trim() ? t("pos.hits") : groups.find((g) => g.id === group)?.name ?? t("pos.often")}</h2>
+      <h2>{query.trim() ? t("pos.hits") : (top?.id === group ? top?.name : subs.find((u) => u.id === group)?.name) ?? t("pos.often")}</h2>
+      {!query.trim() && subs.length > 1 && <nav className="pos-subs" aria-label={t("pos.subgroups")}>{[{ id: top!.id, name: t("pos.allGoods") }, ...subs].map((g) => <button key={g.id} type="button" aria-pressed={group === g.id} onMouseDown={stay} onClick={() => { setGroup(g.id); }}>{g.name}</button>)}</nav>}
       <ul className="pos-tiles pos-scroll" aria-busy={!found}>{found?.map((p) => <li key={p.id}><button type="button" onMouseDown={stay} onClick={() => { pick(p); }}><strong>{p.name}</strong><span><small>{isOut(p) ? t("pos.out") : desk && p.available !== null ? t("pos.left", [quantity(p.available, p.unit)]) : p.plu ? t("pos.pluOf", [p.plu]) : p.number}</small>{p.until && <small className="pos-offer">{t("pos.offerUntil", [day(p.until)])}</small>}<span className="pos-tile-price">{p.regular && <s>{money(p.regular)}</s>}{money(p.gross)}</span></span></button></li>)}
         {found?.length === 0 && <li className="nx-muted pos-empty">{t("pos.noHits")}</li>}</ul>
       <div className={`pos-functions${desk ? " pos-functions-desk" : ""}`} role="group" aria-label={t("pos.functions")}>

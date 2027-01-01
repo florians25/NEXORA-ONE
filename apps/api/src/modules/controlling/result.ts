@@ -18,7 +18,7 @@ export interface ResultQuery extends CtlRange { basis: CtlBasis; compare: "previ
 export const ROW: Record<CtlResultRow, string> = {
   revenue: "Umsatz", material: "Materialeinsatz", external: "Fremdkosten", gross_profit: "Deckungsbeitrag I", labour: "Personalkosten", contribution: "Deckungsbeitrag II", overhead: "Gemeinkosten", labour_internal: "Interne Zeit", allocation: "Umlage", result: "Deckungsbeitrag III",
 };
-const COLUMN: Record<CtlResultColumn, string> = { month: "Monate", partner: "Kunden", contract: "Verträge", project: "Projekte", cost_center: "Kostenstellen", product_group: "Artikelgruppen", product: "Artikel" };
+const COLUMN: Record<CtlResultColumn, string> = { month: "Monate", partner: "Kunden", contract: "Verträge", project: "Projekte", cost_center: "Kostenstellen", product_group: "Warengruppen", product: "Artikel" };
 const SPREAD: Record<CtlSpread, string> = { revenue: "Umsatz", hours: "Kundenzeit", direct: "direkte Kosten" };
 export const dayDe = (value: string) => value.split("-").reverse().join(".");
 export const spanDe = (r: CtlRange) => `${dayDe(r.from)} – ${dayDe(r.to)}`;

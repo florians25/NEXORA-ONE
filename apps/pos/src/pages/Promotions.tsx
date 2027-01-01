@@ -2,7 +2,7 @@ import { Button } from "@carbon/react";
 import { Add, Printer, TrashCan } from "@carbon/icons-react";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import type { PageProps } from "../App";
-import { api, file, type Group, type Page, type Product, type Promotion, type PromotionFull, type PromotionItem, type PromotionReport } from "../lib/api";
+import { api, exactProduct, file, flatGroups, type Group, type Page, type Product, type Promotion, type PromotionFull, type PromotionItem, type PromotionReport } from "../lib/api";
 import { today } from "../lib/day";
 import { typed } from "../lib/money";
 import { Facts, Head, Muted, Note, Status } from "#portal/components/base";
@@ -57,7 +57,7 @@ function HeadDialog({ of: a, copy, onDone, onClose }: { of?: Promotion; copy?: P
 }
 function ScanDialog({ onClose }: { onClose: () => void }) {
   const [groups, setGroups] = useState<Group[]>([]), [group, setGroup] = useState(""), [bare, setBare] = useState(false);
-  useEffect(() => { api.groups().then((g) => { setGroups([...g.value, ...(g.ungrouped ? [{ id: "none", name: t("pos.ungrouped") }] : [])]); }, showError); }, []);
+  useEffect(() => { api.groups().then((g) => { setGroups([...flatGroups(g.value), ...(g.ungrouped ? [{ id: "none", name: t("pos.ungrouped") }] : [])]); }, showError); }, []);
   return <Dialog title={t("pos.scanList")} onClose={onClose} action={t("pos.scanListShow")} onAction={() => { show(file.scanList({ ...(group ? { groupId: group } : {}), ...(bare ? { withoutGtin: "true" } : {}) })); onClose(); }}>
     <p>{t("pos.scanListHint")}</p>
     <Choose label={t("pos.group")} options={[{ id: "", name: t("pos.allGoods") }, ...groups]} value={group} onValue={setGroup}/>
@@ -107,7 +107,7 @@ function One({ id, onBack, onOpen }: { id: string; onBack: () => void; onOpen: (
 function AddBar({ a, onDone }: { a: PromotionFull; onDone: (a: PromotionFull) => void }) {
   const [groups, setGroups] = useState<Group[]>([]), [hits, setHits] = useState<Product[]>([]), f = useForm({ code: "", groupId: "", kind: "percent", percent: "10", gross: "", ending: "99" });
   const { code, groupId, kind, percent, gross, ending } = f.values;
-  useEffect(() => { api.groups().then((g) => { setGroups(g.value); }, showError); }, []);
+  useEffect(() => { api.groups().then((g) => { setGroups(flatGroups(g.value)); }, showError); }, []);
   const pricing = () => (kind === "gross" ? { gross: typed(gross) } : { percent: typed(percent), ...(ending ? { ending } : {}) });
   const add = (what: object) => {
     if (f.missing([kind === "gross" ? "gross" : "percent"])) return;
@@ -120,7 +120,7 @@ function AddBar({ a, onDone }: { a: PromotionFull; onDone: (a: PromotionFull) =>
   /** Erst der genaue Code; sonst die Treffer zur Auswahl */
   const enter = async () => {
     if (f.missing(["code"])) return;
-    const q = code.trim(), found = await api.products(q).catch((e: unknown) => { showError(e); return [] as Product[]; }), exact = found.find((p) => p.plu === q || p.gtin === q || p.number.toLowerCase() === q.toLowerCase()) ?? (found.length === 1 ? found[0] : undefined);
+    const q = code.trim(), found = await api.products(q).catch((e: unknown) => { showError(e); return [] as Product[]; }), exact = exactProduct(found, q) ?? (found.length === 1 ? found[0] : undefined);
     if (exact || !found.length) add(exact ? { productIds: [exact.id] } : { code: q }); else setHits(found);
   };
   return <section className="pos-addbar" aria-label={t("pos.promo.add")}>

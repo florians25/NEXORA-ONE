@@ -104,6 +104,61 @@ describe("Kopieren und Sammeländerung", () => {
   });
 });
 
+test("Preisliste ohne Artikelnummern: Nummern, Warengruppen, Lieferanten, Dubletten, Anfangsbestand und Wiedererkennen", async () => {
+  const send = async (text: string, query: string) => { const r = await boss.raw("POST", `${R}/imports/products?fileName=liste.csv&${query}`, { payload: text, headers: { "content-type": "text/csv", "x-csrf-token": boss.csrf } }); return { status: r.statusCode, body: r.json() }; };
+  const head = "Warengruppe;Untergruppe;Artikelbezeichnung;Hersteller / Marke;Herstellerteilenummer (MPN);Shop-Art.-Nr.;EAN / GTIN;Einheit;Kasse;Vertrieb;Anfangsbestand (VE);Onlineshop;EK netto wirksam;VK netto (Plan);Shop-URL;Hinweis;Farbe\n";
+  const rows = [
+    "Druckerbedarf;Toner;Probetoner schwarz;Musterwerk;MW-24.20 X;A1;4009999000127;Stk;Ja;Kasse + Dienstleister;4;Probeshop Nord;40,10;59,90;https://shop.example/a1;Hersteller-Nr.: MW-24.20 X;schwarz",
+    "Druckerbedarf;Toner;Probetoner schwarz andere Schreibweise;Musterwerk;mw2420x;B7;04009999000127;Stk;Ja;Kasse + Dienstleister;9;Probeshop Süd;39,50;58,00;;;schwarz",
+    "Druckerbedarf;Papier;Probepapier;+;;C1;;VE;Ja;Nur Kasse;0;Probeshop Nord;3,20;5,00;;Nur palettenweise;",
+    "Garantien;Vor Ort;Probegarantie 3 Jahre;Musterwerk;G-3;G1;;Vertrag;Nein;Nur Dienstleister;0;Probeshop Nord;80,00;120,00;;;",
+  ], file = head + rows.join("\n"), place = (await one("SELECT id FROM stock_location WHERE kind = 'warehouse' AND tenant_id = $1 LIMIT 1", [tenant])).id as string;
+  expect((await send(file, "dryRun=true")).body).toMatchObject({ errors: 4, unknownSuppliers: ["Probeshop Nord", "Probeshop Süd"], unknownColumns: ["Farbe"], hasOpening: true });
+  const groups = async () => Number((await one("SELECT count(*) AS n FROM product_group WHERE name IN ('Druckerbedarf', 'Toner', 'Papier', 'Garantien', 'Vor Ort')")).n), next = async () => (await one("SELECT next_value FROM number_range WHERE object = 'product' AND tenant_id = $1", [tenant])).next_value as string, before = await next();
+  const dry = (await send(file, "dryRun=true&createSuppliers=true")).body;
+  expect(dry).toMatchObject({ created: 3, merged: 1, errors: 0, groups: ["Druckerbedarf", "Druckerbedarf / Toner", "Druckerbedarf / Papier", "Garantien", "Garantien / Vor Ort"], suppliers: ["Probeshop Nord", "Probeshop Süd"] });
+  expect(dry.rows.map((r: { number: string }) => r.number)).toEqual(["", "", "", ""]);
+  expect([await groups(), await next()]).toEqual([0, before]);
+  const done = (await send(file, `dryRun=false&createSuppliers=true&locationId=${place}`)).body;
+  expect(done).toMatchObject({ created: 3, merged: 1, errors: 0, openings: 1 });
+  expect(done.rows[0].number).toMatch(/^4\d{5}$/); expect(done.rows[1].number).toBe(done.rows[0].number);
+  expect(Number(await next()) - Number(before)).toBe(3);
+  const toner = await one("SELECT * FROM product WHERE number = $1", [done.rows[0].number]);
+  expect(toner).toMatchObject({ kind: "goods", stocked: true, unit: "Stück", gtin: "4009999000127", internal_note: "", for_shop: true, for_service: true, sales_price: "59.9000", purchase_price: "40.1000" });
+  expect((await offers(toner.id)).map((o: { supplier: string; supplierNumber: string; price: string; website: string }) => [o.supplier, o.supplierNumber, o.price, o.website])).toEqual(expect.arrayContaining([["Probeshop Nord", "A1", "40.1000", "https://shop.example/a1"], ["Probeshop Süd", "B7", "39.5000", ""]]));
+  expect((await ok(boss.get(`${O}/StockProducts(${toner.id})`), 200)).Available).toBe(4);
+  expect(await listed(toner.id)).toMatchObject({ GroupName: "Druckerbedarf / Toner" });
+  expect(await one("SELECT unit_code, for_service, manufacturer, internal_note FROM product WHERE name = 'Probepapier'")).toEqual({ unit_code: "XPK", for_service: false, manufacturer: "", internal_note: "Nur palettenweise" });
+  expect(await one("SELECT stocked, for_shop FROM product WHERE name = 'Probegarantie 3 Jahre'")).toEqual({ stocked: false, for_shop: false });
+  // Neue Preise ein Jahr später: dieselben Artikel, keine zweiten
+  const again = (await send(file.replace("59,90", "64,90"), "dryRun=false&createSuppliers=true")).body;
+  expect(again).toMatchObject({ created: 0, updated: 1, unchanged: 2, merged: 1, errors: 0, groups: [], suppliers: [] });
+  // Fehlerhafte Zeilen auslassen; ihre Warengruppe entsteht nicht
+  const mixed = `${head}Kaputtes;;Ohne Preis;;K1;;;Stk;Ja;;;;abc;1,00;;;\nDruckerbedarf;Toner;Probetoner gelb;Musterwerk;MW-9;;4009999000127;Stk;Ja;;;;1,00;2,00;;;\n`;
+  expect((await send(mixed, "dryRun=false")).status).toBe(422);
+  const part = (await send(mixed, "dryRun=false&skipErrors=true")).body;
+  expect(part).toMatchObject({ created: 1, errors: 1, groups: [] }); expect(part.rows[1].notes[0].field).toBe("Gtin");
+  expect(await one("SELECT 1 AS x FROM product_group WHERE name = 'Kaputtes'")).toBeUndefined();
+
+  // Herstellernummer: überall gleich gefunden, mit und ohne Trennzeichen
+  for (const q of ["MW-24.20 X", "mw2420x", "MW 2420"]) expect((await ok(boss.get(`${O}/ProductList?$search=${encodeURIComponent(q)}`), 200)).value.map((x: { ID: string }) => x.ID), q).toContain(toner.id);
+  expect((await ok(boss.get(`${O}/StockProducts?$search=mw2420`), 200)).value).toHaveLength(1);
+  const hit = (await ok(boss.get(`${R}/search?q=mw24-20x`), 200)).value.find((x: { type: string }) => x.type === "product");
+  expect(hit).toMatchObject({ id: toner.id, exact: true });
+  expect((await ok(boss.get(`${R}/search?q=4009999000127`), 200)).value[0]).toMatchObject({ id: toner.id, exact: true });
+  expect((await ok(boss.get(`${R}/cash/products?q=MW2420X`), 200)).value[0]).toMatchObject({ id: toner.id, manufacturerNumber: "MW-24.20 X" });
+  // Kasse: Die Warengruppe umfasst ihre Untergruppen
+  const main = (await ok(boss.get(`${R}/cash/product-groups`), 200)).value.find((g: { name: string }) => g.name === "Druckerbedarf");
+  expect(main.children.map((g: { name: string }) => g.name)).toEqual(["Papier", "Toner"]);
+  expect((await ok(boss.get(`${R}/cash/products?groupId=${main.id}`), 200)).value).toHaveLength(3);
+  expect((await ok(boss.get(`${R}/cash/products?groupId=${main.children[1].id}`), 200)).value).toHaveLength(2);
+  // Zwei Ebenen, nicht mehr
+  expect((await boss.call("POST", `${O}/ProductGroups`, { Name: "Zu tief", ParentID: main.children[0].id })).body.error.details[0]).toMatchObject({ target: "ParentID" });
+  await expect(sys.owner.query("UPDATE product_group SET parent_id = $2 WHERE id = $1", [main.id, main.children[0].id])).rejects.toThrow(/two levels/);
+  const csv = (await boss.raw("GET", `${R}/exports/products`)).body;
+  expect(csv).toMatch(/Probetoner schwarz;.*Druckerbedarf;Toner;/);
+});
+
 test("Import kennt Materialarten, Pauschalen und den Lieferanten; der Export führt ihn auf", async () => {
   const send = async (client: Client, text: string, dryRun: boolean) => { const r = await client.raw("POST", `${R}/imports/products?dryRun=${dryRun}`, { payload: text, headers: { "content-type": "text/csv", "x-csrf-token": client.csrf } }); return { status: r.statusCode, body: r.json() }; };
   const file = "Bezeichnung;Art;Verkaufspreis;Zeitbedarf (Minuten);Lieferant;Lieferantenartikelnummer;Lieferantenpreis\nImport Anfahrt;Pauschale;45;30;;;\nImport Lüfter;ERSA;19,90;;Alpen Distribution GmbH;AD-LF;8,50\n";

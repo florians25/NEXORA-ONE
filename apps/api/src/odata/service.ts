@@ -304,7 +304,8 @@ export class ODataService {
       for (const word of q.search.replaceAll('"', " ").split(/\s+/).filter(Boolean).slice(0, 10)) {
         const pattern = params.bind(`%${word.toLowerCase().replace(/[\\%_]/g, "\\$&")}%`);
         const fields = set.search.filter((n) => mayUse(p!, set.properties[n]!));
-        conditions.push(`(${fields.map((n) => `lower(${sqlColumn(set.properties[n]!)}) LIKE ${pattern}`).join(" OR ")})`);
+        const bare = word.toLowerCase().replace(/[^a-z0-9]/g, ""), tolerant = bare.length > 2 ? fields.map((n) => set.properties[n]!.bareColumn).filter(Boolean) : [], loose = tolerant.length ? params.bind(`%${bare}%`) : "";
+        conditions.push(`(${[...fields.map((n) => `lower(${sqlColumn(set.properties[n]!)}) LIKE ${pattern}`), ...tolerant.map((column) => `t."${column}" LIKE ${loose}`)].join(" OR ")})`);
       }
     }
     return conditions.join(" AND ");

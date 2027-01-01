@@ -22,7 +22,7 @@
 				<IconTabFilter key="groups" text="{i18n>sal.groups}"><Table id="groups" noDataText="{i18n>sal.noGroups}" autoPopinMode="true" ariaLabelledBy="groupsTitle" items="{path: 's>/groups', templateShareable: false}">
 					<headerToolbar><OverflowToolbar><Title id="groupsTitle" text="{i18n>sal.groups}" level="H2"/><ToolbarSpacer/><Button id="addGroup" text="{i18n>sal.group.create}" press=".onAddGroup" visible="{= !!${s>/products} }"/></OverflowToolbar></headerToolbar>
 					<columns><Column importance="High"><Text text="{i18n>name}"/></Column><Column importance="Medium" width="8rem" hAlign="End"><Text text="{i18n>sal.products}"/></Column><Column importance="Medium" width="8rem"><Text text="{i18n>status}"/></Column></columns>
-					<items><ColumnListItem type="{= ${s>/products} ? 'Active' : 'Inactive' }" press=".onEditGroup"><Text text="{s>Name}"/><Text text="{s>Products/length}"/><Text text="{= ${s>Active} ? ${i18n>sal.active} : ${i18n>sal.inactive} }"/></ColumnListItem></items>
+					<items><ColumnListItem type="{= ${s>/products} ? 'Active' : 'Inactive' }" press=".onEditGroup"><Text text="{s>Title}" renderWhitespace="true"/><Text text="{s>Count}"/><Text text="{= ${s>Active} ? ${i18n>sal.active} : ${i18n>sal.inactive} }"/></ColumnListItem></items>
 				</Table></IconTabFilter>
 			</items></IconTabBar>
 		</f:content>
