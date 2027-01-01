@@ -47,7 +47,7 @@ private struct Screen<Actions: View>: ViewModifier {
                 if !detail.isEmpty { Text(detail).font(.nx(.caption)).foregroundStyle(Theme.titleMuted).lineLimit(1) }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            HStack(spacing: 8) { actions }.labelStyle(HeaderLabelStyle()).buttonStyle(HeaderButtonStyle()).dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+            HStack(spacing: 8) { actions }.labelStyle(HeaderLabelStyle()).buttonStyle(HeaderButtonStyle()).dynamicTypeSize(...DynamicTypeSize.xxxLarge).layoutPriority(1)
         }
         .foregroundStyle(Theme.title)
         .padding(.horizontal, 12).padding(.vertical, height == .compact ? 3 : 5)

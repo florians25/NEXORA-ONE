@@ -112,7 +112,14 @@ import XCTest
         XCTAssertTrue(button.waitForExistence(timeout: 10), label)
         XCTAssertEqual(XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "isEnabled == true"), object: button)], timeout: 45), .completed, "Gesperrt: \(label)")
         button.tap()
-        XCTAssertTrue(button.waitForNonExistence(timeout: 30), "Blatt blieb offen: \(label)")
+        // Nimmt das Blatt den Tipper an, sperrt es den Knopf. Ist er danach noch frei, hat ihn der Simulator verschluckt.
+        if !button.waitForNonExistence(timeout: 15), button.exists, button.isEnabled, button.isHittable {
+            print("Blatt: weiterer Tipper auf „\(label)“ nötig")
+            button.tap()
+        }
+        let isClosed = button.waitForNonExistence(timeout: 30)
+        if !isClosed { shoot("98-blatt-offen-" + name.filter { $0.isLetter || $0.isNumber }) }
+        XCTAssertTrue(isClosed, "Blatt blieb offen: \(label)")
         pause(1) // Solange das Blatt noch wegfährt, verschluckt iOS das Öffnen des nächsten
     }
     /// Schließt ein Scan-Blatt. Verschluckte Tipper werden wiederholt.
