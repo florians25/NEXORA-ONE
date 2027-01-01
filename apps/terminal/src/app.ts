@@ -120,7 +120,9 @@ export class App {
   tick() { if (this.onLock && this.lockAfter && !this.busy && this.stack.length === 1 && (this.top?.idle?.() ?? true) && Date.now() - this.touched > this.lockAfter * 60_000) this.onLock(); this.onTick?.(); this.draw(); }
   /** Jede Sekunde: schreibt nur die Uhr neu, das übrige Bild und die Schreibmarke bleiben stehen */
   second() { if (this.top?.bare) return; this.bar(this.screen); this.top?.clock?.(this.screen, this.now()); this.onDraw(this.screen); }
-  resize(width: number, height: number) { this.screen = new Screen(Math.max(80, width), Math.max(24, height)); this.draw(); }
+  /** Kleinstes Bild; die Kundenanzeige kommt mit weniger aus */
+  least: [width: number, height: number] = [80, 24];
+  resize(width: number, height: number) { this.screen = new Screen(Math.max(this.least[0], width), Math.max(this.least[1], height)); this.draw(); }
 
   draw() {
     const { width, height } = this.screen, s = (this.screen = new Screen(width, height));

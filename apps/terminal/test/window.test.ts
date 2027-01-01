@@ -1,11 +1,12 @@
 import { request } from "node:http";
-import { mkdtempSync } from "node:fs";
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { Api } from "../src/api.ts";
 import { App, FormView } from "../src/app.ts";
 import { Screen, S } from "../src/screen.ts";
+import { displayOpen, runDisplay } from "../src/display.ts";
 import { secondScreen } from "../src/place.ts";
 import { attachWindow, browsers, framer, inputs, windowArgs } from "../src/window.ts";
 
@@ -66,6 +67,20 @@ describe("Eigenes Fenster", () => {
     const t = new Screen(80, 25); t.fill(0, 0, 80, 25, S.desk); t.put(3, 2, "Neu", S.strong);
     expect(f.frame(t)).toEqual({ runs: [[3, 2, "Neu", 14, 1]], cursor: null });
     f.reset(); expect(f.frame(t)).toMatchObject({ width: 80 });
+  });
+  it("zeigt die Kundenanzeige mit 40 × 11 Zeichen", async () => {
+    mkdirSync(join(process.env.NEXORA_CONFIG_DIR!, "Nexora"), { recursive: true }); writeFileSync(join(process.env.NEXORA_CONFIG_DIR!, "Nexora", "anzeige.json"), JSON.stringify({ state: "sale", company: "Beispiel GmbH", lines: [{ quantity: "1 Stück", text: "Toner", gross: "79,90" }], discount: "", gross: "79,90", given: "", change: "" }));
+    const own = new App(new Api("http://127.0.0.1:1")), print = vi.spyOn(process.stdout, "write"); let url = "";
+    print.mockImplementation((s) => { url ||= /http:\/\/\S+\/start\/\S+/.exec(String(s))?.[0] ?? ""; return true; });
+    const opened = attachWindow(own, "Nexora One - Kundenanzeige", true);
+    while (!url) await new Promise((r) => { setTimeout(r, 5); });
+    print.mockRestore();
+    const at = new URL(url), first = await fetch(at, { redirect: "manual" }), headers = { cookie: first.headers.get("set-cookie")!.split(";")[0]!, origin: at.origin, "content-type": "application/json" };
+    expect((await fetch(`${at.origin}/in`, { method: "POST", headers, body: '[{"size":[40,11]}]' })).status).toBe(204);
+    const close = await opened, end = runDisplay(own), rows = () => own.screen.text().split("\n");
+    expect([own.screen.width, own.screen.height]).toEqual([40, 11]);
+    expect(rows()[0]).toContain("Beispiel GmbH"); expect(rows().join("\n")).toMatch(/1\s+Toner\s+79,90/); expect(rows().at(-1)).toMatch(/S U M M E.*7 9 , 9 0/);
+    expect(displayOpen()).toBe(true); end(); expect(displayOpen()).toBe(false); await close();
   });
   it("erkennt den zweiten Bildschirm, auch links vom ersten", () => {
     expect(secondScreen("True 0 0\r\nFalse -1024 120\r\n")).toEqual({ x: -1024, y: 120 });

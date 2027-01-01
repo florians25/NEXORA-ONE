@@ -60,7 +60,7 @@ export function inputs(body: string): { keys: Key[]; size?: [number, number] } {
   if (!Array.isArray(list)) throw new Error("Liste erwartet");
   for (const x of list as { key?: Partial<Key>; text?: unknown; size?: unknown }[]) {
     if (typeof x.text === "string") keys.push(...parseKeys(x.text.replaceAll("\x1b", "")));
-    else if (Array.isArray(x.size) && x.size.length === 2 && x.size.every((n) => Number.isInteger(n) && n >= 20 && n <= 300)) size = x.size as [number, number];
+    else if (Array.isArray(x.size) && x.size.length === 2 && x.size.every((n) => Number.isInteger(n) && n >= 8 && n <= 300)) size = x.size as [number, number];
     else if (typeof x.key?.name === "string" && NAMES.test(x.key.name)) { const k = x.key; keys.push({ name: k.name!, ...(typeof k.text === "string" && [...k.text].length === 1 ? { text: k.text } : {}), ...(k.shift === true ? { shift: true } : {}), ...(k.alt === true ? { alt: true } : {}), ...(k.ctrl === true ? { ctrl: true } : {}) }); }
   }
   return { keys, size };
@@ -91,6 +91,7 @@ async function open(url: string, connected: () => boolean, customer: boolean) {
 
 /** Öffnet das Fenster und wartet, bis es steht. Schließt es, endet das Programm über `app.onQuit`. */
 export async function attachWindow(app: App, title = "Nexora One", customer = false): Promise<() => Promise<void>> {
+  if (customer) app.least = [40, 8];
   const token = randomBytes(24).toString("base64url"), pass = randomBytes(24).toString("base64url"), frames = framer(), { press, stop } = drive(app);
   const same = (a: string, b: string) => a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b));
   let out: ServerResponse | null = null, used = false, timer: NodeJS.Timeout | undefined, planned = false, ready: () => void = () => undefined, over = false;
