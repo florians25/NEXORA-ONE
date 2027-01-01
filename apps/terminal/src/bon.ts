@@ -3,7 +3,7 @@ export interface BonLine { text?: string; right?: string; bold?: boolean; big?: 
 export interface Bon { title: string; lines: BonLine[] }
 export type BonWidth = 80 | 58;
 /** In Punkten von oben links, y ist die Grundlinie */
-export interface BonDrawing { width: number; height: number; /** Höhen, an denen ein Treiber mit kurzem Papier trennen darf, nie mitten im Code */ breaks: number[]; rows: { x: number; y: number; text: string; bold: boolean; /** 1 ist Schrift A, größere Zeilen stehen in der Titelschrift */ size: number }[]; bars: { x: number; y: number; width: number; height: number }[] }
+export interface BonDrawing { width: number; height: number; /** Höhen, an denen ein Treiber mit kurzem Papier trennen darf, nie mitten im Code */ breaks: number[]; rows: { x: number; y: number; text: string; bold: boolean; /** 1 ist Schrift A, größere Zeilen entsprechend mehr */ size: number }[]; bars: { x: number; y: number; width: number; height: number }[] }
 
 /** Wie Schrift A eines Bondruckers: 48 Zeichen auf 72 mm, 32 auf 48 mm */
 export const BON_COLUMN = 4.25, BIG = 1.4, HUGE = 1.8;
@@ -11,6 +11,7 @@ export const BON_COLUMN = 4.25, BIG = 1.4, HUGE = 1.8;
 const DOT = 72 / 203;
 const LINE = 10, count = (t: string) => [...t].length, columns = (w: BonWidth) => (w === 58 ? 32 : 48);
 function wrap(text: string, width: number): string[] {
+  if (count(text) <= width) return [text];
   const out: string[] = []; let row = /^ */.exec(text)![0];
   for (const word of text.trim().split(/ +/)) {
     let rest = [...word];
@@ -21,18 +22,27 @@ function wrap(text: string, width: number): string[] {
   }
   return [...out, row];
 }
-/** Bon im Zeichenstil alter Kassen: Sternzeilen um den Kopf, Überschriften in Großbuchstaben, ohne Bild. Inhalt und Reihenfolge bleiben, wie der Server sie liefert. */
-function classic(lines: BonLine[]): BonLine[] {
-  const out: BonLine[] = [], stars: BonLine = { stars: true }, upper = (x?: string) => (x === undefined ? {} : { text: x.toUpperCase() });
+const THANKS = "Vielen Dank für Ihren Einkauf!";
+/** Bon im Stil alter Kassen: Sternzeilen um den Kopf, Überschriften in Großbuchstaben, ohne Bild. Beträge und Angaben bleiben, wie der Server sie liefert. */
+function classic({ title, lines }: Bon): BonLine[] {
+  const out: BonLine[] = [], stars: BonLine = { stars: true }, caps = (x = "") => x.toUpperCase();
   const from = lines.findIndex((l) => l.big && l.center), head = from >= 0 && lines.slice(0, from).every((l) => l.logo), end = head ? lines.findIndex((l, i) => i > from && (!l.center || l.bold)) : 0;
+  const total = lines.findIndex((l) => l.text === "Summe EUR" && l.big), code = lines.findLastIndex((l) => l.barcode);
+  // Der Dank steht nur auf einem gewöhnlichen Verkauf und nur, wenn die Kasse keinen eigenen Fußtext hat
+  const thanks = title.startsWith("Kassenbeleg") && total > 0 && code > total && !lines.slice(end, code).some((l, i) => l.center && (i + end > total || /STORNO|RÜCKGABE|abgebrochen/.test(l.text ?? "")));
   if (head) out.push(stars, ...lines.slice(from, end), stars);
   for (const [i, l] of lines.entries()) {
     if (i < end || l.logo) continue;
-    const table = l.bold && (l.cells ?? (l.right && !l.big && lines[i - 1]?.rule));
+    const table = l.bold && (l.cells ?? (l.right && !l.big && lines[i - 1]?.rule)), item = /^ {2}(\S.*?) x (\S+)(?: {2}(Art\. .+))?$/.exec(l.text ?? "");
     if (table && lines[i - 1]?.rule) out[out.length - 1] = { rule: true, double: true };
-    if (l.cells) out.push(l.bold ? { ...l, cells: l.cells.map((c) => c.toUpperCase()) } : l);
-    else if (l.bold && l.big && l.center && !l.text?.startsWith("*")) out.push({ ...l, text: `*** ${l.text!.toUpperCase()} ***` });
-    else out.push(l.bold ? { ...l, ...upper(l.text) } : l);
+    if (i === code && thanks) out.push({ text: THANKS, center: true, bold: true }, { space: true });
+    if (l.cells) out.push(l.bold ? { ...l, cells: l.cells.map(caps) } : l);
+    // Menge und Einzelpreis links, die Artikelnummer in einer eigenen Spalte
+    else if (item && !l.right) out.push({ text: `  ${item[1]} x ${item[2]}`.padEnd(24) + (item[3] ? ` ${item[3]}` : "") });
+    else if (l.bold && l.big && l.center && !l.text?.startsWith("*")) out.push({ ...l, text: `*** ${caps(l.text)} ***` });
+    else if (l.text === "Bar" && lines[i + 1]?.text === "Rückgeld") out.push({ ...l, text: "GEGEBEN BAR" });
+    else if (l.text === "Rückgeld" && l.right) out.push({ ...l, text: "RÜCKGELD", bold: true });
+    else out.push(l.bold && l.text !== undefined ? { ...l, text: caps(l.text) } : l);
     if (table) out.push({ rule: true });
   }
   return [...out, { space: true }, stars];
@@ -40,8 +50,8 @@ function classic(lines: BonLine[]): BonLine[] {
 export function bonDrawing(bon: Bon, paper: BonWidth): BonDrawing {
   const n = columns(paper), width = n * BON_COLUMN, d: BonDrawing = { width, height: 0, breaks: [], rows: [], bars: [] };
   let y = 4;
-  const put = (text: string, at: "left" | "center" | "right", bold = false, size = 1) => { const long = count(text) * BON_COLUMN * size; if (text.trim()) d.rows.push({ x: at === "left" ? 0 : at === "right" ? width - long : (width - long) / 2, y: y + 7.5 * (size > 1 ? size * 1.05 : 1), text, bold, size }); };
-  for (const l of classic(bon.lines)) {
+  const put = (text: string, at: "left" | "center" | "right", bold = false, size = 1) => { const long = count(text) * BON_COLUMN * size; if (text.trim()) d.rows.push({ x: at === "left" ? 0 : at === "right" ? width - long : (width - long) / 2, y: y + 7.5 * (size), text, bold, size }); };
+  for (const l of classic(bon)) {
     d.breaks.push(y);
     if (l.rule || l.stars) { put((l.stars ? "*" : l.double ? "=" : "-").repeat(n), "left"); y += LINE; continue; }
     if (l.space) { y += 6; continue; }

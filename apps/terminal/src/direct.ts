@@ -97,7 +97,7 @@ exit [NexoraRaw]::Send($n,[Convert]::FromBase64String([Console]::In.ReadLine()))
 const base64 = (text: string) => Buffer.from(text, "utf8").toString("base64"), n = (v: number) => v.toFixed(3);
 /** Schreibt Text als Umrisse: Zeichen für Zeichen an seine Spalte, jeder Buchstabe einmal beschrieben */
 function pen(out: string[]) {
-  const faces = [outlines(asset("mono.ttf")), outlines(asset("mono-bold.ttf")), outlines(asset("title.ttf"))], known = new Set<string>(), shapes: string[] = [];
+  const faces = [outlines(asset("mono.ttf")), outlines(asset("mono-bold.ttf")), outlines(asset("title.ttf")), outlines(asset("bon.ttf"))], known = new Set<string>(), shapes: string[] = [];
   const write = (r: { x: number; y: number; text: string }, face: number, em: number, wide: number, step: number) => {
     for (const m of r.text.matchAll(/\S+/g)) {
       const keys = [...m[0]].map((ch) => { const key = `${face}:${ch.codePointAt(0)!}`; if (!known.has(key)) { known.add(key); shapes.push(["G", key, ...faces[face]!.glyph(ch.codePointAt(0)!).map((c) => c.map((v) => String(Math.round(v * 100) / 100)).join(","))].join(" ")); } return key; });
@@ -125,7 +125,8 @@ export function job(pages: string[][], title: string, o: To & { letter?: PdfOpti
 /** Dasselbe für einen Bon: ein Blatt, so breit und lang wie sein Inhalt */
 export function bonJob(d: BonDrawing, title: string, o: To = {}): string {
   const out = [...start(title, o), `S ${n(d.width)} ${n(d.height)}`, `K ${d.breaks.map(n).join(",")}`, "P"], { write, done } = pen(out);
-  for (const r of d.rows) write(r, r.size > 1 ? 2 : r.bold ? 1 : 0, (BON_COLUMN * r.size) / 0.602, 1, BON_COLUMN * r.size);
+  // Druckkopf-Schrift, 0,4 Geviert breit. Fett entsteht wie am alten Drucker: dieselbe Zeile noch einmal, einen Punkt versetzt
+  for (const r of d.rows) for (const shift of r.bold ? [0, 0.35 * r.size] : [0]) write({ ...r, x: r.x + shift }, 3, (BON_COLUMN * r.size) / 0.4, 1, BON_COLUMN * r.size);
   for (const b of d.bars) out.push(rect(b));
   return done();
 }

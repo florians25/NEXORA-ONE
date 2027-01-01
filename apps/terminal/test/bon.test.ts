@@ -27,6 +27,13 @@ describe("Bon über den Druckertreiber", () => {
     expect(d.bars).toHaveLength(2); expect(d.rows.map((r) => r.text.replace(/^([*=-])\1{47}$/, "$1"))).toEqual(["*", "Muster GmbH", "Hafenweg 1", "*", "=", "ARTIKEL", "EUR", "-", "Kabel", "1,00 A", "=", "SUMME EUR", "1,00", "K1-12", "*"]);
     expect(d.rows.find((r) => r.text === "SUMME EUR")!.size).toBe(HUGE);
   });
+  it("dankt nur auf einem Verkauf ohne eigenen Fußtext und stellt Menge, Artikelnummer und Rückgeld heraus", () => {
+    const sale = (extra: Bon["lines"], after: Bon["lines"] = [], title = "Kassenbeleg_K1-12") => bonDrawing({ title, lines: [{ text: "Muster GmbH", bold: true, big: true, center: true }, { space: true }, ...extra, { text: "  2 Stück x 9,40  Art. 412003" }, { text: "Summe EUR", right: "18,80", bold: true, big: true }, { text: "Bar", right: "20,00" }, { text: "Rückgeld", right: "1,20" }, ...after, { barcode: { text: "K1-12", widths: [2, 1, 2] } }] }, 80).rows.map((r) => r.text);
+    const plain = sale([]), thanks = (rows: string[]) => rows.some((x) => x.startsWith("Vielen Dank"));
+    expect(thanks(plain)).toBe(true); expect(plain).toEqual(expect.arrayContaining(["  2 Stück x 9,40         Art. 412003", "GEGEBEN BAR", "RÜCKGELD", "1,20"]));
+    for (const text of ["STORNO", "RÜCKGABE", "Vorgang abgebrochen"]) expect(thanks(sale([{ text, bold: true, center: true }])), text).toBe(false);
+    expect(thanks(sale([], [{ text: "Bis bald", center: true }]))).toBe(false); expect(thanks(sale([], [], "Kaufzettel_1"))).toBe(false);
+  });
   it("fasst Felder des QR-Codes zu Balken zusammen", () => { const d = bonDrawing({ title: "x", lines: [bon.lines.at(-1)!] }, 80); expect(d.bars).toHaveLength(2); expect(d.bars[0]!.width).toBeCloseTo(2 * d.bars[1]!.width, 5); });
   it("gibt dem Drucker Maße, Text und Balken nur in ASCII", () => {
     const text = bonJob(bonDrawing({ title: "x", lines: [{ logo: "data:image/png;base64,QUJD" }, ...bon.lines] }, 80), "Bon", { printer: "Star TSP143" }), lines = text.trimEnd().split("\n");
