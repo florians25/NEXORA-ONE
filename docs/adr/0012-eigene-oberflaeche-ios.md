@@ -13,8 +13,12 @@ Die App sah aus wie jede App mit Standardelementen von Apple und änderte ihr Au
 - Mindestversion iOS 18, weil sich eigene Behälter für Listen und Auswahlen erst damit sauber bauen lassen.
 - Abgleich, Offline-Betrieb und Fachlogik (`NexoraCore`) bleiben unverändert.
 
+## Nachtrag vom 01.01.2027
+
+Der Betreiber hat einen neuen Entwurf freigegeben: Liquid Glass, kaum gerundete Knöpfe, Blau der Marke. Die Oberfläche bleibt eigen, nutzt für Glasflächen aber ab iOS 26 `glassEffect` des Systems; auf iOS 18 ist es nachgebildet. Die Schrift ist jetzt die des Systems statt IBM Plex Sans, Abstände sind größer als im ersten Bild.
+
 ## Folgen
 
-- Gleiches Bild auf iOS 18 und 26; neue Gestaltung von Apple wirkt nicht mehr von selbst.
+- Gleicher Aufbau auf iOS 18 und 26, das Glas unterscheidet sich leicht; neue Gestaltung von Apple wirkt nicht mehr von selbst.
 - Bedienungshilfen sind unsere Aufgabe: Jeder Baustein trägt Bezeichnung, Wert und Zustand für VoiceOver, die Schrift wächst mit, Kontrast mindestens 4,5:1.
 - Kamera, Fotoauswahl, Teilen, Drucken, PDF-Anzeige und Entsperren stellt weiterhin das System.

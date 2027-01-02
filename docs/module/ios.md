@@ -19,18 +19,20 @@ Auf einem echten Gerät lief die App noch nicht.
 
 | Bereich | Was die App vorsieht |
 | --- | --- |
-| Laden | Arbeitsplatz am Tresen: auf dem iPad in voller Breite ein eigener Reiter mit zwei Spalten, auf dem iPhone und in schmalen Fenstern einspaltig unter „Scannen“. Suche nach Name, Telefon, Nummer oder Code; abholbereite, heute angenommene und übrige offene Reparaturen; Kunde mit offenen Vorgängen; Gerät annehmen (danach Annahmebeleg und Etikett), abholen mit Unterschrift, verkaufen, Anliegen aufnehmen |
-| Mein Tag | Arbeitszeit stempeln (Kommen, Pause, Weiter, Gehen, auch ohne Verbindung), laufender Timer, nächster Einsatz mit Route, Anruf, Meldung an den Kunden und „Losfahren“, heutige Einsätze, offene Aufträge, dringende Tickets. Ab iOS 18.4 führt eine Route in Apple Karten über alle Halte des Tages |
-| Einsätze | Kalender von gestern bis in 14 Tagen, alle eigenen Aufträge |
+| Laden | Arbeitsplatz am Tresen: auf dem iPad in voller Breite ein eigener Reiter mit zwei Spalten, auf dem iPhone und in schmalen Fenstern einspaltig unter „Teile“. Suche nach Name, Telefon, Nummer oder Code; abholbereite, heute angenommene und übrige offene Reparaturen; Kunde mit offenen Vorgängen; Gerät annehmen (danach Annahmebeleg und Etikett), abholen mit Unterschrift, verkaufen, Anliegen aufnehmen |
+| Heute | Karte mit der Route des Tages und nummerierten Halten, Zahl der Einsätze und Kilometer, nächster Einsatz mit „Anfahrt starten“ (beginnt die Fahrtzeit und öffnet Apple Karten) und Anruf, darunter „Danach“ mit den übrigen Einsätzen. Weiter unten offene Aufträge, dringende und alle Tickets, Arbeitszeit stempeln (auch ohne Verbindung), Route über alle Halte (ab iOS 18.4), Schnellerfassung, Fahrzeugbestand, Wissen, eigene Woche und der Stand der Übertragung |
+| Auftrag (Bereich) | Kalender von gestern bis in 14 Tagen, alle eigenen Aufträge |
+| Teile | Nummer eingeben oder mit dem Handscanner lesen, Lager, Kommissionierung, Werkstatt, Annahme, Laden, Inventur beim Kunden |
 | Auftrag | Checkliste, Arbeits- und Fahrtzeit, Zeit nachtragen, Material mit Charge und Seriennummer, Fotos (auf Wunsch als Vorher oder Nachher im Leistungsnachweis), Fotos durchblättern und vergrößern (zwei Finger oder doppelt tippen), Geräte verknüpfen oder neu anlegen, Notizen, Auslagen, Status (beim Pausieren mit fertigen Gründen), Route in Karten, Adresse kopieren, Anruf, Meldung „unterwegs“ oder „verspätet“, Folgeauftrag |
 | Kundenakte | Ansprechpartner, Standorte, offene Aufträge und Tickets, letzte Einsätze, Geräte mit Suche, Verträge, Kontingente und offene Beträge je nach Recht; nur mit Verbindung |
 | Unterwegs | Bestand im eigenen Fahrzeug durchsuchen (auch ohne Netz), Wissensartikel suchen und lesen, eigene Woche mit Stunden je Tag |
 | Kasse | Bezahlen im ganzen Bildschirm mit Scheinen, Ziffernblock und geteilter Zahlung; Rückgeld groß; freie Positionen, eigener Text und Preis, Positionsrabatt und Gesamtrabatt in Prozent oder Euro; Kundenanzeige auf einem zweiten Bildschirm mit QR-Code „Bon aufs Handy“; Bons parken; Artikel einzeln zurücknehmen; Bon mit Logo, Strichcode und QR-Code, per E-Mail oder als Zweitschrift; Strichcode vom Bon öffnet den Beleg; Auswertung; Sperre |
-| Leistungsnachweis | Vorschau, Festschreiben, Bestätigung mit Name und freiwilliger Unterschrift, Teilen als PDF, Senden per E-Mail mit Zustellstand |
+| Abschluss | „Leistung bestätigen“ auf einem Blatt: Arbeits- und Fahrtzeit, Auslagen und Material, Text der ausgeführten Arbeiten, Unterschrift mit Name, Vorschau als PDF. „Abschließen“ beendet die Zeit und den Auftrag; mit Unterschrift schreibt der Server gleich den Nachweis fest und bestätigt ihn. Das braucht Verbindung; ohne sie bleibt die Unterschrift stehen, bis es wieder geht |
+| Leistungsnachweis | auch nachträglich: Vorschau, Festschreiben, Bestätigung mit Name und freiwilliger Unterschrift, Teilen als PDF, Senden per E-Mail mit Zustellstand |
 | Belege | scannen mit der Dokumentkamera des Systems (findet die Ränder, entzerrt, mehrere Seiten), aus Fotos oder als PDF; Zahlweise, Zweck und Auftrag angeben, auch ohne Verbindung; „Meine Belege“ zeigt Gelesenes und Stand |
 | Tickets | eigene und freie Tickets, Hinweis auf offene Reparaturen und Aufträge beim Lösen, Nachricht intern oder an den Kunden, Status, Foto, Timer |
 | Schnellerfassung | Kunde, Ticket, Auftrag, Gerät |
-| Scannen | Etikett, Seriennummer, Ticket-, Auftrags- oder Artikelnummer und Lagerort öffnen das passende Objekt; Eingabe von Hand oder mit Handscanner |
+| Scannen | eigener Knopf neben der Leiste, Kamera über den ganzen Bildschirm mit Licht. Artikel zeigen Nummer, Seriennummer, Bestand im Fahrzeug und im Lager, Garantie und mit dem Recht `product.read` den Verkaufspreis ohne Steuer. „Entnehmen“ bucht ein Stück auf den offenen Auftrag, „Zurücklegen“ nimmt entnommenes Material zurück, „Zählen“ speist die Lagerzählung, die auf dem Gerät läuft. Alle anderen Codes öffnen ihr Objekt |
 | Fremdgeräte | Annahme mit neuem Kunden, Geräteakte und Ticket (automatisch nach Einstellung, immer oder nie) in einem Schritt, auch ohne Verbindung; Hinweis auf bekannte Kunden, sobald Telefon oder E-Mail eingegeben ist |
 | Werkstatt | Übersicht nach Status, Annahme am Tresen, zu einem Gerät oder aus einem Ticket; Befund, Prüfungen mit Messwert, Arbeitszeit, Teile planen, auf verwendet oder mit Begründung auf nicht verwendet setzen, Fotos, nächster Schritt mit fehlenden Angaben, Übergabe mit Unterschrift, Belege als PDF |
 | Serien-Scan | Lagerplatz setzen oder nächster Schritt für viele Geräte, ein Scan je Gerät |
@@ -40,7 +42,7 @@ Auf einem echten Gerät lief die App noch nicht.
 | Gerätekarte | Person, Ort, Garantie, technische Angaben, Verlauf mit allen Vorgängen; Zustand ändern, ausgeben und zurücknehmen mit Unterschrift |
 | Lager | Bestand und Reservierungen, Umlagern, Seriennummer mit Bewegungen, Lagerinventur auf Wunsch ohne Sollmengen |
 | Übertragung | Stand, wartende Vorgänge, Konflikte und Ablehnungen mit Entscheidung |
-| Einstellungen | App-Sperre, Mitteilungen, Abmelden |
+| Profil | App-Sperre, Mitteilungen, Karte auf der Startseite, eigene Belege, Übertragung, Abmelden |
 
 ## Schnittstelle
 
@@ -87,7 +89,7 @@ Zeiten (`/time/operations`, `/time-entries`) und Material (`/service-orders/{id}
 - **Folgeauftrag** (`order.followup`) übernimmt Kunde, Einsatzort, Ansprechpartner, Ticket und auf Wunsch Geräte und verweist auf den Ursprung; auch ohne Netz.
 - **Wissensartikel zeichnet die App selbst**, ohne WebView. Bilder und PDF lädt sie nur vom eigenen Server.
 - **Verkauf auf Rechnung bleibt ohne Bargeld.** „Karte“ ist dort ein Vermerk über die Zahlung am eigenen Kartengerät ([Compliance-Matrix](../07-compliance-matrix.md)).
-- **Laden nach Fensterbreite, nicht nach Gerät.** Wird das Fenster schmal, geht es im Reiter „Scannen“ einspaltig weiter. Wer nicht verkaufen darf, sieht einen Hinweis statt des Knopfs; mit den mitgelieferten Rollen verkauft nur die Leitung, die Buchhaltung nur Leistungen.
+- **Laden nach Fensterbreite, nicht nach Gerät.** Wird das Fenster schmal, geht es im Bereich „Teile“ einspaltig weiter. Wer nicht verkaufen darf, sieht einen Hinweis statt des Knopfs; mit den mitgelieferten Rollen verkauft nur die Leitung, die Buchhaltung nur Leistungen.
 - **Lagerinventur zählt ohne Netz weiter**, wenn die Liste vorher geöffnet war. Jede Zählung trägt eine eigene Kennung und wirkt genau einmal. Beginnen, Buchen und Abbrechen brauchen Verbindung.
 - **Nur mit Verbindung:** PDF-Belege, Voranschlag (Positionen nur aus angelegten Artikeln), RMA, Altteile, Leihgeräte, Fotos ansehen, Gerätekarte, Ausgabe und Rücknahme von Geräten, Lebenslauf einer Seriennummer, abgeschlossene Reparaturen.
 - **Kommissionierung:** Fach und Ware scannen, je Scan ein Stück; Exemplare zählen einmal und kommen von dort, wo sie laut Bestand liegen. Fehlt Ware, verlangt die App einen Grund, der Rest bleibt am Auftrag offen. Melden, Buchen und Übergabe mit Unterschrift gehen ohne Netz, wenn die Lieferung einmal geöffnet war. Lehnt der Server einen Abschluss ab, bleibt er samt Unterschrift liegen, bis jemand neu sendet oder verwirft. Beginnen und Verwerfen brauchen Verbindung.
@@ -104,6 +106,17 @@ Zeiten (`/time/operations`, `/time-entries`) und Material (`/service-orders/{id}
 - Belege gehen einseitig als Bild, mehrseitig als PDF. Im Arbeitsstand stehen nur die eigenen; die Datei selbst lässt sich in der App nicht erneut öffnen.
 - Fotos werden neu gezeichnet; Standort und Aufnahmedaten bleiben zurück.
 - Nur https; `http://localhost` ausschließlich im Debug-Bau.
+
+## Karte und was an Apple geht
+
+Die Karte kommt von MapKit, ohne fremde Bibliothek. Damit sie die Route zeigt, gehen an den Kartendienst von Apple:
+
+- die Anschriften der heutigen Einsätze (Straße, Postleitzahl, Ort), ohne Kunde, Auftrag oder Namen;
+- der Standort, und zwar erst, wenn jemand auf der Karte den Knopf dafür antippt und iOS die Freigabe gibt. Ist sie einmal erteilt, beginnt die Route danach jedes Mal am Standort. An den Server von Nexora One geht er nicht.
+
+„Profil → Karte auf der Startseite“ schaltet beides ab. Ergebnisse bleiben nur im Speicher, solange die App läuft. Ohne Karte (abgeschaltet, kein Netz, keine Anschrift gefunden) steht an ihrer Stelle der dunkelblaue Kopf. Eine Anschrift zählt nur mit Straße und gleicher Postleitzahl als gefunden. Kilometer und Fahrzeit erscheinen nur, wenn Apple jede Strecke berechnet hat; ohne Standort heißt es „dazwischen“, weil die Anfahrt zum ersten Halt fehlt. Fernwartung hat keinen Halt auf der Karte.
+
+Der Betreiber nimmt die Übermittlung in seine Datenschutzunterlagen auf oder schaltet die Karte auf den Geräten ab.
 
 ## Einrichten und Bauen
 
@@ -133,14 +146,16 @@ Voraussetzung: Mac mit Xcode 26.1 oder neuer (das App-Symbol braucht das SDK von
 
 ## Oberfläche
 
-Die App zeichnet ihre Oberfläche selbst, dicht wie ein ERP-Programm, aber modern gestaltet, und auf jeder iOS-Version gleich ([ADR 0012](../adr/0012-eigene-oberflaeche-ios.md)). Die Bausteine stehen in `NexoraOne/App/Kit`; `scripts/check.py` lehnt Listen, Menüs, Auswahlfelder, Leisten und Symbole des Systems außerhalb davon ab.
+Glasflächen schweben über dem Inhalt, Inhalte stehen auf weißen Karten ([ADR 0012](../adr/0012-eigene-oberflaeche-ios.md)). Die Bausteine stehen in `NexoraOne/App/Kit`; `scripts/check.py` lehnt Listen, Menüs, Auswahlfelder, Leisten und Symbole des Systems außerhalb davon ab.
 
-- **Aufbau einer Seite:** ruhige Kopfzeile mit Belegnummer, Belegart und Kunde, darunter die Funktionsleiste mit den häufigsten Handgriffen, dann Bereiche (Auftrag: Daten, Arbeit, Material, Fotos, Abschluss; Reparatur: Daten, Befund, Teile, Belege, Verlauf; Ticket: Daten, Nachrichten). Kopfdaten stehen Zeile für Zeile, Bezeichnung links, Wert daneben. Positionen sind eine Tabelle mit Nummer, Bezeichnung und Menge. Auf dem iPhone reichen die Blöcke bis an den Rand, auf dem iPad stehen sie in zwei Spalten.
-- **Reparatur, Serviceauftrag und Ticket** (`DocumentPage`) haben denselben Aufbau: oben der Ablauf in Abschnitten, darunter die Handgriffe, unten in jedem Bereich der nächste Schritt mit dem, was dafür noch fehlt, und der Timer. Ab 840 Punkten Breite stehen Kopfdaten und nächster Schritt fest links, die Bereiche rechts. Während des Schreibens verschwindet die untere Leiste.
+- **Glas** (`Kit/Glass.swift`): ab iOS 26 das Liquid Glass des Systems, auf iOS 18 aus Unschärfe, Lichtkante, Haarlinie und Schatten nachgebildet. „Transparenz reduzieren“ macht daraus deckende Flächen, „Kontrast erhöhen“ zeichnet Ränder.
+- **Maße:** Knöpfe, Felder und weiße Karten 12 Punkt Rundung, große Glasflächen 18, Leisten 16. Abstand zum Rand 16, Knöpfe im Kopf 46.
+- **Farben:** Blau `#1352C4` handelt, Dunkelblau `#0C3474` trägt die Köpfe von Belegen mit Ringen, Cyan `#38BDF8` steht nur als Punkt in deren Mitte. Seiten `#EEF2F6`, Karten weiß. Rot löscht und beendet, Orange unterbricht oder warnt; der Status steht immer auch als Text. Keine Verläufe, keine getönten Kacheln. Dunkle Darstellung mit eigenen Werten.
+- **Navigation:** iPhone mit schwebender Leiste (Heute, Auftrag, Teile, Profil) und dem Knopf zum Scannen daneben, iPad mit Leiste links, dort zusätzlich Laden und Tickets. Ein zweiter Tipper auf den offenen Bereich führt an dessen Anfang. Die laufende Zeit schwebt in jedem Bereich über der Leiste.
+- **Auftrag:** eine Seite ohne Reiter. Oben Aufgaben und Material, darunter Angaben, Kunde, Zeiten, Fotos und alles Weitere; seltene Handgriffe hinter „…“. Ab 840 Punkten Breite zwei Spalten.
+- **Reparatur und Ticket** (`DocumentPage`): dunkelblauer Kopf, Ablauf in Abschnitten, Handgriffe, Bereiche und unten der nächste Schritt mit dem, was dafür noch fehlt. Während des Schreibens verschwindet die untere Leiste.
 - **Kasse:** iPad links Suche, Warengruppen und Artikel, rechts Bon, Summe, Ziffernblock und Bezahlen, unten die Funktionen. iPhone mit den Bereichen Artikel und Bon, Summe und Bezahlen immer unten. Summe und Rückgeld stehen weiß auf dunklem Blau.
-- **Farben:** Kopfzeile, iPad-Navigation und Funktionsleiste der Kasse sind dunkelblau mit weißer Schrift, Flächen sachlich grau und weiß. Blau handelt, Schiefer ist die zweite Möglichkeit daneben, Rot löscht und beendet, Orange unterbricht oder warnt. Ausgefüllt ist nur, was wichtig ist. Der Status steht als Symbol mit Text in seiner Farbe (Grün erledigt, Orange wartet, Rot Problem), nie allein über Farbe. Keine getönten Kacheln, Farbstreifen oder Pillen; Tasten der Kasse und der Funktionsleiste bilden durchgehende Blöcke mit feinen Fugen.
-- **Navigation:** iPhone mit Leiste unten, iPad mit Leiste links. Der laufende Timer steht außerhalb von „Mein Tag“ in einer eigenen Zeile mit Pause und Beenden.
-- **Schrift** IBM Plex Sans (SIL Open Font License, liegt bei), wächst mit der eingestellten Textgröße. **Symbole** aus IBM Carbon (Apache 2.0); neu erzeugen mit `node apps/ios/scripts/icons.mjs`.
+- **Schrift** ist die des Systems und wächst mit der eingestellten Textgröße. **Symbole** aus IBM Carbon (Apache 2.0), ergänzt um eigene Strichzeichen; neu erzeugen mit `node apps/ios/scripts/icons.mjs`.
 - **Vom System bleiben** Kamera und Scanner, Fotoauswahl, Teilen, Drucken, PDF-Anzeige, Tastatur, Anmeldefenster und Entsperren mit Gesicht oder Finger. Dafür gibt es keinen sicheren oder erlaubten Ersatz.
 
 ## Geprüft
@@ -151,13 +166,13 @@ Die App zeichnet ihre Oberfläche selbst, dicht wie ein ERP-Programm, aber moder
 | `apps/api/test/mobile-desk.test.ts` | 4 Tests: Stempel mit Uhrzeit des Geräts, Grenzen und Rechte, Gerät am Auftrag, RMA-Schritte |
 | `apps/api/test/counter-sale.test.ts` | 9 Tests: kein Bargeld, Vorschau, einmaliger Lagerabgang bei Wiederholung und Gleichzeitigkeit, Rechte und Mandant, Entwurf ohne Freigabe, Grenze von 250 €, Anliegen eines neuen Kunden |
 | `apps/ios/Core` unter Linux | 93 Tests, davon 13 gegen das laufende API mit Beispieldaten: Laden von der Kundensuche bis zum Verkauf mit verlorener Antwort, Reparatur ohne Netz von der Annahme bis zur Übergabe mit verlorenen Antworten, Statusregeln in 480 Lagen gleich wie auf dem Server, Inventur beim Kunden, Lagerinventur mit Umlagerung, ein Einsatz ohne Netz, bei dem jede Antwort einmal verloren geht, Konflikt zweier Geräte, mehrere eigene Eingaben neben fremden Änderungen, gleichzeitige Erneuerung, Abrufe |
-| Oberfläche im Simulator | `JourneyUITests`: ein Einsatz gegen den echten Server mit Beispieldaten, von der Anmeldung über Timer, Checkliste, Materialbuchung, Foto und Abschluss bis zu Unterschrift und Abmeldung; `ShopUITests`: Reparatur vom Code bis zum Bericht, Serien-Scan, Inventur mit Protokoll, Rücknahme eines Geräts, Lagerinventur, Umlagern, große Schrift; `OfflineUITests`: ohne Verbindung Befund, Freigabelimit, Teileentnahme, Geräteannahme und Zählung, danach Neustart mit Verbindung und vollständige Übertragung; `CaptureUITests`: Schnellerfassung von Kunde, Ticket, Auftrag und Gerät samt abgelehnter Eingabe, Foto zur Reparatur mit Freigabe für das Portal, Ausgabe eines Geräts mit Protokoll, Beleg einreichen, zwei Konflikte mit einer Änderung aus dem Büro; `PickingUITests`: Kommissionierung vom Auftrag bis zur Unterschrift und ohne Netz; `TourUITests`: Rundgang auf dem iPad in dunkler Darstellung; dazu Anmeldeseite mit Apples Prüfung der Bedienungshilfen und 5 Tests der Plattform (Schlüsselbund, Fotos, Unterschrift) |
+| Oberfläche im Simulator | `DayUITests`: Tag mit drei Einsätzen, Karte an und aus, Material über den Scanner, Abschluss mit Unterschrift; `JourneyUITests`: ein Einsatz gegen den echten Server mit Beispieldaten, von der Anmeldung über Timer, Checkliste, Materialbuchung, Foto und Abschluss bis zu Unterschrift und Abmeldung; `ShopUITests`: Reparatur vom Code bis zum Bericht, Serien-Scan, Inventur mit Protokoll, Rücknahme eines Geräts, Lagerinventur, Umlagern, große Schrift; `OfflineUITests`: ohne Verbindung Befund, Freigabelimit, Teileentnahme, Geräteannahme und Zählung, danach Neustart mit Verbindung und vollständige Übertragung; `CaptureUITests`: Schnellerfassung von Kunde, Ticket, Auftrag und Gerät samt abgelehnter Eingabe, Foto zur Reparatur mit Freigabe für das Portal, Ausgabe eines Geräts mit Protokoll, Beleg einreichen, zwei Konflikte mit einer Änderung aus dem Büro; `PickingUITests`: Kommissionierung vom Auftrag bis zur Unterschrift und ohne Netz; `TourUITests`: Rundgang auf dem iPad in dunkler Darstellung; dazu Anmeldeseite mit Apples Prüfung der Bedienungshilfen und 5 Tests der Plattform (Schlüsselbund, Fotos, Unterschrift) |
 | `scripts/check.py` | Projektdatei, Verweise, Schema, plist, Symbol, Begründungen, 1400 Texte in beiden Sprachen, Symbole vorhanden, keine Standardelemente außerhalb von `App/Kit` |
 | Projektdatei | zusätzlich mit der Bibliothek `xcodeproj` geöffnet: drei Ziele, Paket und Konfigurationen aufgelöst |
 
 ## Offen
 
-- Test auf einem Gerät, VoiceOver; Dynamic Type nur auf der Anmeldeseite geprüft, auf „Mein Tag“ meldet Apples Prüfung eine Schrift, die sich nicht anpasst
+- Test auf einem Gerät, VoiceOver; Dynamic Type nur auf der Anmeldeseite geprüft, auf „Heute“ meldet Apples Prüfung eine Schrift, die sich nicht anpasst
 - Scannen mit der Kamera: der Simulator hat keine, dort wird der Code eingetippt
 - Verknüpfen der Lieferantengutschrift am RMA-Vorgang: gebaut und im Kern geprüft, im Simulator nicht durchgespielt (Altteile schon)
 - Kommissionierung nur für Lieferungen aus Kundenaufträgen
@@ -166,4 +181,5 @@ Die App zeichnet ihre Oberfläche selbst, dicht wie ein ERP-Programm, aber moder
 - Geräte aus der Schnellerfassung gehören zu keinem Auftrag; am Auftrag selbst angelegte werden verknüpft
 - Die Dokumentkamera gibt es im Simulator nicht; Zuschneiden und Entzerren sind auf keinem Gerät geprüft. Der Oberflächentest nimmt ein Bild aus der Mediathek.
 - **Laden:** Drucken über „Teilen“ braucht einen AirPrint-Drucker und ist ungetestet; ob ein Etikettendrucker das Format 62 × 29 mm annimmt, hängt vom Gerät ab
-- Bewusst ohne Mikrofon und Standort: Diktat über die Systemtastatur, Route über Karten. Deshalb gibt es dafür auch keine Begründung in `Info.plist`.
+- Bewusst ohne Mikrofon: Diktat über die Systemtastatur.
+- Karte und Route auf einem Gerät, mit echtem Standort und außerhalb des WLANs

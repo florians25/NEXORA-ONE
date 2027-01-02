@@ -364,7 +364,7 @@ extension XCUIApplication {
     /// Aufträge mit Terminen ab dem nächsten halben Stundentakt für die Technik. Die Anschriften sind bekannte Plätze, damit der Kartendienst sie findet.
     func planDay(_ visits: [(title: String, type: String, street: String, postalCode: String, place: String)]) async throws {
         let people = try await call("GET", "/api/v1/users").json["value"] as? [[String: Any]]
-        let technician = try XCTUnwrap(people?.first { ($0["email"] as? String)?.hasPrefix("technik@") == true }?["id"] as? String)
+        let technician = try XCTUnwrap(people?.first { ($0["email"] as? String)?.hasPrefix("technik@") == true }?["userId"] as? String)
         let iso = ISO8601DateFormatter()
         // Gegen Mitternacht rücken die Termine zusammen, damit alle noch in den Tag passen
         let now = Date(), end = Calendar.current.startOfDay(for: now).addingTimeInterval(86_400), step = min(7200, end.timeIntervalSince(now) / Double(visits.count + 1))

@@ -30,20 +30,27 @@ private struct GlassPlate: ViewModifier {
     }
 
     private var material: some View {
-        let dark = tone == .dark
-        return shape.fill(.ultraThinMaterial)
-            .environment(\.colorScheme, dark ? .dark : scheme)
-            .overlay { shape.fill(dark ? Color(red: 22 / 255, green: 34 / 255, blue: 52 / 255).opacity(0.46) : Theme.color(0xFFFFFF, dark: 0x1B2735).opacity(0.56)) }
+        let dark = tone == .dark, dim = dark || isNight
+        let top: Color = .white.opacity(dark ? 0.38 : isNight ? 0.3 : 0.95), bottom: Color = .white.opacity(dim ? 0.12 : 0.35)
+        let line: Color = dim ? Color.white.opacity(0.16) : Self.navy.opacity(0.1)
+        return ZStack {
+            shadow(dim ? Color.black.opacity(0.35) : Self.navy.opacity(0.16))
+            shape.fill(.ultraThinMaterial).environment(\.colorScheme, dark ? .dark : scheme)
+            shape.fill(dark ? Self.slate.opacity(0.46) : Theme.color(0xFFFFFF, dark: 0x1B2735).opacity(0.56))
             // Lichtkante: oben hell, unten schwach
-            .overlay { shape.strokeBorder(LinearGradient(colors: [.white.opacity(dark ? 0.38 : isNight ? 0.3 : 0.95), .white.opacity(dark || isNight ? 0.12 : 0.35)], startPoint: .top, endPoint: .bottom), lineWidth: 1) }
-            .overlay { shape.strokeBorder(dark || isNight ? Color.white.opacity(0.16) : Color(red: 10 / 255, green: 30 / 255, blue: 60 / 255).opacity(0.1), lineWidth: 0.5) }
-            .background {
-                // Schatten nur außerhalb der Fläche, sonst dunkelte er das Glas selbst ab
-                shape.fill(dark || isNight ? Color.black.opacity(0.35) : Color(red: 10 / 255, green: 30 / 255, blue: 60 / 255).opacity(0.16)).blur(radius: 15).offset(y: 10)
-                    .mask { Rectangle().padding(-60).overlay { shape.blendMode(.destinationOut) }.compositingGroup() }
-            }
-            .allowsHitTesting(false)
+            shape.strokeBorder(LinearGradient(colors: [top, bottom], startPoint: .top, endPoint: .bottom), lineWidth: 1)
+            shape.strokeBorder(line, lineWidth: 0.5)
+        }
+        .allowsHitTesting(false)
     }
+    /// Schatten nur außerhalb der Fläche, sonst dunkelte er das Glas selbst ab
+    private func shadow(_ color: Color) -> some View {
+        shape.fill(color).blur(radius: 15).offset(y: 10).mask { outside }
+    }
+    private var outside: some View {
+        Rectangle().padding(-60).overlay { shape.blendMode(.destinationOut) }.compositingGroup()
+    }
+    private static let navy = Color(red: 10 / 255, green: 30 / 255, blue: 60 / 255), slate = Color(red: 22 / 255, green: 34 / 255, blue: 52 / 255)
     @Environment(\.colorScheme) private var scheme
     private var isNight: Bool { scheme == .dark }
     private func edge(_ color: Color, _ width: CGFloat) -> some View { shape.strokeBorder(color, lineWidth: width).allowsHitTesting(false) }
