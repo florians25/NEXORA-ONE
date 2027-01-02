@@ -24,9 +24,13 @@ private struct GlassPlate: ViewModifier {
         }
     }
 
-    @available(iOS 26, *) private func plate(_ content: Content) -> some View {
-        let tint = tone == .dark ? Color(red: 22 / 255, green: 34 / 255, blue: 52 / 255).opacity(0.46) : Theme.color(0xFFFFFF, dark: 0x1B2735).opacity(0.5)
-        return content.glassEffect(.regular.tint(tint), in: shape)
+    @available(iOS 26, *) @ViewBuilder private func plate(_ content: Content) -> some View {
+        if tone == .dark {
+            // Dunkles Glas bleibt auch in heller Darstellung dunkel; sonst graut das System es über hellen Stellen aus
+            content.background { Color.clear.glassEffect(.regular.tint(Self.slate.opacity(0.46)), in: shape).environment(\.colorScheme, .dark) }
+        } else {
+            content.glassEffect(.regular.tint(Theme.color(0xFFFFFF, dark: 0x1B2735).opacity(0.5)), in: shape)
+        }
     }
 
     private var material: some View {

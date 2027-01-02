@@ -74,6 +74,8 @@ import XCTest
         let button = app.buttons["tab.\(name)"].firstMatch
         XCTAssertTrue(button.waitForExistence(timeout: 10), name)
         button.tap()
+        // Direkt nach der Anmeldung verschluckt iOS den Tipper gelegentlich
+        for _ in 0..<3 where name != "Scannen" && !button.isSelected { pause(1); if !button.isSelected, button.isHittable { button.tap() } }
     }
     /// Tickets haben nur auf dem iPad einen eigenen Bereich; auf dem iPhone führt „Heute“ zu ihnen.
     func openTickets(in app: XCUIApplication) {
@@ -212,6 +214,8 @@ import XCTest
 
     /// Schließt den Auftrag auf dem Blatt „Leistung bestätigen“ ab und wartet, bis es zu ist
     func finish(in app: XCUIApplication) {
+        // Beim Schreiben weicht die Leiste der Tastatur; Blättern schließt sie
+        if app.keyboards.firstMatch.exists { app.swipeUp(velocity: .slow) }
         let button = app.otherElements["dock"].buttons["Abschließen"].firstMatch
         XCTAssertTrue(button.waitForExistence(timeout: 10) && button.isEnabled, "Abschließen ist gesperrt")
         button.tap()
