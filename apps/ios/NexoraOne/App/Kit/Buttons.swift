@@ -46,9 +46,8 @@ struct ActionStyle: ButtonStyle {
             .foregroundStyle(!isEnabled ? Theme.muted : look == .solid ? Color.white : tone.ink)
             .padding(.horizontal, 12).padding(.vertical, isLarge ? 12 : 9)
             .frame(maxWidth: isWide ? .infinity : nil, minHeight: isLarge ? 50 : 44, maxHeight: fillsRow ? .infinity : nil)
-            .background(isSolid ? tone.fill : Theme.quiet.opacity(isEnabled ? 1 : 0.6), in: shape)
             // Lichtkante oben wie auf Glas
-            .overlay { if isSolid { TopLight(corner: Theme.corner) } }
+            .background { ZStack { shape.fill(isSolid ? tone.fill : Theme.quiet.opacity(isEnabled ? 1 : 0.6)); if isSolid { TopLight(corner: Theme.corner) } } }
             .overlay { if contrast == .increased { shape.strokeBorder(isSolid ? Theme.ink : Theme.edge, lineWidth: 1) } }
             .overlay { if configuration.isPressed { shape.fill(Color.black.opacity(0.18)) } }
             .contentShape(Rectangle())
@@ -59,7 +58,7 @@ struct TopLight: View {
     let corner: CGFloat
     var body: some View {
         RoundedRectangle(cornerRadius: corner, style: .continuous).strokeBorder(Color.white.opacity(0.45), lineWidth: 1)
-            .mask(alignment: .top) { Rectangle().frame(height: corner / 2) }.allowsHitTesting(false).accessibilityHidden(true)
+            .mask(alignment: .top) { Rectangle().frame(height: corner / 2) }
     }
 }
 
@@ -88,8 +87,7 @@ struct HeaderButtonStyle: ButtonStyle {
                 .font(.nx(.subheadline, .semibold)).lineLimit(1).minimumScaleFactor(0.8)
                 .foregroundStyle(Color.white.opacity(isEnabled ? 1 : 0.75))
                 .padding(.horizontal, 16).frame(minWidth: Theme.button, minHeight: Theme.button)
-                .background(isEnabled ? tone.fill : Theme.edge, in: .rect(cornerRadius: Theme.corner, style: .continuous))
-                .overlay { if isEnabled { TopLight(corner: Theme.corner) } }
+                .background { ZStack { RoundedRectangle(cornerRadius: Theme.corner, style: .continuous).fill(isEnabled ? tone.fill : Theme.edge); if isEnabled { TopLight(corner: Theme.corner) } } }
                 .opacity(configuration.isPressed ? 0.7 : 1)
                 .contentShape(Rectangle())
         } else { GlassFace(label: configuration.label, isPressed: configuration.isPressed, ink: Theme.accent) }

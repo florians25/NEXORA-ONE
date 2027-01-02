@@ -193,8 +193,7 @@ struct DockButtonStyle: ButtonStyle {
             .font(.nx(height >= 50 && isSolid ? .headline : .subheadline, .semibold)).lineLimit(1).minimumScaleFactor(0.75)
             .foregroundStyle(isSolid ? Color.white : Theme.ink)
             .padding(.horizontal, isIcon ? 0 : 16).frame(minWidth: height, maxWidth: isWide ? .infinity : nil, minHeight: height)
-            .background { face(shape) }
-            .overlay { if isSolid { TopLight(corner: Theme.corner) } }
+            .background { ZStack { face(shape); if isSolid { TopLight(corner: Theme.corner) } } }
             .opacity(isEnabled ? configuration.isPressed ? 0.75 : 1 : 0.5)
             .contentShape(Rectangle())
     }

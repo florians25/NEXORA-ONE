@@ -99,7 +99,7 @@ private struct HeaderTitle: View {
 
 /// Hält Uhrzeit und Empfang lesbar, wenn Inhalte darunter durchlaufen
 struct StatusBarShade: View {
-    var body: some View { VStack(spacing: 0) { Color.clear.frame(height: 0).background(Theme.page.opacity(0.88), ignoresSafeAreaEdges: .top); Spacer(minLength: 0) } }
+    var body: some View { VStack(spacing: 0) { Color.clear.frame(height: 0).background(Theme.page.opacity(0.96), ignoresSafeAreaEdges: .top); Spacer(minLength: 0) } }
 }
 
 /// Meldung unter der Kopfzeile, auch in geöffneten Blättern

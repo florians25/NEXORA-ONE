@@ -251,7 +251,7 @@ import XCTest
         let isFree = element.exists && element.isHittable && !isBehindTabs(element, in: app) && !isBehindFloatingAction(element, in: app)
         // Asynchrone Tests laufen nach einem Fehlschlag weiter; das Bild vom Ende zeigt dann schon etwas anderes
         if !isFree { shoot("98-nicht-erreichbar-" + name.filter { $0.isLetter || $0.isNumber }) }
-        XCTAssertTrue(isFree, "Nicht erreichbar: \(element)")
+        XCTAssertTrue(isFree, "Nicht erreichbar: \(element), vorhanden \(element.exists), antippbar \(element.exists && element.isHittable), unter einer Leiste \(element.exists && isBehindTabs(element, in: app))")
     }
     /// Gleiches gilt für den schwebenden Scan-Knopf: Der Tipper würde das Scan-Blatt öffnen statt die Zeile darunter.
     private func isBehindFloatingAction(_ element: XCUIElement, in app: XCUIApplication) -> Bool {
@@ -276,7 +276,8 @@ import XCTest
     }
     /// Liegt die Mitte des Elements unter der Leiste, ohne selbst zu ihr zu gehören?
     private func covers(_ bar: XCUIElement, _ element: XCUIElement) -> Bool {
-        guard bar.exists, bar.frame.insetBy(dx: 0, dy: -4).contains(CGPoint(x: element.frame.midX, y: element.frame.midY)) else { return false }
+        // Unter einem bildschirmfüllenden Blatt stehen die Leisten noch im Baum, verdecken aber nichts
+        guard bar.exists, bar.buttons.firstMatch.exists, bar.buttons.firstMatch.isHittable, bar.frame.insetBy(dx: 0, dy: -4).contains(CGPoint(x: element.frame.midX, y: element.frame.midY)) else { return false }
         return !bar.descendants(matching: element.elementType).matching(NSPredicate(format: "label == %@", element.label)).firstMatch.exists
     }
 

@@ -11,10 +11,10 @@ import XCTest
         press("Kommen", in: app)
         XCTAssertTrue(app.buttons["Pause"].waitForExistence(timeout: 20))
         shoot("70-eingestempelt")
-        press("Pause", in: app)
+        app.buttons["Pause"].tap()
         XCTAssertTrue(app.buttons["Weiter"].waitForExistence(timeout: 20))
         XCTAssertTrue(text("Pause seit", in: app).exists)
-        press("Gehen", in: app)
+        app.buttons["Gehen"].tap()
         XCTAssertTrue(app.buttons["Kommen"].waitForExistence(timeout: 60))
     }
 
@@ -82,7 +82,6 @@ import XCTest
         // Die neue Zeile steht direkt über der Schaltfläche; ihr Name allein ist nicht antippbar
         reach(app.buttons["Gerät hinzufügen"].firstMatch, in: app)
         XCTAssertTrue(text("Drucker Lager", in: app).waitForExistence(timeout: 20))
-        open(section: "Fotos", in: app)
         press("Fotos ansehen", in: app)
         XCTAssertTrue(app.header("Fotos").waitForExistence(timeout: 45))
         pause(2)

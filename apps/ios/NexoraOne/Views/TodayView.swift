@@ -12,6 +12,7 @@ struct TodayView: View {
     @State private var showsHere = false
     @State private var isLocating = false
     @State private var capture: QuickCapture?
+    @State private var isScrolled = false
 
     var body: some View {
         let workspace = model.workspace, visits = workspace?.dayPlan(at: Date()) ?? [], hasMap = showsMap && !route.places.isEmpty && !visits.isEmpty
@@ -19,18 +20,23 @@ struct TodayView: View {
             ScrollView {
                 VStack(spacing: 0) {
                     Group {
-                        if hasMap { RouteMap(route: route, showsHere: showsHere, covered: EdgeInsets(top: 130, leading: 44, bottom: 156, trailing: 44)) } else { Rings(right: 60, top: 70) }
+                        if let workspace { NextVisitCard(workspace: workspace, visit: visits.first, minutes: hasMap ? route.minutesToFirst : nil) } else { Color.clear.frame(height: 60) }
                     }
-                    .frame(height: hasMap ? 470 : 330)
+                    .frame(maxWidth: 900).padding(.horizontal, 12).padding(.top, hasMap ? 330 : 190).frame(maxWidth: .infinity)
+                    // Karte oder Ringe enden hinter der Glasplatte
+                    .background {
+                        Group {
+                            if hasMap { RouteMap(route: route, showsHere: showsHere, covered: EdgeInsets(top: 130, leading: 44, bottom: 156, trailing: 44)) } else { Rings(right: 60, top: 70) }
+                        }
+                        .padding(.bottom, 28)
+                    }
                     VStack(spacing: 0) {
                         if let workspace {
-                            NextVisitCard(workspace: workspace, visit: visits.first, minutes: hasMap ? route.minutesToFirst : nil).padding(.horizontal, 12)
                             if visits.count > 1 { later(Array(visits.dropFirst()), workspace, hasMap) }
                             rest(workspace, visits)
                         } else { Card { Text(L("state.noData")).foregroundStyle(Theme.muted) }.padding(.horizontal, Theme.gap) }
                     }
                     .frame(maxWidth: 900)
-                    .padding(.top, -140)
                 }
                 .background(Theme.bright)
                 .kitStyles()
@@ -38,15 +44,17 @@ struct TodayView: View {
             // Beim Ziehen nach unten setzt sich der Kopf fort
             .background { VStack(spacing: 0) { hasMap ? Theme.bright : Theme.head; Theme.bright }.ignoresSafeArea() }
             .ignoresSafeArea(edges: .top)
+            .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y + $0.contentInsets.top > (hasMap ? 400 : 210) } action: { _, new in withAnimation(.easeOut(duration: 0.15)) { isScrolled = new } }
             .safeAreaInset(edge: .bottom, spacing: 0) { Color.clear.frame(height: tabSpace).accessibilityHidden(true) }
             .refreshable { await model.sync() }
             VStack(spacing: 6) {
-                header(visits.count, hasMap)
+                header(visits.count, hasMap, hasMap || isScrolled)
                 if let notice = model.notice { NoticeStrip(notice: notice) }
             }
+            .padding(.bottom, 6).background { if isScrolled { StatusBarShade() } }
         }
         .toolbar(.hidden, for: .navigationBar, .tabBar)
-        .statusBar(isLight: !hasMap)
+        .statusBar(isLight: !hasMap && !isScrolled)
         .task(id: Plan(showsMap: showsMap, stops: stops(workspace, visits))) { await route.load(showsMap ? stops(workspace, visits) : []) }
         .sheet(item: $capture) { kind in if kind == .receipt { ReceiptCaptureView() } else { QuickCaptureView(kind: kind) } }
     }
@@ -59,14 +67,14 @@ struct TodayView: View {
         }
     }
 
-    private func header(_ count: Int, _ hasMap: Bool) -> some View {
+    private func header(_ count: Int, _ hasMap: Bool, _ isLight: Bool) -> some View {
         HStack(alignment: .top, spacing: 10) {
             VStack(alignment: .leading, spacing: 0) {
-                Text(Format.day(Date())).font(.nx(.title3, .bold)).tracking(-0.4).foregroundStyle(hasMap ? Theme.ink : .white).accessibilityAddTraits(.isHeader)
-                Text(summary(count, hasMap)).font(.nx(.footnote)).monospacedDigit().foregroundStyle(hasMap ? Theme.soft : Theme.titleMuted)
+                Text(Format.day(Date())).font(.nx(.title3, .bold)).tracking(-0.4).foregroundStyle(isLight ? Theme.ink : .white).accessibilityAddTraits(.isHeader)
+                Text(summary(count, hasMap)).font(.nx(.footnote)).monospacedDigit().foregroundStyle(isLight ? Theme.soft : Theme.titleMuted)
             }
             .padding(.horizontal, 18).padding(.top, 9).padding(.bottom, 10)
-            .glass(14, tone: hasMap ? .light : .dark)
+            .glass(14, tone: isLight ? .light : .dark)
             Spacer(minLength: 0)
             if hasMap {
                 Button { locate() } label: { Symbol("mappin.circle") }.buttonStyle(GlassButtonStyle(ink: showsHere ? Theme.accent : nil)).disabled(isLocating)
