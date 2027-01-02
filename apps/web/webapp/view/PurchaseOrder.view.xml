@@ -96,16 +96,16 @@
 						<Button id="addFree" type="Transparent" text="{i18n>sal.addFree}" press=".onLineAddFree"/>
 						<Button class="salEnd" text="{i18n>sal.reprice}" icon="sap-icon://refresh" type="Transparent" press=".onLineReprice" enabled="{= ${l>/rows/length} > 0 }"/>
 					</FlexBox>
-					<Table id="lines" class="nxForm salLines" visible="{= !!${l>/editable} }" noDataText="{i18n>pur.noLines}" ariaLabelledBy="linesTitle" items="{path: 'l>/shown', templateShareable: false}">
+					<Table id="lines" contextualWidth="Auto" class="nxForm salLines" visible="{= !!${l>/editable} }" noDataText="{i18n>pur.noLines}" ariaLabelledBy="linesTitle" items="{path: 'l>/shown', templateShareable: false}">
 						<dragDropConfig><dnd:DragInfo sourceAggregation="items" groupName="line"/><dnd:DropInfo targetAggregation="items" dropPosition="Between" groupName="line" drop=".onLineDrop"/></dragDropConfig>
 						<columns>
-							<Column width="2.75rem" minScreenWidth="Tablet"><Text text="{i18n>sal.no}"/></Column>
-							<Column width="8.5rem" minScreenWidth="Tablet"><Text text="{i18n>art.number}"/></Column>
+							<Column width="2.75rem" minScreenWidth="480px"><Text text="{i18n>sal.no}"/></Column>
+							<Column width="8.5rem" minScreenWidth="720px"><Text text="{i18n>art.number}"/></Column>
 							<Column><Text text="{i18n>pur.product}"/></Column>
 							<Column width="5.5rem" hAlign="End" minScreenWidth="Tablet"><Text text="{i18n>pur.quantity}"/></Column>
-							<Column width="5rem" minScreenWidth="Desktop"><Text text="{i18n>pur.unit}"/></Column>
-							<Column width="7rem" hAlign="End" minScreenWidth="Tablet"><Text text="{i18n>pur.unitPrice}"/></Column>
-							<Column width="5rem" hAlign="End" minScreenWidth="Tablet"><Text text="{i18n>sal.discount}"/></Column>
+							<Column width="5rem" minScreenWidth="800px"><Text text="{i18n>pur.unit}"/></Column>
+							<Column width="7rem" hAlign="End" minScreenWidth="520px"><Text text="{i18n>pur.unitPrice}"/></Column>
+							<Column width="5rem" hAlign="End" minScreenWidth="880px"><Text text="{i18n>sal.discount}"/></Column>
 							<Column width="7rem" hAlign="End"><Text text="{i18n>pur.netAmount}"/></Column>
 							<Column width="3rem" hAlign="End"><core:InvisibleText text="{i18n>action}"/></Column>
 						</columns>
@@ -130,21 +130,21 @@
 						</ColumnListItem></items>
 					</Table>
 					<core:InvisibleText id="labelNumber" text="{i18n>art.number}"/><core:InvisibleText id="labelQty" text="{i18n>pur.quantity}"/><core:InvisibleText id="labelPrice" text="{i18n>pur.unitPrice}"/><core:InvisibleText id="labelDiscount" text="{i18n>sal.discount}"/>
-					<Table id="items" class="salLines" visible="{= !${l>/editable} }" noDataText="{i18n>pur.noLines}" ariaLabelledBy="linesTitle" mode="{= ${d>/status} === 'ordered' ? 'MultiSelect' : 'None' }" items="{path: 'd>/items', templateShareable: false}">
+					<Table id="items" contextualWidth="Auto" class="salLines" visible="{= !${l>/editable} }" noDataText="{i18n>pur.noLines}" ariaLabelledBy="linesTitle" mode="{= ${d>/status} === 'ordered' ? 'MultiSelect' : 'None' }" items="{path: 'd>/items', templateShareable: false}">
 						<columns>
-							<Column width="2.75rem" minScreenWidth="Tablet"><Text text="{i18n>sal.no}"/></Column>
-							<Column width="7.5rem" minScreenWidth="Tablet"><Text text="{i18n>art.number}"/></Column>
+							<Column width="2.75rem" minScreenWidth="480px"><Text text="{i18n>sal.no}"/></Column>
+							<Column width="6.5rem" minScreenWidth="620px"><Text text="{i18n>art.number}"/></Column>
 							<Column><Text text="{i18n>pur.product}"/></Column>
-							<Column width="9rem" minScreenWidth="1900px"><Text text="{i18n>pur.purpose}"/></Column>
-							<Column width="7rem" hAlign="End" minScreenWidth="Tablet"><Text text="{i18n>pur.quantity}"/></Column>
-							<Column width="7rem" hAlign="End" minScreenWidth="Desktop" visible="{= !!${d>/hasAnnounced} }"><Text text="{i18n>pur.announcedShort}"/></Column>
-							<Column width="5.5rem" hAlign="End" minScreenWidth="Tablet"><Text text="{i18n>pur.received}"/></Column>
-							<Column width="5rem" hAlign="End" minScreenWidth="Tablet"><Text text="{i18n>pur.openQuantity}"/></Column>
-							<Column width="6.5rem" hAlign="End" minScreenWidth="1700px"><Text text="{i18n>pur.invoiced}"/></Column>
-							<Column width="6.5rem" minScreenWidth="Desktop"><Text text="{i18n>pur.dates}"/></Column>
-							<Column width="7rem" hAlign="End" minScreenWidth="Desktop"><Text text="{i18n>pur.unitPrice}"/></Column>
-							<Column width="5.5rem" hAlign="End" minScreenWidth="1900px"><Text text="{i18n>sal.discount}"/></Column>
-							<Column width="7.5rem" hAlign="End"><Text text="{i18n>pur.netAmount}"/></Column>
+							<Column width="9rem" minScreenWidth="1230px"><Text text="{i18n>pur.purpose}"/></Column>
+							<Column width="5.5rem" hAlign="End"><Text text="{i18n>pur.quantity}"/></Column>
+							<Column width="6.5rem" hAlign="End" visible="{= !!${d>/hasAnnounced} }" minScreenWidth="960px"><Text text="{i18n>pur.announcedShort}"/></Column>
+							<Column width="5.25rem" hAlign="End" minScreenWidth="800px"><Text text="{i18n>pur.received}"/></Column>
+							<Column width="4.25rem" hAlign="End" minScreenWidth="890px"><Text text="{i18n>pur.openQuantity}"/></Column>
+							<Column width="6.5rem" hAlign="End" minScreenWidth="1340px"><Text text="{i18n>pur.invoiced}"/></Column>
+							<Column width="6.5rem" minScreenWidth="1080px"><Text text="{i18n>pur.dates}"/></Column>
+							<Column width="6.25rem" hAlign="End" minScreenWidth="720px"><Text text="{i18n>pur.unitPrice}"/></Column>
+							<Column width="5.5rem" hAlign="End" minScreenWidth="1430px"><Text text="{i18n>sal.discount}"/></Column>
+							<Column width="7rem" hAlign="End"><Text text="{i18n>pur.netAmount}"/></Column>
 						</columns>
 						<items><ColumnListItem vAlign="Middle" type="Navigation" press=".onItemDetail">
 							<Text class="salNo" text="{d>position}"/>
