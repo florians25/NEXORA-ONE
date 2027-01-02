@@ -4,7 +4,9 @@ import XCTest
 @MainActor final class DayUITests: AppTestCase {
     func testDayWithRoute() async throws {
         guard let server = environment["NEXORA_SERVER"] else { throw XCTSkip("NEXORA_SERVER fehlt") }
-        try await Office(server).planDay([
+        let office = try await Office(server)
+        try await office.stock("NV7K-20417", ofProduct: "412002", at: "FZG-01")
+        try await office.planDay([
             ("WLAN im Besprechungsraum", "installation", "Alexanderplatz 1", "10178", "Kanzlei Muster & Partner"),
             ("Kassendrucker tauschen", "onsite", "Potsdamer Platz 1", "10785", "Bäckerei Beispiel"),
             ("Jährliche Wartung, 4 Geräte", "maintenance", "Kurfürstendamm 21", "10719", "Praxis am Beispielweg"),
@@ -46,7 +48,11 @@ import XCTest
         // Der Scanner kennt den offenen Auftrag und bucht ein Stück darauf
         app.buttons["tab.Scannen"].firstMatch.tap()
         XCTAssertTrue(app.buttons["Entnehmen"].waitForExistence(timeout: 20))
+        // Dieses Stück hängt schon beim Kunden: Der Scanner bietet es nicht zum Buchen an
         scan("AX3-70011", in: app)
+        XCTAssertTrue(text("liegt nicht mehr im Lager", in: app).waitForExistence(timeout: 30))
+        XCTAssertFalse(app.buttons["Zum Auftrag buchen"].exists)
+        scan("NV7K-20417", in: app)
         XCTAssertTrue(app.buttons["Zum Auftrag buchen"].waitForExistence(timeout: 30))
         pause(3) // Preis und Garantie kommen nach
         shoot("22-scannen")
@@ -77,6 +83,18 @@ import XCTest
         press("Leistungsnachweis", in: app)
         XCTAssertTrue(text("Bestätigt von Helga Muster", in: app).waitForExistence(timeout: 30))
         shoot("25-bestaetigt")
+
+        // Mit dem Recht auf Artikel stehen auch Preis und Garantie auf der Karte
+        try signOut()
+        let owner = try launch()
+        signIn(owner, as: "inhaber")
+        owner.buttons["tab.Scannen"].firstMatch.tap()
+        XCTAssertTrue(owner.buttons["Entnehmen"].waitForExistence(timeout: 20))
+        scan("412002", in: owner)
+        XCTAssertTrue(text("189,00", in: owner).waitForExistence(timeout: 30))
+        shoot("26-scannen-mit-preis")
+        owner.buttons["Schließen"].firstMatch.tap()
+        try signOut()
     }
 
     override func tearDown() async throws {

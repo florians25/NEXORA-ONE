@@ -152,7 +152,10 @@ struct ScanView: View {
     @ViewBuilder private func step(_ hit: MaterialHit) -> some View {
         if !mayBook { Button(L("scanner.openPart")) { leave(.product(hit.product.id)) }.act(.primary, .solid).controlSize(.large) }
         else if let order {
-            if mode == .take {
+            if mode == .take, hit.serial != nil, hit.locationId == nil {
+                Text(L("scanner.notInStock")).font(.nx(.subheadline)).foregroundStyle(Theme.soft)
+                if !hasCamera { entry.padding(.top, 14) }
+            } else if mode == .take {
                 Button(L("scanner.take"), icon: "plus") { book(hit, order) }.act(.primary, .solid).controlSize(.large).disabled(isBooking)
             } else if let movement = order.material.first(where: { $0.productId == hit.product.id && (hit.serial == nil || $0.serial == hit.serial) && $0.returnable > 0 && UUID(uuidString: $0.id) != nil }) {
                 Button(L("scanner.giveBack"), icon: "shippingbox.and.arrow.backward") { sheet = .back(movement.id) }.act(.primary, .solid).controlSize(.large)

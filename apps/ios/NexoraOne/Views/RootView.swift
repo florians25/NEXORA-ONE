@@ -35,11 +35,13 @@ struct RootView: View {
 
     private struct Entry: Identifiable { let id: Tab; let title: String; let icon: String; var count = 0 }
     private func entries(_ isWide: Bool, _ hasCounter: Bool) -> [Entry] {
-        [Entry(id: .today, title: L("tab.today"), icon: "nx.today")]
-            + (hasCounter ? [Entry(id: .counter, title: L("counter.title"), icon: "storefront")] : [])
-            + [Entry(id: .orders, title: L("tab.orders"), icon: "nx.order"), Entry(id: .parts, title: L("tab.parts"), icon: "nx.parts")]
-            + (isWide ? [Entry(id: .tickets, title: L("tab.tickets"), icon: "tray.full")] : [])
-            + [Entry(id: .more, title: L("tab.more"), icon: "person", count: model.state.decisions.count)]
+        var list = [Entry(id: .today, title: L("tab.today"), icon: "nx.today")]
+        if hasCounter { list.append(Entry(id: .counter, title: L("counter.title"), icon: "storefront")) }
+        list.append(Entry(id: .orders, title: L("tab.orders"), icon: "nx.order"))
+        list.append(Entry(id: .parts, title: L("tab.parts"), icon: "nx.parts"))
+        if isWide { list.append(Entry(id: .tickets, title: L("tab.tickets"), icon: "tray.full")) }
+        list.append(Entry(id: .more, title: L("tab.more"), icon: "person", count: model.state.decisions.count))
+        return list
     }
 
     var body: some View {
@@ -49,7 +51,7 @@ struct RootView: View {
         HStack(spacing: 0) {
             if isWide { rail(entries(isWide, hasCounter)) }
             ZStack(alignment: .bottom) {
-                pages(isWide, hasCounter).environment(\.tabSpace, isTyping ? 0 : max(0, covered(isWide, timer != nil) - bottom))
+                pages(isWide, hasCounter).environment(\.tabSpace, space(isWide, timer != nil))
                 if !isTyping {
                     VStack(spacing: 12) {
                         if let timer { TimerBar(timer: timer) { show(timer) } onStop: { stopping = StoppedTimer(id: timer.id) }.frame(maxWidth: 560) }
@@ -80,8 +82,15 @@ struct RootView: View {
         }
     }
 
+    private func space(_ isWide: Bool, _ hasTimer: Bool) -> CGFloat {
+        if isTyping { return 0 }
+        return max(0, covered(isWide, hasTimer) - bottom)
+    }
     /// Höhe der schwebenden Leisten, vom unteren Bildschirmrand gemessen
-    private func covered(_ isWide: Bool, _ hasTimer: Bool) -> CGFloat { (isWide ? 0 : 22 + 62 + 10) + (hasTimer ? isWide ? 22 + 64 + 10 : 64 + 12 : 0) }
+    private func covered(_ isWide: Bool, _ hasTimer: Bool) -> CGFloat {
+        if isWide { return hasTimer ? 96 : 0 }
+        return hasTimer ? 170 : 94
+    }
 
     /// Öffnet eine Seite in einem Bereich von vorn, auch wenn dort schon eine andere offen ist
     private func open(_ route: Route, in area: Tab) {

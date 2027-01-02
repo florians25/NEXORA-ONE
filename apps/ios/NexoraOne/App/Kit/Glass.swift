@@ -29,7 +29,7 @@ private struct GlassPlate: ViewModifier {
             // Dunkles Glas bleibt auch in heller Darstellung dunkel; sonst graut das System es über hellen Stellen aus
             content.background { Color.clear.glassEffect(.regular.tint(Self.slate.opacity(0.46)), in: shape).environment(\.colorScheme, .dark) }
         } else {
-            content.glassEffect(.regular.tint(Theme.color(0xFFFFFF, dark: 0x1B2735).opacity(0.5)), in: shape)
+            content.glassEffect(.regular.tint(Theme.color(0xFFFFFF, dark: 0x1B2735).opacity(scheme == .dark ? 0.72 : 0.5)), in: shape)
         }
     }
 

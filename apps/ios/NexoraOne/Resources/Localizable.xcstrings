@@ -29215,6 +29215,23 @@
         }
       }
     },
+    "scanner.notInStock" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieses Gerät liegt nicht mehr im Lager und lässt sich nicht entnehmen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This device is no longer in stock and cannot be taken."
+          }
+        }
+      }
+    },
     "scanner.chooseOrder" : {
       "extractionState" : "manual",
       "localizations" : {

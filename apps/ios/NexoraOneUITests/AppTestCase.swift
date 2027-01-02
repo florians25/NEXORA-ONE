@@ -352,6 +352,15 @@ extension XCUIApplication {
         let hits = try await call("GET", "/api/v1/repairs/find?code=\(code)").json["value"] as? [[String: Any]]
         return try XCTUnwrap(hits?.first?["id"] as? String)
     }
+    /// Legt ein Stück mit eigener Seriennummer ins Fahrzeug, damit andere Abläufe ihre Ware behalten
+    func stock(_ serial: String, ofProduct number: String, at place: String) async throws {
+        let product = try await found(number, "product"), location = try await found(place, "location")
+        _ = try await call("POST", "/api/v1/stock/postings", ["operationId": UUID().uuidString.lowercased(), "kind": "opening", "productId": product, "toLocationId": location, "quantity": "1", "serials": [serial], "reason": "Testlauf"])
+    }
+    private func found(_ code: String, _ type: String) async throws -> String {
+        let hits = try await call("GET", "/api/v1/stock/find?code=\(code)").json["value"] as? [[String: Any]]
+        return try XCTUnwrap(hits?.first { $0["type"] as? String == type }?["id"] as? String)
+    }
     /// Lieferung aus der zurückgelegten Ware eines Auftrags
     func delivery(ofOrder title: String) async throws -> String {
         let query = "$filter=Title eq '\(title)'".addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed)!
