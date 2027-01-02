@@ -249,7 +249,7 @@ import XCTest
         field.tap()
         if !hasFocus(field) { field.tap() }
         // Auf langsamen Simulatoren meldet XCTest den Fokus verspätet; Tastatur und Einfügemarke stehen dann schon
-        XCTAssertTrue(hasFocus(field) || XCUIApplication().keyboards.firstMatch.exists, "Kein Tastaturfokus: \(field)")
+        XCTAssertTrue(hasFocus(field) || XCUIApplication().keyboards.firstMatch.waitForExistence(timeout: 30), "Kein Tastaturfokus: \(field)")
     }
 
     /// Blättert, bis das Element antippbar ist: erst nach unten, dann nach oben.

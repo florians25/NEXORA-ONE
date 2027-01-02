@@ -35,7 +35,7 @@ private func sale(paid: String = #"[{"method":"cash","amount":"40.00"}]"#) throw
     }
 
     @Test func notesAddUpAndEntriesStayReadable() {
-        #expect(Cash.adding(note: 50, to: "") == "50" && Cash.adding(note: 10, to: "50") == "60" && Cash.adding(note: 5, to: "2,5") == "7,5" && Cash.typed("1234.50") == "1234,5" && Cash.amount(Cash.typed("1234.50")) == "1234.5")
+        #expect(Cash.adding(note: 50, to: "") == "50" && Cash.adding(note: 10, to: "50") == "60" && Cash.adding(note: 5, to: "2,5") == "7,50" && Cash.typed("1234.50") == "1234,50" && Cash.amount(Cash.typed("1234.50")) == "1234.50" && Cash.typed("9.4") == "9,40" && Cash.typed("20.00") == "20")
         var pad = CashKeypad(entry: "12")
         pad.back(); pad.back(); pad.back()
         #expect(pad.entry.isEmpty)
@@ -64,7 +64,7 @@ private func sale(paid: String = #"[{"method":"cash","amount":"40.00"}]"#) throw
         free.save(to: &cart)
         #expect(cart.body?["items"] == [["name": "Bastelmaterial", "gross": "2.5", "taxClass": "reduced", "unit": "Stück", "quantity": "3"]])
         var again = CashLineForm(cart.lines[0])
-        #expect(again.isFree && again.name == "Bastelmaterial" && again.price == "2,5")
+        #expect(again.isFree && again.name == "Bastelmaterial" && again.price == "2,50")
         (again.price, again.discount, again.unit) = ("3", "10", "")
         again.save(to: &cart)
         #expect(cart.lines.count == 1 && cart.body?["items"] == [["name": "Bastelmaterial", "gross": "3", "taxClass": "reduced", "quantity": "3", "discountPercent": "10"]])

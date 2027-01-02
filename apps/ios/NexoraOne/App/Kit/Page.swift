@@ -188,6 +188,8 @@ struct SectionTabs<Value: Hashable>: View {
     @Binding var selection: Value
     let tabs: [(value: Value, title: String)]
     var counts: [Value: Int] = [:]
+    /// Rechts stehen noch Bereiche, die nicht ins Bild passen
+    @State private var hasMore = false
     var body: some View {
         ScrollViewReader { proxy in
             ScrollView(.horizontal, showsIndicators: false) {
@@ -209,6 +211,17 @@ struct SectionTabs<Value: Hashable>: View {
                 .padding(4)
             }
             .onChange(of: selection) { _, new in withAnimation { proxy.scrollTo(new, anchor: .center) } }
+            .onScrollGeometryChange(for: Bool.self) { $0.contentSize.width - $0.visibleRect.maxX > 8 } action: { _, new in hasMore = new }
+            .overlay(alignment: .trailing) {
+                if hasMore {
+                    Button { if let last = tabs.last { withAnimation { proxy.scrollTo(last.value, anchor: .trailing) } } } label: {
+                        Symbol("chevron.right", size: 18).foregroundStyle(Theme.accent).frame(width: 40).frame(maxHeight: .infinity)
+                            .background(Theme.panel).overlay(alignment: .leading) { Theme.line.frame(width: 1) }.contentShape(Rectangle())
+                    }
+                    // Vorlesen blättert von selbst; der Knopf wäre dort nur ein Umweg
+                    .buttonStyle(.plain).accessibilityHidden(true)
+                }
+            }
         }
         .background(Theme.panel, in: .rect(cornerRadius: Theme.barCorner, style: .continuous))
         .clipShape(.rect(cornerRadius: Theme.barCorner, style: .continuous))

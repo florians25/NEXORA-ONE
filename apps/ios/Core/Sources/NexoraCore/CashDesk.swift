@@ -86,7 +86,7 @@ public struct CashLineForm: Sendable, Equatable {
                 (line.product.name, line.product.gross, line.product.unit, line.taxClass) = (title, amount, unit.trimmingCharacters(in: .whitespaces), taxClass)
             } else {
                 line.name = title == line.product.name ? nil : title
-                line.price = amount == Cash.amount(Cash.typed(line.product.gross)) ? nil : amount
+                line.price = Cash.typed(amount) == Cash.typed(line.product.gross) ? nil : amount
             }
             if !hasSerials, let count, count != line.quantity { (line.quantity, line.serials) = (count, []) }
             line.reduction = reduction
@@ -308,12 +308,13 @@ public struct CashReport: Decodable, Sendable, Equatable {
 }
 
 extension Cash {
-    /// Betrag als Eingabe am Ziffernblock: Komma, keine Tausenderpunkte, höchstens zwei Stellen
+    /// Betrag als Eingabe am Ziffernblock: Komma, keine Tausenderpunkte, glatte Beträge ohne Nachkommastellen, sonst immer zwei
     public static func typed(_ amount: String) -> String {
         guard var value = Quantity.decimal(amount) else { return "" }
         var rounded = Decimal()
         NSDecimalRound(&rounded, &value, 2, .plain)
-        return Quantity.string(rounded).replacingOccurrences(of: ".", with: ",")
+        let parts = Quantity.string(rounded).split(separator: ".")
+        return parts.count < 2 ? String(parts[0]) : "\(parts[0]),\(parts[1])" + (parts[1].count == 1 ? "0" : "")
     }
     /// Legt einen Schein zum schon Eingetippten
     public static func adding(note: Int, to entry: String) -> String {

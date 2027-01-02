@@ -30,6 +30,7 @@ private struct Screen<Actions: View>: ViewModifier {
     let detail: String
     let leading: Leading
     let look: ScreenLook
+    var titleLines = 2
     let actions: Actions
 
     func body(content: Content) -> some View {
@@ -59,7 +60,7 @@ private struct Screen<Actions: View>: ViewModifier {
                 }
             }
             .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-            HeaderTitle(title: title, detail: detail, isPlain: look == .document)
+            HeaderTitle(title: title, detail: detail, lines: titleLines, isPlain: look == .document)
             HStack(spacing: 10) { actions }.labelStyle(HeaderLabelStyle()).buttonStyle(GlassButtonStyle()).dynamicTypeSize(...DynamicTypeSize.xxxLarge).layoutPriority(1)
         }
         .environment(\.glassTone, look == .document ? .dark : .light)
@@ -81,10 +82,11 @@ struct BackButton: View {
 /// Titel mit Zusatz auf einer Glasplatte; im dunkelblauen Kopf steht er frei.
 private struct HeaderTitle: View {
     let title: String, detail: String
+    var lines = 2
     var isPlain = false
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text(title).font(.nx(.title3, .bold)).tracking(-0.4).monospacedDigit().lineLimit(2).minimumScaleFactor(0.75).foregroundStyle(isPlain ? Theme.title : Theme.ink).accessibilityAddTraits(.isHeader)
+            Text(title).font(.nx(.title3, .bold)).tracking(-0.4).monospacedDigit().lineLimit(lines).minimumScaleFactor(0.75).foregroundStyle(isPlain ? Theme.title : Theme.ink).accessibilityAddTraits(.isHeader)
             if !detail.isEmpty { Text(detail).font(.nx(.footnote)).foregroundStyle(isPlain ? Theme.titleMuted : Theme.soft).lineLimit(1) }
         }
         .padding(.horizontal, isPlain ? 4 : 16).padding(.vertical, 5).frame(minHeight: Theme.button)
@@ -122,7 +124,7 @@ struct NoticeStrip: View {
 
 extension View {
     /// Eigene Kopfzeile der App. Knöpfe in `actions` erscheinen als Symbol mit vorgelesener Bezeichnung.
-    func screen(_ title: String, detail: String = "", leading: Leading = .back, look: ScreenLook = .glass, @ViewBuilder actions: () -> some View = { EmptyView() }) -> some View { modifier(Screen(title: title, detail: detail, leading: leading, look: look, actions: actions())) }
+    func screen(_ title: String, detail: String = "", leading: Leading = .back, look: ScreenLook = .glass, titleLines: Int = 2, @ViewBuilder actions: () -> some View = { EmptyView() }) -> some View { modifier(Screen(title: title, detail: detail, leading: leading, look: look, titleLines: titleLines, actions: actions())) }
 
     /// Suchfeld über einer Liste
     func search(_ text: Binding<String>, prompt: String) -> some View {

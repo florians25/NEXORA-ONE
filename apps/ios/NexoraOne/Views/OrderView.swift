@@ -99,8 +99,8 @@ struct OrderView: View {
             Text([model.workspace?.partner(order.partnerId)?.name, order.site?.name].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: ", ")).font(.nx(.subheadline)).foregroundStyle(Theme.color(0xE6F0FC, dark: 0xDCE8F8))
         }
         .fixedSize(horizontal: false, vertical: true)
-        .padding(.horizontal, 20).padding(.top, 118).padding(.bottom, 52)
-        .frame(maxWidth: .infinity, minHeight: 286, alignment: .topLeading)
+        .padding(.horizontal, 20).padding(.top, 118).padding(.bottom, 61)
+        .frame(maxWidth: .infinity, alignment: .topLeading)
         .background { Rings(right: 60, top: 70) }
         .accessibilityElement(children: .contain)
     }
@@ -208,7 +208,9 @@ struct OrderView: View {
                     MaterialRow(name: m.productName, detail: [m.productNumber, m.kind == "issue_service" ? nil : L("material.kind.\(m.kind)"), m.serial, isOwn(m.locationId) ? L("material.fromVan") : m.location], quantity: "\(Quantity.display(m.quantity)) \(m.unit)")
                 }
                 if order.reservations.isEmpty, order.material.isEmpty { Text(L("order.noMaterial")).foregroundStyle(Theme.muted) }
-                if canBook { Button(L("material.take"), icon: "shippingbox") { sheet = .material }.act() }
+                // Neben „Zurückgeben“ ist auf dem iPhone nur für das kurze Wort Platz
+                let isPair = isOpen(order) && !back.isEmpty
+                if canBook { Button(L(isPair ? "scanner.mode.take" : "material.take"), icon: "shippingbox") { sheet = .material }.act().accessibilityLabel(L("material.take")) }
                 if isOpen(order), !back.isEmpty {
                     ActionMenu(title: L("material.return")) {
                         ForEach(back) { m in Button([m.productName, m.serial].compactMap { $0 }.joined(separator: ", ")) { sheet = .giveBack(m.id) } }

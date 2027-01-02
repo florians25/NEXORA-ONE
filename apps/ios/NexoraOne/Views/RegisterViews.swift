@@ -49,7 +49,7 @@ struct RegisterView: View {
         NavigationStack(path: $path) {
             content
                 .kitStyles()
-                .screen(register?.title ?? L("cash.title"), leading: .none) {
+                .screen(register?.title ?? L("cash.title"), leading: .none, titleLines: 1) {
                     // Am iPad liegt die Taste groß in der Leiste unten
                     if width != .regular, register?.shift != nil { Button(L("cash.lock"), icon: "lock.fill") { lockNow() } }
                     if let register { menu(register) }
