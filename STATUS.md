@@ -110,7 +110,7 @@ Ungeklärt: Der Ablauf „Bericht zusammenstellen, sichern …“ im Controlling
 - S3-Speicher und ClamAV im Dauerbetrieb; zweiter Sicherungsort, Webhook und Totmannschalter bei einem echten Anbieter
 - Passwortwechsel, Firmendaten und Klickweg der Firmenanmeldung **im Browser** (serverseitig getestet)
 - Kamerascan im Browser auf echten Telefonen (getestet mit nachgestellter Kamera in Chromium)
-- Safari, Firefox, Screenreader; echter Prometheus
+- Safari, Screenreader; Abläufe in Firefox (dort bisher nur Tabellenzeilen auf rund 70 Seiten auf abgeschnittenen Text geprüft, 02.01.2027); echter Prometheus
 - iOS-App: Kern unter Linux und macOS getestet, Oberfläche mit Xcode gebaut; Einsatz, Reparatur, Kundeninventur, Geräterücknahme und Lagerinventur im iPhone-Simulator durchgespielt, Werkstatt und Zählung auch ohne Verbindung mit späterer Übertragung, dazu Schnellerfassung, Foto zur Reparatur, Geräteausgabe, Beleg einreichen und Konflikte mit Änderungen aus dem Büro sowie Arbeitszeit, Voranschlag, RMA, Altteile und Geräte am Auftrag (das Verknüpfen der Lieferantengutschrift ist gebaut und im Kern getestet, im Simulator nicht durchgespielt), Rundgang auf dem iPad; Kamera-Scan von Codes und Belegen (Zuschnitt) ungeprüft (Simulator ohne Kamera); nicht signiert, auf keinem Gerät; Mitteilungen nicht mit Apple ([Einzelheiten](docs/module/ios.md))
 
 ## Offen

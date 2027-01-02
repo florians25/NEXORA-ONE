@@ -1054,11 +1054,15 @@ li[data-total]:has(> .sapTntNLITwoClickAreas > a[aria-expanded])::after { top: 0
 .sapMListTblRow > .sapMListTblCell > :is(.sapMText, .sapMObjectIdentifier, .sapMObjStatus.sapMObjStatusLongText) { display: block; }
 .sapMListTblRow > .sapMListTblCell .sapMTextMaxLineWrapper { display: block; }
 .sapMListTblRow > .sapMListTblCell > .sapMLnk { vertical-align: baseline; }
-.sapMListTblRow > .sapMListTblCell .sapMPIValueMin { position: relative; top: 0.25rem; }
+/* Steht die Prozentzahl neben dem Balken, hat der leere Balken keine Schriftlinie: ein Zeichen ohne Breite gibt ihm dieselbe wie dem Text */
+.sapMListTblRow > .sapMListTblCell .sapMPI:not(.sapMPIValueGreaterHalf) .sapMPIBar::before { content: "\200b"; }
 /* Bild, Symbol und Umbruch stehen auf der ersten Zeile, nicht in der Mitte oder unten */
 .sapMListTblRow > .sapMListTblCell .sapMVBox .sapMText:not(.sapMObjectIdentifier *, .salLineSum, .salLineTop > *) { display: block; }
 .sapMListTblRow > .sapMListTblCell .sapMVBox .sapMLnkWrapping { display: block; }
 .sapMListTblRow > .sapMListTblCell .sapMObjectIdentifierText > .sapMText { display: block; }
+.sapMListTblRow > .sapMListTblCell .sapMObjectIdentifierTitle { display: flex; }
+.sapMListTblRow > .sapMListTblCell .sapMObjectIdentifierTitle > * { min-width: 0; }
+.sapMListTblRow > .sapMListTblCell .sapMObjectIdentifierIcons:empty { display: none; }
 /* Symbol neben Text: gemeinsame Grundlinie statt Mitte */
 .sapMListTblRow > .sapMListTblCell > .sapMHBox { align-items: baseline; }
 .sapMListTblRow > .sapMListTblCell .nxBillMain { vertical-align: baseline; }
@@ -1076,10 +1080,23 @@ li[data-total]:has(> .sapTntNLITwoClickAreas > a[aria-expanded])::after { top: 0
 .sapMListTblRow > .sapMListTblCell > .nxBillRow > .sapUiIcon { position: relative; top: 0.125rem; }
 .sapMListTblRow > .sapMListTblCell > .sapMHBox > .sapMFlexItem > .sapUiIcon { position: relative; top: 0.1875rem; }
 
+/* Firefox zählt beim Ausrichten auf die Grundlinie nur die höchste Zelle, nicht ihre Verschiebung nach unten, und schneidet mehrzeiligen Text ab.
+   Neben Schaltflächen, Feldern und Balken bekommen die übrigen Zellen deshalb unten so viel Platz dazu, wie sie nach unten rücken. */
+@supports (-moz-appearance: none) {
+	tbody > .sapMListTblRow > .sapMListTblCell:has(> .sapMHBox) { padding-bottom: 0.625rem; }
+	tbody > .sapMListTblRow > .sapMListTblCell:not(:has(> :is(.sapMBtn, .sapMInputBase, .sapMSlt, .sapMCb, .sapMHBox)))::after { content: ""; display: block; height: 0.375rem; }
+	tbody > .sapMListTblRow:has(> .sapMListTblCell :is(.sapMBtn, .sapMInputBase, .sapMSlt, .sapMCb, .sapMPI)) > .sapMListTblCell:not(:has(> :is(.sapMBtn, .sapMInputBase, .sapMSlt, .sapMCb, .sapMHBox)))::after { height: 0.625rem; }
+}
+/* Nach unten umgebrochene Spalten enden nicht an der Trennlinie */
+.sapMListTblSubRow > .sapMListTblSubRowCell { padding-bottom: 0.625rem; }
+
 /* ── Abstand in Tabellen: nichts klebt an Rand oder Trennlinie ── */
 .sapMListTbl > :is(thead, tbody) > tr > :is(.sapMListTblCell, .sapMListTblHeaderCell) { padding-inline: 0.625rem; }
 .sapMListTbl > :is(thead, tbody) > tr > :is(.sapMListTblCell, .sapMListTblHeaderCell):first-child, .sapMListTbl > :is(thead, tbody) > tr > .sapMListTblHighlightCell:first-child + :is(.sapMListTblCell, .sapMListTblHeaderCell) { padding-inline-start: 1rem; }
 .sapMListTbl > :is(thead, tbody) > tr > :is(.sapMListTblCell, .sapMListTblHeaderCell):last-child { padding-inline-end: 1rem; }
+/* Überschrift und Inhalt einer Spalte beginnen an derselben Stelle */
+.sapMListTbl > thead > tr > .sapMListTblHeaderCell > .sapMColumnHeader { padding-inline: 0.625rem; }
+.sapMListTbl > thead > tr > .sapMTableTH:first-child:not(.sapMListTblHeaderCell) + .sapMListTblHeaderCell > .sapMColumnHeader { padding-inline-start: 0.5rem; }
 .erpPage .salLines .sapMListTblRow > .sapMListTblCell { padding-block: 0.375rem; }
 /* Dateien: Vorschau und Name stehen mittig auf einer Höhe */
 .nxFileView { display: flex; align-items: center; }
