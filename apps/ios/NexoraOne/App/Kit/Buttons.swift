@@ -72,7 +72,8 @@ struct RowStyle: ButtonStyle {
         }
         .foregroundStyle(Theme.ink)
         .frame(minHeight: 28)
-        .contentShape(Rectangle())
+        // Die ganze Zeile samt Rand nimmt den Tipper an
+        .contentShape(Rectangle().inset(by: -11))
         .background { if configuration.isPressed { Theme.accent.opacity(0.1).padding(.horizontal, -16).padding(.vertical, -11) } }
     }
 }

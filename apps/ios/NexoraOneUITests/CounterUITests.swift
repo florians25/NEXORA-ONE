@@ -78,6 +78,8 @@ import XCTest
         let cable = fragment("Patchkabel", in: app)
         XCTAssertTrue(cable.waitForExistence(timeout: 20))
         cable.tap()
+        // Das Blatt rückt noch, während die Tastatur wegfährt
+        if !text("Gesamtbetrag", in: app).waitForExistence(timeout: 10), cable.exists, cable.isHittable { print("Artikel: zweiter Tipper nötig"); cable.tap() }
         // Bar gibt es hier nicht; dafür ist die Kasse da
         reach(text("Barverkäufe gehören in die Kasse", in: app), in: app)
         XCTAssertFalse(app.buttons["Bar"].exists)
