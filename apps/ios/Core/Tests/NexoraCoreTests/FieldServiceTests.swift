@@ -89,6 +89,7 @@ import Testing
         let fake = FakeServer { _ in ok(["SalesPrice": "189.0000", "WarrantyMonths": 24]) }
         #expect(try await client(fake).productTerms("p") == ProductTerms(salesPrice: "189.0000", warrantyMonths: 24))
         #expect(await fake.requests[0].url.path == "/odata/v4/Products(p)")
+        #expect(await fake.requests[0].headers["accept"]?.contains("IEEE754Compatible=true") == true)
     }
 
     @Test func kundenakte() async throws {

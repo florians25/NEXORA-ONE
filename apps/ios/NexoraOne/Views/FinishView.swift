@@ -33,7 +33,7 @@ struct FinishView: View {
                     Card { ForEach(Array(facts(order).enumerated()), id: \.offset) { _, fact in LabeledContent(fact.name, value: fact.value) } }
                     Card {
                         if isDone { Text(order.workSummary) }
-                        else { TextField(L("finish.summaryHint"), text: $summary, axis: .vertical).lineLimit(3...12).focused($isWriting).accessibilityLabel(L("order.workSummary")) }
+                        else { TextField(L("finish.summaryHint"), text: $summary, axis: .vertical).textFieldStyle(.plain).lineLimit(3...12).focused($isWriting).accessibilityLabel(L("order.workSummary")) }
                     } header: { Text(L("order.workSummary")) } footer: { Text(L("order.workSummaryHint")) }
                     VStack(alignment: .leading, spacing: 8) {
                         SectionTitle { Text(L("report.signature")) }

@@ -122,7 +122,8 @@ struct RootView: View {
         .toolbar(.hidden, for: .tabBar)
     }
     private func area(_ id: Tab, @ViewBuilder _ content: () -> some View) -> some View {
-        NavigationStack { content().navigationDestination(item: route(id)) { RouteView(route: $0) } }.toolbar(.hidden, for: .tabBar).id(visits[id] ?? 0).tag(id)
+        // „Von vorn“ erneuert nur den Inhalt, der Reiter selbst bleibt derselbe
+        ZStack { NavigationStack { content().navigationDestination(item: route(id)) { RouteView(route: $0) } }.toolbar(.hidden, for: .tabBar).id(visits[id] ?? 0) }.toolbar(.hidden, for: .tabBar).tag(id)
     }
 
     /// iPhone: schwebende Leiste mit vier Bereichen, daneben der Knopf zum Scannen

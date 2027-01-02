@@ -104,7 +104,11 @@ public struct APIClient: Sendable {
     }
 
     /// Verkaufspreis ohne Steuer und Garantie laut Artikelstamm; verlangt `product.read`
-    public func productTerms(_ id: ObjectID) async throws -> ProductTerms { try await entity(ProductTerms.self, "Products", id, ["$select": "SalesPrice,WarrantyMonths"]) }
+    public func productTerms(_ id: ObjectID) async throws -> ProductTerms {
+        // Ohne diese Angabe schickt OData Beträge als Gleitkommazahl
+        let response = try await checked("GET", "/odata/v4/Products(\(id))", query: ["$select": "SalesPrice,WarrantyMonths"], headers: ["accept": "application/json;IEEE754Compatible=true"])
+        return try decoded(response, Self.odataDecoder())
+    }
 
     /// Entwurf des Leistungsnachweises, solange nichts festgeschrieben ist
     public func reportPreview(order: ObjectID) async throws -> Data { try await pdf("/api/v1/service-orders/\(order)/report-preview") }
