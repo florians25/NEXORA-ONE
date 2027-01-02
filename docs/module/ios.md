@@ -160,14 +160,16 @@ Glasflächen schweben über dem Inhalt, Inhalte stehen auf weißen Karten ([ADR 
 
 ## Geprüft
 
+Stand 02.01.2027, Commit `53fcd68`: alle zehn Jobs in [Lauf 53272231228](https://github.com/florians25/nexora-one/actions/runs/53272231228) bestanden (iPhone und iPad mit iOS 26, iPad in dunkler Darstellung, iPhone mit iOS 18). Nur Simulator, kein Gerät.
+
 | Prüfung | Ergebnis |
 | --- | --- |
 | `apps/api/test/mobile.test.ts` | 18 Tests: Belege einreichen, Reparatur und Lagerzählung über die Warteschlange, Bestand ohne Preise, Wiederholung und Gleichzeitigkeit, Konflikte, Rechte, Mandanten, Einsatz bis zur Unterschrift, Offline-Zeiten, Fotos, Mitteilungen mit Prüfung der Signatur |
 | `apps/api/test/mobile-desk.test.ts` | 4 Tests: Stempel mit Uhrzeit des Geräts, Grenzen und Rechte, Gerät am Auftrag, RMA-Schritte |
 | `apps/api/test/counter-sale.test.ts` | 9 Tests: kein Bargeld, Vorschau, einmaliger Lagerabgang bei Wiederholung und Gleichzeitigkeit, Rechte und Mandant, Entwurf ohne Freigabe, Grenze von 250 €, Anliegen eines neuen Kunden |
-| `apps/ios/Core` unter Linux | 93 Tests, davon 13 gegen das laufende API mit Beispieldaten: Laden von der Kundensuche bis zum Verkauf mit verlorener Antwort, Reparatur ohne Netz von der Annahme bis zur Übergabe mit verlorenen Antworten, Statusregeln in 480 Lagen gleich wie auf dem Server, Inventur beim Kunden, Lagerinventur mit Umlagerung, ein Einsatz ohne Netz, bei dem jede Antwort einmal verloren geht, Konflikt zweier Geräte, mehrere eigene Eingaben neben fremden Änderungen, gleichzeitige Erneuerung, Abrufe |
+| `apps/ios/Core` unter Linux | 148 Tests, davon ein Teil gegen das laufende API mit Beispieldaten: Laden von der Kundensuche bis zum Verkauf mit verlorener Antwort, Reparatur ohne Netz von der Annahme bis zur Übergabe mit verlorenen Antworten, Statusregeln in 480 Lagen gleich wie auf dem Server, Inventur beim Kunden, Lagerinventur mit Umlagerung, ein Einsatz ohne Netz, bei dem jede Antwort einmal verloren geht, Konflikt zweier Geräte, mehrere eigene Eingaben neben fremden Änderungen, gleichzeitige Erneuerung, Abrufe |
 | Oberfläche im Simulator | `DayUITests`: Tag mit drei Einsätzen, Karte an und aus, Material über den Scanner, Abschluss mit Unterschrift; `JourneyUITests`: ein Einsatz gegen den echten Server mit Beispieldaten, von der Anmeldung über Timer, Checkliste, Materialbuchung, Foto und Abschluss bis zu Unterschrift und Abmeldung; `ShopUITests`: Reparatur vom Code bis zum Bericht, Serien-Scan, Inventur mit Protokoll, Rücknahme eines Geräts, Lagerinventur, Umlagern, große Schrift; `OfflineUITests`: ohne Verbindung Befund, Freigabelimit, Teileentnahme, Geräteannahme und Zählung, danach Neustart mit Verbindung und vollständige Übertragung; `CaptureUITests`: Schnellerfassung von Kunde, Ticket, Auftrag und Gerät samt abgelehnter Eingabe, Foto zur Reparatur mit Freigabe für das Portal, Ausgabe eines Geräts mit Protokoll, Beleg einreichen, zwei Konflikte mit einer Änderung aus dem Büro; `PickingUITests`: Kommissionierung vom Auftrag bis zur Unterschrift und ohne Netz; `TourUITests`: Rundgang auf dem iPad in dunkler Darstellung; dazu Anmeldeseite mit Apples Prüfung der Bedienungshilfen und 5 Tests der Plattform (Schlüsselbund, Fotos, Unterschrift) |
-| `scripts/check.py` | Projektdatei, Verweise, Schema, plist, Symbol, Begründungen, 1400 Texte in beiden Sprachen, Symbole vorhanden, keine Standardelemente außerhalb von `App/Kit` |
+| `scripts/check.py` | Projektdatei, Verweise, Schema, plist, Symbol, Begründungen, 1708 Texte in beiden Sprachen, Symbole vorhanden, keine Standardelemente außerhalb von `App/Kit` |
 | Projektdatei | zusätzlich mit der Bibliothek `xcodeproj` geöffnet: drei Ziele, Paket und Konfigurationen aufgelöst |
 
 ## Offen
