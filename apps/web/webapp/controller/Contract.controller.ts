@@ -49,7 +49,7 @@ export default class Contract extends ContractBase {
 		});
 	}
 	private async addSections() {
-		this.work = new WorkPage(this, "contract", ["termCard", "moneyCard", "detailCard"], [this.invoice.step()]);
+		this.work = new WorkPage(this, "contract", ["customerCard", "termCard", "moneyCard", "detailCard"], [this.invoice.step()]);
 		await this.work.fill([
 			["contract.read", "ContractItems", "itemHost"], ["contract.read", "ContractBilling", "billingHost"], ["contract.internal", "ContractCosts", "billingHost"],
 			["contract.read", "ContractAccounts", "serviceHost"], ["contract.read", "ContractService", "serviceHost"]
@@ -62,7 +62,7 @@ export default class Contract extends ContractBase {
 	private async load() {
 		const id = this.contractId;
 		if (!/^[0-9a-f-]{36}$/i.test(id)) { this.json("c").setData({ state: "missing" }); return; }
-		const expand = ["Partner($select=Name)", "Coverages($expand=ActivityType($select=Name),Account($select=Name))", ...(this.may("ticket.internal") ? ["Owner($select=DisplayName)"] : []), ...(this.may("ci.read") ? ["Assets($expand=Ci($select=Name,Number,Type))"] : [])].join(",");
+		const expand = ["Partner($select=Name,Number,CustomerNumber,Phone,Email)", "Coverages($expand=ActivityType($select=Name),Account($select=Name))", ...(this.may("ticket.internal") ? ["Owner($select=DisplayName)"] : []), ...(this.may("ci.read") ? ["Assets($expand=Ci($select=Name,Number,Type))"] : [])].join(",");
 		try {
 			const [head, k, open, sla] = await Promise.all([
 				read<ContractHead>(`${O}/Contracts(${id})?$expand=${expand}`), request<ContractOverview>("GET", `${R}/contracts/${id}/overview`), request<List<{ settlement: string; kind: string }>>("GET", `${R}/contracts/${id}/preview`),

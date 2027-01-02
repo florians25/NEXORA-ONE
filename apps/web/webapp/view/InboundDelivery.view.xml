@@ -29,13 +29,28 @@
 					<VBox id="supplierCard" renderType="Bare" class="nxCard"><Title text="{i18n>pur.supplier}" level="H3"/>
 						<Link text="{d>/supplierName}" emphasized="true" press=".onSupplier"/>
 						<form:SimpleForm layout="ResponsiveGridLayout" labelSpanXL="6" labelSpanL="6" labelSpanM="6" labelSpanS="6" columnsXL="1" columnsL="1" columnsM="1" backgroundDesign="Transparent" ariaLabelledBy="title">
-							<Label text="{i18n>pur.supplierNote}"/><Text text="{= ${d>/supplierNote} || '–' }"/>
+							<Label text="{i18n>pur.supplierNo}"/><Text text="{= ${d>/supplierNumber} || '–' }"/>
+							<Label text="{i18n>address}"/><Text text="{= ${d>/supplierAddress} || '–' }" renderWhitespace="true"/>
+							<Label text="{i18n>phone}" visible="{= !!${d>/supplierPhone} }"/><Link text="{d>/supplierPhone}" href="tel:{d>/supplierPhone}" visible="{= !!${d>/supplierPhone} }"/>
+							<Label text="{i18n>email}" visible="{= !!${d>/supplierMail} }"/><Link text="{d>/supplierMail}" href="mailto:{d>/supplierMail}" wrapping="true" visible="{= !!${d>/supplierMail} }"/>
 							<Label text="{i18n>pur.notice.origin}" visible="{= !!${d>/reported} }"/><Text text="{i18n>pur.notice.reported}" visible="{= !!${d>/reported} }"/>
+						</form:SimpleForm>
+					</VBox>
+					<VBox id="orderCard" renderType="Bare" class="nxCard"><Title text="{i18n>pur.order}" level="H3"/>
+						<form:SimpleForm layout="ResponsiveGridLayout" labelSpanXL="6" labelSpanL="6" labelSpanM="6" labelSpanS="6" columnsXL="1" columnsL="1" columnsM="1" backgroundDesign="Transparent" ariaLabelledBy="title">
+							<Label text="{i18n>pur.order}"/><Link text="{d>/orderNumber}" press=".onOrder"/>
+							<Label text="{i18n>pur.orderDate}"/><Text text="{path: 'd>/orderDate', formatter: '.of.day'}"/>
+							<Label text="{i18n>pur.orderedBy}"/><Text text="{= ${d>/orderedBy} || '–' }"/>
+							<Label text="{i18n>pur.confirmationNumber}"/><Text text="{= ${d>/confirmationNumber} || '–' }"/>
+							<Label text="{i18n>pur.purpose}"/><Text text="{= ${d>/reference} || ${i18n>pur.purpose.stock} }"/>
 						</form:SimpleForm>
 					</VBox>
 					<VBox id="infoCard" renderType="Bare" class="nxCard"><Title text="{i18n>mb.info}" level="H3"/>
 						<form:SimpleForm layout="ResponsiveGridLayout" labelSpanXL="6" labelSpanL="6" labelSpanM="6" labelSpanS="6" columnsXL="1" columnsL="1" columnsM="1" backgroundDesign="Transparent" ariaLabelledBy="title">
 							<Label text="{i18n>pur.expectedOn}"/><Text text="{path: 'd>/expectedOn', formatter: '.of.day'}"/>
+							<Label text="{i18n>pur.supplierNote}"/><Text text="{= ${d>/supplierNote} || '–' }"/>
+							<Label text="{i18n>pur.carrier}"/><Text text="{= ${d>/carrier} || '–' }"/>
+							<Label text="{i18n>pur.trackingNumber}"/><Text text="{= ${d>/trackingNumber} || '–' }"/>
 							<Label text="{i18n>pur.packages}" visible="{= !!${d>/packages} }"/><Text text="{d>/packages}" visible="{= !!${d>/packages} }"/>
 							<Label text="{i18n>pur.by}"/><Text text="{d>/createdBy}, {path: 'd>/createdAt', formatter: '.formatter.dateTime'}"/>
 							<Label text="{i18n>pur.remark}"/><Text text="{= ${d>/note} || '–' }" renderWhitespace="true"/>
@@ -44,16 +59,19 @@
 				</VBox></VBox>
 
 <VBox renderType="Bare" class="nxStack" id="tab-items">
-				<VBox renderType="Bare" class="nxStack"><Table id="items" autoPopinMode="true" contextualWidth="Auto" noDataText="{i18n>pur.noLines}" items="{path: 'd>/items', templateShareable: false}">
-					<headerToolbar><OverflowToolbar><Title text="{i18n>positions}" level="H2"/><ToolbarSpacer/></OverflowToolbar></headerToolbar>
-					<columns><Column importance="High"><Text text="{i18n>pur.product}"/></Column><Column importance="High" width="8rem" hAlign="End"><Text text="{i18n>pur.inbound.quantity}"/></Column><Column importance="Medium" width="6.5rem" hAlign="End"><Text text="{i18n>pur.ordered}"/></Column><Column importance="Medium" width="6.5rem" hAlign="End"><Text text="{i18n>pur.receivedShare}"/></Column><Column importance="Medium" width="6rem" hAlign="End"><Text text="{i18n>pur.openQuantity}"/></Column><Column importance="Medium" width="9rem"><Text text="{i18n>pur.salesOrder}"/></Column></columns>
-					<items><ColumnListItem>
-						<ObjectIdentifier title="{d>position}. {d>name}" titleActive="{= !!${d>productId} }" titlePress=".onProduct" text="{= ${d>productNumber} || ${d>supplierNumber} || '' }"/>
-						<ObjectNumber number="{path: 'd>quantity', formatter: '.sf.quantity'}" unit="{d>unit}" emphasized="false"/>
+				<VBox renderType="Bare" class="nxStack"><Table id="items" class="salLines" noDataText="{i18n>pur.noLines}" ariaLabelledBy="itemsTitle" items="{path: 'd>/items', templateShareable: false}">
+					<headerToolbar><OverflowToolbar><Title id="itemsTitle" text="{i18n>positions} ({= ${d>/items/length} || 0 })" level="H2"/><ToolbarSpacer/></OverflowToolbar></headerToolbar>
+					<columns><Column width="3.25rem" minScreenWidth="Tablet"><Text text="{i18n>sal.no}"/></Column><Column width="7.5rem" minScreenWidth="Tablet"><Text text="{i18n>art.number}"/></Column><Column><Text text="{i18n>pur.product}"/></Column><Column width="9rem" minScreenWidth="1700px"><Text text="{i18n>pur.purpose}"/></Column><Column width="8rem" hAlign="End"><Text text="{i18n>pur.announcedShort}"/></Column><Column width="6rem" hAlign="End" minScreenWidth="Tablet"><Text text="{i18n>pur.ordered}"/></Column><Column width="6rem" hAlign="End" minScreenWidth="Tablet"><Text text="{i18n>pur.received}"/></Column><Column width="5rem" hAlign="End" minScreenWidth="Tablet"><Text text="{i18n>pur.openQuantity}"/></Column><Column width="6.5rem" minScreenWidth="Desktop"><Text text="{i18n>pur.place}"/></Column></columns>
+					<items><ColumnListItem vAlign="Middle">
+						<Text class="salNo" text="{d>position}"/>
+						<Text text="{= ${d>productNumber} || '–' }" wrapping="false"/>
+						<VBox renderType="Bare" class="salLine"><HBox renderType="Bare" class="salLineTop"><Link text="{d>name}" emphasized="true" press=".onProduct" visible="{= !!${d>productId} }"/><Text class="salStrong" text="{d>name}" visible="{= !${d>productId} }"/><Text class="nxMuted" text="{d>info}" visible="{= !!${d>info} }"/></HBox></VBox>
+						<Link text="{= ${d>salesNumber} || ${d>reference} || ${i18n>pur.purpose.stock} }" enabled="{= !!${d>salesDocumentId} }" press=".onLink" app:type="sales_document" app:id="{d>salesDocumentId}"/>
+						<Text class="salStrong" text="{parts: ['d>quantity', 'd>unit'], formatter: '.sf.amount'}" wrapping="false"/>
 						<Text text="{path: 'd>ordered', formatter: '.sf.quantity'}"/>
 						<Text text="{path: 'd>received', formatter: '.sf.quantity'}"/>
 						<Text text="{path: 'd>open', formatter: '.sf.quantity'}"/>
-						<Link text="{= ${d>salesNumber} || '–' }" enabled="{= !!${d>salesDocumentId} }" press=".onLink" app:type="sales_document" app:id="{d>salesDocumentId}"/>
+						<Text text="{= ${d>location} || '–' }"/>
 					</ColumnListItem></items>
 				</Table></VBox>
 						</VBox></IconTabFilter>

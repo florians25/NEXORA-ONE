@@ -81,10 +81,10 @@ async function card(app: App, id: string): Promise<void> {
 /** Unter dem Bon oder nach dem Schnitt als eigener Zettel; gilt je Kasse */
 async function placing(app: App) {
   const list = await app.run(() => app.api.get<{ value: { id: string; code: string; name: string; active: boolean; couponCut: boolean; version: number }[] }>(`${C}/registers`)), all = list?.value.filter((r) => r.active) ?? [];
-  const r = all.length < 2 ? all[0] : await app.choose("Kasse", all.map((x) => ({ label: `${x.code}  ${x.name}`, hint: x.couponCut ? "einzelner Zettel" : "unter dem Bon", value: x })));
+  const r = all.length < 2 ? all[0] : await app.choose("Kasse", all.map((x) => ({ label: `${x.code}  ${x.name}`, hint: x.couponCut ? "einzelner Zettel" : "am Bon", value: x })));
   if (!r) return;
-  const cut = await app.choose(`Coupons an Kasse ${r.code}`, [{ label: "Direkt unter dem Bon", value: "no" }, { label: "Einzelner Zettel, Schnitt nach dem Bon", value: "yes" }], `Jetzt: ${r.couponCut ? "einzelner Zettel" : "unter dem Bon"}`);
-  if (cut) await app.run(() => app.api.call("PATCH", `${C}/registers/${r.id}`, { couponCut: cut === "yes" }, ifMatch(r.version)), cut === "yes" ? "Coupons kommen als einzelner Zettel." : "Coupons stehen unter dem Bon.");
+  const cut = await app.choose(`Coupons an Kasse ${r.code}`, [{ label: "Am Bon, direkt darunter", value: "no" }, { label: "Einzelner Zettel, Schnitt nach dem Bon", value: "yes" }], `Jetzt: ${r.couponCut ? "einzelner Zettel" : "am Bon"}`);
+  if (cut) await app.run(() => app.api.call("PATCH", `${C}/registers/${r.id}`, { couponCut: cut === "yes" }, ifMatch(r.version)), cut === "yes" ? "Coupons kommen als einzelner Zettel." : "Coupons werden am Bon gedruckt.");
 }
 export async function coupons(app: App, q = ""): Promise<void> {
   await openList<Coupon>(app, {
@@ -96,7 +96,7 @@ export async function coupons(app: App, q = ""): Promise<void> {
       if (!groups) return;
       const made = await app.form("Coupon oder Werbetext", formOf(groups), (x) => app.api.call<Coupon>("POST", P, bodyOf(x)), "Anlegen");
       if (made) { await card(app, made.id); await view.load(app, true); }
-    } }, { key: "f8", label: "Unter Bon / einzeln", free: true, run: () => placing(app) }] : [],
+    } }, { key: "f8", label: "Druck am Bon/einzeln", free: true, run: () => placing(app) }] : [],
   });
 }
 /** Am Tresen: Was ist dieser Coupon wert, gilt er noch? */

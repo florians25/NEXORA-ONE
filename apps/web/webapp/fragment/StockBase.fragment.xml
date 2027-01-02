@@ -1,0 +1,18 @@
+<core:FragmentDefinition xmlns="sap.m" xmlns:nx="nexora.web.control" xmlns:core="sap.ui.core">
+	<nx:FormPage id="stockBase" title="{i18n>pur.base.title}">
+		<nx:content><VBox renderType="Bare" class="nxStack sapUiSmallMargin">
+			<Text text="{i18n>pur.base.hint}"/>
+			<VBox renderType="Bare"><Label text="{i18n>pur.place}" labelFor="basePlace"/><Select id="basePlace" width="100%" selectedKey="{base>/locationId}" items="{path: 'base>/locations', templateShareable: false}"><core:Item key="{base>key}" text="{base>text}"/></Select></VBox>
+			<Table id="baseTiers" autoPopinMode="true" ariaLabelledBy="baseTitle" items="{path: 'base>/tiers', templateShareable: false}">
+				<headerToolbar><Toolbar><Title id="baseTitle" text="{i18n>pur.base.tiers}" level="H3"/></Toolbar></headerToolbar>
+				<columns><Column importance="High"><Text text="{i18n>pur.base.tier}"/></Column><Column importance="High" width="7rem" hAlign="End"><Text text="{i18n>pur.base.count}"/></Column><Column importance="Medium" width="11rem" hAlign="End" visible="{base>/hasCost}"><Text text="{i18n>pur.base.cost}"/></Column><Column importance="High" width="9rem" hAlign="End"><Text id="baseQuantityLabel" text="{i18n>pur.base.quantity}"/></Column></columns>
+				<items><ColumnListItem vAlign="Middle"><Text text="{base>name}"/><Text text="{base>products}" textAlign="End"/><Text text="{path: 'base>cost', formatter: '.sf.price'}" textAlign="End"/><Input value="{base>quantity}" textAlign="End" ariaLabelledBy="baseQuantityLabel"/></ColumnListItem></items>
+			</Table>
+			<MessageStrip type="Information" showIcon="true" text="{base>/trackedText}" visible="{= !!${base>/trackedText} }"/>
+			<MessageStrip type="Warning" showIcon="true" text="{i18n>pur.base.warning}"/>
+			<Text text="{base>/progress}" visible="{= !!${base>/progress} }"/>
+		</VBox></nx:content>
+		<nx:beginButton><Button id="runBase" type="Emphasized" text="{i18n>pur.base.run}" enabled="{= ${base>/count} > 0 &amp;&amp; !${base>/progress} }" press=".onBaseRun"/></nx:beginButton>
+		<nx:endButton><Button text="{i18n>cancel}" press=".onCloseDialog"/></nx:endButton>
+	</nx:FormPage>
+</core:FragmentDefinition>

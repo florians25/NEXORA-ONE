@@ -33037,6 +33037,93 @@
         }
       }
     },
+    "/api/v1/stock/base-stock": {
+      "get": {
+        "summary": "Vorschlag für den Grundbestand: Artikel ohne jede Lagerbewegung, nach Preis gestaffelt",
+        "tags": [
+          "stock"
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      },
+      "post": {
+        "summary": "Grundbestand für Artikel ohne jede Lagerbewegung buchen, je Aufruf höchstens 500 Artikel auf einem Beleg; remaining nennt den Rest",
+        "tags": [
+          "stock"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "operationId",
+                  "locationId",
+                  "quantities"
+                ],
+                "properties": {
+                  "operationId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "locationId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "quantities": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "minProperties": 1,
+                    "properties": {
+                      "small": {
+                        "type": "string",
+                        "pattern": "^\\d{1,11}(\\.\\d{1,3})?$",
+                        "description": "Menge als Zeichenkette, bis zu drei Nachkommastellen"
+                      },
+                      "to15": {
+                        "type": "string",
+                        "pattern": "^\\d{1,11}(\\.\\d{1,3})?$",
+                        "description": "Menge als Zeichenkette, bis zu drei Nachkommastellen"
+                      },
+                      "to50": {
+                        "type": "string",
+                        "pattern": "^\\d{1,11}(\\.\\d{1,3})?$",
+                        "description": "Menge als Zeichenkette, bis zu drei Nachkommastellen"
+                      },
+                      "to150": {
+                        "type": "string",
+                        "pattern": "^\\d{1,11}(\\.\\d{1,3})?$",
+                        "description": "Menge als Zeichenkette, bis zu drei Nachkommastellen"
+                      },
+                      "to500": {
+                        "type": "string",
+                        "pattern": "^\\d{1,11}(\\.\\d{1,3})?$",
+                        "description": "Menge als Zeichenkette, bis zu drei Nachkommastellen"
+                      },
+                      "over": {
+                        "type": "string",
+                        "pattern": "^\\d{1,11}(\\.\\d{1,3})?$",
+                        "description": "Menge als Zeichenkette, bis zu drei Nachkommastellen"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
     "/api/v1/stock/movements/{id}/reverse": {
       "post": {
         "summary": "Bewegung eines Lagerbelegs durch eine Gegenbewegung zurücknehmen",
@@ -35609,7 +35696,7 @@
     },
     "/api/v1/purchase/inbound/{id}": {
       "get": {
-        "summary": "Anlieferung mit Positionen und den übrigen Anlieferungen der Bestellung, ohne Preise",
+        "summary": "Anlieferung mit Angaben zu Lieferant und Bestellung, Positionen und den übrigen Anlieferungen, ohne Preise",
         "tags": [
           "purchasing"
         ],
@@ -50631,7 +50718,7 @@
             "in": "query",
             "name": "locationId",
             "required": false,
-            "description": "Anfangsbestände neuer Artikel auf diesen Lagerort buchen"
+            "description": "Anfangsbestände auf diesen Lagerort buchen; nur für Artikel ohne jede Lagerbewegung"
           }
         ],
         "responses": {
@@ -56722,6 +56809,19 @@
             "in": "query",
             "name": "dryRun",
             "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ]
+            },
+            "in": "query",
+            "name": "complete",
+            "required": false,
+            "description": "leere Felder und fehlende Anschrift vorhandener Geschäftspartner ergänzen; auch der Kurzname findet sie"
           },
           {
             "schema": {

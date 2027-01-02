@@ -144,7 +144,8 @@ describe("Anwendung aufnehmen, Zustand und feste Adresse", () => {
     s = await shop();
     expect([s.page.overall, s.k.state, s.page.summary.affected]).toEqual(["partial", "partial", 1]);
     // Gründe, Ziele und Namen der Prüfungen bleiben intern
-    expect(JSON.stringify(s.page)).not.toMatch(/503|127\.0\.0\.1|Shop: /);
+    // Zufällige Kennungen und Uhrzeiten können die Ziffern 503 enthalten
+    expect(JSON.stringify(s.page).replace(/[0-9a-f]{8}-[0-9a-f-]{27}|\d{4}-\d\d-\d\dT[\d:.]+Z/g, "")).not.toMatch(/503|127\.0\.0\.1|Shop: /);
     const badge = await visit(`${MAIN}/badge.svg`);
     expect([badge.status, String(badge.body)]).toEqual([200, expect.stringContaining("Teilausfall")]);
 

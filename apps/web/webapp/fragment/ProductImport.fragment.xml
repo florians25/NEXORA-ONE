@@ -3,12 +3,13 @@
 		<nx:content><VBox renderType="Bare" class="nxStack sapUiSmallMargin">
 			<Text text="{i18n>sal.import.hint}"/>
 			<u:FileUploader id="importFile" fileType="csv,txt" sameFilenameAllowed="true" placeholder="{i18n>import.browse}" width="100%" change=".onImportFile"/>
+			<MessageStrip type="Information" showIcon="true" text="{i18n>sal.import.repeat}" visible="{import>/repeat}"/>
 			<Title text="{import>/summary}" level="H3" wrapping="true" visible="{= !!${import>/summary} }"/>
 			<MessageStrip type="Warning" showIcon="true" text="{import>/unknown}" visible="{= !!${import>/unknown} }"/>
 			<Text text="{import>/groups}" visible="{= !!${import>/groups} }"/>
 			<Text text="{import>/suppliers}" visible="{= !!${import>/suppliers} }"/>
 			<CheckBox text="{i18n>sal.import.createSuppliers}" selected="{import>/createSuppliers}" select=".onImportCheck" visible="{import>/hasSuppliers}"/>
-			<VBox renderType="Bare" visible="{import>/hasOpening}"><Label text="{i18n>sal.import.stock}" labelFor="importStock"/><Select id="importStock" items="{path: 'import>/locations', templateShareable: false}" selectedKey="{import>/locationId}" width="100%"><core:Item key="{import>key}" text="{import>text}"/></Select></VBox>
+			<VBox renderType="Bare" visible="{import>/hasOpening}"><Label text="{i18n>sal.import.stock}" labelFor="importStock"/><Select id="importStock" change=".onImportCheck" items="{path: 'import>/locations', templateShareable: false}" selectedKey="{import>/locationId}" width="100%"><core:Item key="{import>key}" text="{import>text}"/></Select><Text text="{import>/openings}" visible="{= !!${import>/openings} }"/></VBox>
 			<CheckBox text="{i18n>sal.import.skipErrors}" selected="{import>/skipErrors}" select=".onImportSkip" visible="{= ${import>/errors} > 0 }"/>
 			<CheckBox text="{i18n>import.onlyProblems}" selected="{import>/onlyProblems}" select=".onImportOptions" visible="{= !!${import>/report} }"/>
 			<Table id="importRows" items="{path: 'import>/rows', templateShareable: false}" visible="{= !!${import>/report} }" growing="true" growingThreshold="50" noDataText="{i18n>import.noRows}">

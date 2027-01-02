@@ -56,11 +56,15 @@
 <IconTabFilter key="data" text="{i18n>tab.data}"><VBox renderType="Bare" class="erpHead"><Title text="{i18n>erp.head}" level="H2" class="erpHeadBar"/><VBox id="side" renderType="Bare" class="nxStack nxWorkSide nxData">
 					<VBox id="customerCard" renderType="Bare" class="nxCard"><Title text="{i18n>customer}" level="H3"/>
 						<form:SimpleForm layout="ResponsiveGridLayout" labelSpanXL="5" labelSpanL="5" labelSpanM="5" labelSpanS="5" columnsXL="1" columnsL="1" columnsM="1" backgroundDesign="Transparent" ariaLabelledBy="title">
-							<Label text="{i18n>rep.partnerNumber}"/><Text text="{= ${o>/partner/number} || '–' }"/>
+							<Label text="{i18n>rep.partnerNumber}"/><Text text="{= ${o>/partner/customerNumber} || ${o>/partner/number} || '–' }"/>
 							<Label text="{i18n>customer}"/><Link text="{o>/partner/name}" emphasized="true" press=".onOpenPartner" enabled="{= !!${session>/can/partner_read} }"/>
+							<Label text="{i18n>address}" visible="{= !!${o>/partner/address} }"/><Text text="{o>/partner/address}" visible="{= !!${o>/partner/address} }"/>
+							<Label text="{i18n>phone}" visible="{= !!${o>/partner/phone} }"/><Link text="{o>/partner/phone}" href="tel:{o>/partner/phone}" visible="{= !!${o>/partner/phone} }"/>
+							<Label text="{i18n>col.vat_id}" visible="{= !!${o>/partner/vatId} }"/><Text text="{o>/partner/vatId}" visible="{= !!${o>/partner/vatId} }"/>
 							<Label text="{i18n>contact}"/><Text text="{= ${o>/contact/name} || '–' }"/>
-							<Label text="{i18n>email}" visible="{= !!${o>/contact/email} }"/><Link text="{o>/contact/email}" href="mailto:{o>/contact/email}" visible="{= !!${o>/contact/email} }"/>
-							<Label text="{i18n>sal.deliverySite}"/><Text text="{= ${o>/site/name} || '–' }"/>
+							<Label text="{i18n>sal.contactPhone}" visible="{= !!${o>/contact/phone} }"/><Link text="{o>/contact/phone}" href="tel:{o>/contact/phone}" visible="{= !!${o>/contact/phone} }"/>
+							<Label text="{i18n>email}" visible="{= !!${o>/contact/email} || !!${o>/partner/email} }"/><Link text="{= ${o>/contact/email} || ${o>/partner/email} }" href="mailto:{= ${o>/contact/email} || ${o>/partner/email} }" wrapping="true" visible="{= !!${o>/contact/email} || !!${o>/partner/email} }"/>
+							<Label text="{i18n>sal.deliverySite}"/><Text text="{= ${o>/site/name} ? ${o>/site/name} + ( ${o>/site/address} ? ', ' + ${o>/site/address} : '' ) : '–' }"/>
 						</form:SimpleForm>
 					</VBox>
 					<VBox id="moneyCard" renderType="Bare" class="nxCard erpValues"><Title text="{i18n>mb.sums}" level="H3"/>
@@ -68,6 +72,8 @@
 							<Label text="{i18n>erp.currency}"/><Text text="EUR"/>
 							<Label text="{i18n>sal.net}"/><Text text="{path: 'l>/totals/net', formatter: '.sf.money'}"/>
 							<Label text="{i18n>sal.gross}"/><Text text="{path: 'l>/totals/gross', formatter: '.sf.money'}"/>
+							<Label text="{i18n>sal.discount}" visible="{= !!${o>/discountPercent} &amp;&amp; +${o>/discountPercent} > 0 }"/><Text text="{path: 'o>/discountPercent', formatter: '.sf.percent'}" visible="{= !!${o>/discountPercent} &amp;&amp; +${o>/discountPercent} > 0 }"/>
+							<Label text="{i18n>sal.openBilling}" visible="{= !${o>/isQuote} &amp;&amp; !!${o>/openText} }"/><Text text="{o>/openText}" visible="{= !${o>/isQuote} &amp;&amp; !!${o>/openText} }"/>
 							<Label text="{i18n>sal.margin}" visible="{= !!${o>/internal} }"/><ObjectStatus visible="{= !!${o>/internal} }" text="{path: 'l>/totals/margin', formatter: '.sf.money'} ({path: 'l>/totals/marginPercent', formatter: '.sf.percent'})" state="{path: 'l>/totals/margin', formatter: '.sf.marginState'}"/>
 						</form:SimpleForm>
 						<Text class="nxMuted" text="{i18n>sal.marginIncomplete}" visible="{= !!${o>/internal} &amp;&amp; ${l>/totals/withoutCost} > 0 }"/>
@@ -80,6 +86,8 @@
 							<Label text="{i18n>sal.deliveryDate}" visible="{= !${o>/isQuote} }"/><Text text="{= ${o>/deliveryDate} ? ${path: 'o>/deliveryDate', formatter: '.of.day'} : '–' }" visible="{= !${o>/isQuote} }"/>
 							<Label text="{i18n>sal.owner}"/><Text text="{= ${o>/owner/name} || '–' }"/>
 							<Label text="{i18n>sal.paymentTerm}"/><Text text="{= ${o>/paymentTerm/name} || '–' }"/>
+							<Label text="{i18n>sal.sentAt}" visible="{= !!${o>/sentAt} }"/><Text text="{path: 'o>/sentAt', formatter: '.formatter.dateTime'}" visible="{= !!${o>/sentAt} }"/>
+							<Label text="{i18n>sal.decidedAt}" visible="{= !!${o>/decidedAt} }"/><Text text="{path: 'o>/decidedAt', formatter: '.formatter.dateTime'}" visible="{= !!${o>/decidedAt} }"/>
 							<Label text="{i18n>sal.createdBy}"/><Text text="{parts: ['o>/createdBy', {path: 'o>/createdAt', formatter: '.formatter.dateTime'}], formatter: '.sf.facts'}"/>
 						</form:SimpleForm>
 					</VBox>

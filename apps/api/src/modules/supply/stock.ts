@@ -101,6 +101,43 @@ export async function postStock(c: Client, p: Principal, b: Posting) {
   return { id: doc, number };
 }
 
+// ── Grundbestand ──
+/** Gängige Mengen für die Erstausstattung, nach Nettoverkaufspreis gestaffelt; Kabel und Kleinteile liegen in größeren Mengen. */
+export const BASE_TIERS = { small: "20", to15: "10", to50: "5", to150: "3", to500: "2", over: "1" } as const;
+type BaseTier = keyof typeof BASE_TIERS;
+/** Artikel ohne jede Bewegung: Wer schon einmal gebucht wurde, hat einen echten Bestand, auch wenn er null ist. */
+const BASE_PRODUCTS = `
+  SELECT p.id, p.tracking, p.purchase_price, CASE
+      WHEN p.sales_price < 50 AND concat_ws(' ', p.name, g.name, o.name) ~* 'kabel|patch|stecker|adapter|kupplung|keystone' THEN 'small'
+      WHEN p.sales_price <= 15 THEN 'to15' WHEN p.sales_price <= 50 THEN 'to50' WHEN p.sales_price <= 150 THEN 'to150' WHEN p.sales_price <= 500 THEN 'to500' ELSE 'over' END AS tier
+  FROM product p LEFT JOIN product_group g ON g.id = p.group_id LEFT JOIN product_group o ON o.id = g.parent_id
+  WHERE p.stocked AND p.active AND NOT EXISTS (SELECT 1 FROM stock_movement m WHERE m.product_id = p.id)`;
+const BASE_BATCH = 500;
+async function baseStock(c: Client, p: Principal) {
+  const found = (await c.query(`SELECT tier, count(*) FILTER (WHERE tracking = 'none')::int AS products, count(*) FILTER (WHERE tracking <> 'none')::int AS tracked, coalesce(sum(purchase_price) FILTER (WHERE tracking = 'none'), 0)::numeric(14,2)::text AS cost FROM (${BASE_PRODUCTS}) x GROUP BY tier`)).rows;
+  const settings = (await c.query("SELECT default_location_id AS id FROM supply_settings")).rows[0] as { id: string | null } | undefined;
+  const location = settings?.id ?? (await c.query("SELECT id FROM stock_location WHERE active AND kind = 'warehouse' ORDER BY code LIMIT 1")).rows[0]?.id ?? null;
+  return {
+    locationId: location, tracked: found.reduce((n, x) => n + (x.tracked as number), 0),
+    tiers: (Object.keys(BASE_TIERS) as BaseTier[]).map((tier) => { const x = found.find((f) => f.tier === tier); return { tier, quantity: BASE_TIERS[tier], products: (x?.products as number | undefined) ?? 0, ...(p.permissions.has("purchase.read") ? { cost: (x?.cost as string | undefined) ?? "0.00" } : {}) }; }),
+  };
+}
+/** Bucht höchstens einen Schub auf einen Beleg; der Aufrufer wiederholt, bis nichts mehr übrig ist. */
+async function postBaseStock(c: Client, p: Principal, locationId: string, quantities: Record<string, string>) {
+  if (!(await c.query("SELECT 1 FROM stock_location WHERE id = $1 AND active", [locationId])).rowCount) throw invalid("locationId");
+  await c.query("SELECT pg_advisory_xact_lock(hashtextextended('base-stock' || $1::uuid, 0))", [p.tenantId]);
+  const tiers = Object.entries(quantities).filter(([, q]) => /[1-9]/.test(q)).map(([tier]) => tier);
+  const { rows } = await c.query(`SELECT id, tier, purchase_price::text AS cost, count(*) OVER ()::int AS total FROM (${BASE_PRODUCTS}) x WHERE tracking = 'none' AND tier = ANY($1) ORDER BY id LIMIT ${BASE_BATCH}`, [tiers]);
+  if (!rows.length) return { booked: 0, remaining: 0, number: null };
+  const reason = "Grundbestand nach Preisstaffel, nicht gezählt", number = await nextNumber(c, "stock_document");
+  const doc = (await c.query("INSERT INTO stock_document (tenant_id, number, kind, reason) VALUES ($1,$2,'opening',$3) RETURNING id", [p.tenantId, number, reason])).rows[0].id as string;
+  await book(c, p, rows.map((x): Booking => ({
+    kind: "opening", productId: x.id as string, quantity: quantities[x.tier as string]!, from: null, to: { locationId, state: "available" }, ...(x.cost === null ? {} : { unitCost: x.cost as string, costBasis: "manual" as const }),
+    document: { type: "stock_document", id: doc }, reason, key: `stock_document:${doc}:${x.id as string}`,
+  })));
+  return { booked: rows.length, remaining: (rows[0]!.total as number) - rows.length, number };
+}
+
 // ── Inventur ──
 const COUNT_ROWS = `
   SELECT product_id, state, owner_id, batch_id, NULL::uuid AS serial_id, quantity FROM stock_balance b WHERE location_id = $1 AND quantity > 0 AND (SELECT tracking FROM product WHERE id = b.product_id) <> 'serial'
@@ -326,6 +363,20 @@ export async function stockPlugin(app: FastifyInstance, { db }: { db: Database }
     if (!isQuantity(b.quantity)) throw invalid("quantity");
     const { operationId, ...payload } = b;
     return reply.code(201).send(await db.asPrincipal(p, (c) => once(c, p, operationId, "stock.posting", payload, () => postStock(c, p, b))));
+  });
+  app.get("/api/v1/stock/base-stock", { config: write, schema: meta("Vorschlag für den Grundbestand: Artikel ohne jede Lagerbewegung, nach Preis gestaffelt") }, async (req) => {
+    const p = requirePrincipal(req);
+    return db.asPrincipal(p, (c) => baseStock(c, p));
+  });
+  app.post("/api/v1/stock/base-stock", {
+    config: write, schema: meta("Grundbestand für Artikel ohne jede Lagerbewegung buchen, je Aufruf höchstens 500 Artikel auf einem Beleg; remaining nennt den Rest", {
+      body: { type: "object", additionalProperties: false, required: ["operationId", "locationId", "quantities"], properties: { operationId: uuid, locationId: uuid,
+        quantities: { type: "object", additionalProperties: false, minProperties: 1, properties: Object.fromEntries(Object.keys(BASE_TIERS).map((t) => [t, quantitySchema])) } } },
+    }),
+  }, async (req, reply) => {
+    const p = requirePrincipal(req), { operationId, ...b } = req.body as { operationId: string; locationId: string; quantities: Record<string, string> };
+    for (const [tier, q] of Object.entries(b.quantities)) if (/[1-9]/.test(q) && !isQuantity(q)) throw invalid(tier);
+    return reply.code(201).send(await db.asPrincipal(p, (c) => once(c, p, operationId, "stock.base", b, () => postBaseStock(c, p, b.locationId, b.quantities))));
   });
   app.post("/api/v1/stock/movements/:id/reverse", {
     config: write, schema: meta("Bewegung eines Lagerbelegs durch eine Gegenbewegung zurücknehmen", { params: idParams, body: { type: "object", additionalProperties: false, required: ["operationId", "reason"], properties: { operationId: uuid, reason: { ...noteSchema, minLength: 1 } } } }),

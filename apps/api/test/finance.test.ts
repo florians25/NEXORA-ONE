@@ -454,7 +454,10 @@ test("Mahnwesen: Vorschlag, Zinsen nach Partnerart, Sperre, Freigabe je Stufe, V
   expect(by("Kanzlei Voss & Partner")).toMatchObject({ consumer: false, level: 1, items: [{ open: "1008.80", interestFrom: ago(13) }] });
   // Zum 1. Januar und 1. Juli beginnt ein neuer Abschnitt, weil sich der Basiszins ändern kann
   expect(by("Kanzlei Voss & Partner").items[0].periods.reduce((n: number, x: { days: number }) => n + x.days, 0)).toBe(14);
-  expect(by("Kanzlei Voss & Partner").interestTotal).toMatch(/^4\.0[78]$/); // 1008,80 × 10,52 % × 14 / 365; je Abschnitt gerundet
+  // 1008,80 × (Basiszins + 9 %) × Tage / 365, je Abschnitt gerundet; der Basiszins hängt vom Tag des Testlaufs ab
+  const BASE: Record<string, number> = { "2026-2": 1.52, "2027-1": 2.02 }, half = (day: string) => `${day.slice(0, 4)}-${day.slice(5, 7) < "07" ? 1 : 2}`;
+  const expected = by("Kanzlei Voss & Partner").items[0].periods.reduce((n: number, x: { from: string; days: number }) => n + Math.round(1008.8 * (BASE[half(x.from)]! + 9) * x.days / 365) / 100, 0);
+  expect(Number(by("Kanzlei Voss & Partner").interestTotal)).toBeCloseTo(expected, 2);
   expect(by("Tarek Yilmaz")).toMatchObject({ consumer: true, interestTotal: "0.00" });
   expect((await accounting.call("POST", `${F}/dunning-runs`)).status).toBe(409);
   // Die Mahnung steht im Belegfluss der gemahnten Rechnung

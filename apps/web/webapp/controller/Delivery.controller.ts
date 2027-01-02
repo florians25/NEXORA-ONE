@@ -29,7 +29,7 @@ const canReturn = (d: Doc) => d.kind === "delivery" && d.status === "posted" && 
  */
 export default class Delivery extends SupplyBase {
 	onInit() {
-		this.workPage("delivery", ["recipientCard", "billCard", "infoCard"], [
+		this.workPage("delivery", ["recipientCard", "orderCard", "billCard", "infoCard"], [
 			{ id: "createInvoice", text: this.text("rep.createInvoice"), model: "d", path: "/mayBill", press: () => void this.onCreateInvoice() },
 			{ id: "assets", text: this.text("pur.asset.fromDelivery"), model: "d", path: "/mayAssets", press: () => void this.onAssets() },
 			{ id: "claim", text: this.text("clm.create"), model: "d", path: "/mayClaim", press: () => void this.onClaim() },
@@ -39,7 +39,7 @@ export default class Delivery extends SupplyBase {
 			steps: d.status === "cancelled" || d.kind !== "delivery" ? null : this.steps(d), mayBill: this.may("invoice.write") && d.billables.some((b) => b.status === "open"),
 			mayAssets: this.may("ci.write") && openAssets(d), mayTakeBack: this.may("stock.write") && canReturn(d), mayClaim: this.may("stock.write") && canReturn(d),
 			bill: d.billables.map((b) => ({ ...b, quantityText: `${toInput(b.quantity)} ×`, text: this.text(`rep.bill.${b.status}`), state: BILL[b.status], invoiceText: b.invoiceId ? b.invoiceNumber ?? this.text("rep.invoiceDraft") : "" })),
-			hasSerials: d.items.some((i) => i.serials.length), hasBatches: d.items.some((i) => i.batch), hasReturns: d.items.some((i) => toInput(i.returned) !== "0"), draft: ["draft", "picked"].includes(d.status), missingAssets: openAssets(d)
+			hasSerials: d.items.some((i) => i.serials.length), hasOrdered: d.items.some((i) => i.ordered), hasReturns: d.items.some((i) => toInput(i.returned) !== "0"), draft: ["draft", "picked"].includes(d.status), missingAssets: openAssets(d)
 		}), "delivery");
 	}
 	private steps(d: Doc & { billables: Bill[] }) {

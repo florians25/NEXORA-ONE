@@ -7,6 +7,13 @@ test("Coupon und Werbetext pflegen, einzeln drucken, sperren", async ({ page }) 
   test.setTimeout(120_000);
   await login(page, "inhaber@nordlicht.example");
   await page.goto("/#/coupons");
+  // Druckort je Kasse: auf einzelnen Zettel und wieder zurück an den Bon
+  const place = page.locator('[id$="--placing"]').getByRole("combobox").first(), option = async (name: string) => { await place.focus(); await page.keyboard.press("F4"); await page.getByRole("option", { name }).click(); };
+  await expect(place).toContainText("Am Bon");
+  await option("Einzelner Zettel"); await expect(place).toContainText("Einzelner Zettel");
+  await page.reload(); await expect(place).toContainText("Einzelner Zettel");
+  await option("Am Bon"); await expect(place).toContainText("Am Bon");
+  await page.reload(); await expect(place).toContainText("Am Bon");
   const id = (name: string) => page.locator(`[id$="--${name}"]`).filter({ visible: true }), name = unique("Coupon");
   await id("create").click();
   const form = mask(page, "Coupon oder Werbetext anlegen"), field = (label: string) => form.getByRole("textbox", { name: new RegExp(`^${label}`) });

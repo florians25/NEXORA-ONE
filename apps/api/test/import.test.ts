@@ -26,6 +26,18 @@ const find = async (client: TestClient, name: string) =>
 const good = csv(HEAD, "Import Eins GmbH;ja;eins@import.example;+49 30 111;Weg 1;10115;Berlin", "Import Zwei GmbH;x;;;;;");
 
 describe("Import", () => {
+  test("Ergänzen füllt nur leere Felder, findet über den Kurznamen und legt keine Dublette an", async () => {
+    const plain = await nord.call("POST", "/odata/v4/BusinessPartners", { Name: "Probehaus", IsSupplier: true, Phone: "+49 30 999" }); expect(plain.status).toBe(201);
+    const file = csv("Kurzname;Firmenname;Lieferant;E-Mail;Telefon;Straße;PLZ;Ort", "Probehaus;Probehaus Vertrieb GmbH;ja;info@probehaus.example;+49 30 111;Weg 7;10115;Berlin", "Neuhaus;Neuhaus Handel GmbH;ja;;;Weg 8;10115;Berlin");
+    expect((await upload(nord, file, "dryRun=true&complete=true")).body).toMatchObject({ created: 1, completed: 1, errors: 0, rows: [{ status: "completed" }, { status: "ok" }] });
+    expect((await find(nord, "Probehaus"))[0].Sites).toEqual([]);
+    expect((await upload(nord, file, "dryRun=false&complete=true")).body).toMatchObject({ created: 1, completed: 1, errors: 0 });
+    expect((await find(nord, "Probehaus"))[0]).toMatchObject({ NameAddition: "Probehaus Vertrieb GmbH", Email: "info@probehaus.example", Phone: "+49 30 999", Sites: [{ Street: "Weg 7", PostalCode: "10115", City: "Berlin" }] });
+    expect(await find(nord, "Probehaus Vertrieb GmbH")).toEqual([]);
+    // Zweimal dieselbe Ergänzung ändert nichts mehr
+    expect((await upload(nord, `${file}\r\n`, "dryRun=true&complete=true")).body).toMatchObject({ created: 0, completed: 0, duplicates: 2 });
+  });
+
   test("Probelauf ändert nichts, auch keine Nummernkreise", async () => {
     const before = await state();
     const res = await upload(nord, good);

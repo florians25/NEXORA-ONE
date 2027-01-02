@@ -51,7 +51,7 @@ export default class Project extends ProjectControlling {
 		});
 	}
 	private async addSections() {
-		this.work = new WorkPage(this, "project", ["frameCard", "teamCard"], [this.invoice.step()]);
+		this.work = new WorkPage(this, "project", ["frameCard", "figureCard", "teamCard"], [this.invoice.step()]);
 		await this.work.fill([["", "ProjectPlan", "planHost"], ["", "ProjectMilestones", "milestoneHost"], ["project.internal", "ProjectBudget", "milestoneHost"], ["", "ProjectWork", "workHost"], ["", "ProjectControl", "controlHost"], ["", "ProjectReports", "controlHost"]]);
 		await addDocumentSection(this);
 		await addFlowSection(this);

@@ -7,6 +7,7 @@
 				<Title text="{import>/summary}" level="H3" wrapping="true" visible="{= !!${import>/summary} }" class="sapUiSmallMarginTop"/>
 				<MessageStrip type="Warning" showIcon="true" text="{import>/unknown}" visible="{= !!${import>/unknown} }" class="sapUiSmallMarginTop"/>
 				<FlexBox wrap="Wrap" visible="{= !!${import>/report} }">
+					<CheckBox id="importComplete" text="{i18n>import.complete}" selected="{import>/complete}" select=".onImportComplete"/>
 					<CheckBox text="{i18n>import.onlyProblems}" selected="{import>/onlyProblems}" select=".onImportOptions"/>
 					<CheckBox text="{i18n>import.includeDuplicates}" selected="{import>/includeDuplicates}" select=".onImportOptions" visible="{= ${import>/report/duplicates} > 0 }"/>
 				</FlexBox>
@@ -21,8 +22,8 @@
 						<ColumnListItem>
 							<Text text="{import>line}"/>
 							<Text text="{import>name}"/>
-							<ObjectStatus text="{= ${import>status} === 'ok' ? ${i18n>import.status.ok} : ${import>status} === 'error' ? ${i18n>import.status.error} : ${i18n>import.status.duplicate} }"
-								state="{= ${import>status} === 'ok' ? 'Success' : ${import>status} === 'error' ? 'Error' : 'Warning' }"/>
+							<ObjectStatus text="{= ${import>status} === 'ok' ? ${i18n>import.status.ok} : ${import>status} === 'completed' ? ${i18n>import.status.completed} : ${import>status} === 'error' ? ${i18n>import.status.error} : ${i18n>import.status.duplicate} }"
+								state="{= ${import>status} === 'ok' ? 'Success' : ${import>status} === 'completed' ? 'Information' : ${import>status} === 'error' ? 'Error' : 'Warning' }"/>
 							<Text text="{import>detail}" renderWhitespace="true"/>
 						</ColumnListItem>
 					</items>

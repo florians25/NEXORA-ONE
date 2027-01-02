@@ -27,7 +27,13 @@ export class DocPage {
 	}
 	private keepTab(tabs: IconTabBar, id: string, draft?: string) {
 		const open = (tabs.getItems() as IconTabFilter[]).filter((t) => t.getVisible());
-		if (this.shownFor !== id) tabs.setSelectedKey(startTab(this.owner, draft));
+		if (this.shownFor !== id) {
+			tabs.setSelectedKey(startTab(this.owner, draft));
+			// Ein anderer Beleg beginnt oben mit offenem Kopf, auch wenn der vorige gescrollt war
+			// Erst nach dem Zeichnen: vorher stellt die Seite ihre alte Stelle wieder her
+			const page = this.owner.byId("page") as DynamicPage | undefined;
+			if (this.shownFor) setTimeout(() => page?.getDomRef("contentWrapper")?.scrollTo(0, 0), 50);
+		}
 		this.shownFor = id;
 		if (!open.some((t) => t.getKey() === tabs.getSelectedKey()) && open.length) tabs.setSelectedKey(open[0].getKey());
 	}

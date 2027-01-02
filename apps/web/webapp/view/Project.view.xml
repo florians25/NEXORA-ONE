@@ -50,14 +50,24 @@
 							<Label text="{i18n>prj.statusNote}" visible="{= !!${p>/head/StatusNote} }"/><Text text="{p>/head/StatusNote}" visible="{= !!${p>/head/StatusNote} }"/>
 						</form:SimpleForm>
 					</VBox>
+					<VBox id="figureCard" renderType="Bare" class="nxCard"><Title text="{i18n>ctl.figures}" level="H2"/>
+						<form:SimpleForm layout="ResponsiveGridLayout" labelSpanXL="5" labelSpanL="5" labelSpanM="5" labelSpanS="5" columnsXL="1" columnsL="1" columnsM="1" backgroundDesign="Transparent" ariaLabelledBy="title">
+							<Label text="{i18n>prj.progress}"/><Text text="{path: 'p>/head/Progress', formatter: '.pf.percent'}"/>
+							<Label text="{i18n>prj.plannedEffort}"/><Text text="{path: 'p>/counts/plannedMinutes', formatter: '.pf.hours'}"/>
+							<Label text="{i18n>prj.actualEffort}"/><Text text="{path: 'p>/counts/actualMinutes', formatter: '.pf.hours'}"/>
+							<Label text="{i18n>prj.openTasks}"/><Text text="{= ${p>/counts/openTasks} + ( ${p>/counts/overdue} > 0 ? ' (' + ${p>/counts/overdue} + ' ' + ${i18n>prj.overdueWord} + ')' : '' ) }"/>
+							<Label text="{i18n>prj.milestones}"/><Text text="{= ${p>/counts/milestonesDone} + ' / ' + ${p>/counts/milestones} }"/>
+							<Label text="{i18n>prj.risks}"/><Text text="{= '' + ( ${p>/counts/openRisks} || 0 ) }"/>
+							<Label text="{i18n>prj.issues}"/><Text text="{= '' + ( ${p>/counts/openIssues} || 0 ) }"/>
+							<Label text="{i18n>prj.changes}"/><Text text="{= '' + ( ${p>/counts/openChanges} || 0 ) }"/>
+						</form:SimpleForm>
+					</VBox>
 					<VBox id="teamCard" renderType="Bare" class="nxCard"><Title id="teamTitle" text="{i18n>prj.team}" level="H2"/>
 						<List id="team" showSeparators="None" ariaLabelledBy="teamTitle" noDataText="{i18n>prj.team.none}" items="{path: 'm>/members', templateShareable: false}"><CustomListItem><HBox renderType="Bare" justifyContent="SpaceBetween" alignItems="Center"><VBox renderType="Bare"><Text text="{m>User/DisplayName}"/><Text class="nxMuted" text="{m>Role}" visible="{= !!${m>Role} }"/></VBox><Button icon="sap-icon://decline" type="Transparent" tooltip="{i18n>delete}: {m>User/DisplayName}" press=".onRemoveMember" visible="{= !!${p>/mayWrite} }"/></HBox></CustomListItem></List>
 						<HBox renderType="Bare" wrap="Wrap" class="nxRow"><Button id="addMember" text="{i18n>prj.team.add}" press=".onAddMember" visible="{= !!${p>/mayWrite} }"/><Button id="teamLoad" text="{i18n>prj.load}" type="Transparent" press=".onWorkload"/></HBox>
 					</VBox>
 					<VBox id="extras" renderType="Bare"/>
-				</VBox></IconTabFilter>
-
-						<IconTabFilter key="plan" text="{i18n>prj.plan}"><VBox id="planHost" renderType="Bare" class="nxStack"/></IconTabFilter>
+				</VBox><VBox id="planHost" renderType="Bare" class="nxStack nxBelow"/></IconTabFilter>
 						<IconTabFilter key="milestones" text="{= ${session>/can/project_internal} ? ${i18n>tab.milestonesBudget} : ${i18n>prj.milestoneSection} }" count="{= ${p>/counts/milestones} || '' }"><VBox id="milestoneHost" renderType="Bare" class="nxStack"/></IconTabFilter>
 						<IconTabFilter key="work" text="{i18n>ma.tab.work}" count="{= ${p>/links/length} || '' }"><VBox id="workHost" renderType="Bare" class="nxStack"/></IconTabFilter>
 						<IconTabFilter key="control" text="{i18n>tab.control}" count="{= ( ${p>/counts/openRisks} + ${p>/counts/openIssues} + ${p>/counts/openChanges} ) || '' }"><VBox id="controlHost" renderType="Bare" class="nxStack"/></IconTabFilter>

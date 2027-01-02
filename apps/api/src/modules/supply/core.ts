@@ -329,3 +329,7 @@ export async function dropOrder(c: Client, p: Principal, orderId: string) {
   for (const { id: salesItemId } of (await c.query("SELECT id FROM sales_item WHERE document_id = $1", [orderId])).rows) for (const r of await openReservations(c, { salesItemId })) await releaseReservation(c, p, r);
   await c.query("UPDATE purchase_request SET status = 'cancelled' WHERE status = 'open' AND sales_item_id IN (SELECT id FROM sales_item WHERE document_id = $1)", [orderId]);
 }
+
+/** Angaben zum Lieferanten für die Kopfdaten einer Seite; verlangt `business_partner b` */
+export const SUPPLIER_HEAD = `b.supplier_number AS "supplierNumber", b.phone AS "supplierPhone", b.email AS "supplierMail", (SELECT concat_ws(E'\\n', nullif(a.street, ''), nullif(trim(a.postal_code || ' ' || a.city), ''))
+  FROM site a WHERE a.tenant_id = b.tenant_id AND a.partner_id = b.id ORDER BY a.is_primary DESC, a.created_at LIMIT 1) AS "supplierAddress"`;

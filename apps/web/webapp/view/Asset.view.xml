@@ -44,9 +44,7 @@
 							<Label text="{i18n>expiresOn}"/><Text text="{path: 'ExpiresOn', targetType: 'any', formatter: '.formatter.day'}"/>
 						</form:SimpleForm>
 					</VBox>
-				</VBox></IconTabFilter>
-
-						<IconTabFilter key="history" text="{i18n>fd.history}" count="{= ${hist>/entries/length} || '' }" visible="{= !!${ui>/history} }"><VBox id="historyHost" renderType="Bare" class="nxStack"/></IconTabFilter>
+				</VBox><VBox id="historyHost" renderType="Bare" class="nxStack nxBelow" visible="{= !!${ui>/history} }"/></IconTabFilter>
 						<IconTabFilter key="service" text="{i18n>rep.assetSection}" visible="{= !!${session>/can/repair_read} }"><VBox id="serviceHost" renderType="Bare" class="nxStack"/></IconTabFilter>
 						<IconTabFilter key="usage" text="{i18n>mb.asset.usage}" visible="{= !!${session>/can/ci_internal} }"><VBox id="usageHost" renderType="Bare" class="nxStack"/></IconTabFilter>
 						<IconTabFilter key="dependencies" text="{i18n>tab.dependencies}"><VBox renderType="Bare" class="nxStack" id="tab-dependencies">

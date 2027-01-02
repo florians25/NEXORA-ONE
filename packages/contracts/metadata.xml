@@ -1942,6 +1942,9 @@
         <Property Name="Overdue" Type="Edm.Boolean" Nullable="false"/>
         <Property Name="Reference" Type="Edm.String" MaxLength="200"/>
         <Property Name="NewReplies" Type="Edm.Int32" Nullable="false"/>
+        <Property Name="Content" Type="Edm.String" MaxLength="200"/>
+        <Property Name="ConfirmationNumber" Type="Edm.String" MaxLength="200"/>
+        <Property Name="Announced" Type="Edm.Boolean" Nullable="false"/>
         <Property Name="CreatedAt" Type="Edm.DateTimeOffset" Precision="3"/>
         <Property Name="UpdatedAt" Type="Edm.DateTimeOffset" Precision="3"/>
       </EntityType>
@@ -1981,6 +1984,7 @@
         <Property Name="SupplierNote" Type="Edm.String" MaxLength="200"/>
         <Property Name="DeliveredOn" Type="Edm.Date"/>
         <Property Name="Items" Type="Edm.Int32" Nullable="false"/>
+        <Property Name="Content" Type="Edm.String" MaxLength="200"/>
         <Property Name="Pending" Type="Edm.Int32" Nullable="false"/>
         <Property Name="Reversed" Type="Edm.Boolean" Nullable="false"/>
         <Property Name="CreatedByName" Type="Edm.String" MaxLength="200"/>
@@ -2001,6 +2005,7 @@
         <Property Name="Carrier" Type="Edm.String" MaxLength="200"/>
         <Property Name="TrackingNumber" Type="Edm.String" MaxLength="200"/>
         <Property Name="Items" Type="Edm.Int32" Nullable="false"/>
+        <Property Name="Content" Type="Edm.String" MaxLength="200"/>
         <Property Name="Overdue" Type="Edm.Boolean" Nullable="false"/>
         <Property Name="ReceiptNumber" Type="Edm.String" MaxLength="20"/>
         <Property Name="CreatedByName" Type="Edm.String" MaxLength="200"/>
@@ -2078,6 +2083,7 @@
         <Property Name="PlannedOn" Type="Edm.Date"/>
         <Property Name="Overdue" Type="Edm.Boolean" Nullable="false"/>
         <Property Name="Items" Type="Edm.Int32" Nullable="false"/>
+        <Property Name="Content" Type="Edm.String" MaxLength="200"/>
         <Property Name="HandedOver" Type="Edm.Boolean" Nullable="false"/>
         <Property Name="CreatedByName" Type="Edm.String" MaxLength="200"/>
         <Property Name="CreatedAt" Type="Edm.DateTimeOffset" Precision="3"/>

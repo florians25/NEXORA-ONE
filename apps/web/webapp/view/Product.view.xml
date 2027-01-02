@@ -52,7 +52,20 @@
 							<Label text="{i18n>sal.website}" visible="{= !!${o>/Website} }"/><Link text="{o>/Website}" href="{o>/Website}" target="_blank" wrapping="true" visible="{= !!${o>/Website} }"/>
 						</form:SimpleForm>
 					</VBox>
-				</VBox></VBox></IconTabFilter>
+					<VBox id="priceCard" renderType="Bare" class="nxCard"><Title text="{i18n>sal.priceStock}" level="H3"/>
+						<form:SimpleForm layout="ResponsiveGridLayout" labelSpanXL="6" labelSpanL="6" labelSpanM="6" labelSpanS="6" columnsXL="1" columnsL="1" columnsM="1" backgroundDesign="Transparent" ariaLabelledBy="title">
+							<Label text="{i18n>sal.salesPrice}"/><Text text="{path: 'o>/SalesPrice', formatter: '.sf.price'}"/>
+							<Label text="{i18n>sal.hourly}" visible="{= !!${o>/hourly} }"/><Text text="{path: 'o>/hourly', formatter: '.sf.price'}" visible="{= !!${o>/hourly} }"/>
+							<Label text="{i18n>sal.purchasePrice}" visible="{= !!${o>/costs} }"/><Text text="{path: 'o>/PurchasePrice', formatter: '.sf.price'}" visible="{= !!${o>/costs} }"/>
+							<Label text="{i18n>sal.marginRate}" visible="{= ${o>/margin} !== null }"/><Text text="{path: 'o>/margin', formatter: '.sf.percent'}" visible="{= ${o>/margin} !== null }"/>
+							<Label text="{i18n>pur.available}" visible="{= !!${goods>/hasStock} }"/><Text text="{parts: ['goods>/available', 'o>/Unit'], formatter: '.sf.amount'}" visible="{= !!${goods>/hasStock} }"/>
+							<Label text="{i18n>pur.reserved}" visible="{= !!${goods>/hasStock} }"/><Text text="{parts: ['goods>/reserved', 'o>/Unit'], formatter: '.sf.amount'}" visible="{= !!${goods>/hasStock} }"/>
+							<Label text="{i18n>pur.onOrder}" visible="{= !!${goods>/hasStock} }"/><Text text="{parts: ['goods>/onOrder', 'o>/Unit'], formatter: '.sf.amount'}" visible="{= !!${goods>/hasStock} }"/>
+						</form:SimpleForm>
+					</VBox>
+				</VBox></VBox>
+				<VBox id="goodsHost" renderType="Bare" class="nxStack nxBelow" visible="{= !!${goods>/id} }"/>
+				<VBox id="pricesHost" renderType="Bare" class="nxStack nxBelow" visible="{= !!${o>/internal} }"/></IconTabFilter>
 
 						<IconTabFilter key="components" text="{i18n>sal.componentList}" count="{= ${o>/Components/length} || '' }" visible="{= !!${o>/bundle} }"><VBox renderType="Bare" class="nxStack" id="tab-components">
 				<Table id="components" noDataText="{i18n>sal.noComponents}" autoPopinMode="true" ariaLabelledBy="componentsTitle" items="{path: 'o>/Components', templateShareable: false}">
@@ -63,8 +76,6 @@
 						<Button icon="sap-icon://edit" type="Transparent" tooltip="{i18n>edit}: {o>Product/Name}" press=".onEditComponent" visible="{= !!${o>/editable} }"/></ColumnListItem></items>
 				</Table>
 						</VBox></IconTabFilter>
-						<IconTabFilter key="goods" text="{goods>/title}" visible="{= !!${goods>/id} }"><VBox id="goodsHost" renderType="Bare" class="nxStack"/></IconTabFilter>
-						<IconTabFilter key="prices" text="{i18n>sal.prices}" count="{= ${o>/prices/length} || '' }" visible="{= !!${o>/internal} }"><VBox id="pricesHost" renderType="Bare" class="nxStack"/></IconTabFilter>
 						<IconTabFilter key="spare" text="{i18n>rep.fits}" count="{= ${o>/spare/models/length} || '' }" visible="{= !!${o>/mayRepair} &amp;&amp; (!!${o>/spare} || ${o>/type} === 'spare') }"><VBox id="spareHost" renderType="Bare" class="nxStack"/></IconTabFilter>
 						<IconTabFilter key="usage" text="{i18n>sal.usage}" count="{= ( ${o>/usage/length} + ${o>/Bundles/length} ) || '' }" visible="{= !!${o>/maySales} }"><VBox id="usageHost" renderType="Bare" class="nxStack"/></IconTabFilter>
 						<IconTabFilter key="files" text="{i18n>tab.files}"><VBox id="filesHost" renderType="Bare" class="nxStack"/></IconTabFilter>

@@ -10,6 +10,9 @@
 				<VBox><Label text="{i18n>status}" labelFor="state"/><Select id="state" selectedKey="{d>/status}" change=".onFilter" width="12rem">
 					<core:Item key="" text="{i18n>status.all}"/><core:Item key="active" text="{i18n>coupon.status.active}"/><core:Item key="planned" text="{i18n>coupon.status.planned}"/><core:Item key="ended" text="{i18n>coupon.status.ended}"/><core:Item key="blocked" text="{i18n>coupon.status.blocked}"/>
 				</Select></VBox>
+				<FlexBox id="placing" wrap="Wrap" renderType="Bare" class="nxTiles" items="{path: 'd>/registers', templateShareable: false}">
+					<VBox><Label text="{i18n>coupon.printAt} {d>code}" labelFor="place"/><Select id="place" selectedKey="{= ${d>couponCut} ? 'apart' : 'bon' }" change=".onPlace" width="15rem"><core:Item key="bon" text="{i18n>coupon.printBon}"/><core:Item key="apart" text="{i18n>coupon.printApart}"/></Select></VBox>
+				</FlexBox>
 			</FlexBox>
 		</f:DynamicPageHeader></f:header>
 		<f:content><VBox renderType="Bare" class="nxStack">

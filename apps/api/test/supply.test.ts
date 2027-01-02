@@ -851,7 +851,15 @@ describe("Teillieferungen, Liefersplit und Anlieferungen", () => {
 
     // Vier statt fünf geliefert: die Anlieferung ist erledigt, eines bleibt an der Bestellung offen
     const receive = (inboundId: string, quantity: string) => nord.call("POST", `${R}/purchase/orders/${po.id}/receipts`, { operationId: randomUUID(), inboundId, items: [{ orderItemId: line, quantity }] });
+    const order = async () => (await ok(nord.get(`${O}/PurchaseOrders?$filter=ID eq ${po.id}`), 200)).value[0];
+    expect(await order()).toMatchObject({ Announced: true, Content: po.items[0].name });
+    expect((await ok(nord.get(`${R}/purchase/orders/${po.id}`), 200))).toMatchObject({ receivedNet: "0.00", invoicedNet: "0.00", items: [{ announced: "10.000" }] });
+    expect((await ok(nord.get(`${R}/purchase/receivable`), 200)).announced.filter((x: { orderId: string }) => x.orderId === po.id)).toHaveLength(3);
     const receipt = await ok(receive(a.id, "4"));
+    // Mit dem ersten Eingang ist die Bestellung nicht mehr nur angekündigt; der Warenwert steht nur da, wo der Einkauf offen ist
+    expect(await order()).toMatchObject({ Announced: false });
+    const shown = await ok(nord.get(`${R}/purchase/receipts/${receipt.id}`), 200);
+    expect(shown).toMatchObject({ inboundId: a.id, orderNumber: po.number, billed: false, items: [{ ordered: "10.000", open: "6.000", quantity: "4.000" }] }); expect(Number(shown.netValue)).toBeGreaterThan(0);
     expect(await get(a.id)).toMatchObject({ status: "received", receiptId: receipt.id });
     expect(await code(receive(a.id, "1"))).toEqual([409, "DOCUMENT_FINAL"]);
     expect(await code(act(nord, `purchase/inbound/${a.id}/cancel`))).toEqual([409, "DOCUMENT_FINAL"]);
@@ -1153,5 +1161,20 @@ describe("Rahmenvereinbarung und Abruf", () => {
     });
     const list = (await nord.get(`${O}/PurchaseAgreements?$filter=ID eq ${a.id}`)).body.value[0];
     expect([list.State, list.CalledPercent, list.SupplierName]).toEqual(["active", 0, expect.any(String)]);
+  });
+});
+
+describe("Grundbestand", () => {
+  test("Nur Artikel ohne Bewegung, Menge nach Preisstaffel, zweimal bucht nichts doppelt", async () => {
+    const make = async (body: object) => (await ok(nord.call("POST", `${O}/Products`, { Kind: "goods", Stocked: true, Unit: "Stück", UnitCode: "C62", TaxClass: "standard", ...body }))).ID as string;
+    const cable = await make({ Name: "Patchkabel Grundbestand", SalesPrice: "4.90", PurchasePrice: "2.10" }), pc = await make({ Name: "Rechner Grundbestand", SalesPrice: "900", PurchasePrice: "700" }), serial = await make({ Name: "Gerät mit Nummer", SalesPrice: "900", Tracking: "serial" }), known = await make({ Name: "Bekannter Artikel", SalesPrice: "9" });
+    await ok(opening(known, "1"));
+    const proposal = await ok(nord.get(`${R}/stock/base-stock`), 200);
+    expect(proposal.tiers.map((t: { tier: string; quantity: string }) => [t.tier, t.quantity])).toEqual([["small", "20"], ["to15", "10"], ["to50", "5"], ["to150", "3"], ["to500", "2"], ["over", "1"]]); expect(proposal.tracked).toBeGreaterThan(0);
+    const body = { operationId: randomUUID(), locationId: main, quantities: { small: "20", over: "1", to15: "0" } }, left = async (id: string) => (await stock(id)).available;
+    const done = await ok(nord.call("POST", `${R}/stock/base-stock`, body)); expect(done).toMatchObject({ remaining: 0 }); expect(done.booked).toBeGreaterThanOrEqual(2);
+    expect(await ok(nord.call("POST", `${R}/stock/base-stock`, body))).toEqual(done);
+    expect([await left(cable), await left(pc), await left(serial), await left(known)]).toEqual(["20.000", "1.000", "0.000", "1.000"]);
+    expect(await ok(nord.call("POST", `${R}/stock/base-stock`, { ...body, operationId: randomUUID() }))).toMatchObject({ booked: 0, remaining: 0 });
   });
 });

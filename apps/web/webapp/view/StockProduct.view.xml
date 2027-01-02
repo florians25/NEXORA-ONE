@@ -33,11 +33,23 @@
 							<Label text="{i18n>pur.trackingLabel}"/><Text text="{path: 'd>/tracking', formatter: '.sf.tracking'}"/>
 						</form:SimpleForm>
 					</VBox>
-				</VBox></VBox></IconTabFilter>
-
-						<IconTabFilter key="goods" text="{i18n>pur.nav.stock}"><VBox id="goodsHost" renderType="Bare" class="nxStack"/></IconTabFilter>
-						<IconTabFilter key="commitments" text="{i18n>pur.commitments}" count="{= ( ${d>/reservations/length} + ${d>/purchases/length} ) || '' }"><VBox renderType="Bare" class="nxStack" id="tab-commitments">
-<Text class="nxMuted" text="{i18n>mb.sp.nothing}" visible="{= !${d>/reservations/0} &amp;&amp; !${d>/purchases/0} }"/>				<VBox renderType="Bare" class="nxStack"><Table id="reservations" visible="{= !!${d>/reservations/0} }" autoPopinMode="true" contextualWidth="Auto" items="{path: 'd>/reservations', templateShareable: false}">
+					<VBox id="levelCard" renderType="Bare" class="nxCard"><Title text="{i18n>pur.nav.stock}" level="H3"/>
+						<form:SimpleForm layout="ResponsiveGridLayout" labelSpanXL="6" labelSpanL="6" labelSpanM="6" labelSpanS="6" columnsXL="1" columnsL="1" columnsM="1" backgroundDesign="Transparent" ariaLabelledBy="title">
+							<Label text="{i18n>pur.available}"/><Text text="{parts: ['d>/available', 'd>/unit'], formatter: '.sf.amount'}"/>
+							<Label text="{i18n>pur.reserved}"/><Text text="{parts: ['d>/reserved', 'd>/unit'], formatter: '.sf.amount'}"/>
+							<Label text="{i18n>pur.onOrder}"/><Text text="{parts: ['d>/onOrder', 'd>/unit'], formatter: '.sf.amount'}"/>
+							<Label text="{i18n>pur.blocked}"/><Text text="{parts: ['d>/blocked', 'd>/unit'], formatter: '.sf.amount'}"/>
+						</form:SimpleForm>
+					</VBox>
+					<VBox id="planCard" renderType="Bare" class="nxCard"><Title text="{i18n>pur.planning}" level="H3"/>
+						<form:SimpleForm layout="ResponsiveGridLayout" labelSpanXL="6" labelSpanL="6" labelSpanM="6" labelSpanS="6" columnsXL="1" columnsL="1" columnsM="1" backgroundDesign="Transparent" ariaLabelledBy="title">
+							<Label text="{i18n>pur.minimumStock}"/><Text text="{parts: ['d>/minimumStock', 'd>/unit'], formatter: '.sf.amount'}"/>
+							<Label text="{i18n>pur.targetStock}"/><Text text="{parts: ['d>/targetStock', 'd>/unit'], formatter: '.sf.amount'}"/>
+							<Label text="{i18n>pur.putAway}"/><Text text="{= ${d>/placeName} || '–' }"/>
+						</form:SimpleForm>
+					</VBox>
+				</VBox></VBox><VBox id="goodsHost" renderType="Bare" class="nxStack nxBelow"/>
+				<VBox id="commitments" renderType="Bare" class="nxStack nxBelow" visible="{= !!${d>/reservations/0} || !!${d>/purchases/0} }"><Table id="reservations" visible="{= !!${d>/reservations/0} }" autoPopinMode="true" contextualWidth="Auto" items="{path: 'd>/reservations', templateShareable: false}">
 					<headerToolbar><OverflowToolbar><Title text="{i18n>pur.reservations}" level="H3"/><ToolbarSpacer/></OverflowToolbar></headerToolbar>
 					<columns><Column importance="High"><Text text="{i18n>pur.for}"/></Column><Column importance="Medium"><Text text="{i18n>customer}"/></Column><Column importance="Medium" width="7rem"><Text text="{i18n>pur.place}"/></Column><Column importance="Medium" width="9rem"><Text text="{i18n>pur.serial}"/></Column><Column importance="High" width="8rem" hAlign="End"><Text text="{i18n>pur.quantity}"/></Column><Column importance="Low"><Text text="{i18n>pur.by}"/></Column></columns>
 					<items><ColumnListItem>
@@ -58,8 +70,7 @@
 						<ObjectStatus text="{path: 'd>status', formatter: '.sf.orderStatus'}" state="{path: 'd>status', formatter: '.sf.orderState'}"/>
 						<ObjectNumber number="{path: 'd>open', formatter: '.sf.quantity'}" unit="{d>/unit}" emphasized="false"/>
 					</ColumnListItem></items>
-				</Table></VBox>
-						</VBox></IconTabFilter>
+				</Table></VBox></IconTabFilter>
 						<IconTabFilter key="movements" text="{i18n>pur.journal}"><VBox renderType="Bare" class="nxStack" id="tab-movements">
 				<VBox renderType="Bare" class="nxStack"><Table id="movements" autoPopinMode="true" contextualWidth="Auto" noDataText="{i18n>pur.noMovements}" items="{path: 'd>/movements', templateShareable: false}">
 					<headerToolbar><OverflowToolbar><Title text="{i18n>pur.journal}" level="H2"/><ToolbarSpacer/><Button id="allMovements" text="{i18n>pur.allMovements}" type="Transparent" press=".onAllMovements"/></OverflowToolbar></headerToolbar>

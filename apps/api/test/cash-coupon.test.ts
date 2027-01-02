@@ -99,7 +99,10 @@ describe("Bon und Einlösung", () => {
     expect(apart.some((l) => l.text?.includes("hier abtrennen"))).toBe(false); expect(apart.slice(0, at).some((l) => l.barcode?.text === `K1-${first.number}`)).toBe(true);
     expect(apart.slice(at + 1).find((l) => l.barcode)?.barcode.text.replace(/\s/g, "")).toBe(ticket); expect(apart[at + 1]).toEqual(apart[0]);
     expect([await cuts(), await pages()]).toEqual([2, 2]);
-    expect((await setting(false)).status).toBe(200);
+    // Zurückgestellt steht der Coupon wieder am Bon, auch beim Nachdruck
+    expect((await setting(false)).body.couponCut).toBe(false);
+    const back = await lines(); expect(back.some((l) => l.cut)).toBe(false); expect(back.some((l) => l.text?.includes("hier abtrennen"))).toBe(true);
+    expect([await cuts(), await pages()]).toEqual([1, 1]);
   });
   test("Scannen, Vorschau und Einlösen: Nachlass mindert Preis und Steuer, der Code gilt einmal", async () => {
     expect((await till.get(`${C}/scan?code=${ticket}`)).body).toEqual({ type: "coupon", id: coupon.id });

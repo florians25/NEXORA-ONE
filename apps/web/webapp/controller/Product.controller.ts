@@ -30,7 +30,7 @@ export default class Product extends SalesObject {
 	onInit() {
 		this.goods.prepare();
 		this.setJson("calc", { partner: "", partnerName: "", quantity: "1", day: "", result: null });
-		this.work = new DocPage(this, "product", ["dataCard", "makerCard"]);
+		this.work = new DocPage(this, "product", ["dataCard", "makerCard", "priceCard"]);
 		addRelated(this, 0, [
 			{ id: "request", text: this.text("pur.request.create"), model: "o", path: "/mayRequest", press: () => this.onRequest() },
 			{ id: "toStock", text: this.text("mb.product.stock"), model: "o", path: "/mayStock", press: () => this.router().navTo("stockProduct", { id: this.id }) }

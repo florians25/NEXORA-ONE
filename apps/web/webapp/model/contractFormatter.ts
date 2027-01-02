@@ -61,7 +61,7 @@ export default {
 	term(this: Owner, minimum: number | null, renewal: number | null, count: number | null, unit: Text, to: Text) {
 		return [
 			minimum ? t(this, "con.term.minimum", [String(minimum)]) : t(this, "con.term.none"), renewal ? t(this, "con.term.renewal", [String(renewal)]) : t(this, "con.term.noRenewal"),
-			t(this, "con.term.notice", [t(this, `con.noticeUnit.${unit}.n`, [String(count ?? 0)]), t(this, `con.noticeTo.${to}`)])
+			t(this, "con.term.notice", [t(this, `con.noticeUnit.${unit}.${count === 1 ? "one" : "n"}`, [String(count ?? 0)]), t(this, `con.noticeTo.${to}`)])
 		].join(" · ");
 	},
 	coverage: code("con.coverage."),

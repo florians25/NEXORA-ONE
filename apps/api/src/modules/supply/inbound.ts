@@ -7,12 +7,12 @@ import { requirePrincipal } from "../auth.ts";
 import { linkDocuments } from "../erp.ts";
 import { flag, nextNumber } from "../fields.ts";
 import { assertVersion, idOf, idParams, uuid } from "../rest.ts";
-import { at, day, guid, int, invalid, listSet, noteSchema, nullableDay, quantitySchema, str } from "./core.ts";
+import { SUPPLIER_HEAD, at, day, guid, int, invalid, listSet, noteSchema, nullableDay, quantitySchema, str } from "./core.ts";
 
 export const inboundModel: Model = {
   InboundDeliveries: listSet("InboundDeliveries", "InboundDelivery", "inbound_delivery_list", "stock.read", ["Number", "OrderNumber", "SupplierName", "SupplierNote", "TrackingNumber"], "ExpectedOn asc", {
     Number: str("number", 20), Status: str("status", 20), OrderID: guid("order_id"), OrderNumber: str("order_number", 20), SupplierID: guid("supplier_id"), SupplierName: str("supplier_name"), Direct: flag("direct"), ExpectedOn: day("expected_on"), SupplierNote: str("supplier_note"),
-    Carrier: str("carrier"), TrackingNumber: str("tracking_number"), Items: int("items"), Overdue: flag("overdue"), ReceiptNumber: str("receipt_number", 20), CreatedByName: str("created_by_name"), CreatedAt: at("created_at"),
+    Carrier: str("carrier"), TrackingNumber: str("tracking_number"), Items: int("items"), Content: str("content"), Overdue: flag("overdue"), ReceiptNumber: str("receipt_number", 20), CreatedByName: str("created_by_name"), CreatedAt: at("created_at"),
   }),
 };
 
@@ -116,16 +116,17 @@ export async function inboundPlugin(app: FastifyInstance, { db }: { db: Database
     const p = requirePrincipal(req);
     return reply.code(201).send(await db.asPrincipal(p, (c) => announce(c, p, idOf(req), req.body as Head & { items?: Wish[] })));
   });
-  app.get("/api/v1/purchase/inbound/:id", { config: read, schema: meta("Anlieferung mit Positionen und den übrigen Anlieferungen der Bestellung, ohne Preise", { params: idParams }) }, async (req) => db.asPrincipal(requirePrincipal(req), async (c) => {
+  app.get("/api/v1/purchase/inbound/:id", { config: read, schema: meta("Anlieferung mit Angaben zu Lieferant und Bestellung, Positionen und den übrigen Anlieferungen, ohne Preise", { params: idParams }) }, async (req) => db.asPrincipal(requirePrincipal(req), async (c) => {
     const d = (await c.query(
-      `SELECT d.id, d.version, d.number, d.status, d.order_id AS "orderId", d.order_number AS "orderNumber", d.supplier_id AS "supplierId", d.supplier_name AS "supplierName", d.direct, d.expected_on::text AS "expectedOn", d.supplier_note AS "supplierNote", d.carrier, d.tracking_number AS "trackingNumber",
+      `SELECT d.id, d.version, d.number, d.status, d.order_id AS "orderId", d.order_number AS "orderNumber", d.supplier_id AS "supplierId", d.supplier_name AS "supplierName", ${SUPPLIER_HEAD}, po.order_date::text AS "orderDate", po.created_by_name AS "orderedBy", po.confirmation_number AS "confirmationNumber", pl.reference, d.direct, d.expected_on::text AS "expectedOn", d.supplier_note AS "supplierNote", d.carrier, d.tracking_number AS "trackingNumber",
               d.packages, h.note, h.link_id IS NOT NULL AS reported, d.overdue, d.split_from_id AS "splitFromId", s.number AS "splitFromNumber", d.receipt_id AS "receiptId", d.receipt_number AS "receiptNumber", d.created_by_name AS "createdBy", d.created_at AS "createdAt"
-       FROM inbound_delivery_list d JOIN inbound_delivery h ON h.id = d.id LEFT JOIN inbound_delivery s ON s.id = d.split_from_id WHERE d.id = $1`, [idOf(req)])).rows[0];
+       FROM inbound_delivery_list d JOIN inbound_delivery h ON h.id = d.id JOIN business_partner b ON b.id = d.supplier_id JOIN purchase_order po ON po.id = d.order_id JOIN purchase_order_list pl ON pl.id = d.order_id LEFT JOIN inbound_delivery s ON s.id = d.split_from_id WHERE d.id = $1`, [idOf(req)])).rows[0];
     if (!d) throw new AppError(404, "NOT_FOUND");
     return {
       ...d,
       items: (await c.query(
-        `SELECT i.id, i.order_item_id AS "orderItemId", o.position, o.product_id AS "productId", p.number AS "productNumber", o.supplier_number AS "supplierNumber", o.name, o.unit, i.quantity::text, o.quantity::text AS ordered, g.received::text, g.open::text, x.document_id AS "salesDocumentId", s.number AS "salesNumber",
+        `SELECT i.id, i.order_item_id AS "orderItemId", o.position, o.product_id AS "productId", p.number AS "productNumber", o.supplier_number AS "supplierNumber", o.manufacturer_number AS "manufacturerNumber", coalesce(p.tracking = 'serial', false) AS serial, (SELECT l.code FROM product_planning e JOIN stock_location l ON l.id = e.location_id WHERE e.product_id = o.product_id) AS location,
+                (SELECT string_agg(DISTINCT f.number, ', ' ORDER BY f.number) FROM purchase_item_reference f WHERE f.order_item_id = o.id) AS reference, o.name, o.unit, i.quantity::text, o.quantity::text AS ordered, g.received::text, g.open::text, x.document_id AS "salesDocumentId", s.number AS "salesNumber",
                 greatest(g.open - (SELECT coalesce(sum(y.quantity), 0) FROM inbound_delivery_item y JOIN inbound_delivery z ON z.id = y.inbound_id WHERE y.order_item_id = i.order_item_id AND z.status = 'announced' AND z.id <> i.inbound_id), 0)::text AS "maximum"
          FROM inbound_delivery_item i JOIN purchase_order_item o ON o.id = i.order_item_id JOIN purchase_order_item_progress g ON g.id = o.id LEFT JOIN product p ON p.id = o.product_id LEFT JOIN sales_item x ON x.id = o.sales_item_id LEFT JOIN sales_document s ON s.id = x.document_id
          WHERE i.inbound_id = $1 ORDER BY o.position`, [d.id])).rows,

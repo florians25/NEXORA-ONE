@@ -15,6 +15,7 @@ const COLUMNS: [header: string, field: string, ...aliases: string[]][] = [
   ["Art", "Kind", "Kind", "Type"],
   ["Firmenname", "Name", "Company name", "Company", "Name"],
   ["Namenszusatz", "NameAddition", "Name addition"],
+  ["Kurzname", "ShortName", "Short name", "Suchname"],
   ["Vorname", "FirstName", "First name"],
   ["Nachname", "LastName", "Last name"],
   ["Kunde", "IsCustomer", "Customer"],
@@ -40,7 +41,7 @@ const NO = ["", "nein", "n", "no", "false", "falsch", "0"];
 interface Match { id: string | null; number: string | null; name: string; line: number | null }
 export interface ImportRow {
   line: number;
-  status: "ok" | "error" | "duplicate";
+  status: "ok" | "error" | "duplicate" | "completed";
   name: string;
   messages: { field: string; column: string; message: string }[];
   match?: Match;
@@ -51,6 +52,8 @@ interface Report {
   unknownColumns: string[];
   total: number;
   created: number;
+  /** Vorhandene Geschäftspartner, deren leere Felder ergänzt wurden */
+  completed: number;
   duplicates: number;
   errors: number;
   rows: ImportRow[];
@@ -82,6 +85,22 @@ async function existingPartners(c: Client) {
     for (const key of keys(r.vat, r.email, r.name, r.codes))
       if (!index.has(key)) index.set(key, { id: r.id, number: r.number, name: r.name, line: null });
   return index;
+}
+
+/** Ergänzt nur, was leer ist: Namenszusatz, Kontakt, USt-IdNr., Rolle „Lieferant“ und, wenn noch kein Standort besteht, die Anschrift. Liefert, ob sich etwas ändert. */
+type Write = (method: string, url: string, body: Row, etag?: string) => Promise<void>;
+async function complete(c: Client, id: string, body: Row, write: Write): Promise<boolean> {
+  const b = (await c.query("SELECT version, name, name_addition, email, phone, website, vat_id, is_customer, is_supplier, EXISTS (SELECT 1 FROM site WHERE partner_id = b.id) AS placed FROM business_partner b WHERE id = $1", [id])).rows[0];
+  const next: Row = {};
+  for (const [field, have] of [["NameAddition", b.name_addition], ["Email", b.email], ["Phone", b.phone], ["Website", b.website], ["VatID", b.vat_id]] as const) if (!have && body[field]) next[field] = body[field];
+  // Steht der Partner unter einem Kurznamen, kommt die Firma aus der Liste als Zusatz dazu; der vertraute Name bleibt
+  if (!b.name_addition && !next.NameAddition && body.Name && normalizeName(String(body.Name)) !== normalizeName(b.name)) next.NameAddition = String(body.Name);
+  if (body.IsSupplier && !b.is_supplier) next.IsSupplier = true;
+  if (body.IsCustomer && !b.is_customer) next.IsCustomer = true;
+  const site = (body.Sites as Row[] | undefined)?.[0], place = !b.placed && site;
+  if (Object.keys(next).length) await write("PATCH", `BusinessPartners(${id})`, next, `W/"${b.version}"`);
+  if (place) await write("POST", "Sites", { ...site, PartnerID: id });
+  return !!place || Object.keys(next).length > 0;
 }
 
 /** Wandelt eine Zeile in den Rumpf für BusinessPartners um. */
@@ -131,7 +150,7 @@ export async function importPlugin(app: FastifyInstance, { db, model }: { db: Da
   const service = new ODataService(model, db);
   app.addContentTypeParser("text/csv", { parseAs: "buffer", bodyLimit: MAX_BYTES }, (_req, body, done) => done(null, body));
 
-  async function run(c: Client, p: Principal, lang: Lang, bytes: Buffer, fileName: string, dryRun: boolean, includeDuplicates: boolean): Promise<Report> {
+  async function run(c: Client, p: Principal, lang: Lang, bytes: Buffer, fileName: string, dryRun: boolean, includeDuplicates: boolean, completing: boolean): Promise<Report> {
     const { doc, encoding, fields, unknownColumns } = parse(bytes);
     const sha256 = createHash("sha256").update(bytes).digest("hex");
     // Gleichzeitige Läufe derselben Datei nacheinander
@@ -139,7 +158,10 @@ export async function importPlugin(app: FastifyInstance, { db, model }: { db: Da
     if ((await c.query("SELECT 1 FROM import_run WHERE sha256 = $1", [sha256])).rowCount) throw new AppError(409, "IMPORT_ALREADY_DONE");
 
     const index = await existingPartners(c);
-    const report: Report = { dryRun, encoding, unknownColumns, total: doc.rows.length, created: 0, duplicates: 0, errors: 0, rows: [] };
+    // Ergänzen sucht auch nach dem Namen allein; ein Name, den zwei Partner tragen, ist nicht eindeutig
+    const byName = new Map<string, Match | null>();
+    if (completing) for (const r of (await c.query("SELECT id, number, name FROM business_partner WHERE status <> 'archived'")).rows) { const n = normalizeName(r.name); byName.set(n, byName.has(n) ? null : { id: r.id, number: r.number, name: r.name, line: null }); }
+    const report: Report = { dryRun, encoding, unknownColumns, total: doc.rows.length, created: 0, completed: 0, duplicates: 0, errors: 0, rows: [] };
     const created: { line: number; id: string }[] = [];
     const column = (field: string) => doc.header[fields.indexOf(field)] ?? COLUMNS.find((x) => x[1] === field)?.[0] ?? field;
     const problem = (field: string, code: string) => ({ field, column: column(field), message: message(code, lang) });
@@ -152,7 +174,23 @@ export async function importPlugin(app: FastifyInstance, { db, model }: { db: Da
       if (cells.slice(doc.header.length).some((x) => x.trim())) messages.push({ field: "", column: "", message: message("IMPORT_EXTRA_CELLS", lang) });
       const site = (body.Sites as Row[] | undefined)?.[0];
       const rowKeys = keys(String(body.VatID ?? ""), String(body.Email), name, [String(site?.PostalCode ?? "")]);
-      const match = rowKeys.map((k) => index.get(k)).find(Boolean);
+      const named = completing ? [name, values.ShortName ?? ""].map((n) => byName.get(normalizeName(n))).find((m) => !!m) : undefined;
+      const match = rowKeys.map((k) => index.get(k)).find(Boolean) ?? named;
+      if (completing && match?.id && !messages.length) {
+        await c.query("SAVEPOINT import_row");
+        const changed = await complete(c, match.id, body, async (method, url, next, etag) => {
+          const res = await service.handle({ method, url, headers: etag ? { "if-match": etag } : {}, body: next }, p, lang, c);
+          if (res.status < 300) return;
+          const error = (JSON.parse(res.body!) as { error: { message: string; details?: { target: string; message: string }[] } }).error;
+          if (error.details?.length) messages.push(...error.details.map((d) => ({ field: d.target, column: column(d.target), message: d.message }))); else messages.push({ field: "", column: "", message: error.message });
+        });
+        if (messages.length) await c.query("ROLLBACK TO SAVEPOINT import_row");
+        await c.query("RELEASE SAVEPOINT import_row");
+        const status = messages.length ? "error" : changed ? "completed" : "duplicate";
+        report.rows.push({ line, status, name, messages, match });
+        if (status === "error") report.errors++; else if (status === "completed") report.completed++; else report.duplicates++;
+        continue;
+      }
 
       await c.query("SAVEPOINT import_row");
       let id: string | undefined, number: string | undefined;
@@ -199,21 +237,21 @@ export async function importPlugin(app: FastifyInstance, { db, model }: { db: Da
       tags: ["import"], summary: "Geschäftspartner aus CSV (text/csv) importieren; standardmäßig nur Probelauf",
       querystring: {
         type: "object", additionalProperties: false,
-        properties: { dryRun: { type: "string", enum: ["true", "false"] }, includeDuplicates: { type: "string", enum: ["true", "false"] }, fileName: { type: "string", maxLength: 200 } },
+        properties: { dryRun: { type: "string", enum: ["true", "false"] }, complete: { type: "string", enum: ["true", "false"], description: "leere Felder und fehlende Anschrift vorhandener Geschäftspartner ergänzen; auch der Kurzname findet sie" }, includeDuplicates: { type: "string", enum: ["true", "false"] }, fileName: { type: "string", maxLength: 200 } },
       },
     },
   }, async (req, reply) => {
     const p = requirePrincipal(req);
     if (p.partnerId) throw new AppError(403, "FORBIDDEN");
     if (!Buffer.isBuffer(req.body)) throw new AppError(415, "BAD_REQUEST", { hint: "text/csv" });
-    const q = req.query as { dryRun?: string; includeDuplicates?: string; fileName?: string };
+    const q = req.query as { dryRun?: string; includeDuplicates?: string; complete?: string; fileName?: string };
     const lang = pickLang(req.headers["accept-language"]);
     try {
-      return await db.asPrincipal(p, (c) => run(c, p, lang, req.body as Buffer, q.fileName || "import.csv", q.dryRun !== "false", q.includeDuplicates === "true"));
+      return await db.asPrincipal(p, (c) => run(c, p, lang, req.body as Buffer, q.fileName || "import.csv", q.dryRun !== "false", q.includeDuplicates === "true", q.complete === "true"));
     } catch (e) {
       if (!(e instanceof Rollback)) throw e;
       if (e.report.dryRun) return e.report;
-      return reply.code(422).send({ ...errorBody(new AppError(422, "IMPORT_HAS_ERRORS"), lang), report: { ...e.report, created: 0 } });
+      return reply.code(422).send({ ...errorBody(new AppError(422, "IMPORT_HAS_ERRORS"), lang), report: { ...e.report, created: 0, completed: 0 } });
     }
   });
 

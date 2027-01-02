@@ -3,7 +3,7 @@ import { Add, Printer } from "@carbon/icons-react";
 import { useCallback, useEffect, useState } from "react";
 import type { PageProps } from "../App";
 import { printBon } from "../components/Bon";
-import { api, flatGroups, type Coupon, type Page } from "../lib/api";
+import { api, flatGroups, type Coupon, type Page, type Register } from "../lib/api";
 import { typed } from "../lib/money";
 import { Facts, Head, Muted, Note, Status } from "#portal/components/base";
 import { Check, Choose, Dialog, LongText, SearchBox, TextField } from "#portal/components/form";
@@ -27,10 +27,13 @@ export function CouponsPage(_: PageProps) {
   return open ? <One key={open} id={open} onBack={() => { setOpen(undefined); }}/> : <List onOpen={setOpen}/>;
 }
 function List({ onOpen }: { onOpen: (id: string) => void }) {
-  const [q, setQ] = useState(""), [status, setStatus] = useState(""), [page, setPage] = useState<Page<Coupon>>(), [adding, setAdding] = useState(false);
+  const [q, setQ] = useState(""), [status, setStatus] = useState(""), [page, setPage] = useState<Page<Coupon>>(), [adding, setAdding] = useState(false), [registers, setRegisters] = useState<Register[]>([]);
+  const loadRegisters = async () => { setRegisters((await api.registers()).filter((r) => r.active)); };
+  useEffect(() => { if (may("cash.manage")) loadRegisters().catch(showError); }, []);
   useEffect(() => { let on = true; api.coupons(q, status).then((p) => { if (on) setPage(p); }, showError); return () => { on = false; }; }, [q, status]);
   return <div className="nx-page pos-full"><Head title={t("pos.coupon.title")}>{may("cash.manage") && <Button id="couponNew" renderIcon={Add} onClick={() => { setAdding(true); }}>{t("pos.coupon.new")}</Button>}</Head>
-    <div className="nx-filter"><SearchBox value={q} label={t("pos.coupon.find")} onSearch={setQ}/><Choose size="md" hideLabel label={t("pos.state")} value={status} options={[{ id: "", name: t("pos.all") }, ...STATES.map((id) => ({ id, name: t(`pos.coupon.${id}`) }))]} onValue={setStatus}/></div>
+    <div className="nx-filter"><SearchBox value={q} label={t("pos.coupon.find")} onSearch={setQ}/><Choose size="md" hideLabel label={t("pos.state")} value={status} options={[{ id: "", name: t("pos.all") }, ...STATES.map((id) => ({ id, name: t(`pos.coupon.${id}`) }))]} onValue={setStatus}/>
+      {registers.map((r) => <Choose key={r.id} size="md" hideLabel label={`${t("pos.couponAt")} ${r.code}`} value={r.couponCut ? "apart" : "bon"} options={[{ id: "bon", name: `${r.code}: ${t("pos.couponBon")}` }, { id: "apart", name: `${r.code}: ${t("pos.couponApart")}` }]} onValue={(v) => void run(async () => { await api.change(r, { couponCut: v === "apart" }); await loadRegisters(); })}/>)}</div>
     <div className="pos-wide" aria-busy={!page}><table className="pos-table"><thead><tr><th>{t("pos.coupon.head")}</th><th>{t("pos.coupon.kind")}</th><th className="pos-end">{t("pos.coupon.value")}</th><th>{t("pos.coupon.onBons")}</th><th className="pos-end">{t("pos.coupon.printed")}</th><th className="pos-end">{t("pos.coupon.used")}</th><th>{t("pos.state")}</th></tr></thead>
       <tbody>{page?.value.map((a) => <tr key={a.id}><td><button type="button" className="pos-pick" onClick={() => { onOpen(a.id); }}><strong>{a.title}</strong></button></td><td>{kind(a)}</td><td className="pos-end">{worth(a)}</td><td>{period(a)}</td><td className="pos-end">{a.printed}</td><td className="pos-end">{a.kind === "coupon" ? a.used : ""}</td><td><State of={a.state}/></td></tr>)}</tbody></table></div>
     {page && !page.value.length && <Muted>{t("pos.coupon.none")}</Muted>}

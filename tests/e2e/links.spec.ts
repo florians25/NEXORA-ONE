@@ -58,7 +58,7 @@ test("Artikel an der Vertragsposition: Preis als Vorschlag, bleibt änderbar", a
   await form.getByRole("button", { name: "Sichern" }).click();
   await expect(form).toBeHidden();
   await expect(page.getByText("77,70 €").filter({ visible: true }).first()).toBeVisible();
-  await expect(page.getByRole("link", { name: /^Artikel 412/ }).filter({ visible: true }).first()).toBeVisible();
+  await expect(page.getByRole("link", { name: /^412/ }).filter({ visible: true }).first()).toBeVisible();
   expectClean(page);
   await desk.close();
 });

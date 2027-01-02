@@ -25,7 +25,7 @@ export default class PurchaseOrder extends SupplyBase {
 	private approval: RecordExtras | undefined;
 	lines: PurchaseLines;
 	onInit() {
-		this.workPage("purchase", ["supplierCard", "moneyCard", "infoCard"], [
+		this.workPage("purchase", ["supplierCard", "moneyCard", "supplyCard", "infoCard"], [
 			{ id: "announce", text: this.text("pur.inbound.create"), model: "d", path: "/mayAnnounce", press: () => void this.onAnnounce() },
 			{ id: "invoice", text: this.text("pur.invoice.create"), model: "d", path: "/mayInvoice", press: () => void this.onInvoice() }
 		]);
@@ -35,9 +35,9 @@ export default class PurchaseOrder extends SupplyBase {
 			mailRows: mailRows(this, o.number, o.mails), cancelMail: this.may("purchase.write") && owesCancellation(o.status, o.mails),
 			agreementOffers: o.status === "draft" ? [...new Map(o.items.flatMap((i) => (i.agreementOffer ? [[i.agreementOffer.id, i.agreementOffer] as const] : []))).values()] : [],
 			agreementId: o.items.find((i) => i.agreementId)?.agreementId, agreementNumbers: [...new Set(o.items.flatMap((i) => i.agreementNumber ?? []))].join(", "),
-			references: o.items.flatMap((i) => i.references), nextOn: o.announcedOn ?? o.confirmedOn ?? o.expectedOn, mayReturn: o.items.some((i) => i.stocked && toInput(i.received) !== toInput(i.returned)),
+			references: o.items.flatMap((i) => i.references), nextInbound: o.inbound.find((d) => d.status === "announced"), hasAnnounced: o.items.some((i) => !zero(i.announced)), nextOn: o.announcedOn ?? o.confirmedOn ?? o.expectedOn, mayReturn: o.items.some((i) => i.stocked && toInput(i.received) !== toInput(i.returned)),
 			items: o.items.map((i) => ({
-				...i, done: zero(i.open), info: [i.references.length || o.items.some((x) => x.references.length) ? `${this.text("pur.purpose.short")} ${this.sf.purpose.call(this, i.references)}` : "", i.productNumber, i.supplierNumber, i.manufacturerNumber && this.text("pur.mpn", [i.manufacturerNumber]), i.description.split("\n")[0]].filter(Boolean).join(" · "),
+				...i, done: zero(i.open), reduced: !zero(i.discountPercent), info: [i.references.length || o.items.some((x) => x.references.length) ? `${this.text("pur.purpose.short")} ${this.sf.purpose.call(this, i.references)}` : "", i.supplierNumber, i.manufacturerNumber && this.text("pur.mpn", [i.manufacturerNumber]), i.description.split("\n")[0]].filter(Boolean).join(" · "),
 				summary: `${this.sf.amount(i.quantity, i.unit)} × ${this.sf.price(i.unitPrice)}${o.status === "ordered" ? ` · ${this.text("pur.openQuantity")} ${this.sf.quantity(i.open)}` : ""}`,
 				deviates: (!!i.confirmedPrice && toInput(i.confirmedPrice) !== toInput(i.unitPrice)) || (!!i.confirmedQuantity && toInput(i.confirmedQuantity) !== toInput(i.quantity)), cut: !zero(i.closedQuantity), date: i.confirmedOn ?? i.expectedOn ?? o.confirmedOn ?? o.expectedOn
 			}))
@@ -52,9 +52,11 @@ export default class PurchaseOrder extends SupplyBase {
 		};
 	}
 	private steps(o: Order & { approvedBy: string | null }) {
-		const names = ["draft", "approval", "place", "supply", "bill"].map((x) => this.text(`mb.po.step.${x}`)), billed = o.items.length > 0 && o.items.every((i) => Number(i.invoiced) >= Number(i.received) && Number(i.received) > 0);
-		const at = { draft: 0, approval: 1, approved: 2, ordered: o.receivedPercent === 100 ? 4 : 3 }[o.status] ?? (billed ? 5 : 4);
-		return path(names, at, at > 1 && !o.approvedBy ? [1] : []);
+		const ordered = !["draft", "approval", "approved"].includes(o.status), announced = o.announcedOn !== null || o.inbound.some((d) => d.status !== "cancelled");
+		const names = ["draft", "approval", ordered ? "placed" : "place", "announce", "supply", "bill"].map((x) => this.text(`mb.po.step.${x}`)), billed = o.items.length > 0 && o.items.every((i) => Number(i.invoiced) >= Number(i.received) && Number(i.received) > 0);
+		// Die Kette bleibt beim letzten Ereignis stehen: angekündigt, bis wirklich Ware gebucht ist
+		const at = { draft: 0, approval: 1, approved: 2, ordered: o.receivedPercent === 100 ? 5 : o.receipts.length ? 4 : announced ? 3 : 2 }[o.status] ?? (billed ? 6 : 5);
+		return path(names, at, [...(at > 1 && !o.approvedBy ? [1] : []), ...(at > 3 && !announced ? [3] : [])]);
 	}
 	order() { return this.doc<Order>(); }
 	refreshOrder() { return this.reload(); }
@@ -75,6 +77,7 @@ export default class PurchaseOrder extends SupplyBase {
 	onLineDiscard() { void this.lines.onDiscard(); }
 
 	onNavBack() { this.router().navTo("purchaseOrders"); }
+	onNextInbound() { this.go("inbound_delivery", this.json("d").getProperty("/nextInbound/id") as string); }
 	onSupplier() { this.go("partner", this.doc<Order>().supplierId); }
 	onAgreement() { this.go("purchase_agreement", this.json("d").getProperty("/agreementId") as string); }
 	async onEdit() {

@@ -75,7 +75,8 @@ const openBilling = (i: ItemRow) => (i.kind === "text" || i.stocked || !countsIn
 
 export async function documentView(c: Client, p: Principal, id: string) {
   const d = (await c.query(
-    `SELECT d.*, ${DATES}, b.name AS partner_name, b.number AS partner_number, b.email AS partner_email, b.status AS partner_status, trim(k.first_name || ' ' || k.last_name) AS contact_name, k.email AS contact_email,
+    `SELECT d.*, ${DATES}, b.name AS partner_name, b.number AS partner_number, b.email AS partner_email, b.customer_number, b.phone AS partner_phone, b.vat_id, coalesce(nullif(k.phone, ''), k.mobile) AS contact_phone, concat_ws(', ', nullif(s.street, ''), nullif(trim(s.postal_code || ' ' || s.city), '')) AS site_address,
+            (SELECT concat_ws(', ', nullif(a.street, ''), nullif(trim(a.postal_code || ' ' || a.city), '')) FROM site a WHERE a.partner_id = b.id ORDER BY a.is_billing DESC, a.is_primary DESC, a.created_at LIMIT 1) AS partner_address, b.status AS partner_status, trim(k.first_name || ' ' || k.last_name) AS contact_name, k.email AS contact_email,
             s.name AS site_name, s.city AS site_city, u.display_name AS owner_name, o.number AS opportunity_number, o.title AS opportunity_title, z.name AS term_name
      FROM sales_document d JOIN business_partner b ON b.id = d.partner_id LEFT JOIN contact k ON k.id = d.contact_id LEFT JOIN site s ON s.id = d.site_id LEFT JOIN agent u ON u.id = d.owner_id
      LEFT JOIN opportunity o ON o.id = d.opportunity_id LEFT JOIN payment_term z ON z.id = d.payment_term_id WHERE d.id = $1`, [id])).rows[0];
@@ -88,8 +89,8 @@ export async function documentView(c: Client, p: Principal, id: string) {
   return {
     id: d.id, version: d.version, kind: d.kind, estimate: d.estimate, number: d.number, previousNumber: d.previous_number, importId: d.import_id, revision: d.revision, status: d.status, title: d.title, intro: d.intro, closing: d.closing, customerReference: d.customer_reference, documentDate: d.document_date,
     validUntil: d.valid_until, deliveryDate: d.delivery_date, currency: d.currency, discountPercent: d.discount_percent, netTotal: d.net_total, sentAt: d.sent_at, decidedAt: d.decided_at, followUpOn: d.follow_up_on, createdBy: d.created_by_name, createdAt: d.created_at,
-    partner: { id: d.partner_id, name: d.partner_name, number: d.partner_number, email: d.partner_email, status: d.partner_status },
-    contact: d.contact_id && { id: d.contact_id, name: d.contact_name, email: d.contact_email }, site: d.site_id && { id: d.site_id, name: d.site_name, city: d.site_city },
+    partner: { id: d.partner_id, name: d.partner_name, number: d.partner_number, email: d.partner_email, status: d.partner_status, customerNumber: d.customer_number, phone: d.partner_phone, vatId: d.vat_id, address: d.partner_address },
+    contact: d.contact_id && { id: d.contact_id, name: d.contact_name, email: d.contact_email, phone: d.contact_phone }, site: d.site_id && { id: d.site_id, name: d.site_name, city: d.site_city, address: d.site_address },
     owner: d.owner_id && { id: d.owner_id, name: d.owner_name }, opportunity: d.opportunity_id && { id: d.opportunity_id, number: d.opportunity_number, title: d.opportunity_title },
     paymentTerm: d.payment_term_id && { id: d.payment_term_id, name: d.term_name }, expired: d.kind === "quote" && d.status === "sent" && d.valid_until < today(),
     ...(internal ? { internalNote: d.internal_note, statusNote: d.status_note } : {}),

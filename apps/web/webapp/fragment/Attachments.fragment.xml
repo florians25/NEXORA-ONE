@@ -18,26 +18,29 @@
 		<Table id="fileTable" items="{path: 'files>/value', templateShareable: false}" autoPopinMode="true" busy="{files>/loading}" noDataText="{i18n>comm.noFiles}" ariaLabelledBy="fileTableTitle">
 			<headerToolbar><Toolbar><Title id="fileTableTitle" text="{i18n>comm.files} ({= ${files>/value}.length })" level="H3"/></Toolbar></headerToolbar>
 			<columns>
-				<Column importance="High" autoPopinWidth="18"><Text text="{i18n>comm.file}"/></Column>
-				<Column importance="Medium" width="11rem"><Text text="{i18n>comm.uploadedBy}"/></Column>
-				<Column importance="High" width="6rem" hAlign="End"><core:InvisibleText text="{i18n>action}"/></Column>
+				<Column importance="High" width="4.5rem"><core:InvisibleText text="{i18n>comm.preview}"/></Column>
+				<Column importance="High"><Text text="{i18n>comm.file}"/></Column>
+				<Column importance="Low" width="6rem"><Text text="{i18n>comm.fileKind}"/></Column>
+				<Column importance="Medium" width="6rem" hAlign="End"><Text text="{i18n>comm.fileSize}"/></Column>
+				<Column importance="Medium" width="8rem" visible="{files>/internal}"><Text text="{i18n>comm.visibleFor}"/></Column>
+				<Column importance="Low" width="8rem" visible="{= !!${files>/scanning} }"><Text text="{i18n>comm.scan}"/></Column>
+				<Column importance="Medium" width="12rem"><Text text="{i18n>comm.uploadedBy}"/></Column>
+				<Column importance="High" width="5rem" hAlign="End"><core:InvisibleText text="{i18n>action}"/></Column>
 			</columns>
 			<items><ColumnListItem vAlign="Middle">
-				<HBox alignItems="Center">
-					<Image src="{parts: ['files>id', 'files>mimeType', 'files>scanStatus', 'files>size'], formatter: '.files.formatter.thumbnail'}" visible="{= !!${parts: ['files>id', 'files>mimeType', 'files>scanStatus', 'files>size'], formatter: '.files.formatter.thumbnail'} }"
-						decorative="true" lazyLoading="true" width="2.5rem" height="2.5rem" densityAware="false" class="nxThumb"/>
-					<core:Icon src="{path: 'files>mimeType', formatter: '.files.formatter.fileIcon'}" visible="{= !${parts: ['files>id', 'files>mimeType', 'files>scanStatus', 'files>size'], formatter: '.files.formatter.thumbnail'} }" decorative="true" size="1.5rem" width="2.5rem"/>
-					<VBox class="sapUiTinyMarginBegin">
-						<Link text="{files>fileName}" wrapping="true" href="/api/v1/attachments/{files>id}/content" target="_blank" press=".files.onPreview" visible="{path: 'files>scanStatus', formatter: '.files.formatter.downloadable'}"/>
-						<Text text="{files>fileName}" visible="{= !${path: 'files>scanStatus', formatter: '.files.formatter.downloadable'} }"/>
-						<HBox wrap="Wrap" renderType="Bare" class="nxRow">
-							<Text text="{path: 'files>size', formatter: '.files.formatter.size'}" class="nxMuted"/>
-							<ObjectStatus visible="{files>/internal}" text="{= ${files>visibility} === 'internal' ? ${i18n>comm.internal} : ${i18n>comm.public} }" state="{= ${files>visibility} === 'internal' ? 'Warning' : 'None' }"/>
-							<ObjectStatus text="{path: 'files>scanStatus', formatter: '.files.formatter.scanText'}" state="{path: 'files>scanStatus', formatter: '.files.formatter.scanState'}"/>
-						</HBox>
-					</VBox>
-				</HBox>
-				<VBox><Text text="{files>uploadedByName}"/><Text text="{path: 'files>createdAt', formatter: '.formatter.dateTime'}" class="nxMuted"/></VBox>
+				<VBox renderType="Bare" class="nxFileView">
+					<Image src="{parts: ['files>id', 'files>mimeType', 'files>scanStatus', 'files>size'], formatter: '.files.formatter.thumbnail'}" visible="{= !!${parts: ['files>id', 'files>mimeType', 'files>scanStatus', 'files>size'], formatter: '.files.formatter.thumbnail'} }" decorative="true" lazyLoading="true" width="3rem" height="3rem" densityAware="false" class="nxThumb"/>
+					<core:Icon src="{path: 'files>mimeType', formatter: '.files.formatter.fileIcon'}" visible="{= !${parts: ['files>id', 'files>mimeType', 'files>scanStatus', 'files>size'], formatter: '.files.formatter.thumbnail'} }" decorative="true" size="1.5rem" width="3rem" height="3rem"/>
+				</VBox>
+				<VBox renderType="Bare">
+					<Link text="{files>fileName}" wrapping="true" href="/api/v1/attachments/{files>id}/content" target="_blank" press=".files.onPreview" visible="{path: 'files>scanStatus', formatter: '.files.formatter.downloadable'}"/>
+					<Text text="{files>fileName}" visible="{= !${path: 'files>scanStatus', formatter: '.files.formatter.downloadable'} }"/>
+				</VBox>
+				<Text text="{path: 'files>fileName', formatter: '.files.formatter.kind'}"/>
+				<Text text="{path: 'files>size', formatter: '.files.formatter.size'}" wrapping="false"/>
+				<ObjectStatus text="{= ${files>visibility} === 'internal' ? ${i18n>comm.internal} : ${i18n>comm.public} }" state="{= ${files>visibility} === 'internal' ? 'Warning' : 'None' }"/>
+				<ObjectStatus text="{path: 'files>scanStatus', formatter: '.files.formatter.scanText'}" state="{path: 'files>scanStatus', formatter: '.files.formatter.scanState'}"/>
+				<VBox renderType="Bare"><Text text="{files>uploadedByName}"/><Text text="{path: 'files>createdAt', formatter: '.formatter.dateTime'}" class="nxMuted"/></VBox>
 				<HBox justifyContent="End"><Button icon="sap-icon://delete" type="Transparent" tooltip="{i18n>comm.deleteFile}" press=".files.onDelete" visible="{files>/canDelete}"/></HBox>
 			</ColumnListItem></items>
 		</Table>

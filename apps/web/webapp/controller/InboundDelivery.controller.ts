@@ -9,8 +9,8 @@ import SupplyBase from "./SupplyBase";
  */
 export default class InboundDelivery extends SupplyBase {
 	onInit() {
-		this.workPage("inboundDelivery", ["supplierCard", "infoCard"]);
-		this.page("inboundDelivery", "purchase/inbound", (d: Inbound) => ({ steps: d.status === "cancelled" ? null : path(["order", "announce", "receive"].map((x) => this.text(`mb.in.step.${x}`)), d.status === "announced" ? 2 : 3), mayChange: this.may("stock.write") && d.status === "announced" }), "inbound_delivery");
+		this.workPage("inboundDelivery", ["supplierCard", "orderCard", "infoCard"]);
+		this.page("inboundDelivery", "purchase/inbound", (d: Inbound) => ({ steps: d.status === "cancelled" ? null : path(["order", "announce", "receive"].map((x) => this.text(`mb.in.step.${x}`)), d.status === "announced" ? 1 : 3), items: d.items.map((i) => ({ ...i, info: [i.supplierNumber, i.manufacturerNumber && this.text("pur.mpn", [i.manufacturerNumber]), i.serial && this.text("pur.withSerials")].filter(Boolean).join(" · ") })), mayChange: this.may("stock.write") && d.status === "announced" }), "inbound_delivery");
 	}
 	onSupplier() { this.go("partner", this.doc<Inbound & { supplierId: string }>().supplierId); }
 	onProduct(event: { getSource(): Control }) { this.go("product", this.row<{ productId: string | null }>(event.getSource()).productId); }

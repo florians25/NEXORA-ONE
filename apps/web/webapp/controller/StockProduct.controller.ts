@@ -20,7 +20,7 @@ export default class StockProduct extends SupplyBase {
 	goods = new ProductSupply(this, () => this.reload());
 	onInit() {
 		this.goods.prepare();
-		this.workPage("stockProduct", ["productCard"], [{ id: "request", text: this.text("pur.request.create"), model: "session", path: "/can/stock_write", press: () => this.onRequest() }]);
+		this.workPage("stockProduct", ["productCard", "levelCard", "planCard"], [{ id: "request", text: this.text("pur.request.create"), model: "session", path: "/can/stock_write", press: () => this.onRequest() }]);
 		const section = this.work!.place("ProductSupply", "goodsHost");
 		this.page("stockProduct", "stock/products", async (p: Product & { reservations: { salesDocumentId: string | null; serviceOrderId: string | null }[] }) => {
 			await section;

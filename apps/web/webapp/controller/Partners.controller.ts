@@ -28,8 +28,8 @@ interface ImportRow {
 	messages: { column: string; message: string }[];
 	match?: { number: string | null; name: string; line: number | null };
 }
-interface ImportReport { created: number; duplicates: number; errors: number; total: number; unknownColumns: string[]; rows: ImportRow[] }
-const emptyImport = () => ({ report: null as ImportReport | null, rows: [] as (ImportRow & { detail: string })[], includeDuplicates: false, onlyProblems: false, count: 0, summary: "", unknown: "" });
+interface ImportReport { created: number; completed: number; duplicates: number; errors: number; total: number; unknownColumns: string[]; rows: ImportRow[] }
+const emptyImport = () => ({ report: null as ImportReport | null, rows: [] as (ImportRow & { detail: string })[], includeDuplicates: false, complete: true, onlyProblems: false, count: 0, summary: "", unknown: "" });
 
 /**
  * @namespace nexora.web.controller
@@ -111,7 +111,7 @@ export default class Partners extends BaseController {
 	}
 
 	private send(file: File, dryRun: boolean, includeDuplicates: boolean) {
-		const query = new URLSearchParams({ dryRun: String(dryRun), includeDuplicates: String(includeDuplicates), fileName: file.name.slice(0, 200) });
+		const query = new URLSearchParams({ dryRun: String(dryRun), includeDuplicates: String(includeDuplicates), complete: String(!!this.json("import").getProperty("/complete")), fileName: file.name.slice(0, 200) });
 		return request<ImportReport>("POST", `/api/v1/imports/partners?${query.toString()}`, file, { "Content-Type": "text/csv" });
 	}
 
@@ -121,14 +121,16 @@ export default class Partners extends BaseController {
 			const hint = !match ? [] : [match.line ? this.text("import.sameAsLine", [String(match.line)]) : this.text("import.sameAsPartner", [match.number ?? "", match.name])];
 			return { ...row, detail: [...hint, ...row.messages.map((m) => (m.column ? `${m.column}: ${m.message}` : m.message))].join("\n") };
 		});
-		const problems = report.rows.filter((r) => r.status !== "ok").length;
+		const problems = report.rows.filter((r) => r.status === "duplicate" || r.status === "error").length;
 		this.json("import").setData({
-			...emptyImport(), report, rows,
+			...emptyImport(), complete: !!this.json("import").getProperty("/complete"), report, rows,
 			summary: this.text("import.summary", [report.total, report.total - problems, report.duplicates, report.rows.filter((r) => r.status === "error").length].map(String)),
 			unknown: report.unknownColumns.length ? this.text("import.unknownColumns", [report.unknownColumns.join(", ")]) : ""
 		});
 		this.onImportOptions();
 	}
+
+	onImportComplete() { const file = this.importFile; if (file) void this.run(async () => this.showReport(await this.send(file, true, false)), this.byId("partnerImport") as Dialog); }
 
 	/** Anzahl für den Knopf; 0 sperrt ihn, weil ein Fehler den ganzen Lauf verwirft. */
 	onImportOptions() {
@@ -146,10 +148,10 @@ export default class Partners extends BaseController {
 		if (!file) return;
 		const { includeDuplicates } = this.json("import").getData() as ReturnType<typeof emptyImport>;
 		const dialog = this.byId("partnerImport") as Dialog;
-		let created = 0;
-		if (await this.run(async () => { created = (await this.send(file, false, includeDuplicates)).created; }, dialog)) {
+		let created = 0, completed = 0;
+		if (await this.run(async () => { ({ created, completed } = await this.send(file, false, includeDuplicates)); }, dialog)) {
 			dialog.close();
-			MessageToast.show(this.text("import.done", [String(created)]));
+			MessageToast.show([this.text("import.done", [String(created)]), completed ? this.text("import.completed", [String(completed)]) : ""].filter(Boolean).join(" · "));
 			this.list.refresh();
 		}
 	}

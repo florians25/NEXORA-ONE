@@ -241,7 +241,7 @@ test("Kundenauftrag beliefern, Übergabe bestätigen, Ware zurücknehmen", async
   await back.getByRole("textbox", { name: "Begründung" }).fill("Zu viel bestellt");
   await back.getByRole("button", { name: "Buchen" }).click();
   await expect(back).toBeHidden();
-  await expect(page.getByText(/Zu viel bestellt/)).toBeVisible();
+  await expect(page.getByText(/Zu viel bestellt/).filter({ visible: true }).first()).toBeVisible();
   expectClean(page);
 });
 
@@ -364,6 +364,8 @@ test("Anlieferung anmelden, teilen, vereinnahmen; Restmenge am Auftrag schließe
   await form.getByRole("textbox", { name: "Lieferscheinnummer" }).fill("AD-LS-8960");
   await form.getByRole("button", { name: "Sichern" }).click();
   await expect(page).toHaveURL(/stock\/inbound\//);
+  // Die Kette bleibt auf „Angekündigt“, bis wirklich Ware gebucht ist
+  await expect(page.locator('[id$="--steps"]').filter({ visible: true }).locator('[data-state="current"]')).toHaveText("Angekündigt");
   await expect(page.getByText("AD-LS-8960").first()).toBeVisible();
   await openSection(page, "Weitere Anlieferungen der Bestellung");
   await accessible(page);
@@ -773,5 +775,17 @@ test("Antworten der Lieferanten: Hinweis in der Liste, Nachrichten am Beleg, Pr�
   await page.goto("/#/purchase/inquiries");
   await expect(page.getByRole("checkbox", { name: "Neue Antwort" }).or(page.getByText("Neue Antwort")).first()).toBeVisible();
   await accessible(page);
+  expectClean(page);
+});
+
+test("Grundbestand für noch nie gebuchte Artikel vorschlagen und buchen", async ({ page }) => {
+  await login(page, "inhaber@nordlicht.example");
+  await page.goto("/#/stock");
+  await headAction(page, "Grundbestand buchen");
+  const base = mask(page, "Grundbestand buchen");
+  await expect(base.getByRole("row", { name: /Kabel, Stecker, Adapter unter 50 €/ }).getByRole("textbox")).toHaveValue("20");
+  await accessible(page);
+  const run = base.getByRole("button", { name: "Bestand buchen" });
+  if (await run.isEnabled()) { await run.click(); await expect(base).toBeHidden(); } else await base.getByRole("button", { name: "Abbrechen" }).click();
   expectClean(page);
 });

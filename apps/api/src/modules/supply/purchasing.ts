@@ -12,7 +12,7 @@ import { pdfCollection } from "../finance/ledger.ts";
 import { PRICED } from "../form.ts";
 import { assertVersion, idList, idOf, idParams, uuid } from "../rest.ts";
 import { requestDocumentApproval } from "../workflow/approvals.ts";
-import {
+import { SUPPLIER_HEAD,
   actorName, at, batchId, batchSchema, book, day, findSerials, guid, int, invalid, listSet, loadProduct, locationOfKind, money, newSerials, noteSchema, nullableDay, nullableUuid, once, openReservations, percentSchema, priceSchema, qty,
   quantitySchema, releaseReservation, reserveStock, reverseMovement, serialsSchema, str, today, type BatchInput, type Booking, type StockProduct,
 } from "./core.ts";
@@ -31,7 +31,7 @@ export const purchasingModel: Model = {
   PurchaseOrders: listSet("PurchaseOrders", "PurchaseOrder", "purchase_order_list", "purchase.read", ["Number", "SupplierName", "Reference"], "CreatedAt desc", {
     Number: str("number", 20), Version: prop("version", "Edm.Int32"), Revision: int("revision"), SupplierID: guid("supplier_id"), SupplierName: str("supplier_name"), Status: str("status", 20), OrderDate: day("order_date"), ExpectedOn: day("expected_on"), ConfirmedOn: day("confirmed_on"),
     AnnouncedOn: day("announced_on"), NetTotal: money("net_total"), Currency: str("currency", 3), CreatedByName: str("created_by_name"), Direct: flag("direct"), Items: int("items"), OpenItems: int("open_items"), ReceivedPercent: int("received_percent"),
-    Overdue: flag("overdue"), Reference: str("reference"), NewReplies: int("new_replies"), CreatedAt: at("created_at"), UpdatedAt: at("updated_at"),
+    Overdue: flag("overdue"), Reference: str("reference"), NewReplies: int("new_replies"), Content: str("content"), ConfirmationNumber: str("confirmation_number"), Announced: flag("announced"), CreatedAt: at("created_at"), UpdatedAt: at("updated_at"),
   }),
   PurchaseRequests: listSet("PurchaseRequests", "PurchaseRequest", "purchase_request_list", "stock.read", ["Name", "ProductNumber", "SupplierName", "Reference", "Note"], "CreatedAt desc", {
     ProductID: guid("product_id"), ProductNumber: str("product_number", 20), Name: str("name"), Quantity: qty("quantity"), Unit: str("unit", 20), NeededOn: day("needed_on"), SupplierID: guid("supplier_id"), SupplierName: str("supplier_name"),
@@ -40,7 +40,7 @@ export const purchasingModel: Model = {
   }),
   GoodsReceipts: listSet("GoodsReceipts", "GoodsReceipt", "goods_receipt_list", "stock.read", ["Number", "OrderNumber", "SupplierName", "SupplierNote"], "CreatedAt desc", {
     Number: str("number", 20), Kind: str("kind", 20), OrderID: guid("order_id"), OrderNumber: str("order_number", 20), SupplierID: guid("supplier_id"), SupplierName: str("supplier_name"), SupplierNote: str("supplier_note"), DeliveredOn: day("delivered_on"),
-    Items: int("items"), Pending: int("pending"), Reversed: flag("reversed"), CreatedByName: str("created_by_name"), CreatedAt: at("created_at"),
+    Items: int("items"), Content: str("content"), Pending: int("pending"), Reversed: flag("reversed"), CreatedByName: str("created_by_name"), CreatedAt: at("created_at"),
   }),
 };
 
@@ -613,7 +613,7 @@ export async function purchasingPlugin(app: FastifyInstance, { db, config }: { d
   app.get("/api/v1/purchase/orders/:id", { config: read, schema: meta("Bestellung mit Positionen, Fortschritt, Eingängen und Rechnungen", { params: idParams }) }, async (req) => db.asPrincipal(requirePrincipal(req), async (c) => {
     const q = async (sql: string) => (await c.query(sql, [idOf(req)])).rows;
     const [o] = await q(
-      `SELECT o.id, o.number, o.revision, o.version, o.status, o.supplier_id AS "supplierId", b.name AS "supplierName", o.contact_id AS "contactId", trim(k.first_name || ' ' || k.last_name) AS "contactName", o.order_date::text AS "orderDate", o.expected_on::text AS "expectedOn",
+      `SELECT o.id, o.number, o.revision, o.version, o.status, o.supplier_id AS "supplierId", b.name AS "supplierName", ${SUPPLIER_HEAD}, o.contact_id AS "contactId", trim(k.first_name || ' ' || k.last_name) AS "contactName", o.order_date::text AS "orderDate", o.expected_on::text AS "expectedOn",
               o.payment_term_id AS "paymentTermId", t.name AS "paymentTerm", o.currency, o.note, o.internal_note AS "internalNote", o.net_total::text AS "netTotal", o.ship_partner_id AS "shipPartnerId", sb.name AS "shipPartnerName", o.ship_site_id AS "shipSiteId", ss.name AS "shipSiteName",
               o.sales_document_id AS "salesDocumentId", sd.number AS "salesNumber", o.created_by_name AS "createdBy", o.created_at AS "createdAt", o.approved_by_name AS "approvedBy", o.approved_at AS "approvedAt", o.approval_kind AS "approvalKind", o.approval_note AS "approvalNote",
               o.ordered_at AS "orderedAt", o.confirmation_number AS "confirmationNumber", o.confirmed_on::text AS "confirmedOn", o.announced_on::text AS "announcedOn", o.cancel_reason AS "cancelReason", l.overdue, l.received_percent AS "receivedPercent", l.open_items AS "openItems",
@@ -626,11 +626,14 @@ export async function purchasingPlugin(app: FastifyInstance, { db, config }: { d
                 i.discount_percent::text AS "discountPercent", i.net_amount::text AS "netAmount", i.tax_class AS "taxClass", i.expected_on::text AS "expectedOn", i.confirmed_quantity::text AS "confirmedQuantity", i.confirmed_on::text AS "confirmedOn", i.confirmed_price::text AS "confirmedPrice",
                 i.closed_quantity::text AS "closedQuantity", i.close_reason AS "closeReason", i.sales_item_id AS "salesItemId", d.id AS "salesDocumentId", d.number AS "salesNumber", ai.agreement_id AS "agreementId", ag.number AS "agreementNumber",
                 (SELECT json_build_object('id', y.id, 'number', y.number, 'unitPrice', x.unit_price::text) FROM purchase_agreement_item x JOIN purchase_agreement_progress u ON u.id = x.id JOIN purchase_agreement_list y ON y.id = x.agreement_id
-                  WHERE i.agreement_item_id IS NULL AND x.product_id = i.product_id AND y.supplier_id = $2 AND y.state IN ('active', 'expiring') AND u.open > 0 ORDER BY x.unit_price LIMIT 1) AS "agreementOffer", (SELECT coalesce(json_agg(json_build_object('kind', f.kind, 'id', f.document_id, 'number', f.number, 'partner', f.partner_name) ORDER BY f.number), '[]') FROM purchase_item_reference f WHERE f.order_item_id = i.id) AS "references", g.received::text, g.returned::text, g.open::text, i.cost_center_id AS "costCenterId", kc.code || ' · ' || kc.name AS "costCenter",
+                  WHERE i.agreement_item_id IS NULL AND x.product_id = i.product_id AND y.supplier_id = $2 AND y.state IN ('active', 'expiring') AND u.open > 0 ORDER BY x.unit_price LIMIT 1) AS "agreementOffer", (SELECT coalesce(json_agg(json_build_object('kind', f.kind, 'id', f.document_id, 'number', f.number, 'partner', f.partner_name) ORDER BY f.number), '[]') FROM purchase_item_reference f WHERE f.order_item_id = i.id) AS "references", g.received::text, g.returned::text, g.open::text, round(i.net_amount * g.received / i.quantity, 2)::text AS "receivedNet",
+                (SELECT coalesce(sum(a.quantity), 0)::text FROM inbound_delivery_item a JOIN inbound_delivery n ON n.id = a.inbound_id WHERE a.order_item_id = i.id AND n.status = 'announced') AS announced, i.cost_center_id AS "costCenterId", kc.code || ' · ' || kc.name AS "costCenter",
                 (SELECT coalesce(sum(CASE v.kind WHEN 'invoice' THEN x.quantity ELSE -x.quantity END), 0)::text FROM supplier_invoice_item x JOIN supplier_invoice v ON v.id = x.invoice_id WHERE x.order_item_id = i.id AND v.status NOT IN ('rejected', 'cancelled')) AS invoiced
          FROM purchase_order_item i JOIN purchase_order_item_progress g ON g.id = i.id LEFT JOIN product p ON p.id = i.product_id LEFT JOIN sales_item s ON s.id = i.sales_item_id LEFT JOIN sales_document d ON d.id = s.document_id LEFT JOIN cost_center kc ON kc.id = i.cost_center_id LEFT JOIN purchase_agreement_item ai ON ai.id = i.agreement_item_id LEFT JOIN purchase_agreement ag ON ag.id = ai.agreement_id WHERE i.order_id = $1 ORDER BY i.position`, [o.id, o.supplierId])).rows;
     return {
-      ...o, items, mails: (await supplyMails(c, "order_id", [o.id])).map(({ ref: _, ...x }) => x), ...(await loadReplies(c, "order_id", [o.id])), totals: orderTotals(items.map((i) => ({ net: i.netAmount, taxClass: i.taxClass })), o.orderDate),
+      ...o, items, receivedNet: add("0.00", ...items.map((i) => i.receivedNet)),
+      invoicedNet: (await q(`SELECT coalesce(sum(CASE v.kind WHEN 'invoice' THEN x.net_amount ELSE -x.net_amount END), 0)::numeric(14,2)::text AS n FROM supplier_invoice_item x JOIN supplier_invoice v ON v.id = x.invoice_id JOIN purchase_order_item i ON i.id = x.order_item_id WHERE i.order_id = $1 AND v.status NOT IN ('rejected', 'cancelled')`))[0].n,
+      mails: (await supplyMails(c, "order_id", [o.id])).map(({ ref: _, ...x }) => x), ...(await loadReplies(c, "order_id", [o.id])), totals: orderTotals(items.map((i) => ({ net: i.netAmount, taxClass: i.taxClass })), o.orderDate),
       inbound: await q(`${ORDER_INBOUND} WHERE d.order_id = $1 ORDER BY d.expected_on NULLS LAST, d.number`),
       receipts: await q(
         `SELECT r.id, r.number, r.kind, r.supplier_note AS "supplierNote", r.delivered_on::text AS "deliveredOn", r.reversed, r.pending, r.items, r.created_by_name AS "createdBy", r.created_at AS "createdAt" FROM goods_receipt_list r WHERE r.order_id = $1 ORDER BY r.created_at`),
@@ -743,9 +746,13 @@ export async function purchasingPlugin(app: FastifyInstance, { db, config }: { d
   // ── Wareneingang ──
   app.get("/api/v1/purchase/receivable", { config: { permission: "stock.read" }, schema: meta("Bestellungen mit ausstehender Ware für den Wareneingang, ohne Preise") }, async (req) => {
     const { rows } = await db.asPrincipal(requirePrincipal(req), (c) => c.query(
-      `SELECT id, number, supplier_name AS "supplierName", coalesce(announced_on, confirmed_on, expected_on)::text AS "expectedOn", items, open_items AS "openItems", received_percent AS "receivedPercent", overdue, direct, reference,
+      `SELECT id, number, supplier_name AS "supplierName", coalesce(announced_on, confirmed_on, expected_on)::text AS "expectedOn", items, open_items AS "openItems", received_percent AS "receivedPercent", overdue, direct, reference, content, order_date::text AS "orderDate",
               (SELECT count(*)::int FROM inbound_delivery d WHERE d.order_id = purchase_order_list.id AND d.status = 'announced') AS inbound FROM purchase_order_list WHERE status = 'ordered' ORDER BY coalesce(announced_on, confirmed_on, expected_on) NULLS LAST, number LIMIT 200`));
-    return { value: rows };
+    // Was der Lieferant schon angekündigt hat, steht mit Sendungsdaten für sich
+    const announced = (await db.asPrincipal(requirePrincipal(req), (c) => c.query(
+      `SELECT id, number, order_id AS "orderId", order_number AS "orderNumber", supplier_name AS "supplierName", expected_on::text AS "expectedOn", overdue, supplier_note AS "supplierNote", carrier, tracking_number AS "trackingNumber", packages, items, content
+       FROM inbound_delivery_list WHERE status = 'announced' ORDER BY expected_on NULLS LAST, number LIMIT 200`))).rows;
+    return { value: rows, announced };
   });
   app.get("/api/v1/purchase/receivable/:id", { config: { permission: "stock.read" }, schema: meta("Bestellung für den Wareneingang, ohne Preise", { params: idParams }) }, async (req) => db.asPrincipal(requirePrincipal(req), async (c) => {
     const o = (await c.query(`SELECT o.id, o.number, o.status, b.name AS "supplierName", o.ship_partner_id IS NOT NULL AS direct, (SELECT default_location_id FROM supply_settings) AS "defaultLocationId" FROM purchase_order o JOIN business_partner b ON b.id = o.supplier_id WHERE o.id = $1`, [idOf(req)])).rows[0];
@@ -776,18 +783,24 @@ export async function purchasingPlugin(app: FastifyInstance, { db, config }: { d
     return reply.code(201).send(await db.asPrincipal(p, (c) => once(c, p, operationId, "goods.return", { order: idOf(req), ...payload }, () => returnToSupplier(c, p, idOf(req), b))));
   });
   app.get("/api/v1/purchase/receipts/:id", { config: { permission: "stock.read" }, schema: meta("Wareneingang mit Positionen, Serien und Prüfstand", { params: idParams }) }, async (req) => db.asPrincipal(requirePrincipal(req), async (c) => {
+    // Warenwert und Abrechnung sehen nur, wer den Einkauf sieht
+    const money = requirePrincipal(req).permissions.has("purchase.read");
     const r = (await c.query(
-      `SELECT r.id, r.number, r.kind, r.order_id AS "orderId", r.order_number AS "orderNumber", r.supplier_id AS "supplierId", r.supplier_name AS "supplierName", r.supplier_note AS "supplierNote", r.delivered_on::text AS "deliveredOn", r.reversed, r.created_by_name AS "createdBy", r.created_at AS "createdAt", g.note, g.replacement,
+      `SELECT r.id, r.number, r.kind, r.order_id AS "orderId", r.order_number AS "orderNumber", r.supplier_id AS "supplierId", r.supplier_name AS "supplierName", ${SUPPLIER_HEAD}, r.supplier_note AS "supplierNote", r.delivered_on::text AS "deliveredOn", r.reversed, r.created_by_name AS "createdBy", r.created_at AS "createdAt", g.note, g.replacement,
+              po.order_date::text AS "orderDate", po.created_by_name AS "orderedBy", po.confirmation_number AS "confirmationNumber", pl.reference, v.id AS "inboundId", v.number AS "inboundNumber", v.carrier, v.tracking_number AS "trackingNumber",
+              ${money ? `(SELECT coalesce(sum(round(i.quantity * i.unit_cost, 2)), 0)::numeric(14,2)::text FROM goods_receipt_item i WHERE i.receipt_id = r.id)` : "NULL"} AS "netValue",
+              ${money ? `NOT EXISTS (SELECT 1 FROM goods_receipt_item i JOIN purchase_order_item_progress u ON u.id = i.order_item_id WHERE i.receipt_id = r.id AND u.received > (SELECT coalesce(sum(CASE h.kind WHEN 'invoice' THEN y.quantity ELSE -y.quantity END), 0) FROM supplier_invoice_item y JOIN supplier_invoice h ON h.id = y.invoice_id WHERE y.order_item_id = i.order_item_id AND h.status NOT IN ('rejected', 'cancelled')))` : "NULL"} AS billed,
               d.id AS "deliveryId", d.number AS "deliveryNumber", x.id AS "reversesId", x.number AS "reversesNumber"
-       FROM goods_receipt_list r JOIN goods_receipt g ON g.id = r.id LEFT JOIN delivery d ON d.receipt_id = r.id LEFT JOIN goods_receipt x ON x.id = g.reverses_id WHERE r.id = $1`, [idOf(req)])).rows[0];
+       FROM goods_receipt_list r JOIN goods_receipt g ON g.id = r.id JOIN business_partner b ON b.id = r.supplier_id JOIN purchase_order po ON po.id = r.order_id JOIN purchase_order_list pl ON pl.id = r.order_id
+       LEFT JOIN LATERAL (SELECT n.id, n.number, n.carrier, n.tracking_number FROM inbound_delivery n WHERE n.receipt_id = r.id ORDER BY n.number LIMIT 1) v ON true LEFT JOIN delivery d ON d.receipt_id = r.id LEFT JOIN goods_receipt x ON x.id = g.reverses_id WHERE r.id = $1`, [idOf(req)])).rows[0];
     if (!r) throw new AppError(404, "NOT_FOUND");
     return { ...r, items: (await c.query(
-      `SELECT i.id, i.position, i.product_id AS "productId", p.number AS "productNumber", o.name, o.unit, i.quantity::text, i.condition, l.code AS location, b.number AS batch, i.reason, i.inspection, i.inspection_note AS "inspectionNote", i.inspected_by_name AS "inspectedBy",
+      `SELECT i.id, i.position, i.product_id AS "productId", p.number AS "productNumber", o.supplier_number AS "supplierNumber", o.manufacturer_number AS "manufacturerNumber", o.name, o.unit, i.quantity::text, o.quantity::text AS ordered, u.open::text, i.condition, l.code AS location, b.number AS batch, i.reason, i.inspection, i.inspection_note AS "inspectionNote", i.inspected_by_name AS "inspectedBy",
               ARRAY(SELECT json_build_object('id', s.id, 'number', s.number) FROM stock_movement m JOIN stock_serial s ON s.id = m.serial_id WHERE m.document_type = 'goods_receipt' AND m.document_item_id = i.id AND m.kind IN ('receipt', 'supplier_return') ORDER BY s.number) AS serials,
               ARRAY(SELECT h.number || coalesce(' · ' || t.number, '') FROM goods_receipt_share h LEFT JOIN repair_order ro ON ro.id = h.document_id LEFT JOIN service_order so ON so.id = h.document_id LEFT JOIN task t ON t.id = coalesce(ro.task_id, so.task_id)
                     WHERE h.receipt_item_id = i.id AND coalesce(ro.status, so.status) NOT IN ('closed', 'cancelled') ORDER BY h.number) AS "usedFor",
               ARRAY(SELECT json_build_object('type', h.kind, 'id', h.document_id, 'number', h.number) FROM goods_receipt_share h WHERE h.receipt_item_id = i.id ORDER BY h.number) AS uses
-       FROM goods_receipt_item i JOIN purchase_order_item o ON o.id = i.order_item_id LEFT JOIN product p ON p.id = i.product_id LEFT JOIN stock_location l ON l.id = i.location_id LEFT JOIN stock_batch b ON b.id = i.batch_id WHERE i.receipt_id = $1 ORDER BY i.position`, [r.id])).rows };
+       FROM goods_receipt_item i JOIN purchase_order_item o ON o.id = i.order_item_id JOIN purchase_order_item_progress u ON u.id = o.id LEFT JOIN product p ON p.id = i.product_id LEFT JOIN stock_location l ON l.id = i.location_id LEFT JOIN stock_batch b ON b.id = i.batch_id WHERE i.receipt_id = $1 ORDER BY i.position`, [r.id])).rows };
   }));
   app.post("/api/v1/purchase/receipts/:id/reverse", {
     config: stock, schema: meta("Falsch gebuchten Wareneingang vollständig zurücknehmen", { params: idParams, body: operationBody(["reason"], { reason: { ...noteSchema, minLength: 1 } }) }),

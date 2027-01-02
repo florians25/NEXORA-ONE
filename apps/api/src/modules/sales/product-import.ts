@@ -67,9 +67,9 @@ interface ImportRow { line: number; /** merged: derselbe Artikel steht schon wei
 interface Report {
   dryRun: boolean; encoding: string; unknownColumns: string[]; total: number; created: number; updated: number; unchanged: number; merged: number; errors: number;
   /** neu angelegte Warengruppen und Lieferanten, gebuchte Anfangsbestände */
-  groups: string[]; suppliers: string[]; openings: number; /** Die Datei nennt Lieferanten, die es noch nicht gibt */ unknownSuppliers: string[]; hasOpening: boolean; rows: ImportRow[];
+  groups: string[]; suppliers: string[]; openings: number; /** Dieselbe Datei wurde schon importiert: nur Bestände nachholen */ repeat: boolean; /** Die Datei nennt Lieferanten, die es noch nicht gibt */ unknownSuppliers: string[]; hasOpening: boolean; rows: ImportRow[];
 }
-export interface ImportOptions { dryRun: boolean; /** fehlerhafte Zeilen auslassen statt alles abzulehnen */ skipErrors: boolean; createSuppliers: boolean; /** Anfangsbestände neuer Artikel auf diesen Lagerort buchen */ locationId?: string }
+export interface ImportOptions { dryRun: boolean; /** fehlerhafte Zeilen auslassen statt alles abzulehnen */ skipErrors: boolean; createSuppliers: boolean; /** Anfangsbestände auf diesen Lagerort buchen, nur für Artikel ohne jede Lagerbewegung */ locationId?: string }
 interface Known { id: string; version: number; number: string; name: string; gtin: string; maker: string; key: string }
 class Rollback extends Error { report: Report; constructor(report: Report) { super("rollback"); this.report = report; } }
 
@@ -121,7 +121,9 @@ export async function productImportPlugin(app: FastifyInstance, { db, model }: {
     const { doc, encoding, fields } = parse(bytes), { dryRun } = o;
     const sha256 = createHash("sha256").update(bytes).digest("hex");
     await c.query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", [`${p.tenantId}:product:${sha256}`]);
-    if ((await c.query("SELECT 1 FROM product_import WHERE sha256 = $1", [sha256])).rowCount) throw new AppError(409, "IMPORT_ALREADY_DONE");
+    // Dieselbe Datei ein zweites Mal holt nur vergessene Bestände nach; Preise und Texte, die inzwischen gepflegt wurden, bleiben
+    const again = !!(await c.query("SELECT 1 FROM product_import WHERE sha256 = $1", [sha256])).rowCount;
+    if (again && !o.locationId) throw new AppError(409, "IMPORT_ALREADY_DONE");
     if (o.locationId) {
       if (!p.permissions.has("stock.write")) throw new AppError(403, "FORBIDDEN");
       if (!(await c.query("SELECT 1 FROM stock_location WHERE id = $1 AND active", [o.locationId])).rowCount) throw new AppError(422, "REFERENCE_INVALID", { hint: "locationId" });
@@ -139,7 +141,7 @@ export async function productImportPlugin(app: FastifyInstance, { db, model }: {
       if (b.number) suppliers.set(b.number, b.id);
     }
     const set = model.Products!, report: Report = {
-      dryRun, encoding, unknownColumns: doc.header.filter((h, i) => h && !fields[i]), total: doc.rows.length, created: 0, updated: 0, unchanged: 0, merged: 0, errors: 0, groups: [], suppliers: [], openings: 0, unknownSuppliers: [], hasOpening: fields.includes("Opening"), rows: [],
+      dryRun, encoding, unknownColumns: doc.header.filter((h, i) => h && !fields[i]), total: doc.rows.length, created: 0, updated: 0, unchanged: 0, merged: 0, errors: 0, groups: [], suppliers: [], openings: 0, repeat: again, unknownSuppliers: [], hasOpening: fields.includes("Opening"), rows: [],
     };
     const seen = new Set<string>();
     // Eine Preisliste ohne Spalte „Art“, aber mit Hersteller- oder Lieferantennummern, enthält Handelsware
@@ -238,8 +240,9 @@ export async function productImportPlugin(app: FastifyInstance, { db, model }: {
       } else if (!messages.length) {
         if (!before && goodsList) { Object.assign(body, { Kind: "goods", MaterialType: "trade" }); body.Stocked ??= !/^vertrag$/i.test(values.Unit ?? ""); }
         // Die Version steigt mit jedem Speichern; geändert ist ein Artikel nur, wenn sein Inhalt anders ist
+        const unitCost = body.PurchasePrice;
         const content = async () => (await c.query("SELECT md5((to_jsonb(p) - 'version' - 'updated_at')::text) AS hash FROM product p WHERE id = $1", [before!.id])).rows[0]?.hash as string | undefined, old = before && await content();
-        const res = await service.handle(before
+        const res = again && before ? { status: 200, body: JSON.stringify((await c.query('SELECT number AS "Number", name AS "Name", kind AS "Kind", stocked AS "Stocked", tracking AS "Tracking" FROM product WHERE id = $1', [before.id])).rows[0]) } : await service.handle(before
           ? { method: "PATCH", url: `Products(${before.id})`, headers: { "if-match": `W/"${before.version}"` }, body } : { method: "POST", url: "Products", headers: {}, body }, p, lang, c);
         const data = JSON.parse(res.body!) as Row & { error?: { message: string; details?: { target: string; message: string }[] } };
         if (res.status < 300) {
@@ -248,13 +251,14 @@ export async function productImportPlugin(app: FastifyInstance, { db, model }: {
           number = before || !dryRun ? String(data.Number) : "";
           const item: Known = before ?? { id: String(data.ID), version: 1, number: String(data.Number), name, gtin: own.gtin, maker: own.maker, key: own.key };
           if (offer.supplier && data.Kind === "bundle") messages.push(problem("Supplier", "INVALID_VALUE"));
-          else if (offer.supplier) changed = await saveOffer(c, p, item.id, offer.supplier, supplierNumber, offer.price, website) || changed;
+          else if (offer.supplier && !(again && before)) changed = await saveOffer(c, p, item.id, offer.supplier, supplierNumber, offer.price, website) || changed;
           const quantity = (values.Opening ?? "").replace(",", ".");
-          if (!messages.length && !before && o.locationId && data.Stocked === true && /[1-9]/.test(quantity)) {
+          // Auch bei vorhandenen Artikeln, solange noch nie etwas gebucht wurde: So lässt sich der Bestand mit derselben Liste nachholen
+          if (!messages.length && o.locationId && data.Stocked === true && /[1-9]/.test(quantity) && (!before || !(await c.query("SELECT 1 FROM stock_movement WHERE product_id = $1 LIMIT 1", [item.id])).rowCount)) {
             if (data.Tracking !== "none") notes.push(problem("Opening", "IMPORT_OPENING_TRACKED"));
             else {
-              await postStock(c, p, { operationId: "", kind: "opening", productId: item.id, quantity, toLocationId: o.locationId, reason: `Übernahme aus ${fileName}`.slice(0, 200), ...(body.PurchasePrice && p.permissions.has("purchase.read") ? { unitCost: String(body.PurchasePrice) } : {}) });
-              report.openings++;
+              await postStock(c, p, { operationId: "", kind: "opening", productId: item.id, quantity, toLocationId: o.locationId, reason: `Übernahme aus ${fileName}`.slice(0, 200), ...(unitCost && p.permissions.has("purchase.read") ? { unitCost: String(unitCost) } : {}) });
+              report.openings++; changed = true;
             }
           }
           if (!messages.length) { known.fresh.add(item.id); if (!before) { known.add(item); if (offer.supplier && supplierNumber) known.offer(offer.supplier, supplierNumber, item); } }
@@ -273,7 +277,7 @@ export async function productImportPlugin(app: FastifyInstance, { db, model }: {
     }
     if (dryRun || (report.errors && !o.skipErrors) || report.errors === report.total) throw new Rollback(report);
     if (report.created + report.updated)
-      await c.query("INSERT INTO product_import (tenant_id, file_name, sha256, total_rows, created_rows, updated_rows) VALUES ($1,$2,$3,$4,$5,$6)", [p.tenantId, fileName, sha256, report.total, report.created, report.updated]);
+      await c.query("INSERT INTO product_import (tenant_id, file_name, sha256, total_rows, created_rows, updated_rows) VALUES ($1,$2,$3,$4,$5,$6) ON CONFLICT DO NOTHING", [p.tenantId, fileName, sha256, report.total, report.created, report.updated]);
     return report;
   }
 
@@ -284,7 +288,7 @@ export async function productImportPlugin(app: FastifyInstance, { db, model }: {
       description: "Ohne Artikelnummer erkennt der Import vorhandene Artikel an GTIN, Hersteller mit Herstellernummer, Lieferantennummer oder Bezeichnung; neue erhalten die nächste freie Nummer. Warengruppen und Untergruppen entstehen von selbst.",
       querystring: { type: "object", additionalProperties: false, properties: { dryRun: { type: "string", enum: ["true", "false"] }, fileName: { type: "string", maxLength: 200 },
         skipErrors: { type: "string", enum: ["true", "false"], description: "fehlerhafte Zeilen auslassen; sonst lehnt ein Fehler die ganze Datei ab" }, createSuppliers: { type: "string", enum: ["true", "false"], description: "unbekannte Lieferanten anlegen" },
-        locationId: { type: "string", format: "uuid", description: "Anfangsbestände neuer Artikel auf diesen Lagerort buchen" } } },
+        locationId: { type: "string", format: "uuid", description: "Anfangsbestände auf diesen Lagerort buchen; nur für Artikel ohne jede Lagerbewegung" } } },
     },
   }, async (req, reply) => {
     const p = requirePrincipal(req);

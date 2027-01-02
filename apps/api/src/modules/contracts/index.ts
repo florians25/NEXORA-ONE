@@ -1,6 +1,6 @@
 import type { FastifyInstance } from "fastify";
 import {
-  addDays, addMonths, BILLING_ALIGNMENTS, BILLING_TIMINGS, compare, consumerHints, contractTerm, daysBetween, divide, isDue, isZero, multiply, negate, periodsUntil, PRICE_MODELS, PRORATIONS, subtract, sumOf, TAX_CLASSES,
+  addDays, addMonths, BILLING_ALIGNMENTS, BILLING_TIMINGS, compare, consumerHints, contractTerm, daysBetween, divide, isDue, isZero, monthlyValue, multiply, negate, periodsUntil, PRICE_MODELS, PRORATIONS, subtract, sumOf, TAX_CLASSES,
   type ContractStatus, type Issue,
 } from "@nexora/domain";
 import type { Client, Database, Principal } from "../../db.ts";
@@ -276,7 +276,7 @@ export async function contractsPlugin(app: FastifyInstance, { db }: { db: Databa
           return {
             id: i.id, position: i.position, name: i.name, description: i.description, unit: i.unit, unitCode: i.unit_code, taxClass: i.tax_class, productId: i.product_id, productNumber: products.get(i.product_id)?.number ?? null, productName: products.get(i.product_id)?.name ?? "", costCenterId: i.cost_center_id, addon: i.addon, validFrom: i.valid_from, validTo: i.valid_to, intervalMonths: i.interval_months,
             timing: i.timing, alignment: i.alignment, proration: i.proration, priceModel: i.price_model, markupPercent: i.markup_percent, settlement: i.settlement, accountId: i.account_id, accountName: accounts.find((a) => a.id === i.account_id)?.name ?? null,
-            quantity: v?.quantity ?? "0", minQuantity: v?.minQuantity ?? "0", unitPrice: v?.unitPrice ?? "0", discountPercent: v?.discountPercent ?? "0", versions: i.versions, billed: lines.some((l) => l.itemId === i.id),
+            quantity: v?.quantity ?? "0", minQuantity: v?.minQuantity ?? "0", unitPrice: v?.unitPrice ?? "0", discountPercent: v?.discountPercent ?? "0", monthly: v && i.price_model === "agreed" ? monthlyValue(v, i.interval_months) : null, versions: i.versions, billed: lines.some((l) => l.itemId === i.id),
             ...(internal ? { supplierId: i.supplier_id, plannedCost: i.planned_cost } : {}),
           };
         }),

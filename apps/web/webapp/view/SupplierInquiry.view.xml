@@ -34,9 +34,8 @@
 							<Label text="{i18n>pur.inq.awardNote}"/><Text text="{= ${d>/awardNote} || '–' }" renderWhitespace="true"/>
 						</form:SimpleForm>
 					</VBox>
-				</VBox></VBox></IconTabFilter>
-
-						<IconTabFilter key="items" text="{= ${d>/compared} ? ${i18n>pur.inq.compare} : ${i18n>positions} }"><VBox renderType="Bare" class="nxStack" id="tab-items">
+				</VBox></VBox>
+				<VBox renderType="Bare" class="nxStack" id="tab-items">
 				<VBox renderType="Bare" class="nxStack">
 					<Title id="linesTitle" text="{= ${d>/compared} ? ${i18n>pur.inq.compare} : ${i18n>positions} }" level="H2" titleStyle="H4" visible="{= !${d>/compared} }"/>
 					<FlexBox renderType="Bare" visible="{= !!${d>/draft} }" class="salEditBar">
@@ -59,9 +58,7 @@
 					</Table>
 					<Table id="compare" class="salLines purCompare" visible="{= !!${d>/compared} }" contextualWidth="Auto" fixedLayout="false"><headerToolbar><OverflowToolbar><Title text="{i18n>pur.inq.compare}" level="H2"/></OverflowToolbar></headerToolbar></Table>
 				</VBox>
-						</VBox></IconTabFilter>
-						<IconTabFilter key="messages" text="{i18n>pur.reply.title}" count="{= ${d>/messages/length} || '' }" visible="{= !!${d>/messages/0} }"><core:Fragment fragmentName="nexora.web.fragment.SupplyReplies" type="XML"/></IconTabFilter>
-						<IconTabFilter key="suppliers" text="{i18n>pur.inq.suppliers}" count="{= ${d>/suppliers/length} || '' }"><VBox renderType="Bare" class="nxStack" id="tab-suppliers">
+						</VBox><VBox renderType="Bare" class="nxStack nxBelow" id="tab-suppliers">
 				<VBox renderType="Bare" class="nxStack"><Table id="suppliers" autoPopinMode="true" contextualWidth="Auto" noDataText="{i18n>pur.inq.noSuppliers}" items="{path: 'd>/suppliers', templateShareable: false}">
 					<headerToolbar><OverflowToolbar><Title text="{i18n>pur.inq.suppliers}" level="H2"/><ToolbarSpacer/><Button id="addSupplier" text="{i18n>pur.inq.addSupplier}" type="Transparent" press=".onAddSupplier" visible="{= !!${d>/active} }"/></OverflowToolbar></headerToolbar>
 					<columns><Column importance="High"><Text text="{i18n>pur.supplier}"/></Column><Column importance="High" width="9rem"><Text text="{i18n>status}"/></Column><Column importance="High" width="11rem"><Text text="{i18n>pur.mail.title}"/></Column><Column importance="Medium" width="11rem"><Text text="{i18n>pur.inq.offer}"/></Column><Column importance="High" width="16rem" hAlign="End"><HBox renderType="Bare"><Text text="{i18n>actions}"/></HBox></Column></columns>
@@ -74,6 +71,7 @@
 					</ColumnListItem></items>
 				</Table></VBox>
 						</VBox></IconTabFilter>
+						<IconTabFilter key="messages" text="{i18n>pur.reply.title}" count="{= ${d>/messages/length} || '' }" visible="{= !!${d>/messages/0} }"><core:Fragment fragmentName="nexora.web.fragment.SupplyReplies" type="XML"/></IconTabFilter>
 						<IconTabFilter key="files" text="{i18n>tab.files}"><VBox id="filesHost" renderType="Bare" class="nxStack"/></IconTabFilter>
 				</items></IconTabBar></VBox>
 				<VBox id="rail" renderType="Bare" class="nxStack nxWorkSide nxRail"></VBox>

@@ -145,3 +145,5 @@ Weitere Bausteine: `service/listBulk.ts` (Auswahl und Aktionen einer Liste), `se
 ## Bekannte Einschränkung der Barrierefreiheit
 
 Auf schmalen Breiten zeigt `sap.m.Table` ausgeblendete Spalten unter der Zeile. OpenUI5 1.148 setzt diese Zelle in eine Zeile mit `role="none"`; axe meldet dafür `aria-required-children` (gemessen bei 390, 900 und 1100 Pixeln). Das Markup stammt aus dem Framework und wird hier nicht überschrieben. Mit einem Screenreader ist es noch nicht geprüft. Die Browsertests lassen die Regel nur aus, wenn eine solche Tabelle zu sehen ist (`popinRules`).
+
+**Daten zuerst:** Auf den Seiten von Artikel, Bestand, Lieferantenanfrage, Projekt und Gerät stehen Bestand, Preise, Positionen, Strukturplan und Verlauf direkt unter den Kopfdaten statt in eigenen Reitern. Karten einer Reihe sind gleich hoch. Ein neu geöffneter Beleg beginnt mit offenem Kopf.

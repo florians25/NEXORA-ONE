@@ -261,6 +261,9 @@ button.nxKpi:focus-visible { outline: 2px solid var(--sapContent_FocusColor); ou
 .salLine { display: flex; flex-direction: column; min-width: 0; }
 .salLineTop { display: flex; flex-wrap: wrap; column-gap: 0.75rem; align-items: baseline; min-width: 0; }
 .salLineTop > .sapMText { flex: 0 1 auto; min-width: 0; }
+/* Artikelnamen in schmalen Spalten umbrechen statt kürzen */
+.salLineTop > .salStrong.sapMText, .salLineTop > .sapMLnk { white-space: normal; overflow: visible; overflow-wrap: anywhere; hyphens: auto; max-width: 100%; }
+.salLineTop > .sapMLnk > .sapMLnkText, .salLineTop > .sapMLnk * { white-space: normal; overflow: visible; }
 /* Reicht der Platz neben der Bezeichnung nicht, stehen Lieferant und Hinweise darunter */
 .salLineTop > .nxMuted { flex: 1 1 12rem; font-size: var(--sapFontSmallSize); }
 .salLineTop > .nxMuted:empty { display: none; }
@@ -1072,3 +1075,20 @@ li[data-total]:has(> .sapTntNLITwoClickAreas > a[aria-expanded])::after { top: 0
 }
 .sapMListTblRow > .sapMListTblCell > .nxBillRow > .sapUiIcon { position: relative; top: 0.125rem; }
 .sapMListTblRow > .sapMListTblCell > .sapMHBox > .sapMFlexItem > .sapUiIcon { position: relative; top: 0.1875rem; }
+
+/* ── Abstand in Tabellen: nichts klebt an Rand oder Trennlinie ── */
+.sapMListTbl > :is(thead, tbody) > tr > :is(.sapMListTblCell, .sapMListTblHeaderCell) { padding-inline: 0.625rem; }
+.sapMListTbl > :is(thead, tbody) > tr > :is(.sapMListTblCell, .sapMListTblHeaderCell):first-child, .sapMListTbl > :is(thead, tbody) > tr > .sapMListTblHighlightCell:first-child + :is(.sapMListTblCell, .sapMListTblHeaderCell) { padding-inline-start: 1rem; }
+.sapMListTbl > :is(thead, tbody) > tr > :is(.sapMListTblCell, .sapMListTblHeaderCell):last-child { padding-inline-end: 1rem; }
+.erpPage .salLines .sapMListTblRow > .sapMListTblCell { padding-block: 0.375rem; }
+/* Dateien: Vorschau und Name stehen mittig auf einer Höhe */
+.nxFileView { display: flex; align-items: center; }
+.nxFileView > .nxThumb { border: 1px solid var(--sapGroup_ContentBorderColor); }
+.nxFileView > .sapUiIcon { display: inline-flex; align-items: center; justify-content: center; border-radius: 0.25rem; background: var(--sapList_HeaderBackground); color: var(--sapContent_IconColor); }
+.sapMListTblRow:has(> .sapMListTblCell > .nxFileView) > .sapMListTblCell { vertical-align: middle !important; padding-block: 0.5rem; }
+/* Abschnitte unter den Kopfdaten halten denselben Abstand wie die Karten */
+.nxBelow { margin-top: 1rem; }
+/* Karten einer Reihe sind gleich hoch */
+.svSide { align-items: stretch; }
+.svSide > :not(.nxCard):has(> .nxCard:only-child) > .nxCard { height: 100%; box-sizing: border-box; }
+.wfFacts .sapMLabel { white-space: normal; }

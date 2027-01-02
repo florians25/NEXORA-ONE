@@ -62,7 +62,7 @@ export const mask = (page: Page, name?: string | RegExp) => name === undefined
 /** Reiter, unter denen ein Abschnitt stehen kann (siehe service/tidyPages.ts und die Ansichten mit `tabs`) */
 const TABS: [string, string[]][] = [
   ["Leistungsnachweise", []], ["Übersicht", ["Daten", "Verlauf"]], ["Abrechnung", ["Positionen"]],
-  ["Daten", ["Überblick", "Gerät", "Laufzeiten", "Einzelheiten", "Zusammenfassung", "Annahme und Befund", "Prüfungen", "Stammdaten", "Ansprechpartner", "Standorte", "Interne Angaben", "Übersicht", "Termine", "Aufgaben und Checkliste", "Eigene Felder und Abläufe", "Positionen"]],
+  ["Daten", ["Überblick", "Gerät", "Laufzeiten", "Einzelheiten", "Zusammenfassung", "Annahme und Befund", "Prüfungen", "Stammdaten", "Ansprechpartner", "Standorte", "Interne Angaben", "Übersicht", "Termine", "Aufgaben und Checkliste", "Eigene Felder und Abläufe", "Positionen", "Preise", "Bestand und Lieferanten", "Bestand", "Lieferanten", "Angebotsvergleich", "Strukturplan"]],
   ["Arbeit und Kosten", ["Ausgeführte Arbeiten"]], ["Teile", ["Entnahmen und Rückgaben"]], ["Technik und Benutzer", ["Herkunft aus dem Lager"]], ["Hersteller und Rückgabe", ["Hersteller und Austausch", "Altteile und Rückgabe"]],
   ["Service", ["Tickets", "Aufträge", "Projekte", "Arbeitszeitblatt"]], ["Vertrieb und Verträge", ["Vertrieb", "Verträge"]], ["Inventar", ["Geräte"]],
   ["Verlauf und Reparaturen", ["Verlauf", "Reparatur und Wartung"]], ["Abhängigkeiten", ["Beziehungen", "Service-Map", "Auswirkung bei Ausfall", "Service Management"]],

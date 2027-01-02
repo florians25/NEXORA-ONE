@@ -42,28 +42,44 @@
 					<VBox id="supplierCard" renderType="Bare" class="nxCard"><Title text="{i18n>pur.supplier}" level="H3"/>
 						<Link text="{d>/supplierName}" emphasized="true" press=".onSupplier"/>
 						<form:SimpleForm layout="ResponsiveGridLayout" labelSpanXL="6" labelSpanL="6" labelSpanM="6" labelSpanS="6" columnsXL="1" columnsL="1" columnsM="1" backgroundDesign="Transparent" ariaLabelledBy="title">
+							<Label text="{i18n>pur.supplierNo}"/><Text text="{= ${d>/supplierNumber} || '–' }"/>
+							<Label text="{i18n>address}"/><Text text="{= ${d>/supplierAddress} || '–' }" renderWhitespace="true"/>
+							<Label text="{i18n>phone}" visible="{= !!${d>/supplierPhone} }"/><Link text="{d>/supplierPhone}" href="tel:{d>/supplierPhone}" visible="{= !!${d>/supplierPhone} }"/>
+							<Label text="{i18n>email}" visible="{= !!${d>/supplierEmail} }"/><Link text="{d>/supplierEmail}" href="mailto:{d>/supplierEmail}" wrapping="true" visible="{= !!${d>/supplierEmail} }"/>
 							<Label text="{i18n>contact}"/><Text text="{= ${d>/contactName} || '–' }"/>
 							<Label text="{i18n>paymentTerm}"/><Text text="{= ${d>/paymentTerm} || '–' }"/>
 							<Label text="{i18n>pur.rv.from}" visible="{= !!${d>/agreementNumbers} }"/><Link text="{d>/agreementNumbers}" wrapping="true" press=".onAgreement" visible="{= !!${d>/agreementNumbers} }"/>
-							<Label text="{i18n>pur.confirmationNumber}"/><Text text="{= ${d>/confirmationNumber} || '–' }"/>
 						</form:SimpleForm>
 					</VBox>
 					<VBox id="moneyCard" renderType="Bare" class="nxCard erpValues"><Title text="{i18n>mb.amounts}" level="H3"/>
 						<form:SimpleForm layout="ResponsiveGridLayout" labelSpanXL="6" labelSpanL="6" labelSpanM="6" labelSpanS="6" columnsXL="1" columnsL="1" columnsM="1" backgroundDesign="Transparent" ariaLabelledBy="title">
 							<Label text="{i18n>pur.netTotal}"/><Text text="{path: 'd>/netTotal', formatter: '.of.money'}"/>
 							<Label text="{i18n>pur.grossTotal}"/><Text text="{path: 'l>/totals/gross', formatter: '.of.money'}"/>
+							<Label text="{i18n>pur.value.received}" visible="{= ${d>/status} === 'ordered' || ${d>/status} === 'completed' }"/><Text text="{path: 'd>/receivedNet', formatter: '.of.money'}" visible="{= ${d>/status} === 'ordered' || ${d>/status} === 'completed' }"/>
+							<Label text="{i18n>pur.value.invoiced}" visible="{= ${d>/status} === 'ordered' || ${d>/status} === 'completed' }"/><Text text="{path: 'd>/invoicedNet', formatter: '.of.money'}" visible="{= ${d>/status} === 'ordered' || ${d>/status} === 'completed' }"/>
 							<Label text="{i18n>mb.po.limit}" visible="{= ${d>/approvalLimit} !== null }"/><Text text="{path: 'd>/approvalLimit', formatter: '.of.money'}" visible="{= ${d>/approvalLimit} !== null }"/>
 							<Label text="{i18n>pur.approvedBy}" visible="{= !!${d>/approvedBy} }"/><Text text="{d>/approvedBy} ({path: 'd>/approvalKind', formatter: '.sf.approval'})" visible="{= !!${d>/approvedBy} }"/>
+						</form:SimpleForm>
+					</VBox>
+					<VBox id="supplyCard" renderType="Bare" class="nxCard"><Title text="{i18n>pur.card.supply}" level="H3"/>
+						<form:SimpleForm layout="ResponsiveGridLayout" labelSpanXL="6" labelSpanL="6" labelSpanM="6" labelSpanS="6" columnsXL="1" columnsL="1" columnsM="1" backgroundDesign="Transparent" ariaLabelledBy="title">
+							<Label text="{i18n>pur.deliverTo}"/><Text text="{= ${d>/shipPartnerId} ? ${d>/shipPartnerName} + ' ' + (${d>/shipSiteName} || '') : ${i18n>pur.deliverTo.own} }"/>
+							<Label text="{i18n>pur.expectedOn}"/><Text text="{path: 'd>/expectedOn', formatter: '.of.day'}"/>
+							<Label text="{i18n>pur.confirmationNumber}"/><Text text="{= ${d>/confirmationNumber} || '–' }"/>
+							<Label text="{i18n>pur.confirmedOn}"/><Text text="{path: 'd>/confirmedOn', formatter: '.of.day'}"/>
+							<Label text="{i18n>pur.announcedOn}"/><Text text="{path: 'd>/announcedOn', formatter: '.of.day'}"/>
+							<Label text="{i18n>pur.inbound.next}" visible="{= !!${d>/nextInbound} }"/><Link text="{d>/nextInbound/number}" press=".onNextInbound" visible="{= !!${d>/nextInbound} }"/>
+							<Label text="{i18n>pur.trackingNumber}" visible="{= !!(${d>/nextInbound/carrier} || ${d>/nextInbound/trackingNumber}) }"/><Text text="{d>/nextInbound/carrier} {d>/nextInbound/trackingNumber}" visible="{= !!(${d>/nextInbound/carrier} || ${d>/nextInbound/trackingNumber}) }"/>
+							<Label text="{i18n>pur.receivedShare}" visible="{= ${d>/status} === 'ordered' || ${d>/status} === 'completed' }"/><Text text="{d>/receivedPercent} % ({d>/openItems} {i18n>pur.openItems})" visible="{= ${d>/status} === 'ordered' || ${d>/status} === 'completed' }"/>
 						</form:SimpleForm>
 					</VBox>
 					<VBox id="infoCard" renderType="Bare" class="nxCard"><Title text="{i18n>mb.info}" level="H3"/>
 						<form:SimpleForm layout="ResponsiveGridLayout" labelSpanXL="6" labelSpanL="6" labelSpanM="6" labelSpanS="6" columnsXL="1" columnsL="1" columnsM="1" backgroundDesign="Transparent" ariaLabelledBy="title">
 							<Label text="{i18n>pur.orderDate}"/><Text text="{path: 'd>/orderDate', formatter: '.of.day'}"/>
-							<Label text="{i18n>pur.expectedOn}"/><Text text="{path: 'd>/expectedOn', formatter: '.of.day'}"/>
-							<Label text="{i18n>pur.confirmedOn}"/><Text text="{path: 'd>/confirmedOn', formatter: '.of.day'}"/>
-							<Label text="{i18n>pur.announcedOn}"/><Text text="{path: 'd>/announcedOn', formatter: '.of.day'}"/>
+							<Label text="{i18n>pur.purpose}"/><Text text="{path: 'd>/references', formatter: '.sf.purpose'}"/>
+							<Label text="{i18n>pur.orderedAt}" visible="{= !!${d>/orderedAt} }"/><Text text="{path: 'd>/orderedAt', formatter: '.formatter.dateTime'}" visible="{= !!${d>/orderedAt} }"/>
 							<Label text="{i18n>pur.revision}" visible="{= ${d>/revision} > 1 }"/><Text text="{d>/revision}" visible="{= ${d>/revision} > 1 }"/>
-							<Label text="{i18n>pur.by}"/><Text text="{d>/createdBy}"/>
+							<Label text="{i18n>pur.by}"/><Text text="{d>/createdBy}, {path: 'd>/createdAt', formatter: '.formatter.dateTime'}"/>
 							<Label text="{i18n>pur.noteSupplier}"/><Text text="{= ${d>/note} || '–' }" renderWhitespace="true"/>
 							<Label text="{i18n>pur.internalNote}"/><Text text="{= ${d>/internalNote} || '–' }" renderWhitespace="true"/>
 						</form:SimpleForm>
@@ -117,17 +133,22 @@
 					<Table id="items" class="salLines" visible="{= !${l>/editable} }" noDataText="{i18n>pur.noLines}" ariaLabelledBy="linesTitle" mode="{= ${d>/status} === 'ordered' ? 'MultiSelect' : 'None' }" items="{path: 'd>/items', templateShareable: false}">
 						<columns>
 							<Column width="2.75rem" minScreenWidth="Tablet"><Text text="{i18n>sal.no}"/></Column>
+							<Column width="7.5rem" minScreenWidth="Tablet"><Text text="{i18n>art.number}"/></Column>
 							<Column><Text text="{i18n>pur.product}"/></Column>
+							<Column width="9rem" minScreenWidth="1900px"><Text text="{i18n>pur.purpose}"/></Column>
 							<Column width="7rem" hAlign="End" minScreenWidth="Tablet"><Text text="{i18n>pur.quantity}"/></Column>
+							<Column width="7rem" hAlign="End" minScreenWidth="Desktop" visible="{= !!${d>/hasAnnounced} }"><Text text="{i18n>pur.announcedShort}"/></Column>
 							<Column width="5.5rem" hAlign="End" minScreenWidth="Tablet"><Text text="{i18n>pur.received}"/></Column>
-							<Column width="4.5rem" hAlign="End" minScreenWidth="Tablet"><Text text="{i18n>pur.openQuantity}"/></Column>
-							<Column width="6rem" hAlign="End" minScreenWidth="Desktop"><Text text="{i18n>pur.invoiced}"/></Column>
+							<Column width="5rem" hAlign="End" minScreenWidth="Tablet"><Text text="{i18n>pur.openQuantity}"/></Column>
+							<Column width="6.5rem" hAlign="End" minScreenWidth="1700px"><Text text="{i18n>pur.invoiced}"/></Column>
 							<Column width="6.5rem" minScreenWidth="Desktop"><Text text="{i18n>pur.dates}"/></Column>
 							<Column width="7rem" hAlign="End" minScreenWidth="Desktop"><Text text="{i18n>pur.unitPrice}"/></Column>
-							<Column width="7rem" hAlign="End"><Text text="{i18n>pur.netAmount}"/></Column>
+							<Column width="5.5rem" hAlign="End" minScreenWidth="1900px"><Text text="{i18n>sal.discount}"/></Column>
+							<Column width="7.5rem" hAlign="End"><Text text="{i18n>pur.netAmount}"/></Column>
 						</columns>
 						<items><ColumnListItem vAlign="Middle" type="Navigation" press=".onItemDetail">
 							<Text class="salNo" text="{d>position}"/>
+							<Text text="{= ${d>productNumber} || '–' }" wrapping="false"/>
 							<VBox renderType="Bare" class="salLine">
 								<HBox renderType="Bare" class="salLineTop">
 									<Text class="salStrong" text="{d>name}" wrapping="false"/>
@@ -137,12 +158,15 @@
 								</HBox>
 								<Text class="nxMuted salLineSum" text="{d>summary}"/>
 							</VBox>
+							<Text text="{path: 'd>references', formatter: '.sf.purpose'}"/>
 							<Text text="{parts: ['d>quantity', 'd>unit'], formatter: '.sf.amount'}" wrapping="false"/>
+							<Text text="{path: 'd>announced', formatter: '.sf.quantity'}"/>
 							<ObjectStatus text="{path: 'd>received', formatter: '.sf.quantity'}" state="{= ${d>done} ? 'Success' : 'None' }"/>
 							<Text text="{path: 'd>open', formatter: '.sf.quantity'}"/>
 							<Text text="{path: 'd>invoiced', formatter: '.sf.quantity'}"/>
 							<Text text="{path: 'd>date', formatter: '.of.day'}" wrapping="false"/>
 							<Text text="{path: 'd>unitPrice', formatter: '.sf.price'}" wrapping="false"/>
+							<Text text="{= ${d>reduced} ? ${path: 'd>discountPercent', formatter: '.sf.quantity'} + ' %' : '' }" wrapping="false"/>
 							<Text text="{path: 'd>netAmount', formatter: '.of.money'}" wrapping="false" class="salStrong"/>
 						</ColumnListItem></items>
 					</Table>

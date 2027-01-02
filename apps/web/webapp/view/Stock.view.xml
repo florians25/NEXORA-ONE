@@ -3,7 +3,7 @@
 		<f:title>
 			<f:DynamicPageTitle>
 				<f:heading><Title text="{i18n>pur.nav.stock}" level="H1"/></f:heading>
-				<f:actions><Button id="demand" text="{i18n>pur.request.create}" press=".onDemand" visible="{= !!${session>/can/stock_write} }"/><Button id="newOrder" text="{i18n>pur.po.create}" type="Emphasized" press=".onNewOrder" visible="{= !!${session>/can/purchase_write} }"/></f:actions>
+				<f:actions><Button id="baseStock" text="{i18n>pur.base.title}" press=".onBaseStock" visible="{= !!${session>/can/stock_write} }"/><Button id="demand" text="{i18n>pur.request.create}" press=".onDemand" visible="{= !!${session>/can/stock_write} }"/><Button id="newOrder" text="{i18n>pur.po.create}" type="Emphasized" press=".onNewOrder" visible="{= !!${session>/can/purchase_write} }"/></f:actions>
 			</f:DynamicPageTitle>
 		</f:title>
 		<f:header>

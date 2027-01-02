@@ -119,8 +119,11 @@ test("Preisliste ohne Artikelnummern: Nummern, Warengruppen, Lieferanten, Dublet
   expect(dry).toMatchObject({ created: 3, merged: 1, errors: 0, groups: ["Druckerbedarf", "Druckerbedarf / Toner", "Druckerbedarf / Papier", "Garantien", "Garantien / Vor Ort"], suppliers: ["Probeshop Nord", "Probeshop Süd"] });
   expect(dry.rows.map((r: { number: string }) => r.number)).toEqual(["", "", "", ""]);
   expect([await groups(), await next()]).toEqual([0, before]);
-  const done = (await send(file, `dryRun=false&createSuppliers=true&locationId=${place}`)).body;
-  expect(done).toMatchObject({ created: 3, merged: 1, errors: 0, openings: 1 });
+  const done = (await send(file, `dryRun=false&createSuppliers=true`)).body; expect(done.openings).toBe(0);
+  // Bestand vergessen: dieselbe Liste noch einmal mit Lagerort holt ihn nach, ein drittes Mal bucht nichts doppelt
+  expect((await send(file, `dryRun=false&createSuppliers=true&locationId=${place}`)).body).toMatchObject({ created: 0, openings: 1, errors: 0 });
+  expect((await send(file, `dryRun=false&createSuppliers=true&locationId=${place}`)).body).toMatchObject({ created: 0, updated: 0, openings: 0, errors: 0 });
+  expect(done).toMatchObject({ created: 3, merged: 1, errors: 0, openings: 0 });
   expect(done.rows[0].number).toMatch(/^4\d{5}$/); expect(done.rows[1].number).toBe(done.rows[0].number);
   expect(Number(await next()) - Number(before)).toBe(3);
   const toner = await one("SELECT * FROM product WHERE number = $1", [done.rows[0].number]);

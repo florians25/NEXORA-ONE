@@ -19,6 +19,8 @@ export default {
 	downloadable,
 	thumbnail: (id: string | null, mimeType: string | null, scanStatus: string | null, bytes: number | null) =>
 		(id && isImage(mimeType, scanStatus) && (bytes ?? 0) < 3_000_000 ? `/api/v1/attachments/${id}/content` : ""),
+	/** Dateiendung als Art: PDF, JPG, DOCX */
+	kind: (name: string | null) => /\.([a-z0-9]{1,5})$/i.exec(name ?? "")?.[1].toUpperCase() ?? "–",
 	fileIcon(mimeType: string | null) {
 		const type = mimeType ?? "";
 		const icon = type.startsWith("image/") ? "attachment-photo" : type.startsWith("video/") ? "attachment-video" : type === "application/pdf" ? "pdf-attachment" : /zip|gzip|7z/.test(type) ? "attachment-zip-file"

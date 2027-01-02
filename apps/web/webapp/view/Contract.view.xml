@@ -35,6 +35,14 @@
 				<VBox id="main" renderType="Bare" class="nxStack nxWorkMain">
 					<IconTabBar id="tabs" headerMode="Inline" expandable="false" backgroundDesign="Transparent" class="nxTabs" selectedKey="{tab>/key}"><items>
 <IconTabFilter key="data" text="{i18n>tab.data}"><VBox id="side" renderType="Bare" class="tkCol svSide">
+					<VBox id="customerCard" renderType="Bare" class="nxCard"><Title text="{i18n>customer}" level="H2"/>
+						<form:SimpleForm layout="ResponsiveGridLayout" labelSpanXL="5" labelSpanL="5" labelSpanM="5" labelSpanS="5" columnsXL="1" columnsL="1" columnsM="1" backgroundDesign="Transparent" ariaLabelledBy="title">
+							<Label text="{i18n>customerNumber}"/><Text text="{= ${c>/head/Partner/CustomerNumber} || ${c>/head/Partner/Number} || '–' }"/>
+							<Label text="{i18n>customer}"/><Text text="{c>/head/Partner/Name}"/>
+							<Label text="{i18n>phone}" visible="{= !!${c>/head/Partner/Phone} }"/><Link text="{c>/head/Partner/Phone}" href="tel:{c>/head/Partner/Phone}" visible="{= !!${c>/head/Partner/Phone} }"/>
+							<Label text="{i18n>email}" visible="{= !!${c>/head/Partner/Email} }"/><Link text="{c>/head/Partner/Email}" href="mailto:{c>/head/Partner/Email}" wrapping="true" visible="{= !!${c>/head/Partner/Email} }"/>
+						</form:SimpleForm>
+					</VBox>
 					<VBox id="termCard" renderType="Bare" class="nxCard"><Title text="{i18n>con.terms}" level="H2"/>
 						<form:SimpleForm layout="ResponsiveGridLayout" labelSpanXL="5" labelSpanL="5" labelSpanM="5" labelSpanS="5" columnsXL="1" columnsL="1" columnsM="1" backgroundDesign="Transparent" ariaLabelledBy="title">
 							<Label text="{i18n>con.start}"/><Text text="{path: 'c>/head/StartDate', formatter: '.cf.day'}"/>
