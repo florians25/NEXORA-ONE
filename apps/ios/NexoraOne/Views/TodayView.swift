@@ -4,15 +4,19 @@ import UIKit
 
 /// Startseite: oben die Route des Tages, darauf der nächste Einsatz, darunter was danach kommt und was sonst offen ist
 struct TodayView: View {
+    /// Geöffnete Seite. Ein Verweis auf „den nächsten Einsatz“ wechselte nach dem Abschließen mitten auf der Seite zum folgenden Auftrag.
+    @Binding var opened: Route?
     @Environment(AppModel.self) private var model
     @Environment(\.tabSpace) private var tabSpace
     @Environment(\.openURL) private var openURL
     @AppStorage("map.today") private var showsMap = true
-    @State private var route = DayRoute()
+    @Environment(Shell.self) private var shell
     @State private var showsHere = false
     @State private var isLocating = false
     @State private var capture: QuickCapture?
     @State private var isScrolled = false
+
+    private var route: DayRoute { shell.route }
 
     var body: some View {
         let workspace = model.workspace, visits = workspace?.dayPlan(at: Date()) ?? [], hasMap = showsMap && !route.places.isEmpty && !visits.isEmpty
@@ -20,7 +24,7 @@ struct TodayView: View {
             ScrollView {
                 VStack(spacing: 0) {
                     Group {
-                        if let workspace { NextVisitCard(workspace: workspace, visit: visits.first, minutes: hasMap ? route.minutesToFirst : nil) } else { Color.clear.frame(height: 60) }
+                        if let workspace { NextVisitCard(workspace: workspace, visit: visits.first, minutes: hasMap ? route.minutesToFirst : nil) { opened = .order($0) } } else { Color.clear.frame(height: 60) }
                     }
                     .frame(maxWidth: 900).padding(.horizontal, 12).padding(.top, hasMap ? 330 : 190).frame(maxWidth: .infinity)
                     // Karte oder Ringe enden hinter der Glasplatte
@@ -148,11 +152,12 @@ private struct NextVisitCard: View {
     let workspace: Workspace
     let visit: Appointment?
     let minutes: Int?
+    let open: (ObjectID) -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             if let visit, let order = workspace.order(visit.orderId) {
-                NavigationLink { RouteView(route: .order(order.id)) } label: {
+                Button { open(order.id) } label: {
                     VStack(alignment: .leading, spacing: 0) {
                         HStack(alignment: .firstTextBaseline) {
                             Text(L("visit.nextAt", Format.time(visit.startsAt))).font(.nx(.footnote, .semibold))
@@ -189,7 +194,7 @@ private struct NextVisitCard: View {
         if let timer, timer.kind == .travel, canTrack {
             Button(L("timer.arrived"), icon: "mappin.circle") { start(order.id, .work, timer.activityTypeId) }.act(.primary, .solid).controlSize(.large).disabled(isWorking)
         } else if timer != nil || (!canTrack && url == nil) {
-            NavigationLink { RouteView(route: .order(order.id)) } label: { Label(L("visit.open"), icon: "nx.order") }.act(.primary, .solid).controlSize(.large)
+            Button(L("visit.open"), icon: "nx.order") { open(order.id) }.act(.primary, .solid).controlSize(.large)
         } else {
             Button(L(canTrack ? "visit.travel" : "visit.route"), icon: "nx.go") {
                 if canTrack { start(order.id, .travel, nil) }

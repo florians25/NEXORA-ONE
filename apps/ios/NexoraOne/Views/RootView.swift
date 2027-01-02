@@ -16,6 +16,8 @@ enum Route: Hashable {
 @MainActor @Observable final class Shell {
     /// Auftrag, dessen Seite offen ist; sie zeigt den Timer selbst und steht für den Bereich „Auftrag“
     var order: ObjectID?
+    /// Route des Tages; sie bleibt stehen, wenn „Heute“ von vorn beginnt
+    let route = DayRoute()
 }
 
 struct RootView: View {
@@ -110,7 +112,7 @@ struct RootView: View {
     /// Hält jeden Bereich an seiner Stelle. Die Leiste des Systems bleibt verborgen, gewechselt wird über die eigene.
     private func pages(_ isWide: Bool, _ hasCounter: Bool) -> some View {
         TabView(selection: $tab) {
-            area(.today) { TodayView() }
+            area(.today) { TodayView(opened: route(.today)) }
             if hasCounter { CounterWorkspace().toolbar(.hidden, for: .tabBar).tag(Tab.counter) }
             area(.orders) { AppointmentsView() }
             area(.parts) { PartsView(opened: route(.parts)) }

@@ -86,7 +86,9 @@ struct FinishView: View {
     /// Wer bestätigt, mit Tag und Uhrzeit; der Name lässt sich hier ändern
     private var caption: some View {
         HStack(spacing: 0) {
-            TextField(L("report.name"), text: $name).textFieldStyle(.plain).textContentType(.name).focused($isWriting).fixedSize(horizontal: !name.isEmpty, vertical: false).frame(minHeight: 44).accessibilityLabel(L("report.name"))
+            // Das Feld ist so breit wie der Name, damit das Datum direkt dahinter steht
+            Text(name.isEmpty ? L("report.name") : name).padding(.trailing, name.isEmpty ? 24 : 2).frame(minHeight: 44).hidden()
+                .overlay { TextField(L("report.name"), text: $name).textFieldStyle(.plain).textContentType(.name).focused($isWriting).frame(minHeight: 44).accessibilityLabel(L("report.name")) }
             if !name.isEmpty { Text(", \(Format.dateTime(openedAt))").layoutPriority(1) }
         }
         .lineLimit(1).font(.nx(.footnote)).foregroundStyle(Theme.muted).padding(.horizontal, 24).padding(.bottom, 2)

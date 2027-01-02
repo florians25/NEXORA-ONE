@@ -86,6 +86,7 @@ import XCTest
         if !app.header("Heute").waitForExistence(timeout: 3) { open(tab: "Heute", in: app) }
         reach(all, in: app)
         all.tap()
+        if !app.header("Tickets").waitForExistence(timeout: 10) { print("Alle Tickets: zweiter Tipper nötig"); reach(all, in: app); all.tap() }
         XCTAssertTrue(app.header("Tickets").waitForExistence(timeout: 20))
     }
     /// Bereich eines Belegs
@@ -190,6 +191,16 @@ import XCTest
             photo.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         }
         XCTAssertTrue(app.images[preview].firstMatch.waitForExistence(timeout: 30))
+    }
+    /// Öffnet den Scanner über die Leiste. Direkt nach einem Seitenwechsel geht der erste Tipper manchmal verloren.
+    func openScanner(in app: XCUIApplication) {
+        let button = app.buttons["tab.Scannen"].firstMatch, mode = app.buttons["Entnehmen"].firstMatch
+        XCTAssertTrue(button.waitForExistence(timeout: 10))
+        for _ in 0..<3 where !mode.exists {
+            if button.isHittable { button.tap() }
+            _ = mode.waitForExistence(timeout: 10)
+        }
+        XCTAssertTrue(mode.exists, "Scanner blieb zu")
     }
     /// Öffnet ein Scan-Blatt. Erst „Fertig“ zeigt, dass es offen ist; verschluckte Tipper werden wiederholt.
     func openScan(_ label: String, in app: XCUIApplication) {

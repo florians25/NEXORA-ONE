@@ -37,7 +37,11 @@ struct MapPoint: Hashable, Sendable {
     var line: [[MapPoint]] { stops.compactMap { legs[$0.id]?.line } }
 
     func load(_ new: [Stop]) async {
-        if new != stops { (stops, places, legs) = (new, [:], [:]) }
+        if new != stops {
+            // Schon bekannte Halte stehen sofort wieder da, damit die Seite nicht springt
+            let found = new.compactMap { stop in Self.known[stop.address].map { (stop.id, $0) } }
+            (stops, places, legs) = (new, Dictionary(found) { first, _ in first }, [:])
+        }
         guard !new.isEmpty else { return }
         if here == nil, [.authorizedWhenInUse, .authorizedAlways].contains(manager.authorizationStatus), let known = manager.location { here = MapPoint(known.coordinate) }
         for stop in new where places[stop.id] == nil {

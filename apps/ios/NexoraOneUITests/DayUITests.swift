@@ -46,8 +46,7 @@ import XCTest
         XCTAssertTrue(app.buttons["Abschließen"].waitForExistence(timeout: 20))
 
         // Der Scanner kennt den offenen Auftrag und bucht ein Stück darauf
-        app.buttons["tab.Scannen"].firstMatch.tap()
-        XCTAssertTrue(app.buttons["Entnehmen"].waitForExistence(timeout: 20))
+        openScanner(in: app)
         // Dieses Stück hängt schon beim Kunden: Der Scanner bietet es nicht zum Buchen an
         scan("AX3-70011", in: app)
         XCTAssertTrue(text("liegt nicht mehr im Lager", in: app).waitForExistence(timeout: 30))
@@ -80,6 +79,8 @@ import XCTest
         app.headerButtons["Fertig"].firstMatch.tap()
         XCTAssertTrue(app.header("Vorschau").waitForNonExistence(timeout: 15))
         finish(in: app)
+        // Die Seite bleibt beim abgeschlossenen Auftrag, auch wenn auf der Startseite schon der nächste steht
+        XCTAssertTrue(text("WLAN im Besprechungsraum", in: app).waitForExistence(timeout: 20))
         press("Leistungsnachweis", in: app)
         XCTAssertTrue(text("Bestätigt von Helga Muster", in: app).waitForExistence(timeout: 30))
         shoot("25-bestaetigt")
@@ -88,8 +89,7 @@ import XCTest
         try signOut()
         let owner = try launch()
         signIn(owner, as: "inhaber")
-        owner.buttons["tab.Scannen"].firstMatch.tap()
-        XCTAssertTrue(owner.buttons["Entnehmen"].waitForExistence(timeout: 20))
+        openScanner(in: owner)
         scan("412002", in: owner)
         XCTAssertTrue(text("189,00", in: owner).waitForExistence(timeout: 30))
         shoot("26-scannen-mit-preis")
