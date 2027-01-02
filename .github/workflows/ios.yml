@@ -17,7 +17,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { id: laden, device: iPad Pro 13-inch (M5), os: macos-26, appearance: light, tests: "-only-testing:NexoraOneUITests/CounterUITests" }
+          - { id: laden, device: iPad Pro 13-inch (M5), os: macos-26, appearance: light, tests: "-only-testing:NexoraOneUITests/CounterUITests -skip-testing:NexoraOneUITests/CounterUITests/testRegister -skip-testing:NexoraOneUITests/CounterUITests/testShopFromSlipToVoucher" }
+          - { id: kasse, device: iPad Pro 13-inch (M5), os: macos-26, appearance: light, tests: "-only-testing:NexoraOneUITests/CounterUITests/testRegister -only-testing:NexoraOneUITests/CounterUITests/testShopFromSlipToVoucher" }
           - { id: einsatz, device: iPhone 17 Pro, os: macos-26, appearance: light, tests: "-skip-testing:NexoraOneUITests/ShopUITests -skip-testing:NexoraOneUITests/TourUITests -skip-testing:NexoraOneUITests/CaptureUITests -skip-testing:NexoraOneUITests/PickingUITests -skip-testing:NexoraOneUITests/DeskUITests -skip-testing:NexoraOneUITests/CounterUITests -skip-testing:NexoraOneUITests/WarmUpUITests" }
           - { id: werkstatt, device: iPhone 17 Pro, os: macos-26, appearance: light, tests: "-only-testing:NexoraOneUITests/ShopUITests -only-testing:NexoraOneUITests/PickingUITests" }
           - { id: erfassung, device: iPhone 17 Pro, os: macos-26, appearance: light, tests: "-only-testing:NexoraOneUITests/CaptureUITests" }

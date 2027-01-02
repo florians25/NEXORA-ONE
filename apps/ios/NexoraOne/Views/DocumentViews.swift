@@ -143,6 +143,7 @@ struct SignaturePad: View {
     @Binding var strokes: [[CGPoint]]
     @Binding var size: CGSize
     @State private var isDrawing = false
+    @State private var isTyping = false
 
     var body: some View {
         GeometryReader { geometry in
@@ -157,6 +158,11 @@ struct SignaturePad: View {
                     strokes = []
                 }
         }
+        // Bei offener Tastatur schließt die Berührung sie und lässt die Seite blättern, statt versehentlich zu zeichnen
+        .allowsHitTesting(!isTyping)
+        .overlay { if isTyping { Color.clear.contentShape(Rectangle()).onTapGesture { UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil) } } }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in isTyping = true }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in isTyping = false }
         .accessibilityElement()
         .accessibilityIdentifier("signature")
         .accessibilityLabel(L("report.signature"))

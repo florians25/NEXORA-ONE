@@ -218,10 +218,12 @@ import XCTest
         purchases.tap()
         XCTAssertTrue(app.header("Kaufnachweis suchen").waitForExistence(timeout: 20))
         write("Patchkabel\n", into: "Seriennummer, Artikel, Kunde, Datum oder Betrag", in: app)
-        let bought = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Patchkabel'")).firstMatch
+        let bought = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Patchkabel' AND label CONTAINS 'DEMO-'")).firstMatch
         XCTAssertTrue(bought.waitForExistence(timeout: 20))
         shoot("79g-laden-kaufnachweis")
         bought.tap()
+        // Während die Tastatur wegfährt, geht ein Tipper manchmal verloren
+        if !app.header("Kaufnachweis suchen").waitForNonExistence(timeout: 10), bought.exists, bought.isHittable { print("Kaufnachweis: zweiter Tipper nötig"); bought.tap() }
         XCTAssertTrue(app.header("Kaufnachweis suchen").waitForNonExistence(timeout: 20))
         shoot("79h-laden-beleg")
     }
